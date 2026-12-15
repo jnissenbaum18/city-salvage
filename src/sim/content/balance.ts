@@ -43,6 +43,13 @@ export const BALANCE = {
   rocketSpeed: 40, // m/s, for the Rocket Launcher
 } as const
 
+/** The Truck's Standing Orders, for when nobody is in the Cab (systems/autopilot.ts). The Truck itself is no weaker: only its choices are simple. */
+export const AUTOPILOT = {
+  parkWithin: 20, // how close to Wreckage it parks, metres
+  gatherRange: 150, // the furthest Wreckage it drives to
+  secureRadius: 40, // on Hold, how close an enemy must come before idle armed Drones go after it
+} as const
+
 /** How big things are when they bump into walls. */
 export const SHAPES = {
   player: { radius: 0.4, height: 1.8 },

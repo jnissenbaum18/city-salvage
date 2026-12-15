@@ -1,6 +1,7 @@
 // Damage to the Truck and its Modules, and fixing it. Modules have their own health, separate from the Truck's.
 
 import type { ModuleId } from '../basics.ts'
+import { truckMaxHealth } from '../boosts.ts'
 import type { HandlersFor } from '../commands.ts'
 import { BALANCE, MODULES } from '../content/index.ts'
 import { besideTruck, findModule, type World } from '../world.ts'
@@ -27,7 +28,7 @@ export function damageModule(world: World, id: ModuleId, amount: number): void {
 
 /** Also called by Repair Drones, which pay Salvage for it. */
 export function repairTruck(world: World, amount: number): void {
-  world.truck.hp = Math.min(BALANCE.truckHp, world.truck.hp + amount)
+  world.truck.hp = Math.min(truckMaxHealth(world), world.truck.hp + amount)
 }
 
 export const repairCommands: HandlersFor<'repair'> = {
@@ -35,7 +36,7 @@ export const repairCommands: HandlersFor<'repair'> = {
     if (!isNearTruck(world, player)) return 'Too far from the Truck'
     if (countIn(player.inventory, 'repairKit') < 1) return 'You need a Repair Kit'
     if (what.the === 'truck') {
-      if (world.truck.hp >= BALANCE.truckHp) return "It isn't damaged"
+      if (world.truck.hp >= truckMaxHealth(world)) return "It isn't damaged"
       repairTruck(world, BALANCE.repairKitHeals.truck)
     } else {
       const module = findModule(world, what.id)

@@ -1,6 +1,7 @@
 // Who may do what, and when. Checked once, here, before any system sees a command.
 // The compiler rejects this file if a command has no rule or no handler.
 
+import { autopilotCommands } from './systems/autopilot.ts'
 import { cabCommands } from './systems/cab.ts'
 import { gearCommands } from './systems/gear.ts'
 import { itemCommands } from './systems/items.ts'
@@ -37,6 +38,8 @@ const RULES: Record<CommandType, Rule> = {
   equip: { who: 'alive', when: PLAYING },
   fitUpgrade: { who: 'alive', when: PLAYING },
   removeUpgrade: { who: 'alive', when: PLAYING },
+  fitSuitUpgrade: { who: 'alive', when: PLAYING },
+  removeSuitUpgrade: { who: 'alive', when: PLAYING },
 
   reload: { who: 'onFoot', when: PLAYING },
   useResupplyPack: { who: 'onFoot', when: PLAYING },
@@ -46,6 +49,7 @@ const RULES: Record<CommandType, Rule> = {
 
   orderUnits: { who: 'operatorInScannerMode', when: PLAYING },
   orderTruck: { who: 'operatorInScannerMode', when: ['field'] },
+  setStandingOrder: { who: 'operatorInScannerMode', when: ['field'] },
 
   fabricate: { who: 'operator', when: PLAYING },
   buildModule: { who: 'operator', when: PLAYING },
@@ -65,7 +69,7 @@ const RULES: Record<CommandType, Rule> = {
 
 const HANDLERS: HandlersFor<CommandType> = {
   ...teamCommands, ...cabCommands, ...playerCommands, ...itemCommands, ...gearCommands,
-  ...unitCommands, ...queueCommands, ...repairCommands, ...rocketCommands,
+  ...unitCommands, ...autopilotCommands, ...queueCommands, ...repairCommands, ...rocketCommands,
 }
 
 export function applyCommands(world: World, commands: Queued[]): void {

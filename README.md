@@ -7,6 +7,7 @@ A co-op RTS + FPS game in the browser. A team of one to five players fights thro
 ## Read first
 
 - [STATUS.md](STATUS.md): what's done and what's left, in plain terms.
+- [docs/game/](docs/game/README.md): how each system works today, one page per system.
 - [docs/roadmap.md](docs/roadmap.md): draft milestones and timeline, to be agreed by Peter and James.
 - [HANDOFF.md](HANDOFF.md): every design decision so far, and open questions.
 - [GLOSSARY.md](GLOSSARY.md): the game's terms. Use them.

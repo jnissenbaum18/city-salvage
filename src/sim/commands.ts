@@ -4,7 +4,7 @@
 // A Command is a single action that is either carried out or rejected with a reason.
 
 import type { EntityId, GearId, JobId, ModuleId, PlayerId, Vec3 } from './basics.ts'
-import type { ModuleKind, RecipeKind, RocketPartKind, StackKind, TechKind, UpgradeKind, UpgradeSlot } from './content/index.ts'
+import type { ModuleKind, RecipeKind, RocketPartKind, StackKind, SuitSlot, TechKind, UpgradeKind, GunSlot } from './content/index.ts'
 import type { BuildRequest, PingMeaning, Player, Seat, UnitOrder, World } from './world.ts'
 
 export type Input = {
@@ -41,9 +41,11 @@ export type Command =
   // Items and gear
   | { type: 'moveStack'; item: StackKind; count: number; from: Container; to: Container }
   | { type: 'moveGear'; gear: GearId; from: Container; to: Container }
-  | { type: 'equip'; gear: GearId } // a gun goes in your hands, armor goes on
+  | { type: 'equip'; gear: GearId } // a gun goes in your hands
   | { type: 'fitUpgrade'; gear: GearId; upgrade: UpgradeKind } // swaps out whatever was in that slot
-  | { type: 'removeUpgrade'; gear: GearId; slot: UpgradeSlot }
+  | { type: 'removeUpgrade'; gear: GearId; slot: GunSlot }
+  | { type: 'fitSuitUpgrade'; upgrade: UpgradeKind } // swaps out whatever was in that slot
+  | { type: 'removeSuitUpgrade'; slot: SuitSlot }
   // Ground Players
   | { type: 'reload' }
   | { type: 'useResupplyPack' }
@@ -52,6 +54,7 @@ export type Command =
   | { type: 'leaveTurret' }
   // Operator: Scanner Mode
   | { type: 'orderUnits'; units: EntityId[]; order: UnitOrder }
+  | { type: 'setStandingOrder'; order: { do: 'hold' } | { do: 'gather' } | { do: 'patrol'; points: Vec3[] } } // for when the Cab is empty
   | { type: 'orderTruck'; to: Vec3 | null }
   // Operator: the three queues
   | { type: 'fabricate'; recipe: RecipeKind }

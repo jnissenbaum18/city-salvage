@@ -10,6 +10,7 @@
 
 import { seconds, vec, type JobId, type ModuleId, type Vec3 } from '../basics.ts'
 import type { HandlersFor, Rejection } from '../commands.ts'
+import { boost, boostsOf, researched } from '../boosts.ts'
 import { MODULES, RECIPES, RESEARCH, TRUCK_SIZES, type Cost, type ModuleKind, type TechKind } from '../content/index.ts'
 import { addModule, addUnit, besideTruck, findModule, newId, workingModules, type Construction, type Job, type Module, type Player, type World } from '../world.ts'
 import { dropOnGround, fitsInTruck, newItem, payFromTruck, refundToTruck, storeInTruck } from './items.ts'
@@ -19,21 +20,35 @@ import { throwOffTurret } from './players.ts'
 
 export function tickQueues(world: World): void {
   const { fabrication, construction, research } = world.queues
-  if (workingModules(world, 'fabricator').length > 0) advance(fabrication, () => {}, (job) => finishFabrication(world, job.what))
-  advance(construction, (job) => startConstruction(world, job.what), (job) => finishConstruction(world, job))
-  advance(research, () => {}, (job) => world.researched.push(job.what) > 0)
+  if (workingModules(world, 'fabricator').length > 0)
+    advance(fabrication, boost(world, 'fabricationSpeed'), () => {}, (job) => finishFabrication(world, job.what))
+  advance(construction, boost(world, 'constructionSpeed'), (job) => startConstruction(world, job.what), (job) => finishConstruction(world, job))
+  advance(research, boost(world, 'researchSpeed'), () => {}, (job) => finishResearch(world, job.what))
 }
 
-/** `finish` returns false if there's nowhere for the result to go yet. The job then waits, holding up the queue. */
-function advance<T>(queue: Job<T>[], start: (job: Job<T>) => void, finish: (job: Job<T>) => boolean): void {
+/**
+ * `speed` is how many ticks of work get done each tick: more than one once Research has sped the queue up.
+ * `finish` returns false if there's nowhere for the result to go yet. The job then waits, holding up the queue.
+ */
+function advance<T>(queue: Job<T>[], speed: number, start: (job: Job<T>) => void, finish: (job: Job<T>) => boolean): void {
   const job = queue[0]
   if (!job) return
   if (!job.started) {
     job.started = true
     start(job)
   }
-  if (job.ticksLeft > 0) job.ticksLeft--
+  job.ticksLeft = Math.max(0, job.ticksLeft - speed)
   if (job.ticksLeft === 0 && finish(job)) queue.shift()
+}
+
+/** Extra health counts at once: the Truck, every Unit and every player gain their share of it. */
+function finishResearch(world: World, tech: TechKind): boolean {
+  world.researched.push(tech)
+  const { truckHealth = 1, unitHealth = 1, playerHealth = 1 } = boostsOf(tech)
+  world.truck.hp *= truckHealth
+  for (const e of world.entities.values()) if (e.kind === 'unit') e.hp *= unitHealth
+  for (const p of world.players.values()) p.hp *= playerHealth
+  return true
 }
 
 function finishFabrication(world: World, recipe: keyof typeof RECIPES): boolean {
@@ -75,7 +90,7 @@ function finishConstruction(world: World, { what }: Job<Construction>): boolean 
     if (left) dropOnGround(world, [left], besideTruck(world))
   }
   removeModule(world, module)
-  refundToTruck(world, MODULES[module.kind].cost)
+  refundToTruck(world, discounted(world, MODULES[module.kind].cost))
   return true
 }
 
@@ -93,14 +108,20 @@ export function removeModule(world: World, module: Module): void {
 
 // ---------- Adding to them ----------
 
+/** Mass Fabrication makes Fabrication and Construction cheaper, but not Research. */
 function enqueue<T>(world: World, player: Player, queue: Job<T>[], it: { cost: Cost; seconds: number }, what: () => T): Rejection {
-  if (!payFromTruck(world, it.cost)) return 'Not enough Salvage in the Truck'
-  queue.push({ id: newId(world), what: what(), paid: it.cost, by: player.id, locked: false, started: false, ticksLeft: seconds(it.seconds) })
+  const cost = queue === (world.queues.research as unknown) ? it.cost : discounted(world, it.cost)
+  if (!payFromTruck(world, cost)) return 'Not enough Salvage in the Truck'
+  queue.push({ id: newId(world), what: what(), paid: cost, by: player.id, locked: false, started: false, ticksLeft: seconds(it.seconds) })
   return null
 }
 
+/** What something costs today. Deconstructing refunds the same, so building and scrapping never makes Salvage. */
+const discounted = (world: World, cost: Cost): Cost =>
+  Object.fromEntries(Object.entries(cost).map(([kind, n]) => [kind, Math.ceil(n * boost(world, 'buildCost'))]))
+
 const missing = (world: World, needs: TechKind | null): Rejection =>
-  needs === null || world.researched.includes(needs) ? null : `Research ${RESEARCH[needs].name} first`
+  needs === null || researched(world, needs) ? null : `Research ${RESEARCH[needs].name} first`
 
 /** Null if the Module can go there. */
 export function whyNotHere(world: World, kind: ModuleKind, slot: Vec3): Rejection {
@@ -151,15 +172,15 @@ export const queueCommands: HandlersFor<
     const next = TRUCK_SIZES[world.truck.size + 1]
     if (!next) return 'The Truck is as big as it gets'
     if (world.queues.construction.some((j) => j.what.do === 'expand')) return 'Already in the queue'
-    return enqueue<Construction>(world, player, world.queues.construction, next, () => ({ do: 'expand' }))
+    return missing(world, next.needs) ?? enqueue<Construction>(world, player, world.queues.construction, next, () => ({ do: 'expand' }))
   },
 
   research(world, player, { tech }) {
-    if (world.researched.includes(tech) || world.queues.research.some((j) => j.what === tech)) return 'Already researched or in the queue'
-    const { needs } = RESEARCH[tech]
+    if (researched(world, tech) || world.queues.research.some((j) => j.what === tech)) return 'Already researched or in the queue'
     // Something earlier in the same queue counts, so a whole branch can be queued at once.
-    const ready = world.queues.research.some((j) => j.what === needs) ? null : missing(world, needs)
-    return ready ?? enqueue(world, player, world.queues.research, RESEARCH[tech], () => tech)
+    const queued = (need: TechKind) => world.queues.research.some((j) => j.what === need)
+    const notYet = RESEARCH[tech].needs.find((need) => !queued(need) && !researched(world, need))
+    return (notYet ? missing(world, notYet) : null) ?? enqueue(world, player, world.queues.research, RESEARCH[tech], () => tech)
   },
 
   cancelJob(world, player, { job: id }) {
@@ -169,7 +190,7 @@ export const queueCommands: HandlersFor<
     // A lock doesn't count while its owner is disconnected, or the queue could be stuck for good.
     const owner = world.players.get(job.by)
     if (job.locked && job.by !== player.id && owner?.connected) return `Locked by ${owner.name}`
-    if (queue === world.queues.research && world.queues.research.some((j) => RESEARCH[j.what].needs === job.what)) return 'Something later in the queue needs it'
+    if (queue === world.queues.research && world.queues.research.some((j) => (RESEARCH[j.what].needs as readonly unknown[]).includes(job.what))) return 'Something later in the queue needs it'
     queue.splice(queue.indexOf(job), 1)
     refundToTruck(world, job.paid)
     if (queue === world.queues.construction) undoConstruction(world, job.what as Construction)

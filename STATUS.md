@@ -1,5 +1,7 @@
 # Where City Salvage stands
 
+How each system works in detail: [docs/game/](docs/game/README.md).
+
 After pass 3 of 6. The rules of the game run and are tested, but there are no enemies yet, nothing is drawn, and nobody can connect from a browser.
 
 ## What's done
@@ -9,24 +11,28 @@ After pass 3 of 6. The rules of the game run and are tested, but there are no en
 - Each Party chooses to fill up with strangers or keep to its own members.
 
 **The city**
-- One fixed map: 26 buildings, hills, doorways and alleys, with walls that stop movement, sight and bullets.
+- The city part of the map: 26 buildings, hills, doorways and alleys, with walls that stop movement, sight and bullets.
 - Loot, Wreckage and Rocket Parts are rolled once at the start.
 - Falling Wreckage comes down every 2 to 5 minutes, all match long.
 
 **Players**
 - Walking, jumping, dying, leaving a Corpse and respawning.
 - Five guns: pistol, assault rifle, shotgun, sniper rifle, rocket launcher. Each has its own spread, reload and range.
-- Upgrades on guns and armor, Resupply Packs, Repair Kits, backpacks, Pings and chat.
+- A Suit for every player, with Upgrades for plating, carrying, seeing and healing. Upgrades on guns, Resupply Packs, Repair Kits, backpacks, Pings and chat.
 
 **The Truck**
 - Driving it, or ordering it around from Scanner Mode while someone else takes the wheel.
 - Modules with their own health, Truck Expansion, the Built-in Hold and Cargo Holds.
 - Auto Turrets and Manned Turrets that feed themselves.
 - Three Queues (Fabrication, Construction, Research) with Locks.
+- With nobody in the Cab, the Truck follows a Standing Order: hold and guard, gather nearby Wreckage, or patrol a loop. The Truck is just as capable; only its decisions are simpler than a player's.
+
+**Research**
+- A tech tree of three branches (Ground Players, the Truck, Units), twelve steps each. It unlocks guns, Suit Upgrades, Modules, Units and Truck Expansions, and gives team-wide boosts.
 
 **Units**
-- Robots strip Wreckage and fetch Rocket Parts by themselves once ordered.
-- Scout, Combat and Repair Drones follow orders. For now they use streets and doorways instead of flying over buildings.
+- Robots strip Wreckage and fetch Rocket Parts by themselves once ordered. Haulers do the same, carrying more.
+- Scout, Combat and Repair Drones and Gunships follow orders. They fly straight over the rooftops, and come down to go indoors through a doorway. Roofs block their sight, so to see inside a building they have to go in.
 
 **Vision**
 - The team sees only what someone has a clear line to. The rest is hidden, and places seen before stay Mapped.
@@ -62,9 +68,7 @@ The main loop of a match, through those systems:
 ## What's left
 
 **Pass 4: the rest of the economy**
-- The real tech tree. The three Research entries are examples.
 - Walking around inside the Truck while it moves.
-- Drones flying over buildings.
 
 **Pass 5: enemies**
 - What kinds there are, where they wait, how they hunt, and how they keep the team moving. This needs a design round with you first.
@@ -77,4 +81,5 @@ The main loop of a match, through those systems:
 
 **After that**
 - Playtests. Nearly every number is a guess until then, and only win rates can show whether two players really have the same chance as four.
+- Open ground beside the city, for when the Truck is too big for its streets. Needs a design round first.
 - Sound, hosting, light vehicles and multi-storey buildings.

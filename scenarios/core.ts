@@ -17,6 +17,9 @@ const on = (x: number, z: number): Vec3 => vec(x, groundHeight(city, x, z), z)
 const units = (world: World, kind = 'robot') => [...world.entities.values()].filter((e): e is Unit => e.kind === 'unit' && e.unit === kind)
 const put = (m: M, p: M['a'], at: Vec3) => { m.player(p).place = { at: 'foot', body: { position: at, falling: 0, grounded: true } } }
 const latest = (world: World) => [...world.entities.keys()].at(-1)!
+/** One long building east of the Truck, 6 m tall, with its only doorway on the far side. */
+const hangar = buildCity({ size: 200, truckStart: { x: 0, z: 0 }, hills: [], streetLoot: [], wreckage: [],
+  buildings: [{ x: 40, z: 0, width: 30, depth: 60, height: 6, rooms: 1, doors: ['east'], inside: [] }] })
 
 /** Puts a gun in someone's hands, 100 m from the Truck so nothing else is in the way. */
 function arm(m: M, kind: WeaponKind, p = m.a): Gear {
@@ -360,6 +363,39 @@ export const core: Record<string, () => void> = {
     a.do({ type: 'orderUnits', units: [units(world, 'repairDrone')[0]!.id], order: { do: 'repairTruck' } })
     run(seconds(10))
     same('three Ingots’ worth', [BALANCE.truckHp - world.truck.hp, m.inTruck('metalIngots')], [40, 0])
+  },
+
+  'Drones fly straight over buildings, not round them'() {
+    const m = play(['Ana'], hangar)
+    const { world, a, run } = m
+    addUnit(world, 'scoutDrone', vec(10, 2.5, 0))
+    run(1)
+    const scout = units(world, 'scoutDrone')[0]!
+    a.do({ type: 'enterCab', seat: 'passenger' })
+    same('across the hangar', a.do({ type: 'orderUnits', units: [scout.id], order: { do: 'move', to: vec(70, 0, 0) } }), null)
+    let overRoof = 0
+    for (let t = 0; t < seconds(8); t++) {
+      run(1)
+      if (Math.abs(scout.position.x - 40) < 15 && Math.abs(scout.position.z) < 30) overRoof = Math.max(overRoof, scout.position.y)
+    }
+    check('it went over the 6 m roof', overRoof > 6.3)
+    check('and came down on the far side in time', Math.abs(scout.position.x - 70) < 1 && scout.position.y < 3 && scout.order.do === 'idle')
+  },
+
+  'a Drone above a roof cannot see inside, so it comes down and flies in through the doorway'() {
+    const m = play(['Ana'], hangar)
+    const { world, a, run } = m
+    dropOnGround(world, [{ item: 'engine', count: 1 }], vec(40, 0, 20))
+    const engine = latest(world)
+    addUnit(world, 'scoutDrone', vec(40, 9, 20))
+    run(4)
+    const scout = units(world, 'scoutDrone')[0]!
+    check('the roof hides it', !world.knowledge.observedEntities.has(engine))
+    a.do({ type: 'enterCab', seat: 'passenger' })
+    a.do({ type: 'orderUnits', units: [scout.id], order: { do: 'move', to: vec(38, 0, 18) } })
+    run(seconds(20))
+    check('it is inside, low down', Math.abs(scout.position.x - 38) < 1 && Math.abs(scout.position.z - 18) < 1 && scout.position.y < 4)
+    check('and sees it', world.knowledge.observedEntities.has(engine))
   },
 
   'something under a parked Truck can still be reached'() {

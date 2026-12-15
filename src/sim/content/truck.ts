@@ -1,18 +1,19 @@
 // The Truck's Modules, and the sizes it can grow to. All numbers are placeholders.
 
-/** `size` is the box of Module Slots it fills: width, height, length. `capacity` is for Cargo Holds. */
+/** `size` is the box of Module Slots it fills: width, height, length. Any Module with `capacity` is a Cargo Hold of that size. */
 export const MODULES = {
   fabricator:  { name: 'Fabricator',   size: { x: 1, y: 1, z: 1 }, hp: 500, capacity: 0,   cost: { metalIngots: 100 },                 seconds: 30, needs: null },
   cargoHold:   { name: 'Cargo Hold',   size: { x: 1, y: 1, z: 1 }, hp: 500, capacity: 500, cost: { metalIngots: 60 },                  seconds: 20, needs: null },
-  turretMount: { name: 'Turret Mount', size: { x: 1, y: 1, z: 1 }, hp: 400, capacity: 0,   cost: { metalIngots: 50 },                  seconds: 20, needs: null },
-  launchPad:   { name: 'Launch Pad',   size: { x: 2, y: 1, z: 2 }, hp: 800, capacity: 0,   cost: { metalIngots: 200, rareMetals: 30 }, seconds: 60, needs: null },
+  largeCargoHold: { name: 'Large Cargo Hold', size: { x: 1, y: 1, z: 2 }, hp: 800, capacity: 1500, cost: { metalIngots: 150, rareMetals: 10 }, seconds: 40, needs: 'largeCargoHold' },
+  turretMount: { name: 'Turret Mount', size: { x: 1, y: 1, z: 1 }, hp: 400, capacity: 0,   cost: { metalIngots: 50 },                  seconds: 20, needs: 'turretMounts' },
+  launchPad:   { name: 'Launch Pad',   size: { x: 2, y: 1, z: 2 }, hp: 800, capacity: 0,   cost: { metalIngots: 200, rareMetals: 30 }, seconds: 60, needs: 'rocketEngineering' },
 } as const
 
-/** The first is the starting Truck. Each Truck Expansion moves to the next one. */
+/** The first is the starting Truck. Each Truck Expansion moves to the next one, once `needs` is researched. */
 export const TRUCK_SIZES = [
-  { grid: { x: 2, y: 2, z: 3 }, cost: {},                                 seconds: 0 },
-  { grid: { x: 3, y: 2, z: 4 }, cost: { metalIngots: 150 },                 seconds: 60 },
-  { grid: { x: 3, y: 3, z: 6 }, cost: { metalIngots: 300, rareMetals: 30 }, seconds: 90 }, // big enough to walk inside
+  { grid: { x: 2, y: 2, z: 3 }, cost: {},                                 seconds: 0,  needs: null },
+  { grid: { x: 3, y: 2, z: 4 }, cost: { metalIngots: 150 },                 seconds: 60, needs: 'truckExpansion' },
+  { grid: { x: 3, y: 3, z: 6 }, cost: { metalIngots: 300, rareMetals: 30 }, seconds: 90, needs: 'truckExpansion2' }, // big enough to walk inside
 ] as const
 
 /** What sits on a Turret Mount. Both use turret ammo from the Truck Inventory. */

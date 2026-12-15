@@ -21,7 +21,8 @@ export const isUnderTruck = (world: World, at: Vec3): boolean =>
 export function control(world: World): 'immobile' | 'driver' | 'order' | 'coasting' {
   if (world.phase.name !== 'field' || expansionUnderWay(world)) return 'immobile'
   if (inSeat(world, 'driver')) return 'driver'
-  if (world.truck.route && inSeat(world, 'passenger')) return 'order'
+  // From the Operator in Scanner Mode, or from the Standing Order (autopilot.ts) with an empty Cab. Both drive the same.
+  if (world.truck.route) return 'order'
   return 'coasting'
 }
 
@@ -38,27 +39,9 @@ export function tickTruck(world: World): void {
       approachSpeed(world, forward * BALANCE.truckTopSpeed, BALANCE.truckAcceleration)
       break
     }
-    case 'order': {
-      const [next, after] = truck.route!
-      if (!next) {
-        truck.route = null
-        break
-      }
-      const bearing = (from: Vec3, to: Vec3) => Math.atan2(to.x - from.x, to.z - from.z)
-      const away = Math.hypot(next.x - truck.position.x, next.z - truck.position.z)
-      if (away < 0.5) {
-        truck.route!.shift()
-        break
-      }
-      // It turns on the spot if it has to, and slows for corners, so it follows the route it was given.
-      const off = turnBetween(truck.heading, bearing(truck.position, next))
-      truck.heading += Math.max(-BALANCE.truckTurnRate * TICK, Math.min(BALANCE.truckTurnRate * TICK, off))
-      const cruising = BALANCE.truckTopSpeed / 2
-      const corner = after ? cruising * Math.max(0, Math.cos(turnBetween(bearing(truck.position, next), bearing(next, after)))) ** 2 : 0
-      const stoppable = Math.sqrt(corner ** 2 + 2 * BALANCE.truckCoastBraking * away)
-      approachSpeed(world, Math.min(cruising, stoppable) * Math.max(0, Math.cos(off)) ** 4, BALANCE.truckAcceleration)
+    case 'order':
+      followRoute(world, BALANCE.truckTopSpeed / 2)
       break
-    }
     case 'coasting':
       approachSpeed(world, 0, BALANCE.truckCoastBraking)
   }
@@ -69,6 +52,28 @@ export function tickTruck(world: World): void {
   // Scraping along a wall slows it to the speed it really went.
   if (moved.hitWall) truck.speed = Math.sign(truck.speed) * Math.min(Math.abs(truck.speed), Math.hypot(moved.position.x - before.x, moved.position.z - before.z) / TICK)
   bumpOutOfTheWay(world)
+}
+
+/** Drives through the route's points in turn, no faster than `cruising`. */
+function followRoute(world: World, cruising: number): void {
+  const { truck } = world
+  const [next, after] = truck.route!
+  if (!next) {
+    truck.route = null
+    return
+  }
+  const bearing = (from: Vec3, to: Vec3) => Math.atan2(to.x - from.x, to.z - from.z)
+  const away = Math.hypot(next.x - truck.position.x, next.z - truck.position.z)
+  if (away < 0.5) {
+    truck.route!.shift()
+    return
+  }
+  // It turns on the spot if it has to, and slows for corners, so it follows the route it was given.
+  const off = turnBetween(truck.heading, bearing(truck.position, next))
+  truck.heading += Math.max(-BALANCE.truckTurnRate * TICK, Math.min(BALANCE.truckTurnRate * TICK, off))
+  const corner = after ? cruising * Math.max(0, Math.cos(turnBetween(bearing(truck.position, next), bearing(next, after)))) ** 2 : 0
+  const stoppable = Math.sqrt(corner ** 2 + 2 * BALANCE.truckCoastBraking * away)
+  approachSpeed(world, Math.min(cruising, stoppable) * Math.max(0, Math.cos(off)) ** 4, BALANCE.truckAcceleration)
 }
 
 /** The smallest turn from one heading to another: negative is left. */

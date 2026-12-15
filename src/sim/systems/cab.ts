@@ -24,6 +24,8 @@ export function leaveCab(world: World, player: Player): void {
 }
 
 function sit(world: World, player: Player, seat: Seat): void {
+  // Taking over from the Standing Order: the Truck stops where it is, rather than finishing the autopilot's route.
+  if (!inSeat(world, 'driver') && !inSeat(world, 'passenger')) world.truck.route = null
   player.place = { at: 'cab', seat }
   if (seat === 'driver') world.truck.route = null // hands on the wheel override any order
 }

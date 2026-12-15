@@ -2,6 +2,7 @@
 
 import { distance, seconds, TICK, vec, type EntityId, type Vec3 } from '../basics.ts'
 import { hasLineOfSight } from '../city/index.ts'
+import { boost } from '../boosts.ts'
 import { BALANCE, TURRETS } from '../content/index.ts'
 import { emit } from '../events.ts'
 import { newId, roll, truckShape, workingModules, type Attacker, type Enemy, type Module, type Player, type Projectile, type Target, type World } from '../world.ts'
@@ -41,13 +42,17 @@ export function fireWeapon(world: World, player: Player): void {
 /** Auto Turrets and Manned Turrets both feed themselves from any turret ammo in the Truck Inventory. */
 export function fireTurret(world: World, turret: Module, direction: Vec3): boolean {
   if (turret.turret === 'none' || world.tick < turret.nextShotAt || !payFromTruck(world, { turretAmmo: 1 })) return false
-  const { damage, range, shotsPerSecond } = TURRETS[turret.turret]
+  const { shotsPerSecond } = TURRETS[turret.turret]
+  const damage = TURRETS[turret.turret].damage * boost(world, 'turretDamage')
+  const range = turretRange(world, turret.turret)
   const eye = turretPosition(world, turret)
   turret.nextShotAt = world.tick + seconds(1 / shotsPerSecond)
   shoot(world, { side: 'team', self: { kind: 'module', id: turret.id } }, eye, direction, range, damage)
   emit(world, { type: 'noise', at: eye, loudness: 1 })
   return true
 }
+
+const turretRange = (world: World, kind: keyof typeof TURRETS): number => TURRETS[kind].range * boost(world, 'turretRange')
 
 /** One bullet. It hits at once. */
 export function shoot(world: World, by: Attacker, from: Vec3, direction: Vec3, range: number, damage: number): void {
@@ -91,7 +96,7 @@ export function tickCombat(world: World): void {
   for (const turret of workingModules(world, 'turretMount')) {
     if (turret.turret !== 'auto' || world.tick < turret.nextShotAt) continue
     const eye = turretPosition(world, turret)
-    const enemy = nearestEnemy(world, eye, TURRETS.auto.range)
+    const enemy = nearestEnemy(world, eye, turretRange(world, 'auto'))
     if (enemy) fireTurret(world, turret, towards(eye, chest(enemy.position)))
   }
 }

@@ -1,4 +1,4 @@
-// Every item in the game. To add one, add a line to the right list.
+// Every item in the game, and the Suit every Ground Player wears. To add one, add a line to the right list.
 // All numbers are placeholders until playtesting. `space` is how much room one takes up in a backpack or Cargo Hold.
 
 /**
@@ -17,17 +17,36 @@ export const WEAPONS = {
   rocketLauncher: { name: 'Rocket Launcher', space: 8, ammo: 'rockets',      damage: 150, pellets: 1, spread: 0,   splash: 5, shotsPerSecond: 1,   range: 200, magazine: 1,  reload: 3,   zoom: 1, slots: ['sight'] },
 } as const
 
-/** Armor. `absorbs` is the share of damage it stops, from 0 to 1. */
-export const ARMOR = {
-  armorVest: { name: 'Armor Vest', space: 6, absorbs: 0.3, slots: ['plate'] },
+/**
+ * Every Ground Player wears a Suit, always. It isn't an item: it can't be dropped, traded or lost.
+ * Its Upgrades are, though: when you die they stay on your Corpse, and you respawn in a bare Suit.
+ */
+export const SUIT = {
+  slots: ['plate', 'servos', 'sensors', 'lifeSupport'],
 } as const
 
-/** Upgrade parts, printed at the Fabricator and fitted to any gun or armor with the matching slot. */
+/**
+ * Upgrade parts, printed at the Fabricator. Gun Upgrades fit any gun with the matching slot; the rest fit the Suit.
+ *   magazineTimes  bullets a magazine holds
+ *   zoom           how many times further you see while aiming
+ *   noiseTimes     how far away shots can be heard
+ *   absorbs        share of damage the Suit stops
+ *   backpackTimes  room in your backpack
+ *   speedTimes     how fast you walk
+ *   visionTimes    your Vision Radius
+ *   heals          health a second, once nothing has hurt you for `after` seconds
+ */
 export const UPGRADES = {
-  extendedMagazine: { name: 'Extended Magazine', space: 1, slot: 'magazine', effect: { magazineTimes: 1.5 } },
-  scope:            { name: 'Scope',             space: 1, slot: 'sight',    effect: { zoom: 4 } },
-  silencer:         { name: 'Silencer',          space: 1, slot: 'muzzle',   effect: { noiseTimes: 0.2 } },
-  ceramicPlate:     { name: 'Ceramic Plate',     space: 2, slot: 'plate',    effect: { absorbsPlus: 0.15 } },
+  extendedMagazine: { name: 'Extended Magazine', space: 1, slot: 'magazine',    effect: { magazineTimes: 1.5 } },
+  drumMagazine:     { name: 'Drum Magazine',     space: 2, slot: 'magazine',    effect: { magazineTimes: 2 } },
+  scope:            { name: 'Scope',             space: 1, slot: 'sight',       effect: { zoom: 4 } },
+  longScope:        { name: 'Long Scope',        space: 1, slot: 'sight',       effect: { zoom: 8 } },
+  silencer:         { name: 'Silencer',          space: 1, slot: 'muzzle',      effect: { noiseTimes: 0.2 } },
+  lightPlating:     { name: 'Light Plating',     space: 2, slot: 'plate',       effect: { absorbs: 0.15 } },
+  heavyPlating:     { name: 'Heavy Plating',     space: 3, slot: 'plate',       effect: { absorbs: 0.3 } },
+  servos:           { name: 'Servos',            space: 2, slot: 'servos',      effect: { backpackTimes: 1.5, speedTimes: 1.1 } },
+  sensors:          { name: 'Sensors',           space: 1, slot: 'sensors',     effect: { visionTimes: 1.25 } },
+  lifeSupport:      { name: 'Life Support',      space: 2, slot: 'lifeSupport', effect: { heals: 2, after: 5 } },
 } as const
 
 export const SUPPLIES = {

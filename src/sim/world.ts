@@ -1,11 +1,12 @@
 // All the state of one match, as plain data. Systems read and change it; nothing else holds state.
 
 import { vec, type EntityId, type GearId, type JobId, type ModuleId, type PlayerId, type SurfaceId, type Vec3 } from './basics.ts'
+import { boost } from './boosts.ts'
 import { freeSpotNear, type City, type Shape } from './city/index.ts'
 import {
   BALANCE, MODULES, SHAPES, TEAM_SIZE, TRUCK_SIZES, UNITS,
   type Cost, type EnemyKind, type FallingWreckageKind, type GearKind, type ModuleKind, type RecipeKind, type RocketPartKind, type StackKind,
-  type TechKind, type UnitKind, type UpgradeKind, type UpgradeSlot, type WreckageKind,
+  type SuitSlot, type TechKind, type UnitKind, type UpgradeKind, type UpgradeSlot, type WreckageKind,
 } from './content/index.ts'
 import type { Input } from './commands.ts'
 import type { GameEvent } from './events.ts'
@@ -55,7 +56,7 @@ export type Rocket = {
 
 export type Item = Stack | Gear
 export type Stack = { item: StackKind; count: number }
-/** One particular gun or piece of armor, with its own upgrades. */
+/** One particular gun, with its own Upgrades. */
 export type Gear = { item: GearKind; id: GearId; fitted: Partial<Record<UpgradeSlot, UpgradeKind>>; loaded: number }
 
 // ---------- Players ----------
@@ -68,9 +69,12 @@ export type Player = {
   /** Exactly one of these is true of a player at any time. */
   place: Place
   inventory: Item[]
-  /** Which gear from the inventory is in their hands, and which armor they have on. */
+  /** Which gun from the inventory is in their hands. */
   held: GearId | null
-  worn: GearId | null
+  /** The Upgrades fitted to the Suit they always wear. */
+  suit: Partial<Record<SuitSlot, UpgradeKind>>
+  /** When something last hurt them, for Life Support. */
+  hurtAt: number
   nextShotAt: number
   /** Stops if they change guns, or aren't on foot any more. */
   reloading: { gun: GearId; doneAt: number } | null
@@ -99,10 +103,17 @@ export type Truck = {
   speed: number
   /** Points still to drive through, set by the Operator in Scanner Mode. */
   route: Vec3[] | null
+  /** What it does by itself while nobody is in the Cab. */
+  standing: StandingOrder
   size: number // which of TRUCK_SIZES it has reached
   hold: Item[] // built in, and lasts as long as the Truck
   modules: Module[]
 }
+
+export type StandingOrder =
+  | { do: 'hold' }
+  | { do: 'gather'; wreckage: EntityId | null } // the Wreckage it has picked, if any
+  | { do: 'patrol'; points: Vec3[]; next: number }
 
 export type Module = {
   id: ModuleId
@@ -197,7 +208,7 @@ export function createWorld(city: City, seed: number): World {
     city,
     random: seed,
     players: new Map(),
-    truck: { hp: BALANCE.truckHp, position: city.truckStart, heading: 0, speed: 0, route: null, size: 0, hold: [], modules: [] },
+    truck: { hp: BALANCE.truckHp, position: city.truckStart, heading: 0, speed: 0, route: null, standing: { do: 'hold' }, size: 0, hold: [], modules: [] },
     rocket: null,
     entities: new Map(),
     knowledge: { mapped: new Set(), observedSurfaces: new Set(), observedEntities: new Set(), observedPlayers: new Set() },
@@ -234,7 +245,7 @@ export function addModule(world: World, kind: ModuleKind, slot: Vec3, state: Mod
 
 export function addUnit(world: World, unit: UnitKind, position: Vec3): void {
   const id = newId<EntityId>(world)
-  world.entities.set(id, { kind: 'unit', id, position, unit, hp: UNITS[unit].hp, order: { do: 'idle' }, carrying: [], returning: false, route: null, worksAt: 0 })
+  world.entities.set(id, { kind: 'unit', id, position, unit, hp: UNITS[unit].hp * boost(world, 'unitHealth'), order: { do: 'idle' }, carrying: [], returning: false, route: null, worksAt: 0 })
 }
 
 // ---------- Looking things up ----------
@@ -250,6 +261,10 @@ export const findModule = (world: World, id: ModuleId): Module | undefined => wo
 /** A Module being deconstructed has already stopped working. */
 export const workingModules = (world: World, kind: ModuleKind): Module[] =>
   world.truck.modules.filter((m) => m.kind === kind && m.state === 'working')
+
+/** Every working Module that stores items: Cargo Holds of any size. */
+export const workingHolds = (world: World): Module[] =>
+  world.truck.modules.filter((m) => MODULES[m.kind].capacity > 0 && m.state === 'working')
 
 /** The Truck gets wider as it grows, so a bigger one no longer fits down every alley. */
 export function truckShape(world: World): Shape {

@@ -8,8 +8,9 @@ import {
   BALANCE, BUILT_IN_HOLD, ITEMS, LOOT, LOOT_SPOTS, MODULES, ROCKET_PARTS, WEAPONS, WRECKAGE,
   isGearKind, isRocketPart, isWeaponKind, keysOf, type ItemKind, type LootSpot, type Rarity, type StackKind, type WreckageKind,
 } from '../content/index.ts'
-import { besideTruck, findModule, newId, roll, workingModules, type Gear, type Item, type Player, type Stack, type World } from '../world.ts'
+import { besideTruck, findModule, newId, roll, workingHolds, type Gear, type Item, type Player, type Stack, type World } from '../world.ts'
 import { isOperator } from './cab.ts'
+import { backpackSize } from './gear.ts'
 import { isNearTruck, isUnderTruck } from './truck.ts'
 
 // ---------- Lists of items ----------
@@ -50,7 +51,7 @@ export function newItem(world: World, kind: ItemKind, count: number): Item {
 
 const holds = (world: World): { items: Item[]; capacity: number }[] => [
   { items: world.truck.hold, capacity: BUILT_IN_HOLD.capacity },
-  ...workingModules(world, 'cargoHold').map((m) => ({ items: m.contents, capacity: MODULES.cargoHold.capacity })),
+  ...workingHolds(world).map((m) => ({ items: m.contents, capacity: MODULES[m.kind].capacity })),
 ]
 
 /** How many of these fit. The tiny extra stops rounding from losing the last one. */
@@ -171,13 +172,13 @@ type Open = { items: Item[]; capacity: number }
 
 /** The items in a container, or why this player can't get at it. */
 function open(world: World, player: Player, c: Container): Open | string {
-  if (c.in === 'backpack') return { items: player.inventory, capacity: BALANCE.backpackCapacity }
+  if (c.in === 'backpack') return { items: player.inventory, capacity: backpackSize(player) }
   if (c.in === 'truckHold' || c.in === 'cargoHold') {
     if (!isOperator(world, player) && !isNearTruck(world, player)) return 'Too far from the Truck'
     if (c.in === 'truckHold') return { items: world.truck.hold, capacity: BUILT_IN_HOLD.capacity }
     const module = findModule(world, c.module)
-    if (module?.kind !== 'cargoHold' || module.state !== 'working') return "That isn't a working Cargo Hold"
-    return { items: module.contents, capacity: MODULES.cargoHold.capacity }
+    if (!module || MODULES[module.kind].capacity === 0 || module.state !== 'working') return "That isn't a working Cargo Hold"
+    return { items: module.contents, capacity: MODULES[module.kind].capacity }
   }
   if (player.place.at !== 'foot') return 'You have to be on foot'
   const feet = player.place.body.position
@@ -220,7 +221,6 @@ export const itemCommands: HandlersFor<'moveStack' | 'moveGear'> = {
       a.splice(a.indexOf(gear), 1)
       b.push(gear)
       if (from.in === 'backpack' && player.held === id) player.held = null
-      if (from.in === 'backpack' && player.worn === id) player.worn = null
       return null
     })
   },
