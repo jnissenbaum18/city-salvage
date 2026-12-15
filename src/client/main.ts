@@ -1,19 +1,22 @@
 // The browser page: connects to the server and reads the keyboard and mouse. Built by: npm run build
-// The 3D drawing is in draw.ts, everything over it in hud.ts, what E does in interact.ts, and what the client knows
+// The 3D drawing is in draw.ts, everything over it in hud.ts, what E does in interact.ts, Scanner Mode in scanner.ts, and what the client knows
 // in client.ts.
 //
 // Controls: WASD to walk, Shift to sprint, the mouse once captured, two fingers on a trackpad, or the arrow keys to look, Space to jump, any mouse button to
 // fire, Q (held) to aim, R to reload, 1-3 to pick a gun, E to use what's in front of you, G to Ping, I for the inventory.
+// In the Cab, Tab changes seats. The passenger seat is Scanner Mode, where clicks select and order (scanner.ts),
+// two fingers or WASD pan the map and a pinch zooms it.
 
 import { TICKS_PER_SECOND, vec, type Vec3 } from '../sim/basics.ts'
 import { buildCity, hasLineOfSight } from '../sim/city/index.ts'
 import { CITY } from '../sim/content/map.ts'
 import { EYE } from '../sim/systems/aim.ts'
 import type { Gear } from '../sim/world.ts'
-import { createClient, type Renderer, type State } from './client.ts'
+import { createClient, type Renderer, type Screen, type State } from './client.ts'
 import { createDrawing, type Look } from './draw.ts'
 import { createHud } from './hud.ts'
 import { actionFor, pingMeaning, type Action } from './interact.ts'
+import { createScanner } from './scanner.ts'
 
 const canvas = document.getElementById('game') as HTMLCanvasElement
 
@@ -52,8 +55,16 @@ const SWIPING = 0.005 // radians for each pixel two fingers slide on a trackpad
 /** Playing once the page has your keys: after a click on it. The mouse only looks around once it's captured too. */
 const playing = () => document.activeElement === canvas && !inventoryOpen
 const captured = () => document.pointerLockElement === canvas
+/** In the passenger seat, the mouse is for the map rather than for looking and shooting. */
+const scanning = () => screenNow === 'scanner'
+/** Where the pointer is on the canvas, in CSS pixels. */
+const onCanvas = (e: PointerEvent) => {
+  const box = canvas.getBoundingClientRect()
+  return { x: e.clientX - box.left, y: e.clientY - box.top }
+}
 
 addEventListener('keydown', (e) => {
+  if (e.code === 'Tab' && stateNow?.view?.you.place.at === 'cab') e.preventDefault() // Tab changes seats, not focus
   held.add(e.code)
   if (e.code === 'Space') tapped.jump = true
   if (!e.repeat) pressed(e.code)
@@ -61,14 +72,19 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => held.delete(e.code))
 canvas.addEventListener('blur', () => { held.clear(); firing = false })
 // Pointer events, not mouse events: Babylon.js cancels pointerdown on the canvas, and then the browser sends no mousedown.
-canvas.addEventListener('pointerdown', () => {
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.focus()
+  if (scanning()) return scanner.down(onCanvas(e), e.shiftKey)
   // Every click fires, with any button, including the one that gives the game the keys: some browsers (and the
   // Claude app's browser pane) take the keys away whenever you click elsewhere, and a stray shot does no harm.
-  canvas.focus()
   if (!captured()) capture()
   if (!inventoryOpen) firing = tapped.fire = true
 })
-addEventListener('pointerup', () => { firing = false })
+addEventListener('pointermove', (e) => { if (scanning()) scanner.move(onCanvas(e)) })
+addEventListener('pointerup', (e) => {
+  firing = false
+  if (scanning() && stateNow?.view) scanner.up(onCanvas(e), stateNow.view)
+})
 canvas.addEventListener('contextmenu', (e) => e.preventDefault())
 addEventListener('mousemove', (e) => {
   if (!captured()) return
@@ -82,8 +98,14 @@ addEventListener('mousemove', (e) => {
  */
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault() // otherwise a sideways swipe goes back a page
-  if (e.ctrlKey || !stateNow?.view || inventoryOpen) return
   const pixels = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1
+  if (scanning()) {
+    // In the Scanner two fingers drag the map, and a pinch zooms it.
+    if (e.ctrlKey) scanner.zoom(e.deltaY * pixels)
+    else scanner.slide(e.deltaX * pixels, e.deltaY * pixels)
+    return
+  }
+  if (e.ctrlKey || !stateNow?.view || inventoryOpen) return
   turn(-e.deltaX * pixels * SWIPING, e.deltaY * pixels * SWIPING)
 }, { passive: false })
 
@@ -105,6 +127,8 @@ function pressed(code: string): void {
   if (code === 'KeyI' || (code === 'Escape' && inventoryOpen)) return setInventory(!inventoryOpen && code === 'KeyI')
   if (!playing()) return
   const command = (c: Parameters<typeof client.send>[0] & { type: 'command' }) => client.send(c)
+  if (code === 'Tab' && view.you.place.at === 'cab') command({ type: 'command', command: { type: 'switchSeat' } })
+  if (code === 'Escape' && scanning()) scanner.escape()
   if (code === 'KeyR') command({ type: 'command', command: { type: 'reload' } })
   if (code === 'KeyE' && action) {
     if ('command' in action) command({ type: 'command', command: action.command })
@@ -140,10 +164,15 @@ let stateNow: State | null = null
 let inMatch = false
 /** What E would do now. */
 let action: Action | null = null
+let screenNow: Screen | null = null
 
 const city = buildCity(CITY) // the same city the server builds, from the same map file
-const drawing = createDrawing(canvas, city, () => look)
-const hud = createHud((message) => client.send(message), () => client.closeEndScreen(), () => setInventory(false))
+const scanner = createScanner((command) => client.send({ type: 'command', command }), {
+  project: (at) => drawing.project(at),
+  cityAt: (x, y) => drawing.cityAt(x, y),
+})
+const drawing = createDrawing(canvas, city, () => look, () => scanner.camera)
+const hud = createHud((message) => client.send(message), () => client.closeEndScreen(), () => setInventory(false), scanner)
 const renderer: Renderer = {
   draw(screen, s) {
     // Joining or rejoining a match, carry on looking where the server says you were.
@@ -154,6 +183,14 @@ const renderer: Renderer = {
     inMatch = s.view !== null
     if (!inMatch || (screen !== 'firstPerson' && inventoryOpen)) inventoryOpen = false
     stateNow = s
+    if (screen === 'scanner' && s.view) {
+      if (screenNow !== 'scanner') {
+        scanner.open(s.view) // looking at the Truck
+        document.exitPointerLock()
+      }
+      scanner.tidy(s.view)
+    }
+    screenNow = screen
     action = s.view && s.view.phase.name !== 'ended' ? actionFor(s.view, s.predicted, look) : null
     drawing.draw(screen, s)
     const feet = s.predicted?.position
@@ -175,7 +212,8 @@ connect()
 // What you hold goes to the server once a tick, in a match.
 setInterval(() => {
   if (!stateNow?.view || stateNow.view.phase.name === 'ended') return
-  const on = playing()
+  if (scanning() && playing()) scanner.pan(axis('KeyD', 'KeyA'), axis('KeyW', 'KeyS'), 1 / TICKS_PER_SECOND)
+  const on = playing() && !scanning() // in the Scanner the keys move the map, not you
   if (on) {
     turn(axis('ArrowRight', 'ArrowLeft') * TURNING / TICKS_PER_SECOND, axis('ArrowUp', 'ArrowDown') * TURNING / TICKS_PER_SECOND)
   }

@@ -34,7 +34,6 @@ From `AUTOPILOT` in [balance.ts](../../src/sim/content/balance.ts).
 
 ## Not built yet
 
-- No Scanner screen for setting a Standing Order or placing patrol points yet (pass 6).
 - It doesn't run away when the Truck is badly damaged, and doesn't avoid enemies on its route.
 - An AI that also does the Operator's other jobs (spending Salvage, Research) isn't planned yet. See issue #8 and the research note on the `research/rts-fps-hybrids` branch.
 

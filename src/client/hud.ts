@@ -13,6 +13,7 @@ import type { Entity, Gear, Item, PingMeaning, World } from '../sim/world.ts'
 import type { ToServer } from '../protocol.ts'
 import type { Screen, State } from './client.ts'
 import { nearTruck, pilesNear, type Action } from './interact.ts'
+import { commandBar, pressButton, scannerMarks, SCANNER_HINT, type Scanner } from './scanner-hud.ts'
 
 const $ = (id: string) => document.getElementById(id)!
 
@@ -31,7 +32,7 @@ export type Frame = {
 const FEED_SECONDS = 5
 const GUN_SLOTS = 3
 
-export function createHud(send: (message: ToServer) => void, closeEndScreen: () => void, closeInventory: () => void) {
+export function createHud(send: (message: ToServer) => void, closeEndScreen: () => void, closeInventory: () => void, scanner: Scanner) {
   const feed: { text: string; until: number }[] = []
   let lastView: View | null = null
   let lastHp = Infinity
@@ -46,6 +47,13 @@ export function createHud(send: (message: ToServer) => void, closeEndScreen: () 
     if (action === 'closeInventory' || (!button && e.target === $('panel'))) closeInventory()
   })
 
+  // The Scanner's command bar. The click mustn't reach the city underneath, or it would give an order too.
+  $('commands').addEventListener('pointerdown', (e) => e.stopPropagation())
+  $('commands').addEventListener('click', (e) => {
+    const name = (e.target as HTMLElement).closest<HTMLElement>('[data-scan]')?.dataset['scan']
+    if (name && lastView) pressButton(name, lastView, scanner)
+  })
+
   function show(f: Frame): void {
     const { view } = f.state
     hearEvents(view)
@@ -57,6 +65,9 @@ export function createHud(send: (message: ToServer) => void, closeEndScreen: () 
       showMarks(view, f)
       showHurt(view)
     }
+    const scanning = inMatch && f.screen === 'scanner'
+    $('commands').hidden = !scanning
+    if (scanning) setHtml('commands', commandBar(view, scanner))
     showPanel(f)
   }
 
@@ -77,10 +88,11 @@ export function createHud(send: (message: ToServer) => void, closeEndScreen: () 
       const ammo = held && you.reloading ? 'reloading' : `${gun.loaded} / ${spare}`
       return `<div class="slot${held ? ' held' : ''}"><b>${i + 1}</b> ${escape(stats.name)}<span>${ammo}</span></div>`
     })
-    setHtml('top', `${health}${truck}<div id="slots">${slots.join('')}</div>`)
+    setHtml('top', `${health}${truck}${screen === 'firstPerson' ? `<div id="slots">${slots.join('')}</div>` : ''}`)
     const hint = screen === 'firstPerson'
       ? 'WASD move · two fingers look · Shift sprint · Space jump · click fire · Q aim · R reload · 1-3 guns · E use · G ping · I inventory'
-      : screen === 'drive' ? 'WASD drive · E get out' : ''
+      : screen === 'drive' ? 'WASD drive · Tab Scanner · E get out'
+      : screen === 'scanner' ? SCANNER_HINT : ''
     setHtml('hint', escape(hint))
   }
 
@@ -91,7 +103,7 @@ export function createHud(send: (message: ToServer) => void, closeEndScreen: () 
     $('crosshair').hidden = !onFoot || f.inventoryOpen
     const prompt = $('prompt')
     const { action } = f
-    if (!action || f.inventoryOpen) {
+    if (!action || f.inventoryOpen || f.screen === 'scanner') { // the Scanner's hint says what E does, out of the map's way
       prompt.hidden = true
     } else {
       prompt.hidden = false
@@ -105,13 +117,14 @@ export function createHud(send: (message: ToServer) => void, closeEndScreen: () 
     const patient = reviving && view.team.find((t) => t.id === reviving.who)
     const left = reviving ? Math.max(0, (reviving.doneAt - view.tick) / TICKS_PER_SECOND) : 0
     setHtml('reviving', patient ? `Reviving ${escape(patient.name)}: ${left.toFixed(1)} s. Hold still` : '')
-    if (!f.playing && !f.inventoryOpen && (onFoot || f.screen === 'drive')) setHtml('reviving', 'Click to play')
+    if (!f.playing && !f.inventoryOpen && (onFoot || f.screen === 'drive' || f.screen === 'scanner')) setHtml('reviving', 'Click to play')
   }
 
   // ---------- Over things in the city: enemy health bars and Pings ----------
 
   function showMarks(view: View, f: Frame): void {
-    $('marks').innerHTML = healthBars(view, f).join('') + pingLabels(view, f).join('')
+    if (f.screen === 'scanner') $('marks').innerHTML = scannerMarks(view, scanner, f.project) + pingLabels(view, f).join('')
+    else $('marks').innerHTML = healthBars(view, f).join('') + pingLabels(view, f).join('')
   }
 
   /** A bar over every enemy you can see that's near enough: the Stranded, their machines, Sentries and Barricades. */
@@ -205,10 +218,10 @@ export function createHud(send: (message: ToServer) => void, closeEndScreen: () 
         const left = place.at === 'downed' ? Math.ceil((place.bleed / health) * bleedSeconds) : 0
         return setHtml('panel', `<div class="box"><h1>Downed</h1>A teammate can revive you. You bleed out in ${left} s</div>`)
       }
-      case 'scanner': case 'turret': case 'aboard':
+      case 'turret': case 'aboard':
         // Not built yet (pass 6, later).
         return setHtml('panel', f.playing ? '' : `<div class="box"><h1>${screen}: not drawn yet</h1>Click to play. E to get out.</div>`)
-      case 'drive': case 'firstPerson': return setHtml('panel', '')
+      case 'drive': case 'firstPerson': case 'scanner': return setHtml('panel', '')
     }
   }
 

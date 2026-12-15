@@ -41,5 +41,8 @@ Open the address `npm start` prints. Each page gets a party link to share; press
 | E | Use what's in front of you: revive a Downed teammate you're looking at, search a pile or a body, get in or out of the Cab. A prompt shows when there's something to use |
 | G | Ping what you're looking at: an enemy, loot, or "go here" |
 | I | Inventory: your backpack, piles within reach and the Truck's hold |
+| Tab (in the Cab) | Change seats: the driver's seat drives, the passenger seat is Scanner Mode |
+
+In Scanner Mode, the passenger seat, the city is drawn from above in blue: dark where the team has Mapped it, bright where someone can see it now. Click a Unit to select it, drag a box to select several, and Shift-click to add or remove one. With Units selected, one click gives the order that fits what's under it: Wreckage, gather it; Salvage or a Rocket Part on the ground, fetch it; an enemy, attack it; anywhere else, move there. Two fingers or WASD pan the map, a pinch zooms, and Esc clears the selection. The bar along the bottom stops, drops or repairs with the selected Units, moves the Truck, and sets its Standing Order (Hold, Gather, or Patrol between points you click).
 
 Add `?name=You` to the link to set your name. While testing, every match has practice targets (five Stranded that stand still around the Truck) and every player spawns with an Assault Rifle and a Rocket Launcher in slots 2 and 3, besides the pistol. Start the server with `PRACTICE=0 npm start` for a real match without them. Both are listed in `src/sim/content/practice.ts`.

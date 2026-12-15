@@ -74,7 +74,7 @@ Starting Robots (5) and the free Robot wait (30 s) are in [balance.ts](../../src
 
 ## Not built yet
 
-- Selection groups and the RTS interface on screen (pass 6).
+- Numbered selection groups (Ctrl and a number). Selecting, box selecting and one-click orders are built in Scanner Mode.
 - Spreading route-finding over several ticks when many Units are ordered at once (pass 6).
 
 ## Where it lives

@@ -11,6 +11,7 @@ import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.js'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color.js'
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js'
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js'
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js'
@@ -18,7 +19,8 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh.js'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js'
 import { Scene } from '@babylonjs/core/scene.js'
-import { distance, type Vec3 } from '../sim/basics.ts'
+import { distance, type SurfaceId, type Vec3 } from '../sim/basics.ts'
+import { groundHeight, raycast } from '../sim/city/index.ts'
 import { GROUND_STEP, type City } from '../sim/city/plan.ts'
 import { MODULES, SHAPES, TRUCK_SIZES, type RoleKind, type WeaponKind } from '../sim/content/index.ts'
 import { EYE } from '../sim/systems/aim.ts'
@@ -28,6 +30,7 @@ import type { Entity, PingMeaning } from '../sim/world.ts'
 import type { View } from '../sim/view.ts'
 import type { Renderer, Screen, State } from './client.ts'
 import { GUN_MODELS } from './gun-models.ts'
+import type { ScannerCamera } from './scanner.ts'
 
 const SMOOTHING = 0.35 // how far others move towards where the server says they are, each frame
 const FOV = 1.2 // radians, side to side
@@ -39,12 +42,18 @@ export type Look = { yaw: number; pitch: number; aim: boolean }
 export type Drawing = Renderer & {
   /** Where a point in the city is on the page, in CSS pixels, or null if it's behind you. Good until the next frame. */
   project(at: Vec3): { x: number; y: number } | null
+  /** The point in the city under this spot on the page (CSS pixels): the ground, a roof or a wall. */
+  cityAt(x: number, y: number): Vec3 | null
 }
 
-export function createDrawing(canvas: HTMLCanvasElement, city: City, look: () => Look): Drawing {
+const SKY = new Color4(0.62, 0.72, 0.82, 1)
+const SCANNER_BACKGROUND = new Color4(0.02, 0.04, 0.1, 1)
+const SCANNER_TILT = 0.93 // radians the Scanner looks down from level: steep, but walls still show
+
+export function createDrawing(canvas: HTMLCanvasElement, city: City, look: () => Look, scannerCamera: () => ScannerCamera): Drawing {
   const engine = new Engine(canvas, true)
   const scene = new Scene(engine)
-  scene.clearColor = new Color4(0.62, 0.72, 0.82, 1)
+  scene.clearColor = SKY
   scene.fogMode = Scene.FOGMODE_EXP2
   scene.fogDensity = 0.004
   scene.fogColor = new Color3(0.62, 0.72, 0.82)
@@ -57,7 +66,8 @@ export function createDrawing(canvas: HTMLCanvasElement, city: City, look: () =>
   camera.inputs.clear() // the game turns it, not Babylon
 
   const paint = cachedPaint(scene)
-  drawCity(scene, city, paint)
+  const solid = drawCity(scene, city, paint)
+  const blue = scannerCity(scene, city)
   const truck = truckDrawing(scene, paint)
   const gun = gunInHands(scene, camera, paint)
   const things = new Map<string, { mesh: Mesh; shape: string }>()
@@ -69,6 +79,13 @@ export function createDrawing(canvas: HTMLCanvasElement, city: City, look: () =>
   function draw(screen: Screen, state: State): void {
     const { view } = state
     const now = performance.now()
+    // The Scanner shows the city in blue, as the team knows it, instead of as it is.
+    const scanning = screen === 'scanner'
+    for (const mesh of solid) mesh.setEnabled(!scanning)
+    blue.mesh.setEnabled(scanning)
+    scene.clearColor = scanning ? SCANNER_BACKGROUND : SKY
+    scene.fogMode = scanning ? Scene.FOGMODE_NONE : Scene.FOGMODE_EXP2
+    if (scanning && view) blue.update(state.mapped, view.observedSurfaces)
     if (view) {
       truck.update(view)
       syncThings(view, state.you)
@@ -95,6 +112,12 @@ export function createDrawing(canvas: HTMLCanvasElement, city: City, look: () =>
       const held = heldWeapon(you)
       const stats = held && weaponStats(held)
       if (look.aim && stats?.aims) camera.fov = FOV / Math.max(1.25, stats.zoom) // a scope zooms right in; iron sights a little
+    } else if (screen === 'scanner') {
+      // From above and to the south, looking north, so north is up the screen.
+      const { x, z, distance } = scannerCamera()
+      const ground = groundHeight(city, x, z)
+      camera.position.set(x, ground + distance * Math.sin(SCANNER_TILT), z - distance * Math.cos(SCANNER_TILT))
+      camera.rotation.set(SCANNER_TILT, 0, 0)
     } else if (screen === 'downed') {
       camera.position.set(at.x, at.y + 0.5, at.z)
       camera.rotation.set(0.2, look.yaw, 0.4)
@@ -182,7 +205,18 @@ export function createDrawing(canvas: HTMLCanvasElement, city: City, look: () =>
     return { x: (p.x * canvas.clientWidth) / width, y: (p.y * canvas.clientHeight) / height }
   }
 
-  return { draw, project }
+  function cityAt(x: number, y: number): Vec3 | null {
+    const width = engine.getRenderWidth()
+    const height = engine.getRenderHeight()
+    const [px, py] = [(x * width) / canvas.clientWidth, (y * height) / canvas.clientHeight]
+    const through = (depth: number) =>
+      Vector3.Unproject(new Vector3(px, py, depth), width, height, Matrix.IdentityReadOnly, camera.getViewMatrix(), camera.getProjectionMatrix())
+    const near = through(0)
+    const ahead = through(1).subtract(near).normalize().scale(2000)
+    return raycast(city, { x: near.x, y: near.y, z: near.z }, { x: near.x + ahead.x, y: near.y + ahead.y, z: near.z + ahead.z })
+  }
+
+  return { draw, project, cityAt }
 }
 
 const ROLE_COLOURS: Record<RoleKind, [number, number, number]> = {
@@ -194,7 +228,7 @@ const ROLE_COLOURS: Record<RoleKind, [number, number, number]> = {
 
 // ---------- The city ----------
 
-function drawCity(scene: Scene, city: City, paint: Paint): void {
+function drawCity(scene: Scene, city: City, paint: Paint): Mesh[] {
   // The ground: one mesh following the height grid.
   const size = city.half * 2
   const n = size / GROUND_STEP + 1
@@ -229,6 +263,92 @@ function drawCity(scene: Scene, city: City, paint: Paint): void {
   })
   const buildings = Mesh.MergeMeshes(boxes, true, true)
   if (buildings) buildings.material = paint(0.72, 0.7, 0.66)
+  return buildings ? [ground, buildings] : [ground]
+}
+
+// ---------- The city in the Scanner ----------
+
+// Each surface is one flat square, coloured by what the team knows of it:
+//   never seen   not drawn
+//   Mapped       dark blue (seen before)
+//   Observed     bright blue (someone on the team can see it now)
+const OBSERVED_BLUE: Record<'ground' | 'wall' | 'roof', [number, number, number]> = {
+  ground: [0.12, 0.38, 0.68],
+  wall: [0.3, 0.7, 1.0],
+  roof: [0.45, 0.82, 1.0],
+}
+const MAPPED_SHARE = 0.35 // how bright Mapped is next to Observed
+
+function scannerCity(scene: Scene, city: City) {
+  // Four corners for every surface, built once. Only the indices and colours change.
+  const positions: number[] = []
+  const shades: number[] = [] // how light each surface is, so walls facing different ways read apart
+  for (const s of city.surfaces) {
+    for (const c of cornersOf(city, s)) positions.push(c.x, c.y, c.z)
+    shades.push(s.kind === 'wall' ? 0.75 + 0.25 * (s.normal.x * 0.6 + s.normal.z * 0.8 + 1) / 2 : 1)
+  }
+  const mesh = new Mesh('scanner-city', scene)
+  mesh.setVerticesData(VertexBuffer.PositionKind, positions, false)
+  mesh.setVerticesData(VertexBuffer.ColorKind, new Array((positions.length / 3) * 4).fill(0), true)
+  mesh.setIndices([])
+  const material = new StandardMaterial('scanner-city', scene)
+  material.disableLighting = true
+  material.diffuseColor = Color3.White()
+  material.emissiveColor = Color3.White()
+  material.backFaceCulling = false
+  mesh.material = material
+  mesh.setEnabled(false)
+
+  const index = new Map<SurfaceId, number>(city.surfaces.map((s, i) => [s.id, i]))
+  let drawnMapped = -1
+  let drawnObserved: SurfaceId[] = []
+  let shown: number[] = []
+
+  return {
+    mesh,
+    /** Draws what's newly Mapped or Observed. Cheap when nothing has changed. */
+    update(mapped: Set<SurfaceId>, observed: SurfaceId[]) {
+      if (mapped.size === drawnMapped && observed === drawnObserved) return
+      const bright = new Set(observed)
+      if (mapped.size !== drawnMapped || observed.some((id) => !mapped.has(id))) {
+        shown = [...new Set([...mapped, ...observed])].map((id) => index.get(id)).filter((i): i is number => i !== undefined)
+        const indices: number[] = []
+        for (const i of shown) indices.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3)
+        mesh.setIndices(indices)
+        drawnMapped = mapped.size
+      }
+      drawnObserved = observed
+      const colours = new Float32Array((positions.length / 3) * 4)
+      for (const i of shown) {
+        const s = city.surfaces[i]!
+        const share = (bright.has(s.id) ? 1 : MAPPED_SHARE) * shades[i]!
+        const [r, g, b] = OBSERVED_BLUE[s.kind]
+        for (let k = 0; k < 4; k++) colours.set([r * share, g * share, b * share, 1], (i * 4 + k) * 4)
+      }
+      mesh.updateVerticesData(VertexBuffer.ColorKind, colours)
+    },
+  }
+}
+
+/** A surface's four corners, going round. */
+function cornersOf(city: City, s: { kind: 'ground' | 'wall' | 'roof'; centre: Vec3; normal: Vec3; width: number; height: number }): Vec3[] {
+  const { centre: c, width: w, height: h } = s
+  if (s.kind === 'ground') {
+    // A cell of the ground, following its slope, just above it so it doesn't flicker.
+    const at = (x: number, z: number) => ({ x, y: groundHeight(city, x, z) + 0.05, z })
+    return [at(c.x - w / 2, c.z - h / 2), at(c.x + w / 2, c.z - h / 2), at(c.x + w / 2, c.z + h / 2), at(c.x - w / 2, c.z + h / 2)]
+  }
+  if (s.kind === 'roof')
+    return [{ x: c.x - w / 2, y: c.y, z: c.z - h / 2 }, { x: c.x + w / 2, y: c.y, z: c.z - h / 2 }, { x: c.x + w / 2, y: c.y, z: c.z + h / 2 }, { x: c.x - w / 2, y: c.y, z: c.z + h / 2 }]
+  // A wall: it runs along x if it faces north or south, along z if it faces east or west.
+  const along = Math.abs(s.normal.z) > 0.5 ? { x: w / 2, z: 0 } : { x: 0, z: w / 2 }
+  const [low, high] = [c.y - h / 2, c.y + h / 2]
+  return [
+    { x: c.x - along.x, y: low, z: c.z - along.z },
+    { x: c.x + along.x, y: low, z: c.z + along.z },
+    { x: c.x + along.x, y: high, z: c.z + along.z },
+    { x: c.x - along.x, y: high, z: c.z - along.z },
+  ]
 }
 
 // ---------- The Truck ----------

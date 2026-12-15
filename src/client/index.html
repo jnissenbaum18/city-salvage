@@ -47,6 +47,25 @@
     .ping small { display: block; font-weight: 400; font-size: 11px; color: #ddd; }
     .ping.go { color: #6cf; } .ping.danger { color: #f93; } .ping.enemy { color: #f55; } .ping.loot { color: #fd4; } .ping.defend { color: #6f6; }
 
+    /* Scanner Mode: markers over the blue city, and the command bar */
+    .scan-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.6); }
+    .scan-dot.unit { background: #5e5; }
+    .scan-dot.unit.selected { box-shadow: 0 0 0 3px #020a18, 0 0 0 5px #fff; }
+    .scan-dot.enemy { background: #f44; } .scan-dot.enemy.downed { background: #822; } .scan-dot.enemy.small { width: 8px; height: 8px; margin: -4px 0 0 -4px; }
+    .scan-dot.wreckage { background: #f93; border-radius: 2px; } .scan-dot.wreckage.falling { background: none; border: 2px solid #f93; }
+    .scan-dot.salvage { background: #fd4; width: 7px; height: 7px; margin: -3px 0 0 -3px; } .scan-dot.part { background: #fd4; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 3px; border: 2px solid #fff; }
+    .scan-dot.corpse { background: #777; width: 7px; height: 7px; margin: -3px 0 0 -3px; }
+    .scan-dot.route { background: #fff; width: 5px; height: 5px; margin: -2px 0 0 -2px; opacity: 0.7; }
+    .scan-mark { position: absolute; transform: translate(-50%, -100%); padding: 1px 6px; border-radius: 3px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .scan-mark.truck { background: #fff; color: #023; } .scan-mark.mate { background: rgba(255, 255, 255, 0.25); }
+    .scan-mark.patrol { background: #6cf; color: #023; } .scan-mark.flash { color: #fff; background: rgba(40, 160, 90, 0.85); }
+    .scan-box { position: absolute; border: 1px solid #8cf; background: rgba(120, 190, 255, 0.15); }
+    #commands { left: 50%; bottom: 40px; transform: translateX(-50%); width: max-content; max-width: 96vw; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 10px; pointer-events: auto; white-space: nowrap; }
+    #commands .group { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: rgba(6, 14, 30, 0.85); border: 1px solid #246; border-radius: 6px; }
+    #commands .what { color: #9cf; font-size: 13px; margin: 0 4px; }
+    #commands button { font: inherit; font-size: 13px; padding: 4px 10px; cursor: pointer; background: #134; color: #def; border: 1px solid #368; border-radius: 4px; }
+    #commands button.on { background: #3a7; border-color: #6d9; color: #fff; }
+
     /* Menus and the inventory */
     #panel { inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: auto; background: rgba(20, 22, 26, 0.75); }
     #panel:empty { display: none; }
@@ -75,6 +94,7 @@
     <div id="feed"></div>
     <div id="hint"></div>
   </div>
+  <div id="commands" class="layer" hidden></div>
   <div id="panel" class="layer"></div>
   <script type="module" src="/client.js"></script>
 </body>

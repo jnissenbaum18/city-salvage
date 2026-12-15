@@ -112,7 +112,7 @@ Turrets: Auto 10 damage, 45 m, 5 shots/s; Manned 20 damage, 90 m, 5 shots/s, bef
 ## Not built yet
 
 - Light vehicles such as motorcycles (later).
-- Drawing Drive Mode, the Scanner and Module screens (pass 6).
+- Drawing Drive Mode and the Module screens (pass 6). Scanner Mode is drawn, with Move the Truck, Stop the Truck and the Standing Order on its command bar.
 - OPEN 6: a term for the back of the Truck.
 - Drawing the inside, and turning the player's view as the Truck turns under them (pass 6).
 

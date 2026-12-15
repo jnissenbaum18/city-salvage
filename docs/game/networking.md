@@ -67,11 +67,13 @@ The tick number and phase; you (health, place, backpack, input number); each tea
 - A prompt beside whatever E would use. The browser works out what that is (interact.ts); the server still checks the command.
 - The inventory (I): your backpack with Equip, Use, Store and Drop; piles and bodies within reach, to take from; the Truck's hold when you're beside it.
 - A feed of Shouts, teammates going Downed, revived or dying, and why a command was refused.
+- Scanner Mode (the passenger seat; Tab changes seats): the city from above in blue, each surface dark if Mapped and bright if Observed, and nothing where the team has never looked. A marker on every Unit, teammate, enemy, Wreckage, pile of Salvage and Rocket Part the team can see, and the Truck with its route. Clicks select Units and order them (scanner.ts); the command bar along the bottom (scanner-hud.ts) has the selected Units' orders, Move and Stop the Truck, and its Standing Order. The camera pans with two fingers or WASD and zooms with a pinch.
 - Menus for connecting, a refused join, the party lobby, the match queue, Downed, dead and the end of the match.
 
 ## Not built yet (pass 6)
 
-- Drawing Drive Mode, the Scanner, the Field Map, turrets and the Rocket. You can drive, but the camera only watches from behind the Truck.
+- Drawing Drive Mode, the Field Map, turrets and the Rocket. You can drive, but the camera only watches from behind the Truck.
+- The Scanner's second slice: the Queues, the Truck Inventory, Modules and Rocket panels, Vision Radius bubbles, and Pinging on the map.
 - Turning your view with the Truck while you ride in its back.
 - Sending only what changed in each view, not the whole thing.
 - Playing events as sounds and effects.
@@ -89,6 +91,8 @@ The tick number and phase; you (health, place, backpack, input number); each tea
 - [main.ts](../../src/client/main.ts): the browser page: connecting, keys and mouse.
 - [hud.ts](../../src/client/hud.ts): everything over the 3D view: the HUD, the E prompt, Ping labels, the inventory and the menus.
 - [interact.ts](../../src/client/interact.ts): what E does right now, and what G Pings.
+- [scanner.ts](../../src/client/scanner.ts): Scanner Mode's camera, selection and what each click orders.
+- [scanner-hud.ts](../../src/client/scanner-hud.ts): the Scanner's markers and command bar.
 - [draw.ts](../../src/client/draw.ts): the drawing, in Babylon.js. The only file that knows the engine.
 - [screens.ts](../../src/client/screens.ts): what each screen will show; first person and the menus are built.
 - [view.ts](../../src/sim/view.ts): what each player is told.

@@ -60,7 +60,7 @@ Vision is worked out again ten times a second (every third tick), after everythi
 
 ## Not built yet
 
-- Drawing the Scanner's bright and dark blue surfaces, Vision Radius bubbles, the Field Map and Silhouettes (pass 6). The client already keeps every Mapped surface.
+- Drawing Vision Radius bubbles, the Field Map and Silhouettes (pass 6). The Scanner already draws Mapped surfaces dark blue and Observed ones bright.
 - The Stranded have sight of their own, by the same sight lines, shared within each Crew (see [stranded.md](stranded.md)). The Crews' machines don't see for the team: the team only sees them while it Observes them.
 - Known limit: the ground is Mapped in 8 m squares, so a square crossed by a wall counts as seen from either side.
 
