@@ -1,13 +1,17 @@
-import { distance, seconds, vec, type Vec3 } from '../src/sim/basics.ts'
+import { distance, seconds, vec, type PlayerId, type Vec3 } from '../src/sim/basics.ts'
 import type { Shout } from '../src/sim/content/index.ts'
 import type { GameEvent } from '../src/sim/events.ts'
-import { hit } from '../src/sim/systems/combat.ts'
+import { hit, shoot } from '../src/sim/systems/combat.ts'
 import { weaponStats } from '../src/sim/systems/gear.ts'
 import { addWreckage, countIn, newItem } from '../src/sim/systems/items.ts'
-import { addCrew } from '../src/sim/systems/stranded.ts'
+import { addCrew, spawnPracticeTargets } from '../src/sim/systems/stranded.ts'
 import type { Crew, Gear, Stranded, Unit, World } from '../src/sim/world.ts'
+import { PRACTICE_TARGETS, SHAPES } from '../src/sim/content/index.ts'
 import { BALANCE, CREWS, RECIPES, ROLES, STRANDED, WEAPONS } from './shared.ts'
-import { check, feet, play, same, STRANDED_SHOT, type Person } from './harness.ts'
+
+const STRANDED_SIZE = SHAPES.stranded
+import { check, dummy, feet, openField, play, same, STRANDED_SHOT, type Person } from './harness.ts'
+import { newMatchWorld } from '../src/sim/match.ts'
 
 type M = ReturnType<typeof play>
 
@@ -31,6 +35,60 @@ const said = (events: GameEvent[], line: Shout) => events.some((e) => e.type ===
 const shotBy = (m: M, p: Person) => ({ side: 'team' as const, self: { kind: 'player' as const, id: m.player(p).id } })
 
 export const stranded: Record<string, () => void> = {
+  'one of the Stranded is a bigger target than a player: hit anywhere up to 2.2 m'() {
+    const m = play(['Ana'])
+    const target = dummy(m.world, vec(50, 0, 20)) // well away from the Truck
+    const heard = (height: number) => {
+      shoot(m.world, shotBy(m, m.a), vec(50, height, 0), vec(0, 0, 1), 50, 1)
+      return m.world.events.at(-1)
+    }
+    const hp = target.hp
+    heard(2.1)
+    check('hit near the top of the head', target.hp < hp)
+    heard(2.3)
+    check('missed just above it', target.hp === hp - 1)
+    m.world.events.length = 0
+    const shot = heard(1)
+    check('each shot is told to clients, with where it stopped', shot?.type === 'shot' && Math.abs(shot.to.z - (20 - STRANDED_SIZE.radius)) < 0.01)
+  },
+
+  'each of the Stranded knows its full health, so the team can see how hurt it is'() {
+    const m = play(['Ana'])
+    const target = dummy(m.world, vec(50, 0, 20))
+    same('unhurt', target.hp, target.maxHp)
+    hit(m.world, { kind: 'entity', id: target.id }, 30, shotBy(m, m.a))
+    check(`hurt (${target.hp} of ${target.maxHp})`, target.hp < target.maxHp)
+    m.run(seconds(1)) // long enough for the team to have looked around
+    const told = m.a.view.entities.find((e) => e.id === target.id)
+    check('players in sight are told both', told?.kind === 'stranded' && told.hp === target.hp && told.maxHp === target.maxHp)
+  },
+
+  'while testing, every player spawns with an assault rifle and rocket launcher after the pistol, loaded and with spare ammunition'() {
+    const world = newMatchWorld(openField, 1, [{ id: 'p1' as PlayerId, name: 'Ana' }], true)
+    const ana = world.players.get('p1' as PlayerId)!
+    const guns = ana.inventory.filter((i): i is Gear => 'id' in i)
+    same('slots 1 to 3', guns.map((g) => g.item), ['pistol', 'assaultRifle', 'rocketLauncher'])
+    check('loaded', guns.every((g) => g.loaded === WEAPONS[g.item].magazine))
+    check('with rockets', countIn(ana.inventory, 'rockets') === 6)
+    same('and Stranded to shoot at', [...world.entities.values()].filter((e) => e.kind === 'stranded').length, PRACTICE_TARGETS.length)
+    const real = newMatchWorld(openField, 1, [{ id: 'p1' as PlayerId, name: 'Ana' }])
+    same('a real match: just the pistol', real.players.get('p1' as PlayerId)!.inventory.filter((i) => 'id' in i).length, 1)
+  },
+
+  'practice targets stand in the open around the Truck, and never fight back'() {
+    const m = play(['Ana'])
+    spawnPracticeTargets(m.world)
+    const targets = [...m.world.entities.values()].filter((e): e is Stranded => e.kind === 'stranded')
+    same('how many', targets.length, PRACTICE_TARGETS.length)
+    check('all near the Truck', targets.every((t) => distance(t.position, m.world.truck.position) < 25))
+    const spots = targets.map((t) => ({ ...t.position }))
+    m.bringToTruck(m.a)
+    for (const t of targets) hit(m.world, { kind: 'entity', id: t.id }, 10, shotBy(m, m.a))
+    m.run(seconds(5))
+    same('nobody shot back', m.player(m.a).hp, BALANCE.playerHp)
+    check('they stayed put', targets.every((t, i) => distance(t.position, spots[i]!) < 0.1))
+  },
+
   'a calm Crew leaves the team alone at a distance, and fights once someone comes close'() {
     const m = play(['Ana'])
     const crew = addCrew(m.world, 'scavengers', vec(0, 0, 90))

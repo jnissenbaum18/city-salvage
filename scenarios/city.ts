@@ -1,6 +1,6 @@
 import { distance, TICKS_PER_SECOND, vec, type Vec3 } from '../src/sim/basics.ts'
 import { buildCity, cruiseHeight, findPath, flightPath, fits, groundHeight, hasLineOfSight, moveBody, raycast, surfacesSeenFrom } from '../src/sim/city/index.ts'
-import { LOOT_SPOTS, SHAPES, UNIT_WORK, WRECKAGE, keysOf } from '../src/sim/content/index.ts'
+import { BALANCE, LOOT_SPOTS, SHAPES, UNIT_WORK, WRECKAGE, keysOf } from '../src/sim/content/index.ts'
 import { CITY } from '../src/sim/content/map.ts'
 import { check, feet, play, same } from './harness.ts'
 
@@ -152,6 +152,23 @@ export const cityScenarios: Record<string, () => void> = {
     m.run(40)
     check(`jumped about a metre (${highest.toFixed(2)})`, highest > 0.8 && highest < 1.3)
     same('landed', feet(me).y, 0)
+  },
+
+  'sprinting is faster, but only running forwards and not while firing'() {
+    const m = play(['Ana'])
+    const me = m.player(m.a)
+    const metresIn = (input: Parameters<typeof m.a.hold>[0]) => {
+      const start = { ...feet(me) }
+      m.a.hold(input)
+      m.run(30)
+      return distance(start, feet(me))
+    }
+    const sprint = metresIn({ forward: 1, sprint: true })
+    check(`8 m in a second (${sprint.toFixed(1)})`, Math.abs(sprint - BALANCE.walkSpeed * BALANCE.sprintTimes) < 0.3)
+    const sideways = metresIn({ right: 1, sprint: true })
+    check(`not sideways (${sideways.toFixed(1)})`, Math.abs(sideways - BALANCE.walkSpeed) < 0.3)
+    const firing = metresIn({ forward: 1, sprint: true, fire: true })
+    check(`not while firing (${firing.toFixed(1)})`, Math.abs(firing - BALANCE.walkSpeed) < 0.3)
   },
 
   'the Operator orders the Truck across the real city and it gets there'() {

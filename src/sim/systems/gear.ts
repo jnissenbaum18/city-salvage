@@ -40,9 +40,11 @@ export function suitStats(player: Pick<Fighter, 'suit'>) {
   return stats
 }
 
-/** Some guns slow you down while you fire them. */
+/** Sprinting speeds you up, running forwards with the gun down. Some guns slow you down while you fire them. */
 export function walkingPace(fighter: Fighter): number {
-  const gun = fighter.input.fire ? heldWeapon(fighter) : null
+  const { sprint, forward, fire, aim } = fighter.input
+  if (sprint && forward > 0 && !fire && !aim) return BALANCE.sprintTimes
+  const gun = fire ? heldWeapon(fighter) : null
   return gun ? weaponStats(gun).walking : 1
 }
 

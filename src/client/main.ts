@@ -1,22 +1,21 @@
-// The browser page: connects to the server, reads the keyboard and mouse, and shows the menus and HUD.
-// The 3D drawing is in draw.ts; what the client knows is in client.ts. Built by: npm run build
+// The browser page: connects to the server and reads the keyboard and mouse. Built by: npm run build
+// The 3D drawing is in draw.ts, everything over it in hud.ts, what E does in interact.ts, and what the client knows
+// in client.ts.
 //
-// Controls: WASD to walk, the mouse (or the arrow keys) to look, Space to jump, left button to fire, right button to aim,
-// R to reload, 1-3 to pick a gun, F to revive a Downed teammate, E to get in the Cab, Q to get out.
+// Controls: WASD to walk, Shift to sprint, the mouse once captured, two fingers on a trackpad, or the arrow keys to look, Space to jump, any mouse button to
+// fire, Q (held) to aim, R to reload, 1-3 to pick a gun, E to use what's in front of you, G to Ping, I for the inventory.
 
-import { TICKS_PER_SECOND } from '../sim/basics.ts'
-import { buildCity } from '../sim/city/index.ts'
-import { BALANCE, ROLES, type Shout } from '../sim/content/index.ts'
+import { TICKS_PER_SECOND, vec, type Vec3 } from '../sim/basics.ts'
+import { buildCity, hasLineOfSight } from '../sim/city/index.ts'
 import { CITY } from '../sim/content/map.ts'
-import { heldWeapon, weaponStats } from '../sim/systems/gear.ts'
-import type { GameEvent } from '../sim/events.ts'
+import { EYE } from '../sim/systems/aim.ts'
 import type { Gear } from '../sim/world.ts'
-import type { View } from '../sim/view.ts'
-import { createClient, type Renderer, type Screen, type State } from './client.ts'
+import { createClient, type Renderer, type State } from './client.ts'
 import { createDrawing, type Look } from './draw.ts'
+import { createHud } from './hud.ts'
+import { actionFor, pingMeaning, type Action } from './interact.ts'
 
-const $ = (id: string) => document.getElementById(id)!
-const canvas = $('game') as HTMLCanvasElement
+const canvas = document.getElementById('game') as HTMLCanvasElement
 
 // ---------- Who you are ----------
 
@@ -38,45 +37,64 @@ function askName(): string {
 
 // ---------- Keys and mouse ----------
 
-const look: Look = { yaw: 0, pitch: 0 }
+const look: Look = { yaw: 0, pitch: 0, aim: false }
 const held = new Set<string>()
-const mouse = { fire: false, aim: false }
+let firing = false
+/**
+ * A tap can press and let go between two ticks, so a press is remembered until the next tick has sent it.
+ * Otherwise a quick click on a trackpad would never fire.
+ */
+const tapped = { fire: false, jump: false }
+let inventoryOpen = false
 const SENSITIVITY = 0.0025
 const TURNING = 2.5 // radians a second, with the arrow keys
+const SWIPING = 0.005 // radians for each pixel two fingers slide on a trackpad
 /** Playing once the page has your keys: after a click on it. The mouse only looks around once it's captured too. */
-const playing = () => document.activeElement === canvas
+const playing = () => document.activeElement === canvas && !inventoryOpen
 const captured = () => document.pointerLockElement === canvas
 
 addEventListener('keydown', (e) => {
   held.add(e.code)
+  if (e.code === 'Space') tapped.jump = true
   if (!e.repeat) pressed(e.code)
 })
 addEventListener('keyup', (e) => held.delete(e.code))
-canvas.addEventListener('blur', () => { held.clear(); mouse.fire = mouse.aim = false; clickedOnce = false })
-document.addEventListener('pointerlockchange', () => { if (!captured()) clickedOnce = false })
-canvas.addEventListener('mousedown', (e) => {
+canvas.addEventListener('blur', () => { held.clear(); firing = false })
+// Pointer events, not mouse events: Babylon.js cancels pointerdown on the canvas, and then the browser sends no mousedown.
+canvas.addEventListener('pointerdown', () => {
+  // Every click fires, with any button, including the one that gives the game the keys: some browsers (and the
+  // Claude app's browser pane) take the keys away whenever you click elsewhere, and a stray shot does no harm.
   canvas.focus()
-  // The first click only captures the mouse. Where a browser won't allow that, the next click fires.
-  if (!captured() && document.hasFocus() && !clickedOnce) {
-    clickedOnce = true
-    void canvas.requestPointerLock()?.catch?.(() => {})
-    return
-  }
-  if (e.button === 0) mouse.fire = true
-  if (e.button === 2) mouse.aim = true
+  if (!captured()) capture()
+  if (!inventoryOpen) firing = tapped.fire = true
 })
-addEventListener('mouseup', (e) => {
-  if (e.button === 0) mouse.fire = false
-  if (e.button === 2) mouse.aim = false
-})
+addEventListener('pointerup', () => { firing = false })
 canvas.addEventListener('contextmenu', (e) => e.preventDefault())
 addEventListener('mousemove', (e) => {
   if (!captured()) return
-  look.yaw += e.movementX * SENSITIVITY
-  look.pitch = Math.max(-1.5, Math.min(1.5, look.pitch - e.movementY * SENSITIVITY))
+  turn(e.movementX * SENSITIVITY, -e.movementY * SENSITIVITY)
 })
 
-let clickedOnce = false
+/**
+ * Two fingers on a trackpad (or a scroll wheel) look around, so the cursor stays free. A trackpad sends this as
+ * scrolling. With the Mac's natural scrolling, the view follows the fingers: slide right to look right, up to look up.
+ * Pinching (sent as scrolling with Ctrl held) is left alone.
+ */
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault() // otherwise a sideways swipe goes back a page
+  if (e.ctrlKey || !stateNow?.view || inventoryOpen) return
+  const pixels = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1
+  turn(-e.deltaX * pixels * SWIPING, e.deltaY * pixels * SWIPING)
+}, { passive: false })
+
+function turn(yaw: number, pitch: number): void {
+  look.yaw += yaw
+  look.pitch = Math.max(-1.5, Math.min(1.5, look.pitch + pitch))
+}
+
+function capture(): void {
+  try { void canvas.requestPointerLock()?.catch?.(() => {}) } catch { /* not allowed here: the keys still work */ }
+}
 
 const axis = (plus: string, minus: string) => (held.has(plus) ? 1 : 0) - (held.has(minus) ? 1 : 0)
 
@@ -84,24 +102,35 @@ const axis = (plus: string, minus: string) => (held.has(plus) ? 1 : 0) - (held.h
 function pressed(code: string): void {
   const view = stateNow?.view
   if (!view || view.phase.name === 'ended') return
-  if (code === 'KeyR') client.send({ type: 'command', command: { type: 'reload' } })
-  if (code === 'KeyE') client.send({ type: 'command', command: { type: 'enterCab', seat: 'driver' } })
-  if (code === 'KeyQ') client.send({ type: 'command', command: { type: 'leaveCab' } })
-  if (code === 'KeyF') {
-    const downed = view.team.filter((t) => t.place.at === 'downed' && t.position)
-    const me = stateNow?.predicted?.position
-    if (me && downed.length > 0) {
-      const nearest = downed.reduce((a, b) => (dist(a.position!, me) <= dist(b.position!, me) ? a : b))
-      client.send({ type: 'command', command: { type: 'revive', player: nearest.id } })
-    }
+  if (code === 'KeyI' || (code === 'Escape' && inventoryOpen)) return setInventory(!inventoryOpen && code === 'KeyI')
+  if (!playing()) return
+  const command = (c: Parameters<typeof client.send>[0] & { type: 'command' }) => client.send(c)
+  if (code === 'KeyR') command({ type: 'command', command: { type: 'reload' } })
+  if (code === 'KeyE' && action) {
+    if ('command' in action) command({ type: 'command', command: action.command })
+    else setInventory(true)
+  }
+  if (code === 'KeyG' && stateNow?.predicted) {
+    const feet = stateNow.predicted.position
+    const meaning = pingMeaning(view, vec(feet.x, feet.y + EYE, feet.z), look)
+    command({ type: 'command', command: { type: 'pingAim', meaning } })
   }
   const slot = ['Digit1', 'Digit2', 'Digit3'].indexOf(code)
-  const gun = guns(view)[slot]
-  if (gun) client.send({ type: 'command', command: { type: 'equip', gear: gun.id } })
+  const gun = view.you.inventory.filter((i): i is Gear => 'id' in i)[slot]
+  if (gun) command({ type: 'command', command: { type: 'equip', gear: gun.id } })
 }
 
-const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z)
-const guns = (view: View) => view.you.inventory.filter((i): i is Gear => 'id' in i)
+/** The inventory frees the mouse to click its buttons; closing it goes back to playing. */
+function setInventory(open: boolean): void {
+  inventoryOpen = open
+  held.clear()
+  firing = false
+  if (open) document.exitPointerLock()
+  else {
+    canvas.focus()
+    capture()
+  }
+}
 
 // ---------- The connection ----------
 
@@ -109,9 +138,12 @@ let socket: WebSocket | null = null
 /** The client's state as of the last frame. */
 let stateNow: State | null = null
 let inMatch = false
+/** What E would do now. */
+let action: Action | null = null
 
 const city = buildCity(CITY) // the same city the server builds, from the same map file
 const drawing = createDrawing(canvas, city, () => look)
+const hud = createHud((message) => client.send(message), () => client.closeEndScreen(), () => setInventory(false))
 const renderer: Renderer = {
   draw(screen, s) {
     // Joining or rejoining a match, carry on looking where the server says you were.
@@ -120,10 +152,14 @@ const renderer: Renderer = {
       look.pitch = s.view.you.input.pitch
     }
     inMatch = s.view !== null
+    if (!inMatch || (screen !== 'firstPerson' && inventoryOpen)) inventoryOpen = false
     stateNow = s
+    action = s.view && s.view.phase.name !== 'ended' ? actionFor(s.view, s.predicted, look) : null
     drawing.draw(screen, s)
-    showHud(screen, s)
-    showPanel(screen, s)
+    const feet = s.predicted?.position
+    const eye = feet && vec(feet.x, feet.y + EYE, feet.z)
+    const canSee = (at: Vec3) => eye !== undefined && hasLineOfSight(city, eye, at)
+    hud.show({ screen, state: s, action, inventoryOpen, playing: playing(), project: drawing.project, canSee })
   },
 }
 const client = createClient((text) => { if (socket?.readyState === WebSocket.OPEN) socket.send(text) }, renderer, city)
@@ -141,18 +177,20 @@ setInterval(() => {
   if (!stateNow?.view || stateNow.view.phase.name === 'ended') return
   const on = playing()
   if (on) {
-    look.yaw += axis('ArrowRight', 'ArrowLeft') * TURNING / TICKS_PER_SECOND
-    look.pitch = Math.max(-1.5, Math.min(1.5, look.pitch + axis('ArrowUp', 'ArrowDown') * TURNING / TICKS_PER_SECOND))
+    turn(axis('ArrowRight', 'ArrowLeft') * TURNING / TICKS_PER_SECOND, axis('ArrowUp', 'ArrowDown') * TURNING / TICKS_PER_SECOND)
   }
+  look.aim = on && held.has('KeyQ')
   client.hold({
     forward: on ? axis('KeyW', 'KeyS') : 0,
     right: on ? axis('KeyD', 'KeyA') : 0,
     yaw: look.yaw,
     pitch: look.pitch,
-    jump: on && held.has('Space'),
-    fire: on && mouse.fire,
-    aim: on && mouse.aim,
+    jump: on && (held.has('Space') || tapped.jump),
+    fire: on && (firing || tapped.fire),
+    aim: look.aim,
+    sprint: on && (held.has('ShiftLeft') || held.has('ShiftRight')),
   })
+  tapped.fire = tapped.jump = false
 }, 1000 / TICKS_PER_SECOND)
 
 function frame(): void {
@@ -160,137 +198,3 @@ function frame(): void {
   requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
-
-// ---------- The HUD ----------
-
-const FEED_SECONDS = 5
-const feed: { text: string; until: number }[] = []
-let lastView: View | null = null
-
-function showHud(screen: Screen, s: State): void {
-  const { view } = s
-  const onFoot = screen === 'firstPerson'
-  $('crosshair').hidden = !onFoot
-  // Views come once a tick and frames faster, so a view is rarely missed here.
-  if (view && view !== lastView) {
-    lastView = view
-    for (const e of view.events) {
-      const text = say(e, view)
-      if (text) feed.push({ text, until: performance.now() + FEED_SECONDS * 1000 })
-    }
-  }
-  while (feed.length > 0 && (feed[0]!.until < performance.now() || feed.length > 6)) feed.shift()
-  setText('feed', feed.map((f) => `<div>${escape(f.text)}</div>`).join(''))
-
-  if (!view || screen === 'end') return setText('status', '')
-  const you = view.you
-  const lines = [`Health ${Math.ceil(you.hp)}`]
-  const gun = heldWeapon(you)
-  if (gun) {
-    const stats = weaponStats(gun)
-    const spare = you.inventory.reduce((n, i) => n + ('count' in i && i.item === stats.ammo ? i.count : 0), 0)
-    lines.push(`${stats.name}  ${gun.loaded} / ${spare}${you.reloading ? '  reloading' : ''}`)
-  }
-  lines.push(`Truck ${Math.ceil(view.truck.hp)}`)
-  if (!playing()) lines.push('Click to play')
-  setText('status', escape(lines.join('\n')))
-}
-
-const SHOUTS: Record<Shout, string> = {
-  contact: 'Contact!',
-  truckSpotted: 'Truck spotted!',
-  heardSomething: 'Heard something...',
-  lostThem: 'Lost them.',
-  reloading: 'Reloading!',
-  manDown: 'Man down!',
-  reviving: 'Getting you up!',
-  buildingCover: 'Building cover!',
-  fallingBack: 'Falling back!',
-  forTheRocket: 'They\'re building a rocket! Go!',
-}
-
-function say(e: GameEvent, view: View): string | null {
-  const who = (id: string) => (id === view.you.id ? 'You' : view.team.find((t) => t.id === id)?.name ?? 'Someone')
-  switch (e.type) {
-    case 'shout': {
-      const by = view.entities.find((x) => x.id === e.by)
-      return `${by?.kind === 'stranded' ? ROLES[by.role].name : 'Stranded'}: ${SHOUTS[e.says]}`
-    }
-    case 'commandRejected': return e.reason
-    case 'playerDowned': return `${who(e.player)} went down`
-    case 'playerRevived': return `${who(e.by)} revived ${who(e.player)}`
-    case 'playerDied': return `${who(e.player)} died`
-    case 'chat': return `${who(e.from)}: ${e.text}`
-    default: return null
-  }
-}
-
-// ---------- Menus and other screens ----------
-
-function showPanel(screen: Screen, s: State): void {
-  const { view, party } = s
-  switch (screen) {
-    case 'connecting': return setPanel('<div class="box"><h1>Connecting...</h1></div>')
-    case 'refused': return setPanel(`<div class="box"><h1>Can't join</h1>${escape(s.refused ?? '')}</div>`)
-    case 'lobby': {
-      const me = party!.members.find((m) => m.id === s.you)
-      return setPanel(`<div class="box"><h1>Party ${escape(party!.code)}</h1>
-        ${party!.members.map((m) => `<div>${m.ready ? '✔' : '…'} ${escape(m.name)}</div>`).join('')}
-        <button data-do="ready">${me?.ready ? 'Not ready' : 'Ready'}</button>
-        <div><label><input type="checkbox" data-do="fill" ${party!.fill ? 'checked' : ''}> Let strangers fill empty places</label></div>
-        <div class="hint">Share this page's link to bring friends.</div></div>`)
-    }
-    case 'matchQueue':
-      return setPanel(`<div class="box"><h1>Finding a match...</h1><button data-do="ready">Leave the queue</button></div>`)
-    case 'end': {
-      const outcome = view!.phase.name === 'ended' ? view!.phase.outcome : null
-      const text = outcome?.result === 'extraction' ? `Escaped: ${outcome.survivors.length} of ${view!.team.length + 1}` : 'The Truck was destroyed'
-      return setPanel(`<div class="box"><h1>${text}</h1><button data-do="close">Back to the party</button></div>`)
-    }
-    case 'dead': {
-      const place = view!.you.place
-      const left = place.at === 'dead' ? Math.max(0, Math.ceil((place.respawnsAt - view!.tick) / TICKS_PER_SECOND)) : 0
-      return setPanel(`<div class="box"><h1>You died</h1>Back at the Truck in ${left} s</div>`)
-    }
-    case 'downed': {
-      const place = view!.you.place
-      const { health, bleedSeconds } = BALANCE.downed
-      const left = place.at === 'downed' ? Math.ceil((place.bleed / health) * bleedSeconds) : 0
-      return setPanel(`<div class="box"><h1>Downed</h1>A teammate can revive you. You bleed out in ${left} s</div>`)
-    }
-    case 'drive': case 'scanner': case 'turret': case 'aboard':
-      // Not built yet (pass 6, later). You can still drive from here: W and S, A and D. Q to get out.
-      return setPanel(playing() ? '' : `<div class="box"><h1>${screen}: not drawn yet</h1>Click to play. Q to get out.</div>`)
-    case 'firstPerson': return setPanel('')
-  }
-}
-
-let panelNow = ''
-function setPanel(html: string): void {
-  if (html === panelNow) return
-  panelNow = html
-  $('panel').innerHTML = html
-}
-
-$('panel').addEventListener('click', (e) => {
-  const action = (e.target as HTMLElement).dataset['do']
-  const s = stateNow
-  if (!s) return
-  if (action === 'ready') {
-    const me = s.party?.members.find((m) => m.id === s.you)
-    client.send({ type: 'ready', ready: !me?.ready })
-  }
-  if (action === 'fill') client.send({ type: 'fill', fill: (e.target as HTMLInputElement).checked })
-  if (action === 'close') client.closeEndScreen()
-  if (!action && s.view && s.view.phase.name !== 'ended') canvas.focus()
-})
-
-const textNow = new Map<string, string>()
-function setText(id: string, html: string): void {
-  if (textNow.get(id) === html) return
-  textNow.set(id, html)
-  $(id).innerHTML = html
-}
-
-const escape = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
-

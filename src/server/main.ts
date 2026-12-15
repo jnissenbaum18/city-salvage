@@ -23,7 +23,9 @@ const FILES: Record<string, string> = {
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.map': 'application/json' }
 
 const city = buildCity(CITY) // built once, shared by every match
-const game = createServer((players) => createMatch(city, Math.floor(Math.random() * 2 ** 31), players))
+// For testing, unless started with PRACTICE=0: targets around the Truck and extra guns for everyone (content/practice.ts).
+const practice = process.env['PRACTICE'] !== '0'
+const game = createServer((players) => createMatch(city, Math.floor(Math.random() * 2 ** 31), players, { practice }))
 
 const http = createHttpServer(async (request, response) => {
   const path = FILES[new URL(request.url ?? '/', 'http://x').pathname]

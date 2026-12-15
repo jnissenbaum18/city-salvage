@@ -5,27 +5,76 @@
   <title>City Salvage</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #222; font: 15px system-ui, sans-serif; color: #eee; }
+    html, body { overscroll-behavior: none; margin: 0; height: 100%; overflow: hidden; background: #222; font: 15px system-ui, sans-serif; color: #eee; }
     #game { width: 100%; height: 100%; display: block; outline: none; }
     .layer { position: fixed; pointer-events: none; }
-    #crosshair { left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 2px #000; }
-    #status { left: 16px; bottom: 16px; font-size: 18px; text-shadow: 0 1px 2px #000; white-space: pre; }
-    #feed { right: 16px; top: 16px; text-align: right; text-shadow: 0 1px 2px #000; }
+    #hud { inset: 0; text-shadow: 0 1px 2px #000; }
+    [hidden] { display: none !important; }
+
+    /* Along the top: health, the Truck, the gun slots */
+    #top { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .bar { position: relative; width: 320px; height: 20px; background: rgba(0, 0, 0, 0.5); border-radius: 4px; overflow: hidden; }
+    .bar.truck { width: 220px; height: 12px; font-size: 10px; }
+    .bar .fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#5d5, #3a3); transition: width 0.15s; }
+    .bar.truck .fill { background: linear-gradient(#8ad, #579); }
+    .bar span { position: relative; display: block; text-align: center; line-height: 20px; font-weight: 600; }
+    .bar.truck span { line-height: 12px; }
+    #slots { display: flex; gap: 6px; }
+    .slot { min-width: 110px; padding: 4px 8px; background: rgba(0, 0, 0, 0.45); border: 2px solid transparent; border-radius: 4px; font-size: 13px; }
+    .slot.held { border-color: #fc5; background: rgba(40, 30, 0, 0.6); }
+    .slot.empty { min-width: 30px; color: #888; }
+    .slot b { color: #fc5; margin-right: 4px; }
+    .slot span { display: block; font-size: 16px; font-weight: 600; }
+
+    /* The middle: crosshair, the E prompt, reviving */
+    #crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 2px #000; }
+    #prompt { position: absolute; transform: translate(-50%, -100%); padding: 5px 10px; background: rgba(0, 0, 0, 0.65); border-radius: 4px; white-space: nowrap; }
+    #prompt b { display: inline-block; min-width: 18px; margin-right: 6px; text-align: center; background: #eee; color: #222; border-radius: 3px; }
+    #reviving { position: absolute; left: 50%; top: calc(50% + 28px); transform: translateX(-50%); }
+    #hint { position: absolute; left: 16px; bottom: 12px; font-size: 12px; color: #ccd; }
+    #feed { position: absolute; right: 16px; top: 16px; text-align: right; }
     #feed div { margin-bottom: 4px; }
-    #panel { inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: auto; background: rgba(20, 22, 26, 0.8); }
+    #hurt { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 120px 40px rgba(220, 0, 0, 0.9); }
+
+    /* Health bars over enemies: green, red when Downed */
+    .enemy-bar { position: absolute; transform: translate(-50%, -100%); width: 56px; height: 7px; background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(0, 0, 0, 0.8); border-radius: 2px; }
+    .enemy-bar div { height: 100%; background: #e44; border-radius: 1px; }
+    .enemy-bar.downed div { background: #822; }
+    .enemy-bar span { position: absolute; bottom: 9px; left: 50%; transform: translateX(-50%); font-size: 11px; color: #f88; white-space: nowrap; }
+
+    /* Pings */
+    .ping { position: absolute; transform: translate(-50%, -100%); font-size: 13px; font-weight: 600; text-align: center; white-space: nowrap; }
+    .ping small { display: block; font-weight: 400; font-size: 11px; color: #ddd; }
+    .ping.go { color: #6cf; } .ping.danger { color: #f93; } .ping.enemy { color: #f55; } .ping.loot { color: #fd4; } .ping.defend { color: #6f6; }
+
+    /* Menus and the inventory */
+    #panel { inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: auto; background: rgba(20, 22, 26, 0.75); }
     #panel:empty { display: none; }
-    .box { background: #2c3038; padding: 24px 32px; border-radius: 8px; min-width: 320px; }
-    .box h1 { margin: 0 0 12px; font-size: 22px; }
+    .box { background: #2c3038; padding: 24px 32px; border-radius: 8px; min-width: 320px; max-height: 80vh; overflow: auto; }
+    .box h1 { margin: 0 0 12px; font-size: 22px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .box h2 { font-size: 15px; margin: 14px 0 6px; color: #fc5; display: flex; justify-content: space-between; align-items: center; }
     .box button { font: inherit; padding: 6px 16px; margin-top: 12px; cursor: pointer; }
-    .box input[type=text] { font: inherit; width: 100%; box-sizing: border-box; }
+    .inventory { width: min(760px, 90vw); box-sizing: border-box; }
+    .inventory .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+    .inventory button, .inventory h1 button, .inventory h2 button { margin: 0 0 0 4px; padding: 2px 10px; font-size: 13px; }
+    .row { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid #3a3f49; }
+    .row span { flex: none; }
+    .row small { flex: 1; color: #aab; }
     .hint { color: #aab; font-size: 13px; margin-top: 12px; }
   </style>
 </head>
 <body>
   <canvas id="game" tabindex="0"></canvas>
-  <div id="crosshair" class="layer" hidden></div>
-  <div id="status" class="layer"></div>
-  <div id="feed" class="layer"></div>
+  <div id="hud" class="layer" hidden>
+    <div id="hurt"></div>
+    <div id="marks"></div>
+    <div id="top"></div>
+    <div id="crosshair"></div>
+    <div id="prompt" hidden></div>
+    <div id="reviving"></div>
+    <div id="feed"></div>
+    <div id="hint"></div>
+  </div>
   <div id="panel" class="layer"></div>
   <script type="module" src="/client.js"></script>
 </body>

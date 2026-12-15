@@ -60,8 +60,13 @@ The tick number and phase; you (health, place, backpack, input number); each tea
 
 ### Drawn so far
 
-- First person on foot: the city, the Truck with its Modules, teammates, Units, the Stranded (coloured by role), Sentries, Barricades, Wreckage, dropped items, Corpses, projectiles and where Falling Wreckage will land. All plain coloured boxes.
-- Health, the held gun's ammunition, the Truck's health, and a feed of Shouts, teammates going Downed, revived or dying, and why a command was refused.
+- First person on foot: the city, the Truck with its Modules, teammates, Units, the Stranded (coloured by role, holding their guns), Sentries, Barricades, Wreckage, dropped items, Corpses, projectiles and where Falling Wreckage will land. All plain coloured boxes.
+- Your gun in your hands, built from a few parts each (gun-models.ts): held in the hands, at the hip (the chaingun) or on the shoulder (the rocket launcher); raised to the middle while aiming, kicking back with a flash when it fires. Each bullet as a brief tracer. Pings as tall columns of light, labelled with what they mean, how far away they are and who placed them.
+- Along the top: a health bar, the Truck's health and the three gun slots with their ammunition. The screen's edges flash red when you're hurt.
+- A health bar over every enemy you can see within 60 m: the Stranded (bleed-out time once Downed), their machines, Sentries and Barricades.
+- A prompt beside whatever E would use. The browser works out what that is (interact.ts); the server still checks the command.
+- The inventory (I): your backpack with Equip, Use, Store and Drop; piles and bodies within reach, to take from; the Truck's hold when you're beside it.
+- A feed of Shouts, teammates going Downed, revived or dying, and why a command was refused.
 - Menus for connecting, a refused join, the party lobby, the match queue, Downed, dead and the end of the match.
 
 ## Not built yet (pass 6)
@@ -81,7 +86,9 @@ The tick number and phase; you (health, place, backpack, input number); each tea
 - [protocol.ts](../../src/protocol.ts): every message.
 - [checks.ts](../../src/checks.ts): checking messages from browsers.
 - [client.ts](../../src/client/client.ts): the browser's state, screen choice and predicted movement.
-- [main.ts](../../src/client/main.ts): the browser page: connecting, keys and mouse, menus and the HUD.
+- [main.ts](../../src/client/main.ts): the browser page: connecting, keys and mouse.
+- [hud.ts](../../src/client/hud.ts): everything over the 3D view: the HUD, the E prompt, Ping labels, the inventory and the menus.
+- [interact.ts](../../src/client/interact.ts): what E does right now, and what G Pings.
 - [draw.ts](../../src/client/draw.ts): the drawing, in Babylon.js. The only file that knows the engine.
 - [screens.ts](../../src/client/screens.ts): what each screen will show; first person and the menus are built.
 - [view.ts](../../src/sim/view.ts): what each player is told.

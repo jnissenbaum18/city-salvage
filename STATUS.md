@@ -75,7 +75,7 @@ The main loop of a match, through those systems:
 ## What's left
 
 **Pass 6: making it playable**
-- Done, the first slice: a real server browsers connect to; your own movement predicted at once and corrected by the server; first person in Babylon.js, with the city, the Truck and everything seen as plain coloured boxes; a party lobby, the match queue, Downed, dead and end screens; health, ammo and a feed of Shouts, teammates going Downed and refused commands.
+- Done, the first slice: a real server browsers connect to; your own movement predicted at once and corrected by the server; first person in Babylon.js, with the city, the Truck and everything seen as plain coloured boxes; a party lobby, the match queue, Downed, dead and end screens. Then a pass on first person: sprinting, any mouse button fires, guns in hand, tracers, health and gun slots along the top, E to use what's in front of you with a prompt, G to Ping, an inventory screen, bigger Stranded to hit, and practice targets around the Truck.
 - Still to do: driving, the Scanner and the Field Map, turrets and the Rocket (you can drive, but the camera only watches from behind); turning your view with the Truck while you ride in its back; the backpack, Pings and the management panels; sound; sending only what changed in each view; models instead of boxes.
 
 **After that**

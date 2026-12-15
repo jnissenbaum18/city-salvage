@@ -17,6 +17,7 @@ export const BALANCE = {
   // Players
   playerHp: 100,
   walkSpeed: 5, // m/s
+  sprintTimes: 1.6, // how much faster sprinting is than walking
   jumpSpeed: 5.5,
   gravity: 15,
   backpackCapacity: 40,
@@ -56,6 +57,7 @@ export const AUTOPILOT = {
 /** How big things are when they bump into walls. */
 export const SHAPES = {
   player: { radius: 0.4, height: 1.8 },
+  stranded: { radius: 0.5, height: 2.2 }, // as they're hit: a bigger target than a player, to make them easier to shoot
   robot: { radius: 0.5, height: 1.2 }, // Drones too
   downed: { radius: 0.5, height: 0.5 }, // lying on the ground
   barricade: { radius: 1, height: 1.2 },

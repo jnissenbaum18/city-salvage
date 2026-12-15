@@ -63,7 +63,7 @@ export const input: Check<Input> = object({
   seq: whole(0, Number.MAX_SAFE_INTEGER),
   forward: number(-1, 1), right: number(-1, 1), // any more and you could run faster than allowed
   yaw: number(-1e6, 1e6), pitch: number(-Math.PI / 2, Math.PI / 2),
-  jump: bool, fire: bool, aim: bool,
+  jump: bool, fire: bool, aim: bool, sprint: bool,
 })
 
 const COMMANDS: { [T in CommandType]: Fields<Omit<Extract<Command, { type: T }>, 'type'>> } = {

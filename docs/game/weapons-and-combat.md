@@ -62,6 +62,8 @@ A Ground Player can use a Resupply Pack from their backpack. It heals them (up t
 
 Every shot from a gun, a turret, an armed Drone or a Sentry makes a noise where it was fired, on that side. The Stranded listen for the team's gunfire. Players within hearing distance are told about it; players further away are not, so sound can't reveal the whole city. A silenced gun's noise carries only a fifth as far.
 
+Every bullet is also told to players within hearing as a shot, from where it was fired to where it stopped, so the browser can draw it.
+
 ## Numbers
 
 All from [items.ts](../../src/sim/content/items.ts), placeholders.

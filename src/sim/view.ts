@@ -65,6 +65,10 @@ export function viewFor(world: World, id: PlayerId, mappedSoFar: number): View {
 function mayKnow(world: World, event: GameEvent, you: Player): boolean {
   if (event.type === 'commandRejected') return event.to === you.id
   // Only if you're close enough to hear it, so sound can't reveal the whole city.
+  if (event.type === 'shot') {
+    const ears = positionOf(world, you)
+    return ears !== null && Math.min(distance(ears, event.from), distance(ears, event.to)) <= BALANCE.hearing
+  }
   if (event.type === 'noise' || event.type === 'shout') {
     const ears = positionOf(world, you)
     return ears !== null && distance(ears, event.at) <= BALANCE.hearing * (event.type === 'noise' ? event.loudness : 0.5)

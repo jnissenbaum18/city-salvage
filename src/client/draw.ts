@@ -18,21 +18,30 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh.js'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js'
 import { Scene } from '@babylonjs/core/scene.js'
-import type { Vec3 } from '../sim/basics.ts'
+import { distance, type Vec3 } from '../sim/basics.ts'
 import { GROUND_STEP, type City } from '../sim/city/plan.ts'
-import { MODULES, SHAPES, TRUCK_SIZES, type RoleKind } from '../sim/content/index.ts'
+import { MODULES, SHAPES, TRUCK_SIZES, type RoleKind, type WeaponKind } from '../sim/content/index.ts'
+import { EYE } from '../sim/systems/aim.ts'
+import { heldWeapon, weaponStats } from '../sim/systems/gear.ts'
 import { CAB, CHASSIS, SLOT } from '../sim/systems/truck-back.ts'
-import type { Entity } from '../sim/world.ts'
+import type { Entity, PingMeaning } from '../sim/world.ts'
 import type { View } from '../sim/view.ts'
 import type { Renderer, Screen, State } from './client.ts'
+import { GUN_MODELS } from './gun-models.ts'
 
-const EYE = 1.6 // as in aim.ts
 const SMOOTHING = 0.35 // how far others move towards where the server says they are, each frame
+const FOV = 1.2 // radians, side to side
+const TRACER_SECONDS = 0.08
 
-export type Look = { yaw: number; pitch: number }
+/** Where you're looking right now, which is ahead of what the server has heard, and whether you're aiming. */
+export type Look = { yaw: number; pitch: number; aim: boolean }
 
-/** `look` says where you're looking right now, which is ahead of what the server has heard. */
-export function createDrawing(canvas: HTMLCanvasElement, city: City, look: () => Look): Renderer {
+export type Drawing = Renderer & {
+  /** Where a point in the city is on the page, in CSS pixels, or null if it's behind you. Good until the next frame. */
+  project(at: Vec3): { x: number; y: number } | null
+}
+
+export function createDrawing(canvas: HTMLCanvasElement, city: City, look: () => Look): Drawing {
   const engine = new Engine(canvas, true)
   const scene = new Scene(engine)
   scene.clearColor = new Color4(0.62, 0.72, 0.82, 1)
@@ -44,25 +53,34 @@ export function createDrawing(canvas: HTMLCanvasElement, city: City, look: () =>
 
   const camera = new UniversalCamera('eye', new Vector3(0, 2, 0), scene)
   camera.minZ = 0.05
-  camera.fov = 1.2
+  camera.fov = FOV
   camera.inputs.clear() // the game turns it, not Babylon
 
   const paint = cachedPaint(scene)
   drawCity(scene, city, paint)
   const truck = truckDrawing(scene, paint)
+  const gun = gunInHands(scene, camera, paint)
   const things = new Map<string, { mesh: Mesh; shape: string }>()
+  const tracers: { mesh: Mesh; until: number }[] = []
+  let lastView: View | null = null
 
   addEventListener('resize', () => engine.resize())
 
   function draw(screen: Screen, state: State): void {
     const { view } = state
-    if (!view) {
-      scene.render()
-      return
+    const now = performance.now()
+    if (view) {
+      truck.update(view)
+      syncThings(view, state.you)
+      placeCamera(screen, state, look(), view)
+      // Views come once a tick and frames faster, so a view is rarely missed here.
+      if (view !== lastView) {
+        lastView = view
+        for (const e of view.events) if (e.type === 'shot') shot(e.from, e.to, now)
+      }
+      gun.update(screen === 'firstPerson' ? heldWeapon(view.you)?.item ?? null : null, look().aim, now)
     }
-    truck.update(view)
-    syncThings(view, state.you)
-    placeCamera(screen, state, look(), view)
+    while (tracers.length > 0 && tracers[0]!.until < now) tracers.shift()!.mesh.dispose()
     scene.render()
   }
 
@@ -70,9 +88,13 @@ export function createDrawing(canvas: HTMLCanvasElement, city: City, look: () =>
     const you = view.you
     const body = state.predicted ?? (you.place.at === 'foot' || you.place.at === 'downed' ? you.place.body : null)
     const at = body?.position ?? view.truck.position
+    camera.fov = FOV
     if (screen === 'firstPerson') {
       camera.position.set(at.x, at.y + EYE, at.z)
       camera.rotation.set(-look.pitch, look.yaw, 0)
+      const held = heldWeapon(you)
+      const stats = held && weaponStats(held)
+      if (look.aim && stats?.aims) camera.fov = FOV / Math.max(1.25, stats.zoom) // a scope zooms right in; iron sights a little
     } else if (screen === 'downed') {
       camera.position.set(at.x, at.y + 0.5, at.z)
       camera.rotation.set(0.2, look.yaw, 0.4)
@@ -85,7 +107,22 @@ export function createDrawing(canvas: HTMLCanvasElement, city: City, look: () =>
     }
   }
 
-  /** Teammates and every thing in view: added, moved towards where they are, and removed when gone. */
+  /** A bullet's path, for a moment. Your own start at your gun rather than between your eyes. */
+  function shot(from: Vec3, to: Vec3, now: number): void {
+    const mine = distance(from, camera.position) < 1.5 && gun.showing()
+    if (mine) gun.kick(now)
+    const start = mine ? gun.muzzle() : new Vector3(from.x, from.y, from.z)
+    const end = new Vector3(to.x, to.y, to.z)
+    const length = Vector3.Distance(start, end)
+    if (length < 0.5) return
+    const mesh = CreateBox('tracer', { width: 0.03, height: 0.03, depth: length }, scene)
+    mesh.material = glow(scene, 1, 0.85, 0.4)
+    mesh.position = Vector3.Center(start, end)
+    mesh.lookAt(end)
+    tracers.push({ mesh, until: now + TRACER_SECONDS * 1000 })
+  }
+
+  /** Teammates, Pings and every thing in view: added, moved towards where they are, and removed when gone. */
   function syncThings(view: View, you: string | null): void {
     const seen = new Set<string>()
     const put = (key: string, shape: string, make: () => Mesh, at: Vec3, yaw = 0) => {
@@ -110,16 +147,18 @@ export function createDrawing(canvas: HTMLCanvasElement, city: City, look: () =>
       const it = lookOf(e)
       if (it) put(`e${e.id}`, it.shape, it.make, e.position, it.yaw)
     }
+    view.pings.forEach((ping, i) => put(`ping${ping.by}${i}`, ping.meaning, () => pingPillar(scene, ping.meaning), ping.at))
     for (const [key, it] of things) if (!seen.has(key)) { it.mesh.dispose(); things.delete(key) }
   }
 
   function lookOf(e: Entity): { shape: string; make: () => Mesh; yaw?: number } | null {
     switch (e.kind) {
       case 'stranded': {
-        const colour = ROLE_COLOURS[e.role]
+        const colour = paint(...ROLE_COLOURS[e.role])
+        const held = heldWeapon(e)?.item ?? null
         return e.downed
-          ? { shape: 'downed', make: () => lying(scene, paint(...colour)) }
-          : { shape: 'standing', make: () => person(scene, paint(...colour)), yaw: e.input.yaw }
+          ? { shape: 'downed', make: () => lying(scene, colour) }
+          : { shape: `standing ${held}`, make: () => strandedWith(scene, colour, held, paint), yaw: e.input.yaw }
       }
       case 'unit': {
         const team = e.crew === null
@@ -130,12 +169,20 @@ export function createDrawing(canvas: HTMLCanvasElement, city: City, look: () =>
       case 'wreckage': return { shape: 'wreckage', make: () => box(scene, 2.2, 1.4, 2.2, paint(0.4, 0.4, 0.42)) }
       case 'item': return { shape: 'item', make: () => box(scene, 0.6, 0.4, 0.6, paint(0.95, 0.8, 0.2)) }
       case 'corpse': return { shape: 'corpse', make: () => box(scene, 0.7, 0.3, 1.7, paint(0.25, 0.22, 0.2)) }
-      case 'projectile': return { shape: 'projectile', make: () => sphere(scene, 0.25, paint(1, 0.5, 0.1)) }
+      case 'projectile': return { shape: 'projectile', make: () => sphere(scene, 0.25, glow(scene, 1, 0.5, 0.1)) }
       case 'falling': return { shape: 'falling', make: () => cylinder(scene, SHAPES.fallingWreckage.radius, 0.1, paint(1, 0.3, 0.1)) } // where it will land
     }
   }
 
-  return { draw }
+  function project(at: Vec3): { x: number; y: number } | null {
+    const width = engine.getRenderWidth()
+    const height = engine.getRenderHeight()
+    const p = Vector3.Project(new Vector3(at.x, at.y, at.z), Matrix.IdentityReadOnly, scene.getTransformMatrix(), camera.viewport.toGlobal(width, height))
+    if (p.z < 0 || p.z > 1) return null
+    return { x: (p.x * canvas.clientWidth) / width, y: (p.y * canvas.clientHeight) / height }
+  }
+
+  return { draw, project }
 }
 
 const ROLE_COLOURS: Record<RoleKind, [number, number, number]> = {
@@ -262,5 +309,114 @@ function cylinder(scene: Scene, radius: number, height: number, material: Standa
 function sphere(scene: Scene, radius: number, material: StandardMaterial): Mesh {
   const m = CreateSphere('sphere', { diameter: radius * 2 }, scene)
   m.material = material
+  return m
+}
+
+/** Lit by itself, for tracers, muzzle flashes and Pings. */
+function glow(scene: Scene, r: number, g: number, b: number, alpha = 1): StandardMaterial {
+  const key = `glow ${r},${g},${b},${alpha}`
+  const made = scene.getMaterialByName(key) as StandardMaterial | null
+  if (made) return made
+  const m = new StandardMaterial(key, scene)
+  m.emissiveColor = new Color3(r, g, b)
+  m.diffuseColor = Color3.Black()
+  m.disableLighting = true
+  m.alpha = alpha
+  return m
+}
+
+// ---------- People and guns ----------
+
+/** As big as they are to hit (SHAPES.stranded), with their gun held out in front. */
+function strandedWith(scene: Scene, material: StandardMaterial, gun: WeaponKind | null, paint: Paint): Mesh {
+  const { radius, height } = SHAPES.stranded
+  const body = box(scene, radius * 1.8, height, radius * 1.2, material)
+  if (gun) {
+    const g = gunMesh(scene, gun, paint)
+    g.parent = body
+    const { hold } = GUN_MODELS[gun]
+    const up = hold === 'hip' ? 0.5 : hold === 'shoulder' ? 0.8 : 0.66
+    g.position.set(radius * 0.7, height * up, radius * 0.6)
+  }
+  return body
+}
+
+/** A gun built from its parts (gun-models.ts), all hung on one invisible root. */
+function gunMesh(scene: Scene, kind: WeaponKind, paint: Paint): Mesh {
+  const root = new Mesh(`gun ${kind}`, scene)
+  for (const part of GUN_MODELS[kind].parts) {
+    const m = 'box' in part
+      ? CreateBox('part', { width: part.box[0], height: part.box[1], depth: part.box[2] }, scene)
+      : CreateCylinder('part', { diameterTop: part.tip ? 0 : part.tube[0], diameterBottom: part.tube[0], height: part.tube[1], tessellation: 12 }, scene)
+    if ('tube' in part) m.rotation.x = Math.PI / 2 // cylinders stand up; lay them along z, a tip pointing forwards
+    m.position.set(...part.at)
+    m.material = paint(...part.colour)
+    m.parent = root
+  }
+  return root
+}
+
+/** Your own gun, in the bottom right of the view: raised to the middle when aiming, and kicking back when it fires. */
+function gunInHands(scene: Scene, camera: UniversalCamera, paint: Paint) {
+  const holder = new TransformNode('hands', scene)
+  holder.parent = camera
+  let mesh: Mesh | null = null
+  let kind: WeaponKind | null = null
+  let kickedAt = -Infinity
+  const flash = sphere(scene, 0.06, glow(scene, 1, 0.9, 0.5))
+  flash.parent = holder
+  flash.renderingGroupId = 1
+  flash.setEnabled(false)
+  return {
+    update(now: WeaponKind | null, aiming: boolean, time: number) {
+      if (now !== kind) {
+        mesh?.dispose()
+        mesh = now ? gunMesh(scene, now, paint) : null
+        if (mesh) {
+          mesh.parent = holder
+          for (const part of mesh.getChildMeshes()) part.renderingGroupId = 1 // drawn over walls, so it never pokes through one
+        }
+        kind = now
+      }
+      if (!kind) { flash.setEnabled(false); return }
+      const { muzzle, hold } = GUN_MODELS[kind]
+      const raised = aiming && hold !== 'hip'
+      const kick = Math.max(0, 1 - (time - kickedAt) / 90) * (hold === 'shoulder' ? 0.12 : 0.06) // back, for 90 ms
+      const at = raised ? HELD.aiming : HELD[hold]
+      holder.position.set(at[0], at[1], at[2] - kick)
+      flash.position.set(0, 0, muzzle + 0.05)
+      flash.setEnabled(time - kickedAt < 50)
+    },
+    kick(time: number) { kickedAt = time },
+    showing: () => kind !== null,
+    /** Where your bullets seem to come from. */
+    muzzle(): Vector3 {
+      holder.computeWorldMatrix(true)
+      return Vector3.TransformCoordinates(new Vector3(0, 0, kind ? GUN_MODELS[kind].muzzle : 0), holder.getWorldMatrix())
+    },
+  }
+}
+
+/** Where your gun sits in front of your eyes (right, up, forwards), however it's carried. Aiming brings it to the middle. */
+const HELD = {
+  hands: [0.2, -0.2, 0.3],
+  hip: [0.28, -0.34, 0.32],
+  shoulder: [0.3, -0.22, 0.45],
+  aiming: [0, -0.1, 0.22],
+} as const
+
+// ---------- Pings ----------
+
+const PING_COLOURS: Record<PingMeaning, [number, number, number]> = {
+  go: [0.3, 0.8, 1],
+  danger: [1, 0.6, 0.1],
+  enemy: [1, 0.2, 0.2],
+  loot: [1, 0.85, 0.2],
+  defend: [0.4, 1, 0.4],
+}
+
+/** A tall, thin column of light, so a Ping can be seen from across the city. */
+function pingPillar(scene: Scene, meaning: PingMeaning): Mesh {
+  const m = cylinder(scene, 0.12, 30, glow(scene, ...PING_COLOURS[meaning], 0.6))
   return m
 }

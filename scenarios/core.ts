@@ -54,6 +54,17 @@ export const core: Record<string, () => void> = {
     same('no more', m.a.do({ type: 'reload' }), 'You have no ammunition for it')
   },
 
+  'a quick click fires once, even when it is let go before the next tick'() {
+    const m = play(['Ana'])
+    const gun = arm(m, 'assaultRifle')
+    m.a.hold({ ...level, fire: true })
+    m.a.hold({ ...level }) // pressed and let go between two ticks
+    m.run(1)
+    same('one shot', gun.loaded, WEAPONS.assaultRifle.magazine - 1)
+    m.run(30)
+    same('and no more after it', gun.loaded, WEAPONS.assaultRifle.magazine - 1)
+  },
+
   'changing guns stops a reload'() {
     const m = play(['Ana'])
     const rifle = arm(m, 'assaultRifle')

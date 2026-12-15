@@ -15,6 +15,7 @@ export type GameEvent =
   | { type: 'chat'; from: PlayerId; text: string }
   | { type: 'commandRejected'; to: PlayerId; command: string; reason: string }
   | { type: 'noise'; at: Vec3; loudness: number; side: Side } // gunfire; the Stranded listen for the team's
+  | { type: 'shot'; from: Vec3; to: Vec3; side: Side } // one bullet, from the gun to where it stopped, so clients can draw it
 
 export function emit(world: World, event: GameEvent): void {
   world.events.push(event)

@@ -49,7 +49,7 @@ export function lookAlong(world: World, eye: Vec3, direction: Vec3, range: numbe
   for (const e of world.entities.values()) {
     if (e.kind === 'projectile' || e.kind === 'falling' || (self.kind === 'entity' && self.id === e.id)) continue
     if (solidOnly && (e.kind === 'item' || e.kind === 'corpse')) continue
-    const shape = e.kind === 'stranded' ? (e.downed ? SHAPES.downed : SHAPES.player)
+    const shape = e.kind === 'stranded' ? (e.downed ? SHAPES.downed : SHAPES.stranded)
       : e.kind === 'unit' ? SHAPES.robot
       : e.kind === 'sentry' ? SHAPES.sentry
       : e.kind === 'barricade' ? SHAPES.barricade

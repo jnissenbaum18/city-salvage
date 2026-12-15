@@ -11,6 +11,7 @@ At any moment a player is in exactly one of these places: **on foot**, **in the 
 ### Moving and jumping
 
 - Walking speed is fixed, except that Servos on the Suit make it a little faster. Moving diagonally is not faster than moving straight.
+- Sprinting is 1.6 times as fast, but only running forwards, and not while firing or aiming.
 - A jump only starts from the ground. Gravity brings the player back down.
 - Walls stop players, and they slide along them. Small steps (up to 0.4 m) are walked up. See [map.md](map.md).
 - The Truck pushes players out of its way without hurting them.
@@ -68,6 +69,7 @@ If a player disconnects, they leave the Cab or turret, any Rocket Part they carr
 | Health | 100, before Research | [balance.ts](../../src/sim/content/balance.ts) |
 | Suit Upgrade effects | see [suit.md](suit.md) | [items.ts](../../src/sim/content/items.ts) |
 | Walking speed | 5 m/s | balance.ts |
+| Sprinting | 1.6 times walking | balance.ts |
 | Jump speed / gravity | 5.5 / 15 | balance.ts |
 | Spare bullets on respawn | 36 | balance.ts |
 | Corpse lasts | 5 minutes (settled) | balance.ts |

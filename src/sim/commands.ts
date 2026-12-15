@@ -16,8 +16,9 @@ export type Input = {
   jump: boolean
   fire: boolean
   aim: boolean // down the sights: see further with a scope, and shoot straighter
+  sprint: boolean // faster, but only running forwards, and not while firing or aiming
 }
-export const NO_INPUT: Input = { seq: 0, forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, fire: false, aim: false }
+export const NO_INPUT: Input = { seq: 0, forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, fire: false, aim: false, sprint: false }
 
 /** Somewhere items can be. */
 export type Container =

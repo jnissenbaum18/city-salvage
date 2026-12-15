@@ -66,7 +66,8 @@ const turretRange = (world: World, kind: keyof typeof TURRETS): number => TURRET
 
 /** One bullet. It hits at once. */
 export function shoot(world: World, by: Attacker, from: Vec3, direction: Vec3, range: number, damage: number): void {
-  const { target } = lookAlong(world, from, direction, range, by.self, true)
+  const { target, at } = lookAlong(world, from, direction, range, by.self, true)
+  emit(world, { type: 'shot', from, to: at, side: by.side })
   if (target && canHurt(world, by, target)) hit(world, target, damage, by)
 }
 

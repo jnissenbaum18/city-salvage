@@ -3,9 +3,9 @@
 import { distance, seconds, TICK, vec, type EntityId, type ModuleId, type PlayerId, type Vec3 } from '../basics.ts'
 import { NO_INPUT, type HandlersFor } from '../commands.ts'
 import { moveBody } from '../city/index.ts'
-import { BALANCE, ITEMS, SHAPES } from '../content/index.ts'
+import { BALANCE, ITEMS, PRACTICE_KIT, SHAPES } from '../content/index.ts'
 import { emit } from '../events.ts'
-import { besideTruck, findModule, forTeamSize, newId, positionOf, type Body, type Player, type World } from '../world.ts'
+import { besideTruck, findModule, forTeamSize, newId, positionOf, type Body, type Gear, type Player, type World } from '../world.ts'
 import { eyeOf } from './aim.ts'
 import { fireTurret, fireWeapon } from './combat.ts'
 import { backpackSize, heldWeapon, maxHealth, suitStats, tickReload, walkingPace, weaponStats } from './gear.ts'
@@ -31,6 +31,11 @@ function respawn(world: World, player: Player): void {
   player.hp = maxHealth(world)
   player.inventory = [pistol, { item: 'bullets', count: BALANCE.startingBullets }]
   player.held = 'id' in pistol ? pistol.id : null
+  if (world.practice) for (const { gun, spare } of PRACTICE_KIT) {
+    const it = newItem(world, gun, 1) as Gear
+    player.inventory.push(it)
+    putStack(player.inventory, weaponStats(it).ammo, spare)
+  }
   putOnFoot(player, besideTruck(world, [...world.players.keys()].indexOf(player.id) * 3 + 1))
 }
 

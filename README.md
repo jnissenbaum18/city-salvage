@@ -26,4 +26,20 @@ npm run check       # type-checks
 npm run map         # redraws docs/map.svg from src/sim/content/map.ts
 ```
 
-Open the address `npm start` prints. Each page gets a party link to share; press Ready, and a match starts once the queue has waited for others (30 seconds). Click the game to play: WASD to walk, the mouse or arrow keys to look, Space to jump, left button to fire, right button to aim, R to reload, 1-3 to pick a gun, F to revive a teammate, E to get in the Cab and Q to get out. Add `?name=You` to the link to set your name.
+Open the address `npm start` prints. Each page gets a party link to share; press Ready, and a match starts once the queue has waited for others (30 seconds). Click the game to play:
+
+| Key | Does |
+|---|---|
+| WASD | Walk (drive, in the Cab) |
+| Shift | Sprint: forwards only, not while firing or aiming |
+| Mouse (once captured), two fingers on a trackpad, or the arrow keys | Look. With two fingers the view follows them, as with the Mac's natural scrolling, and the cursor stays free |
+| Space | Jump |
+| Any mouse button | Fire |
+| Q (hold) | Aim down the sights; sniper scopes zoom in |
+| R | Reload |
+| 1-3 | Pick a gun |
+| E | Use what's in front of you: revive a Downed teammate you're looking at, search a pile or a body, get in or out of the Cab. A prompt shows when there's something to use |
+| G | Ping what you're looking at: an enemy, loot, or "go here" |
+| I | Inventory: your backpack, piles within reach and the Truck's hold |
+
+Add `?name=You` to the link to set your name. While testing, every match has practice targets (five Stranded that stand still around the Truck) and every player spawns with an Assault Rifle and a Rocket Launcher in slots 2 and 3, besides the pistol. Start the server with `PRACTICE=0 npm start` for a real match without them. Both are listed in `src/sim/content/practice.ts`.

@@ -33,6 +33,8 @@ export type World = {
   freeRobotAt: number | null
   /** When the next piece of a spaceship appears in the sky. */
   nextFallAt: number
+  /** For testing: practice targets around the Truck, and extra guns for every player (content/practice.ts). */
+  practice: boolean
   /** What happened this tick. Cleared at the start of the next one. */
   events: GameEvent[]
   nextId: number
@@ -225,6 +227,8 @@ export type Crew = {
 export type Stranded = Thing & Fighter & {
   kind: 'stranded'
   role: RoleKind
+  /** Health when unhurt: its role's, scaled for team size. Kept here so clients can draw a health bar. */
+  maxHp: number
   /** Null for one on its own, which just stands there (for tests). */
   crew: CrewId | null
   /** Its `position` is always `body.position`. */
@@ -290,6 +294,7 @@ export function createWorld(city: City, seed: number): World {
     rocket: null,
     entities: new Map(),
     crews: [],
+    practice: false,
     knowledge: { mapped: new Set(), observedSurfaces: new Set(), observedEntities: new Set(), observedPlayers: new Set() },
     queues: { fabrication: [], construction: [], research: [] },
     researched: [],

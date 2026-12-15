@@ -47,6 +47,19 @@ Once provoked, it fights the team on sight. It stays provoked for 60 seconds aft
 - **Boarding the Truck.** To get at someone in the back of the Truck, they go round to its open end, line up, and walk in, just as players do. Once inside they're carried along with it.
 - They can't take anything from the Truck Inventory. Nobody can, except the team.
 
+### Being hit
+
+- Shots hit one of the Stranded anywhere in an upright shape 2.2 m tall and 1 m across: bigger than a player (1.8 m and 0.8 m), so they're easier to hit. A placeholder until playtests say otherwise.
+
+### Health bars
+
+- Each of the Stranded keeps its full health (its role's, scaled for team size), so players see a bar over it: green to empty, then a dark red bar with "Downed" counting down its bleed-out. Their machines, Sentries and Barricades get bars too. Bars show only within 60 m and in your own line of sight (walls hide them; the Truck doesn't yet).
+
+### Practice targets
+
+- For trying guns out, the real server puts five lone Stranded around the Truck at the start of each match (`PRACTICE_TARGETS` in content/practice.ts). They belong to no Crew, so they never move or fire back, but they go Downed and die like any other. The same switch gives every player an Assault Rifle and a Rocket Launcher when they spawn (`PRACTICE_KIT`). Start the server with `PRACTICE=0` to leave both out. Scenarios have them only when they ask for them.
+- Gunfire at the start still carries: every Crash Site is within hearing of where the Truck starts.
+
 ### Downed and revived
 
 - A Stranded human at zero health goes **Downed**: on the ground, out of the fight, losing 50 health over 30 seconds. Shots and explosions take from that too, so the team can finish one off.

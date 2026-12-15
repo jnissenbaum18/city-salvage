@@ -17,6 +17,7 @@ export * from './team-size.ts'
 export * from './truck.ts'
 export * from './units.ts'
 export * from './stranded.ts'
+export * from './practice.ts'
 export * from './balance.ts'
 
 export type WeaponKind = keyof typeof WEAPONS

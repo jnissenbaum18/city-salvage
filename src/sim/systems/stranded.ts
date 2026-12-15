@@ -13,7 +13,7 @@
 import { distance, seconds, TICK, vec, type EntityId, type Vec3 } from '../basics.ts'
 import { findPath, freeSpotNear, groundHeight, hasLineOfSight } from '../city/index.ts'
 import { NO_INPUT } from '../commands.ts'
-import { BALANCE, CREWS, ROLES, SALVAGE, SHAPES, STRANDED, UNITS, UPGRADES, isRocketPart, type Shout, type CrewKind, type RoleKind } from '../content/index.ts'
+import { BALANCE, CREWS, PRACTICE_TARGETS, ROLES, SALVAGE, SHAPES, STRANDED, UNITS, UPGRADES, isRocketPart, type Shout, type CrewKind, type RoleKind } from '../content/index.ts'
 import { emit } from '../events.ts'
 import {
   addUnit, forTeamSize, isHostile, newId, roll, truckShape,
@@ -34,6 +34,15 @@ const THINK_EVERY = 5 // ticks between a Crew looking around: six times a second
 /** At the start of a match: a Crew at every Crash Site on the map. */
 export function spawnStranded(world: World): void {
   for (const site of world.city.plan.crashSites) addCrew(world, site.crew, vec(site.x, groundHeight(world.city, site.x, site.z), site.z))
+}
+
+/** Target practice: lone Stranded around the Truck that just stand there (content/practice.ts). */
+export function spawnPracticeTargets(world: World): void {
+  const { x, z } = world.truck.position
+  PRACTICE_TARGETS.forEach((t, i) => {
+    const spot = vec(x + t.x, groundHeight(world.city, x + t.x, z + t.z), z + t.z)
+    addStranded(world, t.role, freeSpotNear(world.city, spot, 3, SHAPES.player, i))
+  })
 }
 
 /**
@@ -58,7 +67,7 @@ export function addStranded(world: World, role: RoleKind, position: Vec3, crew: 
   const it: Stranded = {
     kind: 'stranded', id: newId<EntityId>(world), position, role, crew: crew?.id ?? null,
     body: { position, falling: 0, grounded: true }, downed: null,
-    hp: maxHealthOf_(world, role), inventory: [weapon, { item: weaponStats(weapon).ammo, count: ammo }], held: weapon.id,
+    hp: maxHealthOf_(world, role), maxHp: maxHealthOf_(world, role), inventory: [weapon, { item: weaponStats(weapon).ammo, count: ammo }], held: weapon.id,
     suit: Object.fromEntries(suit.map((u) => [UPGRADES[u].slot, u])), hurtAt: 0, nextShotAt: 0, spin: 0, reloading: null,
     input: { ...NO_INPUT },
     mind: { state: 'calm', post: position, target: null, readyAt: 0, goal: null, route: null, since: 0, job: null, lastSaid: null, builtAt: -Infinity },
@@ -272,7 +281,7 @@ function fight(world: World, s: Stranded, crew: Crew): void {
     aimAt(s, seen.aim)
     const d = distance(eye, seen.aim)
     s.input.fire = world.tick >= mind.readyAt && d <= weaponRange(s)
-    if (s.hp < maxHealthOf_(world, s.role) * STRANDED.retreatBelow && !role.holds) {
+    if (s.hp < s.maxHp * STRANDED.retreatBelow && !role.holds) {
       if (distance(s.position, crew.home) > 5) shout(world, s, 'fallingBack')
       return moveTowards(world, s, crew.home)
     }
@@ -355,7 +364,7 @@ function doJob(world: World, s: Stranded, crew: Crew): boolean {
       }
       if (world.tick < job.doneAt) return true
       patient.downed = null
-      patient.hp = maxHealthOf_(world, patient.role) * BALANCE.downed.revivedHealth
+      patient.hp = patient.maxHp * BALANCE.downed.revivedHealth
       break
     }
     case 'build': {
