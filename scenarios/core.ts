@@ -6,7 +6,7 @@ import { CITY } from '../src/sim/content/map.ts'
 import { explode } from '../src/sim/systems/combat.ts'
 import { addEnemy } from '../src/sim/systems/enemies.ts'
 import { addWreckage, countIn, dropOnGround, newItem } from '../src/sim/systems/items.ts'
-import { partHit } from '../src/sim/systems/truck.ts'
+import { shotIntoTruck } from '../src/sim/systems/truck-back.ts'
 import { addModule, addUnit, type Enemy, type Gear, type Unit, type World } from '../src/sim/world.ts'
 import { BALANCE, FALLING_WRECKAGE, FALLS, TEAM_SIZE, UNITS, WEAPONS } from './shared.ts'
 import { check, feet, play, same } from './harness.ts'
@@ -196,12 +196,14 @@ export const core: Record<string, () => void> = {
   'a shot at the Truck hits the Module at that spot, whichever way the Truck faces'() {
     const { world } = play(['Ana'])
     const fabricator = world.truck.modules[0]! // back left corner, bottom
-    const at = (x: number, y: number, z: number) => partHit(world, vec(x, y, z))
-    same('back left', at(-1.4, 1.5, -2), { kind: 'module', id: fabricator.id })
-    same('back right is empty', at(1.4, 1.5, -2), { kind: 'truck' })
-    same('the wheels', at(-1.4, 0.5, -2), { kind: 'truck' })
+    const north = vec(0, 0, 1)
+    const shot = (x: number, y: number, z: number, d = north) => shotIntoTruck(world, vec(x, y, z), d, 100)?.target
+    same('into the open end, back left', shot(-0.7, 1.5, -10), { kind: 'module', id: fabricator.id })
+    same('back right is empty, so it flies through to the Cab', shot(0.7, 1.5, -10), { kind: 'truck' })
+    same('the wheels', shot(-0.7, 0.5, -10), { kind: 'truck' })
+    check('the side is solid', Math.abs(shotIntoTruck(world, vec(10, 1.5, -1.4), vec(-1, 0, 0), 100)!.t - (10 - 1.4)) <= 0.15)
     world.truck.heading = Math.PI // now facing south
-    same('it turned with the Truck', [at(1.4, 1.5, 2).kind, at(-1.4, 1.5, -2).kind], ['module', 'truck'])
+    same('it turned with the Truck', [shot(0.7, 1.5, 10, vec(0, 0, -1)), shot(-0.7, 1.5, 10, vec(0, 0, -1))].map((t) => t?.kind), ['module', 'truck'])
   },
 
   'the Truck bumps people and Robots aside without hurting them'() {

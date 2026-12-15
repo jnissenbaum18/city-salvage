@@ -11,6 +11,7 @@ import { fireTurret, fireWeapon } from './combat.ts'
 import { backpackSize, heldWeapon, maxHealth, suitStats, tickReload, weaponStats } from './gear.ts'
 import { countIn, newItem, putStack, spaceLeft, takeStack } from './items.ts'
 import { isNearTruck } from './truck.ts'
+import { climbIn, walkInBack } from './truck-back.ts'
 
 export function spawnPlayer(world: World, id: PlayerId, name: string): void {
   const player: Player = {
@@ -58,9 +59,11 @@ function walk(world: World, body: Body, { forward, right, yaw, jump }: Player['i
   const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)]
   const pace = (BALANCE.walkSpeed * speedTimes * TICK) / Math.max(1, Math.hypot(forward, right)) // diagonals aren't faster
   const step = vec((right * cos + forward * sin) * pace, -body.falling * TICK, (forward * cos - right * sin) * pace)
+  if (body.aboard) return walkInBack(world, body as Body & { aboard: { x: number; z: number } }, step) // no jumping in there
   const moved = moveBody(world.city, body.position, step, SHAPES.player)
   body.position = moved.position
   body.grounded = moved.grounded
+  climbIn(world, body, step)
 }
 
 /** The Cab is invulnerable, and so is the Rocket. Everyone else can be hurt. */

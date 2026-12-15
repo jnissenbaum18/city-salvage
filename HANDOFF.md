@@ -87,6 +87,7 @@ The Operator's full feature set:
 - Modules fill a three-dimensional box of Module Slots, sized individually for balance. Building or swapping one takes time, so it isn't practical under fire.
 - A Module under construction can be cancelled for a full refund. A destroyed Module, whether built or still under construction, loses all the resources in it. Construction continues without the Operator as long as the Module survives. Cancelling a Truck Expansion works the same way.
 - Players can both use Manned Turrets and ride inside the Truck when there's room.
+- The back of the Truck (decided with the user in pass 4): the Cab is solid; the back is walkable wherever there's open space between Modules, at any Truck size with two empty slots stacked. The only way in or out is the open rear end. Riders are carried along safely and their spot is kept relative to the Truck (which also answers risk 1 below for the server). While aboard, the client must turn the player's view with the Truck (pass 6).
 - As the Truck grows, some parts of the map stop being drivable, and the map is built with this in mind.
 - Only the Operator uses the Fabricator. Ground Players ask for items through Build Requests. The Fabricator also prints Resupply Packs.
 - Deploying is irreversible for now. Later, the Truck may Fabricate light vehicles, such as two-seater motorcycles, to help with distance.
@@ -149,7 +150,7 @@ Real types and signatures, with pseudocode comments in the functions that aren't
 1. **Whole game (done):** match lifecycle, world state, commands and who may use them, the tick, views, the server room and the client's screens. The Cab, Rocket, respawning and Truck Inventory storage have working logic.
 2. **Foundations (done):** the fixed city, movement and collision, sight lines, pathfinding, and full checking of messages from browsers. Also done here, at the user's request: the Party lobby and Match Queue, the three Queues with Locks, Modules and Expansion, Gear and Upgrades, the Truck Inventory, Repair Kits, turret ammo, loot spawning and Pings. Most of pass 4 is therefore finished.
 3. **Core play (done):** combat, Truck handling, Vision, Units and orders, reloading and Resupply Packs. Also Falling Wreckage, the shotgun and sniper rifle, and team size scaling.
-4. **Economy:** what's left is walking around inside a moving Truck. Done this pass: the tech tree (three branches of twelve, agreed by the user; [docs/game/tech-tree.md](docs/game/tech-tree.md)), the Suit, Drones flying over buildings (`src/sim/city/flight.ts`) and Truck Standing Orders (`src/sim/systems/autopilot.ts`).
+4. **Economy (done):** walking around in the back of a moving Truck ([docs/game/truck.md](docs/game/truck.md), `src/sim/systems/truck-back.ts`). Also done this pass: the tech tree (three branches of twelve, agreed by the user; [docs/game/tech-tree.md](docs/game/tech-tree.md)), the Suit, Drones flying over buildings (`src/sim/city/flight.ts`) and Truck Standing Orders (`src/sim/systems/autopilot.ts`).
 5. **Endgame and enemies:** enemy AI.
 6. **Client and server shell:** screens, prediction, WebSockets.
 

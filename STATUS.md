@@ -2,7 +2,7 @@
 
 How each system works in detail: [docs/game/](docs/game/README.md).
 
-After pass 3 of 6. The rules of the game run and are tested, but there are no enemies yet, nothing is drawn, and nobody can connect from a browser.
+After pass 4 of 6. The rules of the game run and are tested, but there are no enemies yet, nothing is drawn, and nobody can connect from a browser.
 
 ## What's done
 
@@ -24,6 +24,7 @@ After pass 3 of 6. The rules of the game run and are tested, but there are no en
 - Driving it, or ordering it around from Scanner Mode while someone else takes the wheel.
 - Modules with their own health, Truck Expansion, the Built-in Hold and Cargo Holds.
 - Auto Turrets and Manned Turrets that feed themselves.
+- Players can walk into the open back of the Truck and move about between its Modules, riding along safely as it drives. They can shoot out the open end, and be shot through it.
 - Three Queues (Fabrication, Construction, Research) with Locks.
 - With nobody in the Cab, the Truck follows a Standing Order: hold and guard, gather nearby Wreckage, or patrol a loop. The Truck is just as capable; only its decisions are simpler than a player's.
 
@@ -66,9 +67,6 @@ The main loop of a match, through those systems:
 5. Rocket Parts and Salvage together become the **Rocket**, and the team defends it until liftoff.
 
 ## What's left
-
-**Pass 4: the rest of the economy**
-- Walking around inside the Truck while it moves.
 
 **Pass 5: enemies**
 - What kinds there are, where they wait, how they hunt, and how they keep the team moving. This needs a design round with you first.

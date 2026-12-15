@@ -91,8 +91,11 @@ export type Place =
 
 export type Seat = 'driver' | 'passenger'
 
-/** `position` is where the feet are. PASS 4 adds standing inside a moving Truck, with a position relative to it. */
-export type Body = { position: Vec3; falling: number; grounded: boolean }
+/**
+ * `position` is where the feet are, in the city. In the back of the Truck, `aboard` is where they stand relative to it
+ * (x to its right, z forwards, in metres from its middle), and the Truck keeps `position` in step (truck-back.ts).
+ */
+export type Body = { position: Vec3; falling: number; grounded: boolean; aboard?: { x: number; z: number } }
 
 // ---------- The Truck ----------
 

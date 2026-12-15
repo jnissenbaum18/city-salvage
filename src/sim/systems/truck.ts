@@ -5,6 +5,7 @@ import { moveBody } from '../city/index.ts'
 import { BALANCE, MODULES, SHAPES, TRUCK_SIZES, UNITS } from '../content/index.ts'
 import { positionOf, truckShape, type Module, type Player, type Target, type World } from '../world.ts'
 import { inSeat } from './cab.ts'
+import { carryRiders, SLOT } from './truck-back.ts'
 import { expansionUnderWay } from './queues.ts'
 
 /** Close enough to get in, use a Module or make repairs. */
@@ -90,8 +91,9 @@ function bumpOutOfTheWay(world: World): void {
     const way = Math.atan2(x, z) + aside
     return moveBody(world.city, at, vec(Math.sin(way) * depth, 0, Math.cos(way) * depth), shape).position
   }
+  carryRiders(world)
   for (const { place } of world.players.values())
-    if (place.at === 'foot') place.body.position = bumped(place.body.position, SHAPES.player, 0)
+    if (place.at === 'foot' && !place.body.aboard) place.body.position = bumped(place.body.position, SHAPES.player, 0)
   // Slightly to one side, so a Robot walking straight at the Truck goes round it instead of pushing for ever.
   for (const e of world.entities.values())
     if (e.kind === 'enemy' || e.kind === 'unit') {
@@ -106,26 +108,6 @@ function approachSpeed(world: World, wanted: number, rate: number): void {
   truck.speed += Math.max(-change, Math.min(change, wanted - truck.speed))
 }
 
-// ---------- Where Modules are ----------
-
-const SLOT = 1.4 // metres wide and long, 1 high
-const CHASSIS = 1 // the Modules start this far off the ground
-
-/** What a shot that reaches the Truck hits: the Module at that spot, or the Truck itself anywhere else. */
-export function partHit(world: World, at: Vec3): Target {
-  const { position, heading } = world.truck
-  const { grid } = TRUCK_SIZES[world.truck.size]!
-  const [x, z] = [at.x - position.x, at.z - position.z]
-  const within = (metres: number, slots: number) => Math.max(0, Math.min(slots - 1, Math.floor(metres / SLOT + slots / 2)))
-  const slot = vec(
-    within(x * Math.cos(heading) - z * Math.sin(heading), grid.x),
-    Math.min(grid.y - 1, Math.floor(at.y - position.y - CHASSIS)), // below zero is the wheels
-    within(x * Math.sin(heading) + z * Math.cos(heading), grid.z),
-  )
-  const module = world.truck.modules.find((m) => m.state !== 'planned'
-    && (['x', 'y', 'z'] as const).every((a) => slot[a] >= m.slot[a] && slot[a] < m.slot[a] + MODULES[m.kind].size[a]))
-  return module ? { kind: 'module', id: module.id } : { kind: 'truck' }
-}
 
 /** The end of a turret's gun: on the roof, above its Turret Mount. */
 export function turretPosition(world: World, turret: Module): Vec3 {

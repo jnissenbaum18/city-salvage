@@ -70,7 +70,6 @@ If a player disconnects, they leave the Cab or turret, any Rocket Part they carr
 
 ## Not built yet
 
-- Standing and walking inside a moving Truck (pass 4).
 - The heads-up display, Field Map, Silhouettes on screen and controls (pass 6).
 - Smooth movement over a real connection: the client will predict its own movement with the same rules (pass 6).
 

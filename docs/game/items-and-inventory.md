@@ -73,7 +73,7 @@ So a bare-Suit backpack holds 2,000 bullets, or 40 Salvage, or two Rocket Parts 
 ## Not built yet
 
 - Chest-style inventory screens and interaction prompts (pass 6).
-- Walking inside a large Truck to reach its Cargo Holds (pass 4). Today, being within reach of the Truck's outside is enough.
+- Reaching a particular Module. Today, being within reach of the Truck (from outside, or standing in its back) is enough for all of them.
 
 ## Where it lives
 

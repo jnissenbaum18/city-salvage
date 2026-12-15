@@ -2,7 +2,7 @@
 // The Truck Inventory is the Truck's built-in hold and every working Cargo Hold, taken together.
 
 import { distance, vec, type EntityId, type GearId, type Vec3 } from '../basics.ts'
-import { hasLineOfSight } from '../city/index.ts'
+import { groundHeight, hasLineOfSight } from '../city/index.ts'
 import type { Container, HandlersFor, Rejection } from '../commands.ts'
 import {
   BALANCE, BUILT_IN_HOLD, ITEMS, LOOT, LOOT_SPOTS, MODULES, ROCKET_PARTS, WEAPONS, WRECKAGE,
@@ -102,6 +102,9 @@ export function refundToTruck(world: World, price: Price): void {
 
 // ---------- The city ----------
 
+/** Dropped in the back of the Truck, it falls through to the ground below rather than riding along in mid-air. */
+const onTheGround = (world: World, { x, z }: Vec3): Vec3 => vec(x, groundHeight(world.city, x, z), z)
+
 /** Things on the ground stay there for the whole match. */
 export function dropOnGround(world: World, contents: Item[], position: Vec3): void {
   if (contents.length === 0) return
@@ -200,7 +203,7 @@ function move(world: World, player: Player, from: Container, to: Container, kind
   if (roomFor(target.items, target.capacity, kind) < count) return "There isn't room"
   const problem = transfer(source.items, target.items)
   if (problem !== null) return problem
-  if (to.in === 'ground' && player.place.at === 'foot') dropOnGround(world, target.items, player.place.body.position)
+  if (to.in === 'ground' && player.place.at === 'foot') dropOnGround(world, target.items, onTheGround(world, player.place.body.position))
   if (from.in === 'entity' && source.items.length === 0 && world.entities.get(from.id)?.kind === 'item') world.entities.delete(from.id)
   return null
 }

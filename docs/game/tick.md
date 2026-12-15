@@ -10,7 +10,7 @@ The whole game moves forward in small steps called ticks, 30 times a second. Eac
 2. **If the match has ended, stop here.** Chat still works on the end screen, but nothing else moves.
 3. **Movement.**
    - The Truck's Standing Order, if nobody is in the Cab. Once a second it decides where the Truck should drive and which idle Units to send. See [truck-autonomy.md](truck-autonomy.md).
-   - The Truck moves, so anyone or anything bumped by it is pushed before they move.
+   - The Truck moves. Players standing in its back move with it, and anyone or anything bumped by it is pushed before they move.
    - Ground Players walk and jump, and Life Support heals those who have it. Reloads finish. Players holding the trigger fire now, and so do players at a Manned Turret. Shots land at once against wherever everyone is at that moment.
    - Robots and Drones carry out their orders (including armed Drones firing, Repair Drones repairing, and the free Robot check).
    - Enemies. Nothing happens here yet (pass 5). When it does, enemies act on what was true last tick.

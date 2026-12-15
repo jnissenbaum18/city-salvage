@@ -14,7 +14,7 @@ How the Suit protects a Ground Player is covered in [suit.md](suit.md), not here
 - **Shotgun.** Each shot fires 8 pellets, each with its own spread and its own damage. Close up most of them hit; further away most miss.
 - **Instant hits.** Pistol, assault rifle, shotgun and sniper rifle hit the first thing on the line, up to the gun's range. Beyond the range, nothing happens.
 - **What stops a bullet.** Walls, roofs, the ground, enemies, Units, Wreckage, other players and the Truck. Things lying on the ground (dropped items, Corpses) do not.
-- **Hitting the Truck.** A shot that reaches the Truck damages the Module at that exact spot, or the Truck itself where there is no Module. This works whichever way the Truck is facing. See [truck.md](truck.md).
+- **Hitting the Truck.** A shot that reaches the Truck damages the Module at that exact spot, or the Truck itself where there is no Module. This works whichever way the Truck is facing. Empty slots in the back let shots through, so a player inside can shoot out the open end and be shot through it. See [truck.md](truck.md).
 
 ### Rockets and explosions
 
