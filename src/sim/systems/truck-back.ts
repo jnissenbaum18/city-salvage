@@ -17,7 +17,7 @@ import { besideTruck, type Body, type Target, type World } from '../world.ts'
 
 export const SLOT = 1.4 // metres wide and long, 1 high
 export const CHASSIS = 1 // the floor of the back is this far off the ground
-const CAB = 1.4 // how far the Cab sticks out in front of the Module grid
+export const CAB = 1.4 // how far the Cab sticks out in front of the Module grid
 const WALL = 0.1 // the sides and roof
 const STEP_IN = 1 // how far behind the open end you can be and still climb in
 

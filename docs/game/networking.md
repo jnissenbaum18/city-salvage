@@ -1,6 +1,6 @@
 # Networking
 
-The game runs on a server that is in charge of everything; browsers only send what their player does and draw what they are told. Each match runs in its own room on the server. Players are told only what their team may know. Today the server's logic, the messages and the browser's choice of screen all work and are tested in memory, but there is no real network connection, nothing is drawn, and movement isn't smoothed yet. That is pass 6.
+The game runs on a server that is in charge of everything; browsers only send what their player does and draw what they are told. Each match runs in its own room on the server. Players are told only what their team may know. Browsers connect over a WebSocket to a real server, which runs every match on a 30-a-second clock. Only walking and shooting in first person are drawn so far; the rest of pass 6 is still to come.
 
 ## How it works today
 
@@ -46,13 +46,30 @@ The tick number and phase; you (health, place, backpack, input number); each tea
 - The end screen stays until the player closes it.
 - The drawing engine sits behind one replaceable part, so Babylon.js could be swapped later.
 
+### The real server
+
+- Serves only the page and the built client, and carries messages over one WebSocket at `/play`.
+- Runs ticks on a clock, catching up after a slow moment rather than slowing the game down, and giving up on more than a second behind.
+- A message or tick that throws is logged, and the server carries on.
+
+### Movement over a real connection
+
+- **Your own movement** is predicted: every key you hold moves you at once in the browser, with the same walking rules the server uses. When the server's view arrives, the browser starts again from where the server says you are and replays the moves the server hasn't answered yet. More than a second of unanswered moves, and the server's word stands.
+- **Everyone else** is moved part of the way towards where the server says they are, each frame, so they glide rather than jump.
+- **Where you look** is the mouse's, at once; the server hears it with your next move.
+
+### Drawn so far
+
+- First person on foot: the city, the Truck with its Modules, teammates, Units, the Stranded (coloured by role), Sentries, Barricades, Wreckage, dropped items, Corpses, projectiles and where Falling Wreckage will land. All plain coloured boxes.
+- Health, the held gun's ammunition, the Truck's health, and a feed of Shouts, teammates going Downed, revived or dying, and why a command was refused.
+- Menus for connecting, a refused join, the party lobby, the match queue, Downed, dead and the end of the match.
+
 ## Not built yet (pass 6)
 
-- A real server: WebSockets, serving the game's files, running ticks on a clock.
+- Drawing Drive Mode, the Scanner, the Field Map, turrets and the Rocket. You can drive, but the camera only watches from behind the Truck.
+- Turning your view with the Truck while you ride in its back.
 - Sending only what changed in each view, not the whole thing.
-- Client prediction (moving yourself at once with the same movement rules, then correcting from the server) and smoothing everyone else's movement.
 - Playing events as sounds and effects.
-- What each screen shows and sends: written down as plans, not built.
 - Stopping one broken match from stopping the others, and recording match outcomes for team-size fairness.
 - Hosting.
 
@@ -60,10 +77,12 @@ The tick number and phase; you (health, place, backpack, input number); each tea
 
 - [server.ts](../../src/server/server.ts): connections, rooms, reconnecting, sending views.
 - [lobby.ts](../../src/server/lobby.ts): Parties and the Match Queue.
-- [main.ts](../../src/server/main.ts): the real server, still a plan.
+- [main.ts](../../src/server/main.ts): the real server.
 - [protocol.ts](../../src/protocol.ts): every message.
 - [checks.ts](../../src/checks.ts): checking messages from browsers.
-- [client.ts](../../src/client/client.ts): the browser's state and screen choice.
-- [screens.ts](../../src/client/screens.ts): what each screen will show, still a plan.
+- [client.ts](../../src/client/client.ts): the browser's state, screen choice and predicted movement.
+- [main.ts](../../src/client/main.ts): the browser page: connecting, keys and mouse, menus and the HUD.
+- [draw.ts](../../src/client/draw.ts): the drawing, in Babylon.js. The only file that knows the engine.
+- [screens.ts](../../src/client/screens.ts): what each screen will show; first person and the menus are built.
 - [view.ts](../../src/sim/view.ts): what each player is told.
 - [ADR 0001](../adr/0001-engine-free-simulation-on-authoritative-server.md) and [ADR 0002](../adr/0002-server-decides-vision-client-draws-it.md): why it's built this way.

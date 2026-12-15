@@ -2,7 +2,7 @@
 
 How each system works in detail: [docs/game/](docs/game/README.md).
 
-After pass 5 of 6. The rules of the game run and are tested, enemies included, but nothing is drawn and nobody can connect from a browser.
+Partway through pass 6 of 6. The rules of the game run and are tested, enemies included. Browsers can now connect, join a party and walk and shoot through the city in first person, drawn in plain boxes.
 
 ## What's done
 
@@ -75,9 +75,8 @@ The main loop of a match, through those systems:
 ## What's left
 
 **Pass 6: making it playable**
-- Drawing everything in Babylon.js: first person, driving, the Scanner, the Field Map.
-- Menus, the heads-up display and controls.
-- A real server that browsers connect to, with smooth movement over a real connection.
+- Done, the first slice: a real server browsers connect to; your own movement predicted at once and corrected by the server; first person in Babylon.js, with the city, the Truck and everything seen as plain coloured boxes; a party lobby, the match queue, Downed, dead and end screens; health, ammo and a feed of Shouts, teammates going Downed and refused commands.
+- Still to do: driving, the Scanner and the Field Map, turrets and the Rocket (you can drive, but the camera only watches from behind); turning your view with the Truck while you ride in its back; the backpack, Pings and the management panels; sound; sending only what changed in each view; models instead of boxes.
 
 **After that**
 - Playtests. Nearly every number is a guess until then, and only win rates can show whether two players really have the same chance as four.

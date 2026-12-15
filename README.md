@@ -20,7 +20,10 @@ Needs Node 24.
 
 ```sh
 npm install
+npm start           # builds the browser client and serves the game on http://localhost:8080
 npm run scenarios   # plays the rules through the real simulation
 npm run check       # type-checks
 npm run map         # redraws docs/map.svg from src/sim/content/map.ts
 ```
+
+Open the address `npm start` prints. Each page gets a party link to share; press Ready, and a match starts once the queue has waited for others (30 seconds). Click the game to play: WASD to walk, the mouse or arrow keys to look, Space to jump, left button to fire, right button to aim, R to reload, 1-3 to pick a gun, F to revive a teammate, E to get in the Cab and Q to get out. Add `?name=You` to the link to set your name.

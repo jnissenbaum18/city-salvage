@@ -2,7 +2,12 @@
 // The engine is behind Renderer, so moving off Babylon.js means writing another one.
 
 import type { SurfaceId } from '../sim/basics.ts'
+import type { City } from '../sim/city/index.ts'
+import type { Input } from '../sim/commands.ts'
+import { suitStats, walkingPace } from '../sim/systems/gear.ts'
+import { walk } from '../sim/systems/players.ts'
 import type { View } from '../sim/view.ts'
+import type { Body, World } from '../sim/world.ts'
 import type { Party } from '../server/lobby.ts'
 import type { ToClient, ToServer } from '../protocol.ts'
 
@@ -17,6 +22,11 @@ export type State = {
   view: View | null
   /** Everything Mapped so far. The Scanner and Field Map draw it dark, and view.observedSurfaces bright. */
   mapped: Set<SurfaceId>
+  /**
+   * Where you are on foot by your own reckoning: the server's last word, plus the moves it hasn't answered yet,
+   * worked out with the same walking rules. Null when you aren't on foot.
+   */
+  predicted: Body | null
 }
 
 export type Renderer = { draw(screen: Screen, state: State): void }
@@ -24,6 +34,8 @@ export type Renderer = { draw(screen: Screen, state: State): void }
 export type Client = {
   receive(text: string): void
   send(message: ToServer): void
+  /** Called once a tick with the keys held: sends them, and moves you at once by your own reckoning. */
+  hold(input: Omit<Input, 'seq'>): void
   closeEndScreen(): void
   /** Called every animation frame. */
   frame(): void
@@ -45,8 +57,39 @@ export function screenFor({ refused, party, view }: State): Screen {
   }
 }
 
-export function createClient(sendText: (text: string) => void, renderer: Renderer): Client {
-  const state: State = { you: null, refused: null, party: null, view: null, mapped: new Set() }
+/** How many unanswered moves to keep. More than a second behind, something's wrong, and the server's word stands. */
+const REMEMBERED = 60
+
+/** With `city`, it predicts your own movement; without (as in scenarios), it just shows what the server says. */
+export function createClient(sendText: (text: string) => void, renderer: Renderer, city: City | null = null): Client {
+  const state: State = { you: null, refused: null, party: null, view: null, mapped: new Set(), predicted: null }
+  let seq = 0
+  const unanswered: Input[] = []
+
+  /** One tick of walking, with the server's rules and only what the client knows. */
+  function step(body: Body, input: Input): void {
+    const { view } = state
+    if (!city || !view) return
+    const known = { city, truck: view.truck, tick: view.tick, players: new Map(), entities: new Map() } as unknown as World
+    walk(known, body, input, suitStats(view.you).speedTimes * walkingPace({ ...view.you, input }))
+  }
+
+  /** Start from where the server says you are, then replay every move it hasn't answered yet. */
+  function reconcile(): void {
+    const { view } = state
+    const place = view?.you.place
+    if (!view || place?.at !== 'foot' || !city) {
+      state.predicted = null
+      unanswered.length = 0
+      return
+    }
+    while (unanswered.length > 0 && unanswered[0]!.seq <= view.you.input.seq) unanswered.shift()
+    const body: Body = { ...place.body, position: { ...place.body.position } }
+    if (place.body.aboard) body.aboard = { ...place.body.aboard }
+    for (const input of unanswered) step(body, input)
+    state.predicted = body
+  }
+
   return {
     receive(text) {
       const message = JSON.parse(text) as ToClient
@@ -68,16 +111,22 @@ export function createClient(sendText: (text: string) => void, renderer: Rendere
         case 'view':
           state.view = message.view
           for (const surface of message.view.newlyMapped) state.mapped.add(surface)
-          // PASS 6: play view.events; replay inputs newer than view.you.input.seq on top of the server's position
+          reconcile()
       }
     },
-    // PASS 6: on input, also move yourself at once with city's moveBody, the same function the server uses
     send: (message) => sendText(JSON.stringify(message)),
+    hold(keys) {
+      const input: Input = { ...keys, seq: ++seq }
+      sendText(JSON.stringify({ type: 'input', input } satisfies ToServer))
+      if (!state.predicted) return
+      unanswered.push(input)
+      if (unanswered.length > REMEMBERED) unanswered.shift()
+      step(state.predicted, input)
+    },
     closeEndScreen() {
       if (state.view?.phase.name === 'ended') state.view = null
     },
     frame() {
-      // PASS 6: draw everyone else slightly in the past, blending between the last two views
       renderer.draw(screenFor(state), state)
     },
   }
