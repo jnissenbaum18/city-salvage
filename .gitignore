@@ -1,0 +1,24 @@
+# Dependencies and builds
+node_modules/
+dist/
+*.tsbuildinfo
+
+# OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Dropbox
+.dropbox
+.dropbox.attr
+*conflicted copy*
+
+# Local env and editor
+.env
+.env.*
+.vscode/
+.idea/
+*.log
+
+# Claude Code local settings
+.claude/settings.local.json

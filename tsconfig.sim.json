@@ -1,0 +1,6 @@
+{
+  // Proves ADR 0001: the simulation compiles with no browser, Node or engine types at all.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023"] },
+  "include": ["src/sim"]
+}
