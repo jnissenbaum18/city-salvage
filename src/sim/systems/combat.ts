@@ -5,9 +5,9 @@ import { hasLineOfSight } from '../city/index.ts'
 import { boost } from '../boosts.ts'
 import { BALANCE, TURRETS } from '../content/index.ts'
 import { emit } from '../events.ts'
-import { newId, roll, truckShape, workingModules, type Attacker, type Enemy, type Module, type Player, type Projectile, type Target, type World } from '../world.ts'
+import { isHostile, newId, roll, sideOf, truckShape, workingModules, type Attacker, type Fighter, type Hostile, type Module, type Player, type Projectile, type Target, type World } from '../world.ts'
 import { eyeOf, lookAlong, selfOf } from './aim.ts'
-import { damageEnemy } from './enemies.ts'
+import { damageStranded, damageStructure, provoke } from './stranded.ts'
 import { heldWeapon, startReload, weaponStats } from './gear.ts'
 import { payFromTruck } from './items.ts'
 import { damagePlayer } from './players.ts'
@@ -17,26 +17,36 @@ import { damageUnit } from './units.ts'
 
 // ---------- Firing ----------
 
-/** Called every tick the trigger is held. An empty gun reloads itself. */
+/** Called every tick a player on foot holds the trigger. */
 export function fireWeapon(world: World, player: Player): void {
-  const gun = heldWeapon(player)
-  const stats = gun && weaponStats(gun) // upgrades already counted in
   const look = eyeOf(world, player)
-  if (!stats || !look || player.reloading || world.tick < player.nextShotAt) return
+  if (look) fireGun(world, player, look, { side: 'team', self: selfOf(player) }, 0)
+}
+
+/**
+ * Called every tick a player or one of the Stranded holds the trigger. An empty gun reloads itself, and a gun that
+ * spins up only fires once the trigger has been held long enough. `wobble` is extra spread in degrees, for the Stranded.
+ */
+export function fireGun(world: World, fighter: Fighter, look: { eye: Vec3; direction: Vec3 }, by: Attacker, wobble: number): void {
+  const gun = heldWeapon(fighter)
+  const stats = gun && weaponStats(gun) // upgrades already counted in
+  if (!stats || fighter.reloading) return
+  fighter.spin++
+  if (fighter.spin < seconds(stats.spinUp) || world.tick < fighter.nextShotAt) return
   if (gun.loaded === 0) {
-    startReload(world, player)
+    startReload(world, fighter)
     return
   }
   gun.loaded--
-  player.nextShotAt = world.tick + seconds(1 / stats.shotsPerSecond)
-  const by: Attacker = { side: 'team', self: selfOf(player) }
-  const spread = player.input.aim ? stats.spread / 2 : stats.spread
+  fighter.nextShotAt = world.tick + seconds(1 / stats.shotsPerSecond)
+  // Aiming down the sights steadies a gun, except one fired from the hip.
+  const spread = (fighter.input.aim && stats.aims ? stats.spread / 2 : stats.spread) + wobble
   for (let i = 0; i < stats.pellets; i++) {
     const direction = scatter(world, look.direction, spread)
     if (stats.splash > 0) launch(world, by, look.eye, direction, stats)
     else shoot(world, by, look.eye, direction, stats.range, stats.damage)
   }
-  emit(world, { type: 'noise', at: look.eye, loudness: stats.noise })
+  emit(world, { type: 'noise', at: look.eye, loudness: stats.noise, side: by.side })
 }
 
 /** Auto Turrets and Manned Turrets both feed themselves from any turret ammo in the Truck Inventory. */
@@ -48,7 +58,7 @@ export function fireTurret(world: World, turret: Module, direction: Vec3): boole
   const eye = turretPosition(world, turret)
   turret.nextShotAt = world.tick + seconds(1 / shotsPerSecond)
   shoot(world, { side: 'team', self: { kind: 'module', id: turret.id } }, eye, direction, range, damage)
-  emit(world, { type: 'noise', at: eye, loudness: 1 })
+  emit(world, { type: 'noise', at: eye, loudness: 1, side: 'team' })
   return true
 }
 
@@ -57,7 +67,7 @@ const turretRange = (world: World, kind: keyof typeof TURRETS): number => TURRET
 /** One bullet. It hits at once. */
 export function shoot(world: World, by: Attacker, from: Vec3, direction: Vec3, range: number, damage: number): void {
   const { target } = lookAlong(world, from, direction, range, by.self, true)
-  if (target && canHurt(world, by, target)) hit(world, target, damage)
+  if (target && canHurt(world, by, target)) hit(world, target, damage, by)
 }
 
 function launch(world: World, by: Attacker, from: Vec3, d: Vec3, stats: { range: number; damage: number; splash: number }): void {
@@ -96,7 +106,7 @@ export function tickCombat(world: World): void {
   for (const turret of workingModules(world, 'turretMount')) {
     if (turret.turret !== 'auto' || world.tick < turret.nextShotAt) continue
     const eye = turretPosition(world, turret)
-    const enemy = nearestEnemy(world, eye, turretRange(world, 'auto'))
+    const enemy = nearestHostile(world, eye, turretRange(world, 'auto'))
     if (enemy) fireTurret(world, turret, towards(eye, chest(enemy.position)))
   }
 }
@@ -114,12 +124,15 @@ function fly(world: World, it: Projectile): void {
 
 export const chest = (feet: Vec3): Vec3 => vec(feet.x, feet.y + 1, feet.z)
 
-/** The nearest enemy the team can see, with a clear shot from here. For Auto Turrets and Combat Drones. */
-export function nearestEnemy(world: World, from: Vec3, range: number): Enemy | null {
-  let nearest: Enemy | null = null
+/**
+ * The nearest of the Stranded (a human, machine or Sentry) the team can see, with a clear shot from here. For Auto
+ * Turrets and Combat Drones. They leave Barricades alone, and Stranded already Downed.
+ */
+export function nearestHostile(world: World, from: Vec3, range: number): Hostile | null {
+  let nearest: Hostile | null = null
   let closest = range
   for (const e of world.entities.values()) {
-    if (e.kind !== 'enemy' || !world.knowledge.observedEntities.has(e.id)) continue
+    if (!isHostile(e) || e.kind === 'barricade' || (e.kind === 'stranded' && e.downed) || !world.knowledge.observedEntities.has(e.id)) continue
     const d = distance(from, chest(e.position))
     if (d < closest && hasLineOfSight(world.city, from, chest(e.position))) [nearest, closest] = [e, d]
   }
@@ -128,13 +141,15 @@ export function nearestEnemy(world: World, from: Vec3, range: number): Enemy | n
 
 // ---------- Damage ----------
 
-/** Each side's shots only hurt the other, unless friendlyFire is on. */
+/** Each side's shots only hurt the other, unless friendlyFire is on (for the team only). */
 function canHurt(world: World, by: Attacker, target: Target): boolean {
-  const isEnemy = target.kind === 'entity' && world.entities.get(target.id)?.kind === 'enemy'
-  return isEnemy !== (by.side === 'enemy') || (by.side === 'team' && BALANCE.friendlyFire)
+  const side = sideOf(world, target)
+  return side === null || side !== by.side || (by.side === 'team' && BALANCE.friendlyFire)
 }
 
-export function hit(world: World, target: Target, damage: number): void {
+/** All damage goes through here. Hurting anything of a Crew's provokes that Crew. */
+export function hit(world: World, target: Target, damage: number, by: Attacker): void {
+  if (target.kind === 'entity' && by.side === 'team') provoke(world, target.id, by.self)
   switch (target.kind) {
     case 'truck': return damageTruck(world, damage)
     case 'module': return damageModule(world, target.id, damage)
@@ -145,8 +160,9 @@ export function hit(world: World, target: Target, damage: number): void {
     }
     case 'entity': {
       const entity = world.entities.get(target.id)
-      if (entity?.kind === 'enemy') damageEnemy(world, entity, damage)
+      if (entity?.kind === 'stranded') damageStranded(world, entity, damage)
       if (entity?.kind === 'unit') damageUnit(world, entity, damage)
+      if (entity?.kind === 'sentry' || entity?.kind === 'barricade') damageStructure(world, entity, damage)
     }
   }
 }
@@ -158,11 +174,12 @@ export function explode(world: World, by: Attacker, at: Vec3, radius: number, da
     const away = Math.max(0, distance(at, middle) - size)
     if (away < radius && canHurt(world, by, target) && hasLineOfSight(world.city, at, middle)) caught.push({ target, away })
   }
-  for (const e of world.entities.values()) if (e.kind === 'enemy' || e.kind === 'unit') consider({ kind: 'entity', id: e.id }, chest(e.position), 0.5)
+  for (const e of world.entities.values())
+    if (e.kind === 'unit' || isHostile(e)) consider({ kind: 'entity', id: e.id }, chest(e.position), e.kind === 'barricade' ? 1 : 0.5)
   for (const p of world.players.values()) {
     const look = eyeOf(world, p)
     if (look) consider({ kind: 'player', id: p.id }, look.eye, 0.5)
   }
   consider({ kind: 'truck' }, chest(world.truck.position), truckShape(world).radius)
-  for (const { target, away } of caught) hit(world, target, damage * (1 - away / radius))
+  for (const { target, away } of caught) hit(world, target, damage * (1 - away / radius), by)
 }

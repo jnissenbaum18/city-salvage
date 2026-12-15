@@ -1,6 +1,6 @@
 # Tech tree (Research)
 
-Research is how the team unlocks new guns, Suit Upgrades, Modules, Units and Truck sizes, and gets lasting boosts. The tree has three branches of twelve steps: **Armory** for Ground Players, **Engineering** for the Truck and the Operator, and **Robotics** for Units. Agreed with the user on 15 Dec 2026 as the starting tree; every cost and number is a placeholder.
+Research is how the team unlocks new guns, Suit Upgrades, Modules, Units and Truck sizes, and gets lasting boosts. The tree has three branches: **Armory** for Ground Players (thirteen steps, with the Chaingun added in pass 5), **Engineering** for the Truck and the Operator (twelve), and **Robotics** for Units (twelve). Agreed with the user on 15 Dec 2026 as the starting tree; every cost and number is a placeholder.
 
 ## How it works today
 
@@ -40,6 +40,7 @@ Efficient Research makes every step 25% quicker.
 | Suit Plating II | 2 | Suit Plating I | Unlocks Heavy Plating |
 | Gun Upgrades II | 2 | Gun Upgrades | Unlocks the Drum Magazine and Long Scope |
 | Quick Hands | 2 | Field Rifles | Boost: every gun reloads 25% faster |
+| Chaingun | 3 | Suit Plating II | Unlocks the Chaingun, the Heavy's belt-fed gun |
 | Exosuit | 3 | Suit Servos, Suit Plating II | Boost: players have 50% more health (150 instead of 100) |
 
 What each Suit Upgrade does is in [suit.md](suit.md).

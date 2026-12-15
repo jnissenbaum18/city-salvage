@@ -9,7 +9,7 @@ Units are the team's machines, commanded by the Operator from Scanner Mode. **Ro
 - Only the Operator in Scanner Mode can give orders.
 - Every Unit can be told to **move** somewhere or to **stop**. Other orders depend on the kind (table below).
 - Ordering a group gives the order only to the Units that can do it, so the Operator can select everything and tell it to gather: only the Robots go. If none can, the order is refused.
-- A Unit can only be sent to something the team currently Observes. Gathering needs Wreckage, attacking needs an enemy, and fetching needs a pile on the ground with Salvage or a Rocket Part in it.
+- A Unit can only be sent to something the team currently Observes. Gathering needs Wreckage, attacking needs one of the Stranded or anything of theirs (a person, machine, Sentry or Barricade), and fetching needs a pile on the ground with Salvage or a Rocket Part in it.
 - A new order replaces the old one at once.
 - With nobody in the Cab, the Truck's Standing Order can also give idle Units orders: idle Robots and Haulers to gather, idle Combat Drones and Gunships to attack. See [truck-autonomy.md](truck-autonomy.md).
 
@@ -33,8 +33,12 @@ Everything here applies to Haulers too: they are Robots in every rule, including
 - **Going indoors.** If the destination is inside a building, a Drone flies over to the last open-sky spot on the ground route to it, comes down outside, and flies low through the doorway. Leaving a building works the other way round. If the whole trip is under cover, it stays low.
 - **Seeing.** Roofs block a Drone's sight. To see inside a building it must look in through a doorway or fly in. See [vision.md](vision.md).
 - **Scout Drone.** Moves and sees, with a large Vision Radius. No other orders.
-- **Combat Drone and Gunship.** Told to attack an enemy, it closes in until it has a clear shot within most of its range, then fires. If the team stops Observing the enemy, it gives up and waits. When idle, it fires at the nearest Observed enemy in range, like an Auto Turret.
+- **Combat Drone and Gunship.** Told to attack one of the Stranded, it closes in until it has a clear shot within most of its range, then fires. If the team stops Observing it, or it goes Downed, the Drone stops and waits: finishing the Downed is up to the players. When idle, it fires at the nearest Observed Stranded person, machine or Sentry in range (not Barricades, nor the Downed), like an Auto Turret.
 - **Repair Drone.** Told to repair the Truck, it flies over the Truck and stays there. Each second, while the Truck is damaged, it spends Metal Ingots from the Truck Inventory to repair it. Once the Field Repair Research is done, a Repair Drone whose Truck is at full health instead repairs the most damaged Unit within 10 m of the Truck's edge, at the same price. It stays until given another order.
+
+### The Stranded's machines
+
+Each Stranded Crew still has a few Drones and Robots from its lost Truck. They're the same kinds as the team's, with the same health, speed and guns, and they move, haul and fire by the same rules. But they belong to the Crew: the Operator can't order them, Research doesn't improve them, they don't help the team see, and the team only sees them while it Observes them. A Crew can repair them but never replace them. What they do is in [stranded.md](stranded.md).
 
 ### Research boosts
 
@@ -72,7 +76,6 @@ Starting Robots (5) and the free Robot wait (30 s) are in [balance.ts](../../src
 
 - Selection groups and the RTS interface on screen (pass 6).
 - Spreading route-finding over several ticks when many Units are ordered at once (pass 6).
-- Enemies for armed Drones to fight (pass 5).
 
 ## Where it lives
 

@@ -1,4 +1,5 @@
 // Robots and Drones carrying out the Operator's orders. They keep going with nobody in the Cab.
+// The Stranded's leftover machines move and fight by the same rules; what they decide to do is in stranded.ts.
 
 import { distance, seconds, TICK, vec, type Vec3 } from '../basics.ts'
 import type { HandlersFor, Rejection } from '../commands.ts'
@@ -6,15 +7,20 @@ import { findPath, flightPath, groundHeight, hasLineOfSight, moveBody } from '..
 import { boost, researched, truckMaxHealth } from '../boosts.ts'
 import { BALANCE, RECIPES, SALVAGE, SHAPES, UNITS, UNIT_WORK, isRocketPart, type ItemKind } from '../content/index.ts'
 import { emit } from '../events.ts'
-import { addUnit, besideTruck, truckShape, workingModules, type DroppedItem, type Enemy, type Stack, type Unit, type UnitOrder, type World, type Wreckage } from '../world.ts'
-import { chest, nearestEnemy, shoot, towards } from './combat.ts'
+import { addUnit, besideTruck, isHostile, truckShape, workingModules, type DroppedItem, type Item, type Stack, type Unit, type UnitOrder, type World, type Wreckage } from '../world.ts'
+import { chest, nearestHostile, shoot, towards } from './combat.ts'
 import { canPay, dropOnGround, payFromTruck, putStack, roomFor, storeInTruck, takeStack } from './items.ts'
 import { repairTruck } from './repair.ts'
 import { isUnderTruck } from './truck.ts'
+import { tickMachine } from './stranded.ts'
 
 export function tickUnits(world: World): void {
   tickFreeRobot(world)
-  for (const entity of world.entities.values()) if (entity.kind === 'unit') tickUnit(world, entity)
+  for (const entity of world.entities.values()) {
+    if (entity.kind !== 'unit') continue
+    if (entity.crew === null) tickUnit(world, entity)
+    else tickMachine(world, entity)
+  }
 }
 
 /** Robots and Haulers: the Units that break down Wreckage and carry things. */
@@ -22,7 +28,7 @@ export const isRobot = ({ unit }: Unit): boolean => (UNITS[unit].can as readonly
 
 /** Only Robots can break down Wreckage, so a team with none and no way to make one gets one free. */
 function tickFreeRobot(world: World): void {
-  const hasOne = [...world.entities.values()].some((e) => e.kind === 'unit' && isRobot(e))
+  const hasOne = [...world.entities.values()].some((e) => e.kind === 'unit' && e.crew === null && isRobot(e))
   const canMakeOne = workingModules(world, 'fabricator').length > 0
     && (world.queues.fabrication.some((j) => j.what === 'robot') || canPay(world, RECIPES.robot.cost))
   if (hasOne || canMakeOne) {
@@ -42,11 +48,11 @@ function tickUnit(world: World, unit: Unit): void {
       return
     case 'gather': {
       const wreckage = world.entities.get(order.wreckage)
-      return haul(world, unit, wreckage?.kind === 'wreckage' ? wreckage : undefined, 1 / (UNIT_WORK.breaksDown * boost(world, 'robotStripping')))
+      return haul(world, unit, wreckage?.kind === 'wreckage' ? wreckage : undefined, stripping(world, unit), TRUCK)
     }
     case 'fetch': {
       const item = world.entities.get(order.item)
-      return haul(world, unit, item?.kind === 'item' ? item : undefined, 0)
+      return haul(world, unit, item?.kind === 'item' ? item : undefined, 0, TRUCK)
     }
     case 'drop':
       dropOnGround(world, unit.carrying, groundBelow(world, unit))
@@ -54,13 +60,9 @@ function tickUnit(world: World, unit: Unit): void {
       return stop(unit)
     case 'attack': {
       const enemy = world.entities.get(order.target)
-      // Once nobody can see it any more, they've lost it.
-      if (enemy?.kind !== 'enemy' || !world.knowledge.observedEntities.has(enemy.id)) return stop(unit)
-      const gun = gunOf(unit)
-      if (!gun) return stop(unit)
-      const inSight = distance(chest(unit.position), chest(enemy.position)) < gun.range * 0.8 && hasLineOfSight(world.city, chest(unit.position), chest(enemy.position))
-      if (inSight) fireAt(world, unit, enemy)
-      else if (travel(world, unit, enemy.position, 1) === 'stuck') stop(unit)
+      // Once nobody can see it any more, they've lost it. Once it's Downed, finishing it off is up to the players.
+      if (!isHostile(enemy) || !world.knowledge.observedEntities.has(enemy.id) || (enemy.kind === 'stranded' && enemy.downed)) return stop(unit)
+      if (!gunOf(unit) || closeIn(world, unit, enemy.position) === 'stuck') stop(unit)
       return
     }
     case 'repairTruck': {
@@ -84,18 +86,26 @@ function stop(unit: Unit): void {
 
 // ---------- Robots ----------
 
+/** Where a Robot takes its loads: the Truck for the team's, the Stash for a Crew's. `store` returns what didn't fit. */
+export type Home = { goTo: (world: World, unit: Unit) => Progress; store: (world: World, item: Item) => Item | null }
+const TRUCK: Home = { goTo: (world, unit) => goToTruck(world, unit), store: storeInTruck }
+
+/** Seconds a Robot takes to break off each piece of Wreckage. Research speeds up only the team's. */
+export const stripping = (world: World, unit: Unit): number =>
+  1 / (UNIT_WORK.breaksDown * (unit.crew === null ? boost(world, 'robotStripping') : 1))
+
 /**
- * Like an SCV: back and forth between something and the Truck until there's nothing left, then idle beside the Truck.
- * With no room in the Truck, it waits there with its load, and carries on by itself once there is.
+ * Like an SCV: back and forth between something and home until there's nothing left, then idle there.
+ * With no room at home, it waits there with its load, and carries on by itself once there is.
  */
-function haul(world: World, unit: Unit, source: Wreckage | DroppedItem | undefined, secondsEach: number): void {
+export function haul(world: World, unit: Unit, source: Wreckage | DroppedItem | undefined, secondsEach: number, home: Home): void {
   const next = source?.contents.find((i): i is Stack => 'count' in i && isHaulable(i.item))
-  const room = next ? roomFor(unit.carrying, UNITS[unit.unit].carries * boost(world, 'robotCarrying'), next.item) : 0
+  const room = next ? roomFor(unit.carrying, UNITS[unit.unit].carries * (unit.crew === null ? boost(world, 'robotCarrying') : 1), next.item) : 0
   if (room < 1) unit.returning = true
 
   if (unit.returning) {
-    if (goToTruck(world, unit) !== 'there') return
-    unit.carrying = unit.carrying.flatMap((item) => storeInTruck(world, item) ?? [])
+    if (home.goTo(world, unit) !== 'there') return
+    unit.carrying = unit.carrying.flatMap((item) => home.store(world, item) ?? [])
     if (unit.carrying.length > 0) return
     unit.returning = false
     if (!next) stop(unit)
@@ -116,35 +126,47 @@ const isHaulable = (item: ItemKind): boolean => item in SALVAGE || isRocketPart(
 // ---------- Drones ----------
 
 /** Combat Drones and Gunships. Null for Units without a gun. */
-const gunOf = ({ unit }: Unit) => (unit in UNIT_WORK.guns ? UNIT_WORK.guns[unit as keyof typeof UNIT_WORK.guns] : null)
+export const gunOf = ({ unit }: Unit) => (unit in UNIT_WORK.guns ? UNIT_WORK.guns[unit as keyof typeof UNIT_WORK.guns] : null)
 
 /** A Drone with a gun and nothing to do fires at anything that comes close, like an Auto Turret. */
 function defend(world: World, unit: Unit): void {
   const gun = gunOf(unit)
-  const enemy = gun && nearestEnemy(world, chest(unit.position), gun.range)
-  if (enemy) fireAt(world, unit, enemy)
+  const enemy = gun && nearestHostile(world, chest(unit.position), gun.range)
+  if (enemy) fireAt(world, unit, enemy.position)
 }
 
-function fireAt(world: World, unit: Unit, enemy: Enemy): void {
+/** An armed Drone goes after something until it has a clear shot, then fires. */
+export function closeIn(world: World, unit: Unit, feet: Vec3): Progress {
+  const gun = gunOf(unit)
+  if (!gun) return 'stuck'
+  const inSight = distance(chest(unit.position), chest(feet)) < gun.range * 0.8 && hasLineOfSight(world.city, chest(unit.position), chest(feet))
+  if (!inSight) return travel(world, unit, feet, 1)
+  fireAt(world, unit, feet)
+  return 'there'
+}
+
+/** One shot at someone standing here, if the gun is ready. Research makes only the team's Drones hit harder. */
+export function fireAt(world: World, unit: Unit, feet: Vec3): void {
   const gun = gunOf(unit)
   if (!gun || world.tick < unit.worksAt) return
   const { damage, range, shotsPerSecond } = gun
   const from = chest(unit.position)
   unit.worksAt = world.tick + seconds(1 / shotsPerSecond)
-  shoot(world, { side: 'team', self: { kind: 'entity', id: unit.id } }, from, towards(from, chest(enemy.position)), range, damage * boost(world, 'droneDamage'))
-  emit(world, { type: 'noise', at: from, loudness: 1 })
+  const side = unit.crew === null ? 'team' : 'stranded'
+  shoot(world, { side, self: { kind: 'entity', id: unit.id } }, from, towards(from, chest(feet)), range, damage * (side === 'team' ? boost(world, 'droneDamage') : 1))
+  emit(world, { type: 'noise', at: from, loudness: 1, side })
 }
 
 // ---------- Getting about ----------
 
-type Progress = 'there' | 'going' | 'stuck'
+export type Progress = 'there' | 'going' | 'stuck'
 
 /**
  * One step towards a place, finding a way round buildings. Call it every tick until it's within `near` metres.
  * Drones fly over the rooftops, and only come down to go indoors (city/flight.ts). They've arrived once they're
  * that close at their own hovering height, so a Repair Drone sent to the Truck stops above it.
  */
-function travel(world: World, unit: Unit, to: Vec3, near: number): Progress {
+export function travel(world: World, unit: Unit, to: Vec3, near: number): Progress {
   const at = unit.position
   const { flies } = UNITS[unit.unit]
   const arrived = flies
@@ -193,20 +215,20 @@ function fly(world: World, unit: Unit): void {
   if (distance(unit.position, next) < 0.3) unit.route!.points.shift()
 }
 
-const speedOf = (world: World, unit: Unit): number => UNITS[unit.unit].speed * boost(world, 'unitSpeed')
+const speedOf = (world: World, unit: Unit): number => UNITS[unit.unit].speed * (unit.crew === null ? boost(world, 'unitSpeed') : 1)
 
-const groundBelow = (world: World, { position: { x, z } }: Unit): Vec3 => vec(x, groundHeight(world.city, x, z), z)
+export const groundBelow = (world: World, { position: { x, z } }: Unit): Vec3 => vec(x, groundHeight(world.city, x, z), z)
 
 const goToTruck = (world: World, unit: Unit): Progress => travel(world, unit, world.truck.position, truckShape(world).radius + 1.5)
 
 // ---------- Damage and orders ----------
 
-export const maxHealthOf = (world: World, unit: Unit): number => UNITS[unit.unit].hp * boost(world, 'unitHealth')
+export const maxHealthOf = (world: World, unit: Unit): number => UNITS[unit.unit].hp * (unit.crew === null ? boost(world, 'unitHealth') : 1)
 
 function mostDamagedNearTruck(world: World): Unit | null {
   let worst: Unit | null = null
   for (const e of world.entities.values()) {
-    if (e.kind !== 'unit' || e.hp >= maxHealthOf(world, e)) continue
+    if (e.kind !== 'unit' || e.crew !== null || e.hp >= maxHealthOf(world, e)) continue
     if (distance(e.position, world.truck.position) > truckShape(world).radius + UNIT_WORK.repairDrone.unitsWithin) continue
     if (!worst || e.hp / maxHealthOf(world, e) < worst.hp / maxHealthOf(world, worst)) worst = e
   }
@@ -230,7 +252,7 @@ function whyNotOrder(world: World, order: UnitOrder): Rejection {
   const it = world.knowledge.observedEntities.has(id) ? world.entities.get(id) : undefined
   if (!it) return "The team can't see that"
   if (order.do === 'gather') return it.kind === 'wreckage' ? null : "That isn't Wreckage"
-  if (order.do === 'attack') return it.kind === 'enemy' ? null : "That isn't an enemy"
+  if (order.do === 'attack') return isHostile(it) ? null : "That isn't one of the Stranded"
   return it.kind === 'item' && it.contents.some((i) => isHaulable(i.item)) ? null : 'Robots only carry Salvage and Rocket Parts'
 }
 
@@ -239,7 +261,7 @@ export const unitCommands: HandlersFor<'orderUnits' | 'orderTruck'> = {
   orderUnits(world, _player, { units, order }) {
     const problem = whyNotOrder(world, order)
     if (problem !== null) return problem
-    const able = units.map((id) => world.entities.get(id)).filter((e): e is Unit => e?.kind === 'unit' && canDo(e, order))
+    const able = units.map((id) => world.entities.get(id)).filter((e): e is Unit => e?.kind === 'unit' && e.crew === null && canDo(e, order))
     if (able.length === 0) return 'None of those Units can do that'
     for (const unit of able) {
       unit.order = order

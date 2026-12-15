@@ -106,10 +106,11 @@ export function refundToTruck(world: World, price: Price): void {
 const onTheGround = (world: World, { x, z }: Vec3): Vec3 => vec(x, groundHeight(world.city, x, z), z)
 
 /** Things on the ground stay there for the whole match. */
-export function dropOnGround(world: World, contents: Item[], position: Vec3): void {
-  if (contents.length === 0) return
+export function dropOnGround(world: World, contents: Item[], position: Vec3): EntityId | null {
+  if (contents.length === 0) return null
   const id = newId<EntityId>(world)
   world.entities.set(id, { kind: 'item', id, position, contents })
+  return id
 }
 
 /**

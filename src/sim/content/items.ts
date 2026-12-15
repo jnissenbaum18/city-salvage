@@ -8,13 +8,17 @@
  *   splash   explosion radius in metres. Guns with one fire a projectile you can see coming; the rest hit at once
  *   reload   seconds
  *   zoom     while aiming, how many times further you see in that direction. A Scope does the same for guns that take one
+ *   spinUp   seconds the trigger must be held before the first shot
+ *   aims     false for guns fired from the hip: aiming doesn't steady them or zoom
+ *   walking  how fast you can walk while firing it, as "times"
  */
 export const WEAPONS = {
-  pistol:         { name: 'Pistol',          space: 2, ammo: 'bullets',      damage: 15,  pellets: 1, spread: 1,   splash: 0, shotsPerSecond: 4,   range: 60,  magazine: 12, reload: 1.5, zoom: 1, slots: ['magazine', 'muzzle'] },
-  assaultRifle:   { name: 'Assault Rifle',   space: 5, ammo: 'bullets',      damage: 20,  pellets: 1, spread: 1.5, splash: 0, shotsPerSecond: 10,  range: 120, magazine: 30, reload: 2,   zoom: 1, slots: ['magazine', 'sight', 'muzzle'] },
-  shotgun:        { name: 'Shotgun',         space: 5, ammo: 'shells',       damage: 12,  pellets: 8, spread: 5,   splash: 0, shotsPerSecond: 1.2, range: 30,  magazine: 6,  reload: 3,   zoom: 1, slots: ['magazine'] },
-  sniperRifle:    { name: 'Sniper Rifle',    space: 7, ammo: 'sniperRounds', damage: 120, pellets: 1, spread: 0,   splash: 0, shotsPerSecond: 0.7, range: 250, magazine: 5,  reload: 3,   zoom: 6, slots: ['magazine', 'muzzle'] }, // the scope is built in
-  rocketLauncher: { name: 'Rocket Launcher', space: 8, ammo: 'rockets',      damage: 150, pellets: 1, spread: 0,   splash: 5, shotsPerSecond: 1,   range: 200, magazine: 1,  reload: 3,   zoom: 1, slots: ['sight'] },
+  pistol:         { name: 'Pistol',          space: 2, ammo: 'bullets',      damage: 15,  pellets: 1, spread: 1,   splash: 0, shotsPerSecond: 4,   range: 60,  magazine: 12, reload: 1.5, zoom: 1, spinUp: 0, aims: true, walking: 1, slots: ['magazine', 'muzzle'] },
+  assaultRifle:   { name: 'Assault Rifle',   space: 5, ammo: 'bullets',      damage: 20,  pellets: 1, spread: 1.5, splash: 0, shotsPerSecond: 10,  range: 120, magazine: 30, reload: 2,   zoom: 1, spinUp: 0, aims: true, walking: 1, slots: ['magazine', 'sight', 'muzzle'] },
+  shotgun:        { name: 'Shotgun',         space: 5, ammo: 'shells',       damage: 12,  pellets: 8, spread: 5,   splash: 0, shotsPerSecond: 1.2, range: 30,  magazine: 6,  reload: 3,   zoom: 1, spinUp: 0, aims: true, walking: 1, slots: ['magazine'] },
+  sniperRifle:    { name: 'Sniper Rifle',    space: 7, ammo: 'sniperRounds', damage: 120, pellets: 1, spread: 0,   splash: 0, shotsPerSecond: 0.7, range: 250, magazine: 5,  reload: 3,   zoom: 6, spinUp: 0, aims: true, walking: 1, slots: ['magazine', 'muzzle'] }, // the scope is built in
+  chaingun:       { name: 'Chaingun',        space: 9, ammo: 'bullets',      damage: 12,  pellets: 1, spread: 4,   splash: 0, shotsPerSecond: 14,  range: 70,  magazine: 120, reload: 5, zoom: 1, spinUp: 0.5, aims: false, walking: 0.6, slots: ['magazine'] }, // belt-fed, held at the side and fired from the hip
+  rocketLauncher: { name: 'Rocket Launcher', space: 8, ammo: 'rockets',      damage: 150, pellets: 1, spread: 0,   splash: 5, shotsPerSecond: 1,   range: 200, magazine: 1,  reload: 3,   zoom: 1, spinUp: 0, aims: true, walking: 1, slots: ['sight'] },
 } as const
 
 /**

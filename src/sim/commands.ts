@@ -52,6 +52,7 @@ export type Command =
   | { type: 'repair'; what: { the: 'truck' } | { the: 'module'; id: ModuleId } } // uses up one Repair Kit
   | { type: 'mountTurret'; module: ModuleId }
   | { type: 'leaveTurret' }
+  | { type: 'revive'; player: PlayerId } // a Downed teammate within reach
   // Operator: Scanner Mode
   | { type: 'orderUnits'; units: EntityId[]; order: UnitOrder }
   | { type: 'setStandingOrder'; order: { do: 'hold' } | { do: 'gather' } | { do: 'patrol'; points: Vec3[] } } // for when the Cab is empty

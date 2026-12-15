@@ -18,7 +18,8 @@ Buildings are simple boxes with gaps for doorways and no doors. Walls and roofs 
 
 ### Moving and bumping into things
 
-- Players, Robots, enemies and the Truck are treated as upright cylinders of a given width and height. Walls are solid boxes.
+- **Crash Sites.** Four street crossings away from the start, each home to a Stranded Crew (see [stranded.md](stranded.md)).
+- Players, Robots, the Stranded and the Truck are treated as upright cylinders of a given width and height. Walls are solid boxes.
 - Moving into a wall slides along it. Long steps are split up, so nothing can pass through a thin wall at speed.
 - Anything on foot can walk up a step of up to 0.4 m without jumping, and stays on the ground walking downhill.
 - Nobody can climb onto roofs: a jump reaches about 1 m.
@@ -48,14 +49,13 @@ Buildings are simple boxes with gaps for doorways and no doors. Walls and roofs 
 | Doorway width / wall thickness | 2.4 m / 0.4 m | [build.ts](../../src/sim/city/build.ts) |
 | Tallest step without jumping | 0.4 m | [geometry.ts](../../src/sim/city/geometry.ts) |
 | Route grid | 1 m squares | [paths.ts](../../src/sim/city/paths.ts) |
-| Sizes of players, Robots, enemies | in `SHAPES` | [balance.ts](../../src/sim/content/balance.ts) |
+| Sizes of players, Robots, the Stranded, Sentries and Barricades | in `SHAPES` | [balance.ts](../../src/sim/content/balance.ts) |
 
 ## Not built yet
 
 - **The open ground.** Wide, open terrain joined to the city, where a fully grown Truck can still drive, with its own Wreckage, loot and fights. Its size, where it sits relative to the city, and what's out there are not designed yet. The code is ready for it in one way: everything already works on any map file, and the city's alleys are already too narrow for a fully grown Truck.
 - Multi-storey buildings, and more maps (after pass 6).
 - The ground is Mapped in 8 m squares, so a square crossed by a wall counts as seen from either side. Walls are exact (HANDOFF.md).
-- Enemy spawn points are mentioned in the enemy code but don't exist in the map yet (pass 5).
 
 ## Where it lives
 

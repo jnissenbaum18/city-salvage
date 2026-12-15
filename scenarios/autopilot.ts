@@ -1,9 +1,8 @@
 import { distance, seconds, vec } from '../src/sim/basics.ts'
-import { addEnemy } from '../src/sim/systems/enemies.ts'
 import { addWreckage } from '../src/sim/systems/items.ts'
 import { addUnit, type Unit, type World } from '../src/sim/world.ts'
 import { AUTOPILOT, BALANCE } from '../src/sim/content/index.ts'
-import { check, play, same } from './harness.ts'
+import { check, play, same, dummy, down } from './harness.ts'
 
 const units = (world: World, kind: string) => [...world.entities.values()].filter((e): e is Unit => e.kind === 'unit' && e.unit === kind)
 const wreckageAt = (world: World) => [...world.entities.values()].find((e) => e.kind === 'wreckage')!
@@ -13,9 +12,9 @@ export const autopilot: Record<string, () => void> = {
     const { world, run } = play(['Ana'])
     addUnit(world, 'combatDrone', vec(5, 2.5, 0))
     const start = { ...world.truck.position }
-    const enemy = addEnemy(world, 'placeholder', vec(0, 0, 32)) // out of the Drone's own reach, inside the Truck's guard
+    const enemy = dummy(world, vec(0, 0, 32)) // out of the Drone's own reach, inside the Truck's guard
     run(seconds(12))
-    check('the enemy is dead', !world.entities.has(enemy.id))
+    check('the enemy is down', down(world, enemy.id))
     check('the Truck did not move', distance(start, world.truck.position) < 0.1)
   },
 

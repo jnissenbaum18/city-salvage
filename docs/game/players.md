@@ -1,6 +1,6 @@
 # Ground Players
 
-A Ground Player is any player not in the Cab, fighting in first person. They walk, jump, carry a backpack, shoot, use Modules by walking up to them, and can be hurt. When they die they leave a Corpse holding everything they carried, and come back beside the Truck after a wait that depends on team size, with only a pistol and some bullets. Every player, wherever they are, can chat and Ping.
+A Ground Player is any player not in the Cab, fighting in first person. They walk, jump, carry a backpack, shoot, use Modules by walking up to them, and can be hurt. At zero health they go Downed, and a teammate can revive them. If nobody does, they die, leave a Corpse holding everything they carried, and come back beside the Truck after a wait that depends on team size, with only a pistol and some bullets. Every player, wherever they are, can chat and Ping.
 
 ## How it works today
 
@@ -18,14 +18,21 @@ At any moment a player is in exactly one of these places: **on foot**, **in the 
 
 ### Health and damage
 
-- Only players on foot or at a Manned Turret can be hurt. The Cab and the Rocket are safe.
+- Only players on foot or at a Manned Turret can be hurt. The Cab and the Rocket are safe. The Stranded shoot at players on foot or at a turret, and at the Truck and Units (see [stranded.md](stranded.md)).
 - **The Suit.** Every Ground Player always wears a Suit. It isn't an item and can't be dropped or lost, but it takes Suit Upgrades: Plating stops a share of damage, Servos give a bigger backpack and faster walking, Sensors give a bigger Vision Radius, and Life Support slowly heals the player once nothing has hurt them for a few seconds. A bare Suit does nothing. Detail in [suit.md](suit.md).
 - **Most health** is 100, and Research can raise it for the whole team. When it does, everyone's current health goes up by the same share at once. See [tech-tree.md](tech-tree.md).
 - The team's own shots and explosions don't hurt teammates (see [weapons-and-combat.md](weapons-and-combat.md)).
 
+### Downed and revived
+
+- At zero health the player goes **Downed**: on the ground where they fell (beside the Truck, if they were at a turret). They can't move, shoot, reload or use anything, and nothing more can hurt them. The Stranded ignore them.
+- They bleed out over 30 seconds, then die.
+- A teammate on foot within reach can **revive** them by staying beside them for 4 seconds. Moving, firing, or either of them going elsewhere stops it. They get back up with 30% of their most health.
+- The Stranded go Downed too, and their own Crew revives them (see [stranded.md](stranded.md)).
+
 ### Death and the Corpse
 
-- At zero health the player dies. A **Corpse** appears where they were, holding their whole backpack, guns included, and every Upgrade that was on their Suit. The Suit itself stays with them.
+- When a Downed player bleeds out, they die. A **Corpse** appears where they were, holding their whole backpack, guns included, and every Upgrade that was on their Suit. The Suit itself stays with them.
 - Anyone on foot within reach can take things from the Corpse, one item at a time. Nothing can be put into it.
 - The Corpse disappears after 5 minutes. Any Rocket Part in it is left on the ground there, so it is never lost.
 
@@ -65,17 +72,19 @@ If a player disconnects, they leave the Cab or turret, any Rocket Part they carr
 | Spare bullets on respawn | 36 | balance.ts |
 | Corpse lasts | 5 minutes (settled) | balance.ts |
 | Reach | 3 m | balance.ts |
+| Downed: bleeding out / revive / health after | 30 s / 4 s / 30% | `downed` in balance.ts |
 | Pings each / lifetime / range | 3 / 15 s / 300 m | balance.ts |
 | Respawn wait | 10 to 24 s by team size | [team-size.ts](../../src/sim/content/team-size.ts) |
 
 ## Not built yet
 
+- The Downed screen, showing time left and who is coming (pass 6).
 - The heads-up display, Field Map, Silhouettes on screen and controls (pass 6).
 - Smooth movement over a real connection: the client will predict its own movement with the same rules (pass 6).
 
 ## Where it lives
 
-- [players.ts](../../src/sim/systems/players.ts): spawning, walking, damage, Life Support, death, respawning, Resupply Packs and Manned Turrets.
+- [players.ts](../../src/sim/systems/players.ts): spawning, walking, damage, Life Support, Downed and reviving, death, respawning, Resupply Packs and Manned Turrets.
 - [gear.ts](../../src/sim/systems/gear.ts): what the Suit does with its Upgrades, most health, backpack size.
 - [team.ts](../../src/sim/systems/team.ts): Pings and chat.
 - [aim.ts](../../src/sim/systems/aim.ts): what a player is looking at.

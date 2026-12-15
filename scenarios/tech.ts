@@ -1,18 +1,19 @@
 import { seconds, vec } from '../src/sim/basics.ts'
 import { MODULES, RECIPES, RESEARCH, TRUCK_SIZES, keysOf, type TechKind } from '../src/sim/content/index.ts'
-import { addEnemy } from '../src/sim/systems/enemies.ts'
 import { addWreckage } from '../src/sim/systems/items.ts'
 import { addUnit, type Unit, type World } from '../src/sim/world.ts'
 import { BALANCE, UNITS } from './shared.ts'
-import { check, play, same } from './harness.ts'
+import { check, play, same, dummy, down } from './harness.ts'
 
 const units = (world: World, kind: string) => [...world.entities.values()].filter((e): e is Unit => e.kind === 'unit' && e.unit === kind)
 
 export const tech: Record<string, () => void> = {
-  'the tech tree has three branches of twelve, and everything it unlocks names a real step'() {
+  'the tech tree has three branches of 10 to 15 steps, and everything it unlocks names a real step'() {
     const steps = keysOf(RESEARCH)
-    for (const branch of ['armory', 'engineering', 'robotics'])
-      same(branch, steps.filter((t) => RESEARCH[t].branch === branch).length, 12)
+    for (const branch of ['armory', 'engineering', 'robotics']) {
+      const count = steps.filter((t) => RESEARCH[t].branch === branch).length
+      check(`${branch} has ${count}`, count >= 10 && count <= 15)
+    }
     const unlocks = [...Object.values(RECIPES), ...Object.values(MODULES), ...TRUCK_SIZES].map((it) => it.needs)
     for (const needs of unlocks) check(`${needs} is a step`, needs === null || steps.includes(needs))
     // Every step can be reached: its needs come from earlier in the list, so there are no loops.
@@ -90,7 +91,7 @@ export const tech: Record<string, () => void> = {
     addUnit(world, 'hauler', vec(5, 0, 5))
     addUnit(world, 'gunship', vec(-5, 2.5, 0))
     addWreckage(world, 'scrapHeap', [{ item: 'metalIngots', count: 100 }], vec(10, 0, 0))
-    const enemy = addEnemy(world, 'placeholder', vec(0, 0, 30))
+    const enemy = dummy(world, vec(0, 0, 30))
     run(3)
     const [hauler, gunship] = [units(world, 'hauler')[0]!, units(world, 'gunship')[0]!]
     const wreckage = [...world.entities.values()].find((e) => e.kind === 'wreckage')!
@@ -103,7 +104,7 @@ export const tech: Record<string, () => void> = {
       most = Math.max(most, hauler.carrying.reduce((n, i) => n + ('count' in i ? i.count : 0), 0))
     }
     same('a full load', most, UNITS.hauler.carries)
-    check('the enemy is dead', !world.entities.has(enemy.id))
+    check('the enemy is down', down(world, enemy.id))
   },
 
   'with Field Repair, a Repair Drone fixes Units by the Truck once the Truck is whole'() {

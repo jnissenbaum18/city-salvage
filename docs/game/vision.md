@@ -1,6 +1,6 @@
 # Vision
 
-The team shares one picture of the city. Every friendly eye (the Truck, each player who can look around, each Unit) sees everything within its Vision Radius that it has a clear sight line to. Walls, roofs and hills block sight, indoors and outdoors alike. What is in sight right now is **Observed**. Every surface ever seen stays **Mapped** for the rest of the match. Enemies and objects in the city are only shown while Observed. The server decides all of this; each player's screen only draws it.
+The team shares one picture of the city. Every friendly eye (the Truck, each player who can look around, each of the team's Units) sees everything within its Vision Radius that it has a clear sight line to. Walls, roofs and hills block sight, indoors and outdoors alike. What is in sight right now is **Observed**. Every surface ever seen stays **Mapped** for the rest of the match. Enemies and objects in the city are only shown while Observed. The server decides all of this; each player's screen only draws it.
 
 ## How it works today
 
@@ -61,7 +61,7 @@ Vision is worked out again ten times a second (every third tick), after everythi
 ## Not built yet
 
 - Drawing the Scanner's bright and dark blue surfaces, Vision Radius bubbles, the Field Map and Silhouettes (pass 6). The client already keeps every Mapped surface.
-- Enemies seeing the team: they will choose targets they have a sight line to (pass 5).
+- The Stranded have sight of their own, by the same sight lines, shared within each Crew (see [stranded.md](stranded.md)). The Crews' machines don't see for the team: the team only sees them while it Observes them.
 - Known limit: the ground is Mapped in 8 m squares, so a square crossed by a wall counts as seen from either side.
 
 ## Where it lives

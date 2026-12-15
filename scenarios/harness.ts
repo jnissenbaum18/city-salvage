@@ -2,13 +2,29 @@
 
 import { createClient, type Client, type Screen, type State } from '../src/client/client.ts'
 import { createServer, type Connection } from '../src/server/server.ts'
-import { vec, type Vec3 } from '../src/sim/basics.ts'
+import { vec, type EntityId, type Vec3 } from '../src/sim/basics.ts'
 import { buildCity, type CityPlan } from '../src/sim/city/index.ts'
 import { NO_INPUT, type Command, type Input } from '../src/sim/commands.ts'
 import { matchFrom, newMatchWorld } from '../src/sim/match.ts'
 import { countIn, storeInTruck } from '../src/sim/systems/items.ts'
 import type { StackKind } from '../src/sim/content/index.ts'
-import { addModule, besideTruck, type Player, type World } from '../src/sim/world.ts'
+import { addModule, besideTruck, type Attacker, type Player, type Stranded, type World } from '../src/sim/world.ts'
+import { addStranded } from '../src/sim/systems/stranded.ts'
+
+/** For hitting the team directly in a test: as if one of the Stranded had fired. */
+export const STRANDED_SHOT: Attacker = { side: 'stranded', self: { kind: 'entity', id: -1 as EntityId } }
+
+/** One of the Stranded with no Crew and a bare Suit: a target that just stands there. */
+export function dummy(world: World, at: Vec3): Stranded {
+  const it = addStranded(world, 'rifleman', at)
+  it.suit = {}
+  return it
+}
+/** Downed or dead: either way, out of the fight. */
+export const down = (world: World, id: EntityId): boolean => {
+  const e = world.entities.get(id)
+  return e?.kind !== 'stranded' || e.downed !== null
+}
 
 export function check(what: string, ok: boolean): void {
   if (!ok) throw new Error(`Expected: ${what}`)
@@ -17,7 +33,7 @@ export function same(what: string, actual: unknown, expected: unknown): void {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error(`${what}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`)
 }
 
-const OPEN_FIELD: CityPlan = { size: 400, truckStart: { x: 0, z: 0 }, hills: [], buildings: [], streetLoot: [], wreckage: [] }
+const OPEN_FIELD: CityPlan = { size: 400, truckStart: { x: 0, z: 0 }, hills: [], buildings: [], streetLoot: [], wreckage: [], crashSites: [] }
 export const openField = buildCity(OPEN_FIELD)
 
 export function startServer(city = openField) {

@@ -4,7 +4,7 @@
 // open only at the rear end. Every built Module fills its slots solidly. Every empty slot is open space.
 // A player can stand wherever two slots, one above the other, are empty: that's 2 m of headroom.
 //
-// Players walk in at the open rear end and walk out the same way. While inside, their spot is kept relative
+// Players (and the Stranded) walk in at the open rear end and walk out the same way. While inside, their spot is kept relative
 // to the Truck, so it carries them along as it drives and turns. They are still on foot in every other way:
 // they can shoot, reload, use items and be hurt.
 //
@@ -138,11 +138,13 @@ function climbOut(world: World, body: Body, x: number): void {
  * or there's no room any more, they're moved to the nearest place there is, or out of the Truck.
  */
 export function carryRiders(world: World): void {
-  for (const { place } of world.players.values()) {
-    if (place.at !== 'foot' || !place.body.aboard) continue
-    const body = place.body as Body & { aboard: Spot }
+  const bodies: Body[] = []
+  for (const { place } of world.players.values()) if (place.at === 'foot' || place.at === 'downed') bodies.push(place.body)
+  for (const e of world.entities.values()) if (e.kind === 'stranded') bodies.push(e.body) // the Stranded can board too
+  for (const body of bodies) {
+    if (!body.aboard) continue
     if (!roomAt(world, body.aboard)) {
-      const free = nearestRoom(world, body.aboard)
+      const free = nearestRoom(world, body.aboard as Spot)
       if (!free) {
         climbOut(world, body, 0)
         continue
@@ -151,6 +153,7 @@ export function carryRiders(world: World): void {
     }
     body.position = fromTruck(world, vec(body.aboard.x, CHASSIS, body.aboard.z))
   }
+  for (const e of world.entities.values()) if (e.kind === 'stranded') e.position = e.body.position
 }
 
 function nearestRoom(world: World, from: Spot): Spot | null {

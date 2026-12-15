@@ -7,7 +7,7 @@ import { findModule, truckShape, type Player, type Target, type World } from '..
 import { turretPosition } from './truck.ts'
 import { shotIntoTruck } from './truck-back.ts'
 
-const EYE = 1.6
+export const EYE = 1.6 // how far above the feet the eyes are, for players and the Stranded
 const ITEM = { radius: 0.5, height: 0.6 }
 const WRECK = { radius: 1.2, height: 1.4 }
 
@@ -49,7 +49,11 @@ export function lookAlong(world: World, eye: Vec3, direction: Vec3, range: numbe
   for (const e of world.entities.values()) {
     if (e.kind === 'projectile' || e.kind === 'falling' || (self.kind === 'entity' && self.id === e.id)) continue
     if (solidOnly && (e.kind === 'item' || e.kind === 'corpse')) continue
-    const shape = e.kind === 'enemy' ? SHAPES.enemy : e.kind === 'unit' ? SHAPES.robot : e.kind === 'wreckage' ? WRECK : ITEM
+    const shape = e.kind === 'stranded' ? (e.downed ? SHAPES.downed : SHAPES.player)
+      : e.kind === 'unit' ? SHAPES.robot
+      : e.kind === 'sentry' ? SHAPES.sentry
+      : e.kind === 'barricade' ? SHAPES.barricade
+      : e.kind === 'wreckage' ? WRECK : ITEM
     consider(e.position, shape, { kind: 'entity', id: e.id })
   }
   for (const p of world.players.values()) {

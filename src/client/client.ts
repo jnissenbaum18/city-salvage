@@ -6,7 +6,7 @@ import type { View } from '../sim/view.ts'
 import type { Party } from '../server/lobby.ts'
 import type { ToClient, ToServer } from '../protocol.ts'
 
-export type Screen = 'connecting' | 'refused' | 'lobby' | 'matchQueue' | 'firstPerson' | 'drive' | 'scanner' | 'turret' | 'aboard' | 'dead' | 'end'
+export type Screen = 'connecting' | 'refused' | 'lobby' | 'matchQueue' | 'firstPerson' | 'drive' | 'scanner' | 'turret' | 'aboard' | 'downed' | 'dead' | 'end'
 
 /** Everything a Renderer needs. It already has the city itself, built from the same map file. */
 export type State = {
@@ -40,6 +40,7 @@ export function screenFor({ refused, party, view }: State): Screen {
     case 'cab': return place.seat === 'driver' ? 'drive' : 'scanner'
     case 'turret': return 'turret'
     case 'rocket': return 'aboard'
+    case 'downed': return 'downed'
     case 'dead': return 'dead'
   }
 }

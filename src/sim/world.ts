@@ -5,8 +5,8 @@ import { boost } from './boosts.ts'
 import { freeSpotNear, type City, type Shape } from './city/index.ts'
 import {
   BALANCE, MODULES, SHAPES, TEAM_SIZE, TRUCK_SIZES, UNITS,
-  type Cost, type EnemyKind, type FallingWreckageKind, type GearKind, type ModuleKind, type RecipeKind, type RocketPartKind, type StackKind,
-  type SuitSlot, type TechKind, type UnitKind, type UpgradeKind, type UpgradeSlot, type WreckageKind,
+  type Shout, type Cost, type CrewKind, type FallingWreckageKind, type GearKind, type ModuleKind, type RecipeKind, type RocketPartKind, type StackKind,
+  type RoleKind, type SuitSlot, type TechKind, type UnitKind, type UpgradeKind, type UpgradeSlot, type WreckageKind,
 } from './content/index.ts'
 import type { Input } from './commands.ts'
 import type { GameEvent } from './events.ts'
@@ -22,6 +22,8 @@ export type World = {
   /** Null until the Launch Pad is Deployed. */
   rocket: Rocket | null
   entities: Map<EntityId, Entity>
+  /** The Stranded Crews, one per Crash Site. */
+  crews: Crew[]
   knowledge: Knowledge
   queues: Queues
   researched: TechKind[]
@@ -61,13 +63,9 @@ export type Gear = { item: GearKind; id: GearId; fitted: Partial<Record<UpgradeS
 
 // ---------- Players ----------
 
-export type Player = {
-  id: PlayerId
-  name: string
-  connected: boolean
+/** What players and the Stranded have in common: a Suit, a backpack, a gun, and the keys they hold. */
+export type Fighter = {
   hp: number
-  /** Exactly one of these is true of a player at any time. */
-  place: Place
   inventory: Item[]
   /** Which gun from the inventory is in their hands. */
   held: GearId | null
@@ -76,14 +74,27 @@ export type Player = {
   /** When something last hurt them, for Life Support. */
   hurtAt: number
   nextShotAt: number
+  /** How many ticks the trigger has been held, for guns that spin up. */
+  spin: number
   /** Stops if they change guns, or aren't on foot any more. */
   reloading: { gun: GearId; doneAt: number } | null
-  /** The latest held keys and aim. Reused each tick until a newer one arrives. */
+  /** The latest held keys and aim. For players, reused each tick until a newer one arrives; the Stranded decide theirs. */
   input: Input
+}
+
+export type Player = Fighter & {
+  id: PlayerId
+  name: string
+  connected: boolean
+  /** Exactly one of these is true of a player at any time. */
+  place: Place
+  /** Getting a Downed teammate back up. Stops if either of them moves away. */
+  reviving: { who: PlayerId; doneAt: number } | null
 }
 
 export type Place =
   | { at: 'foot'; body: Body }
+  | { at: 'downed'; body: Body; bleed: number } // on the ground until revived, or until `bleed` runs out
   | { at: 'cab'; seat: Seat }
   | { at: 'turret'; module: ModuleId }
   | { at: 'rocket' }
@@ -154,10 +165,12 @@ export type BuildRequest = { id: JobId; from: PlayerId; wants: { make: RecipeKin
 
 // ---------- Everything else in the city ----------
 
-export type Entity = Unit | Enemy | Corpse | Wreckage | FallingWreckage | DroppedItem | Projectile
+export type Entity = Unit | Stranded | Sentry | Barricade | Corpse | Wreckage | FallingWreckage | DroppedItem | Projectile
 
 type Thing = { id: EntityId; position: Vec3 }
 export type Unit = Thing & { kind: 'unit'; unit: UnitKind; hp: number; order: UnitOrder; carrying: Item[]
+  /** Null for the team's own. Otherwise, the Stranded Crew whose leftover machine it is. */
+  crew: CrewId | null
   /** Robots: taking a load to the Truck, rather than fetching one. */
   returning: boolean
   /** Where it's heading, and the points still to pass on the way. */
@@ -165,8 +178,8 @@ export type Unit = Thing & { kind: 'unit'; unit: UnitKind; hp: number; order: Un
   /** When it can next break off a piece, fire or repair. */
   worksAt: number
 }
-export type Enemy = Thing & { kind: 'enemy'; enemy: EnemyKind; hp: number; target: Target | null }
-export type Corpse = Thing & { kind: 'corpse'; of: PlayerId; contents: Item[]; despawnsAt: number }
+/** A Corpse of one of the Stranded has `of: null`. */
+export type Corpse = Thing & { kind: 'corpse'; of: PlayerId | null; contents: Item[]; despawnsAt: number }
 export type Wreckage = Thing & { kind: 'wreckage'; wreck: WreckageKind; contents: Item[] }
 /** Still in the sky. `position` is where it will land. What's in it is rolled when it does. */
 export type FallingWreckage = Thing & { kind: 'falling'; wreck: FallingWreckageKind; landsAt: number }
@@ -176,7 +189,8 @@ export type Projectile = Thing & { kind: 'projectile'; velocity: Vec3; damage: n
 export type Target = { kind: 'player'; id: PlayerId } | { kind: 'entity'; id: EntityId } | { kind: 'module'; id: ModuleId } | { kind: 'truck' }
 
 /** `self` is what fired, so it can't hit itself on the way out. */
-export type Attacker = { side: 'team' | 'enemy'; self: Target }
+export type Attacker = { side: Side; self: Target }
+export type Side = 'team' | 'stranded'
 
 export type UnitOrder =
   | { do: 'idle' }
@@ -186,6 +200,67 @@ export type UnitOrder =
   | { do: 'drop' } // Robots: put down what it's carrying
   | { do: 'attack'; target: EntityId } // Combat Drones
   | { do: 'repairTruck' } // Repair Drones
+
+// ---------- The Stranded ----------
+
+export type CrewId = number
+
+/** One Stranded Crew. Its members share what they see, like the team does. */
+export type Crew = {
+  id: CrewId
+  kind: CrewKind
+  /** The Crash Site: where they live and keep their Stash. */
+  home: Vec3
+  /** A dropped pile at the Crash Site. Null once it's been emptied; their Robots start a new one. */
+  stash: EntityId | null
+  /** Until when it fights the team on sight. Zero: it's calm, and leaves the team alone unless it comes close. */
+  provokedUntil: number
+  /** The last the Crew saw of the team: who, where, and when. */
+  enemy: { target: Target; at: Vec3; seenAt: number } | null
+  /** Coming for the Rocket, and won't stop until it's dead or the match is over. */
+  rushing: boolean
+}
+
+/** A Stranded human. Built like a player: a Body, a Suit, a backpack and a gun, moved by the same rules. */
+export type Stranded = Thing & Fighter & {
+  kind: 'stranded'
+  role: RoleKind
+  /** Null for one on its own, which just stands there (for tests). */
+  crew: CrewId | null
+  /** Its `position` is always `body.position`. */
+  body: Body
+  /** On the ground, until a Crew member revives it or `bleed` runs out. */
+  downed: { bleed: number } | null
+  mind: Mind
+}
+
+/** What a Stranded is thinking. Only systems/stranded.ts reads or changes it. */
+export type Mind = {
+  state: 'calm' | 'suspicious' | 'fighting' | 'searching'
+  /** Where it stands guard while calm. */
+  post: Vec3
+  /** Who it's fighting, and when it may first fire at them. */
+  target: Target | null
+  readyAt: number
+  /** Where it's going, and the way there. */
+  goal: Vec3 | null
+  route: { to: Vec3; points: Vec3[]; madeAt: number } | null
+  /** When it started searching, or heard something. */
+  since: number
+  job: StrandedJob | null
+  /** The last thing it shouted, so it doesn't keep repeating itself. */
+  lastSaid: { says: Shout; at: number } | null
+  builtAt: number
+}
+type StrandedJob =
+  | { do: 'revive'; who: EntityId; doneAt: number | null }
+  | { do: 'build'; what: 'barricade' | 'sentry'; at: Vec3; doneAt: number | null }
+  | { do: 'loot'; item: EntityId }
+
+/** Built by a Stranded Engineer: their version of an Auto Turret. It fires only while its Crew is provoked. */
+export type Sentry = Thing & { kind: 'sentry'; crew: CrewId; hp: number; ammo: number; nextShotAt: number }
+/** Built by a Stranded Engineer: cover that stops bullets until it's shot down. */
+export type Barricade = Thing & { kind: 'barricade'; crew: CrewId; hp: number }
 
 // ---------- What the team knows ----------
 
@@ -214,6 +289,7 @@ export function createWorld(city: City, seed: number): World {
     truck: { hp: BALANCE.truckHp, position: city.truckStart, heading: 0, speed: 0, route: null, standing: { do: 'hold' }, size: 0, hold: [], modules: [] },
     rocket: null,
     entities: new Map(),
+    crews: [],
     knowledge: { mapped: new Set(), observedSurfaces: new Set(), observedEntities: new Set(), observedPlayers: new Set() },
     queues: { fabrication: [], construction: [], research: [] },
     researched: [],
@@ -246,9 +322,13 @@ export function addModule(world: World, kind: ModuleKind, slot: Vec3, state: Mod
   return module
 }
 
-export function addUnit(world: World, unit: UnitKind, position: Vec3): void {
+/** The team's own, or with `crew`, one of a Stranded Crew's leftover machines (which Research doesn't improve). */
+export function addUnit(world: World, unit: UnitKind, position: Vec3, crew: CrewId | null = null): Unit {
   const id = newId<EntityId>(world)
-  world.entities.set(id, { kind: 'unit', id, position, unit, hp: UNITS[unit].hp * boost(world, 'unitHealth'), order: { do: 'idle' }, carrying: [], returning: false, route: null, worksAt: 0 })
+  const hp = UNITS[unit].hp * (crew === null ? boost(world, 'unitHealth') : 1)
+  const it: Unit = { kind: 'unit', id, position, unit, hp, crew, order: { do: 'idle' }, carrying: [], returning: false, route: null, worksAt: 0 }
+  world.entities.set(id, it)
+  return it
 }
 
 // ---------- Looking things up ----------
@@ -279,9 +359,22 @@ export function truckShape(world: World): Shape {
 export const besideTruck = (world: World, nth = 0): Vec3 =>
   freeSpotNear(world.city, world.truck.position, truckShape(world).radius + 1, SHAPES.player, nth)
 
+/** Which side something is on: the team's, or the Stranded's. Null for things on neither, such as Wreckage. */
+export function sideOf(world: World, target: Target): Side | null {
+  if (target.kind !== 'entity') return 'team' // players, Modules and the Truck
+  const e = world.entities.get(target.id)
+  if (e?.kind === 'unit') return e.crew === null ? 'team' : 'stranded'
+  return e?.kind === 'stranded' || e?.kind === 'sentry' || e?.kind === 'barricade' ? 'stranded' : null
+}
+
+/** Something of the Stranded's that the team can fight: a human, a machine, a Sentry or a Barricade. */
+export type Hostile = Stranded | Sentry | Barricade | Unit
+export const isHostile = (e: Entity | undefined): e is Hostile =>
+  e !== undefined && (e.kind === 'stranded' || e.kind === 'sentry' || e.kind === 'barricade' || (e.kind === 'unit' && e.crew !== null))
+
 /** Where a player is in the city, or null if they're dead. */
 export function positionOf(world: World, player: Player): Vec3 | null {
   const { place } = player
   if (place.at === 'dead') return null
-  return place.at === 'foot' ? place.body.position : world.truck.position
+  return place.at === 'foot' || place.at === 'downed' ? place.body.position : world.truck.position
 }

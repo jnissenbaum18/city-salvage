@@ -41,7 +41,8 @@ The tick number and phase; you (health, place, backpack, input number); each tea
 ### The browser
 
 - Keeps the latest view, the Party and every surface Mapped so far. The whole map is sent again after reconnecting or when a new match starts.
-- **Picks the screen** from where the player is: connecting, refused, Party lobby, Match Queue, first person (on foot), Drive (driver's seat), Scanner (passenger seat), turret, aboard the Rocket, dead, and the end screen.
+- **Picks the screen** from where the player is: connecting, refused, Party lobby, Match Queue, first person (on foot), Drive (driver's seat), Scanner (passenger seat), turret, aboard the Rocket, Downed, dead, and the end screen.
+- **Events it may hear:** besides gunfire, the Stranded's Shouts, heard half as far as gunfire, so players can tell what they're doing; and a teammate going Downed or being revived.
 - The end screen stays until the player closes it.
 - The drawing engine sits behind one replaceable part, so Babylon.js could be swapped later.
 

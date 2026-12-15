@@ -10,6 +10,7 @@ Every Ground Player wears an advanced space Suit, all match long. It replaces th
 - Fitting one takes it from your backpack. If the slot was already filled, the old one goes back into your backpack.
 - Taking one out needs room in your backpack for it. Taking out Servos also shrinks the backpack, so everything you carry must still fit the smaller one.
 - Gun Upgrades only fit guns, and Suit Upgrades only fit the Suit. Trying the wrong one says so.
+- **Going Downed** changes nothing: a revived player still has their Upgrades.
 - **Dying:** you keep the Suit, but its Upgrades stay on your Corpse with everything else. You respawn in a bare Suit and have to recover your Corpse, or Fabricate new Upgrades.
 - Damage the Suit stops counts for bullets, explosions and anything else that hurts a Ground Player. The Cab and the Rocket are safe as before.
 

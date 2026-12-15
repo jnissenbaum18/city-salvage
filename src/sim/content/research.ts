@@ -23,6 +23,7 @@ export const RESEARCH = {
   suitPlating2:   { name: 'Suit Plating II', branch: 'armory', ...T2, needs: ['suitPlating'] },   // Heavy Plating
   gunUpgrades2:   { name: 'Gun Upgrades II', branch: 'armory', ...T2, needs: ['gunUpgrades'] },   // Drum Magazine, Long Scope
   quickHands:     { name: 'Quick Hands',     branch: 'armory', ...T2, needs: ['fieldRifles'], boost: { reloadSpeed: 1.25 } },
+  chaingun:       { name: 'Chaingun',        branch: 'armory', ...T3, needs: ['suitPlating2'] },  // Chaingun
   exosuit:        { name: 'Exosuit',         branch: 'armory', ...T3, needs: ['suitServos', 'suitPlating2'], boost: { playerHealth: 1.5 } },
 
   // ---------- Engineering: the Truck and the Operator ----------

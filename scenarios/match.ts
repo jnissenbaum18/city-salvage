@@ -8,7 +8,7 @@ import { backpackSize, weaponStats } from '../src/sim/systems/gear.ts'
 import { countIn, dropOnGround, newItem } from '../src/sim/systems/items.ts'
 import { addModule, createWorld, type Gear } from '../src/sim/world.ts'
 import { spawnLoot } from '../src/sim/systems/items.ts'
-import { check, feet, play, same, type Person } from './harness.ts'
+import { check, feet, play, same, type Person, STRANDED_SHOT } from './harness.ts'
 
 const gearOf = (p: Person, item: string) => p.view.you.inventory.find((i) => i.item === item) as Gear
 const robots = (world: ReturnType<typeof play>['world']) => [...world.entities.values()].filter((e) => e.kind === 'unit' && e.unit === 'robot')
@@ -199,13 +199,15 @@ export const match: Record<string, () => void> = {
     for (const upgrade of ['lightPlating', 'servos', 'lifeSupport'] as const) same(upgrade, a.do({ type: 'fitSuitUpgrade', upgrade }), null)
     same('fitted', Object.keys(ana.suit).sort(), ['lifeSupport', 'plate', 'servos'])
     same('a bigger backpack', backpackSize(ana), BALANCE.backpackCapacity * 1.5)
-    hit(world, { kind: 'player', id: ana.id }, 100)
+    hit(world, { kind: 'player', id: ana.id }, 100, STRANDED_SHOT)
     same('15% stopped', Math.round(ana.hp), 15)
     run(seconds(4))
     same('no healing straight after being hurt', Math.round(ana.hp), 15)
     run(seconds(6))
     check('then it heals, 2 a second', ana.hp > 20 && ana.hp < 30)
-    hit(world, { kind: 'player', id: ana.id }, 1000)
+    hit(world, { kind: 'player', id: ana.id }, 1000, STRANDED_SHOT)
+    same('Downed first', ana.place.at, 'downed')
+    run(seconds(BALANCE.downed.bleedSeconds) + 1)
     const corpse = [...world.entities.values()].find((e) => e.kind === 'corpse')!
     check('the Upgrades are on the Corpse', corpse.kind === 'corpse' && ['lightPlating', 'servos', 'lifeSupport'].every((u) => countIn(corpse.contents, u as never) === 1))
     run(seconds(30))
@@ -233,8 +235,8 @@ export const match: Record<string, () => void> = {
     const m = play(['Ana'])
     const { world, a } = m
     const fabricator = world.truck.modules[0]!
-    hit(world, { kind: 'module', id: fabricator.id }, 400)
-    hit(world, { kind: 'truck' }, 1000)
+    hit(world, { kind: 'module', id: fabricator.id }, 400, STRANDED_SHOT)
+    hit(world, { kind: 'truck' }, 1000, STRANDED_SHOT)
     same('separate', [fabricator.hp, world.truck.hp], [100, 4000])
     same('no kit', a.do({ type: 'repair', what: { the: 'truck' } }), 'You need a Repair Kit')
     m.player(a).inventory.push({ item: 'repairKit', count: 3 })
@@ -267,7 +269,7 @@ export const match: Record<string, () => void> = {
     const { world, run } = m
     same('five to start', robots(world).length, 5)
     m.stock(60)
-    for (const r of robots(world)) hit(world, { kind: 'entity', id: r.id }, 999)
+    for (const r of robots(world)) hit(world, { kind: 'entity', id: r.id }, 999, STRANDED_SHOT)
     run(BALANCE.freeRobotDelay + 5)
     same('they can afford one, so none is free', robots(world).length, 0)
     for (const x of world.truck.modules) x.contents = []
@@ -277,25 +279,25 @@ export const match: Record<string, () => void> = {
     same('only one', robots(world).length, 1)
   },
 
-  'Rocket Parts survive a despawned Corpse, a destroyed Cargo Hold and a lost player'() {
+  'Rocket Parts survive a despawned Corpse and a lost player, and a destroyed Cargo Hold spills everything in it'() {
     const m = play(['Ana', 'Ben'])
     const { world, a, b, run } = m
     const onGround = (item: string) => [...world.entities.values()].some((e) => e.kind === 'item' && e.contents.some((i) => i.item === item))
     m.player(a).inventory.push({ item: 'engine', count: 1 })
-    hit(world, { kind: 'player', id: a.view.you.id }, 999)
-    run(BALANCE.corpseLifetime + 1)
+    hit(world, { kind: 'player', id: a.view.you.id }, 999, STRANDED_SHOT)
+    run(seconds(BALANCE.downed.bleedSeconds) + 1 + BALANCE.corpseLifetime + 1)
     check('engine', onGround('engine') && ![...world.entities.values()].some((e) => e.kind === 'corpse'))
     const hold = addModule(world, 'cargoHold', vec(1, 0, 0), 'working')
     hold.contents.push({ item: 'fuelCell', count: 1 }, { item: 'metalIngots', count: 100 })
-    hit(world, { kind: 'module', id: hold.id }, 9999)
-    check('fuel cell, but not the Salvage', onGround('fuelCell') && !onGround('metalIngots'))
+    hit(world, { kind: 'module', id: hold.id }, 9999, STRANDED_SHOT)
+    check('the fuel cell and the Salvage, for anyone to pick up', onGround('fuelCell') && onGround('metalIngots'))
     m.player(b).inventory.push({ item: 'flightComputer', count: 1 })
     b.dropConnection()
     check('flight computer', onGround('flightComputer'))
   },
 
   'loot changes between matches, but there is always one of each Rocket Part'() {
-    const city = buildCity(CITY)
+    const city = buildCity({ ...CITY, crashSites: [] })
     const found = new Set<string>()
     for (let seed = 0; seed < 200; seed++) {
       const world = createWorld(city, seed)
@@ -368,19 +370,21 @@ export const match: Record<string, () => void> = {
     const m = play(['Ana'])
     readyForRocket(m)
     const pad = m.world.truck.modules.find((x) => x.kind === 'launchPad')!
-    hit(m.world, { kind: 'module', id: pad.id as ModuleId }, 1000)
+    hit(m.world, { kind: 'module', id: pad.id as ModuleId }, 1000, STRANDED_SHOT)
     same('Truck', [m.world.truck.hp, pad.hp], [4000, MODULES.launchPad.hp])
     same('it cannot be taken apart', m.a.do({ type: 'deconstructModule', module: pad.id }), 'The Launch Pad has been Deployed')
   },
 
-  'a player dies, leaves a Corpse, and respawns; the Cab is safe'() {
+  'a player goes Downed, bleeds out, leaves a Corpse, and respawns; the Cab is safe'() {
     const m = play(['Ana', 'Ben'])
     const { world, a, b, run } = m
     a.do({ type: 'enterCab', seat: 'driver' })
-    hit(world, { kind: 'player', id: a.view.you.id }, 999)
-    hit(world, { kind: 'player', id: b.view.you.id }, 999)
+    hit(world, { kind: 'player', id: a.view.you.id }, 999, STRANDED_SHOT)
+    hit(world, { kind: 'player', id: b.view.you.id }, 999, STRANDED_SHOT)
     run(1)
-    same('Ana is safe, Ben is not', [a.screen, b.screen], ['drive', 'dead'])
+    same('Ana is safe, Ben is not', [a.screen, b.screen], ['drive', 'downed'])
+    run(seconds(BALANCE.downed.bleedSeconds) + 1)
+    same('nobody revived him', b.screen, 'dead')
     run(seconds(TEAM_SIZE[2].respawnSeconds))
     same('Ben is back', b.screen, 'firstPerson')
     check('with a pistol in hand', b.view.you.held === gearOf(b, 'pistol').id && Number.isFinite(feet(m.player(b)).x))

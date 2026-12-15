@@ -46,7 +46,7 @@ function finishResearch(world: World, tech: TechKind): boolean {
   world.researched.push(tech)
   const { truckHealth = 1, unitHealth = 1, playerHealth = 1 } = boostsOf(tech)
   world.truck.hp *= truckHealth
-  for (const e of world.entities.values()) if (e.kind === 'unit') e.hp *= unitHealth
+  for (const e of world.entities.values()) if (e.kind === 'unit' && e.crew === null) e.hp *= unitHealth
   for (const p of world.players.values()) p.hp *= playerHealth
   return true
 }

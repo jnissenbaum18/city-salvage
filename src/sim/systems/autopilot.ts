@@ -12,7 +12,7 @@ import { distance, seconds, type EntityId, type Vec3 } from '../basics.ts'
 import type { HandlersFor } from '../commands.ts'
 import { findPath } from '../city/index.ts'
 import { AUTOPILOT } from '../content/index.ts'
-import { truckShape, type StandingOrder, type Unit, type World, type Wreckage } from '../world.ts'
+import { truckShape, type StandingOrder, type Unit, type World, type Wreckage, isHostile } from '../world.ts'
 import { inSeat } from './cab.ts'
 import { isRobot } from './units.ts'
 
@@ -38,7 +38,7 @@ function secure(world: World): void {
   let closest: { id: EntityId; d: number } | null = null
   for (const id of world.knowledge.observedEntities) {
     const e = world.entities.get(id)
-    if (e?.kind !== 'enemy') continue
+    if (!isHostile(e) || e.kind === 'barricade' || (e.kind === 'stranded' && e.downed)) continue
     const d = distance(e.position, world.truck.position)
     if (d <= near && (!closest || d < closest.d)) closest = { id, d }
   }
@@ -91,7 +91,7 @@ function patrol(world: World, standing: Extract<StandingOrder, { do: 'patrol' }>
 // ---------- Shared ----------
 
 const idle = (world: World): Unit[] =>
-  [...world.entities.values()].filter((e): e is Unit => e.kind === 'unit' && e.order.do === 'idle')
+  [...world.entities.values()].filter((e): e is Unit => e.kind === 'unit' && e.crew === null && e.order.do === 'idle')
 
 export const autopilotCommands: HandlersFor<'setStandingOrder'> = {
   setStandingOrder(world, _player, { order }) {

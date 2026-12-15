@@ -42,12 +42,13 @@ Every item takes up some space. Things are carried in a Ground Player's backpack
 - A player chooses which gun from their backpack is in their hands. Moving that gun out of the backpack leaves their hands empty.
 - Fitting and removing Upgrades happens in the backpack: gun Upgrades onto a gun in the backpack (see [weapons-and-combat.md](weapons-and-combat.md)), Suit Upgrades onto the Suit (see [suit.md](suit.md)). Removing one needs room in the backpack for it.
 - On death, Suit Upgrades go onto the Corpse with the backpack.
+- **The Stranded** pick up things lying on the ground and from Corpses, as much as fits in their own backpacks, but can never reach the Truck Inventory. A destroyed Cargo Hold spills everything in it beside the Truck, for anyone to pick up. See [stranded.md](stranded.md).
 
 ### Rocket Parts are never lost
 
 Whenever something holding items is about to disappear, any Rocket Parts in it are put on the ground first:
 - a Corpse despawning (on the spot);
-- a destroyed Module (beside the Truck);
+- a destroyed Cargo Hold (beside the Truck, with everything else that was in it);
 - a player disconnecting (where they stand);
 - a Robot destroyed (it drops everything it carried).
 

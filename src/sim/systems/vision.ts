@@ -46,7 +46,7 @@ function eyesOf(world: World): Eye[] {
     eyes.push({ at: look.eye, radius, player, scope: zoom > 1 ? { direction: look.direction, radius: radius * zoom } : null })
   }
   for (const e of world.entities.values())
-    if (e.kind === 'unit') {
+    if (e.kind === 'unit' && e.crew === null) {
       const { visionRadius, flies } = UNITS[e.unit]
       eyes.push({ at: above(e.position, 1), radius: visionRadius * (flies ? boost(world, 'droneVision') : 1), player: null, scope: null })
     }

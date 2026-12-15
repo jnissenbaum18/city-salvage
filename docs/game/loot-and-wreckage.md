@@ -67,7 +67,7 @@ Falls come every 120 to 300 seconds (also in loot.ts). The map has 12 street loo
 
 - OPEN 8: which Rocket Parts, and how many.
 - OPEN 10: should Falling Wreckage hurt what it lands on? Today it doesn't.
-- Enemies dropping loot (pass 5, maybe).
+- The Stranded drop what they carry on a Corpse, and each Crew keeps a Stash of Salvage at its Crash Site; their Robots compete with the team's for Wreckage. See [stranded.md](stranded.md).
 
 ## Where it lives
 

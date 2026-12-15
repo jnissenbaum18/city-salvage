@@ -11,9 +11,9 @@ The whole game moves forward in small steps called ticks, 30 times a second. Eac
 3. **Movement.**
    - The Truck's Standing Order, if nobody is in the Cab. Once a second it decides where the Truck should drive and which idle Units to send. See [truck-autonomy.md](truck-autonomy.md).
    - The Truck moves. Players standing in its back move with it, and anyone or anything bumped by it is pushed before they move.
-   - Ground Players walk and jump, and Life Support heals those who have it. Reloads finish. Players holding the trigger fire now, and so do players at a Manned Turret. Shots land at once against wherever everyone is at that moment.
-   - Robots and Drones carry out their orders (including armed Drones firing, Repair Drones repairing, and the free Robot check).
-   - Enemies. Nothing happens here yet (pass 5). When it does, enemies act on what was true last tick.
+   - Ground Players walk and jump, and Life Support heals those who have it. Downed players bleed, and revives finish. Reloads finish. Players holding the trigger fire now, and so do players at a Manned Turret. Shots land at once against wherever everyone is at that moment.
+   - Robots and Drones carry out their orders (including armed Drones firing, Repair Drones repairing, and the free Robot check). The Stranded Crews' machines do their own work here too.
+   - The Stranded. Six times a second each Crew looks around. Each Stranded hears this tick's gunfire, decides what keys to hold like a player, then walks, reloads and fires by the players' rules. Sentries fire. See [stranded.md](stranded.md).
 4. **Fighting.** Rockets already in flight move and may explode. Auto Turrets pick a target and fire.
 5. **Respawns.** Dead players whose timer has run out come back beside the Truck.
 6. **Economy.**
@@ -33,7 +33,7 @@ After the tick, the server builds each player's view of the world from the resul
 |---|---|
 | Commands | Everything below: orders, seats, Jobs, items |
 | Movement | Where everyone is when shots land and when sight is worked out |
-| Fighting | Damage to enemies, Ground Players, Units, Modules and the Truck |
+| Fighting | Damage to the Stranded, Ground Players, Units, Modules and the Truck |
 | Economy | New items, Units, Modules, Wreckage and loot |
 | Vision | What Auto Turrets and armed Drones may fire at, what Units can be ordered to, which Wreckage a Standing Order goes for, what Pings follow, what each player is shown |
 | Win or lose | The end of the match |
@@ -49,8 +49,7 @@ Because Vision comes late, a Unit order or Auto Turret on the next tick uses wha
 
 ## Not built yet
 
-- Enemies do nothing in their step (pass 5).
-- Measured under heavy load a tick takes about 2.4 ms out of 33 ms, but ordering 20 Robots at once can take 40 to 100 ms because each finds its route on the same tick. Spreading that over several ticks is left for pass 6 (HANDOFF.md).
+- Measured with all four Crews and four players fighting one, a tick takes 0.5 ms on average and about 6 ms at worst, out of 33 ms. Under heavy load before the Stranded it took about 2.4 ms, but ordering 20 Robots at once can take 40 to 100 ms because each finds its route on the same tick. Spreading that over several ticks is left for pass 6 (HANDOFF.md).
 
 ## Where it lives
 

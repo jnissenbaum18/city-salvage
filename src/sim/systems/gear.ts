@@ -4,7 +4,7 @@ import { seconds, type GearId } from '../basics.ts'
 import { boost } from '../boosts.ts'
 import type { HandlersFor, Rejection } from '../commands.ts'
 import { BALANCE, SUIT, UPGRADES, WEAPONS, type GunSlot, type SuitSlot, type UpgradeKind, type UpgradeSlot } from '../content/index.ts'
-import type { Gear, Player, World } from '../world.ts'
+import type { Fighter, Gear, Player, World } from '../world.ts'
 import { countIn, findGear, putStack, spaceLeft, takeStack } from './items.ts'
 
 type Effect = {
@@ -26,8 +26,8 @@ export function weaponStats(gear: Gear) {
   return stats
 }
 
-/** What a player's Suit does with the Upgrades fitted. A bare Suit stops no damage and changes nothing. */
-export function suitStats(player: Player) {
+/** What a Suit does with the Upgrades fitted. A bare Suit stops no damage and changes nothing. */
+export function suitStats(player: Pick<Fighter, 'suit'>) {
   const stats = { absorbs: 0, backpackTimes: 1, speedTimes: 1, visionTimes: 1, heals: 0, after: 0 }
   for (const e of effects(player.suit)) {
     stats.absorbs += e.absorbs ?? 0
@@ -40,13 +40,19 @@ export function suitStats(player: Player) {
   return stats
 }
 
+/** Some guns slow you down while you fire them. */
+export function walkingPace(fighter: Fighter): number {
+  const gun = fighter.input.fire ? heldWeapon(fighter) : null
+  return gun ? weaponStats(gun).walking : 1
+}
+
 export const maxHealth = (world: World): number => BALANCE.playerHp * boost(world, 'playerHealth')
-export const backpackSize = (player: Player): number => BALANCE.backpackCapacity * suitStats(player).backpackTimes
+export const backpackSize = (player: Pick<Fighter, 'suit'>): number => BALANCE.backpackCapacity * suitStats(player).backpackTimes
 
 const isSuitSlot = (slot: UpgradeSlot): slot is SuitSlot => (SUIT.slots as readonly string[]).includes(slot)
 export const slotsOf = (gear: Gear): readonly GunSlot[] => WEAPONS[gear.item].slots
 
-export function heldWeapon(player: Player): Gear | null {
+export function heldWeapon(player: Pick<Fighter, 'held' | 'inventory'>): Gear | null {
   return player.held === null ? null : findGear(player.inventory, player.held)
 }
 
@@ -65,7 +71,7 @@ function unfit(player: Player, gear: Gear, slot: UpgradeSlot): void {
 
 // ---------- Reloading ----------
 
-export function startReload(world: World, player: Player): Rejection {
+export function startReload(world: World, player: Fighter): Rejection {
   const gun = heldWeapon(player)
   const stats = gun && weaponStats(gun)
   if (!gun || !stats) return "You aren't holding a gun"
@@ -76,12 +82,13 @@ export function startReload(world: World, player: Player): Rejection {
   return null
 }
 
-export function tickReload(world: World, player: Player): void {
+/** `canReload` is false if they can't use their hands right now (not on foot, or Downed). */
+export function tickReload(world: World, player: Fighter, canReload: boolean): void {
   const { reloading } = player
   if (!reloading) return
   const gun = heldWeapon(player)
   const stats = gun && weaponStats(gun)
-  if (player.place.at !== 'foot' || !stats || gun.id !== reloading.gun) player.reloading = null
+  if (!canReload || !stats || gun.id !== reloading.gun) player.reloading = null
   else if (world.tick >= reloading.doneAt) {
     gun.loaded += takeStack(player.inventory, stats.ammo, stats.magazine - gun.loaded)
     player.reloading = null

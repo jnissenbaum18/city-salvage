@@ -1,9 +1,8 @@
 import { distance, seconds, vec, type Vec3 } from '../src/sim/basics.ts'
-import { addEnemy } from '../src/sim/systems/enemies.ts'
 import { back, fromTruck, shotIntoTruck } from '../src/sim/systems/truck-back.ts'
 import { MODULES } from '../src/sim/content/index.ts'
 import type { Body, Player } from '../src/sim/world.ts'
-import { check, play, same } from './harness.ts'
+import { check, play, same, dummy, down } from './harness.ts'
 
 type M = ReturnType<typeof play>
 const bodyOf = (p: Player): Body => (p.place.at === 'foot' ? p.place.body : (() => { throw new Error('not on foot') })())
@@ -86,11 +85,11 @@ export const truckBack: Record<string, () => void> = {
     const body = walkIn(m, a)
     const player = m.player(a)
     player.inventory.push({ item: 'bullets', count: 100 })
-    const enemy = addEnemy(world, 'placeholder', vec(0.7, 0, -25))
+    const enemy = dummy(world, vec(0.7, 0, -25))
     run(3)
     a.hold({ fire: true, yaw: Math.PI, pitch: -0.03 })
     run(seconds(6))
-    check('it went down', !world.entities.has(enemy.id))
+    check('it went down', down(world, enemy.id))
     const eye = vec(body.position.x, body.position.y + 1.6, body.position.z)
     const fromBehind = shotIntoTruck(world, vec(eye.x, eye.y, eye.z - 20), vec(0, 0, 1), 30)
     check('from behind, a shot reaches them: nothing of the Truck is in the way before they are', fromBehind === null || fromBehind.t > 20 + 0.4)

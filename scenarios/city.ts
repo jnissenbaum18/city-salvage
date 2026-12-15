@@ -4,7 +4,7 @@ import { LOOT_SPOTS, SHAPES, UNIT_WORK, WRECKAGE, keysOf } from '../src/sim/cont
 import { CITY } from '../src/sim/content/map.ts'
 import { check, feet, play, same } from './harness.ts'
 
-const city = buildCity(CITY)
+const city = buildCity({ ...CITY, crashSites: [] }) // the real city, without the Stranded (they have their own scenarios)
 const on = (x: number, z: number, up = 0): Vec3 => vec(x, groundHeight(city, x, z) + up, z)
 const truck = [2.5, 3.2, 4.6].map((radius) => ({ radius, height: 3 })) as [Shape, Shape, Shape]
 type Shape = { radius: number; height: number }

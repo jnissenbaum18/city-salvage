@@ -1,7 +1,7 @@
 // The shape of a map file, and the City that gets built from it.
 
 import type { SurfaceId, Vec3 } from '../basics.ts'
-import type { LootSpot } from '../content/index.ts'
+import type { CrewKind, LootSpot } from '../content/index.ts'
 
 export type Side = 'north' | 'south' | 'east' | 'west'
 export type Spot = { x: number; z: number }
@@ -22,6 +22,8 @@ export type CityPlan = {
   buildings: BuildingPlan[]
   streetLoot: Spot[]
   wreckage: Spot[]
+  /** Where a Stranded Crew lost its Truck, and which kind of Crew lives there now. */
+  crashSites: (Spot & { crew: CrewKind })[]
 }
 
 /** Everything solid is one of these or the ground. */

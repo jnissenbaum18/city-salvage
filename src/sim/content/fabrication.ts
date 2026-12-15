@@ -7,6 +7,7 @@ export const RECIPES = {
   assaultRifle:     { makes: { item: 'assaultRifle', count: 1 },     cost: { metalIngots: 40 },                 seconds: 15, needs: 'fieldRifles' },
   shotgun:          { makes: { item: 'shotgun', count: 1 },          cost: { metalIngots: 40 },                 seconds: 15, needs: 'fieldRifles' },
   sniperRifle:      { makes: { item: 'sniperRifle', count: 1 },      cost: { metalIngots: 60, rareMetals: 5 },  seconds: 25, needs: 'marksman' },
+  chaingun:         { makes: { item: 'chaingun', count: 1 },         cost: { metalIngots: 80, rareMetals: 10 }, seconds: 30, needs: 'chaingun' },
   rocketLauncher:   { makes: { item: 'rocketLauncher', count: 1 },   cost: { metalIngots: 60, rareMetals: 10 }, seconds: 30, needs: 'heavyWeapons' },
   // Gun Upgrades
   extendedMagazine: { makes: { item: 'extendedMagazine', count: 1 }, cost: { metalIngots: 15 },                 seconds: 10, needs: 'gunUpgrades' },

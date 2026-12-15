@@ -1,6 +1,6 @@
 import { BALANCE } from '../src/sim/content/index.ts'
 import { hit } from '../src/sim/systems/combat.ts'
-import { check, same, startServer } from './harness.ts'
+import { check, same, startServer, STRANDED_SHOT } from './harness.ts'
 
 export const lobby: Record<string, () => void> = {
   'the match queue starts only once everyone is ready'() {
@@ -55,7 +55,7 @@ export const lobby: Record<string, () => void> = {
     a.fill(false)
     a.ready()
     run(1)
-    hit(worlds[0]!, { kind: 'truck' }, BALANCE.truckHp)
+    hit(worlds[0]!, { kind: 'truck' }, BALANCE.truckHp, STRANDED_SHOT)
     run(1)
     same('end screen', a.screen, 'end')
     a.client.closeEndScreen()

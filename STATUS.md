@@ -2,7 +2,7 @@
 
 How each system works in detail: [docs/game/](docs/game/README.md).
 
-After pass 4 of 6. The rules of the game run and are tested, but there are no enemies yet, nothing is drawn, and nobody can connect from a browser.
+After pass 5 of 6. The rules of the game run and are tested, enemies included, but nothing is drawn and nobody can connect from a browser.
 
 ## What's done
 
@@ -16,8 +16,8 @@ After pass 4 of 6. The rules of the game run and are tested, but there are no en
 - Falling Wreckage comes down every 2 to 5 minutes, all match long.
 
 **Players**
-- Walking, jumping, dying, leaving a Corpse and respawning.
-- Five guns: pistol, assault rifle, shotgun, sniper rifle, rocket launcher. Each has its own spread, reload and range.
+- Walking, jumping, going Downed and being revived by a teammate, dying, leaving a Corpse and respawning.
+- Six guns: pistol, assault rifle, shotgun, sniper rifle, chaingun, rocket launcher. Each has its own spread, reload and range.
 - A Suit for every player, with Upgrades for plating, carrying, seeing and healing. Upgrades on guns, Resupply Packs, Repair Kits, backpacks, Pings and chat.
 
 **The Truck**
@@ -38,12 +38,18 @@ After pass 4 of 6. The rules of the game run and are tested, but there are no en
 **Vision**
 - The team sees only what someone has a clear line to. The rest is hidden, and places seen before stay Mapped.
 
+**The Stranded (the enemy)**
+- Four Crews of stranded survivors, each at its own Crash Site with a Stash worth raiding: Riflemen, Marksmen, Heavies with chainguns, and Engineers who build Sentries and Barricades and revive the fallen.
+- They play by the players' rules: same guns, Suits and movement, and they can walk into the back of the Truck.
+- They keep to themselves until the team comes close or attacks, then fight, hunt and shout what they're doing. Their leftover Robots compete for Wreckage, and their Drones fight alongside them.
+- Once the Truck is Deployed, nearby Crews come for the Rocket.
+
 **Winning and losing**
 - Deploy, build the Rocket, install the parts, survive the Launch Countdown, board.
 - Defeat if the Truck is destroyed.
 
 **Team size**
-- Smaller teams respawn sooner and meet weaker enemies. How many enemies there are is in the list too, but nothing uses it until enemies exist.
+- Smaller teams respawn sooner and meet fewer, weaker Stranded.
 
 ## How it works together
 
@@ -67,10 +73,6 @@ The main loop of a match, through those systems:
 5. Rocket Parts and Salvage together become the **Rocket**, and the team defends it until liftoff.
 
 ## What's left
-
-**Pass 5: enemies**
-- What kinds there are, where they wait, how they hunt, and how they keep the team moving. This needs a design round with you first.
-- The systems they plug into are ready: damage, hearing gunfire, finding routes and team size.
 
 **Pass 6: making it playable**
 - Drawing everything in Babylon.js: first person, driving, the Scanner, the Field Map.

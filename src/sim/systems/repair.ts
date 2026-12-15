@@ -5,7 +5,7 @@ import { truckMaxHealth } from '../boosts.ts'
 import type { HandlersFor } from '../commands.ts'
 import { BALANCE, MODULES } from '../content/index.ts'
 import { besideTruck, findModule, type World } from '../world.ts'
-import { countIn, dropRocketParts, takeStack } from './items.ts'
+import { countIn, dropOnGround, takeStack } from './items.ts'
 import { removeModule } from './queues.ts'
 import { isNearTruck } from './truck.ts'
 
@@ -14,7 +14,10 @@ export function damageTruck(world: World, amount: number): void {
   world.truck.hp = Math.max(0, world.truck.hp - amount)
 }
 
-/** A destroyed Module is gone with everything in it and everything it cost, finished or not. */
+/**
+ * A destroyed Module is gone with everything it cost, finished or not. What was in a Cargo Hold spills on the ground
+ * beside the Truck, where anyone (the Stranded too) can pick it up.
+ */
 export function damageModule(world: World, id: ModuleId, amount: number): void {
   const module = findModule(world, id)
   if (!module || module.state === 'planned') return
@@ -22,7 +25,8 @@ export function damageModule(world: World, id: ModuleId, amount: number): void {
   if (module.kind === 'launchPad' && world.rocket) return damageTruck(world, amount)
   module.hp -= amount
   if (module.hp > 0) return
-  dropRocketParts(world, module.contents, besideTruck(world))
+  dropOnGround(world, module.contents, besideTruck(world))
+  module.contents = []
   removeModule(world, module)
 }
 

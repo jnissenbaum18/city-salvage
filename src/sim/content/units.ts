@@ -1,4 +1,4 @@
-// The team's Units and the city's enemies. All numbers are placeholders.
+// The team's Units, and the machines the Stranded have left (stranded.ts). All numbers are placeholders.
 
 /** `can` is which orders each one takes. All of them can also be told to move or stop. `carries` is in the same units as `space`. */
 export const UNITS = {
@@ -19,9 +19,4 @@ export const UNIT_WORK = {
   },
   repairDrone: { heals: 20, cost: { metalIngots: 1 }, unitsWithin: 10 }, // each second. With Field Repair, also fixes Units this close to the Truck
   hoverHeight: 2.5, // where Drones stop, and how high they fly indoors: low enough for doorways
-} as const
-
-/** PASS 5: enemies get their own design round. */
-export const ENEMIES = {
-  placeholder: { name: 'Placeholder', hp: 60, speed: 4, damage: 10 },
 } as const

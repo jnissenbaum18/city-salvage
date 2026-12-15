@@ -85,7 +85,7 @@ The Operator's full feature set:
 - Collisions between the Truck and players are simple bump-offs for now.
 - Before the Truck has an interior big enough to walk in, Modules open to players standing outside it.
 - Modules fill a three-dimensional box of Module Slots, sized individually for balance. Building or swapping one takes time, so it isn't practical under fire.
-- A Module under construction can be cancelled for a full refund. A destroyed Module, whether built or still under construction, loses all the resources in it. Construction continues without the Operator as long as the Module survives. Cancelling a Truck Expansion works the same way.
+- A Module under construction can be cancelled for a full refund. A destroyed Module, whether built or still under construction, loses all the resources it cost. What was stored in a destroyed Cargo Hold spills on the ground (pass 5). Construction continues without the Operator as long as the Module survives. Cancelling a Truck Expansion works the same way.
 - Players can both use Manned Turrets and ride inside the Truck when there's room.
 - The back of the Truck (decided with the user in pass 4): the Cab is solid; the back is walkable wherever there's open space between Modules, at any Truck size with two empty slots stacked. The only way in or out is the open rear end. Riders are carried along safely and their spot is kept relative to the Truck (which also answers risk 1 below for the server). While aboard, the client must turn the player's view with the Truck (pass 6).
 - As the Truck grows, some parts of the map stop being drivable, and the map is built with this in mind.
@@ -137,11 +137,25 @@ The Operator's full feature set:
 - Players, Robots and Drones can all go inside.
 - Uneven terrain, never steep enough to block the Truck.
 
-### Enemies
+### Enemies: the Stranded (decided with the user in pass 5)
 
-- Some are stationary and some hunt the team.
-- The team has to keep moving through the city to gather more resources.
-- Enemy design, including how pressure is applied, gets its own dedicated round later.
+How it all works today: [docs/game/stranded.md](docs/game/stranded.md). The first draft and its reasoning: [docs/ideas/2026-12-15-enemy-factions.md](docs/ideas/2026-12-15-enemy-factions.md).
+
+- The enemy is the **Stranded**: crews who landed before the team and lost their Truck, stuck on the planet. In-universe they scavenge and guard what they have, and want the team's Truck.
+- They mirror the team: a Rifleman (assault rifle; a Marksman variant with a sniper rifle), a Heavy (heavy plating and a belt-fed chaingun fired from the hip), an Engineer (builds and repairs in the field), and Drones and Robots that fly and work alongside them.
+- **All Stranded are on one side** and never fight each other. May change later.
+- **Built like players.** The Stranded are the same kind of thing as players in the simulation: a body, a Suit, gear, a Corpse, the same walking and firing rules. They can board the Truck by its open rear end, just as players can.
+- **They can't touch the Truck Inventory.** Nobody can unless they're on the Truck's team. They can pick up what lies on the ground, such as what spills from a destroyed Cargo Hold.
+- **Mostly passive.** A Crew keeps to itself and attacks only when the team comes within range or attacks it first. A big Truck parked near its Crash Site also provokes it.
+- **Downed and revived**, for both the Stranded and players: at zero health you go Downed, and a teammate (or Crew member) can revive you before you bleed out.
+- **Leftover machines.** A Crew's Drones and Robots are what's left from its own Truck. It can repair them but can't build more.
+- **The chaingun** is a player gun too, unlocked by Research in the Armory branch.
+- **Shouts.** The Stranded call out what they're doing, for flavour and so players can read them. ("Shout", because the glossary keeps "callout" away from Pings.)
+- **The endgame is local.** Only Crews close enough to see or hear the Rocket being built come for it, not every Crew on the map.
+- **No escalation for now.** Crews don't get tougher as the match goes on. Can be revisited.
+- **Tune after the MVP.** The system exists to be playtested; all numbers wait for that.
+- Pressure to keep moving comes from Wreckage running out (the Crews' Robots take it too), provoked Crews hunting the team, and a big Truck provoking Crews near it.
+- A destroyed Cargo Hold now spills everything in it beside the Truck (it used to lose everything but Rocket Parts), following the user's description of the Stranded looting it.
 
 ## Skeleton
 
@@ -151,7 +165,7 @@ Real types and signatures, with pseudocode comments in the functions that aren't
 2. **Foundations (done):** the fixed city, movement and collision, sight lines, pathfinding, and full checking of messages from browsers. Also done here, at the user's request: the Party lobby and Match Queue, the three Queues with Locks, Modules and Expansion, Gear and Upgrades, the Truck Inventory, Repair Kits, turret ammo, loot spawning and Pings. Most of pass 4 is therefore finished.
 3. **Core play (done):** combat, Truck handling, Vision, Units and orders, reloading and Resupply Packs. Also Falling Wreckage, the shotgun and sniper rifle, and team size scaling.
 4. **Economy (done):** walking around in the back of a moving Truck ([docs/game/truck.md](docs/game/truck.md), `src/sim/systems/truck-back.ts`). Also done this pass: the tech tree (three branches of twelve, agreed by the user; [docs/game/tech-tree.md](docs/game/tech-tree.md)), the Suit, Drones flying over buildings (`src/sim/city/flight.ts`) and Truck Standing Orders (`src/sim/systems/autopilot.ts`).
-5. **Endgame and enemies:** enemy AI.
+5. **Endgame and enemies (done):** the Stranded ([docs/game/stranded.md](docs/game/stranded.md), `src/sim/systems/stranded.ts`), Downed and revives for players, and the chaingun.
 6. **Client and server shell:** screens, prediction, WebSockets.
 
 **The user reviews the game logic themself and asked for it to stay easy to read.** Keep content in the lists, rules in small files with plain comments, and scenario names written as rules. Tell them which files to review after each pass.

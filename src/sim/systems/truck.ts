@@ -93,13 +93,15 @@ function bumpOutOfTheWay(world: World): void {
   }
   carryRiders(world)
   for (const { place } of world.players.values())
-    if (place.at === 'foot' && !place.body.aboard) place.body.position = bumped(place.body.position, SHAPES.player, 0)
-  // Slightly to one side, so a Robot walking straight at the Truck goes round it instead of pushing for ever.
-  for (const e of world.entities.values())
-    if (e.kind === 'enemy' || e.kind === 'unit') {
+    if ((place.at === 'foot' || place.at === 'downed') && !place.body.aboard) place.body.position = bumped(place.body.position, SHAPES.player, 0)
+  // Slightly to one side, so someone walking straight at the Truck goes round it instead of pushing for ever.
+  for (const e of world.entities.values()) {
+    if (e.kind === 'stranded' && !e.body.aboard) e.position = e.body.position = bumped(e.body.position, SHAPES.player, 0.4)
+    if (e.kind === 'unit') {
       const { x, y, z } = bumped(e.position, SHAPES.robot, 0.4)
-      e.position = e.kind === 'unit' && UNITS[e.unit].flies ? vec(x, e.position.y, z) : vec(x, y, z)
+      e.position = UNITS[e.unit].flies ? vec(x, e.position.y, z) : vec(x, y, z)
     }
+  }
 }
 
 function approachSpeed(world: World, wanted: number, rate: number): void {

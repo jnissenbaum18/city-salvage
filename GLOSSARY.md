@@ -22,8 +22,16 @@ _Avoid_: Cockpit, command seat
 A player not in the Cab, fighting in first person. A Ground Player in the back of the Truck can still be hurt.
 _Avoid_: FPS player, soldier
 
+**Downed**:
+On the ground at zero health, unable to do anything, bleeding out until a teammate revives you or you die. Ground Players and the Stranded both go Downed.
+_Avoid_: Knocked, incapacitated, DBNO
+
+**Revive**:
+To get a Downed teammate back up by staying beside them for a few seconds.
+_Avoid_: Res, pick up, heal
+
 **Corpse**:
-What a dead Ground Player leaves behind, holding their belongings until they recover it.
+What a dead Ground Player or Stranded leaves behind, holding their belongings until someone takes them.
 _Avoid_: Body, death drop
 
 **Field Map**:
@@ -157,7 +165,7 @@ _Avoid_: Module Slot, socket
 ### Units
 
 **Unit**:
-Any friendly machine commanded from the Truck; either a Drone or a Robot.
+Any friendly machine commanded from the Truck; either a Drone or a Robot. A Crew of the Stranded has a few left over from its own Truck, which it can repair but not replace.
 _Avoid_: Bot, minion
 
 **Drone**:
@@ -191,6 +199,40 @@ _Avoid_: Heavy Robot, truck
 **Gunship**:
 A heavy Combat Drone.
 _Avoid_: Heavy drone, bomber
+
+### The Stranded
+
+**Stranded**:
+The enemy: crews who landed before the team and lost their Truck. Built like Ground Players, with the same Suits and guns, all on one side.
+_Avoid_: Enemy faction, raiders, bandits, NPCs
+
+**Crew**:
+One group of the Stranded, living at its Crash Site. Its members share what they see.
+_Avoid_: Squad, faction, gang
+
+**Crash Site**:
+Where a Crew lost its Truck, now its camp. Fixed places on the map.
+_Avoid_: Camp, base, spawn point
+
+**Stash**:
+The pile of Salvage a Crew keeps at its Crash Site, which the team can raid.
+_Avoid_: Cache, hoard
+
+**Provoked**:
+A Crew that fights the team on sight, because the team came too close or hurt it. Otherwise a Crew is calm and keeps to itself.
+_Avoid_: Aggro, alerted, hostile
+
+**Sentry**:
+A small turret a Stranded Engineer builds in the field.
+_Avoid_: Enemy turret, Auto Turret
+
+**Barricade**:
+Cover a Stranded Engineer builds in the field. It stops bullets until it's shot down.
+_Avoid_: Wall, cover
+
+**Shout**:
+Something one of the Stranded calls out, such as "reloading" or "man down", so players nearby can hear what they're doing.
+_Avoid_: Callout, voice line, bark
 
 ### Knowledge of the city
 

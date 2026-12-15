@@ -24,6 +24,9 @@ export const BALANCE = {
   resupplyPack: { health: 100, magazines: 2 }, // also fills the gun in your hands; the magazines are spare ones for it
   friendlyFire: false, // true would let the team's own shots and explosions hurt it
   corpseLifetime: seconds(5 * 60), // settled
+  // At zero health you go Downed: on the ground, unable to do anything, losing `health` over `bleedSeconds` until you
+  // die. A teammate who stays beside you for `reviveSeconds` gets you back up with `revivedHealth` of your health.
+  downed: { health: 50, bleedSeconds: 30, reviveSeconds: 4, revivedHealth: 0.3 },
   reach: 3, // how close you must be to use something, metres
   pingLifetime: seconds(15),
   pingsEach: 3, // a new Ping replaces your oldest
@@ -54,6 +57,8 @@ export const AUTOPILOT = {
 export const SHAPES = {
   player: { radius: 0.4, height: 1.8 },
   robot: { radius: 0.5, height: 1.2 }, // Drones too
-  enemy: { radius: 0.5, height: 1.8 },
+  downed: { radius: 0.5, height: 0.5 }, // lying on the ground
+  barricade: { radius: 1, height: 1.2 },
+  sentry: { radius: 0.5, height: 1.2 },
   fallingWreckage: { radius: 3, height: 3 },
 } as const
