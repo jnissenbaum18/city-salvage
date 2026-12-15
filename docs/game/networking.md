@@ -78,7 +78,7 @@ The tick number and phase; you (health, place, backpack, input number); each tea
 - Sending only what changed in each view, not the whole thing.
 - Playing events as sounds and effects.
 - Stopping one broken match from stopping the others, and recording match outcomes for team-size fairness.
-- Hosting.
+- Hosting on a server of our own. For now the host's computer runs the game, and `npm run host` (tools/host.ts) opens a Cloudflare quick tunnel to it for friends elsewhere; see the README.
 
 ## Where it lives
 

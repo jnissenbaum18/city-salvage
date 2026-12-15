@@ -28,7 +28,8 @@ const party = url.searchParams.get('party') ?? Math.random().toString(36).slice(
 url.searchParams.set('party', party)
 history.replaceState(null, '', url)
 
-const token = localStorage.getItem('token') ?? crypto.randomUUID()
+// Not crypto.randomUUID: browsers only offer it on https or localhost, and friends on the same Wi-Fi join over plain http.
+const token = localStorage.getItem('token') ?? [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('')
 localStorage.setItem('token', token)
 const name = (url.searchParams.get('name') ?? localStorage.getItem('name') ?? askName()).slice(0, 24)
 localStorage.setItem('name', name)

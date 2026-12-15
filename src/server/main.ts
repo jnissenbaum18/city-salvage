@@ -4,6 +4,7 @@
 
 import { readFile } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
+import { networkInterfaces } from 'node:os'
 import { extname, join, normalize } from 'node:path'
 import { WebSocketServer } from 'ws'
 import { TICKS_PER_SECOND } from '../sim/basics.ts'
@@ -41,7 +42,8 @@ const http = createHttpServer(async (request, response) => {
   }
 })
 
-const sockets = new WebSocketServer({ server: http, path: '/play' })
+// Every message is small; anything bigger is refused before it's read, so nobody can swamp the server.
+const sockets = new WebSocketServer({ server: http, path: '/play', maxPayload: 64 * 1024 })
 sockets.on('connection', (socket) => {
   const connection: Connection = {
     send: (text) => { if (socket.readyState === socket.OPEN) socket.send(text) },
@@ -66,4 +68,13 @@ setInterval(() => {
   }
 }, TICK_MS / 2)
 
-http.listen(PORT, () => console.log(`City Salvage on http://localhost:${PORT}`))
+// Listens on every network address, so friends on the same Wi-Fi can join by this computer's address.
+// For friends anywhere else: npm run host (tools/host.ts).
+http.listen(PORT, () => {
+  console.log(`City Salvage on http://localhost:${PORT}`)
+  for (const address of lanAddresses()) console.log(`  on this network: http://${address}:${PORT}`)
+})
+
+function lanAddresses(): string[] {
+  return Object.values(networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4' && !a.internal).map((a) => a!.address)
+}
