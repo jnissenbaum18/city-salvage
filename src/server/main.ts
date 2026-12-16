@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
 import { networkInterfaces } from 'node:os'
 import { extname, join, normalize } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { WebSocketServer } from 'ws'
 import { TICKS_PER_SECOND } from '../sim/basics.ts'
 import { buildCity } from '../sim/city/index.ts'
@@ -14,7 +15,7 @@ import { createMatch } from '../sim/match.ts'
 import { createServer, type Connection } from './server.ts'
 
 const PORT = Number(process.env['PORT'] ?? 8080)
-const ROOT = new URL('../..', import.meta.url).pathname
+const ROOT = fileURLToPath(new URL('../..', import.meta.url)) // not .pathname: on Windows that gives "/D:/...", which readFile can't open
 // What the browser may fetch, and nothing else: the page, and the client built into dist/ by esbuild.
 const FILES: Record<string, string> = {
   '/': 'src/client/index.html',
