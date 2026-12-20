@@ -66,7 +66,7 @@
   button.cmd em { display:block; font-style:normal; font-size:11px; color:var(--muted); line-height:1.25; } button.cmd small { white-space:nowrap; margin-left:6px; } button.cmd.on small, button.cmd.on em { color:#fff; }
   #next { display:flex; align-items:center; gap:12px; min-height:54px; background:#FFD23F; color:var(--ink); padding:6px 14px; font-size:15.5px; line-height:1.3; } #next b { font-size:11px; text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; } #tip { font-weight:600; } #next kbd { font-size:14px; background:#fff; border-color:var(--ink); padding:0 6px; }
   #keyStrip { display:flex; flex-wrap:wrap; gap:4px 16px; min-height:30px; padding:8px 2px 0; font-size:13px; color:var(--muted); } #keyStrip kbd { color:var(--ink); background:#fff; font-size:12px; margin-right:2px; }
-  #legend { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12.5px; color:var(--muted); padding:6px 2px 0; align-items:center; } #legend span { display:inline-flex; align-items:center; gap:5px; } #legend i { display:inline-block; background:rgb(37,99,168); font-style:normal; } #legend .bot { width:13px; height:13px; border:solid #2a2a2a; border-width:0 3px; } #legend .mate { width:17px; height:17px; border-radius:50%; color:#fff; font-size:10px; font-weight:700; text-align:center; line-height:17px; } #legend .scout { width:14px; height:13px; clip-path:polygon(50% 0,100% 100%,0 100%); } #legend .troop { width:8px; height:8px; border-radius:50%; } #legend .gun { width:11px; height:11px; transform:rotate(45deg); }
+  #legend { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12.5px; color:var(--muted); padding:6px 2px 0; align-items:center; } #legend span { display:inline-flex; align-items:center; gap:5px; } #legend i { display:inline-block; background:rgb(37,99,168); font-style:normal; } #legend .bot { width:13px; height:13px; border:solid #2a2a2a; border-width:0 3px; } #legend .mate { width:17px; height:17px; border-radius:50%; color:#fff; font-size:10px; font-weight:700; text-align:center; line-height:17px; } #legend .scout { width:14px; height:13px; clip-path:polygon(50% 0,100% 100%,0 100%); } #legend .troop { width:8px; height:8px; border-radius:50%; } #legend .tank { width:16px; height:12px; border-radius:3px; } #legend .art { width:16px; height:13px; clip-path:polygon(0 100%,100% 100%,100% 60%,55% 60%,100% 0,80% 0,20% 60%,0 60%); } .q { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; } .q .job { margin:0; } #legend .gun { width:11px; height:11px; transform:rotate(45deg); }
   #pick .grid2 { margin:6px 0; } #pick .help { min-height:38px; }
   #how { position:fixed; inset:0; background:rgba(23,32,51,.6); display:grid; place-items:center; z-index:4; padding:16px; } #how.off { display:none; } #how .card { max-width:520px; padding:22px 28px; font-size:15px; max-height:100%; overflow:auto; } #how .goal { font-size:20px; line-height:1.35; margin-top:0; }
   #how .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; } #how .two div { background:var(--bg); border-radius:6px; padding:10px 14px; } #how .two p { margin:5px 0 0; } #how kbd { font-size:13px; margin-right:2px; } #howGo { background:var(--ink); color:#fff; border-color:var(--ink); font-size:16px; font-weight:600; padding:8px 28px; }
@@ -80,10 +80,10 @@
 <div id="join"><form class="card"><b style="font-size:17px">Join the match</b><p class="help" id="joinMsg">Your teammates will see this name.</p><input id="name" maxlength="16" placeholder="Your name" autocomplete="off"><button>Join</button></form></div>
 <div id="how" class="off"><div class="card" role="dialog" aria-label="How to play">
   <p class="goal">Two teams are stuck on a desert planet. <b>The first to launch a Rocket wins.</b></p>
-  <p>On foot, you <b>open things up and fight</b>. Robots do the mining and carrying, so keep them alive. One person can run the base from the Truck's <b>Cab</b>. You can swap whenever you like.</p>
+  <p>On foot, you <b>open things up and fight</b>. Robots do the mining and carrying, so keep them alive. One person runs the base <b>and commands the army</b> from the Truck's <b>Cab</b>, like a strategy game. You can swap whenever you like.</p>
   <div class="two">
     <div><b>On foot</b><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk</p><p>Mouse to aim, click to shoot</p><p><kbd>E</kbd> to pick up, or call Robots</p></div>
-    <div><b>In the Cab</b><p>Click to select</p><p>Right-click to send</p><p><kbd>Q</kbd> Robot, <kbd>E</kbd> Scout Drone</p></div>
+    <div><b>In the Cab</b><p>Drag to select, right-click to send</p><p><kbd>Q</kbd> Robot, <kbd>M</kbd> Barracks</p><p><kbd>A</kbd> then click: army attacks</p></div>
   </div>
   <p>Press <kbd>G</kbd> next to the Truck to get in or out. The yellow line above the map always tells you what to do next, and the yellow arrow shows you where.</p>
   <div id="pick"></div>
@@ -95,7 +95,7 @@
     <div id="next"><b>Do this next</b><span id="tip"></span></div>
     <div id="stage"><canvas id="map" width="1200" height="800"></canvas><canvas id="mini" title="Minimap"></canvas></div>
     <div id="keyStrip"></div>
-    <div id="legend"><b>On your team:</b> <span><i class="bot"></i>Robot: gathers by itself, built at the Truck</span><span><i class="mate">S</i>Teammate, named by Suit</span><span><i class="scout"></i>Scout Drone</span><span><i class="troop"></i>Trooper: fights by itself, arrives later on</span><span><i class="gun"></i>Field turret</span></div>
+    <div id="legend"><b>On your team:</b> <span><i class="bot"></i>Robot: gathers and carries</span><span><i class="mate">S</i>Teammate, named by Suit</span><span><i class="scout"></i>Scout Drone</span><span><i class="troop"></i>Trooper</span><span><i class="tank"></i>Tank</span><span><i class="art"></i>Artillery</span><span><i class="gun"></i>Field turret</span></div>
     <div class="bar">
       <button id="howBtn">How to play</button>
       <button id="pause">Pause</button>
@@ -121,13 +121,19 @@
         <div class="help" style="margin-top:6px">You don't mine: Robots do. You earn your own Salvage by opening Wreckage, walking Robots home, raiding Crash Sites, fitting Rocket parts and winning fights. <b>Stand still on a marked wall or trench to build it.</b> To fit a Rocket part, carry it into the yellow circle and stand still. Walk to the Truck or an Outpost to drop things off. Standing by the Truck heals you, and fixes it if it's broken.</div>
         <b style="display:block;margin-top:10px">In the Cab</b>
         <table class="keys">
-          <tr><td>Left-click / drag a box</td><td>Select Units or the Truck. <kbd>Shift</kbd> adds. Double-click selects every Unit of that type.</td></tr>
-          <tr><td>Right-click</td><td>Robots: gather, or move. Scout Drone: fly there. Truck: drive there. <b>Nothing selected: Ping.</b> Also works on the minimap.</td></tr>
-          <tr><td>Arrow keys, minimap, wheel</td><td>Move the view · jump there · zoom</td></tr>
+          <tr><td>Left-click / drag a box</td><td>Select Units, a Barracks or the Truck. A box picks your army over Robots. <kbd>Shift</kbd> adds. Double-click selects every Unit of that type.</td></tr>
+          <tr><td>Right-click</td><td>Army: move, or attack the enemy you click. Robots: gather, or move. Barracks: set where new Units go. Scout Drone and Truck: go there. <b>Nothing selected: Ping.</b> Also works on the minimap.</td></tr>
+          <tr><td><kbd>A</kbd>, then click</td><td><b>Attack to that spot:</b> your army fights everything on the way. With nothing selected it sends the whole army.</td></tr>
+          <tr><td><kbd>V</kbd> · <kbd>J</kbd></td><td>Select the whole army (twice: look at it) · look at what is under attack</td></tr>
+          <tr><td><kbd>Shift</kbd>+<kbd>1</kbd>…<kbd>5</kbd></td><td>Save a group. <kbd>1</kbd>…<kbd>5</kbd> selects it, twice looks at it.</td></tr>
+          <tr><td><kbd>M</kbd>, then click</td><td>Place a Barracks near the Truck or an Outpost</td></tr>
+          <tr><td><kbd>R</kbd> <kbd>Y</kbd> <kbd>U</kbd></td><td>Build a Trooper, Tank, Artillery</td></tr>
+          <tr><td><kbd>L</kbd>, then click</td><td>Where new Robots go: click Wreckage and they start gathering</td></tr>
+          <tr><td>Map edges, arrow keys, minimap, wheel</td><td>Move the view · jump there · zoom</td></tr>
           <tr><td><kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd></td><td>Fabricate a Robot, Hauler, Scout Drone</td></tr>
           <tr><td><kbd>D</kbd>, then click</td><td>Place a Field turret near the Truck</td></tr>
           <tr><td><kbd>F</kbd> · <kbd>Z</kbd>, then click</td><td>Mark a wall · a trench near the Truck (<kbd>R</kbd> turns it). Someone on foot builds it.</td></tr>
-          <tr><td><kbd>B</kbd> · <kbd>X</kbd> · <kbd>V</kbd>, then click</td><td>Place an Outpost · scan a spot (Scanner mast) · aim your Troopers</td></tr>
+          <tr><td><kbd>B</kbd> · <kbd>X</kbd>, then click</td><td>Place an Outpost (room for 8 more Units) · scan a spot (Scanner mast)</td></tr>
           <tr><td><kbd>N</kbd></td><td>Selected Scout Drone explores by itself (slower)</td></tr>
           <tr><td><kbd>K</kbd></td><td>Build the next Rocket stage</td></tr>
           <tr><td><kbd>S</kbd> <kbd>H</kbd> <kbd>C</kbd></td><td>Stop · hold position · Robots bring back what they have</td></tr>
@@ -151,6 +157,15 @@
           <li><b>In the Cab</b> you look at the Scanner: bright is seen now, grey was seen before, dark is unknown.</li>
           <li>Anyone carrying a Core or Rare Metals shows on the other team's minimap.</li>
         </ul></div>
+      <div class="card"><b>Armies</b>
+        <ul class="help">
+          <li><b>Troopers</b> are cheap and quick. They beat Artillery and lose to Tanks.</li>
+          <li><b>Tanks</b> are tough. They beat Troopers and lose to Artillery.</li>
+          <li><b>Artillery</b> shoots very far, over rocks and walls, at anything your team sees. It beats Tanks, turrets and buildings, and loses to Troopers that get close.</li>
+          <li><b>Tanks and Artillery cost a Core each.</b> Cores come from people on foot, and the Rocket needs them too.</li>
+          <li><b>People hit hard,</b> so an army works best with someone on foot beside it.</li>
+          <li><b>With someone in the Cab,</b> Robots with nothing to do wait for orders.</li>
+        </ul></div>
       <div class="card"><b>What happens to Wreckage</b>
         <ul class="help">
           <li><b>Robots</b> bring back rough scrap: Metal, and a trace of Cores.</li>
@@ -166,6 +181,9 @@
       <div class="card"><b>After each match, ask yourself</b>
       <ul class="help">
         <li>On foot, did you ever feel like a bot? When?</li>
+        <li>In the Cab, were you always deciding something, or waiting? When?</li>
+        <li>Did your army win because of how you used it?</li>
+        <li>Did the Operator matter as much as the people on foot? More?</li>
         <li>Did Miner and Soldier feel different enough? Was one of them more fun?</li>
         <li>Which of the three locks was the most fun?</li>
         <li>Was walking the Robots home exciting, or dull?</li>
@@ -203,11 +221,14 @@ const Sim = (() => {
     robot:   { name: 'Robot',       cost: 25, time: 5, hp: 40,  speed: 50,  mine: 1.6, carry: 10, dps: 0,  range: 0,   vision: 130 },
     hauler:  { name: 'Hauler',      cost: 60, time: 9, hp: 120, speed: 36,  mine: 2.6, carry: 30, dps: 0,  range: 0,   vision: 130, needs: 'haulers' },
     scout:   { name: 'Scout Drone', cost: 30, time: 5, hp: 45,  speed: 150, mine: 0, carry: 0,  dps: 0,  range: 0,   vision: 320 },
-    trooper: { name: 'Trooper',     cost: 0,  time: 0, hp: 35,  speed: 62,  mine: 0, carry: 0,  dps: 6,  range: 95,  vision: 150, auto: true },
+    trooper: { name: 'Trooper',     cost: 20, time: 4,  hp: 75,  speed: 70, mine: 0, carry: 0, dps: 10, range: 95,  vision: 190, army: true, sup: 1, good: 'Artillery', bad: 'Tanks' },
+    tank:    { name: 'Tank',        cost: 60, cores: 1, time: 9, hp: 340, speed: 50, mine: 0, carry: 0, dps: 23, range: 85, vision: 180, army: true, sup: 3, good: 'Troopers', bad: 'Artillery' },
+    artillery: { name: 'Artillery', cost: 70, cores: 1, time: 10, hp: 85, speed: 42, mine: 0, carry: 0, dps: 25, range: 260, min: 70, vision: 170, army: true, sup: 3, good: 'Tanks, turrets and buildings', bad: 'Troopers' },
     turret:  { name: 'Field turret', cost: 0, time: 0, hp: 110, speed: 0,   mine: 0, carry: 0,  dps: 16, range: 150, vision: 170, auto: true },
   };
-  const gathers = u => UNITS[u.kind].mine > 0;
-  const counts = u => !UNITS[u.kind].auto; // Troopers and field turrets don't count against the Unit limit
+  const gathers = u => UNITS[u.kind].mine > 0, isArmy = u => u.cls === 'unit' && !!UNITS[u.kind].army;
+  const BONUS = { trooper: { artillery: 2.2 }, tank: { trooper: 2 }, artillery: { tank: 2.8, turret: 2.5, outpost: 2.5, trooper: 0.5, gp: 0.6 } }; // what each is good and bad against
+  const counts = u => !UNITS[u.kind].auto; // field turrets don't count against the Unit limit
   // hp: × the normal health. every: seconds between your shots. cut: how fast this Suit breaks weak points.
   const SUITS = {
     Miner:    { mine: 8, dps: 12, speed: 70, hp: 1,   range: 150, every: 0.2,  cut: 50, sight: 330, letter: 'M', cd: 16, ability: 'Blast charge', about: 'Leads the Robots: they work and walk much faster near you. Opens rich Wreckage fastest, even while it is hot. Also builds, fixes and fits Rocket parts twice as fast.', abText: 'wrecks walls and turrets, or breaks 2 weak points for 10% grade' },
@@ -218,7 +239,8 @@ const Sim = (() => {
     haulers: { branch: 'Robotics',    name: 'Haulers',         cost: 50, time: 15, desc: 'Unlocks the Hauler: slow, tough, carries 3×' },
     wheels:  { branch: 'Engineering', name: 'Bigger wheels',   cost: 80, time: 20, desc: 'The Truck drives 60% faster' },
     turrets: { branch: 'Engineering', name: 'Outpost turrets', cost: 60, time: 15, desc: 'Outposts get an Auto Turret' },
-    troops:  { branch: 'Armory',      name: 'Bigger waves',    cost: 80, time: 20, desc: 'Two more Troopers in every wave' },
+    guns:    { branch: 'Armory',      name: 'Sharper guns',    cost: 90, time: 20, desc: 'Your army does 25% more damage' },
+    armor:   { branch: 'Armory',      name: 'Thicker armor',   cost: 90, time: 20, desc: 'Your army takes 20% less damage' },
   };
   const MODULES = {
     refinery: { name: 'Refinery',     cost: 70, desc: 'Gets more out of everything brought back. Can be upgraded twice' },
@@ -231,8 +253,8 @@ const Sim = (() => {
   // The Refinery sorts what comes back. y: share of the Cores and Rare Metals it gets out. metal: × the Metal.
   const REFINE = { y: [0.6, 0.75, 0.9, 1], metal: [1, 1.15, 1.3, 1.45], cost: [70, 100, 140], cores: [0, 1, 2] };
   const STAGES = [
-    { name: 'Frame', metal: 700, cores: 12, rare: 0 }, { name: 'Hull', metal: 750, cores: 13, rare: 0 },
-    { name: 'Engines', metal: 800, cores: 9, rare: 4 }, { name: 'Flight computer', metal: 900, cores: 9, rare: 5 },
+    { name: 'Frame', metal: 420, cores: 12, rare: 0 }, { name: 'Hull', metal: 460, cores: 13, rare: 0 },
+    { name: 'Engines', metal: 500, cores: 9, rare: 4 }, { name: 'Flight computer', metal: 550, cores: 9, rare: 5 },
   ];
   const R = {
     deposit: 42, mineRange: 20, truckHp: 1200, truckRange: 150, truckDps: 16,
@@ -242,23 +264,27 @@ const Sim = (() => {
     vision: { truck: 380, outpost: 240 }, fitTime: 8, fitReach: 45, contest: 120, siteAway: 115, slip: 0.012, turretCost: 50, maxTurrets: 4, turretReach: 340, sloppy: 0.12, minGrade: 0.2, requestEvery: 40,
     cracks: 5, wpHp: 40, hot: 12, grab: 42, pull: 3, richR: 28, dropEvery: 55, rareEvery: 75, scanEvery: 40, tradeCost: 60,
     haulTime: 4, crew: 3, lead: 180, escort: 200, twinTime: 6, payEscort: 6, payFit: 10, payKill: { gp: 5, unit: 1, stray: 0 },
-    researchCores: 2, waveEvery: 25, waveSize: 4, waveMax: 14, slots: 5, rareAt: 300, troopsAt: 360, moduleTime: 10, homeLow: 0.2,
+    researchCores: 2, barracksCost: 80, barracksBuild: 12, maxBarracks: 3, barracksQueue: 5, outpostRoom: 8, slots: 5, rareAt: 300, moduleTime: 10, homeLow: 0.2,
   };
   const defaultConfig = {
     truckSpeed: 22, forecast: 12, homeWreck: 38, dropSites: 2, startRobots: 5,
     parkedToBuild: true, autoGather: true, fog: true, rivalOn: true, rivalAggro: 1,
-    stageTime: 60, launchTime: 75, matchLength: 2700,
+    rival: 'normal',    // easy | normal: how big an army Red builds, and how soon it raids
+    stageTime: 50, launchTime: 75, matchLength: 2700,
     rocket: 'defend',    // defend (Truck locked, enemies can stop it, someone fits the part) | button (pay and wait)
     knockouts: 'on',     // on | off: can people on foot knock the Truck out?
     personal: 0.2,       // share of each delivery the person who carried it keeps
-    wall: 'quiet',       // none | quiet (slow Jobs, short Queue) | breakdown | both
+    wall: 'none',       // none | quiet (slow Jobs, short Queue) | breakdown | both
     emptySeat: 'ai',     // orders (nobody; last orders carry on) | ai (weak) | mate (a teammate takes over)
-    troops: 'on',        // on | off: waves of Troopers later in the match
-    popCap: 14, footSpeed: 1.3,
+    troops: 'on',        // on | off: can the Operators build armies?
+    popCap: 20, footSpeed: 1.3,
   };
   const isQuiet = c => c.wall === 'quiet' || c.wall === 'both';
   const breaks = c => c.wall === 'breakdown' || c.wall === 'both';
   const queueMax = c => (isQuiet(c) ? 3 : 6);
+  const posts = tm => tm.outposts.filter(o => o.kind !== 'barracks'), barracks = tm => tm.outposts.filter(o => o.kind === 'barracks');
+  const unitCap = (s, tm) => s.config.popCap + R.outpostRoom * posts(tm).filter(o => o.built >= 1).length; // Outposts make room for more Units
+  const unitRoom = (s, tm) => unitCap(s, tm) - s.units.reduce((n, u) => n + (u.team === tm.id && counts(u) ? UNITS[u.kind].sup || 1 : 0), 0) - [...tm.fab, ...barracks(tm).flatMap(o => o.fab)].reduce((n, j) => n + (UNITS[j.kind].sup || 1), 0);
   const jobTime = (c, t) => t * (isQuiet(c) ? 2 : 1);
 
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -385,7 +411,7 @@ const Sim = (() => {
     return {
       id, salvage: 0, earned: 0, rocket: 0, comps: 1, rare: 0, refine: 0, stage: null, home: { x, y },
       truck: { id: 'truck-' + id, cls: 'truck', team: id, x, y, tx: x, ty: y, hp: R.truckHp, moving: false, shot: null, broken: false, repair: 0, nextBreak: 60, ko: 0, koHitAt: -100, safeUntil: 0, knocked: false, kos: 0 },
-      gps: [], outposts: [], fab: [], res: [], done: {}, mods: {}, construct: [], ping: null, requests: [], front: null, scan: null, scanAt: 0, nextTroops: 0, homeStart: 1,
+      gps: [], outposts: [], fab: [], res: [], done: {}, mods: {}, construct: [], ping: null, requests: [], rally: null, alert: null, goal: null, scan: null, scanAt: 0, homeStart: 1,
       nextThink: 0, nextRequest: 35, lostCarry: 0, raided: 0, map: new Array(GW * GH).fill(0),
       seat: 'empty', seatBy: null, reserved: null, turnAsk: null, seated: null, mateAt: 0, by: { robots: 0, people: 0, camps: 0 }, dmg: { troops: 0, people: 0, truck: 0 }, coresBy: 0, grades: 0, campsDone: 0,
     };
@@ -397,6 +423,7 @@ const Sim = (() => {
       order: { type: 'idle' }, shot: null, idleSince: s.t };
     s.units.push(u); return u;
   }
+  function putBarracks(s, tm, x, y) { const p = clearOf(x, y, 26), b = { id: 'o' + s.nextId++, cls: 'outpost', kind: 'barracks', team: tm.id, ...p, hp: R.outpostHp, built: 0, shot: null, fab: [], rally: null }; tm.outposts.push(b); return b; }
   function newGp(tm, id, suit, x, y) {
     return { id, cls: 'gp', team: tm.id, suit, x, y, hp: R.gpHp * SUITS[suit].hp, carry: 0, heavy: null, grade: 0, pull: null, task: 'idle', targetId: null, hunt: null, dead: false, respawnAt: 0, shot: null,
       own: 0, gun: 0, plate: 0, abAt: 0, shield: 0, cloak: 0, resting: false };
@@ -504,7 +531,7 @@ const Sim = (() => {
       }
       const people = [];
       for (const tm of teams) { for (const g of tm.gps) if (!g.dead && !cloaked(s, g)) people.push(g); for (const u of s.units) if (u.team === tm.id) people.push(u); people.push(tm.truck); }
-      const near = e => dist(e, c) < (e.cls === 'truck' ? 220 : e.cls === 'gp' ? 130 : e.kind === 'trooper' ? 130 : 60);
+      const near = e => dist(e, c) < (e.cls === 'truck' ? 220 : e.cls === 'gp' ? 130 : isArmy(e) ? 150 : 60);
       if (people.some(near)) c.mad = Math.max(c.mad, s.t + 4);
       const mad = c.mad > s.t, prey = mad ? people.filter(e => dist(e, c) < 330) : [];
       for (const u of crew) {
@@ -529,6 +556,7 @@ const Sim = (() => {
       tm.salvage = [0, 100, 450, 800][late]; tm.comps = [0, 1, 8, 13.5][late]; tm.rocket = late === 3 ? 1 : 0;
       for (let i = 0; i < [0, c.startRobots, 8, 10][late]; i++) spawnUnit(s, tm, 'robot');
       if (late > 1) { tm.mods.refinery = true; tm.refine = 1; tm.mods.medbay = true; spawnUnit(s, tm, 'scout'); }
+      if (late > 1) { const f = tm.id === 'blue' ? 1 : -1; for (let i = 1; i < late; i++) tm.outposts.push({ id: 'o' + s.nextId++, cls: 'outpost', team: tm.id, ...clearOf(tm.truck.x + (i === 1 ? -330 : 60) * f, tm.truck.y + (i === 1 ? -60 : 330) * f, 22), hp: R.outpostHp, built: 1, shot: null }); putBarracks(s, tm, tm.truck.x + 110 * f, tm.truck.y - 110 * f).built = 1; for (let i = 0; i < (late === 3 ? 9 : 4); i++) spawnUnit(s, tm, 'trooper', tm.truck.x + (70 + i % 3 * 18) * f, tm.truck.y + (60 + Math.floor(i / 3) * 18) * f); if (late === 3) for (let i = 0; i < 2; i++) spawnUnit(s, tm, 'tank', tm.truck.x + (130 + i * 22) * f, tm.truck.y + 70 * f); }
       if (late > 2) { tm.mods.armory = true; tm.mods.mast = true; tm.done.cutters = true; }
       tm.truck.nextBreak = 60 + rand(s) * 20;
     }
@@ -546,8 +574,8 @@ const Sim = (() => {
     look(s); return s;
   }
 
-  // --- how a match grows. Nothing switches over: drops land further out and hold more, Rare Metals start to fall, Troopers trickle in ---
-  const age = s => s.t + s.head, troopsOut = s => s.config.troops === 'on' && age(s) >= R.troopsAt;
+  // --- how a match grows. Nothing switches over: drops land further out and hold more, Rare Metals start to fall, and armies grow ---
+  const age = s => s.t + s.head;
   function startPhase(s, n) { s.phase = n; } // only a note for the computer players and hints: 1 early, 2 middle, 3 late
   const homeLeft = (s, id) => s.wreck.filter(w => w.home === id).reduce((n, w) => n + w.amount, 0) / s.teams[id].homeStart;
   function stepPhases(s) {
@@ -602,6 +630,7 @@ const Sim = (() => {
       for (const w of s.works) if (!w.known[tm.id] && finds(w)) w.known[tm.id] = true;
       for (const c of s.camps) if (!c.alarm && !c.known[tm.id] && finds(c)) { c.known[tm.id] = true; if (tm.id === 'blue') { c.foundAt = s.t; flag(s, 'blue', 'found'); log(s, `Found: a ${c.size} Crash Site, guarding a Stash.`, 'blue'); } }
       const scouts = s.units.filter(u => u.team === tm.id && u.kind === 'scout');
+      for (const e of targetsOf(s, tm.id)) if (e.cls !== 'stray' && (!s.config.fog || eyes.some(v => !buried(v, e, v.eye) && spots(v, e.x, e.y)))) e.seenAt = s.t;
       for (const e of targetsOf(s, tm.id, true)) if (e.cls !== 'stray' && scouts.some(u => dist(u, e) < 240)) e.tagged = s.t + 3;
     }
   }
@@ -639,12 +668,15 @@ const Sim = (() => {
     log(s, what ? `${nameOf(g)} was killed carrying ${what}. It's on the ground.` : `${nameOf(g)} was killed. Back at the Truck in ${wait}s.`, g.team);
     dropAll(s, g); g.task = 'idle'; g.targetId = null; g.hunt = null; g.resting = false;
   }
-  const byHand = e => e.cls === 'gp' || e.kind === 'trooper'; // small arms: they knock a Truck out, but hardly dent it
+  const byHand = e => e.cls === 'gp' || isArmy(e); // small arms: they knock a Truck out, but hardly dent it
   function fire(s, shooter, tgt, amt, blast) {
+    if (isArmy(shooter)) { amt *= (BONUS[shooter.kind][tgt.cls === 'outpost' ? 'outpost' : tgt.kind || tgt.cls] || 1) * (s.teams[shooter.team].done.guns ? 1.25 : 1); }
+    if (isArmy(tgt) && s.teams[tgt.team].done.armor) amt *= 0.8;
+    if (tgt.cls !== 'gp' && tgt.cls !== 'stray') { const v = s.teams[tgt.team], a = v.alert; if (!a || s.t - a.at > 8 || dist(a, tgt) > 350 && s.t - a.at > 2) v.alert = { x: tgt.x, y: tgt.y, at: s.t, what: tgt.cls === 'truck' ? 'Your Truck is' : tgt.cls === 'outpost' ? `Your ${tgt.kind === 'barracks' ? 'Barracks' : 'Outpost'} is` : gathers(tgt) ? 'Your Robots are' : 'Your army is' }; }
     if (tgt.dug && !blast && dist(shooter, tgt) > 60) amt *= 0.35; // a trench covers you from far shots, not from grenades or someone at the edge
     if (tgt.cls === 'truck') {
-      if (byHand(shooter) && s.config.knockouts === 'on' && !tgt.broken && s.t >= tgt.safeUntil) { tgt.ko += amt * (shooter.kind === 'trooper' ? 0.5 : 1); tgt.koHitAt = s.t; }
-      amt *= 0.1;
+      if (byHand(shooter) && s.config.knockouts === 'on' && !tgt.broken && s.t >= tgt.safeUntil) { tgt.ko += amt * (isArmy(shooter) ? 0.35 : 1); tgt.koHitAt = s.t; }
+      amt *= isArmy(shooter) ? 0.04 : 0.1; tgt.hurtAt = s.t;
     }
     if (tgt.cls === 'stray') { const c = s.camps.find(q => q.id === tgt.camp); c.mad = s.t + 8; if (shooter.team !== 'stray') c.by = shooter.team; }
     const tm = s.teams[shooter.team]; if (tm) tm.dmg[shooter.cls === 'gp' ? 'people' : shooter.cls === 'unit' ? 'troops' : 'truck'] += amt;
@@ -738,7 +770,7 @@ const Sim = (() => {
   }
 
   // --- economy helpers ---
-  function dropoffs(tm) { return [tm.truck, ...tm.outposts.filter(o => o.built >= 1)]; }
+  function dropoffs(tm) { return [tm.truck, ...posts(tm).filter(o => o.built >= 1)]; }
   function nearestDropoff(tm, from) {
     let best = null, bd = Infinity;
     for (const d of dropoffs(tm)) { const k = dist(d, from); if (k < bd) { bd = k; best = d; } }
@@ -795,20 +827,48 @@ const Sim = (() => {
   const gatherOrder = w => ({ type: 'gather', wreckId: w.id, lastX: w.x, lastY: w.y });
 
   // --- Units ---
+  const lobs = u => !!UNITS[u.kind].min; // Artillery shoots over rocks and walls, at anything the team sees
+  const canHit = (s, u, e) => (lobs(u) && e.cls !== 'stray' ? s.t - (e.seenAt || -9) < 0.6 : sees(u, e));
+  function acquire(s, u, reach) {
+    let best = null, bk = Infinity;
+    for (const e of targetsOf(s, u.team, u.order.type === 'amove')) {
+      const d = dist(e, u) - (e.cls === 'truck' ? 30 : 0); if (d > reach || d < (UNITS[u.kind].min || 0) * 0.5) continue;
+      const k = d + PRIORITY[e.cls] * 120 + (e.kind === 'scout' ? 80 : 0) - 50 * ((BONUS[u.kind][e.cls === 'outpost' ? 'outpost' : e.kind || e.cls] || 1) - 1);
+      if (k < bk && canHit(s, u, e)) { bk = k; best = e; }
+    }
+    return best;
+  }
+  function stepArmy(s, u, def, dt) {
+    const o = u.order; let tgt = null;
+    if (o.type === 'move') { if (dist(u, o) < 6 || moveToward(u, o.x, o.y, def.speed, dt)) u.order = { type: 'idle', x: o.x, y: o.y }; return; }
+    if (o.type === 'attack') { tgt = getEnt(s, o.targetId); if (!alive(tgt) || (tgt.cls !== 'stray' && s.t - (tgt.seenAt || -9) > 3)) { u.order = { type: 'amove', x: o.x, y: o.y }; return; } o.x = tgt.x; o.y = tgt.y; }
+    else {
+      if (s.t >= (u.nextLook || 0)) { u.nextLook = s.t + 0.25; const t = acquire(s, u, def.range + (o.type === 'hold' ? 0 : 90)); u.tgt = t ? t.id : null; }
+      tgt = u.tgt && getEnt(s, u.tgt); if (!alive(tgt)) tgt = null;
+    }
+    if (tgt) {
+      const d = dist(u, tgt) - (tgt.cls === 'truck' ? 30 : 0);
+      if (def.min && d < def.min && o.type !== 'hold') { moveToward(u, u.x * 2 - tgt.x, u.y * 2 - tgt.y, def.speed, dt); return; }
+      if (d <= def.range && canHit(s, u, tgt)) { fire(s, u, tgt, def.dps * dt); return; }
+      if (o.type === 'hold') return;
+      if (o.type === 'idle' && o.x != null && dist(u, o) > 220) { u.tgt = null; u.nextLook = s.t + 2; } else { moveToward(u, tgt.x, tgt.y, def.speed, dt); return; } // doesn't get lured away
+    }
+    if (o.type === 'amove') { if (dist(u, o) < 10 || moveToward(u, o.x, o.y, def.speed, dt)) u.order = { type: 'idle', x: o.x, y: o.y }; }
+    else if (o.type === 'idle') { if (o.x == null) { o.x = u.x; o.y = u.y; } else if (dist(u, o) > 25) moveToward(u, o.x, o.y, def.speed, dt); }
+  }
+  function stepBarracks(s, tm, b, dt) {
+    const j = b.fab[0]; if (!j) return; j.left -= dt; if (j.left > 0) return;
+    b.fab.shift(); const u = spawnUnit(s, tm, j.kind, b.x + (rand(s) - 0.5) * 30, b.y + 34), p = b.rally || tm.goal; if (p) u.order = { type: 'amove', x: clampX(p.x + (rand(s) - 0.5) * 60), y: clampY(p.y + (rand(s) - 0.5) * 60) };
+  }
   function stepUnit(s, u, dt) {
     const def = UNITS[u.kind], tm = s.teams[u.team], o = u.order, spd = def.speed * (u.carry > 0 ? 0.85 : 1);
     if (u.kind === 'turret') { const tgt = nearestTarget(s, u.team, u, def.range); if (tgt) fire(s, u, tgt, def.dps * dt); if (u.until && s.t > u.until) u.hp = 0; return; }
-    if (u.kind === 'trooper') {
-      const tgt = nearestTarget(s, u.team, u, def.range + 70), goal = tm.front || tm.truck;
-      if (tgt) { if (dist(u, tgt) > def.range + (tgt.cls === 'truck' ? 30 : 0)) moveToward(u, tgt.x, tgt.y, spd, dt); else fire(s, u, tgt, def.dps * dt); }
-      else if (dist(u, goal) > 60) moveToward(u, goal.x, goal.y, spd, dt);
-      return;
-    }
+    if (def.army) { stepArmy(s, u, def, dt); return; }
     switch (o.type) {
       case 'haul': stepHaul(s, tm, u, dt); break;
       case 'idle':
         if (u.heavy) { u.order = { type: 'haul', wreckId: null, p: 0 }; break; }
-        if (gathers(u) && s.config.autoGather && s.t - u.idleSince > 1.5) { const w = bestWreckFor(s, tm, u); if (w) u.order = gatherOrder(w); else u.idleSince = s.t; }
+        if (gathers(u) && s.config.autoGather && tm.seat !== 'you' && s.t - u.idleSince > 1.5) { const w = bestWreckFor(s, tm, u); if (w) u.order = gatherOrder(w); else u.idleSince = s.t; }
         break;
       case 'hold': break;
       case 'move': if (moveToward(u, o.x, o.y, spd, dt)) { u.order = { type: 'idle' }; u.idleSince = s.t; } break;
@@ -955,7 +1015,7 @@ const Sim = (() => {
     const u = herd(s, tm, g); if (u) set('escort', u.id); else set('idle');
   }
   function intruder(s, teamId, st, from, reach) { // the closest enemy person or Trooper around a Rocket
-    const f = s.teams[foeId(teamId)]; return [...f.gps.filter(g => !g.dead && !cloaked(s, g)), ...s.units.filter(u => u.team === f.id && (u.kind === 'trooper' || u.kind === 'turret'))].filter(e => dist(e, st) < reach).sort((a, b) => dist(a, from) - dist(b, from))[0];
+    const f = s.teams[foeId(teamId)]; return [...f.gps.filter(g => !g.dead && !cloaked(s, g)), ...s.units.filter(u => u.team === f.id && (isArmy(u) || u.kind === 'turret'))].filter(e => dist(e, st) < reach).sort((a, b) => dist(a, from) - dist(b, from))[0];
   }
   function stepSim(s, tm, g, dt, spd, suit, repairing) {
     const tr = tm.truck, foeTruck = s.teams[foeId(tm.id)].truck;
@@ -971,7 +1031,7 @@ const Sim = (() => {
       dropOff(s, tm, g, tr); g.seatDuty = false; tm.seated = g; tm.seat = 'mate'; tm.nextThink = s.t;
       log(s, `The ${g.suit} (simulated) is in the Cab now, so there's one less person on foot.`, tm.id); return;
     }
-    if (tr.broken && g.job === 'home' && (tm.id === 'red' || s.autopilotBlue || (tm.ping && tm.ping.truck))) { g.task = 'repairing'; if (go(tr, R.seatRange - 15)) repairing(); return; }
+    if (tr.broken && g.job === 'home' && (tm.id === 'red' || s.autopilotBlue || (tm.ping && tm.ping.truck) || s.t - (tr.brokeAt || 0) > 5)) { g.task = 'repairing'; if (go(tr, R.seatRange - 15)) repairing(); return; }
     if (g.hp < gpMaxHp(s, g) * 0.35) g.resting = true; else if (g.hp > gpMaxHp(s, g) * 0.85) g.resting = false;
     if (g.heavy === 'part') { g.task = 'fitting'; if (!tm.stage) g.heavy = null; else if (go(tm.stage, 20)) fitPart(s, tm, g, dt); return; }
     if (g.heavy || g.carry >= R.gpCarry - 0.01) { g.task = 'hauling'; const dp = nearestDropoff(tm, g); if (go(dp, R.deposit)) { dropOff(s, tm, g, dp); g.task = 'idle'; } return; }
@@ -1010,9 +1070,9 @@ const Sim = (() => {
     const mod = (g, key, text) => { if (!tm.mods[key] && !tm.construct.some(j => j.key === key) && slotsUsed(tm) < R.slots) opts.push({ suit: g.suit, what: { type: 'module', key }, text }); };
     for (const g of tm.gps) {
       if (g.dead || g.human) continue;
-      if (g.job === 'out') { mod(g, 'armory', 'I can afford a better gun, but we need an Armory for it.'); mod(g, 'medbay', 'I spend half my time healing. Can we get a Med bay?'); if (s.phase === 3) res(g, 'troops', "We're outnumbered in the middle. Bigger waves?"); }
+      if (g.job === 'out') { mod(g, 'armory', 'I can afford a better gun, but we need an Armory for it.'); mod(g, 'medbay', 'I spend half my time healing. Can we get a Med bay?'); if (s.phase === 3) res(g, 'guns', 'Our army is losing in the middle. Sharper guns?'); }
       if (g.job === 'dig') { mod(g, 'refinery', 'A Refinery would get more out of every load.'); res(g, 'cutters', 'The Robots are slow at this pile. Robot cutters?'); if (tm.done.cutters) res(g, 'haulers', "This drop's huge. Can we get Haulers?"); }
-      if (g.job === 'home') { if (s.phase > 1) { res(g, 'wheels', "The Truck can't keep up with the drops. Bigger wheels?"); if (tm.outposts.length) res(g, 'turrets', 'Our Outposts are sitting ducks. Research Outpost turrets?'); mod(g, 'turret', 'The Truck needs a real gun. Turret Mount?'); } }
+      if (g.job === 'home') { if (s.phase > 1) { res(g, 'wheels', "The Truck can't keep up with the drops. Bigger wheels?"); if (posts(tm).length) res(g, 'turrets', 'Our Outposts are sitting ducks. Research Outpost turrets?'); mod(g, 'turret', 'The Truck needs a real gun. Turret Mount?'); } }
     }
     const fresh = opts.filter(o => !tm.requests.some(r => r.text === o.text)); if (!fresh.length) return;
     const pick = fresh[Math.floor(rand(s) * fresh.length)];
@@ -1035,7 +1095,7 @@ const Sim = (() => {
   function stepRocket(s, tm, dt) {
     const st = tm.stage, c = s.config, tr = tm.truck, foe = s.teams[foeId(tm.id)]; if (!st) return;
     const easy = c.rocket === 'button', near = e => dist(e, st) < R.contest;
-    const was = st.contested; st.contested = !easy && (foe.gps.some(g => !g.dead && !cloaked(s, g) && near(g)) || s.units.some(u => u.team === foe.id && u.kind === 'trooper' && near(u)));
+    const was = st.contested; st.contested = !easy && (foe.gps.some(g => !g.dead && !cloaked(s, g) && near(g)) || s.units.some(u => u.team === foe.id && isArmy(u) && near(u)));
     if (st.contested && !was && s.t > (st.warnAt || 0)) { st.warnAt = s.t + 12; log(s, `${teamName(foe.id)} is at ${teamName(tm.id)}'s Rocket: ${st.launch ? 'the Launch Countdown' : 'the stage'} is stopped until they're gone.`, tm.id); }
     if (st.launch) {
       if (st.contested) st.left = Math.min(c.launchTime, st.left + dt * 0.5); else if (!tr.broken) st.left -= dt;
@@ -1052,13 +1112,14 @@ const Sim = (() => {
   }
   function stepTruck(s, tm, dt) {
     const tr = tm.truck, c = s.config;
+    if (s.t - (tr.hurtAt || 0) > 10 && !tr.broken) tr.hp = Math.min(R.truckHp, tr.hp + 3 * dt); // mends itself when it's left alone
     if (s.t - tr.koHitAt > 4) tr.ko = Math.max(0, tr.ko - 40 * dt); // shakes it off when nobody's shooting
     if (tr.ko >= R.koDamage && !tr.broken) {
-      tr.ko = 0; tr.broken = tr.knocked = true; tr.kos++; tr.repair = 0; tr.tx = tr.x; tr.ty = tr.y; tr.hp -= R.koCost;
+      tr.ko = 0; tr.brokeAt = s.t; tr.broken = tr.knocked = true; tr.kos++; tr.repair = 0; tr.tx = tr.x; tr.ty = tr.y; tr.hp -= R.koCost;
       log(s, `${teamName(tm.id)}'s Truck was knocked out: no driving, building or gun until someone on foot fixes it.`, tm.id);
     }
     if (breaks(c) && !tr.broken && s.t >= tr.nextBreak) {
-      tr.broken = true; tr.repair = 0; tr.tx = tr.x; tr.ty = tr.y;
+      tr.broken = true; tr.brokeAt = s.t; tr.repair = 0; tr.tx = tr.x; tr.ty = tr.y;
       log(s, `${teamName(tm.id)}'s Truck broke down: it can't drive, build or shoot until someone on foot fixes it.`, tm.id);
     }
     if (tr.broken && tr.repair >= 1) {
@@ -1072,7 +1133,8 @@ const Sim = (() => {
     tr.moving = !tr.broken && Math.hypot(tr.tx - tr.x, tr.ty - tr.y) > 1;
     if (tr.moving) moveToward(tr, tr.tx, tr.ty, c.truckSpeed * (tm.done.wheels ? 1.6 : 1), dt);
     const halted = tr.broken || (c.parkedToBuild && tr.moving);
-    if (tm.fab.length && !halted) { const j = tm.fab[0]; j.left -= dt; if (j.left <= 0) { tm.fab.shift(); spawnUnit(s, tm, j.kind); } }
+    if (tm.fab.length && !halted) { const j = tm.fab[0]; j.left -= dt; if (j.left <= 0) { tm.fab.shift(); const u = spawnUnit(s, tm, j.kind), q = tm.rally, w = q && wreckById(s, q.wreckId); if (gathers(u) && q) u.order = valid(w) ? gatherOrder(w) : { type: 'move', x: q.x, y: q.y }; } }
+    for (const b of barracks(tm)) if (b.built >= 1) stepBarracks(s, tm, b, dt);
     if (tm.res.length) { const j = tm.res[0]; j.left -= dt; if (j.left <= 0) { tm.res.shift(); tm.done[j.key] = true; log(s, `${teamName(tm.id)} finished Research: ${RESEARCH[j.key].name}.`, tm.id); } }
     if (tm.construct.length && !halted) {
       const j = tm.construct[0]; j.left -= dt;
@@ -1084,30 +1146,40 @@ const Sim = (() => {
     }
     const tgt = nearestTarget(s, tm.id, tr, R.truckRange + (tm.mods.turret ? 50 : 0));
     if (tgt && !tr.broken) fire(s, tr, tgt, R.truckDps * (tm.mods.turret ? 2 : 1) * dt);
-    if (troopsOut(s) && s.t >= tm.nextTroops) {
-      if (!tm.nextTroops && tm.id === 'blue') log(s, 'Troopers are starting to arrive on both sides. The waves get bigger over time.');
-      tm.nextTroops = s.t + R.waveEvery;
-      const have = s.units.filter(u => u.team === tm.id && u.kind === 'trooper').length, n = Math.min(R.waveMax - have, Math.min(6, 1 + Math.floor((age(s) - R.troopsAt) / 100)) + (tm.done.troops ? 2 : 0));
-      if (!tr.broken) for (let i = 0; i < n; i++) spawnUnit(s, tm, 'trooper');
-    }
   }
 
   // --- the AI Operator: Red's, and a weak one that covers Blue's empty Cab ---
   const turretsOf = (s, tm) => s.units.filter(u => u.team === tm.id && u.kind === 'turret' && u.placed);
+  function thinkArmy(s, tm, weak, robots) {
+    const o = x => order(s, { team: tm.id, ...x }), tr = tm.truck, foe = s.teams[foeId(tm.id)], army = s.units.filter(u => u.team === tm.id && isArmy(u)), bars = barracks(tm), easy = tm.id === 'red' && s.config.rival === 'easy', up = bars.filter(b => b.built >= 1), st = tm.stage;
+    const threat = tm.alert && s.t - tm.alert.at < 8;
+    const size = army.reduce((n, u) => n + UNITS[u.kind].sup, 0) + bars.reduce((n, b) => n + b.fab.reduce((k, j) => k + UNITS[j.kind].sup, 0), 0), want = weak ? Math.min(14, age(s) / 45) : Math.min(30, age(s) / 22) * (easy ? 0.5 : 1);
+    if (bars.length < (!weak && age(s) > 480 ? 2 : 1) && robots.length >= 7 && !tr.moving && tm.salvage >= R.barracksCost) { const a = Math.atan2(foe.home.y - tr.y, foe.home.x - tr.x) + (bars.length ? 0.9 : -0.6); o({ type: 'barracks', x: tr.x + Math.cos(a) * 130, y: tr.y + Math.sin(a) * 130 }); }
+    if (up.length && (!tm.saving || size < want * 0.5 || threat) && size < want && up.some(b => b.fab.length < 3)) {
+      const n = { trooper: 0, tank: 0, artillery: 0 }; for (const u of s.units) if (u.team === foe.id && isArmy(u) && s.t - (u.seenAt || -99) < 25) n[u.kind] += UNITS[u.kind].sup;
+      const top = Object.keys(n).sort((a, b) => n[b] - n[a])[0], best = n[top] ? { trooper: 'tank', tank: 'artillery', artillery: 'trooper' }[top] : ['trooper', 'tank', 'trooper', 'artillery'][Math.floor(rand(s) * 4)];
+      const kind = weak || rand(s) < 0.4 || tm.comps < 2 ? 'trooper' : best; const share = st && st.contested ? 0.5 : weak ? 0.3 : easy ? 0.22 : 0.42; // the rest is for the Rocket
+      if (tm.salvage >= UNITS[kind].cost && (tm.spent || 0) < 60 + share * tm.earned && o({ type: 'train', kind }).ok) tm.spent = (tm.spent || 0) + UNITS[kind].cost;
+    }
+    if (!army.length) { tm.goal = null; return; }
+    const hurt = tm.alert && s.t - tm.alert.at < 5 && dist(tm.alert, st || tr) < 800 ? tm.alert : null, rare = s.wreck.find(w => w.kind === 'rare'), strong = army.length >= (tm.raid ? 4 : 9); tm.raid = !weak && strong;
+    const prey = [...foe.outposts, ...s.units.filter(u => u.team === foe.id && gathers(u)), ...(easy ? [] : [foe.truck])].filter(q => s.t - (q.seenAt || -99) < 45).sort((a, b) => dist(a, tr) - dist(b, tr))[0] || (easy ? null : { x: foe.home.x, y: foe.home.y });
+    const spot = (st && st.contested && st) || hurt || (!weak && strong && guarded(s, foe) && foe.stage) || st || (!weak && strong && rare) || (!weak && strong && prey) || { x: tr.x + (W / 2 - tr.x) * 0.12, y: tr.y + (H / 2 - tr.y) * 0.12 };
+    const moved = !tm.goal || dist(tm.goal, spot) > 90; tm.goal = { x: spot.x, y: spot.y };
+    const ids = army.filter(u => (moved && !weak) || (u.order.type === 'idle' && dist(u, spot) > 170)).map(u => u.id); if (ids.length) o({ type: 'amove', ids, x: spot.x, y: spot.y });
+  }
   function rivalThink(s, tm, weak) {
     if (s.t < tm.nextThink) return;
     tm.nextThink = s.t + (weak ? 5 : 1.5);
     const c = s.config, tr = tm.truck, foe = s.teams[foeId(tm.id)], mine = s.units.filter(u => u.team === tm.id), robots = mine.filter(gathers), scouts = mine.filter(u => u.kind === 'scout');
+    const nx = STAGES[tm.rocket], saving = tm.saving = !weak && !tm.stage && !!nx && tm.comps >= nx.cores && tm.rare >= nx.rare && s.phase > 1; // it has the Cores, so it puts the Metal aside
     const queued = k => tm.fab.filter(j => j.kind === k).length, o = x => order(s, { team: tm.id, ...x });
     if (tm.fab.length < 2) {
       if (!scouts.length && !queued('scout') && robots.length >= 5 && (!weak || s.t - (tm.scoutLost || -99) > 60)) { tm.scoutLost = s.t; o({ type: 'fab', kind: 'scout' }); }
-      else if (robots.length + queued('robot') + queued('hauler') < (weak ? 7 : c.popCap - 3)) o({ type: 'fab', kind: !weak && tm.done.haulers && robots.length > 7 ? 'hauler' : 'robot' });
+      else if (robots.length + queued('robot') + queued('hauler') < (weak ? 8 : saving ? 8 : 13)) o({ type: 'fab', kind: !weak && tm.done.haulers && robots.length > 7 ? 'hauler' : 'robot' });
     }
     for (const u of scouts) if (u.order.type === 'idle') u.order = { type: 'explore' };
-    if (troopsOut(s) && (!weak || !tm.front)) { // aim the Troopers
-      const rare = s.wreck.filter(w => w.kind === 'rare').sort((a, b) => dist(a, tr) - dist(b, tr))[0];
-      const goal = (tm.stage && (tm.stage.contested || tm.stage.launch) && tm.stage) || (guarded(s, foe) && foe.stage) || tm.stage || rare || (weak ? null : { x: W / 2, y: H / 2 }); tm.front = goal && { x: goal.x, y: goal.y, auto: true };
-    }
+    if (c.troops === 'on') thinkArmy(s, tm, weak, robots);
     if (s.phase >= 2 && !tr.broken && !tm.construct.length && !locked(s, tm)) { // park near the richest Wreckage, on its own side of it
       let best = null, bs = 0;
       for (const w of s.wreck) { if (w.amount < 80 || w.kind === 'small' || !w.known[tm.id]) continue; const sc = w.amount / (dist(tr, w) + 400) / (dist(w, foe.truck) < 500 ? 3 : 1); if (sc > bs) { bs = sc; best = w; } }
@@ -1121,18 +1193,22 @@ const Sim = (() => {
         if (tm.salvage >= WORKS[kind].cost && (st.dug || 0) < 6) { st.dug = (st.dug || 0) + 1; o({ type: 'work', kind, ...p, a: a + off + Math.PI / 2 }); } break;
       }
     }
-    if (weak) return;
+    if (weak || saving && tm.salvage < nx.metal) return;
     for (const k of ['refinery', 'medbay', 'armory', 'turret', 'mast']) if (!tm.mods[k] && slotsUsed(tm) < R.slots && !tm.construct.some(j => j.key)) { if (tm.salvage >= MODULES[k].cost + 20) o({ type: 'module', key: k }); break; }
     const up = refineNext(tm); if (s.phase > 1 && tm.refine && up && !tm.construct.length && tm.salvage >= up.cost + 60 && tm.comps >= up.cores + 1) o({ type: 'module', key: 'refinery' });
-    if (!tm.res.length && tm.comps >= R.researchCores + (s.phase > 1 ? 1 : 0)) for (const k of ['cutters', 'haulers', 'wheels', 'troops']) if (!tm.done[k] && tm.salvage >= RESEARCH[k].cost + 40) { o({ type: 'research', key: k }); break; }
-    if (tm.outposts.length < 2 && tm.salvage >= R.outpostCost + 60 && s.phase > 1) {
-      const far = s.wreck.find(w => w.landed && !w.sealed && w.amount >= 100 && dist(w, tr) > 320 && dist(w, tr) < 700 && !tm.outposts.some(p => dist(p, w) < 300));
-      if (far) o({ type: 'outpost', x: far.x + 45, y: far.y + 35, cheat: true });
+    if (!tm.res.length && tm.comps >= R.researchCores + (s.phase > 1 ? 1 : 0)) for (const k of ['cutters', 'guns', 'haulers', 'armor', 'wheels']) if (!tm.done[k] && tm.salvage >= RESEARCH[k].cost + 40) { o({ type: 'research', key: k }); break; }
+    if (posts(tm).length < 2 && s.t - (tm.postAt || -99) > 120 && tm.salvage >= R.outpostCost + 60 && s.phase > 1) {
+      const far = s.wreck.find(w => w.landed && !w.sealed && w.amount >= 100 && dist(w, tr) > 320 && dist(w, tr) < 700 && !posts(tm).some(p => dist(p, w) < 300));
+      if (far) tm.postAt = s.t, o({ type: 'outpost', x: far.x + 45, y: far.y + 35, cheat: true });
     }
-    if (!tm.stage && s.phase > 1 && !tr.broken && dist(tr, foe.truck) > 420 && (robots.length >= 7 || s.phase === 3)) o({ type: 'rocket' });
+    if (!tm.stage && s.phase > 1 && !tr.broken && (tm.id !== 'red' || c.rival !== 'easy' || age(s) > 540 + tm.rocket * 270) && dist(tr, foe.truck) > 420 && (robots.length >= 7 || s.phase === 3)) o({ type: 'rocket' });
   }
 
   // --- orders: the only way the page (or an AI) changes the match ---
+  function spread(us, o) { // a block facing the way they're going: Tanks in front, Artillery at the back
+    const n = us.length, cols = Math.ceil(Math.sqrt(n * 1.6)), cx = us.reduce((k, u) => k + u.x, 0) / n, cy = us.reduce((k, u) => k + u.y, 0) / n, a = Math.atan2(o.y - cy, o.x - cx), rank = { tank: 0, trooper: 1, artillery: 2 };
+    return [...us].sort((p, q) => (rank[p.kind] ?? 3) - (rank[q.kind] ?? 3)).map((u, i) => { const side = (i % cols - (Math.min(cols, n) - 1) / 2) * 20, back = -Math.floor(i / cols) * 20; return [u, clearOf(clampX(o.x + Math.cos(a) * back - Math.sin(a) * side), clampY(o.y + Math.sin(a) * back + Math.cos(a) * side), 9)]; });
+  }
   const ANYONE = ['ping', 'takeSeat', 'buyGun', 'buyPlate', 'askTurn', 'changeSuit', 'grab', 'ability'];
   function order(s, o) {
     const ok = msg => ({ ok: true, msg }), no = msg => ({ ok: false, msg });
@@ -1202,9 +1278,9 @@ const Sim = (() => {
         return ok("You're the Operator.");
       }
       case 'fab': {
-        const def = UNITS[o.kind]; if (def.auto) return no('');
+        const def = UNITS[o.kind]; if (def.auto || def.army) return no('');
         if (def.needs && !tm.done[def.needs]) return no(`Research ${RESEARCH[def.needs].name} first.`);
-        if (s.units.filter(u => u.team === tm.id && counts(u)).length + tm.fab.length >= s.config.popCap) return no(`At the limit of ${s.config.popCap} Units.`);
+        if (unitRoom(s, tm) < 1) return no(`No room for more Units (${unitCap(s, tm)}). Each Outpost makes room for ${R.outpostRoom} more.`);
         if (tm.fab.length >= queueMax(s.config)) return no(`The Fabrication Queue is full (${queueMax(s.config)}).`);
         if (tm.salvage < def.cost) return no(`A ${def.name} costs ${def.cost} Metal.`);
         const ft = jobTime(s.config, def.time);
@@ -1267,14 +1343,14 @@ const Sim = (() => {
         return ok(`${def.name} marked. Someone on foot has to build it.${full ? ` You can have ${def.max}, so the oldest one was taken down.` : ''}`);
       }
       case 'outpost': {
-        if (tm.outposts.length >= R.maxOutposts) return no(`Already at the limit of ${R.maxOutposts} Outposts.`);
+        if (posts(tm).length >= R.maxOutposts) return no(`Already at the limit of ${R.maxOutposts} Outposts.`);
         if (tm.salvage < R.outpostCost) return no(`An Outpost costs ${R.outpostCost} Metal.`);
         if (!o.cheat && !visible(s, tm.id, o.x, o.y)) return no('You can only place an Outpost where you can see.');
         if (tm.outposts.some(q => dist(q, o) < 80) || dist(tm.truck, o) < 120) return no('Too close to your Truck or another Outpost.');
         tm.salvage -= R.outpostCost;
         tm.outposts.push({ id: 'o' + s.nextId++, cls: 'outpost', team: tm.id, ...clearOf(o.x, o.y, 22), hp: R.outpostHp, built: 0, shot: null });
         flag(s, tm.id, 'outpost'); log(s, `${teamName(tm.id)} is building an Outpost (−${R.outpostCost}).`, tm.id);
-        return ok(`Outpost going up: ready in ${R.outpostBuild}s. Robots and Ground Players can drop things off there.`);
+        return ok(`Outpost going up: ready in ${R.outpostBuild}s. Robots and Ground Players can drop things off there, and it makes room for ${R.outpostRoom} more Units.`);
       }
       case 'truckTo': {
         if (tm.truck.broken) return no('The Truck is out of action. Someone on foot has to fix it first.');
@@ -1282,9 +1358,35 @@ const Sim = (() => {
         tm.truck.tx = clampX(o.x); tm.truck.ty = clampY(o.y); flag(s, tm.id, 'truckMove');
         return ok(s.config.parkedToBuild && (tm.fab.length || tm.construct.length) ? 'Truck rolling. The Fabricator and Construction pause until it stops.' : 'Truck rolling.');
       }
-      case 'front': {
-        if (!troopsOut(s)) return no('Troopers start arriving after about six minutes.');
-        tm.front = { x: clampX(o.x), y: clampY(o.y) }; flag(s, tm.id, 'front'); return ok('Your Troopers fight their way there.');
+      case 'barracks': {
+        if (s.config.troops !== 'on') return no('Armies are switched off in these rules.');
+        if (barracks(tm).length >= R.maxBarracks) return no(`Already at the limit of ${R.maxBarracks} Barracks.`);
+        if (tm.salvage < R.barracksCost) return no(`A Barracks costs ${R.barracksCost} Metal.`);
+        if (![tm.truck, ...posts(tm).filter(q => q.built >= 1)].some(q => dist(q, o) < R.turretReach)) return no('A Barracks has to be near your Truck or an Outpost, inside a circle.');
+        if (tm.outposts.some(q => dist(q, o) < 70) || dist(tm.truck, o) < 80 || (tm.stage && dist(tm.stage, o) < 60)) return no('Too close to something else.');
+        tm.salvage -= R.barracksCost; putBarracks(s, tm, o.x, o.y); flag(s, tm.id, 'barracks'); log(s, `${teamName(tm.id)} is building a Barracks.`, tm.id);
+        return ok(`Barracks going up: ready in ${R.barracksBuild}s.`);
+      }
+      case 'train': {
+        const def = UNITS[o.kind], all = barracks(tm); if (!def || !def.army) return no('');
+        const b = all.find(q => q.id === o.targetId && q.built >= 1) || all.filter(q => q.built >= 1).sort((p, q) => p.fab.length - q.fab.length)[0];
+        if (!b) return no(all.length ? 'The Barracks is still being built.' : 'Build a Barracks first (M).');
+        if (b.fab.length >= R.barracksQueue) return no(`That Barracks has ${R.barracksQueue} queued already. A second one builds twice as fast.`);
+        if (tm.salvage < def.cost) return no(`${def.name}: ${def.cost} Metal.`);
+        const bad = def.cores ? needCores(def.cores, def.name) : null; if (bad) return bad;
+        if (unitRoom(s, tm) < def.sup) return no(`No room for more Units (${unitCap(s, tm)}). Each Outpost makes room for ${R.outpostRoom} more.`);
+        tm.salvage -= def.cost; tm.comps -= def.cores || 0; const t = jobTime(s.config, def.time); b.fab.push({ kind: o.kind, left: t, total: t }); flag(s, tm.id, 'train'); return ok('');
+      }
+      case 'cancelTrain': { const b = barracks(tm).find(q => q.id === o.targetId), j = b && b.fab[o.index]; if (!j) return no(''); b.fab.splice(o.index, 1); tm.salvage += UNITS[j.kind].cost; tm.comps += UNITS[j.kind].cores || 0; return ok('Cancelled and refunded.'); }
+      case 'rally': {
+        const b = barracks(tm).find(q => q.id === o.targetId), p = { x: clampX(o.x), y: clampY(o.y) }; flag(s, tm.id, 'rally');
+        if (b) { b.rally = p; return ok('New army Units from this Barracks go there.'); }
+        const w = wreckById(s, o.wreckId); tm.rally = { ...p, wreckId: valid(w) ? w.id : null }; return ok(valid(w) ? 'New Robots gather there.' : 'New Robots go there.');
+      }
+      case 'amove': case 'attack': {
+        const us = units().filter(isArmy); if (!us.length) return no('Select some army Units first (V selects them all).'); flag(s, tm.id, 'fight');
+        if (o.type === 'attack') { const e = getEnt(s, o.targetId); if (!alive(e) || e.team === tm.id) return no(''); us.forEach(u => { u.order = { type: 'attack', targetId: e.id, x: e.x, y: e.y }; u.tgt = null; }); return ok(''); }
+        spread(us, o).forEach(([u, p]) => { u.order = { type: 'amove', ...p }; u.nextLook = 0; }); return ok('');
       }
       case 'scan': {
         if (!tm.mods.mast) return no('Build a Scanner mast first.');
@@ -1293,8 +1395,7 @@ const Sim = (() => {
       }
       case 'move': {
         const us = units(); if (!us.length) return no('');
-        const n = us.length, cols = Math.ceil(Math.sqrt(n));
-        us.forEach((u, i) => { u.order = { type: 'move', x: clampX(o.x + (i % cols - (cols - 1) / 2) * 18), y: clampY(o.y + (Math.floor(i / cols) - (cols - 1) / 2) * 18) }; u.idleSince = s.t; });
+        spread(us, o).forEach(([u, p]) => { u.order = { type: 'move', ...p }; u.tgt = null; u.idleSince = s.t; });
         if (us.some(u => u.kind === 'scout')) flag(s, tm.id, 'scoutFly');
         return ok('');
       }
@@ -1306,7 +1407,7 @@ const Sim = (() => {
         us.forEach(u => { u.order = left-- > 0 ? { type: 'haul', wreckId: w.id, p: 0 } : gatherOrder(w); }); flag(s, us[0].team, 'gather');
         return ok(w.sealed && w.landed ? 'Gathering, but slowly: it is still sealed. A Miner can open it.' : `${us.length} gathering.`);
       }
-      case 'stop': case 'hold': units().forEach(u => { u.order = { type: o.type === 'stop' ? 'idle' : 'hold' }; u.idleSince = s.t; }); return ok('');
+      case 'stop': case 'hold': units().forEach(u => { u.order = { type: o.type === 'stop' ? 'idle' : 'hold' }; u.tgt = null; u.idleSince = s.t; }); return ok('');
       case 'returnCargo': units().forEach(u => { if (u.carry > 0.5) u.order = { type: 'return', then: u.order.wreckId, lastX: u.order.lastX, lastY: u.order.lastY }; }); return ok('');
       case 'ping': {
         if (o.truck) { tm.ping = { truck: true, x: tm.truck.x, y: tm.truck.y, until: s.t + 25 }; flag(s, tm.id, 'ping'); return ok(tm.truck.broken ? 'Pinged the Truck: a Miner is coming to fix it.' : 'Pinged the Truck.'); }
@@ -1357,8 +1458,8 @@ const Sim = (() => {
     for (const tm of teams) for (const g of tm.gps.slice()) stepGp(s, tm, g, dt);
     for (const tm of teams) if (tm.seated) tm.gps = tm.gps.filter(g => g !== tm.seated);
     for (const tm of teams) for (const o of tm.outposts) {
-      if (o.built < 1) { o.built = Math.min(1, o.built + dt / R.outpostBuild); continue; }
-      if (tm.done.turrets) { const tgt = nearestTarget(s, tm.id, o, R.outpostRange); if (tgt) fire(s, o, tgt, R.outpostDps * dt); }
+      if (o.built < 1) { o.built = Math.min(1, o.built + dt / (o.kind ? R.barracksBuild : R.outpostBuild)); continue; }
+      if (tm.done.turrets && !o.kind) { const tgt = nearestTarget(s, tm.id, o, R.outpostRange); if (tgt) fire(s, o, tgt, R.outpostDps * dt); }
     }
     // separation, so units don't stack into one dot
     const bodies = [...s.units.filter(u => u.kind !== 'turret'), ...s.strays];
@@ -1377,7 +1478,7 @@ const Sim = (() => {
     // deaths
     const dead = s.units.filter(u => u.hp <= 0);
     for (const u of dead) {
-      const tm = s.teams[u.team]; if (!counts(u)) continue;
+      const tm = s.teams[u.team]; if (!counts(u) || isArmy(u)) continue;
       if (u.heavy) { putDown(s, u); if (u.team === 'blue') log(s, `A Robot was destroyed. ${HEAVY[s.loose.at(-1).kind][0].toUpperCase() + HEAVY[s.loose.at(-1).kind].slice(1)} is on the ground.`, 'blue'); }
       if (u.carry > 0.5) { addWreck(s, u.x, u.y, Math.round(u.carry), true).dropped = true; tm.lostCarry += u.carry; s.teams[foeId(u.team)].raided += u.carry; }
       if (u.team === 'blue' || u.carry > 5) log(s, `${teamName(u.team)} lost a ${UNITS[u.kind].name}${u.carry > 0.5 ? `, dropping ${Math.round(u.carry)} Salvage` : ''}.`, u.team);
@@ -1385,8 +1486,8 @@ const Sim = (() => {
     if (dead.length) s.units = s.units.filter(u => u.hp > 0);
     s.strays = s.strays.filter(u => u.hp > 0);
     for (const tm of teams) {
-      const n = tm.outposts.length; tm.outposts = tm.outposts.filter(o => o.hp > 0);
-      if (tm.outposts.length < n) log(s, `${teamName(tm.id)} lost an Outpost.`, tm.id);
+      for (const o of tm.outposts) if (o.hp <= 0) log(s, `${teamName(tm.id)} lost ${o.kind ? 'a Barracks' : 'an Outpost'}.`, tm.id);
+      tm.outposts = tm.outposts.filter(o => o.hp > 0);
       tm.requests = tm.requests.filter(r => r.until > s.t);
       if (tm.ping && (tm.ping.wreckId ? !valid(wreckById(s, tm.ping.wreckId)) : s.t > tm.ping.until)) tm.ping = null;
     }
@@ -1444,22 +1545,27 @@ const Sim = (() => {
       if (red && g.suit !== 'Miner') return H('Red is building its Rocket. Stand in the dashed circle to stop the work.', red);
       const dark = []; for (let i = 0; i < tm.map.length; i++) if (!+tm.map[i]) dark.push({ x: (i % GW + 0.5) * CELL, y: Math.min(H_ - 30, (Math.floor(i / GW) + 0.5) * CELL) });
       const far = close(dark); if (far) return H('Explore: nobody on your team has seen this part of the desert yet.', far);
-      const prey = close(targetsOf(s, 'blue').filter(e => (e.cls === 'unit' && e.kind !== 'trooper' || e.cls === 'gp') && visibleEnt(s, 'blue', e)), 900); if (prey) return H("Raid Red's Robots: each one you destroy pays you, and drops what it carries.", prey);
+      const prey = close(targetsOf(s, 'blue').filter(e => (e.cls === 'unit' && !isArmy(e) || e.cls === 'gp') && visibleEnt(s, 'blue', e)), 900); if (prey) return H("Raid Red's Robots: each one you destroy pays you, and drops what it carries.", prey);
       const rt = s.teams.red.truck; return H(dist(g, s.teams.red.home) > 420 ? "Nothing urgent: go hunting. Red's Robots are out on their side of the map." : visibleEnt(s, 'blue', rt) && !rt.broken ? "You found Red's Truck. With a teammate or two, shoot it to knock it out." : 'Hunt around here for Red Robots, or head home.', dist(g, s.teams.red.home) > 420 ? s.teams.red.home : null);
     }
     if (tm.seatBy !== pid) return H('');
-    const mine = s.units.filter(u => u.team === 'blue'), scout = mine.find(u => u.kind === 'scout'), robots = mine.filter(gathers).length, idle = mine.filter(u => gathers(u) && u.order.type === 'idle').length, alone = here(s).length < 2, works = s.works.filter(w => w.team === 'blue' && (!st || dist(w, st) < 300)).length, room = s.units.filter(u => u.team === 'blue' && counts(u)).length + tm.fab.length < s.config.popCap && tm.fab.length < queueMax(s.config), free = R.slots > slotsUsed(tm);
-    if (tr.broken) return H('The Truck is out of action. Press [G] to get out, then stand next to it.');
+    const mine = s.units.filter(u => u.team === 'blue'), scout = mine.find(u => u.kind === 'scout'), robots = mine.filter(gathers).length, idle = mine.filter(u => gathers(u) && u.order.type === 'idle').length, alone = here(s).length < 2, works = s.works.filter(w => w.team === 'blue' && (!st || dist(w, st) < 300)).length, space = unitRoom(s, tm), room = space > 0 && tm.fab.length < queueMax(s.config), army = mine.filter(isArmy), bars = barracks(tm), fights = s.config.troops === 'on', al = tm.alert && s.t - tm.alert.at < 6 ? tm.alert : null, free = R.slots > slotsUsed(tm);
+    if (tr.broken) return H(alone ? 'The Truck is out of action. A teammate is coming to fix it, or press [G] and do it yourself.' : 'The Truck is out of action. Someone on foot has to stand next to it.');
     if (st && st.contested && alone) return H('Enemies are holding up your Rocket. Press [G] to get out and help.', st);
     if (st && def && !st.launch && st.part && st.fit < 1 && alone) return H('The Rocket part is ready. Press [G] to get out and fit it yourself, or leave it to your team.', part || st);
     if (st && def && !turretsOf(s, tm).length && tm.salvage >= R.turretCost) return H('Protect the Rocket: press [D], then click next to it to place a Field turret.', st);
     if (st && def && worksOn(s) && !works && tm.salvage >= WORKS.wall.cost) return H('Press [F] for a wall or [Z] for a trench, then click between the Rocket and the enemy.', st);
+    if (al && army.length) return H(`${al.what} under attack! Press [A], then click there to send your army.`, al);
     if (canStage) return H(`You can afford the ${next.name}. Press [K] to start this Rocket stage. The Truck stays put until it is done.`);
     if (!scout && !tm.fab.some(j => j.kind === 'scout') && room && tm.salvage >= UNITS.scout.cost) return H('Press [E] to build a Scout Drone. It finds rich Wreckage.');
     if (scout && scout.order.type === 'idle' && [...tm.map].filter(v => +v).length < tm.map.length * 0.9) return H('Press [O] to select the Scout Drone, then right-click a dark part of the minimap.');
+    if (idle) { const w = s.wreck.filter(q => q.known.blue && mineable(s, q) && !q.sealed && dist(q, tr) < 520).sort((a, b) => dist(a, tr) - dist(b, tr))[0]; if (w) return H('Robots are idle. Press [I] to select them, then right-click some Wreckage.', w); }
+    if (robots + tm.fab.length < 8 && room && tm.salvage >= UNITS.robot.cost) return H('Press [Q] to build more Robots. More Robots, more Metal.');
+    if (fights && !bars.length && tm.salvage >= R.barracksCost) return H('Press [M], then click near the Truck to place a Barracks. It builds your army.', tr);
     if (!tm.mods.refinery && free && !tm.construct.length && tm.salvage >= MODULES.refinery.cost) return H('Build a Refinery, on the right. It gets more out of every piece.');
-    if (troopsOut(s) && (!tm.front || tm.front.auto)) return H('Press [V], then click where your Troopers should fight.');
-    if (robots + tm.fab.length < 8 && room && tm.salvage >= UNITS.robot.cost) return H('Press [Q] to build a Robot. Robots gather Metal by themselves.');
+    if (fights && bars.some(b => b.built >= 1 && !b.fab.length) && army.length < 4 + age(s) / 60 && space > 0 && tm.salvage >= UNITS.trooper.cost) return H(next && tm.comps < next.cores + 1 ? `Your Barracks is waiting. Press [R] for Troopers: they need no Cores, and the ${next.name} does.` : 'Your Barracks is waiting. Press [R] for a Trooper, [Y] for a Tank or [U] for Artillery.');
+    if (space < 3 && posts(tm).length < R.maxOutposts && tm.salvage >= R.outpostCost) return H(`Nearly out of room for Units. Press [B] and place an Outpost: room for ${R.outpostRoom} more.`);
+    if (red && army.length >= 5 && army.every(u => u.order.type === 'idle')) return H('Red is building its Rocket. Press [A], then click there to attack it with your army.', red);
     if (idle > 2 && !locked(s, tm) && !tr.moving) return H('Robots have nothing nearby to gather. Press [T], then right-click closer to some Wreckage.');
     if (st) return H(st.launch ? 'Hold on until the Rocket launches!' : 'The Rocket is being built. Keep watch, and fill gaps in your defence.', st);
     if (next && tm.comps + 1e-6 < next.cores) return H(`The ${next.name} needs ${next.cores} Cores, and you have ${Math.floor(tm.comps)}. Only people on foot can bring them${alone ? ': press [G] to help' : ''}.`);
@@ -1485,17 +1591,18 @@ const Sim = (() => {
     { const n = s.units.filter(u => u.team === 'blue' && u.heavy).length; if (n) foot.push(`${n} Robot${n > 1 ? 's are' : ' is'} carrying something valuable home. Protect them`); }
     if (s.phase === 3 && !st && next && next.rare > tm.rare) foot.push('The Rocket is waiting for Rare Metals from the middle');
     if (!mine.some(u => u.kind === 'scout') && !tm.fab.some(j => j.kind === 'scout') && [...tm.map].filter(v => +v).length < tm.map.length * 0.6) seat.push('No Scout Drone: most of the map is unseen');
-    if (idle) seat.push(`${idle} idle Robot${idle > 1 ? 's' : ''}: nothing close enough to gather. Move the Truck or place an Outpost`);
-    if (!tm.fab.length && tm.salvage >= UNITS.robot.cost && mine.filter(counts).length < c.popCap) seat.push('The Fabricator has nothing to build');
+    if (idle) seat.push(`${idle} idle Robot${idle > 1 ? 's' : ''}: send them to some Wreckage (I)`);
+    if (c.troops === 'on') { const bars = barracks(tm); if (!bars.length) seat.push('No Barracks yet, so no army (M)'); else if (bars.some(b => b.built >= 1 && !b.fab.length) && tm.salvage >= 60) seat.push('A Barracks has nothing to build'); }
+    if (unitRoom(s, tm) < 3 && posts(tm).length < R.maxOutposts) seat.push('Nearly out of room for Units: place an Outpost (B)');
+    if (!tm.fab.length && tm.salvage >= UNITS.robot.cost && unitRoom(s, tm) > 0) seat.push('The Fabricator has nothing to build');
     if (free > 0 && tm.salvage >= 50) seat.push(`${free} free Module Slot${free > 1 ? 's' : ''}`);
     if (!tm.res.length && tm.comps >= R.researchCores && Object.keys(RESEARCH).some(k => !tm.done[k] && tm.salvage >= RESEARCH[k].cost)) seat.push('You can afford Research');
     if (!st && next && tm.salvage >= next.metal && tm.comps >= next.cores && tm.rare >= next.rare) seat.push(`You can build Rocket stage ${tm.rocket + 1} (K)`);
-    if (troopsOut(s) && (!tm.front || tm.front.auto)) seat.push('Tell your Troopers where to go (V)');
     if (tm.requests.length) seat.push('A Build Request is waiting');
     return { seat, foot };
   }
 
-  return { gunCost, plateCost, gunMult, gpMaxHp, speedOf, wreckR, isHot, cloaked, slotsUsed, refineNext, sorted, sortedText, rocketShare, locked, turretsOf, STAGES, REFINE, HEAVY, homeLeft, gathers, counts, you, addPlayer, removePlayer, needs, hint, queueMax, W, H, CELL, GW, GH, R, UNITS, SUITS, RESEARCH, MODULES, age, troopsOut, STRAYS,
+  return { gunCost, plateCost, gunMult, gpMaxHp, speedOf, wreckR, isHot, cloaked, slotsUsed, refineNext, sorted, sortedText, rocketShare, locked, turretsOf, STAGES, REFINE, HEAVY, homeLeft, gathers, counts, you, addPlayer, removePlayer, needs, hint, queueMax, W, H, CELL, GW, GH, R, UNITS, SUITS, RESEARCH, MODULES, age, isArmy, posts, barracks, unitCap, unitRoom, STRAYS,
     defaultConfig, createState, step, order, getEnt, visible, visibleEnt, visionSources, wreckById, WORKS, WALL_H, TRENCH_R, HIDE, useWorks, nearOn, crosses, pushOff, buried, worksOn, ROCKS, heightAt, ground, clearOf, clearLine, topOf, sightOf, EYE, TOP };
 })();
 
@@ -1506,11 +1613,11 @@ const KNOBS = [
   ['homeWreck', 'Wreckage near each Truck (how long the early game lasts)', 4, 60, 1], ['dropSites', 'Big drops per wave', 1, 6, 1],
   ['forecast', 'Seconds of warning before a drop lands', 0, 25, 1], ['truckSpeed', 'Truck speed', 8, 50, 1],
   ['startRobots', 'Robots at the start', 0, 10, 1], ['rivalAggro', 'Red aggression (× normal)', 0.5, 2, 0.1],
-  ['popCap', 'Most Units a team can have', 4, 30, 1], ['footSpeed', 'Speed on foot (× normal)', 0.8, 2.5, 0.1],
+  ['popCap', 'Room for Units before any Outposts', 4, 30, 1], ['footSpeed', 'Speed on foot (× normal)', 0.8, 2.5, 0.1],
   ['stageTime', 'Seconds to build each Rocket stage', 15, 90, 5], ['launchTime', 'Launch Countdown (seconds)', 20, 180, 10], ['matchLength', 'Longest match (seconds)', 300, 3600, 60],
 ];
 const CHECKS = [
-  ['autoGather', 'Idle Robots find work on their own'],
+  ['autoGather', 'Idle Robots find work on their own (only while nobody is in the Cab)'],
   ['parkedToBuild', 'Fabricator and Construction only work while the Truck is parked'],
   ['fog', 'Fog of war'], ['rivalOn', 'Red team plays'],
 ];
@@ -1526,24 +1633,27 @@ const TODO = [
   ['work', 'In the Cab: press F (wall) or Z (trench) and click between the Rocket and the enemy. R turns it.'],
   ['built', 'On foot: stand still on a marked wall or trench to build it. A Miner is twice as fast.'],
   ['fit', 'On foot: pick up the Rocket part behind the Truck (E), carry it to the yellow circle and stand still.'],
-  ['front', 'Once Troopers arrive: in the Cab, press V and click to aim your Troopers: at your Rocket, or at theirs.'],
+  ['barracks', 'In the Cab: press M and click near the Truck to place a Barracks. Then R, Y and U build Troopers, Tanks and Artillery.'],
+  ['fight', 'In the Cab: press A, then click where your army should fight its way to. Try it on the enemy Rocket.'],
 ];
 const RULES = [
+  ['rival', 'Red', [['easy', 'Easier: a small army, raids rarely'], ['normal', 'Full strength']]],
   ['rocket', 'Building the Rocket', [['defend', 'Defend it, and fit the part on foot'], ['button', 'Press a button and wait']]],
   ['visor', 'On foot, beyond what you can see', [['on', 'Visor: outlines of scouted places'], ['clear', 'Normal view: all the ground']]],
   ['works', 'Walls and trenches', [['on', 'Both teams can build them'], ['off', 'None']]],
   ['wall', 'What gets you out of the Cab', [['none', 'Nothing'], ['quiet', 'It goes quiet: slow Jobs, short Queue'], ['breakdown', 'The Truck breaks down: fix it on foot'], ['both', 'Both']]],
   ['emptySeat', 'When you get out', [['orders', 'Cab is empty: last orders carry on'], ['ai', 'A weak AI runs the basics'], ['mate', 'A teammate takes the Cab']]],
-  ['troops', 'Battles later on', [['on', 'Waves of Troopers'], ['off', 'People only']]],
+  ['troops', 'Armies', [['on', 'The Operators build and command them'], ['off', 'None: only people fight']]],
   ['knockouts', 'People shooting the Truck', [['on', 'Can knock it out'], ['off', 'Barely scratch it']]],
 ];
-const BASE = { rocket: 'defend', visor: 'on', works: 'on', wall: 'quiet', emptySeat: 'ai', troops: 'on', knockouts: 'on', popCap: 14, footSpeed: 1.3, autoGather: true, fog: true, personal: 0.2 };
+const BASE = { rocket: 'defend', visor: 'on', works: 'on', wall: 'none', rival: 'easy', emptySeat: 'ai', troops: 'on', knockouts: 'on', popCap: 20, footSpeed: 1.3, autoGather: true, fog: true, personal: 0.2 };
 const PRESETS = [
   ['phases', '1. The full set', {}, 'Start here. Graded Wreckage, a Refinery that sorts it, Rocket stages you defend, and the visor on foot.'],
+  ['hard', 'Red at full strength', { rival: 'normal' }, 'Same as 1, but Red builds a big army and raids you. Best with two people: one in the Cab, one on foot.'],
   ['button', '2. Rocket by button', { rocket: 'button' }, 'Same as 1, but the Rocket just needs paying for and waiting. The Truck stays free. Compare it: is defending a stage better?'],
   ['clear', '3. Normal view on foot', { visor: 'clear' }, 'Same as 1, but the whole desert shows at any distance (enemies still stay hidden). Compare it to judge the visor.'],
-  ['notroops', '4. No Troopers', { troops: 'off' }, 'Same as 1, but the late game is people only. Does the Operator still have enough to do?'],
-  ['breakdown', '5. The Truck breaks down', { wall: 'breakdown' }, 'Same as 1, except the Cab stays busy and a breakdown forces someone out on foot.'],
+  ['notroops', '4. No armies', { troops: 'off' }, 'Same as 1, but only people fight. Compare it: does commanding an army make the Cab better?'],
+  ['breakdown', '5. The Truck breaks down', { wall: 'breakdown' }, 'Same as 1, except that now and then a breakdown forces someone out on foot.'],
   ['nofog', '6. No fog of war', { fog: false }, 'Same as 1, but everyone sees everything. Does scouting add anything?'],
   ['noworks', '7. No walls or trenches', { works: 'off' }, 'Same as 1, with only the hills and rocks for cover. Compare it: do walls and trenches make defending better?'],
 ];
@@ -1707,11 +1817,11 @@ function sightPath(v, rays, c) {
 function hitOwn(p) { // own Units, Ground Players, Truck, Outposts
   const b = blue();
   let best = null, bd = Infinity;
-  for (const u of state.units) if (u.team === 'blue' && Sim.counts(u)) { const d = Math.hypot(u.x - p.x, u.y - p.y); if (d < 15 && d < bd) { bd = d; best = u; } }
+  for (const u of state.units) if (u.team === 'blue' && Sim.counts(u)) { const d = Math.hypot(u.x - p.x, u.y - p.y); if (d < 18 && d < bd) { bd = d; best = u; } }
   for (const g of b.gps) if (!g.dead) { const d = Math.hypot(g.x - p.x, g.y - p.y); if (d < 15 && d < bd) { bd = d; best = g; } }
   if (best) return best;
   if (Math.abs(p.x - b.truck.x) < 42 && Math.abs(p.y - b.truck.y) < 30) return b.truck;
-  return b.outposts.find(o => Math.hypot(o.x - p.x, o.y - p.y) < 20) || null;
+  return b.outposts.find(o => Math.hypot(o.x - p.x, o.y - p.y) < 26) || null;
 }
 function hitEnemy(p) {
   let best = null, bd = Infinity;
@@ -1724,6 +1834,7 @@ function hitWreck(p, slack = 0) {
   return best;
 }
 const selEnts = () => [...sel].map(id => Sim.getEnt(state, id)).filter(e => e && (e.cls === 'gp' ? !e.dead : e.hp > 0));
+const selBar = () => selEnts().find(e => e.kind === 'barracks'), armyIds = () => state.units.filter(u => u.team === 'blue' && Sim.isArmy(u)).map(u => u.id);
 const selUnitIds = () => selEnts().filter(e => e.cls === 'unit').map(e => e.id);
 
 // --- drawing ---
@@ -1768,13 +1879,20 @@ function drawWork(w, far) {
 }
 // New walls and trenches lie across the way out from the Rocket (or the Truck). R turns them.
 function workAngle(p) { const b = blue(), c = b.stage || b.truck, full = Math.PI * 2; return (Math.atan2(p.y - c.y, p.x - c.x) + Math.PI / 2 + turn * Math.PI / 4 + full) % full; }
-let names = true, named = [];
-const LABEL = u => (u.kind === 'robot' || u.kind === 'hauler' ? (u.heavy ? `bringing home ${u.heavy === 'rare' ? 'Rare Metals' : 'a Core'}` : u.order.type === 'haul' ? 'fetching a Core' : u.order.type === 'gather' ? 'gathering Metal' : u.order.type === 'return' ? 'bringing Metal' : u.order.type === 'move' ? 'moving' : 'waiting') : u.kind === 'scout' ? 'Scout Drone' : u.kind === 'trooper' ? 'Trooper' : 'Field turret');
+let names = true, named = []; const facing = {};
+const LABEL = u => (u.kind === 'robot' || u.kind === 'hauler' ? (u.heavy ? `bringing home ${u.heavy === 'rare' ? 'Rare Metals' : 'a Core'}` : u.order.type === 'haul' ? 'fetching a Core' : u.order.type === 'gather' ? 'gathering Metal' : u.order.type === 'return' ? 'bringing Metal' : u.order.type === 'move' ? 'moving' : Sim.isArmy(u) ? { amove: 'advancing', attack: 'attacking', hold: 'holding' }[u.order.type] || 'ready' : 'waiting for orders') : u.kind === 'scout' ? 'Scout Drone' : u.kind === 'trooper' ? 'Trooper' : 'Field turret');
 function drawUnit(u) {
-  if (u.team === 'blue' && (names || Math.hypot(u.x - mouse.x, u.y - mouse.y) < 20) && (u.kind !== 'trooper' || Math.hypot(u.x - mouse.x, u.y - mouse.y) < 20) && !named.some(q => Math.abs(q.x - u.x) < 130 && Math.abs(q.y - u.y) < 16)) named.push(u) && text((u.kind === 'robot' ? 'Robot: ' : u.kind === 'hauler' ? 'Hauler: ' : '') + LABEL(u), u.x, u.y + 25, u.heavy ? '#8A4413' : '#3A4A63', u.heavy ? 14 : 12.5, u.heavy ? 'bold' : '600');
+  if (u.team === 'blue' && (names || Math.hypot(u.x - mouse.x, u.y - mouse.y) < 20) && (!Sim.isArmy(u) || Math.hypot(u.x - mouse.x, u.y - mouse.y) < 20) && !named.some(q => Math.abs(q.x - u.x) < 130 && Math.abs(q.y - u.y) < 16)) named.push(u) && text((u.kind === 'robot' ? 'Robot: ' : u.kind === 'hauler' ? 'Hauler: ' : Sim.isArmy(u) ? Sim.UNITS[u.kind].name + ': ' : '') + LABEL(u), u.x, u.y + 25, u.heavy ? '#8A4413' : '#3A4A63', u.heavy ? 14 : 12.5, u.heavy ? 'bold' : '600');
   ctx.fillStyle = `rgb(${COL[u.team]})`;
   if (u.kind === 'scout') { ctx.beginPath(); ctx.moveTo(u.x, u.y - 11); ctx.lineTo(u.x + 10, u.y + 8); ctx.lineTo(u.x - 10, u.y + 8); ctx.closePath(); ctx.fill(); }
-  else if (u.kind === 'trooper') { circle(u.x, u.y, 5.5); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke(); }
+  else if (Sim.isArmy(u)) {
+    const f = facing[u.id] = facing[u.id] ?? (u.team === 'blue' ? -0.6 : 2.5), to = u.shot && u.shot.until > state.t ? Math.atan2(u.shot.y - u.y, u.shot.x - u.x) : Math.hypot(u.sx - u.px, u.sy - u.py) > 0.8 ? Math.atan2(u.sy - u.py, u.sx - u.px) : f, t = Math.atan2(Math.sin(to - f), Math.cos(to - f)); facing[u.id] = f + t * 0.15;
+    ctx.save(); ctx.translate(u.x, u.y); ctx.rotate(facing[u.id]); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
+    if (u.kind === 'trooper') { circle(0, 0, 6.5); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#172033'; ctx.fillRect(3, -1.5, 8, 3); }
+    else if (u.kind === 'tank') { ctx.fillStyle = '#2a2a2a'; ctx.fillRect(-13, -12, 26, 24); ctx.fillStyle = `rgb(${COL[u.team]})`; ctx.fillRect(-12, -8, 24, 16); ctx.fillStyle = '#172033'; ctx.fillRect(2, -2.5, 18, 5); ctx.fillStyle = '#fff'; circle(0, 0, 5); ctx.fill(); }
+    else { ctx.fillRect(-10, -8, 14, 16); ctx.strokeRect(-10, -8, 14, 16); ctx.fillStyle = '#172033'; ctx.fillRect(-4, -2, 30, 4); ctx.fillRect(22, -3.5, 5, 7); }
+    ctx.restore();
+  }
   else if (u.kind === 'turret') { ctx.beginPath(); ctx.moveTo(u.x, u.y - 13); ctx.lineTo(u.x + 13, u.y); ctx.lineTo(u.x, u.y + 13); ctx.lineTo(u.x - 13, u.y); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#fff'; circle(u.x, u.y, 4); ctx.fill(); }
   else if (u.kind === 'hauler') { ctx.fillRect(u.x - 10, u.y - 10, 20, 20); ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui'; ctx.fillText('H', u.x, u.y + 1); }
   else { // a Robot: tracks, a body and two eyes
@@ -1783,8 +1901,8 @@ function drawUnit(u) {
   if (u.heavy) { gem(u.x, u.y - 19, 10, u.heavy); if (u.team === 'blue') { ctx.strokeStyle = '#E0A800'; ctx.lineWidth = 2; circle(u.x, u.y, 17 + Math.sin(state.t * 6) * 1.5); ctx.stroke(); } }
   else if (u.order.type === 'haul' && u.order.p > 0) bar(u.x, u.y - 18, 24, u.order.p, CORE);
   if (u.carry > 0.5) { ctx.fillStyle = '#E3A33B'; ctx.fillRect(u.x - 4, u.y - (u.kind === 'hauler' ? 17 : 13), 8, 5); }
-  const max = Sim.UNITS[u.kind].hp; if (u.hp < max) bar(u.x, u.y + (u.kind === 'trooper' ? 8 : 14), u.kind === 'trooper' ? 14 : 20, u.hp / max, '#c33');
-  shotLine(u, u.kind === 'trooper' ? 1 : 1.5);
+  const max = Sim.UNITS[u.kind].hp; if (u.hp < max) bar(u.x, u.y + (u.kind === 'trooper' ? 9 : 15), u.kind === 'trooper' ? 14 : 22, u.hp / max, u.team === 'blue' ? '#2f9e4f' : '#c33');
+  shotLine(u, u.kind === 'trooper' ? 1 : u.kind === 'artillery' ? 3 : 2);
 }
 function drawStray(u) {
   const r = u.kind === 'heavy' ? 13 : 9; ctx.fillStyle = `rgb(${COL.stray})`; ctx.beginPath();
@@ -1811,6 +1929,12 @@ function drawGp(g) {
   shotLine(g);
 }
 function drawOutpost(o) {
+  if (o.kind === 'barracks') {
+    const c = `rgb(${COL[o.team]})`, j = o.fab[0]; ctx.globalAlpha = o.built < 1 ? 0.45 : 1; ctx.fillStyle = '#2a2a2a'; ctx.fillRect(o.x - 27, o.y - 21, 54, 42); ctx.fillStyle = c; ctx.fillRect(o.x - 24, o.y - 18, 48, 28); ctx.fillStyle = '#FFD23F'; ctx.fillRect(o.x - 9, o.y + 10, 18, 11); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui'; ctx.fillText(o.built < 1 ? pct(o.built) : 'BARRACKS', o.x, o.y - 4, 46);
+    if (o.hp < Sim.R.outpostHp) bar(o.x, o.y - 30, 48, o.hp / Sim.R.outpostHp, '#4a4');
+    if (j && o.team === 'blue') { bar(o.x, o.y + 25, 48, 1 - j.left / j.total, '#E3A33B'); text(`${Sim.UNITS[j.kind].name}${o.fab.length > 1 ? ` +${o.fab.length - 1}` : ''}`, o.x, o.y + 38, '#6b4a10', 11); } return;
+  }
   if (o.team === 'blue' && o.built >= 1) { ctx.setLineDash([3, 4]); ctx.strokeStyle = `rgba(${COL.blue},0.4)`; ctx.lineWidth = 1; circle(o.x, o.y, Sim.R.deposit); ctx.stroke(); ctx.setLineDash([]); }
   ctx.globalAlpha = o.built < 1 ? 0.45 : 1; ctx.fillStyle = `rgb(${COL[o.team]})`; ctx.beginPath();
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + Math.PI / 6; ctx[i ? 'lineTo' : 'moveTo'](o.x + Math.cos(a) * 17, o.y + Math.sin(a) * 17); }
@@ -1873,7 +1997,7 @@ function draw() {
     const p = b.ping.wreckId ? Sim.wreckById(s, b.ping.wreckId) : b.ping;
     if (p) { ctx.strokeStyle = `rgb(${COL.blue})`; ctx.lineWidth = 2; circle(p.x, p.y, b.ping.truck ? 58 : 42); ctx.stroke(); text('PING', p.x, p.y - (b.ping.truck ? 80 : 54), `rgb(${COL.blue})`, 12); }
   }
-  if (b.front && Sim.troopsOut(s)) { const f = b.front; ctx.strokeStyle = `rgba(${COL.blue},0.8)`; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(f.x, f.y + 18); ctx.lineTo(f.x, f.y - 22); ctx.lineTo(f.x + 22, f.y - 14); ctx.lineTo(f.x, f.y - 6); ctx.stroke(); text('Troopers', f.x, f.y + 30, `rgb(${COL.blue})`, 11); }
+  if (!me && b.rally) { const f = b.rally.wreckId ? Sim.wreckById(s, b.rally.wreckId) || b.rally : b.rally; ctx.fillStyle = '#E0A800'; ctx.fillRect(f.x - 1, f.y - 34, 2, 24); ctx.fillRect(f.x, f.y - 34, 15, 9); text('new Robots', f.x + 8, f.y - 42, '#7a5208', 11); }
 
   for (const tm of [b, r]) for (const o of tm.outposts) if (onView(o) && drawn(o)) drawOutpost(o);
   for (const tm of [b, r]) if (onView(tm.truck, 120) && drawn(tm.truck)) drawTruck(tm);
@@ -1888,9 +2012,10 @@ function draw() {
   for (const e of selEnts()) {
     ctx.strokeStyle = '#1f9d55'; ctx.lineWidth = 2;
     if (e.cls === 'truck') { ctx.strokeRect(e.x - 44, e.y - 30, 88, 60); circle(e.x, e.y, Sim.R.truckRange + (b.mods.turret ? 50 : 0)); ctx.setLineDash([2, 6]); ctx.stroke(); ctx.setLineDash([]); continue; }
-    circle(e.x, e.y, e.cls === 'outpost' ? 24 : e.kind === 'hauler' ? 17 : 15); ctx.stroke();
-    const o = e.order, t = !o ? null : o.type === 'gather' ? Sim.wreckById(s, o.wreckId) : o.type === 'move' || (o.type === 'explore' && o.x != null) ? o : null;
-    if (t) { ctx.strokeStyle = 'rgba(31,157,85,0.6)'; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(t.x, t.y); ctx.stroke(); ctx.setLineDash([]); }
+    if (e.kind === 'barracks') { ctx.strokeRect(e.x - 31, e.y - 25, 62, 50); if (e.rally) { const f = e.rally; ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(f.x, f.y); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#1f9d55'; ctx.fillRect(f.x - 1, f.y - 22, 2, 24); ctx.fillRect(f.x, f.y - 22, 15, 9); } continue; }
+    circle(e.x, e.y, e.cls === 'outpost' ? 24 : e.kind === 'trooper' ? 10 : e.kind === 'hauler' || e.kind === 'tank' ? 18 : 15); ctx.stroke();
+    const o = e.order, t = !o ? null : o.type === 'gather' ? Sim.wreckById(s, o.wreckId) : o.type === 'move' || o.type === 'amove' || o.type === 'attack' || (o.type === 'explore' && o.x != null) ? o : null;
+    if (t) { ctx.strokeStyle = o.type === 'attack' || o.type === 'amove' ? 'rgba(196,32,26,0.5)' : 'rgba(31,157,85,0.6)'; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(t.x, t.y); ctx.stroke(); ctx.setLineDash([]); }
   }
   for (const f of s.floats) if (onView(f) && (f.team === 'blue' || seen(f.x, f.y))) { const a = (s.t - f.born) / 1.6; ctx.globalAlpha = Math.max(0, 1 - a); text(f.text, f.x, f.y - a * 22, f.team === 'blue' ? '#1d6b2f' : `rgb(${COL.red})`, 15); ctx.globalAlpha = 1; }
 
@@ -1917,23 +2042,27 @@ function draw() {
     if (me.hitMark && me.hitMark.until > s.t) { const h = me.hitMark; ctx.strokeStyle = '#B23A3A'; ctx.lineWidth = 2.5; ctx.beginPath(); for (const q of [-1, 1]) { ctx.moveTo(h.x - 7, h.y - 7 * q); ctx.lineTo(h.x + 7, h.y + 7 * q); } ctx.stroke(); }
   }
   drawHint(L, T, cam.w, VH);
+  marks = marks.filter(q => performance.now() - q.t < 500); for (const q of marks) { ctx.strokeStyle = q.col; ctx.lineWidth = 3; circle(q.x, q.y, 22 - (performance.now() - q.t) / 30); ctx.stroke(); }
   if (drag && drag.moved) { ctx.strokeStyle = '#1f9d55'; ctx.lineWidth = 1.5; ctx.fillStyle = 'rgba(31,157,85,0.08)'; ctx.fillRect(drag.x0, drag.y0, mouse.x - drag.x0, mouse.y - drag.y0); ctx.strokeRect(drag.x0, drag.y0, mouse.x - drag.x0, mouse.y - drag.y0); }
-  const near = mode === 'defence' || mode === 'wall' || mode === 'trench';
+  const near = mode === 'defence' || mode === 'wall' || mode === 'trench' || mode === 'barracks';
   if (mode === 'wall' || mode === 'trench') { ctx.globalAlpha = 0.6; drawWork({ kind: mode, team: 'blue', x: mouse.x, y: mouse.y, a: workAngle(mouse), hp: Sim.WORKS[mode].hp, built: 1, hitAt: -9 }); ctx.globalAlpha = 1; }
   if (near) { ctx.strokeStyle = `rgba(${COL.blue},0.5)`; ctx.lineWidth = 2; ctx.setLineDash([6, 6]); circle(b.truck.x, b.truck.y, Sim.R.turretReach); ctx.stroke(); ctx.setLineDash([]); }
-  if (mode) { ctx.strokeStyle = (mode === 'outpost' && !seen(mouse.x, mouse.y)) || (near && Math.hypot(mouse.x - b.truck.x, mouse.y - b.truck.y) > Sim.R.turretReach) ? '#999' : `rgb(${COL.blue})`; ctx.lineWidth = 2; circle(mouse.x, mouse.y, mode === 'scan' ? 300 : 17); ctx.stroke(); }
+  if (mode === 'barracks') for (const o of Sim.posts(b)) if (o.built >= 1) { ctx.strokeStyle = `rgba(${COL.blue},0.5)`; ctx.setLineDash([6, 6]); circle(o.x, o.y, Sim.R.turretReach); ctx.stroke(); ctx.setLineDash([]); }
+  if (mode === 'amove') { ctx.strokeStyle = '#C4201A'; ctx.lineWidth = 2.5; circle(mouse.x, mouse.y, 14); ctx.stroke(); ctx.beginPath(); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(mouse.x + x * 8, mouse.y + y * 8); ctx.lineTo(mouse.x + x * 22, mouse.y + y * 22); } ctx.stroke(); }
+  else if (mode) { ctx.strokeStyle = (mode === 'outpost' && !seen(mouse.x, mouse.y)) || (near && Math.hypot(mouse.x - b.truck.x, mouse.y - b.truck.y) > Sim.R.turretReach) ? '#999' : `rgb(${COL.blue})`; ctx.lineWidth = 2; circle(mouse.x, mouse.y, mode === 'scan' ? 300 : 17); ctx.stroke(); }
 
   // things fixed to the screen, in a 1200 × 800 space
   const u = canvas.width / VIEW; ctx.setTransform(u, 0, 0, u, 0, 0);
   const how = k => `${k.toUpperCase()} (${Sim.WORKS[k].cost}): click inside the circle. R turns it, Shift-click places several (Esc cancels)`;
-  const tip = { wall: how('wall'), trench: how('trench'), defence: `FIELD TURRET (${Sim.R.turretCost}): click inside the circle around your Truck (Esc cancels)`, outpost: `PLACE OUTPOST (${Sim.R.outpostCost}): click inside what your team can see (Esc cancels)`, scan: 'SCAN: click any spot, here or on the minimap (Esc cancels)', front: 'TROOPERS: click where they should fight, here or on the minimap (Esc cancels)' }[mode];
-  if (tip) { ctx.fillStyle = 'rgba(23,32,51,0.85)'; ctx.fillRect(10, 10, 640, 28); ctx.fillStyle = '#fff'; ctx.font = 'bold 14px system-ui'; ctx.textAlign = 'left'; ctx.fillText(tip, 20, 25); ctx.textAlign = 'center'; }
+  const tip = { wall: how('wall'), trench: how('trench'), defence: `FIELD TURRET (${Sim.R.turretCost}): click inside the circle around your Truck (Esc cancels)`, outpost: `PLACE OUTPOST (${Sim.R.outpostCost}): click inside what your team can see (Esc cancels)`, scan: 'SCAN: click any spot, here or on the minimap (Esc cancels)', amove: 'ATTACK: click where your army should fight its way to, here or on the minimap', barracks: `BARRACKS (${Sim.R.barracksCost}): click inside a circle (Esc cancels)`, rally: selBar() ? 'RALLY POINT: click where this Barracks sends new Units' : 'RALLY POINT: click Wreckage or a spot for new Robots' }[mode];
+  if (tip) { ctx.fillStyle = 'rgba(23,32,51,0.85)'; ctx.fillRect(10, 52, 640, 28); ctx.fillStyle = '#fff'; ctx.font = 'bold 14px system-ui'; ctx.textAlign = 'left'; ctx.fillText(tip, 20, 67); ctx.textAlign = 'center'; }
   if (me) { // ability, bottom left
     const suit = Sim.SUITS[me.suit], left = Math.max(0, me.abAt - s.t); ctx.textAlign = 'left';
     ctx.fillStyle = 'rgba(23,32,51,0.85)'; ctx.fillRect(10, 740, 330, 48); ctx.fillStyle = left ? '#8790a3' : '#FFD23F'; ctx.font = 'bold 16px system-ui'; ctx.fillText(`Q  ${suit.ability}${left ? `  (${Math.ceil(left)}s)` : '  ready'}`, 22, 756);
     ctx.fillStyle = '#fff'; ctx.font = '11.5px system-ui'; ctx.fillText(suit.abText, 22, 775, 310); ctx.textAlign = 'center';
     if (me.dead) { ctx.fillStyle = 'rgba(23,32,51,0.75)'; ctx.fillRect(400, 350, 400, 60); ctx.fillStyle = '#fff'; ctx.font = 'bold 20px system-ui'; ctx.fillText(`Back at the Truck in ${Math.ceil(me.respawnAt - s.t)}s`, 600, 380); }
   }
+  if (!me && b.alert && s.t - b.alert.at < 5 && !s.winner) { ctx.fillStyle = 'rgba(176,32,26,0.92)'; ctx.fillRect(390, 12, 420, 34); ctx.fillStyle = '#fff'; ctx.font = 'bold 16px system-ui'; ctx.fillText(`${b.alert.what} under attack!  J: look there`, 600, 30); }
   if (s.winner) {
     ctx.fillStyle = 'rgba(23,32,51,0.55)'; ctx.fillRect(0, 0, VIEW, VIEW * ASPECT); ctx.fillStyle = '#fff'; ctx.font = 'bold 40px system-ui';
     ctx.fillText(s.winner === 'draw' ? 'Draw' : s.winner === 'blue' ? 'You win' : 'Red wins', 600, 380); ctx.font = '18px system-ui'; ctx.fillText(`${s.why} Start a new match below.`, 600, 422);
@@ -1951,9 +2080,10 @@ function drawMini() {
   for (const q of s.camps) if (q.known.blue && !q.cleared) { c.fillStyle = `rgb(${COL.stray})`; const z = (q.size === 'big' ? 5 : 3.5) * px; c.beginPath(); c.moveTo(q.x, q.y - z); c.lineTo(q.x + z, q.y + z); c.lineTo(q.x - z, q.y + z); c.closePath(); c.fill(); }
   for (const l of s.loose) if (seen(l.x, l.y) || l.team === 'blue') gem(l.x, l.y, 4 * px, l.kind, c);
   for (const [id, m] of Object.entries(lastSeen)) { const age = s.t - m.t, e = Sim.getEnt(s, id); if (age > 10 || !e || (e.cls === 'gp' && e.dead)) { delete lastSeen[id]; continue; } if (age > 0.3) { c.strokeStyle = `rgba(${COL.red},${0.9 * (1 - age / 10)})`; c.lineWidth = 1.5 * px; circle(m.x, m.y, (m.cls === 'truck' ? 6 : 3) * px, c); c.stroke(); } }
-  for (const u of s.units) if (u.team === 'blue') { if (u.kind === 'scout') sq(u, 2.5, `rgb(${COL.blue})`); else dot(u, u.kind === 'trooper' ? 1.3 : 1.7, `rgb(${COL.blue})`); if (u.heavy) gem(u.x, u.y, 4 * px, u.heavy, c); }
+  for (const u of s.units) if (u.team === 'blue') { if (u.kind === 'scout') sq(u, 2.5, `rgb(${COL.blue})`); else dot(u, Sim.isArmy(u) ? (u.kind === 'trooper' ? 1.8 : 2.6) : 1.5, Sim.isArmy(u) ? '#0B3E78' : `rgb(${COL.blue})`); if (u.heavy) gem(u.x, u.y, 4 * px, u.heavy, c); }
   for (const o of b.outposts) sq(o, 3, `rgb(${COL.blue})`);
   sq(b.truck, 5, `rgb(${COL.blue})`);
+  if (b.alert && s.t - b.alert.at < 5) { c.strokeStyle = '#E0261C'; c.lineWidth = 2.5 * px; circle(b.alert.x, b.alert.y, (6 + (s.t * 14) % 14) * px, c); c.stroke(); }
   for (const e of enemies()) if (e.cls !== 'stray' && (spotted(e) || e.heavy)) { if (e.cls === 'truck') sq(e, 5, `rgb(${COL.red})`); else dot(e, e.cls === 'gp' ? 3 : 1.7, `rgb(${COL.red})`); if (e.heavy) { c.strokeStyle = e.heavy === 'rare' ? RARE : CORE; c.lineWidth = 2 * px; circle(e.x, e.y, (6 + Math.sin(s.t * 8) * 1.5) * px, c); c.stroke(); } }
   for (const tm of [b, r]) if (tm.stage) { const q = tm.stage, z = 7 * px; c.fillStyle = q.contested && Math.sin(s.t * 10) > 0 ? '#E0261C' : `rgb(${COL[tm.id]})`; c.beginPath(); c.moveTo(q.x, q.y - z * 1.5); c.lineTo(q.x + z * 0.7, q.y + z); c.lineTo(q.x - z * 0.7, q.y + z); c.closePath(); c.fill(); c.strokeStyle = '#FFD23F'; c.lineWidth = 1.5 * px; c.stroke(); }
   for (const w of s.works) if (w.known.blue && w.built >= 1) { c.strokeStyle = w.kind === 'wall' ? `rgb(${COL[w.team]})` : '#73552F'; c.lineWidth = 2 * px; line(w, c); c.stroke(); }
@@ -1968,7 +2098,7 @@ function drawMapped() { // the never-seen part of the map, one pixel per square
 }
 
 // --- side panel ---
-function unitStatus(u) { return { idle: 'idle', hold: 'holding', move: 'moving', explore: 'exploring', gather: u.carry > 0 ? 'mining' : 'going to Wreckage', return: 'carrying Salvage back', haul: u.heavy ? 'bringing a piece home' : 'fetching a piece' }[u.order.type] || u.order.type; }
+function unitStatus(u) { return { idle: 'idle', hold: 'holding', move: 'moving', explore: 'exploring', amove: 'advancing, and fighting what it meets', attack: 'attacking its target', gather: u.carry > 0 ? 'mining' : 'going to Wreckage', return: 'carrying Salvage back', haul: u.heavy ? 'bringing a piece home' : 'fetching a piece' }[u.order.type] || u.order.type; }
 function gpStatus(g) {
   if (g.dead) return `down, back in ${Math.ceil(g.respawnAt - state.t)}s`;
   if (g.task === 'fitting') return 'fitting the Rocket part';
@@ -1978,15 +2108,18 @@ function gpStatus(g) {
 }
 function commandCard() {
   const es = selEnts();
-  if (!es.length) return `<div class="help">Nothing selected. Drag a box around your Units, or press <kbd>T</kbd> for the Truck or <kbd>O</kbd> for Scout Drones. Right-click now to <b>Ping</b>.</div>`;
+  if (!es.length) return `<div class="help">Nothing selected. Drag a box around Units, or press <kbd>V</kbd> army, <kbd>I</kbd> idle Robots, <kbd>O</kbd> Scout Drones, <kbd>T</kbd> Truck. Right-click now to <b>Ping</b> for the people on foot.</div>`;
   if (es.length === 1 && es[0].cls === 'gp') { const g = es[0]; return `<div><b>${g.suit}</b> (Ground Player): ${gpStatus(g)}</div><div class="help">Ground Players are other people. You can't command them: Ping a spot or Wreckage instead.</div>`; }
+  const bar1 = selBar(); if (bar1) return `<div><b>Barracks</b> · ${Math.round(bar1.hp)}/${Sim.R.outpostHp} health</div><div class="help">${bar1.built < 1 ? `Going up: ${pct(bar1.built)}.` : 'Right-click sets its rally point: new Units go there.'}</div>`;
   if (es.length === 1 && es[0].cls === 'outpost') return `<div><b>Outpost</b></div><div class="help">A drop-off point. ${blue().done.turrets ? 'Has an Auto Turret.' : 'Research Outpost turrets to arm it.'} ${Math.round(es[0].hp)}/${Sim.R.outpostHp} health.</div>`;
   const n = {}; for (const e of es) { const k = e.cls === 'unit' ? Sim.UNITS[e.kind].name : e.cls === 'truck' ? 'Truck' : e.cls === 'gp' ? 'Ground Player' : 'Outpost'; n[k] = (n[k] || 0) + 1; }
   const units = es.filter(e => e.cls === 'unit'), truck = es.some(e => e.cls === 'truck');
   let h = `<div><b>${Object.entries(n).map(([k, v]) => `${v} ${k}${v > 1 ? 's' : ''}`).join(', ')}</b></div>`;
   if (es.length === 1 && units.length) h += `<div class="help">${unitStatus(units[0])} · ${Math.round(units[0].hp)}/${Sim.UNITS[units[0].kind].hp} health</div>`;
+  const kinds = [...new Set(units.filter(Sim.isArmy).map(u => u.kind))]; if (kinds.length) h += `<div class="help">${kinds.map(k => `${Sim.UNITS[k].name}: good against ${Sim.UNITS[k].good}, weak to ${Sim.UNITS[k].bad}`).join('<br>')}</div>`;
   if (truck) h += `<div class="help">${Math.round(blue().truck.hp)}/${Sim.R.truckHp} health. ${Sim.locked(state, blue()) ? '<b>Locked in place until the Rocket stage is done.</b>' : 'Right-click to drive.'} Its gun covers the dotted circle.${state.config.knockouts === 'on' ? ' If the orange bar fills, it gets knocked out.' : ''}</div>`;
   h += '<div class="grid2" style="margin-top:5px">';
+  if (kinds.length) h += `<button class="cmd" data-act="amoveMode">Attack to… <small>A</small></button><div></div>`;
   if (units.length) h += `<button class="cmd" data-act="stop">Stop <small>S</small></button><button class="cmd" data-act="hold">Hold <small>H</small></button>`;
   if (units.some(u => u.kind === 'scout')) h += `<button class="cmd" data-act="explore">Explore alone <small>N</small></button>`;
   if (units.some(Sim.gathers)) h += `<button class="cmd" data-act="returnCargo">Bring cargo back <small>C</small></button>`;
@@ -1999,7 +2132,7 @@ function seatCard(foot, me) {
   if (!foot) return `${b.turnAsk ? `<div class="ask"><b>${player(b.turnAsk.pid).name} would like a turn.</b> It's up to you. If you get out, the Cab is held for them for 20 seconds.</div>` : ''}<div class="help">Get out as (G = ${lastSuit}; hover to see what each Suit does):</div>${suitButtons(null, 'out', over)}`;
   if (!me) return '';
   const taken = b.seat === 'you', held = b.reserved && b.reserved.pid !== ME, near = !me.dead && Math.hypot(me.x - b.truck.x, me.y - b.truck.y) <= Sim.R.seatRange, suit = Sim.SUITS[me.suit], gc = Sim.gunCost(me), pc = Sim.plateCost(me), arm = b.mods.armory;
-  const who = taken ? `${player(b.seatBy).name} is in the Cab.` : held ? `The Cab is being held for ${player(b.reserved.pid).name}, who asked for a turn.` : { orders: 'Nobody is in the Cab. The last orders carry on.', ai: 'A weak AI is running the Cab: it builds Robots and follows the Wreckage. It never builds Modules, Researches or starts the Rocket.', mate: b.seated ? `Your ${b.seated.suit} is running the Cab.` : 'A teammate is on the way to the Cab.' }[state.config.emptySeat];
+  const who = taken ? `${player(b.seatBy).name} is in the Cab.` : held ? `The Cab is being held for ${player(b.reserved.pid).name}, who asked for a turn.` : { orders: 'Nobody is in the Cab. The last orders carry on.', ai: 'A weak AI is running the Cab: some Robots, a few Troopers to guard the Truck. It never builds Modules, Researches, attacks or starts the Rocket.', mate: b.seated ? `Your ${b.seated.suit} is running the Cab.` : 'A teammate is on the way to the Cab.' }[state.config.emptySeat];
   return `<div><b>${me.suit}</b>: ${suit.about}</div>
     ${b.reserved && b.reserved.pid === ME ? `<div class="ask"><b>The Cab is yours.</b> It's being held for you for ${Math.ceil(b.reserved.until - state.t)}s.</div>` : ''}
     ${taken ? `<button class="cmd" data-act="askTurn" ${b.turnAsk || over ? 'disabled' : ''}>${b.turnAsk ? (b.turnAsk.pid === ME ? 'You asked for a turn' : `${player(b.turnAsk.pid).name} asked for a turn`) : "I'd like a turn in the Cab"}</button>`
@@ -2030,7 +2163,7 @@ function renderPanel() {
   const stat = (k, v) => `<div><span class="k">${k}</span><span class="v">${v}</span></div>`;
   const rk = (n, v, col) => `<div><span>${n}</span><span class="track"><i style="width:${Math.min(100, v * 100)}%;background:${col}"></i></span><span>${Math.round(Math.min(1, v) * 100)}%</span></div>`;
   $('hud').innerHTML = stat('Metal', Math.floor(b.salvage)) + stat('Cores', `${tenth(b.comps)} <span style="color:#FFC94D">◆</span>`) + (Sim.age(s) > Sim.R.rareAt - 30 || b.rare >= 0.05 ? stat('Rare Metals', `${tenth(b.rare)} <span style="color:#DDA0F0">⬢</span>`) : '') +
-    (me ? stat('Your health', me.dead ? 'Down' : `${Math.ceil(me.hp)}/${Math.round(Sim.gpMaxHp(s, me))}`) + (me.heavy ? stat('You carry', me.heavy === 'part' ? 'Rocket part' : `${me.heavy === 'rare' ? 'Rare' : 'Core'}, ${pct(me.grade)}`) : '') : '') + stat('Your own', Math.floor((me || s.players[ME].me).own)) + (foot ? '' : stat('Units', `${units.length}/${c.popCap}`)) +
+    (me ? stat('Your health', me.dead ? 'Down' : `${Math.ceil(me.hp)}/${Math.round(Sim.gpMaxHp(s, me))}`) + (me.heavy ? stat('You carry', me.heavy === 'part' ? 'Rocket part' : `${me.heavy === 'rare' ? 'Rare' : 'Core'}, ${pct(me.grade)}`) : '') : '') + (foot ? stat('Your own', Math.floor((me || s.players[ME].me).own)) : '') + (foot ? '' : stat('Units', `${Sim.unitCap(s, b) - Sim.unitRoom(s, b)}/${Sim.unitCap(s, b)}`)) +
     `<div class="rk"><span class="k">Rocket</span>${rk('You', Sim.rocketShare(b), '#6FA8FF')}${rk('Red', Sim.rocketShare(r), '#FF8A80')}</div>` + stat('Time', fmt(s.t));
   const fabBtn = k => { const d = Sim.UNITS[k], locked = d.needs && !b.done[d.needs]; return `<button class="cmd" data-fab="${k}" ${locked || foot || b.salvage < d.cost || over ? 'disabled' : ''} title="${locked ? 'Research ' + Sim.RESEARCH[d.needs].name + ' first' : ''}">${d.name} <small>${d.cost} · ${{ robot: 'Q', hauler: 'W', scout: 'E' }[k]}</small></button>`; };
   const modBtn = k => { const m = Sim.MODULES[k], has = b.mods[k], q = b.construct.find(j => j.key === k);
@@ -2038,26 +2171,31 @@ function renderPanel() {
     return `<button class="cmd ${has ? 'has' : ''}" data-mod="${k}" ${has || q || foot || used >= slots || b.salvage < m.cost || over ? 'disabled' : ''} title="${m.desc}"><span>${has ? '✓ ' : ''}${m.name}<em>${m.desc}</em></span><small>${has ? '' : q ? 'building' : m.cost}</small></button>`; };
   const resBtn = k => { const x = Sim.RESEARCH[k], done = b.done[k], q = b.res.find(j => j.key === k); return `<button class="cmd ${done ? 'has' : ''}" data-res="${k}" ${done || q || foot || b.salvage < x.cost || b.comps < Sim.R.researchCores || over ? 'disabled' : ''}><span>${done ? '✓ ' : ''}${x.name}<em>${x.desc}</em></span><small>${done ? '' : q ? Math.round((1 - q.left / q.total) * 100) + '%' : `${x.cost} +${Sim.R.researchCores}◆`}</small></button>`; };
   const job = b.construct[0];
+  const bars = Sim.barracks(b), ready = bars.filter(o => o.built >= 1), trainBtn = k => { const d = Sim.UNITS[k]; return `<button class="cmd" data-train="${k}" ${foot || over || !ready.length || b.salvage < d.cost || b.comps + 1e-6 < (d.cores || 0) || Sim.unitRoom(s, b) < d.sup ? 'disabled' : ''}><span>${d.name} <em>${{ trooper: 'Cheap and quick. Beats Artillery', tank: 'Tough. Beats Troopers', artillery: 'Very long range. Beats Tanks, turrets, buildings' }[k]}</em></span><small>${d.cost}${d.cores ? `+${d.cores}◆` : ''} · ${{ trooper: 'R', tank: 'Y', artillery: 'U' }[k]}</small></button>`; };
+  const armyPanel = c.troops !== 'on' ? '' : `<div class="panel"><h3><span>Army</span><span>${mine.filter(Sim.isArmy).length} Units</span></h3>
+      <div class="grid2"><button class="cmd" data-act="barracksMode" ${foot || over || b.salvage < Sim.R.barracksCost || bars.length >= Sim.R.maxBarracks ? 'disabled' : ''}>Barracks (${bars.length}/${Sim.R.maxBarracks}) <small>${Sim.R.barracksCost} · M</small></button>${['trooper', 'tank', 'artillery'].map(trainBtn).join('')}</div>
+      ${bars.map((o, i) => `<div class="q"><span class="help">Barracks ${i + 1}: ${o.built < 1 ? `building ${pct(o.built)}` : o.fab.length ? '' : '<b style="color:var(--accent)">nothing queued</b>'}</span>${o.fab.map((j, n) => `<div class="job" data-ctrain="${o.id}|${n}" title="Click to cancel and get a refund">${Sim.UNITS[j.kind].name}${n ? '' : ' ' + pct(1 - j.left / j.total)} ✕</div>`).join('')}</div>`).join('')}
+      ${bars.length ? '' : '<div class="help">Place a Barracks to start building an army.</div>'}</div>`;
   const cab = `
-    <div class="panel"><h3><span>Fabricator</span><span>${units.length + b.fab.length}/${c.popCap} Units</span></h3><div class="grid3">${fabBtn('robot')}${fabBtn('hauler')}${fabBtn('scout')}</div>
+    ${foot ? '' : `<div class="panel" style="border-color:var(--sel)"><h3><span>Selected</span></h3>${commandCard()}</div>`}${armyPanel}
+    <div class="panel"><h3><span>Truck: Robots and Drones</span><span>${Sim.unitCap(s, b) - Sim.unitRoom(s, b)}/${Sim.unitCap(s, b)} Units</span></h3><div class="grid3">${fabBtn('robot')}${fabBtn('hauler')}${fabBtn('scout')}</div>
       ${b.fab.length ? b.fab.map((j, i) => `<div class="job" data-cancel="${i}" title="Click to cancel and get a refund"><span>${Sim.UNITS[j.kind].name}</span><span>${i === 0 ? (halted ? why : Math.round((1 - j.left / j.total) * 100) + '%') : 'queued'} ✕</span></div>`).join('') : '<div class="help">Queue empty.</div>'}
-      <div class="help">Robots ${nOf('robot')}${idle ? ` · <b data-act="selIdle" style="color:var(--accent);cursor:pointer;text-decoration:underline">${idle} idle (I)</b>` : ''} · Haulers ${nOf('hauler')} · Scout Drones ${nOf('scout')}</div></div>
+      <div class="help">Robots ${nOf('robot')} <b data-act="rallyMode" style="cursor:pointer;text-decoration:underline">send new ones to… (L)</b>${idle ? ` · <b data-act="selIdle" style="color:var(--accent);cursor:pointer;text-decoration:underline">${idle} idle (I)</b>` : ''} · Haulers ${nOf('hauler')} · Scout Drones ${nOf('scout')}</div></div>
     <div class="panel"><h3><span>Rocket</span><span>${b.rocket}/${Sim.STAGES.length} stages</span></h3>${rocketCard(foot, over)}</div>
     ${Sim.worksOn(s) ? `<div class="panel"><h3><span>Walls and trenches</span></h3>${Object.entries(Sim.WORKS).map(([k, d]) => `<button class="cmd" data-act="${k}Mode" ${foot || over || b.salvage < d.cost ? 'disabled' : ''}>${d.name} (${s.works.filter(w => w.team === 'blue' && w.kind === k).length}/${d.max}) <small>${d.cost} · ${k === 'wall' ? 'F' : 'Z'}</small></button>`).join('')}<div class="help">You mark the spot; someone on foot builds it. Your team can step through its own walls.</div></div>` : ''}
     <div class="panel"><h3><span>Construction</span></h3><button class="cmd" data-act="outpostMode" ${foot || over ? 'disabled' : ''}>Place Outpost <small>${Sim.R.outpostCost} · B</small></button>
       ${job ? `<div class="help"><b>Building:</b> ${Sim.MODULES[job.key].name} ${halted ? why : Math.round((1 - job.left / job.total) * 100) + '%'}${b.construct.length > 1 ? `, ${b.construct.length - 1} more queued` : ''}</div>` : ''}</div>
-    ${foot ? '' : `<div class="panel"><h3><span>Selected</span></h3>${commandCard()}</div>`}
-    ${Sim.troopsOut(s) ? `<div class="panel"><h3><span>Troopers</span><span>${nOf('trooper')}</span></h3><button class="cmd" data-act="frontMode" ${foot || over ? 'disabled' : ''}>Aim your Troopers <small>V</small></button><div class="help">A free wave leaves the Truck every ${Sim.R.waveEvery}s, next in ${Math.max(0, Math.ceil(b.nextTroops - s.t))}s. You choose where they fight, and they do the rest.</div></div>` : ''}
     <div class="panel"><h3><span>Modules on the Truck</span><span>${used}/${slots} slots</span></h3><div class="grid2">${Object.keys(Sim.MODULES).map(modBtn).join('')}</div>
       ${b.mods.mast ? `<button class="cmd" data-act="scanMode" ${foot || over || s.t < b.scanAt ? 'disabled' : ''}>Scan any spot <small>${s.t < b.scanAt ? Math.ceil(b.scanAt - s.t) + 's' : 'X'}</small></button>` : ''}${b.mods.trading ? `<button class="cmd" data-act="trade" ${foot || over || b.salvage < Sim.R.tradeCost ? 'disabled' : ''}>Swap ${Sim.R.tradeCost} Metal for 1◆ <small></small></button>` : ''}</div>
     <div class="panel"><h3><span>Research</span></h3><div class="grid2">${Object.keys(Sim.RESEARCH).map(resBtn).join('')}</div></div>`;
+  const youCard = `<div class="panel" ${foot ? 'style="border-color:var(--sel)"' : ''}><h3><span>You</span><span>${foot ? 'on foot' : 'in the Cab'}</span></h3>${seatCard(foot, me)}</div>`;
   $('panel').innerHTML = `
     ${s.winner ? `<div class="panel"><div class="banner">${s.winner === 'blue' ? 'You win.' : s.winner === 'red' ? 'Red wins.' : 'Draw.'} ${s.why}</div></div>` : ''}
-    <div class="panel" style="border-color:var(--sel)"><h3><span>You</span><span>${foot ? 'on foot' : 'in the Cab'}</span></h3>${seatCard(foot, me)}</div>
+    ${foot ? youCard : cab}
     <div class="panel"><h3><span>What the team needs</span></h3>
       ${(foot ? [...need.foot.slice(0, 3).map(t => [1, t]), ...need.seat.slice(0, 2).map(t => [0, t])] : [...need.seat.slice(0, 3).map(t => [0, t]), ...need.foot.slice(0, 2).map(t => [1, t])]).map(([f, t]) => `<div class="need ${f ? 'foot' : ''}">${f ? 'On foot' : 'In the Cab'}: ${t}</div>`).join('')}
       ${need.seat.length ? '' : `<div class="help">${foot ? 'The Cab has nothing waiting.' : 'Nothing needs you in the Cab right now. A good moment to get out.'}</div>`}</div>
-    ${foot ? '' : cab}
+    ${foot ? '' : youCard}
     <div class="panel"><h3><span>Your team</span></h3>
       ${Object.values(s.players).map(p => { const g = Sim.you(s, p.id); return `<div class="help"><b style="color:#5B3392">${p.name}${p.id === ME && p.name !== 'You' ? ' (you)' : ''}</b>: ${!p.connected ? 'disconnected' : b.seatBy === p.id ? 'in the Cab' : !g ? '' : g.dead ? 'down' : `${g.suit} on foot${g.heavy ? ', carrying something valuable' : ''}`}</div>`; }).join('')}
       ${b.requests.map(q => `<div class="req"><b>${q.suit} asks:</b> "${q.text}" <span class="help">(${Math.ceil(q.until - s.t)}s)</span><div class="bar" style="margin:4px 0 0"><button data-yes="${q.id}" ${foot ? 'disabled' : ''}>Approve</button><button data-no="${q.id}" ${foot ? 'disabled' : ''}>Turn down</button></div></div>`).join('')}
@@ -2065,7 +2203,7 @@ function renderPanel() {
     <div class="panel"><h3><span>What just happened</span></h3><div class="log">${s.log.slice(0, 40).map(e => `<div>${fmt(e.t)} ${e.team ? `<b class="${e.team}">●</b> ` : ''}${e.msg}</div>`).join('')}</div></div>
     ${foot ? `<details ${panelOpen ? 'open' : ''} id="cabPeek"><summary>What the Operator sees</summary>${cab}</details>` : ''}
     <div class="panel"><h3><span>Who is carrying the team?</span></h3>
-      <div class="help">Metal: people ${share({ p: b.by.people + b.by.camps, r: b.by.robots }, 'p')}% · Robots ${share({ p: b.by.people + b.by.camps, r: b.by.robots }, 'r')}% <br>Damage: people ${share(b.dmg, 'people')}% · Troopers and turrets ${share(b.dmg, 'troops')}% · Truck ${share(b.dmg, 'truck')}%<br>${Object.values(s.players).map(p => `${p.name}: ${fmt(p.seatTime)} in the Cab, ${fmt(p.footTime)} on foot, opened ${p.opened}, got ${p.cores} pieces home${p.cores ? ` (average grade ${pct((p.grades || 0) / p.cores)})` : ''}`).join('<br>')}</div></div>`;
+      <div class="help">Metal: people ${share({ p: b.by.people + b.by.camps, r: b.by.robots }, 'p')}% · Robots ${share({ p: b.by.people + b.by.camps, r: b.by.robots }, 'r')}% <br>Damage: people ${share(b.dmg, 'people')}% · army and turrets ${share(b.dmg, 'troops')}% · Truck ${share(b.dmg, 'truck')}%<br>${Object.values(s.players).map(p => `${p.name}: ${fmt(p.seatTime)} in the Cab, ${fmt(p.footTime)} on foot, opened ${p.opened}, got ${p.cores} pieces home${p.cores ? ` (average grade ${pct((p.grades || 0) / p.cores)})` : ''}`).join('<br>')}</div></div>`;
   $('pause').textContent = paused ? 'Resume' : 'Pause';
   if (performance.now() > flashUntil) $('flash').textContent = '';
 }
@@ -2089,10 +2227,9 @@ function renderHint() {
     k.push(['W A S D', 'walk'], ['Mouse', 'aim, click to shoot'], ['E', me.heavy ? 'put it down' : 'pick up, or call Robots'], ['Q', Sim.SUITS[me.suit].ability]);
     if (Math.hypot(me.x - b.truck.x, me.y - b.truck.y) <= Sim.R.seatRange) { k.push(['G', 'get in the Cab']); if (me.own >= Sim.gunCost(me) && (me.gun === 0 || b.mods.armory)) k.push(['F', 'better weapon']); }
   } else {
-    k.push(['Click', 'select'], ['Right-click', 'send there'], ['Q', 'Robot'], ['E', 'Scout Drone']);
-    k.push(['K', 'Rocket stage']);
-    { k.push(['D', 'Field turret']); if (Sim.worksOn(s)) k.push(['F', 'wall'], ['Z', 'trench']); }
-    if (Sim.troopsOut(s)) k.push(['V', 'aim Troopers']);
+    k.push(['Drag', 'select'], ['Right-click', 'send, gather or attack'], ['A', 'attack to']);
+    k.push(['Q', 'Robot'], ['E', 'Scout Drone']); if (s.config.troops === 'on') k.push(...(Sim.barracks(b).length ? [['R', 'Trooper'], ['Y', 'Tank'], ['U', 'Artillery']] : [['M', 'Barracks']]));
+    k.push(['B', 'Outpost'], ['K', 'Rocket stage']); if (b.stage) { k.push(['D', 'Field turret']); if (Sim.worksOn(s)) k.push(['F', 'wall'], ['Z', 'trench']); }
     k.push(['G', 'get out']);
   }
   const html = k.map(([a, t]) => `<span>${a.split(' ').map(c => `<kbd>${c}</kbd>`).join('')} ${t}</span>`).join(''); if ($('keyStrip').innerHTML !== html) $('keyStrip').innerHTML = html;
@@ -2126,7 +2263,11 @@ function doAct(act) {
     case 'defenceMode': mode = 'defence'; break;
     case 'wallMode': case 'trenchMode': if (Sim.worksOn(state)) { mode = act.slice(0, -4); turn = 0; } break;
     case 'scanMode': if (blue().mods.mast) mode = 'scan'; else flash('Build a Scanner mast first.'); break;
-    case 'frontMode': if (Sim.troopsOut(state)) mode = 'front'; else flash('Troopers start arriving after about six minutes.'); break;
+    case 'barracksMode': mode = 'barracks'; break;
+    case 'rallyMode': mode = 'rally'; break;
+    case 'amoveMode': if (!selEnts().some(Sim.isArmy)) sel = new Set(armyIds()); if (sel.size) mode = 'amove'; else flash('No army yet. Press M to place a Barracks.'); break;
+    case 'selArmy': { const ids = armyIds(); if (!ids.length) flash('No army yet. Press M to place a Barracks.'); else { sel = new Set(ids); if (performance.now() - armyAt < 400) centre(mid(ids)); armyAt = performance.now(); } break; }
+    case 'look': if (blue().alert) centre(blue().alert); break;
     case 'stop': case 'hold': case 'returnCargo': case 'explore': cmd({ type: act, ids }); break;
     case 'truckStop': { const tr = blue().truck; cmd({ type: 'truckTo', x: tr.sx, y: tr.sy }); break; }
     case 'selIdle': sel = new Set(state.units.filter(u => u.team === 'blue' && Sim.gathers(u) && u.order.type === 'idle').map(u => u.id)); break;
@@ -2134,7 +2275,13 @@ function doAct(act) {
   }
   renderPanel();
 }
-function placeAt(p, again) { const type = mode; if (type === 'wall' || type === 'trench') cmd({ type: 'work', kind: type, x: p.x, y: p.y, a: workAngle(p) }); else cmd({ type, x: p.x, y: p.y }); if (!again) mode = null; }
+let armyAt = 0, digitAt = [0, 0];
+const mid = ids => { const es = ids.map(id => Sim.getEnt(state, id)).filter(Boolean), n = es.length || 1; return { x: es.reduce((k, e) => k + e.x, 0) / n, y: es.reduce((k, e) => k + e.y, 0) / n }; };
+const train = kind => cmd({ type: 'train', kind, targetId: (selBar() || {}).id });
+function placeAt(p, again, slack = 0) { const type = mode;
+  if (type === 'amove') { const e = slack ? null : hitEnemy(p); cmd(e ? { type: 'attack', ids: selUnitIds(), targetId: e.id } : { type: 'amove', ids: selUnitIds(), x: p.x, y: p.y }); mark(p, '#C4201A'); if (!again) mode = null; return; }
+  if (type === 'rally') { const b = selBar(), w = hitWreck(p, slack); cmd({ type: 'rally', targetId: b && b.id, wreckId: w && w.id, x: p.x, y: p.y }); mode = null; return; }
+  if (type === 'wall' || type === 'trench') cmd({ type: 'work', kind: type, x: p.x, y: p.y, a: workAngle(p) }); else cmd({ type, x: p.x, y: p.y }); if (!again) mode = null; }
 canvas.addEventListener('contextmenu', e => e.preventDefault()); mini.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('mousedown', e => {
   track(e); if (!state || state.winner) return;
@@ -2144,7 +2291,8 @@ canvas.addEventListener('mousedown', e => {
   if (mode) { placeAt(mouse, e.shiftKey); return; }
   drag = { x0: mouse.x, y0: mouse.y, shift: e.shiftKey, moved: false };
 });
-canvas.addEventListener('mousemove', e => { track(e); if (drag && Math.hypot(mouse.x - drag.x0, mouse.y - drag.y0) > 6) drag.moved = true; });
+let overMap = false; canvas.addEventListener('mouseleave', () => { overMap = false; });
+canvas.addEventListener('mousemove', e => { overMap = true; track(e); if (drag && Math.hypot(mouse.x - drag.x0, mouse.y - drag.y0) > 6) drag.moved = true; });
 canvas.addEventListener('wheel', e => { if (!state || onFoot()) return; e.preventDefault(); cam.w = Math.max(800, Math.min(2200, cam.w * (e.deltaY > 0 ? 1.12 : 1 / 1.12))); clampCam(); aim(); }, { passive: false });
 let miniDrag = false;
 const miniAt = e => { const r = mini.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * Sim.W, y: (e.clientY - r.top) / r.height * Sim.H }; };
@@ -2152,7 +2300,7 @@ mini.addEventListener('mousedown', e => {
   if (!state) return; e.preventDefault(); const p = miniAt(e);
   if (e.button === 2) { if (!state.winner) rightClick(p, 40); return; }
   if (onFoot()) return;
-  if (mode) { placeAt(p); return; }
+  if (mode) { placeAt(p, false, 40); return; }
   miniDrag = true; centre(p);
 });
 window.addEventListener('mousemove', e => { if (miniDrag) centre(miniAt(e)); });
@@ -2165,7 +2313,7 @@ window.addEventListener('mouseup', e => {
   if (d.moved) {
     const x1 = Math.min(d.x0, mouse.x), x2 = Math.max(d.x0, mouse.x), y1 = Math.min(d.y0, mouse.y), y2 = Math.max(d.y0, mouse.y), inBox = o => o.x >= x1 && o.x <= x2 && o.y >= y1 && o.y <= y2;
     const us = state.units.filter(u => u.team === 'blue' && Sim.counts(u) && inBox(u));
-    us.forEach(u => sel.add(u.id)); if (!us.length && inBox(blue().truck)) sel.add(blue().truck.id);
+    const fighters = us.filter(Sim.isArmy); (fighters.length ? fighters : us).forEach(u => sel.add(u.id)); if (!us.length) { const b = blue().outposts.find(inBox); if (inBox(blue().truck)) sel.add(blue().truck.id); else if (b) sel.add(b.id); } // a box picks the army over Robots
   } else {
     const hit = hitOwn({ x: d.x0, y: d.y0 });
     if (hit) {
@@ -2177,11 +2325,14 @@ window.addEventListener('mouseup', e => {
   }
   renderPanel();
 });
+let marks = []; const mark = (p, col) => marks.push({ x: p.x, y: p.y, col, t: performance.now() }); // a ring where you sent them
 function rightClick(p, slack = 0) {
   const es = onFoot() ? [] : selEnts(), ids = es.filter(e => e.cls === 'unit').map(e => e.id), truck = es.find(e => e.cls === 'truck'), wreck = hitWreck(p, slack), enemy = slack ? null : hitEnemy(p);
+  const b1 = !ids.length && !truck && selBar(); if (b1) { cmd({ type: 'rally', targetId: b1.id, x: p.x, y: p.y }); mark(p, '#1f9d55'); return; }
   if (!ids.length && !truck) { if (hitOwn(p) === blue().truck) cmd({ type: 'ping', truck: true }); else cmd({ type: 'ping', wreckId: !enemy && wreck ? wreck.id : null, targetId: enemy ? enemy.id : null, x: p.x, y: p.y }); return; }
   if (truck) cmd({ type: 'truckTo', x: p.x, y: p.y });
-  const robots = ids.filter(id => Sim.gathers(Sim.getEnt(state, id))), others = ids.filter(id => !robots.includes(id));
+  const robots = ids.filter(id => Sim.gathers(Sim.getEnt(state, id))), fighters = ids.filter(id => Sim.isArmy(Sim.getEnt(state, id))), others = ids.filter(id => !robots.includes(id) && !(enemy && fighters.includes(id)));
+  if (enemy && fighters.length) cmd({ type: 'attack', ids: fighters, targetId: enemy.id }); mark(p, enemy && fighters.length ? '#C4201A' : '#1f9d55');
   if (others.length) cmd({ type: 'move', ids: others, x: p.x, y: p.y });
   if (robots.length) { if (wreck) cmd({ type: 'gather', ids: robots, wreckId: wreck.id }); else cmd({ type: 'move', ids: robots, x: p.x, y: p.y }); }
 }
@@ -2194,7 +2345,7 @@ document.addEventListener('keydown', e => {
   const key = e.key.toLowerCase(), digit = e.code.startsWith('Digit') ? +e.code.slice(5) : null;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (digit >= 1 && digit <= 5 && !onFoot()) {
-    if (e.shiftKey) { groups[digit] = [...sel]; flash(`Saved as group ${digit}.`); } else if (groups[digit]) sel = new Set(groups[digit].filter(id => { const x = Sim.getEnt(state, id); return x && x.hp > 0; }));
+    if (e.shiftKey) { groups[digit] = [...sel]; flash(`Saved as group ${digit}.`); } else if (groups[digit]) { sel = new Set(groups[digit].filter(id => { const x = Sim.getEnt(state, id); return x && x.hp > 0; })); if (digitAt[0] === digit && performance.now() - digitAt[1] < 400 && sel.size) centre(mid([...sel])); digitAt = [digit, performance.now()]; }
     renderPanel(); return;
   }
   if (key === ' ') { e.preventDefault(); send({ t: 'pause', on: !paused }); return; }
@@ -2207,14 +2358,16 @@ document.addEventListener('keydown', e => {
   }
   if (e.code.startsWith('Arrow')) { keys.add(e.code); e.preventDefault(); return; }
   const fabKey = { q: 'robot', w: 'hauler', e: 'scout' }[key];
+  const armyKey = { r: 'trooper', y: 'tank', u: 'artillery' }[key];
   if (fabKey) cmd({ type: 'fab', kind: fabKey });
+  else if (armyKey && !mode) train(armyKey);
   else if (key === 't') { sel = new Set([blue().truck.id]); centre(blue().truck); }
   else if (key === 's') { if (selEnts().some(x => x.cls === 'truck')) doAct('truckStop'); doAct('stop'); }
-  else { if (key === 'r' && mode) { turn = (turn + 1) % 4; return; } const act = { f: 'wallMode', z: 'trenchMode', b: 'outpostMode', d: 'defenceMode', x: 'scanMode', v: 'frontMode', k: 'rocket', h: 'hold', c: 'returnCargo', n: 'explore', i: 'selIdle', o: 'selScout' }[key]; if (act) doAct(act); }
+  else { if (key === 'r' && mode) { turn = (turn + 1) % 4; return; } const act = { f: 'wallMode', z: 'trenchMode', b: 'outpostMode', d: 'defenceMode', x: 'scanMode', v: 'selArmy', a: 'amoveMode', m: 'barracksMode', l: 'rallyMode', j: 'look', k: 'rocket', h: 'hold', c: 'returnCargo', n: 'explore', i: 'selIdle', o: 'selScout' }[key]; if (act) doAct(act); }
   renderPanel();
 });
 $('panel').addEventListener('mousedown', e => {
-  const t = e.target.closest('[data-act],[data-fab],[data-res],[data-mod],[data-cancel],[data-yes],[data-no],[data-out],[data-suit]');
+  const t = e.target.closest('[data-act],[data-fab],[data-res],[data-mod],[data-cancel],[data-train],[data-ctrain],[data-yes],[data-no],[data-out],[data-suit]');
   if (!t || t.disabled) return;
   e.preventDefault(); const d = t.dataset;
   if (d.suit) { lastSuit = d.suit; cmd({ type: 'changeSuit', suit: d.suit }); }
@@ -2224,6 +2377,8 @@ $('panel').addEventListener('mousedown', e => {
   else if (d.res) cmd({ type: 'research', key: d.res });
   else if (d.mod) cmd({ type: 'module', key: d.mod });
   else if (d.cancel != null) cmd({ type: 'cancelFab', index: +d.cancel });
+  else if (d.train) train(d.train);
+  else if (d.ctrain) cmd({ type: 'cancelTrain', targetId: d.ctrain.split('|')[0], index: +d.ctrain.split('|')[1] });
   else if (d.yes) cmd({ type: 'answer', id: d.yes, yes: true });
   else if (d.no) cmd({ type: 'answer', id: d.no, yes: false });
 });
@@ -2247,7 +2402,7 @@ $('apply').onclick = () => restart();
 $('reset').onclick = () => { config = Object.assign({}, Sim.defaultConfig, BASE); preset = 'phases'; restart(); };
 
 // --- loop ---
-let last = performance.now(), lastPanel = 0;
+let last = performance.now(), lastPanel = 0, inCab = false;
 const SNAP = 1000 / 15; // 15 updates a second; movement is smoothed between them
 function frame(now) {
   const real = Math.min(0.1, (now - last) / 1000); last = now;
@@ -2261,7 +2416,8 @@ function frame(now) {
     if (d) { pred.x += dx / d * spd * real; pred.y += dy / d * spd * real; }
     pred.x += (me.sx - pred.x) * k; pred.y += (me.sy - pred.y) * k;
     Object.assign(pred, Sim.clearOf(pred.x, pred.y, 8)); { const q = Sim.pushOff(pred.x, pred.y, 8, 'blue'); pred.x = q.x; pred.y = q.y; } me.x = pred.x; me.y = pred.y; cam.w = VIEW; centre(me);
-  } else { pred = null; if (me) { cam.w = VIEW; centre(me); } else if (dx || dy) { cam.x += dx * cam.w * 0.8 * real; cam.y += dy * cam.w * 0.8 * real; clampCam(); } }
+  } else { pred = null; if (me) { cam.w = VIEW; centre(me); } else if (!inCab) { cam.w = 1500; centre(blue().truck); } else { if (overMap && !drag && !howOpen && !dx && !dy) { const q = mousePx, z = 0.025; dx = q.x < z ? -1 : q.x > 1 - z ? 1 : 0; dy = q.y < z ? -1 : q.y > 1 - z ? 1 : 0; } if (dx || dy) { cam.x += dx * cam.w * 0.8 * real; cam.y += dy * cam.w * 0.8 * real; clampCam(); } } }
+  inCab = !me;
   if (!me) firing = false;
   aim();
   if (tapNow || now - lastSent > 33) { const walk = me ? [dx, dy] : [0, 0]; send({ t: 'in', dx: walk[0], dy: walk[1], x: mouse.x, y: mouse.y, fire: firing && armed, tap: tapNow && armed }); tapNow = false; lastSent = now; }

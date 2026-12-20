@@ -48,13 +48,15 @@ function cleanConfig(raw) {
   return c;
 }
 
-const ORDERS = new Set(['leaveSeat', 'takeSeat', 'askTurn', 'changeSuit', 'buyGun', 'buyPlate', 'grab', 'ability', 'module', 'trade', 'front', 'scan', 'explore', 'defence', 'work', 'fab', 'cancelFab', 'research', 'rocket', 'outpost', 'truckTo', 'move', 'gather', 'stop', 'hold', 'returnCargo', 'ping', 'answer']);
+const ORDERS = new Set(['leaveSeat', 'takeSeat', 'askTurn', 'changeSuit', 'buyGun', 'buyPlate', 'grab', 'ability', 'module', 'trade', 'barracks', 'train', 'cancelTrain', 'rally', 'amove', 'attack', 'scan', 'explore', 'defence', 'work', 'fab', 'cancelFab', 'research', 'rocket', 'outpost', 'truckTo', 'move', 'gather', 'stop', 'hold', 'returnCargo', 'ping', 'answer']);
 function cleanOrder(raw, pid) {
   if (!raw || typeof raw !== 'object' || !ORDERS.has(raw.type)) return null;
   const o = { type: raw.type, team: 'blue', by: 'you', pid, x: num(raw.x, Sim.W), y: num(raw.y, Sim.H) };
   if (raw.type === 'leaveSeat' || raw.type === 'changeSuit') { if (!Object.hasOwn(Sim.SUITS, raw.suit)) return null; o.suit = raw.suit; }
   if (raw.type === 'fab') { if (!Object.hasOwn(Sim.UNITS, raw.kind)) return null; o.kind = raw.kind; }
   if (raw.type === 'research') { if (!Object.hasOwn(Sim.RESEARCH, raw.key)) return null; o.key = raw.key; }
+  if (raw.type === 'train') { if (!Object.hasOwn(Sim.UNITS, raw.kind)) return null; o.kind = raw.kind; }
+  if (raw.type === 'cancelTrain') { if (!Number.isInteger(raw.index) || raw.index < 0) return null; o.index = raw.index; }
   if (raw.type === 'work') { if (!Object.hasOwn(Sim.WORKS, raw.kind)) return null; o.kind = raw.kind; o.a = num(raw.a, 10); }
   if (raw.type === 'module') { if (!Object.hasOwn(Sim.MODULES, raw.key)) return null; o.key = raw.key; }
   if (raw.type === 'cancelFab') { if (!Number.isInteger(raw.index) || raw.index < 0) return null; o.index = raw.index; }
