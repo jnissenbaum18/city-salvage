@@ -3,7 +3,8 @@
     "target": "ES2023", "module": "NodeNext", "lib": ["ES2023", "DOM"], "types": [],
     "strict": true, "noUncheckedIndexedAccess": true, "exactOptionalPropertyTypes": true,
     "noEmit": true, "allowImportingTsExtensions": true,
-    "erasableSyntaxOnly": true, "verbatimModuleSyntax": true
+    "erasableSyntaxOnly": true, "verbatimModuleSyntax": true,
+    "skipLibCheck": true // Babylon.js ships WebGPU types we don't load
   },
   "include": ["src", "scenarios", "tools"]
 }

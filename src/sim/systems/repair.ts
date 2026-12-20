@@ -1,10 +1,11 @@
 // Damage to the Truck and its Modules, and fixing it. Modules have their own health, separate from the Truck's.
 
 import type { ModuleId } from '../basics.ts'
+import { truckMaxHealth } from '../boosts.ts'
 import type { HandlersFor } from '../commands.ts'
 import { BALANCE, MODULES } from '../content/index.ts'
 import { besideTruck, findModule, type World } from '../world.ts'
-import { countIn, dropRocketParts, takeStack } from './items.ts'
+import { countIn, dropOnGround, takeStack } from './items.ts'
 import { removeModule } from './queues.ts'
 import { isNearTruck } from './truck.ts'
 
@@ -13,7 +14,10 @@ export function damageTruck(world: World, amount: number): void {
   world.truck.hp = Math.max(0, world.truck.hp - amount)
 }
 
-/** A destroyed Module is gone with everything in it and everything it cost, finished or not. */
+/**
+ * A destroyed Module is gone with everything it cost, finished or not. What was in a Cargo Hold spills on the ground
+ * beside the Truck, where anyone (the Stranded too) can pick it up.
+ */
 export function damageModule(world: World, id: ModuleId, amount: number): void {
   const module = findModule(world, id)
   if (!module || module.state === 'planned') return
@@ -21,13 +25,14 @@ export function damageModule(world: World, id: ModuleId, amount: number): void {
   if (module.kind === 'launchPad' && world.rocket) return damageTruck(world, amount)
   module.hp -= amount
   if (module.hp > 0) return
-  dropRocketParts(world, module.contents, besideTruck(world))
+  dropOnGround(world, module.contents, besideTruck(world))
+  module.contents = []
   removeModule(world, module)
 }
 
 /** Also called by Repair Drones, which pay Salvage for it. */
 export function repairTruck(world: World, amount: number): void {
-  world.truck.hp = Math.min(BALANCE.truckHp, world.truck.hp + amount)
+  world.truck.hp = Math.min(truckMaxHealth(world), world.truck.hp + amount)
 }
 
 export const repairCommands: HandlersFor<'repair'> = {
@@ -35,7 +40,7 @@ export const repairCommands: HandlersFor<'repair'> = {
     if (!isNearTruck(world, player)) return 'Too far from the Truck'
     if (countIn(player.inventory, 'repairKit') < 1) return 'You need a Repair Kit'
     if (what.the === 'truck') {
-      if (world.truck.hp >= BALANCE.truckHp) return "It isn't damaged"
+      if (world.truck.hp >= truckMaxHealth(world)) return "It isn't damaged"
       repairTruck(world, BALANCE.repairKitHeals.truck)
     } else {
       const module = findModule(world, what.id)

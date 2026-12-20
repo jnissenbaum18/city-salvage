@@ -4,9 +4,10 @@ import { distance, vec, type Vec3 } from '../basics.ts'
 import { raycast } from '../city/index.ts'
 import { SHAPES } from '../content/index.ts'
 import { findModule, truckShape, type Player, type Target, type World } from '../world.ts'
-import { partHit, turretPosition } from './truck.ts'
+import { turretPosition } from './truck.ts'
+import { shotIntoTruck } from './truck-back.ts'
 
-const EYE = 1.6
+export const EYE = 1.6 // how far above the feet the eyes are, for players and the Stranded
 const ITEM = { radius: 0.5, height: 0.6 }
 const WRECK = { radius: 1.2, height: 1.4 }
 
@@ -48,7 +49,11 @@ export function lookAlong(world: World, eye: Vec3, direction: Vec3, range: numbe
   for (const e of world.entities.values()) {
     if (e.kind === 'projectile' || e.kind === 'falling' || (self.kind === 'entity' && self.id === e.id)) continue
     if (solidOnly && (e.kind === 'item' || e.kind === 'corpse')) continue
-    const shape = e.kind === 'enemy' ? SHAPES.enemy : e.kind === 'unit' ? SHAPES.robot : e.kind === 'wreckage' ? WRECK : ITEM
+    const shape = e.kind === 'stranded' ? (e.downed ? SHAPES.downed : SHAPES.stranded)
+      : e.kind === 'unit' ? SHAPES.robot
+      : e.kind === 'sentry' ? SHAPES.sentry
+      : e.kind === 'barricade' ? SHAPES.barricade
+      : e.kind === 'wreckage' ? WRECK : ITEM
     consider(e.position, shape, { kind: 'entity', id: e.id })
   }
   for (const p of world.players.values()) {
@@ -59,10 +64,10 @@ export function lookAlong(world: World, eye: Vec3, direction: Vec3, range: numbe
       consider(vec(at.x, at.y - 0.5, at.z), { radius: SHAPES.player.radius, height: 1 }, { kind: 'player', id: p.id })
     }
   }
+  // The Truck's real shape: solid Cab, sides, roof and Modules, but open where slots are empty and at the rear end.
   if (self.kind !== 'module' && self.kind !== 'truck') {
-    const before = nearest
-    consider(world.truck.position, truckShape(world), { kind: 'truck' })
-    if (nearest < before) target = partHit(world, along(nearest))
+    const hit = shotIntoTruck(world, eye, direction, nearest)
+    if (hit && hit.t < nearest) [nearest, target] = [hit.t, hit.target]
   }
   return { at: along(nearest), target, hit: wall !== null || target !== null }
 }

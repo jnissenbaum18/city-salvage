@@ -5,6 +5,7 @@ import { moveBody } from '../city/index.ts'
 import { BALANCE, MODULES, SHAPES, TRUCK_SIZES, UNITS } from '../content/index.ts'
 import { positionOf, truckShape, type Module, type Player, type Target, type World } from '../world.ts'
 import { inSeat } from './cab.ts'
+import { carryRiders, SLOT } from './truck-back.ts'
 import { expansionUnderWay } from './queues.ts'
 
 /** Close enough to get in, use a Module or make repairs. */
@@ -21,7 +22,8 @@ export const isUnderTruck = (world: World, at: Vec3): boolean =>
 export function control(world: World): 'immobile' | 'driver' | 'order' | 'coasting' {
   if (world.phase.name !== 'field' || expansionUnderWay(world)) return 'immobile'
   if (inSeat(world, 'driver')) return 'driver'
-  if (world.truck.route && inSeat(world, 'passenger')) return 'order'
+  // From the Operator in Scanner Mode, or from the Standing Order (autopilot.ts) with an empty Cab. Both drive the same.
+  if (world.truck.route) return 'order'
   return 'coasting'
 }
 
@@ -38,27 +40,9 @@ export function tickTruck(world: World): void {
       approachSpeed(world, forward * BALANCE.truckTopSpeed, BALANCE.truckAcceleration)
       break
     }
-    case 'order': {
-      const [next, after] = truck.route!
-      if (!next) {
-        truck.route = null
-        break
-      }
-      const bearing = (from: Vec3, to: Vec3) => Math.atan2(to.x - from.x, to.z - from.z)
-      const away = Math.hypot(next.x - truck.position.x, next.z - truck.position.z)
-      if (away < 0.5) {
-        truck.route!.shift()
-        break
-      }
-      // It turns on the spot if it has to, and slows for corners, so it follows the route it was given.
-      const off = turnBetween(truck.heading, bearing(truck.position, next))
-      truck.heading += Math.max(-BALANCE.truckTurnRate * TICK, Math.min(BALANCE.truckTurnRate * TICK, off))
-      const cruising = BALANCE.truckTopSpeed / 2
-      const corner = after ? cruising * Math.max(0, Math.cos(turnBetween(bearing(truck.position, next), bearing(next, after)))) ** 2 : 0
-      const stoppable = Math.sqrt(corner ** 2 + 2 * BALANCE.truckCoastBraking * away)
-      approachSpeed(world, Math.min(cruising, stoppable) * Math.max(0, Math.cos(off)) ** 4, BALANCE.truckAcceleration)
+    case 'order':
+      followRoute(world, BALANCE.truckTopSpeed / 2)
       break
-    }
     case 'coasting':
       approachSpeed(world, 0, BALANCE.truckCoastBraking)
   }
@@ -69,6 +53,28 @@ export function tickTruck(world: World): void {
   // Scraping along a wall slows it to the speed it really went.
   if (moved.hitWall) truck.speed = Math.sign(truck.speed) * Math.min(Math.abs(truck.speed), Math.hypot(moved.position.x - before.x, moved.position.z - before.z) / TICK)
   bumpOutOfTheWay(world)
+}
+
+/** Drives through the route's points in turn, no faster than `cruising`. */
+function followRoute(world: World, cruising: number): void {
+  const { truck } = world
+  const [next, after] = truck.route!
+  if (!next) {
+    truck.route = null
+    return
+  }
+  const bearing = (from: Vec3, to: Vec3) => Math.atan2(to.x - from.x, to.z - from.z)
+  const away = Math.hypot(next.x - truck.position.x, next.z - truck.position.z)
+  if (away < 0.5) {
+    truck.route!.shift()
+    return
+  }
+  // It turns on the spot if it has to, and slows for corners, so it follows the route it was given.
+  const off = turnBetween(truck.heading, bearing(truck.position, next))
+  truck.heading += Math.max(-BALANCE.truckTurnRate * TICK, Math.min(BALANCE.truckTurnRate * TICK, off))
+  const corner = after ? cruising * Math.max(0, Math.cos(turnBetween(bearing(truck.position, next), bearing(next, after)))) ** 2 : 0
+  const stoppable = Math.sqrt(corner ** 2 + 2 * BALANCE.truckCoastBraking * away)
+  approachSpeed(world, Math.min(cruising, stoppable) * Math.max(0, Math.cos(off)) ** 4, BALANCE.truckAcceleration)
 }
 
 /** The smallest turn from one heading to another: negative is left. */
@@ -85,14 +91,17 @@ function bumpOutOfTheWay(world: World): void {
     const way = Math.atan2(x, z) + aside
     return moveBody(world.city, at, vec(Math.sin(way) * depth, 0, Math.cos(way) * depth), shape).position
   }
+  carryRiders(world)
   for (const { place } of world.players.values())
-    if (place.at === 'foot') place.body.position = bumped(place.body.position, SHAPES.player, 0)
-  // Slightly to one side, so a Robot walking straight at the Truck goes round it instead of pushing for ever.
-  for (const e of world.entities.values())
-    if (e.kind === 'enemy' || e.kind === 'unit') {
+    if ((place.at === 'foot' || place.at === 'downed') && !place.body.aboard) place.body.position = bumped(place.body.position, SHAPES.player, 0)
+  // Slightly to one side, so someone walking straight at the Truck goes round it instead of pushing for ever.
+  for (const e of world.entities.values()) {
+    if (e.kind === 'stranded' && !e.body.aboard) e.position = e.body.position = bumped(e.body.position, SHAPES.player, 0.4)
+    if (e.kind === 'unit') {
       const { x, y, z } = bumped(e.position, SHAPES.robot, 0.4)
-      e.position = e.kind === 'unit' && UNITS[e.unit].flies ? vec(x, e.position.y, z) : vec(x, y, z)
+      e.position = UNITS[e.unit].flies ? vec(x, e.position.y, z) : vec(x, y, z)
     }
+  }
 }
 
 function approachSpeed(world: World, wanted: number, rate: number): void {
@@ -101,26 +110,6 @@ function approachSpeed(world: World, wanted: number, rate: number): void {
   truck.speed += Math.max(-change, Math.min(change, wanted - truck.speed))
 }
 
-// ---------- Where Modules are ----------
-
-const SLOT = 1.4 // metres wide and long, 1 high
-const CHASSIS = 1 // the Modules start this far off the ground
-
-/** What a shot that reaches the Truck hits: the Module at that spot, or the Truck itself anywhere else. */
-export function partHit(world: World, at: Vec3): Target {
-  const { position, heading } = world.truck
-  const { grid } = TRUCK_SIZES[world.truck.size]!
-  const [x, z] = [at.x - position.x, at.z - position.z]
-  const within = (metres: number, slots: number) => Math.max(0, Math.min(slots - 1, Math.floor(metres / SLOT + slots / 2)))
-  const slot = vec(
-    within(x * Math.cos(heading) - z * Math.sin(heading), grid.x),
-    Math.min(grid.y - 1, Math.floor(at.y - position.y - CHASSIS)), // below zero is the wheels
-    within(x * Math.sin(heading) + z * Math.cos(heading), grid.z),
-  )
-  const module = world.truck.modules.find((m) => m.state !== 'planned'
-    && (['x', 'y', 'z'] as const).every((a) => slot[a] >= m.slot[a] && slot[a] < m.slot[a] + MODULES[m.kind].size[a]))
-  return module ? { kind: 'module', id: module.id } : { kind: 'truck' }
-}
 
 /** The end of a turret's gun: on the roof, above its Turret Mount. */
 export function turretPosition(world: World, turret: Module): Vec3 {

@@ -11,7 +11,7 @@ import { emit } from '../events.ts'
 import { addUnit, besideTruck, type Phase, type World } from '../world.ts'
 import { scheduleFall } from './falling-wreckage.ts'
 import { spawnLoot } from './items.ts'
-import { spawnEnemies } from './enemies.ts'
+import { spawnStranded } from './stranded.ts'
 
 export const isPlaying = (world: World): boolean => world.phase.name !== 'ended'
 
@@ -24,7 +24,7 @@ export function startMatch(world: World): void {
   for (let i = 0; i < BALANCE.startingRobots; i++) addUnit(world, 'robot', besideTruck(world, i * 3))
   spawnLoot(world)
   scheduleFall(world)
-  spawnEnemies(world)
+  spawnStranded(world)
 }
 
 export function startCountdown(world: World): void {

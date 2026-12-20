@@ -4,8 +4,9 @@
 import { applyCommands } from './rules.ts'
 import type { Queued } from './commands.ts'
 import type { World } from './world.ts'
+import { tickAutopilot } from './systems/autopilot.ts'
 import { tickCombat } from './systems/combat.ts'
-import { tickEnemies } from './systems/enemies.ts'
+import { tickStranded } from './systems/stranded.ts'
 import { tickFallingWreckage } from './systems/falling-wreckage.ts'
 import { tickItems } from './systems/items.ts'
 import { advancePhase, isPlaying } from './systems/match-flow.ts'
@@ -24,10 +25,11 @@ export function tick(world: World, commands: Queued[]): void {
   applyCommands(world, commands)
   if (!isPlaying(world)) return
 
-  tickTruck(world) // first, so players riding in it move with it
+  tickAutopilot(world) // the Truck's Standing Order, if nobody is in the Cab
+  tickTruck(world) // first to move, so players riding in it move with it
   tickPlayers(world)
   tickUnits(world)
-  tickEnemies(world) // acts on what was true last tick
+  tickStranded(world) // the Stranded decide and act, like players, on what they can see now
 
   tickCombat(world)
   tickRespawns(world)

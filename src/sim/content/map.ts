@@ -56,6 +56,14 @@ export const CITY: CityPlan = {
     { x: 66, z: -66 }, { x: -22, z: 66 }, { x: 22, z: 66 }, { x: 66, z: 66 }, { x: -66, z: 66 }, { x: 0, z: -66 },
   ],
 
+  // Each is a street crossing, away from the start. Their Crews keep to themselves unless the team comes close.
+  crashSites: [
+    { x: -66, z: 66, crew: 'garrison' },
+    { x: 66, z: -66, crew: 'garrison' },
+    { x: 66, z: 66, crew: 'scavengers' },
+    { x: -66, z: -66, crew: 'warband' },
+  ],
+
   wreckage: [
     { x: 14, z: -8 }, { x: -14, z: 10 }, { x: 22, z: 22 }, { x: -22, z: -22 }, // close to the start
     { x: -66, z: 0 }, { x: 66, z: 0 }, { x: 0, z: 66 }, { x: -22, z: -66 }, { x: 66, z: -22 }, { x: -66, z: -22 },

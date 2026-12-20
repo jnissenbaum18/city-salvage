@@ -22,8 +22,16 @@ _Avoid_: Cockpit, command seat
 A player not in the Cab, fighting in first person. A Ground Player in the back of the Truck can still be hurt.
 _Avoid_: FPS player, soldier
 
+**Downed**:
+On the ground at zero health, unable to do anything, bleeding out until a teammate revives you or you die. Ground Players and the Stranded both go Downed.
+_Avoid_: Knocked, incapacitated, DBNO
+
+**Revive**:
+To get a Downed teammate back up by staying beside them for a few seconds.
+_Avoid_: Res, pick up, heal
+
 **Corpse**:
-What a dead Ground Player leaves behind, holding their belongings until they recover it.
+What a dead Ground Player or Stranded leaves behind, holding their belongings until someone takes them.
 _Avoid_: Body, death drop
 
 **Field Map**:
@@ -73,7 +81,7 @@ The Module where Fabrication happens.
 _Avoid_: 3D printer, factory
 
 **Fabrication**:
-Turning Salvage into Units, turrets, guns, armor, Upgrades and other items at the Fabricator.
+Turning Salvage into Units, turrets, guns, Upgrades and other items at the Fabricator.
 _Avoid_: Building, crafting
 
 **Construction**:
@@ -93,7 +101,7 @@ A mark a player puts on a Job they queued, so that no later Operator can cancel 
 _Avoid_: Pin, reserve
 
 **Cargo Hold**:
-A Module that stores items, opened by walking up to it.
+A Module that stores items, opened by walking up to it. The Large Cargo Hold is a bigger one.
 _Avoid_: Chest, storage, locker
 
 **Turret Mount**:
@@ -121,8 +129,12 @@ An automatic gun on a Turret Mount. Like a Manned Turret, it feeds itself turret
 _Avoid_: Sentry, mounted gun
 
 **Research**:
-Spending Salvage at the Truck to unlock new technology.
+Spending Salvage at the Truck to unlock new technology or boost the whole team. Its steps form the tech tree's three branches: Armory, Engineering and Robotics.
 _Avoid_: Tech, upgrading
+
+**Standing Order**:
+What the Truck does by itself while nobody is in the Cab: Hold, Gather or Patrol. Set by the Operator.
+_Avoid_: Autopilot, AI Operator, auto mode
 
 **Resupply Pack**:
 A Fabricated item that restocks a Ground Player.
@@ -135,11 +147,15 @@ _Avoid_: Toolkit, wrench
 ### Gear
 
 **Gear**:
-Guns and armor. Each piece is its own thing and keeps its Upgrades when it changes hands.
+Guns. Each one is its own thing and keeps its Upgrades when it changes hands.
 _Avoid_: Equipment, loadout
 
+**Suit**:
+The advanced space suit every Ground Player always wears. It isn't an item and is never lost, but its Upgrades stay on the Corpse when its wearer dies.
+_Avoid_: Armor, exosuit, spacesuit
+
 **Upgrade**:
-A part, such as a scope or silencer, fitted to a piece of Gear.
+A part fitted to a gun, such as a scope or silencer, or to a Suit, such as plating or servos.
 _Avoid_: Attachment, mod, Module
 
 **Upgrade Slot**:
@@ -149,7 +165,7 @@ _Avoid_: Module Slot, socket
 ### Units
 
 **Unit**:
-Any friendly machine commanded from the Truck; either a Drone or a Robot.
+Any friendly machine commanded from the Truck; either a Drone or a Robot. A Crew of the Stranded has a few left over from its own Truck, which it can repair but not replace.
 _Avoid_: Bot, minion
 
 **Drone**:
@@ -175,6 +191,48 @@ _Avoid_: Meteor, supply drop, crash
 **Robot**:
 A ground Unit that breaks down Wreckage and carries the Salvage back to the Truck, and can also carry Rocket Parts. The team starts with five.
 _Avoid_: Worker, gatherer, collector, harvester
+
+**Hauler**:
+A slower, tougher Robot that carries three times as much.
+_Avoid_: Heavy Robot, truck
+
+**Gunship**:
+A heavy Combat Drone.
+_Avoid_: Heavy drone, bomber
+
+### The Stranded
+
+**Stranded**:
+The enemy: crews who landed before the team and lost their Truck. Built like Ground Players, with the same Suits and guns, all on one side.
+_Avoid_: Enemy faction, raiders, bandits, NPCs
+
+**Crew**:
+One group of the Stranded, living at its Crash Site. Its members share what they see.
+_Avoid_: Squad, faction, gang
+
+**Crash Site**:
+Where a Crew lost its Truck, now its camp. Fixed places on the map.
+_Avoid_: Camp, base, spawn point
+
+**Stash**:
+The pile of Salvage a Crew keeps at its Crash Site, which the team can raid.
+_Avoid_: Cache, hoard
+
+**Provoked**:
+A Crew that fights the team on sight, because the team came too close or hurt it. Otherwise a Crew is calm and keeps to itself.
+_Avoid_: Aggro, alerted, hostile
+
+**Sentry**:
+A small turret a Stranded Engineer builds in the field.
+_Avoid_: Enemy turret, Auto Turret
+
+**Barricade**:
+Cover a Stranded Engineer builds in the field. It stops bullets until it's shot down.
+_Avoid_: Wall, cover
+
+**Shout**:
+Something one of the Stranded calls out, such as "reloading" or "man down", so players nearby can hear what they're doing.
+_Avoid_: Callout, voice line, bark
 
 ### Knowledge of the city
 

@@ -8,7 +8,8 @@ import { hasLineOfSight, surfacesSeenFrom } from '../city/index.ts'
 import { BALANCE, UNITS } from '../content/index.ts'
 import { truckShape, type Player, type World } from '../world.ts'
 import { eyeOf } from './aim.ts'
-import { heldWeapon, weaponStats } from './gear.ts'
+import { heldWeapon, suitStats, weaponStats } from './gear.ts'
+import { boost } from '../boosts.ts'
 
 const EVERY = 3 // ticks, so ten times a second
 const ZOOMED_VIEW = Math.cos((12 * Math.PI) / 180) // how far to either side a scope shows
@@ -41,11 +42,14 @@ function eyesOf(world: World): Eye[] {
     if (!look) continue
     const gun = player.place.at === 'foot' && player.input.aim ? heldWeapon(player) : null
     const zoom = (gun && weaponStats(gun)?.zoom) ?? 1
-    const radius = BALANCE.visionRadius.player
+    const radius = BALANCE.visionRadius.player * suitStats(player).visionTimes
     eyes.push({ at: look.eye, radius, player, scope: zoom > 1 ? { direction: look.direction, radius: radius * zoom } : null })
   }
   for (const e of world.entities.values())
-    if (e.kind === 'unit') eyes.push({ at: above(e.position, 1), radius: UNITS[e.unit].visionRadius, player: null, scope: null })
+    if (e.kind === 'unit' && e.crew === null) {
+      const { visionRadius, flies } = UNITS[e.unit]
+      eyes.push({ at: above(e.position, 1), radius: visionRadius * (flies ? boost(world, 'droneVision') : 1), player: null, scope: null })
+    }
   return eyes
 }
 

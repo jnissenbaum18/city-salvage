@@ -3,4 +3,5 @@
 export { buildCity } from './build.ts'
 export { fits, freeSpotNear, groundHeight, hasLineOfSight, moveBody, raycast, surfacesSeenFrom, type Shape } from './geometry.ts'
 export { findPath } from './paths.ts'
+export { cruiseHeight, flightPath, openSky } from './flight.ts'
 export type { City, CityPlan, Surface } from './plan.ts'

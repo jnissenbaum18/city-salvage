@@ -1,6 +1,8 @@
 # Where City Salvage stands
 
-After pass 3 of 6. The rules of the game run and are tested, but there are no enemies yet, nothing is drawn, and nobody can connect from a browser.
+How each system works in detail: [docs/game/](docs/game/README.md).
+
+Partway through pass 6 of 6. The rules of the game run and are tested, enemies included. Browsers can now connect, join a party and walk and shoot through the city in first person, drawn in plain boxes.
 
 ## What's done
 
@@ -9,34 +11,45 @@ After pass 3 of 6. The rules of the game run and are tested, but there are no en
 - Each Party chooses to fill up with strangers or keep to its own members.
 
 **The city**
-- One fixed map: 26 buildings, hills, doorways and alleys, with walls that stop movement, sight and bullets.
+- The city part of the map: 26 buildings, hills, doorways and alleys, with walls that stop movement, sight and bullets.
 - Loot, Wreckage and Rocket Parts are rolled once at the start.
 - Falling Wreckage comes down every 2 to 5 minutes, all match long.
 
 **Players**
-- Walking, jumping, dying, leaving a Corpse and respawning.
-- Five guns: pistol, assault rifle, shotgun, sniper rifle, rocket launcher. Each has its own spread, reload and range.
-- Upgrades on guns and armor, Resupply Packs, Repair Kits, backpacks, Pings and chat.
+- Walking, jumping, going Downed and being revived by a teammate, dying, leaving a Corpse and respawning.
+- Six guns: pistol, assault rifle, shotgun, sniper rifle, chaingun, rocket launcher. Each has its own spread, reload and range.
+- A Suit for every player, with Upgrades for plating, carrying, seeing and healing. Upgrades on guns, Resupply Packs, Repair Kits, backpacks, Pings and chat.
 
 **The Truck**
 - Driving it, or ordering it around from Scanner Mode while someone else takes the wheel.
 - Modules with their own health, Truck Expansion, the Built-in Hold and Cargo Holds.
 - Auto Turrets and Manned Turrets that feed themselves.
+- Players can walk into the open back of the Truck and move about between its Modules, riding along safely as it drives. They can shoot out the open end, and be shot through it.
 - Three Queues (Fabrication, Construction, Research) with Locks.
+- With nobody in the Cab, the Truck follows a Standing Order: hold and guard, gather nearby Wreckage, or patrol a loop. The Truck is just as capable; only its decisions are simpler than a player's.
+
+**Research**
+- A tech tree of three branches (Ground Players, the Truck, Units), twelve steps each. It unlocks guns, Suit Upgrades, Modules, Units and Truck Expansions, and gives team-wide boosts.
 
 **Units**
-- Robots strip Wreckage and fetch Rocket Parts by themselves once ordered.
-- Scout, Combat and Repair Drones follow orders. For now they use streets and doorways instead of flying over buildings.
+- Robots strip Wreckage and fetch Rocket Parts by themselves once ordered. Haulers do the same, carrying more.
+- Scout, Combat and Repair Drones and Gunships follow orders. They fly straight over the rooftops, and come down to go indoors through a doorway. Roofs block their sight, so to see inside a building they have to go in.
 
 **Vision**
 - The team sees only what someone has a clear line to. The rest is hidden, and places seen before stay Mapped.
+
+**The Stranded (the enemy)**
+- Four Crews of stranded survivors, each at its own Crash Site with a Stash worth raiding: Riflemen, Marksmen, Heavies with chainguns, and Engineers who build Sentries and Barricades and revive the fallen.
+- They play by the players' rules: same guns, Suits and movement, and they can walk into the back of the Truck.
+- They keep to themselves until the team comes close or attacks, then fight, hunt and shout what they're doing. Their leftover Robots compete for Wreckage, and their Drones fight alongside them.
+- Once the Truck is Deployed, nearby Crews come for the Rocket.
 
 **Winning and losing**
 - Deploy, build the Rocket, install the parts, survive the Launch Countdown, board.
 - Defeat if the Truck is destroyed.
 
 **Team size**
-- Smaller teams respawn sooner and meet weaker enemies. How many enemies there are is in the list too, but nothing uses it until enemies exist.
+- Smaller teams respawn sooner and meet fewer, weaker Stranded.
 
 ## How it works together
 
@@ -61,20 +74,11 @@ The main loop of a match, through those systems:
 
 ## What's left
 
-**Pass 4: the rest of the economy**
-- The real tech tree. The three Research entries are examples.
-- Walking around inside the Truck while it moves.
-- Drones flying over buildings.
-
-**Pass 5: enemies**
-- What kinds there are, where they wait, how they hunt, and how they keep the team moving. This needs a design round with you first.
-- The systems they plug into are ready: damage, hearing gunfire, finding routes and team size.
-
 **Pass 6: making it playable**
-- Drawing everything in Babylon.js: first person, driving, the Scanner, the Field Map.
-- Menus, the heads-up display and controls.
-- A real server that browsers connect to, with smooth movement over a real connection.
+- Done, the first slice: a real server browsers connect to; your own movement predicted at once and corrected by the server; first person in Babylon.js, with the city, the Truck and everything seen as plain coloured boxes; a party lobby, the match queue, Downed, dead and end screens. Then a pass on first person: sprinting, any mouse button fires, guns in hand, tracers, health and gun slots along the top, E to use what's in front of you with a prompt, G to Ping, an inventory screen, bigger Stranded to hit, and practice targets around the Truck. Then the Scanner's first slice: Tab changes seats in the Cab; the passenger seat shows the city in blue as the team knows it, with markers on everything seen; click, Shift-click or drag a box to select Units, and one click orders them to gather, fetch, attack or move; a command bar moves the Truck and sets its Standing Order.
+- Still to do: driving, the Scanner's panels (Queues, Truck Inventory, Modules, Rocket) and the Field Map, turrets and the Rocket (you can drive, but the camera only watches from behind); turning your view with the Truck while you ride in its back; the backpack, Pings and the management panels; sound; sending only what changed in each view; models instead of boxes.
 
 **After that**
 - Playtests. Nearly every number is a guess until then, and only win rates can show whether two players really have the same chance as four.
+- Open ground beside the city, for when the Truck is too big for its streets. Needs a design round first.
 - Sound, hosting, light vehicles and multi-storey buildings.

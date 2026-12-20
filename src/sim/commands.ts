@@ -4,7 +4,7 @@
 // A Command is a single action that is either carried out or rejected with a reason.
 
 import type { EntityId, GearId, JobId, ModuleId, PlayerId, Vec3 } from './basics.ts'
-import type { ModuleKind, RecipeKind, RocketPartKind, StackKind, TechKind, UpgradeKind, UpgradeSlot } from './content/index.ts'
+import type { ModuleKind, RecipeKind, RocketPartKind, StackKind, SuitSlot, TechKind, UpgradeKind, GunSlot } from './content/index.ts'
 import type { BuildRequest, PingMeaning, Player, Seat, UnitOrder, World } from './world.ts'
 
 export type Input = {
@@ -16,8 +16,9 @@ export type Input = {
   jump: boolean
   fire: boolean
   aim: boolean // down the sights: see further with a scope, and shoot straighter
+  sprint: boolean // faster, but only running forwards, and not while firing or aiming
 }
-export const NO_INPUT: Input = { seq: 0, forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, fire: false, aim: false }
+export const NO_INPUT: Input = { seq: 0, forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, fire: false, aim: false, sprint: false }
 
 /** Somewhere items can be. */
 export type Container =
@@ -41,17 +42,21 @@ export type Command =
   // Items and gear
   | { type: 'moveStack'; item: StackKind; count: number; from: Container; to: Container }
   | { type: 'moveGear'; gear: GearId; from: Container; to: Container }
-  | { type: 'equip'; gear: GearId } // a gun goes in your hands, armor goes on
+  | { type: 'equip'; gear: GearId } // a gun goes in your hands
   | { type: 'fitUpgrade'; gear: GearId; upgrade: UpgradeKind } // swaps out whatever was in that slot
-  | { type: 'removeUpgrade'; gear: GearId; slot: UpgradeSlot }
+  | { type: 'removeUpgrade'; gear: GearId; slot: GunSlot }
+  | { type: 'fitSuitUpgrade'; upgrade: UpgradeKind } // swaps out whatever was in that slot
+  | { type: 'removeSuitUpgrade'; slot: SuitSlot }
   // Ground Players
   | { type: 'reload' }
   | { type: 'useResupplyPack' }
   | { type: 'repair'; what: { the: 'truck' } | { the: 'module'; id: ModuleId } } // uses up one Repair Kit
   | { type: 'mountTurret'; module: ModuleId }
   | { type: 'leaveTurret' }
+  | { type: 'revive'; player: PlayerId } // a Downed teammate within reach
   // Operator: Scanner Mode
   | { type: 'orderUnits'; units: EntityId[]; order: UnitOrder }
+  | { type: 'setStandingOrder'; order: { do: 'hold' } | { do: 'gather' } | { do: 'patrol'; points: Vec3[] } } // for when the Cab is empty
   | { type: 'orderTruck'; to: Vec3 | null }
   // Operator: the three queues
   | { type: 'fabricate'; recipe: RecipeKind }

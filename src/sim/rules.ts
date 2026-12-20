@@ -1,6 +1,7 @@
 // Who may do what, and when. Checked once, here, before any system sees a command.
 // The compiler rejects this file if a command has no rule or no handler.
 
+import { autopilotCommands } from './systems/autopilot.ts'
 import { cabCommands } from './systems/cab.ts'
 import { gearCommands } from './systems/gear.ts'
 import { itemCommands } from './systems/items.ts'
@@ -37,15 +38,19 @@ const RULES: Record<CommandType, Rule> = {
   equip: { who: 'alive', when: PLAYING },
   fitUpgrade: { who: 'alive', when: PLAYING },
   removeUpgrade: { who: 'alive', when: PLAYING },
+  fitSuitUpgrade: { who: 'alive', when: PLAYING },
+  removeSuitUpgrade: { who: 'alive', when: PLAYING },
 
   reload: { who: 'onFoot', when: PLAYING },
   useResupplyPack: { who: 'onFoot', when: PLAYING },
   repair: { who: 'onFoot', when: PLAYING },
   mountTurret: { who: 'onFoot', when: PLAYING },
   leaveTurret: { who: 'onTurret', when: PLAYING },
+  revive: { who: 'onFoot', when: PLAYING },
 
   orderUnits: { who: 'operatorInScannerMode', when: PLAYING },
   orderTruck: { who: 'operatorInScannerMode', when: ['field'] },
+  setStandingOrder: { who: 'operatorInScannerMode', when: ['field'] },
 
   fabricate: { who: 'operator', when: PLAYING },
   buildModule: { who: 'operator', when: PLAYING },
@@ -65,7 +70,7 @@ const RULES: Record<CommandType, Rule> = {
 
 const HANDLERS: HandlersFor<CommandType> = {
   ...teamCommands, ...cabCommands, ...playerCommands, ...itemCommands, ...gearCommands,
-  ...unitCommands, ...queueCommands, ...repairCommands, ...rocketCommands,
+  ...unitCommands, ...autopilotCommands, ...queueCommands, ...repairCommands, ...rocketCommands,
 }
 
 export function applyCommands(world: World, commands: Queued[]): void {
@@ -87,7 +92,7 @@ function whyNotAllowed(world: World, player: Player, rule: Rule): Rejection {
   const { place } = player
   switch (rule.who) {
     case 'anyone': return null
-    case 'alive': return place.at !== 'dead' ? null : "You're dead"
+    case 'alive': return place.at === 'dead' ? "You're dead" : place.at === 'downed' ? "You're Downed" : null
     case 'onFootOrTurret': return place.at === 'foot' || place.at === 'turret' ? null : 'You have to be on foot or at a turret'
     case 'onFoot': return place.at === 'foot' ? null : 'You have to be on foot'
     case 'inCab': return place.at === 'cab' ? null : 'You have to be in the Cab'

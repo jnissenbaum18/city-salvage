@@ -4,19 +4,21 @@ import type { Command } from '../src/sim/commands.ts'
 import type { WeaponKind } from '../src/sim/content/index.ts'
 import { CITY } from '../src/sim/content/map.ts'
 import { explode } from '../src/sim/systems/combat.ts'
-import { addEnemy } from '../src/sim/systems/enemies.ts'
 import { addWreckage, countIn, dropOnGround, newItem } from '../src/sim/systems/items.ts'
-import { partHit } from '../src/sim/systems/truck.ts'
-import { addModule, addUnit, type Enemy, type Gear, type Unit, type World } from '../src/sim/world.ts'
-import { BALANCE, FALLING_WRECKAGE, FALLS, TEAM_SIZE, UNITS, WEAPONS } from './shared.ts'
-import { check, feet, play, same } from './harness.ts'
+import { shotIntoTruck } from '../src/sim/systems/truck-back.ts'
+import { addModule, addUnit, type Stranded, type Gear, type Unit, type World } from '../src/sim/world.ts'
+import { BALANCE, FALLING_WRECKAGE, FALLS, ROLES, TEAM_SIZE, UNITS, WEAPONS } from './shared.ts'
+import { check, feet, play, same, dummy, down } from './harness.ts'
 
 type M = ReturnType<typeof play>
-const city = buildCity(CITY)
+const city = buildCity({ ...CITY, crashSites: [] }) // the real city, without the Stranded (they have their own scenarios)
 const on = (x: number, z: number): Vec3 => vec(x, groundHeight(city, x, z), z)
 const units = (world: World, kind = 'robot') => [...world.entities.values()].filter((e): e is Unit => e.kind === 'unit' && e.unit === kind)
 const put = (m: M, p: M['a'], at: Vec3) => { m.player(p).place = { at: 'foot', body: { position: at, falling: 0, grounded: true } } }
 const latest = (world: World) => [...world.entities.keys()].at(-1)!
+/** One long building east of the Truck, 6 m tall, with its only doorway on the far side. */
+const hangar = buildCity({ size: 200, truckStart: { x: 0, z: 0 }, hills: [], streetLoot: [], wreckage: [], crashSites: [],
+  buildings: [{ x: 40, z: 0, width: 30, depth: 60, height: 6, rooms: 1, doors: ['east'], inside: [] }] })
 
 /** Puts a gun in someone's hands, 100 m from the Truck so nothing else is in the way. */
 function arm(m: M, kind: WeaponKind, p = m.a): Gear {
@@ -27,8 +29,8 @@ function arm(m: M, kind: WeaponKind, p = m.a): Gear {
   return gun
 }
 /** An enemy this far in front of them, too tough to die unless told otherwise. */
-function enemyAt(m: M, away: number, hp = 10_000): Enemy {
-  const it = addEnemy(m.world, 'placeholder', vec(100, 0, away))
+function enemyAt(m: M, away: number, hp = 10_000): Stranded {
+  const it = dummy(m.world, vec(100, 0, away))
   it.hp = hp
   return it
 }
@@ -50,6 +52,17 @@ export const core: Record<string, () => void> = {
     m.run(seconds(WEAPONS.assaultRifle.reload))
     same('with the ten that were left', [gun.loaded, countIn(m.player(m.a).inventory, 'bullets')], [10, 0])
     same('no more', m.a.do({ type: 'reload' }), 'You have no ammunition for it')
+  },
+
+  'a quick click fires once, even when it is let go before the next tick'() {
+    const m = play(['Ana'])
+    const gun = arm(m, 'assaultRifle')
+    m.a.hold({ ...level, fire: true })
+    m.a.hold({ ...level }) // pressed and let go between two ticks
+    m.run(1)
+    same('one shot', gun.loaded, WEAPONS.assaultRifle.magazine - 1)
+    m.run(30)
+    same('and no more after it', gun.loaded, WEAPONS.assaultRifle.magazine - 1)
   },
 
   'changing guns stops a reload'() {
@@ -95,13 +108,13 @@ export const core: Record<string, () => void> = {
     check('but in the scope, there it is', m.a.view.entities.some((e) => e.id === enemy.id))
     m.a.hold({ pitch: -0.005, aim: true, fire: true })
     m.run(1)
-    check('one shot', !m.world.entities.has(enemy.id))
+    check('one shot', down(m.world, enemy.id))
   },
 
   'a rocket flies, then hurts everything near where it lands, but not the team'() {
     const m = play(['Ana', 'Ben'])
     arm(m, 'rocketLauncher')
-    const [middle, edge, away] = [enemyAt(m, 40), addEnemy(m.world, 'placeholder', vec(103, 0, 40)), addEnemy(m.world, 'placeholder', vec(110, 0, 40))]
+    const [middle, edge, away] = [enemyAt(m, 40), dummy(m.world, vec(103, 0, 40)), dummy(m.world, vec(110, 0, 40))]
     const before = [edge.hp, away.hp]
     put(m, m.b, vec(97, 0, 40))
     m.a.hold({ ...level, pitch: -0.015, fire: true })
@@ -121,7 +134,7 @@ export const core: Record<string, () => void> = {
     m.a.hold({ ...level, fire: true })
     m.run(30)
     same('Ben is fine', m.player(m.b).hp, BALANCE.playerHp)
-    explode(m.world, { side: 'enemy', self: { kind: 'entity', id: -1 as EntityId } }, vec(100, 1, 5), 4, 50)
+    explode(m.world, { side: 'stranded', self: { kind: 'entity', id: -1 as EntityId } }, vec(100, 1, 5), 4, 50)
     check('now he is not', m.player(m.b).hp < BALANCE.playerHp)
   },
 
@@ -129,7 +142,7 @@ export const core: Record<string, () => void> = {
     const m = play(['Ana'], city)
     arm(m, 'assaultRifle')
     put(m, m.a, on(-44, 18)) // north of a building with its only door on the east side
-    const enemy = addEnemy(m.world, 'placeholder', on(-44, 9))
+    const enemy = dummy(m.world, on(-44, 9))
     const { hp } = enemy
     m.a.hold({ yaw: Math.PI, fire: true })
     m.run(30)
@@ -141,7 +154,7 @@ export const core: Record<string, () => void> = {
     const m = play(['Ana'], city)
     arm(m, 'rocketLauncher')
     put(m, m.a, on(-44, 24)) // facing the north wall of a building, at z = 12
-    const beside = addEnemy(m.world, 'placeholder', on(-41.5, 13))
+    const beside = dummy(m.world, on(-41.5, 13))
     const { hp } = beside
     m.a.hold({ yaw: Math.PI, fire: true })
     m.run(30)
@@ -178,14 +191,14 @@ export const core: Record<string, () => void> = {
   'an Auto Turret fires at enemies the team can see, while it has ammo'() {
     const m = play(['Ana'])
     addModule(m.world, 'turretMount', vec(1, 0, 0), 'working').turret = 'auto'
-    const near = addEnemy(m.world, 'placeholder', vec(0, 0, 25))
+    const near = dummy(m.world, vec(0, 0, 25))
     m.run(30)
-    same('no ammo', near.hp, TEAM_SIZE[1].enemyHealth * 60)
+    same('no ammo', near.hp, TEAM_SIZE[1].enemyHealth * ROLES.rifleman.hp)
     m.store({ item: 'turretAmmo', count: 100 })
     m.run(90)
-    check('dead', !m.world.entities.has(near.id))
+    check('down', down(m.world, near.id))
     const left = m.inTruck('turretAmmo')
-    addEnemy(m.world, 'placeholder', vec(0, 0, 80))
+    dummy(m.world, vec(0, 0, 80))
     m.run(30)
     same('too far away to waste any on', m.inTruck('turretAmmo'), left)
   },
@@ -193,12 +206,14 @@ export const core: Record<string, () => void> = {
   'a shot at the Truck hits the Module at that spot, whichever way the Truck faces'() {
     const { world } = play(['Ana'])
     const fabricator = world.truck.modules[0]! // back left corner, bottom
-    const at = (x: number, y: number, z: number) => partHit(world, vec(x, y, z))
-    same('back left', at(-1.4, 1.5, -2), { kind: 'module', id: fabricator.id })
-    same('back right is empty', at(1.4, 1.5, -2), { kind: 'truck' })
-    same('the wheels', at(-1.4, 0.5, -2), { kind: 'truck' })
+    const north = vec(0, 0, 1)
+    const shot = (x: number, y: number, z: number, d = north) => shotIntoTruck(world, vec(x, y, z), d, 100)?.target
+    same('into the open end, back left', shot(-0.7, 1.5, -10), { kind: 'module', id: fabricator.id })
+    same('back right is empty, so it flies through to the Cab', shot(0.7, 1.5, -10), { kind: 'truck' })
+    same('the wheels', shot(-0.7, 0.5, -10), { kind: 'truck' })
+    check('the side is solid', Math.abs(shotIntoTruck(world, vec(10, 1.5, -1.4), vec(-1, 0, 0), 100)!.t - (10 - 1.4)) <= 0.15)
     world.truck.heading = Math.PI // now facing south
-    same('it turned with the Truck', [at(1.4, 1.5, 2).kind, at(-1.4, 1.5, -2).kind], ['module', 'truck'])
+    same('it turned with the Truck', [shot(0.7, 1.5, 10, vec(0, 0, -1)), shot(-0.7, 1.5, 10, vec(0, 0, -1))].map((t) => t?.kind), ['module', 'truck'])
   },
 
   'the Truck bumps people and Robots aside without hurting them'() {
@@ -238,7 +253,7 @@ export const core: Record<string, () => void> = {
   'enemies show only while someone can see them, and what was seen stays Mapped'() {
     const m = play(['Ana', 'Ben'], city)
     const { world, a, b, run } = m
-    const enemy = addEnemy(world, 'placeholder', on(-44, 5)) // inside a building with its only door on the east side
+    const enemy = dummy(world, on(-44, 5)) // inside a building with its only door on the east side
     const shown = () => b.view.entities.some((e) => e.id === enemy.id)
     put(m, a, on(-44, 20))
     run(3)
@@ -338,7 +353,7 @@ export const core: Record<string, () => void> = {
     same('Drones do not gather', a.do({ type: 'orderUnits', units: [scout.id, combat.id], order: gather }), 'None of those Units can do that')
     same('with everything selected, the Robot goes', a.do({ type: 'orderUnits', units: [scout.id, combat.id, robot.id], order: gather }), null)
     same('only the Robot', [scout.order.do, robot.order.do], ['idle', 'gather'])
-    same('nor can you gather a player’s loot', a.do({ type: 'orderUnits', units: [robot.id], order: { do: 'attack', target: wreckage } }), "That isn't an enemy")
+    same('nor can you gather a player’s loot', a.do({ type: 'orderUnits', units: [robot.id], order: { do: 'attack', target: wreckage } }), "That isn't one of the Stranded")
     a.do({ type: 'orderUnits', units: [scout.id], order: { do: 'move', to: vec(60, 0, 0) } })
     run(seconds(8))
     check('the Scout Drone is there, off the ground', Math.abs(scout.position.x - 60) < 1 && scout.position.y > 2 && scout.order.do === 'idle')
@@ -349,17 +364,50 @@ export const core: Record<string, () => void> = {
     const { world, a, run } = m
     addUnit(world, 'combatDrone', vec(5, 2.5, 0))
     addUnit(world, 'repairDrone', vec(-5, 2.5, 0))
-    const enemy = addEnemy(world, 'placeholder', vec(0, 0, 38))
+    const enemy = dummy(world, vec(0, 0, 38))
     run(3)
     a.do({ type: 'enterCab', seat: 'passenger' })
     same('attack', a.do({ type: 'orderUnits', units: [units(world, 'combatDrone')[0]!.id], order: { do: 'attack', target: enemy.id } }), null)
     run(seconds(8))
-    check('dead', !world.entities.has(enemy.id) && units(world, 'combatDrone')[0]!.order.do === 'idle')
+    check('down, and the Drone stops', down(world, enemy.id) && units(world, 'combatDrone')[0]!.order.do === 'idle')
     world.truck.hp -= 100
     m.store({ item: 'metalIngots', count: 3 })
     a.do({ type: 'orderUnits', units: [units(world, 'repairDrone')[0]!.id], order: { do: 'repairTruck' } })
     run(seconds(10))
     same('three Ingots’ worth', [BALANCE.truckHp - world.truck.hp, m.inTruck('metalIngots')], [40, 0])
+  },
+
+  'Drones fly straight over buildings, not round them'() {
+    const m = play(['Ana'], hangar)
+    const { world, a, run } = m
+    addUnit(world, 'scoutDrone', vec(10, 2.5, 0))
+    run(1)
+    const scout = units(world, 'scoutDrone')[0]!
+    a.do({ type: 'enterCab', seat: 'passenger' })
+    same('across the hangar', a.do({ type: 'orderUnits', units: [scout.id], order: { do: 'move', to: vec(70, 0, 0) } }), null)
+    let overRoof = 0
+    for (let t = 0; t < seconds(8); t++) {
+      run(1)
+      if (Math.abs(scout.position.x - 40) < 15 && Math.abs(scout.position.z) < 30) overRoof = Math.max(overRoof, scout.position.y)
+    }
+    check('it went over the 6 m roof', overRoof > 6.3)
+    check('and came down on the far side in time', Math.abs(scout.position.x - 70) < 1 && scout.position.y < 3 && scout.order.do === 'idle')
+  },
+
+  'a Drone above a roof cannot see inside, so it comes down and flies in through the doorway'() {
+    const m = play(['Ana'], hangar)
+    const { world, a, run } = m
+    dropOnGround(world, [{ item: 'engine', count: 1 }], vec(40, 0, 20))
+    const engine = latest(world)
+    addUnit(world, 'scoutDrone', vec(40, 9, 20))
+    run(4)
+    const scout = units(world, 'scoutDrone')[0]!
+    check('the roof hides it', !world.knowledge.observedEntities.has(engine))
+    a.do({ type: 'enterCab', seat: 'passenger' })
+    a.do({ type: 'orderUnits', units: [scout.id], order: { do: 'move', to: vec(38, 0, 18) } })
+    run(seconds(20))
+    check('it is inside, low down', Math.abs(scout.position.x - 38) < 1 && Math.abs(scout.position.z - 18) < 1 && scout.position.y < 4)
+    check('and sees it', world.knowledge.observedEntities.has(engine))
   },
 
   'something under a parked Truck can still be reached'() {
@@ -408,15 +456,15 @@ export const core: Record<string, () => void> = {
   'smaller teams meet weaker enemies and respawn sooner'() {
     const alone = play(['1'])
     const four = play(['1', '2', '3', '4'])
-    const hp = (m: M) => addEnemy(m.world, 'placeholder', vec(50, 0, 50)).hp
+    const hp = (m: M) => dummy(m.world, vec(50, 0, 50)).hp
     check('weaker', hp(alone) < hp(four))
     for (const m of [alone, four]) m.player(m.a).hp = 1
-    for (const m of [alone, four]) explode(m.world, { side: 'enemy', self: { kind: 'truck' } }, vec(feet(m.player(m.a)).x, 1, feet(m.player(m.a)).z), 3, 900)
-    for (const m of [alone, four]) m.run(seconds(TEAM_SIZE[1].respawnSeconds) + 1)
+    for (const m of [alone, four]) explode(m.world, { side: 'stranded', self: { kind: 'truck' } }, vec(feet(m.player(m.a)).x, 1, feet(m.player(m.a)).z), 3, 900)
+    for (const m of [alone, four]) m.run(seconds(BALANCE.downed.bleedSeconds + TEAM_SIZE[1].respawnSeconds) + 1)
     same('back sooner', [alone.a.screen, four.a.screen], ['firstPerson', 'dead'])
     four.people[3]!.dropConnection()
     four.people[2]!.dropConnection()
-    const { hp: now } = addEnemy(four.world, 'placeholder', vec(50, 0, 50))
-    same('it follows who is left', now, 60 * TEAM_SIZE[2].enemyHealth)
+    const { hp: now } = dummy(four.world, vec(50, 0, 50))
+    same('it follows who is left', now, ROLES.rifleman.hp * TEAM_SIZE[2].enemyHealth)
   },
 }

@@ -4,7 +4,7 @@
 
 import type { Vec3 } from './sim/basics.ts'
 import type { Command, CommandType, Container, Input } from './sim/commands.ts'
-import { MODULES, RECIPES, RESEARCH, ROCKET_PARTS, SALVAGE, SUPPLIES, UPGRADES, keysOf, type UpgradeSlot } from './sim/content/index.ts'
+import { MODULES, RECIPES, RESEARCH, ROCKET_PARTS, SALVAGE, SUIT, SUPPLIES, UPGRADES, keysOf, type GunSlot, type SuitSlot } from './sim/content/index.ts'
 import type { BuildRequest, PingMeaning, Seat, UnitOrder } from './sim/world.ts'
 
 /** Returns a clean copy, or throws. */
@@ -45,7 +45,8 @@ const upgrade = oneOf(...keysOf(UPGRADES))
 const stack = oneOf(...keysOf(UPGRADES), ...keysOf(SUPPLIES), ...keysOf(SALVAGE), ...keysOf(ROCKET_PARTS))
 const recipe = oneOf(...keysOf(RECIPES))
 const tech = oneOf(...keysOf(RESEARCH))
-const slot = oneOf<UpgradeSlot>('magazine', 'sight', 'muzzle', 'plate')
+const slot = oneOf<GunSlot>('magazine', 'sight', 'muzzle')
+const suitSlot = oneOf<SuitSlot>(...SUIT.slots)
 
 const container = tagged<Container, 'in'>('in', {
   backpack: {}, truckHold: {}, ground: {}, cargoHold: { module: id() }, entity: { id: id() },
@@ -53,6 +54,7 @@ const container = tagged<Container, 'in'>('in', {
 const order = tagged<UnitOrder, 'do'>('do', {
   idle: {}, drop: {}, repairTruck: {}, move: { to: place }, gather: { wreckage: id() }, fetch: { item: id() }, attack: { target: id() },
 })
+const standing = tagged<Extract<Command, { type: 'setStandingOrder' }>['order'], 'do'>('do', { hold: {}, gather: {}, patrol: { points: listOf(place, 8) } })
 const repairable = tagged<Extract<Command, { type: 'repair' }>['what'], 'the'>('the', { truck: {}, module: { id: id() } })
 const wants: Check<BuildRequest['wants']> = (v) =>
   typeof v === 'object' && v !== null && 'make' in v ? object({ make: recipe })(v) : object({ research: tech })(v)
@@ -61,7 +63,7 @@ export const input: Check<Input> = object({
   seq: whole(0, Number.MAX_SAFE_INTEGER),
   forward: number(-1, 1), right: number(-1, 1), // any more and you could run faster than allowed
   yaw: number(-1e6, 1e6), pitch: number(-Math.PI / 2, Math.PI / 2),
-  jump: bool, fire: bool, aim: bool,
+  jump: bool, fire: bool, aim: bool, sprint: bool,
 })
 
 const COMMANDS: { [T in CommandType]: Fields<Omit<Extract<Command, { type: T }>, 'type'>> } = {
@@ -78,13 +80,17 @@ const COMMANDS: { [T in CommandType]: Fields<Omit<Extract<Command, { type: T }>,
   equip: { gear: id() },
   fitUpgrade: { gear: id(), upgrade },
   removeUpgrade: { gear: id(), slot },
+  fitSuitUpgrade: { upgrade },
+  removeSuitUpgrade: { slot: suitSlot },
   reload: {},
   useResupplyPack: {},
   repair: { what: repairable },
   mountTurret: { module: id() },
   leaveTurret: {},
+  revive: { player: text(64) },
   orderUnits: { units: listOf(id(), 200), order },
   orderTruck: { to: orNull(place) },
+  setStandingOrder: { order: standing },
   fabricate: { recipe },
   buildModule: { module: oneOf(...keysOf(MODULES)), slot: place },
   deconstructModule: { module: id() },

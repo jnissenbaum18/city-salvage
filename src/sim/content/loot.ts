@@ -13,7 +13,7 @@ export const LOOT_SPOTS = {
 export const LOOT = {
   common:   [{ item: 'bullets', count: 30 }, { item: 'metalIngots', count: 10 }, { item: 'turretAmmo', count: 100 }],
   uncommon: [{ item: 'repairKit', count: 1 }, { item: 'resupplyPack', count: 1 }, { item: 'rareMetals', count: 5 }, { item: 'assaultRifle', count: 1 }, { item: 'shotgun', count: 1 }, { item: 'shells', count: 18 }],
-  rare:     [{ item: 'rocketLauncher', count: 1 }, { item: 'sniperRifle', count: 1 }, { item: 'armorVest', count: 1 }, { item: 'scope', count: 1 }, { item: 'rareMetals', count: 20 }],
+  rare:     [{ item: 'rocketLauncher', count: 1 }, { item: 'sniperRifle', count: 1 }, { item: 'heavyPlating', count: 1 }, { item: 'scope', count: 1 }, { item: 'rareMetals', count: 20 }],
 } as const
 
 /** Things Robots break down, with the chance of each at a Wreckage spawn point. The chances add up to 100. */

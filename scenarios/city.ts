@@ -1,10 +1,10 @@
 import { distance, TICKS_PER_SECOND, vec, type Vec3 } from '../src/sim/basics.ts'
-import { buildCity, findPath, fits, groundHeight, hasLineOfSight, moveBody, raycast, surfacesSeenFrom } from '../src/sim/city/index.ts'
-import { LOOT_SPOTS, SHAPES, WRECKAGE, keysOf } from '../src/sim/content/index.ts'
+import { buildCity, cruiseHeight, findPath, flightPath, fits, groundHeight, hasLineOfSight, moveBody, raycast, surfacesSeenFrom } from '../src/sim/city/index.ts'
+import { BALANCE, LOOT_SPOTS, SHAPES, UNIT_WORK, WRECKAGE, keysOf } from '../src/sim/content/index.ts'
 import { CITY } from '../src/sim/content/map.ts'
 import { check, feet, play, same } from './harness.ts'
 
-const city = buildCity(CITY)
+const city = buildCity({ ...CITY, crashSites: [] }) // the real city, without the Stranded (they have their own scenarios)
 const on = (x: number, z: number, up = 0): Vec3 => vec(x, groundHeight(city, x, z) + up, z)
 const truck = [2.5, 3.2, 4.6].map((radius) => ({ radius, height: 3 })) as [Shape, Shape, Shape]
 type Shape = { radius: number; height: number }
@@ -154,6 +154,23 @@ export const cityScenarios: Record<string, () => void> = {
     same('landed', feet(me).y, 0)
   },
 
+  'sprinting is faster, but only running forwards and not while firing'() {
+    const m = play(['Ana'])
+    const me = m.player(m.a)
+    const metresIn = (input: Parameters<typeof m.a.hold>[0]) => {
+      const start = { ...feet(me) }
+      m.a.hold(input)
+      m.run(30)
+      return distance(start, feet(me))
+    }
+    const sprint = metresIn({ forward: 1, sprint: true })
+    check(`8 m in a second (${sprint.toFixed(1)})`, Math.abs(sprint - BALANCE.walkSpeed * BALANCE.sprintTimes) < 0.3)
+    const sideways = metresIn({ right: 1, sprint: true })
+    check(`not sideways (${sideways.toFixed(1)})`, Math.abs(sideways - BALANCE.walkSpeed) < 0.3)
+    const firing = metresIn({ forward: 1, sprint: true, fire: true })
+    check(`not while firing (${firing.toFixed(1)})`, Math.abs(firing - BALANCE.walkSpeed) < 0.3)
+  },
+
   'the Operator orders the Truck across the real city and it gets there'() {
     const m = play(['Ana'], city)
     m.a.do({ type: 'enterCab', seat: 'passenger' })
@@ -162,6 +179,22 @@ export const cityScenarios: Record<string, () => void> = {
     const { position, route } = m.a.view.truck
     check(`arrived (${position.x.toFixed(1)},${position.z.toFixed(1)})`, route === null && Math.hypot(position.x - 66, position.z - 66) < 4)
     same('it cannot drive into a building', m.a.do({ type: 'orderTruck', to: on(-44, 0) }), "The Truck can't get there")
+  },
+
+  'Drones can fly to every loot spot and Rocket Part, and never through a wall or roof'() {
+    const spots = [...city.lootSpots.map((s) => s.at), ...city.rocketPartSpots, ...city.wreckageSpots]
+    const starts = [on(city.truckStart.x, city.truckStart.z, UNIT_WORK.hoverHeight), on(0, 0, cruiseHeight(city) + 1)]
+    for (const from of starts)
+      for (const spot of spots) {
+        const route = flightPath(city, from, spot, SHAPES.robot, UNIT_WORK.hoverHeight)
+        check(`a flight to ${spot.x},${spot.z}`, route !== null)
+        let at = from
+        for (const next of route!) {
+          check(`clear from ${at.x.toFixed(1)},${at.y.toFixed(1)},${at.z.toFixed(1)} to ${next.x.toFixed(1)},${next.y.toFixed(1)},${next.z.toFixed(1)}`, hasLineOfSight(city, at, next))
+          at = next
+        }
+        check(`ends by ${spot.x},${spot.z}`, Math.hypot(at.x - spot.x, at.z - spot.z) < 1.5)
+      }
   },
 
   'the chances in the loot lists add up to 100'() {

@@ -9,6 +9,7 @@
 //              ping wheel; management panels (the three queues with locks, Truck Inventory, Modules, Rocket)
 // turret       first-person from the Manned Turret
 // aboard       inside the Rocket, with the Launch Countdown
+// downed       on the ground: how long until you bleed out, and who is coming to revive you
 // dead         respawn timer, watching a teammate
 // end          who escaped; back to the lobby
 

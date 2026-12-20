@@ -5,7 +5,19 @@
   "scripts": {
     "check": "tsc -p tsconfig.sim.json && tsc -p tsconfig.json",
     "scenarios": "node scenarios/run.ts",
-    "map": "node tools/draw-map.ts > docs/map.svg"
+    "map": "node tools/draw-map.ts > docs/map.svg",
+    "build": "esbuild src/client/main.ts --bundle --format=esm --outfile=dist/client.js --sourcemap --minify",
+    "start": "npm run build && node src/server/main.ts",
+    "host": "node tools/host.ts"
   },
-  "devDependencies": { "typescript": "^5.9.3" }
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@babylonjs/core": "^9.40.0",
+    "ws": "^8.23.2"
+  }
 }

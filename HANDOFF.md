@@ -1,5 +1,7 @@
 # City Salvage: design handoff
 
+**How each system works today:** [docs/game/](docs/game/README.md), one page per system. Keep those pages current with every change.
+
 Status: six design rounds done. The user is now having the whole game written as a TypeScript skeleton, broadest systems first (see "Skeleton"). Passes 1 to 3 of 6 are done. Nothing is playable yet. [STATUS.md](STATUS.md) lists what's done, how it fits together and what's left, in plain terms for the user; keep it current after each pass.
 
 To resume, read this file, [GLOSSARY.md](GLOSSARY.md) and [ADR 0001](docs/adr/0001-engine-free-simulation-on-authoritative-server.md) and [ADR 0002](docs/adr/0002-server-decides-vision-client-draws-it.md), then continue with the next pass in "Skeleton", settling the open questions it needs. Use the glossary's terms, and update it as new terms are settled.
@@ -73,7 +75,7 @@ The Operator's full feature set:
 - Leaving is instant, and a Ground Player can't force a swap.
 - The Operator has two modes: Drive Mode (third-person driving) and Scanner Mode (RTS controls).
 - With the driver's seat empty, the Operator in Scanner Mode can order the Truck around like a Unit.
-- The Truck never moves with an empty Cab: there's no autopilot, and the Operator leaving cancels any move order.
+- With an empty Cab, the Truck follows its Standing Order: Hold (the default), Gather or Patrol, set by the Operator. The Truck's mechanics (speed, turrets, health) are the same with or without a player (user, 15 Dec 2026); only its decisions are simpler: it only acts on what's Observed now and never spends Salvage. Anyone sitting in the Cab takes over at once. The Operator leaving still cancels a direct move order. (Changed by the user on 15 Dec 2026; before, the Truck never moved with an empty Cab. See [docs/game/truck-autonomy.md](docs/game/truck-autonomy.md).)
 - Repair Drones repair the Truck, using Salvage. Ground Players repair the Truck or a Module with a Fabricated Repair Kit.
 - Turrets feed themselves from turret ammo anywhere in the Truck Inventory.
 - The Truck starts small, with a few Module Slots. Modules are square and modular, and players use them by walking up to them, like a chest in Minecraft.
@@ -83,8 +85,9 @@ The Operator's full feature set:
 - Collisions between the Truck and players are simple bump-offs for now.
 - Before the Truck has an interior big enough to walk in, Modules open to players standing outside it.
 - Modules fill a three-dimensional box of Module Slots, sized individually for balance. Building or swapping one takes time, so it isn't practical under fire.
-- A Module under construction can be cancelled for a full refund. A destroyed Module, whether built or still under construction, loses all the resources in it. Construction continues without the Operator as long as the Module survives. Cancelling a Truck Expansion works the same way.
+- A Module under construction can be cancelled for a full refund. A destroyed Module, whether built or still under construction, loses all the resources it cost. What was stored in a destroyed Cargo Hold spills on the ground (pass 5). Construction continues without the Operator as long as the Module survives. Cancelling a Truck Expansion works the same way.
 - Players can both use Manned Turrets and ride inside the Truck when there's room.
+- The back of the Truck (decided with the user in pass 4): the Cab is solid; the back is walkable wherever there's open space between Modules, at any Truck size with two empty slots stacked. The only way in or out is the open rear end. Riders are carried along safely and their spot is kept relative to the Truck (which also answers risk 1 below for the server). While aboard, the client must turn the player's view with the Truck (pass 6).
 - As the Truck grows, some parts of the map stop being drivable, and the map is built with this in mind.
 - Only the Operator uses the Fabricator. Ground Players ask for items through Build Requests. The Fabricator also prints Resupply Packs.
 - Deploying is irreversible for now. Later, the Truck may Fabricate light vehicles, such as two-seater motorcycles, to help with distance.
@@ -95,7 +98,7 @@ The Operator's full feature set:
 - Each friendly entity sees like a point light shining from its chest: walls and objects block it, indoors and outdoors alike. This replaces the earlier "no sight lines within buildings" idea.
 - Surfaces seen at any point are Mapped and drawn dark blue. Surfaces currently Observed are drawn bright blue, updating live as entities move, including through building interiors.
 - Each Unit's and player's Vision Radius shows as a light blue bubble, clipped by the surfaces that block it.
-- Drones follow the same line-of-sight rule from the air, out to a fixed radius.
+- Drones follow the same line-of-sight rule from the air, out to a fixed radius. Roofs block it, so a Drone sees inside a building only through a doorway or by flying in (settled 15 Dec 2026).
 - Enemies and interactable objects appear only while Observed.
 
 ### Ground Players
@@ -103,7 +106,8 @@ The Operator's full feature set:
 - They have a heads-up display with waypoints, Pings and markers.
 - Any entity Observed by another friendly entity appears through walls as a Silhouette: red for enemies, green for friendly entities.
 - Every player can Ping, on their map and at what they are looking at, and use typed party text.
-- Guns and armor have Upgrade Slots for Fabricated Upgrades such as an extended magazine, a scope or a silencer. A gun has no inventory beyond those slots.
+- Guns have Upgrade Slots for Fabricated Upgrades such as an extended magazine, a scope or a silencer. A gun has no inventory beyond those slots.
+- Every Ground Player wears a Suit, which replaced armor on 15 Dec 2026. It takes Suit Upgrades (plating, servos, sensors, life support). The player keeps the Suit through death, but its Upgrades stay on the Corpse (user's decision). See [docs/game/suit.md](docs/game/suit.md).
 - Each Ground Player has their own inventory and can collect and carry Salvage.
 - They can open the Field Map, a top-down 2D version of the Scanner with Mapped and Observed surfaces, Pings, Silhouettes and the Truck, but no command controls.
 - After death, they respawn beside the Truck when a timer expires, with only a simple pistol and a backpack.
@@ -115,7 +119,7 @@ The Operator's full feature set:
 - Destroyed Robots drop what they were carrying.
 - Robots don't unload unless the Truck has room. They hold their load and idle until the Operator tells them to drop it or gives them other orders.
 - Robots can also carry Rocket Parts back to the Truck.
-- Loot comes in three kinds: Metal Ingots (the user says "raw metal"), Rare Metals, and Rocket Parts. The map also has other drops, such as rare weapons and armor for Ground Players.
+- Loot comes in three kinds: Metal Ingots (the user says "raw metal"), Rare Metals, and Rocket Parts. The map also has other drops, such as rare weapons and Suit Upgrades for Ground Players.
 - Loot and Wreckage at fixed points appear once, at the start of the match, and never respawn.
 - Falling Wreckage, pieces of spaceships, comes down at random times and places all match long. It holds Salvage for Robots and scatters loot for players, so a team can't get stuck.
 - Only Robots can break down Wreckage. Like SCVs in StarCraft, a Robot ordered to Wreckage keeps breaking it down and carrying Salvage to the Truck until the Wreckage is used up, then idles near the Truck until it gets new orders.
@@ -125,18 +129,33 @@ The Operator's full feature set:
 - A player can Lock a Job they queued. Later Operators can't cancel it, but its owner can.
 - Finished items go to the Truck Inventory, where Ground Players loot them.
 
-### City
+### Map
 
+- The map combines a city with wide open ground, so the Truck still has somewhere to go once it's too big for the city's streets (user, 15 Dec 2026). Only the city is built so far; the open ground's size, layout and contents aren't designed yet. See [docs/game/map.md](docs/game/map.md).
 - Simple square buildings with gaps as doorways and no doors. Single-storey to start; multi-storey later.
 - One static map for version 1, with fixed spawn points. What appears at each, and how rare it is, is rolled per match.
 - Players, Robots and Drones can all go inside.
 - Uneven terrain, never steep enough to block the Truck.
 
-### Enemies
+### Enemies: the Stranded (decided with the user in pass 5)
 
-- Some are stationary and some hunt the team.
-- The team has to keep moving through the city to gather more resources.
-- Enemy design, including how pressure is applied, gets its own dedicated round later.
+How it all works today: [docs/game/stranded.md](docs/game/stranded.md). The first draft and its reasoning: [docs/ideas/2026-12-15-enemy-factions.md](docs/ideas/2026-12-15-enemy-factions.md).
+
+- The enemy is the **Stranded**: crews who landed before the team and lost their Truck, stuck on the planet. In-universe they scavenge and guard what they have, and want the team's Truck.
+- They mirror the team: a Rifleman (assault rifle; a Marksman variant with a sniper rifle), a Heavy (heavy plating and a belt-fed chaingun fired from the hip), an Engineer (builds and repairs in the field), and Drones and Robots that fly and work alongside them.
+- **All Stranded are on one side** and never fight each other. May change later.
+- **Built like players.** The Stranded are the same kind of thing as players in the simulation: a body, a Suit, gear, a Corpse, the same walking and firing rules. They can board the Truck by its open rear end, just as players can.
+- **They can't touch the Truck Inventory.** Nobody can unless they're on the Truck's team. They can pick up what lies on the ground, such as what spills from a destroyed Cargo Hold.
+- **Mostly passive.** A Crew keeps to itself and attacks only when the team comes within range or attacks it first. A big Truck parked near its Crash Site also provokes it.
+- **Downed and revived**, for both the Stranded and players: at zero health you go Downed, and a teammate (or Crew member) can revive you before you bleed out.
+- **Leftover machines.** A Crew's Drones and Robots are what's left from its own Truck. It can repair them but can't build more.
+- **The chaingun** is a player gun too, unlocked by Research in the Armory branch.
+- **Shouts.** The Stranded call out what they're doing, for flavour and so players can read them. ("Shout", because the glossary keeps "callout" away from Pings.)
+- **The endgame is local.** Only Crews close enough to see or hear the Rocket being built come for it, not every Crew on the map.
+- **No escalation for now.** Crews don't get tougher as the match goes on. Can be revisited.
+- **Tune after the MVP.** The system exists to be playtested; all numbers wait for that.
+- Pressure to keep moving comes from Wreckage running out (the Crews' Robots take it too), provoked Crews hunting the team, and a big Truck provoking Crews near it.
+- A destroyed Cargo Hold now spills everything in it beside the Truck (it used to lose everything but Rocket Parts), following the user's description of the Stranded looting it.
 
 ## Skeleton
 
@@ -145,13 +164,13 @@ Real types and signatures, with pseudocode comments in the functions that aren't
 1. **Whole game (done):** match lifecycle, world state, commands and who may use them, the tick, views, the server room and the client's screens. The Cab, Rocket, respawning and Truck Inventory storage have working logic.
 2. **Foundations (done):** the fixed city, movement and collision, sight lines, pathfinding, and full checking of messages from browsers. Also done here, at the user's request: the Party lobby and Match Queue, the three Queues with Locks, Modules and Expansion, Gear and Upgrades, the Truck Inventory, Repair Kits, turret ammo, loot spawning and Pings. Most of pass 4 is therefore finished.
 3. **Core play (done):** combat, Truck handling, Vision, Units and orders, reloading and Resupply Packs. Also Falling Wreckage, the shotgun and sniper rifle, and team size scaling.
-4. **Economy:** what's left is the real tech tree, walking around inside a moving Truck, and Drones flying over buildings (for now they use streets and doorways like Robots).
-5. **Endgame and enemies:** enemy AI.
-6. **Client and server shell:** screens, prediction, WebSockets.
+4. **Economy (done):** walking around in the back of a moving Truck ([docs/game/truck.md](docs/game/truck.md), `src/sim/systems/truck-back.ts`). Also done this pass: the tech tree (three branches of twelve, agreed by the user; [docs/game/tech-tree.md](docs/game/tech-tree.md)), the Suit, Drones flying over buildings (`src/sim/city/flight.ts`) and Truck Standing Orders (`src/sim/systems/autopilot.ts`).
+5. **Endgame and enemies (done):** the Stranded ([docs/game/stranded.md](docs/game/stranded.md), `src/sim/systems/stranded.ts`), Downed and revives for players, and the chaingun.
+6. **Client and server shell (first slice done):** the real server (`src/server/main.ts`, WebSockets on `/play`), predicted movement (`src/client/client.ts`), and walking and shooting in first person drawn in Babylon.js (`src/client/draw.ts`, plain boxes), with menus and a HUD (`src/client/hud.ts`). The user asked to keep this slice light and simple. A first-person pass the user asked for followed: Shift sprints (a new `sprint` input; 1.6 times walking, forwards only, not while firing or aiming); any mouse button fires, because the user tests on a Mac with one button, so aiming moved to Q (listen for pointer events, not mouse events: Babylon.js cancels pointerdown on the canvas, so no mousedown ever arrives; and a tap is kept until a tick has used it, in the browser and in match.ts, because it can be pressed and let go between two ticks); E is a contextual use key (revive the Downed teammate you're looking at, search a pile, get in or out of the Cab; `src/client/interact.ts`) with a prompt beside the thing; G Pings, its meaning taken from what's under the crosshair; I opens an inventory; guns are drawn in hand and on the Stranded, and each bullet as a tracer (a new `shot` event); health and gun slots along the top; the Stranded are hit in a bigger shape than players (2.2 m tall, `SHAPES.stranded`); and, for testing only (decided with the user), five lone practice targets stand around the Truck at the start and every player spawns with an Assault Rifle and a Rocket Launcher as guns 2 and 3 (`src/sim/content/practice.ts`, `world.practice`, the `practice` option of `createMatch`, which the real server turns on unless `PRACTICE=0`). The real starting kit is still just the pistol, and the chaingun still needs Research. Enemies show health bars (each Stranded keeps its `maxHp`). Guns are drawn from lists of parts in `src/client/gun-models.ts`. Then Scanner Mode, first slice (`src/client/scanner.ts`, `scanner-hud.ts`, and the blue city in draw.ts): E takes the driver's seat, or the passenger seat if it's taken, and Tab changes seats; the passenger seat looks down on the city in blue (Mapped dark, Observed bright, never-seen surfaces not drawn) with markers on the Truck, teammates, Units, enemies, Wreckage, Salvage and Rocket Parts; one click does everything because the user has a one-button trackpad: click or Shift-click a Unit, or drag a box, to select; with Units selected, a click on Wreckage gathers, on Salvage or a Rocket Part fetches, on an enemy attacks, and anywhere else moves; two fingers pan, a pinch zooms; a command bar has Stop, Drop, Repair the Truck, Move and Stop the Truck, and the Standing Order (Hold, Gather, Patrol through clicked points). No simulation changes: the server already checked every order. Slice 2, not started: the Queues, Truck Inventory, Modules and Rocket panels, and the Field Map. Still to do: Drive Mode, the Field Map, turrets, the Rocket, turning the view with the Truck while aboard, fitting Upgrades, the management panels, sound, and sending only what changed. Open for the user: every Crash Site is within hearing (100 m) of the Truck's start, so shooting there draws all four Crews. `npm start` builds the client with esbuild and runs the server; Babylon.js is imported one file at a time to keep the bundle small, and `skipLibCheck` is on because its types mention WebGPU types we don't load. Pointer lock is optional: where a browser refuses it, the keys still work once the page has focus, and the arrow keys look around.
 
 **The user reviews the game logic themself and asked for it to stay easy to read.** Keep content in the lists, rules in small files with plain comments, and scenario names written as rules. Tell them which files to review after each pass.
 
-- Content lists, in `src/sim/content/`: `items.ts` (guns, armor, Upgrades, supplies), `fabrication.ts`, `truck.ts` (Modules and Truck sizes), `research.ts`, `units.ts`, `loot.ts` (including Falling Wreckage), `team-size.ts`, `map.ts`, `balance.ts`. All numbers are placeholders unless marked settled.
+- Content lists, in `src/sim/content/`: `items.ts` (guns, the Suit, Upgrades, supplies), `fabrication.ts`, `truck.ts` (Modules and Truck sizes), `research.ts`, `units.ts`, `loot.ts` (including Falling Wreckage), `team-size.ts`, `map.ts`, `balance.ts`. All numbers are placeholders unless marked settled.
 - `docs/map.svg` is the map drawn. Run `npm run map` after changing `map.ts`.
 - The scenario names in `scenarios/` read as a list of the rules.
 
@@ -172,8 +191,11 @@ Assumptions not yet confirmed by the user:
 - A shot at the Truck damages the Module at that spot, or the Truck where there is none. Explosions damage only the Truck.
 - A Resupply Pack heals fully, fills the gun in your hands and adds two spare magazines for it.
 - Robots carry only Salvage and Rocket Parts. Idle Combat Drones fire at enemies that come close.
+- Gather mode only goes for Wreckage Observed right now; Hold sends idle armed Drones at enemies within 40 m.
+- The Hauler and Gunship are stronger versions of the Robot and Combat Drone. Haulers count as Robots for the free-Robot rule.
+- Drones cross the city 2 m above the tallest roof and come down to hover height (2.5 m) where they arrive. A Repair Drone sent to the Truck stops above it.
 - Team size counts connected players, so it changes if someone drops out.
-- Upgrades fit any Gear with the matching slot. The armor Upgrade, the Research list and the 26-building map are examples made up to have something to work with.
+- Upgrades fit any gun with the matching slot. The 26-building map is an example made up to have something to work with.
 - Deconstructing a Module refunds its full cost.
 - If the Truck is destroyed on the same tick the Rocket would launch, the team loses.
 
@@ -197,7 +219,7 @@ Still open from the interview:
 7. Settled: the Truck Inventory is the Built-in Hold plus every Cargo Hold.
 8. Rocket Parts: which, how many, and where (deferred by the user).
 
-Later rounds: Research and the tech tree with costs, Drones and Repair Drones, light vehicles, Unit control details, and enemy design (its own round).
+Later rounds: tuning Research costs, Drones and Repair Drones, light vehicles, Unit control details, and enemy design (its own round).
 
 ## After the interview
 
@@ -248,7 +270,7 @@ The step number in brackets is the build-order step that first needs each system
 - The Module grid: placement, construction and deconstruction, refunds, destroyed Modules. [5]
 - The Fabrication queue, recipes and Build Requests. [5]
 - Auto Turrets and Manned Turrets. [5]
-- Loot spawning: Wreckage, Rare Metals, Rocket Parts, rare weapons and armor. [4–6]
+- Loot spawning: Wreckage, Rare Metals, Rocket Parts, rare weapons and Suit Upgrades. [4–6]
 - Match flow: Deploy, the Rocket Hull, installing Rocket Parts, the Launch Countdown and aborts, boarding, liftoff, Defeat, the end screen. [6]
 - Research and the tech tree. [7]
 - Truck Expansion, including a walk-in interior while the Truck moves. [7]
