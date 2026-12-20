@@ -1,5 +1,7 @@
 # The server decides what is seen; each client draws the light
 
+**Update (20 Dec 2026, proposed):** how the client draws the bright area has changed, from shadow-casting lights to flat shapes. See [ADR 0007](0007-the-client-draws-sight-as-flat-shapes.md). The split between server and client below stands.
+
 Vision is drawn as a point light from each friendly entity's chest, with walls casting shadows, and that per-pixel lighting is too expensive to run on the server. We therefore split it. The authoritative server decides, with coarse line-of-sight checks, which entities are Observed and which wall panels and terrain tiles become Mapped, and records Mapping at that granularity. Each client draws the bright, currently Observed area and the Vision Radius bubbles itself, as shadow-casting point lights on the GPU, from entity positions it already receives.
 
 ## Considered Options
