@@ -25,6 +25,7 @@ npm run host        # the same, plus a public link to send friends anywhere (see
 npm run scenarios   # plays the rules through the real simulation
 npm run check       # type-checks
 npm run map         # redraws docs/map.svg from src/sim/content/map.ts
+npm run measure     # times a five-player match and sizes the views sent to each player
 ```
 
 Open the address `npm start` prints. Each page gets a party link to share; press Ready, and a match starts once the queue has waited for others (30 seconds). Click the game to play:

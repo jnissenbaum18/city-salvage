@@ -75,7 +75,7 @@ The tick number and phase; you (health, place, backpack, input number); each tea
 - Drawing Drive Mode, the Field Map, turrets and the Rocket. You can drive, but the camera only watches from behind the Truck.
 - The Scanner's second slice: the Queues, the Truck Inventory, Modules and Rocket panels, Vision Radius bubbles, and Pinging on the map.
 - Turning your view with the Truck while you ride in its back.
-- Sending only what changed in each view, not the whole thing.
+- Sending only what changed in each view, not the whole thing. `npm run measure` ([tools/measure.ts](../../tools/measure.ts)) times a five-player match and sizes the views; run it before and after to see the saving. At the last run a view was about 24 KB, roughly 700 KB a second per player at 30 a second (proposed fix: [ADR 0005](../adr/0005-views-are-sent-as-changes.md)).
 - Playing events as sounds and effects.
 - Stopping one broken match from stopping the others, and recording match outcomes for team-size fairness.
 - Hosting on a server of our own. For now the host's computer runs the game, and `npm run host` (tools/host.ts) opens a Cloudflare quick tunnel to it for friends elsewhere; see the README.
