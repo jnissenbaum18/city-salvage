@@ -6,6 +6,8 @@ Status: six design rounds done. The user is now having the whole game written as
 
 To resume, read this file, [GLOSSARY.md](GLOSSARY.md) and [ADR 0001](docs/adr/0001-engine-free-simulation-on-authoritative-server.md) and [ADR 0002](docs/adr/0002-server-decides-vision-client-draws-it.md), then continue with the next pass in "Skeleton", settling the open questions it needs. Use the glossary's terms, and update it as new terms are settled.
 
+**Proposed changes, pending Peter's confirmation (20 Dec 2026):** the sections below still describe the design as built. Don't build from these until Peter confirms them. [ADR 0003](docs/adr/0003-a-match-holds-several-teams.md) groups a team's state so a match can hold several teams (issue #2). [ADR 0004](docs/adr/0004-the-rocket-is-a-module-and-the-truck-stays-mobile.md) removes Deploy: the Rocket becomes a Module on the Truck, and the Truck braces only for the Launch Countdown (issues #12 and #14). Issue #2 also holds a deadline, a random 30 to 45 minute countdown shown as rising heat, that teams can push back with Research.
+
 **Unsettled ideas to fold in:** [notes from a design chat with a friend](docs/ideas/2026-12-14-friend-notes.md) (14 Dec 2026). Several clash with decisions below, above all co-op vs PvP. They are being worked through as a wayfinder map on GitHub issues; don't build from them until settled.
 
 ## The idea

@@ -1,5 +1,7 @@
 # A match holds several teams, each with its own state
 
+**Status: proposed.** Settled between James and Claude on 20 Dec 2026. It rests on the multi-team plan on issue #2, which Peter hasn't confirmed yet. With one team in play it changes nothing a player sees, so it can go ahead before then.
+
 City Salvage starts as co-op: one team of up to five players against the Stranded. Later, several teams will share one map, each racing to launch its own Rocket before the deadline (see issue #2). Today the simulation is written for exactly one team. `World` keeps that team's state as top-level fields (`players`, `truck`, `rocket`, `queues`, `researched`, `knowledge`, `buildRequests`, `pings`, `freeRobotAt`), the match `Phase` and `Outcome` are single values, and `Side` is only `'team'` or `'stranded'`.
 
 We group everything that belongs to one team into a `Team` record, and the `World` holds a map of them. For now every match has exactly one. Co-op plays as before, and several teams later means adding more records, not rewriting the rules.
