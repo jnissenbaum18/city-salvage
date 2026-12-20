@@ -69,6 +69,8 @@
   button.cmd em { display:block; font-style:normal; font-size:11px; color:var(--muted); line-height:1.25; } button.cmd small { white-space:nowrap; margin-left:6px; } button.cmd.on small, button.cmd.on em { color:#fff; }
   #next { display:flex; align-items:center; gap:12px; min-height:54px; background:#FFD23F; color:var(--ink); padding:6px 14px; font-size:15.5px; line-height:1.3; } #next b { font-size:11px; text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; } #tip { font-weight:600; } #next kbd { font-size:14px; background:#fff; border-color:var(--ink); padding:0 6px; }
   #keyStrip { display:flex; flex-wrap:wrap; gap:4px 16px; min-height:30px; padding:8px 2px 0; font-size:13px; color:var(--muted); } #keyStrip kbd { color:var(--ink); background:#fff; font-size:12px; margin-right:2px; }
+  #legend { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12.5px; color:var(--muted); padding:6px 2px 0; align-items:center; } #legend span { display:inline-flex; align-items:center; gap:5px; } #legend i { display:inline-block; background:rgb(37,99,168); font-style:normal; } #legend .bot { width:13px; height:13px; border:solid #2a2a2a; border-width:0 3px; } #legend .mate { width:17px; height:17px; border-radius:50%; color:#fff; font-size:10px; font-weight:700; text-align:center; line-height:17px; } #legend .scout { width:14px; height:13px; clip-path:polygon(50% 0,100% 100%,0 100%); } #legend .troop { width:8px; height:8px; border-radius:50%; } #legend .gun { width:11px; height:11px; transform:rotate(45deg); }
+  #pick .grid3 { margin:6px 0; } #pick .help { min-height:38px; }
   #how { position:fixed; inset:0; background:rgba(23,32,51,.6); display:grid; place-items:center; z-index:4; padding:16px; } #how.off { display:none; } #how .card { max-width:520px; padding:22px 28px; font-size:15px; max-height:100%; overflow:auto; } #how .goal { font-size:20px; line-height:1.35; margin-top:0; }
   #how .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; } #how .two div { background:var(--bg); border-radius:6px; padding:10px 14px; } #how .two p { margin:5px 0 0; } #how kbd { font-size:13px; margin-right:2px; } #howGo { background:var(--ink); color:#fff; border-color:var(--ink); font-size:16px; font-weight:600; padding:8px 28px; }
   button.cmd.has { opacity:1; border-color:#9cc7ab; background:#f1f8f3; }
@@ -81,12 +83,13 @@
 <div id="join"><form class="card"><b style="font-size:17px">Join the match</b><p class="help" id="joinMsg">Your teammates will see this name.</p><input id="name" maxlength="16" placeholder="Your name" autocomplete="off"><button>Join</button></form></div>
 <div id="how" class="off"><div class="card" role="dialog" aria-label="How to play">
   <p class="goal">Two teams are stuck on a desert planet. <b>The first to launch a Rocket wins.</b></p>
-  <p>One person runs the base from the Truck's <b>Cab</b>. Everyone else fights and gathers <b>on foot</b>. You can swap whenever you like.</p>
+  <p>On foot, you <b>open things up and fight</b>. Robots do the mining and carrying, so keep them alive. One person can run the base from the Truck's <b>Cab</b>. You can swap whenever you like.</p>
   <div class="two">
-    <div><b>On foot</b><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk</p><p>Mouse to aim, click to shoot</p><p><kbd>E</kbd> to pick things up</p></div>
+    <div><b>On foot</b><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk</p><p>Mouse to aim, click to shoot</p><p><kbd>E</kbd> to pick up, or call Robots</p></div>
     <div><b>In the Cab</b><p>Click to select</p><p>Right-click to send</p><p><kbd>Q</kbd> Robot, <kbd>E</kbd> Scout Drone</p></div>
   </div>
   <p>Press <kbd>G</kbd> next to the Truck to get in or out. The yellow line above the map always tells you what to do next, and the yellow arrow shows you where.</p>
+  <div id="pick"></div>
   <button id="howGo">Play</button>
 </div></div>
 <main>
@@ -96,9 +99,11 @@
     <div id="next"><b>Do this next</b><span id="tip"></span></div>
     <div id="stage"><canvas id="map" width="1200" height="800"></canvas><canvas id="mini" title="Minimap"></canvas></div>
     <div id="keyStrip"></div>
+    <div id="legend"><b>On your team:</b> <span><i class="bot"></i>Robot: gathers by itself, built at the Truck</span><span><i class="mate">S</i>Teammate, named by Suit</span><span><i class="scout"></i>Scout Drone</span><span><i class="troop"></i>Trooper: fights by itself, from phase 3</span><span><i class="gun"></i>Field turret</span></div>
     <div class="bar">
       <button id="howBtn">How to play</button>
       <button id="pause">Pause</button>
+      <button id="names">Names on the map: on</button>
       <span style="width:12px"></span>
       <button data-sc="full">Start a full match</button>
       <button data-sc="phase2">Jump to phase 2</button>
@@ -112,12 +117,12 @@
         <table class="keys">
           <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>Walk. <b>Aim with the mouse, hold left-click to shoot.</b></td></tr>
           <tr><td><kbd>Q</kbd></td><td>Your Suit's ability, where you aim</td></tr>
-          <tr><td><kbd>E</kbd></td><td>Pull a piece out of opened Wreckage, pick something up (also the Rocket part), or put it down</td></tr>
+          <tr><td><kbd>E</kbd></td><td>Call Robots to opened Wreckage (press again to carry a piece yourself), pick something up (also the Rocket part), or put it down</td></tr>
           <tr><td><kbd>G</kbd></td><td>Next to the Truck: get in the Cab</td></tr>
           <tr><td><kbd>F</kbd> · <kbd>V</kbd></td><td>Next to the Truck: buy a better weapon · Suit plating (your own Salvage)</td></tr>
           <tr><td>Right-click</td><td>Ping a spot or Wreckage, or <b>tag an enemy</b> so your whole team sees its outline</td></tr>
         </table>
-        <div class="help" style="margin-top:6px">Stand on Wreckage to mine it. <b>Stand still on a marked wall or trench to build it.</b> To fit a Rocket part, carry it into the yellow circle and stand still. Walk to the Truck or an Outpost to drop things off. Standing by the Truck heals you, and fixes it if it's broken.</div>
+        <div class="help" style="margin-top:6px">You don't mine: Robots do. You earn your own Salvage by opening Wreckage, walking Robots home, raiding Crash Sites, fitting Rocket parts and winning fights. <b>Stand still on a marked wall or trench to build it.</b> To fit a Rocket part, carry it into the yellow circle and stand still. Walk to the Truck or an Outpost to drop things off. Standing by the Truck heals you, and fixes it if it's broken.</div>
         <b style="display:block;margin-top:10px">In the Cab</b>
         <table class="keys">
           <tr><td>Left-click / drag a box</td><td>Select Units or the Truck. <kbd>Shift</kbd> adds. Double-click selects every Unit of that type.</td></tr>
@@ -155,13 +160,18 @@
           <li><b>Robots</b> bring back rough scrap: Metal, and a trace of Cores.</li>
           <li><b>Rich Wreckage</b> starts at grade 100%. Shots that miss the yellow spot lower it. The Blast charge is quick but costs 10%.</li>
           <li><b>The Refinery</b> decides how much you get out of a piece. Very clean Core pieces also hold a little Rare Metals.</li>
-          <li>There is no luck in it: the label shows what you will get before you carry it home.</li>
+          <li>There is no luck in it: the label shows what you will get.</li>
+          <li><b>Three kinds of lock:</b> one moving spot; two spots to break within 6 seconds; and an alarm that brings a Crew of Stranded.</li>
+          <li><b>Robots carry the pieces home.</b> If one is destroyed, its piece falls on the ground for anyone to take. Robots work and walk faster near a Miner.</li>
         </ul></div>
     </div>
     </details>
     <div class="cols">
       <div class="card"><b>After each match, ask yourself</b>
       <ul class="help">
+        <li>On foot, did you ever feel like a bot? When?</li>
+        <li>Which of the three locks was the most fun?</li>
+        <li>Was walking the Robots home exciting, or dull?</li>
         <li>Was defending a Rocket stage exciting, or just waiting?</li>
         <li>Did you ever go and stop theirs? Did it feel worth it?</li>
         <li>Was fitting the part a good moment, or a chore?</li>
@@ -193,8 +203,8 @@
 const Sim = (() => {
   const W = 2400, H = 1600, CELL = 60, GW = Math.ceil(W / CELL), GH = Math.ceil(H / CELL);
   const UNITS = {
-    robot:   { name: 'Robot',       cost: 25, time: 5, hp: 40,  speed: 50,  mine: 2.5, carry: 10, dps: 0,  range: 0,   vision: 130 },
-    hauler:  { name: 'Hauler',      cost: 60, time: 9, hp: 120, speed: 36,  mine: 4, carry: 30, dps: 0,  range: 0,   vision: 130, needs: 'haulers' },
+    robot:   { name: 'Robot',       cost: 25, time: 5, hp: 40,  speed: 50,  mine: 1.6, carry: 10, dps: 0,  range: 0,   vision: 130 },
+    hauler:  { name: 'Hauler',      cost: 60, time: 9, hp: 120, speed: 36,  mine: 2.6, carry: 30, dps: 0,  range: 0,   vision: 130, needs: 'haulers' },
     scout:   { name: 'Scout Drone', cost: 30, time: 5, hp: 45,  speed: 150, mine: 0, carry: 0,  dps: 0,  range: 0,   vision: 320 },
     trooper: { name: 'Trooper',     cost: 0,  time: 0, hp: 35,  speed: 62,  mine: 0, carry: 0,  dps: 6,  range: 95,  vision: 150, auto: true },
     turret:  { name: 'Field turret', cost: 0, time: 0, hp: 110, speed: 0,   mine: 0, carry: 0,  dps: 16, range: 150, vision: 170, auto: true },
@@ -203,7 +213,7 @@ const Sim = (() => {
   const counts = u => !UNITS[u.kind].auto; // Troopers and field turrets don't count against the Unit limit
   // hp: × the normal health. every: seconds between your shots. cut: how fast this Suit breaks weak points.
   const SUITS = {
-    Miner:    { mine: 8, dps: 12, speed: 70, hp: 1,   range: 150, every: 0.2,  cut: 50, sight: 330, letter: 'M', cd: 16, ability: 'Blast charge', about: 'Opens rich Wreckage fast and clean, carries pieces almost at full speed, works on it while it is hot.', abText: 'breaks 2 weak points, but costs 10% grade; also hurts anyone close' },
+    Miner:    { mine: 8, dps: 12, speed: 70, hp: 1,   range: 150, every: 0.2,  cut: 50, sight: 330, letter: 'M', cd: 16, ability: 'Blast charge', about: 'Leads the Robots: they work and walk much faster near you. Opens rich Wreckage fastest, even while it is hot.', abText: 'wrecks walls and turrets, or breaks 2 weak points for 10% grade' },
     Engineer: { mine: 4, dps: 12, speed: 70, hp: 1.1, range: 150, every: 0.2,  cut: 18, sight: 330, letter: 'E', cd: 28, ability: 'Field turret', about: 'Fixes the Truck and fits Rocket parts twice as fast, and sets up turrets.', abText: 'sets up a turret for 25 seconds' },
     Soldier:  { mine: 3, dps: 24, speed: 80, hp: 1.1, range: 150, every: 0.2,  cut: 18, sight: 350, letter: 'S', cd: 12, ability: 'Grenade', about: 'Good at every kind of fight.', abText: 'explodes where you aim' },
     Marksman: { mine: 3, dps: 22, speed: 74, hp: 0.8, range: 270, every: 0.9,  cut: 14, sight: 460, letter: 'K', cd: 20, ability: 'Tag', about: 'Sees and shoots furthest. Slow shots, little health.', abText: 'outlines every enemy near you for the whole team' },
@@ -233,22 +243,23 @@ const Sim = (() => {
   // The Refinery sorts what comes back. y: share of the Cores and Rare Metals it gets out. metal: × the Metal.
   const REFINE = { y: [0.6, 0.75, 0.9, 1], metal: [1, 1.15, 1.3, 1.45], cost: [70, 100, 140], cores: [0, 1, 2] };
   const STAGES = [
-    { name: 'Frame', metal: 250, cores: 4, rare: 0 }, { name: 'Hull', metal: 350, cores: 6, rare: 0 },
-    { name: 'Engines', metal: 400, cores: 3, rare: 2 }, { name: 'Flight computer', metal: 450, cores: 3, rare: 3 },
+    { name: 'Frame', metal: 700, cores: 12, rare: 0 }, { name: 'Hull', metal: 750, cores: 13, rare: 0 },
+    { name: 'Engines', metal: 800, cores: 9, rare: 4 }, { name: 'Flight computer', metal: 900, cores: 9, rare: 5 },
   ];
   const R = {
     deposit: 42, mineRange: 20, truckHp: 1200, truckRange: 150, truckDps: 16,
     outpostHp: 300, outpostCost: 60, outpostBuild: 12, outpostRange: 140, outpostDps: 12, maxOutposts: 3,
     seatRange: 75, repairTime: 8, gpHp: 150, gpRange: 110, youDamage: 1.4, koDamage: 420, koCost: 100, koSafe: 20,
-    heal: 14, gunCosts: [10, 20, 30], gunStep: 0.25, plateCosts: [15, 30], plateStep: 0.25, gpCarry: 15, respawn: 8,
+    heal: 14, gunCosts: [15, 30, 50], gunStep: 0.25, plateCosts: [20, 40], plateStep: 0.25, gpCarry: 15, respawn: 8,
     vision: { truck: 380, outpost: 240 }, fitTime: 8, fitReach: 45, contest: 120, siteAway: 115, slip: 0.012, turretCost: 50, maxTurrets: 4, turretReach: 340, sloppy: 0.12, minGrade: 0.2, requestEvery: 40,
-    cracks: 5, wpHp: 40, hot: 12, grab: 42, pull: 3, richR: 28, dropEvery: 40, rareEvery: 60, scanEvery: 40, tradeCost: 60,
+    cracks: 5, wpHp: 40, hot: 12, grab: 42, pull: 3, richR: 28, dropEvery: 55, rareEvery: 75, scanEvery: 40, tradeCost: 60,
+    haulTime: 4, crew: 3, lead: 180, escort: 200, twinTime: 6, payEscort: 6, payFit: 10, payKill: { gp: 5, unit: 1, stray: 0 },
     researchCores: 2, waveEvery: 25, waveSize: 4, waveMax: 14, slots: [0, 2, 4, 5], moduleTime: 10, homeLow: 0.2,
   };
   const defaultConfig = {
-    truckSpeed: 22, forecast: 12, homeWreck: 22, dropSites: 2, startRobots: 5,
+    truckSpeed: 22, forecast: 12, homeWreck: 38, dropSites: 2, startRobots: 5,
     parkedToBuild: true, autoGather: true, fog: true, rivalOn: true, rivalAggro: 1,
-    stageTime: 40, launchTime: 60, matchLength: 1800,
+    stageTime: 60, launchTime: 75, matchLength: 2700,
     rocket: 'defend',    // defend (Truck locked, enemies can stop it, someone fits the part) | button (pay and wait)
     knockouts: 'on',     // on | off: can people on foot knock the Truck out?
     personal: 0.2,       // share of each delivery the person who carried it keeps
@@ -378,9 +389,9 @@ const Sim = (() => {
 
   function addWreck(s, x, y, amount, landed, extra) {
     const w = Object.assign({ id: 'w' + s.nextId++, kind: 'small', x: clampX(x), y: clampY(y), amount, max: amount, landAt: landed ? s.t : s.t + s.config.forecast, landed, dropped: false,
-      sealed: false, cracks: 0, wp: 0, wpHp: R.wpHp, cores: 0, coreKind: 'core', grade: 1, hotUntil: 0, known: { blue: true, red: true } }, extra);
+      sealed: false, lock: 'spot', cracks: 0, wp: 0, wpHp: R.wpHp, wp2Hp: R.wpHp, half: null, cores: 0, coreKind: 'core', grade: 1, hotUntil: 0, known: { blue: true, red: true } }, extra);
     if (w.kind !== 'small') { w.sealed = true; w.wp = rand(s) * Math.PI * 2; }
-    Object.assign(w, clearOf(w.x, w.y, w.kind === 'small' ? 14 : 52)); s.wreck.push(w); return w;
+    Object.assign(w, clearOf(w.x, w.y, w.kind === 'small' ? 14 : 68)); s.wreck.push(w); return w;
   }
   function makeTeam(id, x, y) {
     return {
@@ -472,7 +483,7 @@ const Sim = (() => {
 
   // --- the Stranded: Crews who keep to themselves until you come close or hurt them ---
   const STRAYS = { rifle: { hp: 55, dps: 6, range: 115, speed: 62 }, heavy: { hp: 170, dps: 15, range: 100, speed: 40 } };
-  const CREWS = { small: { who: ['rifle', 'rifle', 'rifle'], team: 30, own: 12 }, big: { who: ['rifle', 'rifle', 'rifle', 'rifle', 'heavy'], team: 60, own: 22 } };
+  const CREWS = { small: { who: ['rifle', 'rifle', 'rifle'], team: 30, own: 12 }, big: { who: ['rifle', 'rifle', 'rifle', 'rifle', 'heavy'], team: 60, own: 22 }, alarm: { who: ['rifle', 'rifle', 'rifle'], team: 20, own: 8 } };
   function addCamp(s, x, y, size) {
     const c = { id: 'c' + s.nextId++, x, y, size, mad: 0, by: null, known: { blue: false, red: false }, cleared: false };
     s.camps.push(c);
@@ -480,6 +491,11 @@ const Sim = (() => {
       const a = i / all.length * Math.PI * 2, r = kind === 'heavy' ? 0 : 38, hx = x + Math.cos(a) * r, hy = y + Math.sin(a) * r;
       s.strays.push({ id: 's' + s.nextId++, cls: 'stray', team: 'stray', camp: c.id, kind, x: hx, y: hy, hx, hy, hp: STRAYS[kind].hp, shot: null });
     });
+  }
+  function raiseAlarm(s, w, g) { // some Wreckage is rigged: opening it calls in a Crew, who come for whoever is there
+    w.alarmed = true; const a = rand(s) * Math.PI * 2, c = { id: 'c' + s.nextId++, x: w.x, y: w.y, size: 'alarm', alarm: true, mad: s.t + 40, by: g.team, known: { blue: false, red: false }, cleared: false }; s.camps.push(c);
+    CREWS.alarm.who.forEach((kind, i) => { const p = clearOf(w.x + Math.cos(a + i * 0.16) * 240, w.y + Math.sin(a + i * 0.16) * 240, 10), h = i * 2.1; s.strays.push({ id: 's' + s.nextId++, cls: 'stray', team: 'stray', camp: c.id, kind, x: p.x, y: p.y, hx: w.x + Math.cos(h) * 45, hy: w.y + Math.sin(h) * 45, hp: STRAYS[kind].hp, shot: null }); });
+    if (g.team === 'blue') log(s, 'An alarm! A Crew of Stranded is coming for that Wreckage.', 'blue');
   }
   function stepCamps(s, dt) {
     const teams = Object.values(s.teams);
@@ -490,8 +506,9 @@ const Sim = (() => {
         c.cleared = true; const tm = s.teams[c.by], def = CREWS[c.size]; if (!tm) continue;
         tm.salvage += def.team; tm.earned += def.team; tm.by.camps += def.team; tm.campsDone++; flag(s, tm.id, 'camp');
         for (const g of tm.gps) if (!g.dead && dist(g, c) < 320) { g.own += def.own; if (g.human) flag(s, tm.id, 'campYou'); }
-        s.floats.push({ x: c.x, y: c.y - 30, text: `Stash: +${def.team} team, +${def.own} own`, team: tm.id, born: s.t });
+        s.floats.push({ x: c.x, y: c.y - 30, text: `${c.alarm ? 'Fought them off' : 'Stash'}: +${def.team} team, +${def.own} own`, team: tm.id, born: s.t });
         if (c.size === 'big') s.loose.push({ id: 'l' + s.nextId++, kind: 'core', grade: 0.8, x: c.x, y: c.y });
+        if (c.alarm) { if (tm.id === 'blue') log(s, 'Fought off the Crew that answered the alarm.', 'blue'); continue; }
         log(s, `${teamName(tm.id)} cleared a Crash Site and took its Stash${c.size === 'big' ? ', and it had a Core piece' : ''}.`, tm.id);
         continue;
       }
@@ -512,14 +529,14 @@ const Sim = (() => {
   function createState(config, scenario) {
     const c = Object.assign({}, defaultConfig, config || {});
     const s = { config: c, t: 0, phase: 1, phaseAt: 0, seed: 20261219, nextId: 1, wreck: [], works: [], loose: [], units: [], strays: [], camps: [], teams: {}, log: [], floats: [], fx: [], flags: {}, players: {}, swaps: 0,
-      nextDrop: 0, nextRare: 0, nextLook: 0, winner: null, why: '', scenario };
+      nextDrop: 75, nextRare: 0, nextLook: 0, winner: null, why: '', scenario };
     const at = { phase2: [640, 1060], phase3: [820, 980] }[scenario] || [420, 1180];
     const blue = s.teams.blue = makeTeam('blue', at[0], at[1]), red = s.teams.red = makeTeam('red', W - at[0], H - at[1]);
     const both = (x, y, f) => { f(x, y, 'blue'); f(W - x, H - y, 'red'); }; // both sides get the same start, turned around
     const late = scenario === 'phase2' ? 2 : scenario === 'phase3' ? 3 : 1, hidden = () => ({ blue: false, red: false });
     for (const tm of [blue, red]) {
       for (const suit of ['Miner', 'Engineer', 'Soldier']) tm.gps.push(newGp(tm, tm.id + '-' + suit, suit, tm.truck.x + (tm.gps.length - 1) * 26, tm.truck.y + 44));
-      tm.salvage = [0, 100, 260, 400][late]; tm.comps = [0, 1, 4, 6.5][late]; tm.rocket = late === 3 ? 1 : 0;
+      tm.salvage = [0, 100, 450, 800][late]; tm.comps = [0, 1, 8, 13.5][late]; tm.rocket = late === 3 ? 1 : 0;
       for (let i = 0; i < [0, c.startRobots, 8, 10][late]; i++) spawnUnit(s, tm, 'robot');
       if (late > 1) { tm.mods.refinery = true; tm.refine = 1; tm.mods.medbay = true; spawnUnit(s, tm, 'scout'); }
       if (late > 2) { tm.mods.armory = true; tm.mods.mast = true; tm.done.cutters = true; }
@@ -528,7 +545,7 @@ const Sim = (() => {
     for (let i = 0; i < (late === 1 ? c.homeWreck : 3); i++) { const a = rand(s) * Math.PI * 2, d = 90 + rand(s) * 250; both(blue.home.x + Math.cos(a) * d, blue.home.y + Math.sin(a) * d, (x, y, t) => addWreck(s, x, y, 50, true, { home: t, known: { blue: t === 'blue', red: t === 'red' } })); }
     for (const tm of [blue, red]) tm.homeStart = s.wreck.filter(w => w.home === tm.id).reduce((n, w) => n + w.amount, 0) || 1;
     const j = () => (rand(s) - 0.5) * 100;
-    for (const [x, y] of [[900, 1330], [480, 620]]) { const jx = j(), jy = j(); both(x + jx, y + jy, (a, b) => addWreck(s, a, b, 150, true, { kind: 'rich', cores: 1, known: hidden() })); }
+    for (const [x, y, lock, cores] of [[900, 1330, 'spot', 2], [480, 620, 'twin', 2], ...(late === 1 ? [[720, 1480, 'alarm', 2]] : [])]) { const jx = j(), jy = j(); both(x + jx, y + jy, (a, b) => addWreck(s, a, b, 150, true, { kind: 'rich', lock, cores, known: hidden() })); }
     if (late === 1) for (const [x, y] of [[740, 900], [170, 760]]) { const jx = j() * 0.6, jy = j() * 0.6; both(x + jx, y + jy, (a, b) => addCamp(s, a, b, 'small')); }
     if (late < 3) both(1050, 420, (a, b) => addCamp(s, a, b, 'big'));
     emptyCab(s, blue, 15);
@@ -550,14 +567,19 @@ const Sim = (() => {
     const c = s.config, ids = c.rivalOn ? ['blue', 'red'] : ['blue'];
     if (s.phase === 1 && ids.some(id => homeLeft(s, id) <= R.homeLow)) startPhase(s, 2);
     if (s.phase === 2 && ids.some(id => s.teams[id].rocket >= 1)) startPhase(s, 3);
+    if (s.phase === 1 && s.t >= s.nextDrop) { // small drops close to each Truck, so there's something to race for from the start
+      s.nextDrop = s.t + 70; const lock = ['spot', 'twin', 'alarm'][Math.floor(rand(s) * 3)]; let q = null;
+      for (let i = 0; i < 40; i++) { q = { x: 150 + rand(s) * 750, y: 560 + rand(s) * 960 }; if (dist(q, s.teams.blue.home) > 260 && s.wreck.every(w => w.kind === 'small' || dist(w, q) > 200) && s.camps.every(c => c.cleared || dist(c, q) > 170)) break; }
+      if (s.wreck.filter(w => w.kind === 'rich').length < 10) { for (const z of [q, { x: W - q.x, y: H - q.y }]) addWreck(s, z.x, z.y, 110, false, { kind: 'rich', lock, cores: 1 }); log(s, `Sky: a drop is coming down near each Truck, landing in ${c.forecast}s.`); }
+    }
     if (s.phase >= 2 && s.t >= s.nextDrop) {
       s.nextDrop = s.t + R.dropEvery * (s.phase === 3 ? 1.5 : 1);
       if (s.wreck.filter(w => w.kind === 'rich').length < 8) {
         for (let k = 0; k < Math.ceil(c.dropSites / 2); k++) { // pairs, so neither side is luckier
           let p = null;
           for (let i = 0; i < 40; i++) { p = { x: 420 + rand(s) * 760, y: 160 + rand(s) * (H - 320) }; if (s.wreck.every(w => w.kind === 'small' || dist(w, p) > 220) && s.camps.every(q => q.cleared || dist(q, p) > 200)) break; }
-          const amount = Math.round(150 + rand(s) * 70);
-          for (const q of [p, { x: W - p.x, y: H - p.y }].slice(0, c.dropSites - k * 2)) addWreck(s, q.x, q.y, amount, false, { kind: 'rich', cores: 2 });
+          const amount = Math.round(150 + rand(s) * 70), lock = ['spot', 'twin', 'alarm'][Math.floor(rand(s) * 3)];
+          for (const q of [p, { x: W - p.x, y: H - p.y }].slice(0, c.dropSites - k * 2)) addWreck(s, q.x, q.y, amount, false, { kind: 'rich', lock, cores: 2 });
         }
         log(s, `Sky: big drops are coming down, landing in ${c.forecast}s.`);
       }
@@ -566,7 +588,7 @@ const Sim = (() => {
       s.nextRare = s.t + R.rareEvery;
       if (s.wreck.filter(w => w.kind === 'rare').length < 2) {
         const a = rand(s) * Math.PI * 2, d = rand(s) * 260;
-        addWreck(s, W / 2 + Math.cos(a) * d, H / 2 + Math.sin(a) * d, 120, false, { kind: 'rare', cores: 2, coreKind: 'rare', landAt: s.t + c.forecast + 8 });
+        addWreck(s, W / 2 + Math.cos(a) * d, H / 2 + Math.sin(a) * d, 120, false, { kind: 'rare', lock: 'twin', cores: 2, coreKind: 'rare', landAt: s.t + c.forecast + 8 });
         log(s, `Sky: Rare Metals are coming down in the middle, landing in ${c.forecast + 8}s. Both Rockets need them.`);
       }
     }
@@ -594,9 +616,9 @@ const Sim = (() => {
       for (const v of eyes) for (let cy = Math.max(0, Math.floor((v.y - v.r) / CELL)); cy <= Math.min(GH - 1, Math.floor((v.y + v.r) / CELL)); cy++)
         for (let cx = Math.max(0, Math.floor((v.x - v.r) / CELL)); cx <= Math.min(GW - 1, Math.floor((v.x + v.r) / CELL)); cx++)
           if (!tm.map[cy * GW + cx] && spots(v, (cx + 0.5) * CELL, (cy + 0.5) * CELL)) tm.map[cy * GW + cx] = 1;
-      for (const w of s.wreck) if (!w.known[tm.id] && finds(w)) { w.known[tm.id] = true; if (tm.id === 'blue' && w.kind !== 'small') { flag(s, 'blue', 'found'); log(s, 'Found: rich Wreckage. A Miner can open it up.', 'blue'); } }
+      for (const w of s.wreck) if (!w.known[tm.id] && finds(w)) { w.known[tm.id] = true; if (tm.id === 'blue') w.foundAt = s.t; if (tm.id === 'blue' && w.kind !== 'small') { flag(s, 'blue', 'found'); log(s, 'Found: rich Wreckage. Someone on foot can open it up.', 'blue'); } }
       for (const w of s.works) if (!w.known[tm.id] && finds(w)) w.known[tm.id] = true;
-      for (const c of s.camps) if (!c.known[tm.id] && finds(c)) { c.known[tm.id] = true; if (tm.id === 'blue') { flag(s, 'blue', 'found'); log(s, `Found: a ${c.size} Crash Site, guarding a Stash.`, 'blue'); } }
+      for (const c of s.camps) if (!c.alarm && !c.known[tm.id] && finds(c)) { c.known[tm.id] = true; if (tm.id === 'blue') { c.foundAt = s.t; flag(s, 'blue', 'found'); log(s, `Found: a ${c.size} Crash Site, guarding a Stash.`, 'blue'); } }
       const scouts = s.units.filter(u => u.team === tm.id && u.kind === 'scout');
       for (const e of targetsOf(s, tm.id, true)) if (e.cls !== 'stray' && scouts.some(u => dist(u, e) < 240)) e.tagged = s.t + 3;
     }
@@ -644,18 +666,46 @@ const Sim = (() => {
     }
     if (tgt.cls === 'stray') { const c = s.camps.find(q => q.id === tgt.camp); c.mad = s.t + 8; if (shooter.team !== 'stray') c.by = shooter.team; }
     const tm = s.teams[shooter.team]; if (tm) tm.dmg[shooter.cls === 'gp' ? 'people' : shooter.cls === 'unit' ? 'troops' : 'truck'] += amt;
-    if (tgt.cls === 'gp') damageGp(s, tgt, amt); else tgt.hp -= amt;
+    const was = alive(tgt); if (tgt.cls === 'gp') damageGp(s, tgt, amt); else tgt.hp -= amt;
+    if (was && shooter.cls === 'gp' && !alive(tgt)) shooter.own += R.payKill[tgt.cls] || 0;
     shooter.shot = { x: tgt.x, y: tgt.y, until: s.t + 0.08 };
     if (tgt.cls === 'gp' && dist(shooter, tgt) > sightOf(tgt)) tgt.hitBy = { id: shooter.id, until: s.t + 1.5 }; // shot from beyond your sight: you get a glimpse of who
   }
   const spoil = (w, n) => { w.grade = Math.max(R.minGrade, w.grade - n); };
   function crack(s, w, n, g) {
     if (!w.sealed) return;
-    w.cracks += n; w.wpHp = R.wpHp; w.wp = (w.wp + 1.2 + rand(s) * 3.6) % (Math.PI * 2);
+    if (w.lock === 'alarm' && !w.alarmed) raiseAlarm(s, w, g);
+    w.cracks += n; w.wpHp = w.wp2Hp = R.wpHp; w.half = null; w.wp = (w.wp + 1.2 + rand(s) * 3.6) % (Math.PI * 2);
     if (w.cracks < R.cracks) return;
-    w.sealed = false; if (g.human) { s.players[g.pid].opened++; flag(s, g.team, 'crack'); }
-    s.floats.push({ x: w.x, y: w.y - 40, text: `Opened: grade ${Math.round(w.grade * 100)}%`, team: g.team, born: s.t });
+    w.sealed = false; const pay = 5 + 7 * w.grade; g.own += pay; callCrew(s, s.teams[g.team], w); if (g.human) { s.players[g.pid].opened++; flag(s, g.team, 'crack'); }
+    s.floats.push({ x: w.x, y: w.y - 40, text: `Opened: grade ${Math.round(w.grade * 100)}%, +${Math.round(pay)} own`, team: g.team, born: s.t });
     if (g.team === 'blue') log(s, `${nameOf(g)} opened ${w.kind === 'rare' ? 'the Rare Metals site' : 'rich Wreckage'}. Grade ${Math.round(w.grade * 100)}%.`, g.team);
+  }
+
+  // --- people unlock, Robots haul ---
+  const crewFor = (s, tm, w) => s.units.filter(u => u.team === tm.id && u.order.type === 'haul' && !u.heavy && u.order.wreckId === w.id).length;
+  function callCrew(s, tm, w) { // sends the nearest free Robots to fetch what's inside
+    const free = s.units.filter(u => u.team === tm.id && gathers(u) && u.hp > 0 && !u.heavy && u.order.type !== 'haul').sort((a, b) => dist(a, w) - dist(b, w)), n = Math.min(R.crew, w.cores - crewFor(s, tm, w), free.length);
+    for (let i = 0; i < n; i++) free[i].order = { type: 'haul', wreckId: w.id, p: 0 };
+    return Math.max(0, n);
+  }
+  const led = (s, u) => s.teams[u.team].gps.some(g => g.suit === 'Miner' && !g.dead && dist(g, u) < R.lead);
+  function stepHaul(s, tm, u, dt) {
+    const o = u.order, boss = led(s, u), spd = UNITS[u.kind].speed * (boss ? 1.4 : 1);
+    if (u.heavy) {
+      for (const g of tm.gps) if (!g.dead && dist(g, u) < R.escort) { u.guard = u.guard || {}; u.guard[g.id] = (u.guard[g.id] || 0) + dt; }
+      const dp = nearestDropoff(tm, u); if (!inReach(u, dp)) { moveToward(u, dp.x, dp.y, spd * 0.85, dt); return; }
+      const v = sortIn(s, tm, u.heavy, u.grade, dp), who = tm.gps.filter(g => (u.guard || {})[g.id] > 3);
+      for (const g of who) { g.own += R.payEscort; if (g.human) { const p = s.players[g.pid]; p.cores++; p.grades = (p.grades || 0) + u.grade; flag(s, tm.id, 'core'); s.floats.push({ x: g.x, y: g.y - 30, text: `Escort: +${R.payEscort} own`, team: tm.id, born: s.t }); } }
+      if (tm.id === 'blue' || u.heavy === 'rare') log(s, `A ${teamName(tm.id)} Robot brought home ${HEAVY[u.heavy]}${tm.id === 'blue' ? `: ${sortedText(v)}` : ''}.`, tm.id);
+      if (u.carry > 0.5) { deposit(s, tm, u.carry, dp); u.carry = 0; }
+      u.heavy = null; u.guard = null; const w = wreckById(s, o.wreckId); u.order = w && !w.sealed && w.cores > crewFor(s, tm, w) - 1 ? { type: 'haul', wreckId: w.id, p: 0 } : { type: 'idle' }; u.idleSince = s.t; return;
+    }
+    const w = wreckById(s, o.wreckId); if (!w || w.cores < 1) { u.order = { type: 'idle' }; u.idleSince = s.t; return; }
+    if (dist(u, w) > R.mineRange + 8) { moveToward(u, w.x, w.y, spd * 1.2, dt); return; }
+    if (isHot(s, w) && !boss) return;
+    o.p += dt / R.haulTime * (boss ? 1.6 : 1); if (o.p < 1) return;
+    w.cores--; u.heavy = w.coreKind; u.grade = w.grade;
   }
 
   // You aim and shoot: the first enemy along the line takes the hit. Sealed Wreckage stops shots, and its glowing weak point is how you open it.
@@ -678,15 +728,19 @@ const Sim = (() => {
       if (g.cloak > s.t) amt += 60;
       fire(s, g, hit, amt); g.hitMark = { ...end, until: s.t + 0.2 };
     } else if (wreck) {
-      const p = { x: wreck.x + Math.cos(wreck.wp) * R.richR, y: wreck.y + Math.sin(wreck.wp) * R.richR };
-      if (dist(p, end) < 14) { wreck.wpHp -= suit.cut * suit.every; g.hitMark = { ...end, until: s.t + 0.2 }; if (wreck.wpHp <= 0) crack(s, wreck, 1, g); }
+      const at = a => ({ x: wreck.x + Math.cos(a) * R.richR, y: wreck.y + Math.sin(a) * R.richR }), twin = wreck.lock === 'twin';
+      const i = dist(at(wreck.wp), end) < 14 ? 0 : twin && dist(at(wreck.wp + Math.PI), end) < 14 ? 1 : -1, hp = i ? 'wp2Hp' : 'wpHp';
+      if (i >= 0) {
+        g.hitMark = { ...end, until: s.t + 0.2 };
+        if (wreck[hp] > 0 && (wreck[hp] -= suit.cut * suit.every) <= 0) { if (!twin) crack(s, wreck, 1, g); else if (wreck.half) crack(s, wreck, 2, g); else wreck.half = { i, until: s.t + R.twinTime }; }
+      }
       else { spoil(wreck, R.sloppy * suit.every); wreck.spoilt = s.t; } // a sloppy cut ruins some of the good stuff
     }
     g.cloak = 0; g.shot = { ...end, until: s.t + 0.08 };
   }
   function boom(s, g, x, y, r, amt) {
     s.fx.push({ x, y, r, until: s.t + 0.35 });
-    for (const e of targetsOf(s, g.team, true)) { const d = dist(e, { x, y }) - (e.cls === 'truck' ? 30 : 0); if (d < r) { const keep = g.shot; fire(s, g, e, amt * (1 - 0.5 * Math.max(0, d) / r), true); g.shot = keep; } }
+    for (const e of targetsOf(s, g.team, true)) { const d = dist(e, { x, y }) - (e.cls === 'truck' ? 30 : 0); if (d < r) { const keep = g.shot; fire(s, g, e, amt * (g.suit === 'Miner' && (e.kind === 'turret' || e.cls === 'outpost') ? 4 : 1) * (1 - 0.5 * Math.max(0, d) / r), true); g.shot = keep; } }
     for (const w of WALLS) if (w.team !== g.team && dist(nearOn(w, { x, y }), { x, y }) < r) { w.hp -= amt * (g.suit === 'Miner' ? 4 : 2); w.hitAt = s.t; } // blasts are the quick way through a wall
   }
   function useAbility(s, g, aim) {
@@ -720,13 +774,16 @@ const Sim = (() => {
     amt = (amt - keep) * REFINE.metal[tm.refine]; tm.salvage += amt; tm.earned += amt; tm.comps += amt * 0.002; // rough scrap is nearly all Metal
     s.floats.push({ x: at.x, y: at.y - 34, text: `+${Math.round(amt)}${g && g.human && keep ? ` team, +${Math.round(keep)} own` : ''}`, team: tm.id, born: s.t });
   }
+  function sortIn(s, tm, kind, grade, dp) {
+    const v = sorted(tm, kind, grade); tm.comps += v.cores; tm.rare += v.rare; tm.salvage += v.metal; tm.earned += v.metal; tm.coresBy++; tm.grades += grade;
+    s.floats.push({ x: dp.x, y: dp.y - 56, text: `Sorted: ${sortedText(v)}`, team: tm.id, born: s.t }); return v;
+  }
   function dropOff(s, tm, g, dp) {
     if (g.carry > 0.5) { deposit(s, tm, g.carry, dp, g); g.carry = 0; }
     if (!g.heavy) return;
     if (g.heavy === 'part') return; // that goes to the Rocket, not into the Refinery
-    const v = sorted(tm, g.heavy, g.grade), kind = g.heavy; tm.comps += v.cores; tm.rare += v.rare; tm.salvage += v.metal; tm.earned += v.metal; tm.coresBy++; tm.grades += g.grade;
+    const kind = g.heavy, v = sortIn(s, tm, kind, g.grade, dp);
     g.own += 3 + 5 * g.grade; if (g.human) { const p = s.players[g.pid]; p.cores++; p.grades = (p.grades || 0) + g.grade; flag(s, tm.id, 'core'); }
-    s.floats.push({ x: dp.x, y: dp.y - 56, text: `Sorted: ${sortedText(v)}`, team: tm.id, born: s.t });
     if (tm.id === 'blue' || kind === 'rare') log(s, `${nameOf(g)} brought back ${HEAVY[kind]}, grade ${Math.round(g.grade * 100)}%${tm.id === 'blue' ? `: ${sortedText(v)}` : ''}.`, tm.id);
     g.heavy = null;
   }
@@ -770,7 +827,9 @@ const Sim = (() => {
       return;
     }
     switch (o.type) {
+      case 'haul': stepHaul(s, tm, u, dt); break;
       case 'idle':
+        if (u.heavy) { u.order = { type: 'haul', wreckId: null, p: 0 }; break; }
         if (gathers(u) && s.config.autoGather && s.t - u.idleSince > 1.5) { const w = bestWreckFor(s, tm, u); if (w) u.order = gatherOrder(w); else u.idleSince = s.t; }
         break;
       case 'hold': break;
@@ -794,7 +853,7 @@ const Sim = (() => {
         const d = dist(u, w);
         if (!w.landed || isHot(s, w)) { if (d > 60) moveToward(u, w.x, w.y, spd, dt); break; }
         if (d > R.mineRange) { moveToward(u, w.x, w.y, spd, dt); break; }
-        const rate = def.mine * (tm.done.cutters ? 1.5 : 1) * (w.kind === 'small' ? 1 : w.sealed ? 0.3 : 1.8), amt = Math.min(rate * dt, w.amount, def.carry - u.carry);
+        const rate = def.mine * (led(s, u) ? 1.6 : 1) * (tm.done.cutters ? 1.5 : 1) * (w.kind === 'small' ? 1 : w.sealed ? 0.3 : 1.8), amt = Math.min(rate * dt, w.amount, def.carry - u.carry);
         u.carry += amt; w.amount -= amt;
         break;
       }
@@ -813,7 +872,6 @@ const Sim = (() => {
 
   // --- Ground Players ---
   const canWork = (s, g, w) => w.landed && (!isHot(s, w) || g.suit === 'Miner');
-  function mineBy(s, g, w, dt) { const amt = Math.min(SUITS[g.suit].mine * dt * (w.sealed ? 0.3 : 1), w.amount, R.gpCarry - g.carry); g.carry += amt; w.amount -= amt; }
   function pullBy(s, g, w, dt) { // takes a Core (or Rare Metals) out of opened Wreckage
     if (!g.pull || g.pull.id !== w.id) g.pull = { id: w.id, p: 0 };
     g.pull.p += dt / (R.pull * (g.suit === 'Miner' ? 0.6 : 1.5));
@@ -845,8 +903,6 @@ const Sim = (() => {
       if (tr.broken && dist(g, tr) < R.seatRange) { repairing(); g.task = 'repairing'; return; }
       { const w = d === 0 && !g.pull && unbuilt(s, tm, g, 40); if (w) { buildBy(s, g, w, dt); return; } }
       if (g.pull) { const w = wreckById(s, g.pull.id); if (w && w.cores > 0) { g.task = 'pulling'; pullBy(s, g, w, dt); return; } g.pull = null; }
-      const w = s.wreck.filter(q => q.amount > 0.5 && canWork(s, g, q) && dist(q, g) <= R.mineRange + 12).sort((p, q) => dist(p, g) - dist(q, g))[0];
-      if (w && !g.heavy && g.carry < R.gpCarry) { mineBy(s, g, w, dt); g.task = 'mining'; }
       return;
     }
     stepSim(s, tm, g, dt, spd, suit, repairing);
@@ -856,8 +912,9 @@ const Sim = (() => {
   function richFor(s, tm, g) { // Wreckage worth opening, or with something to pull out
     let best = null, bs = 0;
     for (const w of s.wreck) {
-      if (w.kind === 'small' || !w.known[tm.id] || !(w.sealed || w.cores > 0) || (!w.landed && w.landAt - s.t > 9)) continue;
+      if (w.kind === 'small' || !w.known[tm.id] || !(w.sealed || (w.cores > 0 && (w.kind === 'rare' || w.cores > crewFor(s, tm, w)))) || (!w.landed && w.landAt - s.t > 9)) continue;
       if (w.kind === 'rich' && dist(w, tm.truck) > 1000) continue;
+      if (w.sealed && tm.gps.some(o => o.human) && (s.t - Math.max(w.landAt, w.foundAt || 0) < (w.kind === 'rare' ? 30 : 60) || tm.gps.some(o => o.human && !o.dead && dist(o, w) < 320))) continue;
       const foes = s.teams[foeId(tm.id)].gps.filter(o => !o.dead && dist(o, w) < 160).length, crowd = tm.gps.filter(o => o !== g && !o.dead && o.task === 'rich' && o.targetId === w.id).length;
       let sc = 1 / (dist(g, w) + dist(w, nearestDropoff(tm, w)) + 250) * Math.pow(0.75, foes) * Math.pow(0.7, crowd);
       if (w.kind === 'rare') sc *= 3;
@@ -866,14 +923,12 @@ const Sim = (() => {
     }
     return best;
   }
-  function chooseSite(s, tm, g) {
-    let best = null, bs = 0;
-    for (const w of s.wreck) {
-      if (!w.known[tm.id] || w.amount < 1 || !(w.landed ? canWork(s, g, w) : w.landAt - s.t < 8) || dist(w, nearestDropoff(tm, w)) > 700) continue;
-      let sc = Math.min(w.amount, 150) / (dist(g, w) + 150) * (w.sealed ? 0.3 : 1);
-      sc *= Math.pow(0.65, s.teams[foeId(tm.id)].gps.filter(o => !o.dead && dist(o, w) < 140).length);
-      if (tm.ping && tm.ping.wreckId === w.id) sc *= 5;
-      if (sc > bs) { bs = sc; best = w; }
+  function herd(s, tm, g) { // whose side to stay by: Robots carrying something first, then whoever works furthest out
+    let best = null, bs = -Infinity;
+    for (const u of s.units) {
+      if (u.team !== tm.id || !gathers(u)) continue; const haul = u.order.type === 'haul', d = dist(g, u); if (!haul && d > 900) continue;
+      const sc = (haul ? (u.heavy ? 900 : 600) : 0) + dist(u, tm.truck) * 0.4 - d - 250 * tm.gps.filter(o => o !== g && !o.dead && !o.human && o.task === 'escort' && o.targetId === u.id).length;
+      if (sc > bs) { bs = sc; best = u; }
     }
     return best;
   }
@@ -881,7 +936,8 @@ const Sim = (() => {
     let best = null, bd = Infinity;
     for (const c of s.camps) {
       if (c.cleared || !c.known[tm.id]) continue;
-      const pinged = tm.ping && dist(tm.ping, c) < 150, d = dist(c, tm.truck) - (pinged ? 2000 : 0);
+      const people = tm.gps.filter(o => o.human && !o.dead), pinged = tm.ping && dist(tm.ping, c) < 150; if (people.length && !pinged && s.t - (c.foundAt || 0) < 60 && !people.some(o => dist(o, c) < 250)) continue;
+      const d = dist(c, tm.truck) - (pinged ? 2000 : 0);
       if (!pinged && (d > 950 || (c.size === 'big' && (s.phase < 2 || g.gun < 1)))) continue;
       if (d < bd) { bd = d; best = c; }
     }
@@ -918,7 +974,10 @@ const Sim = (() => {
       if (s.config.knockouts === 'on' && !foeTruck.broken && s.t >= foeTruck.safeUntil && dist(g, foeTruck) < (g.suit === 'Soldier' ? 330 : 200)) return set('raiding');
       if (s.phase === 3 || g.suit === 'Soldier') { const w = richFor(s, tm, g); if (w && (w.kind === 'rare' || s.phase === 2)) return set('rich', w.id); }
     }
-    const w = chooseSite(s, tm, g); if (w) set('site', w.id); else set('idle');
+    const u = herd(s, tm, g); if (u) set('escort', u.id); else set('idle');
+  }
+  function intruder(s, teamId, st, from, reach) { // the closest enemy person or Trooper around a Rocket
+    const f = s.teams[foeId(teamId)]; return [...f.gps.filter(g => !g.dead && !cloaked(s, g)), ...s.units.filter(u => u.team === f.id && (u.kind === 'trooper' || u.kind === 'turret'))].filter(e => dist(e, st) < reach).sort((a, b) => dist(a, from) - dist(b, from))[0];
   }
   function stepSim(s, tm, g, dt, spd, suit, repairing) {
     const tr = tm.truck, foeTruck = s.teams[foeId(tm.id)].truck;
@@ -945,8 +1004,8 @@ const Sim = (() => {
       case 'toPing': if (tm.ping) go(tm.ping, 40); break;
       case 'fetch': { const l = s.loose.find(q => q.id === g.targetId); if (!l) { g.task = 'idle'; break; } if (go(l, 16)) { g.heavy = l.kind; g.grade = l.grade; s.loose = s.loose.filter(q => q !== l); } break; }
       case 'build': { const w = s.works.find(q => q.id === g.targetId); if (!w || w.built >= 1) { g.task = 'idle'; break; } if (go(nearOn(w, g), 25)) { buildBy(s, g, w, dt); g.task = 'build'; } break; }
-      case 'guard': { const st = tm.stage; if (!st) { g.task = 'idle'; break; } const t = !st.contested && s.works.find(w => w.kind === 'trench' && w.team === tm.id && w.built >= 1 && dist(w, st) < 190); if (t) go(nearOn(t, g), 6); else go(st, 70); break; }
-      case 'assault': { const st = s.teams[foeId(tm.id)].stage; if (st) go(st, 80); else g.task = 'idle'; break; }
+      case 'guard': { const st = tm.stage; if (!st) { g.task = 'idle'; break; } const e = st.contested && intruder(s, tm.id, st, g, R.contest); if (e) { inShot(e, Math.min(suit.range, R.gpRange) * 0.7); break; } const t = !st.contested && s.works.find(w => w.kind === 'trench' && w.team === tm.id && w.built >= 1 && dist(w, st) < 190); if (t) go(nearOn(t, g), 6); else go(st, 70); break; }
+      case 'assault': { const st = s.teams[foeId(tm.id)].stage, e = st && dist(g, st) < 260 && intruder(s, tm.id, st, g, 230); if (e && !tgt) inShot(e, Math.min(suit.range, R.gpRange) * 0.7); else if (st) go(st, 80); else g.task = 'idle'; break; }
       case 'camp': {
         const c = s.camps.find(q => q.id === g.targetId), near = s.strays.filter(q => q.camp === g.targetId).sort((a, b) => dist(a, g) - dist(b, g))[0];
         if (!c || c.cleared || !near) { g.task = 'idle'; break; }
@@ -956,10 +1015,10 @@ const Sim = (() => {
       case 'rich': {
         const w = wreckById(s, g.targetId); if (!w || !(w.sealed || w.cores > 0)) { g.task = 'idle'; break; }
         if (!go(w, w.sealed ? 60 : R.mineRange) || !canWork(s, g, w)) break;
-        if (w.sealed) { w.wpHp -= suit.cut * 0.45 * dt; if (w.wpHp <= 0) { spoil(w, g.suit === 'Miner' ? 0.04 : 0.09); crack(s, w, 1, g); } g.shot = { x: w.x + Math.cos(w.wp) * R.richR, y: w.y + Math.sin(w.wp) * R.richR, until: s.t + 0.08 }; } else pullBy(s, g, w, dt);
+        if (w.sealed) { w.wpHp -= suit.cut * 0.45 * dt; if (w.wpHp <= 0) { spoil(w, g.suit === 'Miner' ? 0.04 : 0.09); crack(s, w, 1, g); } g.shot = { x: w.x + Math.cos(w.wp) * R.richR, y: w.y + Math.sin(w.wp) * R.richR, until: s.t + 0.08 }; } else if (w.kind === 'rare') pullBy(s, g, w, dt); else if (!callCrew(s, tm, w)) { if (w.cores > crewFor(s, tm, w)) pullBy(s, g, w, dt); else g.task = 'idle'; }
         break;
       }
-      case 'site': { const w = wreckById(s, g.targetId); if (!w || w.amount < 0.5) { g.task = g.carry > 0.5 ? 'hauling' : 'idle'; break; } if (go(w, R.mineRange - 4) && canWork(s, g, w)) mineBy(s, g, w, dt); break; }
+      case 'escort': { const u = getEnt(s, g.targetId); if (!u) { g.task = 'idle'; break; } go(u, 45); break; }
       case 'hunting': { const prey = getEnt(s, g.hunt); if (!alive(prey) || (prey.carry < 1 && !prey.heavy)) { g.task = 'idle'; g.hunt = null; break; } inShot(prey, R.gpRange * 0.7); break; }
     }
     if (g.task !== 'rich') g.pull = null;
@@ -992,7 +1051,7 @@ const Sim = (() => {
   function fitPart(s, tm, g, dt) { // standing still at the Rocket with the part
     const st = tm.stage; if (g.heavy !== 'part' || !st || st.launch || dist(g, st) > R.fitReach) return false;
     st.fit += dt / (R.fitTime * (g.suit === 'Engineer' ? 0.5 : 1)); g.task = 'fitting';
-    if (st.fit >= 1) { st.fit = 1; g.heavy = null; if (g.human) { s.players[g.pid].fitted = (s.players[g.pid].fitted || 0) + 1; flag(s, tm.id, 'fit'); } log(s, `${nameOf(g)} fitted the ${STAGES[st.n].name}.`, tm.id); }
+    if (st.fit >= 1) { st.fit = 1; g.heavy = null; g.own += R.payFit; if (g.human) { s.players[g.pid].fitted = (s.players[g.pid].fitted || 0) + 1; flag(s, tm.id, 'fit'); } log(s, `${nameOf(g)} fitted the ${STAGES[st.n].name}.`, tm.id); }
     return true;
   }
   function stepRocket(s, tm, dt) {
@@ -1137,7 +1196,8 @@ const Sim = (() => {
         if (!w) return no('Nothing to pick up here. Stand next to opened rich Wreckage.');
         if (w.sealed) return no('It is still sealed. Step back and shoot the glowing weak point until it opens.');
         if (!canWork(s, me, w)) return no('Still too hot to touch. Only a Miner can work on it now.');
-        me.pull = { id: w.id, p: 0 }; return ok('Pulling it out. Stand still.');
+        if (w.cores > crewFor(s, tm, w) && callCrew(s, tm, w)) return ok('Robots are on their way. Keep them safe.');
+        me.pull = { id: w.id, p: 0 }; return ok('Pulling one out to carry yourself. Stand still.');
       }
       case 'buyGun': case 'buyPlate': {
         const gun = o.type === 'buyGun'; if (!me) return no('Get out of the Cab first: upgrades are for you on foot.');
@@ -1261,9 +1321,10 @@ const Sim = (() => {
       }
       case 'explore': { const us = units().filter(u => u.kind === 'scout'); if (!us.length) return no('Select a Scout Drone first.'); us.forEach(u => { u.order = { type: 'explore' }; }); return ok('Exploring by itself, slower than you would fly it.'); }
       case 'gather': {
-        const w = wreckById(s, o.wreckId), us = units().filter(gathers);
+        const w = wreckById(s, o.wreckId), us = units().filter(u => gathers(u) && !u.heavy);
         if (!w || !us.length) return no('');
-        us.forEach(u => { u.order = gatherOrder(w); }); flag(s, us[0].team, 'gather');
+        let left = w.sealed || w.kind === 'small' ? 0 : w.cores - crewFor(s, tm || s.teams[us[0].team], w);
+        us.forEach(u => { u.order = left-- > 0 ? { type: 'haul', wreckId: w.id, p: 0 } : gatherOrder(w); }); flag(s, us[0].team, 'gather');
         return ok(w.sealed && w.landed ? 'Gathering, but slowly: it is still sealed. A Miner can open it.' : `${us.length} gathering.`);
       }
       case 'stop': case 'hold': units().forEach(u => { u.order = { type: o.type === 'stop' ? 'idle' : 'hold' }; u.idleSince = s.t; }); return ok('');
@@ -1294,6 +1355,7 @@ const Sim = (() => {
     s.t += dt; useWorks(s);
     stepPhases(s);
     if (s.t >= s.nextLook) { s.nextLook = s.t + 0.25; look(s); }
+    for (const w of s.wreck) if (w.half && s.t > w.half.until) { w.half = null; w.wpHp = w.wp2Hp = R.wpHp; }
     for (const w of s.wreck) if (!w.landed && s.t >= w.landAt) { w.landed = true; w.hotUntil = s.t + R.hot; }
     for (const tm of teams) {
       if (tm.id === 'red' && !c.rivalOn) continue;
@@ -1337,6 +1399,7 @@ const Sim = (() => {
     const dead = s.units.filter(u => u.hp <= 0);
     for (const u of dead) {
       const tm = s.teams[u.team]; if (!counts(u)) continue;
+      if (u.heavy) { putDown(s, u); if (u.team === 'blue') log(s, `A Robot was destroyed. ${HEAVY[s.loose.at(-1).kind][0].toUpperCase() + HEAVY[s.loose.at(-1).kind].slice(1)} is on the ground.`, 'blue'); }
       if (u.carry > 0.5) { addWreck(s, u.x, u.y, Math.round(u.carry), true).dropped = true; tm.lostCarry += u.carry; s.teams[foeId(u.team)].raided += u.carry; }
       if (u.team === 'blue' || u.carry > 5) log(s, `${teamName(u.team)} lost a ${UNITS[u.kind].name}${u.carry > 0.5 ? `, dropping ${Math.round(u.carry)} Salvage` : ''}.`, u.team);
     }
@@ -1364,6 +1427,7 @@ const Sim = (() => {
   }
 
   // The one thing this person could best do next. at: where, so the page can point there. Most urgent first.
+  const H_ = H;
   function hint(s, pid) {
     const tm = s.teams.blue, tr = tm.truck, st = tm.stage, red = s.teams.red.stage, g = you(s, pid), next = STAGES[tm.rocket], def = s.config.rocket === 'defend', H = (text, at) => ({ text, at: at ? { x: at.x, y: at.y } : null });
     const part = s.loose.find(l => l.kind === 'part' && l.team === 'blue'), todo = s.works.filter(w => w.team === 'blue' && w.built < 1), canStage = !st && next && !tr.broken && tm.salvage >= next.metal && tm.comps + 1e-6 >= next.cores && tm.rare + 1e-6 >= next.rare;
@@ -1373,9 +1437,9 @@ const Sim = (() => {
       const close = (list, n = Infinity) => list.filter(q => dist(q, g) < n).sort((a, b) => dist(a, g) - dist(b, g))[0], home = nearestDropoff(tm, g), atTr = atTruck(s, g);
       if (tr.broken) return H('The Truck is out of action. Stand next to it to fix it.', tr);
       if (g.heavy === 'part') return st ? H('Carry the Rocket part into the yellow circle and stand still.', st) : H('That part is not needed any more. Press [E] to put it down.');
-      if (st && st.contested) return H('Enemies are holding up your Rocket. Chase them out of the dashed circle!', st);
+      if (st && st.contested) return H('Enemies are holding up your Rocket. Chase them out of the dashed circle!', intruder(s, 'blue', st, g, R.contest) || st);
       if (part && st) return H(dist(part, g) < R.grab ? 'Press [E] to pick up the Rocket part.' : 'The Rocket part is ready. Go and get it.', part);
-      if (g.heavy) return H('Carry it back to the Truck. The Refinery sorts it.', home);
+      if (g.heavy) return H('Run it back to the Truck. The other team can see you on their minimap!', home);
       if (g.pull) return H('Stand still while you pull it out.');
       if (red && red.launch) return H('Red is launching! Get inside the dashed circle at its Rocket to stop it.', red);
       if (todo.length) { const w = close(todo); return H(`Stand still at the marked ${w.kind} to build it.`, w); }
@@ -1383,18 +1447,26 @@ const Sim = (() => {
       if (canStage && !tm.seatBy) return H(`Your team can afford the ${next.name}. ${atTr ? 'Press [G] to get in the Cab.' : 'Get in the Cab to start it.'}`, atTr ? null : tr);
       const lost = close(s.loose.filter(l => l.kind !== 'part' && visible(s, 'blue', l.x, l.y)), 500); if (lost) return H(dist(lost, g) < R.grab ? 'Press [E] to pick it up.' : 'Something valuable is lying on the ground. Go and get it.', lost);
       if (st && def && g.suit !== 'Miner') return H('Guard the Rocket while it is being built. Use walls and rocks as cover.', st);
-      if (g.carry >= R.gpCarry - 0.5) return H('You are carrying all you can. Take it to the Truck.', home);
-      const rich = close(s.wreck.filter(w => w.kind !== 'small' && w.known.blue && w.landed && (w.sealed || w.cores >= 1)), 900);
+      const hauls = s.units.filter(u => u.team === 'blue' && u.order.type === 'haul'), loaded = close(hauls.filter(u => u.heavy)), raid = close(s.strays.filter(u => s.camps.find(c => c.id === u.camp).alarm), 260);
+      if (raid) return H('The alarm brought a Crew of Stranded. Fight them off!', raid);
+      if (loaded) return H(g.suit === 'Miner' ? 'Walk with the Robots carrying pieces home. They go faster near you.' : 'Walk with the Robots carrying pieces home, and shoot anyone who comes for them.', loaded);
+      const rich = close(s.wreck.filter(w => w.kind !== 'small' && w.known.blue && w.landed && (w.sealed || w.cores >= 1)), 1100);
       if (rich) {
-        if (dist(rich, g) > 150) return H(rich.kind === 'rare' ? 'Go to the Rare Metals. Expect company.' : 'Go to the rich Wreckage. It holds Cores for your Rocket.', rich);
+        if (!rich.sealed && rich.cores <= crewFor(s, tm, rich)) return H('Robots are coming for the pieces. Guard this spot until they are out.', rich);
+        if (dist(rich, g) > 150) return H(rich.kind === 'rare' ? 'Go to the Rare Metals. Expect company.' : 'Go to the rich Wreckage and open it up. Robots will carry out what is inside.', rich);
         if (!canWork(s, g, rich)) return H('Still too hot. Wait for it to cool, or come back as a Miner.', rich);
-        if (rich.sealed) return H('Shoot only the yellow spot. Misses ruin what is inside.', rich);
-        return H(dist(rich, g) < R.richR + 24 ? 'Press [E], then stand still to pull out a piece.' : "It's open. Walk up to it.", rich);
+        if (rich.sealed) return H(rich.lock === 'twin' ? (rich.half ? 'Quick, run round and shoot the other yellow spot!' : 'Two locks: break both yellow spots within 6 seconds. Easier with two people.') : rich.lock === 'alarm' && !rich.alarmed ? 'This one has an alarm. Shoot the yellow spot, and be ready for a fight.' : 'Shoot only the yellow spot. Misses ruin what is inside.', rich);
+        if (dist(rich, g) > 45) return H("It's open. Walk up to it.", rich);
+        return H('Press [E] to call Robots, or to carry a piece yourself if none are free.', rich);
       }
-      if (!tm.seatBy && s.wreck.every(w => w.kind === 'small' || !w.known.blue)) return H(`Find rich Wreckage: someone has to scout. ${atTr ? 'Press [G] to get in the Cab.' : 'Get in the Cab at the Truck.'}`, atTr ? null : tr);
-      const camp = g.suit !== 'Miner' && s.phase < 3 && close(s.camps.filter(c => c.known.blue && !c.cleared && c.size === 'small'), 900); if (camp) return H('Raid the Crash Site for Salvage of your own. It buys better weapons.', camp);
-      const small = close(s.wreck.filter(w => w.known.blue && w.landed && w.amount > 1)); if (small) return H(dist(small, g) < R.mineRange + 12 ? 'You are mining. Stay here until you are full.' : 'Stand on Wreckage to mine it.', small);
-      return H('Stay near your team and watch for falling Wreckage.');
+      if (g.own >= gunCost(g) && (g.gun === 0 || tm.mods.armory)) return H('You have earned enough for a better weapon. Get it at the Truck.', tr);
+      const camp = s.phase < 3 && close(s.camps.filter(c => c.known.blue && !c.cleared && (c.size === 'small' || g.gun > 0)), 1000); if (camp) return H('Raid the Crash Site for Salvage of your own. It buys better weapons.', camp);
+      const drop = close(s.wreck.filter(w => !w.landed && w.kind !== 'small')); if (drop) return H('A big drop is about to land here. Be the first one there.', drop);
+      if (red && g.suit !== 'Miner') return H('Red is building its Rocket. Stand in the dashed circle to stop the work.', red);
+      const dark = []; for (let i = 0; i < tm.map.length; i++) if (!+tm.map[i]) dark.push({ x: (i % GW + 0.5) * CELL, y: Math.min(H_ - 30, (Math.floor(i / GW) + 0.5) * CELL) });
+      const far = close(dark); if (far) return H('Explore: nobody on your team has seen this part of the desert yet.', far);
+      const prey = close(targetsOf(s, 'blue').filter(e => (e.cls === 'unit' && e.kind !== 'trooper' || e.cls === 'gp') && visibleEnt(s, 'blue', e)), 900); if (prey) return H("Raid Red's Robots: each one you destroy pays you, and drops what it carries.", prey);
+      const rt = s.teams.red.truck; return H(dist(g, s.teams.red.home) > 420 ? "Nothing urgent: go hunting. Red's Robots are out on their side of the map." : visibleEnt(s, 'blue', rt) && !rt.broken ? "You found Red's Truck. With a teammate or two, shoot it to knock it out." : 'Hunt around here for Red Robots, or head home.', dist(g, s.teams.red.home) > 420 ? s.teams.red.home : null);
     }
     if (tm.seatBy !== pid) return H('');
     const mine = s.units.filter(u => u.team === 'blue'), scout = mine.find(u => u.kind === 'scout'), robots = mine.filter(gathers).length, idle = mine.filter(u => gathers(u) && u.order.type === 'idle').length, alone = here(s).length < 2, works = s.works.filter(w => w.team === 'blue' && (!st || dist(w, st) < 300)).length, room = s.units.filter(u => u.team === 'blue' && counts(u)).length + tm.fab.length < s.config.popCap && tm.fab.length < queueMax(s.config), free = R.slots[s.phase] > slotsUsed(tm);
@@ -1427,10 +1499,11 @@ const Sim = (() => {
     if (tr.broken) foot.push(`The Truck ${tr.knocked ? 'was knocked out' : 'has broken down'}. Fix it by standing next to it.`);
     else if (tr.ko > 60) foot.push('Enemies are knocking out the Truck. Chase them off!');
     if (s.loose.some(l => l.kind !== 'part' && visible(s, 'blue', l.x, l.y))) foot.push('A Core piece is lying on the ground. Pick it up (E)');
-    if (rich.some(w => w.sealed)) foot.push(`${rich.filter(w => w.sealed).length} rich Wreckage to open (Miner)`);
-    else if (rich.some(w => w.cores)) foot.push('Opened Wreckage still holds Core pieces: pull them out (E)');
+    if (rich.some(w => w.sealed)) foot.push(`${rich.filter(w => w.sealed).length} rich Wreckage to open`);
+    else if (rich.some(w => w.cores)) foot.push('Opened Wreckage still holds Core pieces: call Robots to it (E)');
     if (s.phase < 3 && s.camps.some(q => q.known.blue && !q.cleared)) foot.push('A Crash Site to raid: your own Salvage for weapons');
     { const n = s.works.filter(w => w.team === 'blue' && w.built < 1).length; if (n) foot.push(`Build what the Operator marked: ${n} wall or trench`); }
+    { const n = s.units.filter(u => u.team === 'blue' && u.heavy).length; if (n) foot.push(`${n} Robot${n > 1 ? 's are' : ' is'} carrying something valuable home. Protect them`); }
     if (s.phase === 3 && !st && next && next.rare > tm.rare) foot.push('The Rocket is waiting for Rare Metals from the middle');
     if (!mine.some(u => u.kind === 'scout') && !tm.fab.some(j => j.kind === 'scout') && [...tm.map].filter(v => +v).length < tm.map.length * 0.6) seat.push('No Scout Drone: most of the map is unseen');
     if (idle) seat.push(`${idle} idle Robot${idle > 1 ? 's' : ''}: nothing close enough to gather. Move the Truck or place an Outpost`);
@@ -1451,11 +1524,11 @@ const Sim = (() => {
 // Page: drawing, input and the side panel. Throwaway.
 // ---------------------------------------------------------------------------
 const KNOBS = [
-  ['homeWreck', 'Wreckage near each Truck (length of phase 1)', 4, 40, 1], ['dropSites', 'Big drops per wave', 1, 6, 1],
+  ['homeWreck', 'Wreckage near each Truck (length of phase 1)', 4, 60, 1], ['dropSites', 'Big drops per wave', 1, 6, 1],
   ['forecast', 'Seconds of warning before a drop lands', 0, 25, 1], ['truckSpeed', 'Truck speed', 8, 50, 1],
   ['startRobots', 'Robots at the start', 0, 10, 1], ['rivalAggro', 'Red aggression (× normal)', 0.5, 2, 0.1],
   ['popCap', 'Most Units a team can have', 4, 30, 1], ['footSpeed', 'Speed on foot (× normal)', 0.8, 2.5, 0.1],
-  ['stageTime', 'Seconds to build each Rocket stage', 15, 90, 5], ['launchTime', 'Launch Countdown (seconds)', 20, 180, 10], ['matchLength', 'Longest match (seconds)', 300, 2400, 60],
+  ['stageTime', 'Seconds to build each Rocket stage', 15, 90, 5], ['launchTime', 'Launch Countdown (seconds)', 20, 180, 10], ['matchLength', 'Longest match (seconds)', 300, 3600, 60],
 ];
 const CHECKS = [
   ['autoGather', 'Idle Robots find work on their own'],
@@ -1465,8 +1538,8 @@ const CHECKS = [
 const TODO = [
   ['scout', 'One of you: press G next to the Truck to get in the Cab, then E to Fabricate a Scout Drone.'],
   ['found', 'Select the Scout Drone (O), then right-click on the minimap to fly it into the unknown. Find rich Wreckage.'],
-  ['crack', 'On foot as a Miner: shoot only the yellow spot on rich Wreckage. Every shot that misses it ruins some of what is inside.'],
-  ['core', 'Press E next to the opened Wreckage to pull a piece out, then carry it home. The Refinery sorts it.'],
+  ['crack', 'On foot: shoot only the yellow spot on rich Wreckage to open it. Every shot that misses ruins some of what is inside.'],
+  ['core', 'Robots come to carry the pieces home. Walk with them and keep them safe: you get paid for it.'],
   ['module', 'In the Cab: build a Refinery. Upgrade it later to get more out of every piece.'],
   ['campYou', 'Raid a Crash Site for your own Salvage, then press F next to the Truck for a better weapon.'],
   ['rocket', 'In the Cab: press K to start a Rocket stage. Your Truck is locked in place until it is done.'],
@@ -1717,13 +1790,20 @@ function drawWork(w, far) {
 }
 // New walls and trenches lie across the way out from the Rocket (or the Truck). R turns them.
 function workAngle(p) { const b = blue(), c = b.stage || b.truck, full = Math.PI * 2; return (Math.atan2(p.y - c.y, p.x - c.x) + Math.PI / 2 + turn * Math.PI / 4 + full) % full; }
+let names = true, named = [];
+const LABEL = u => (u.kind === 'robot' || u.kind === 'hauler' ? (u.heavy ? `bringing home ${u.heavy === 'rare' ? 'Rare Metals' : 'a Core'}` : u.order.type === 'haul' ? 'fetching a Core' : u.order.type === 'gather' ? 'gathering Metal' : u.order.type === 'return' ? 'bringing Metal' : u.order.type === 'move' ? 'moving' : 'waiting') : u.kind === 'scout' ? 'Scout Drone' : u.kind === 'trooper' ? 'Trooper' : 'Field turret');
 function drawUnit(u) {
+  if (u.team === 'blue' && (names || Math.hypot(u.x - mouse.x, u.y - mouse.y) < 20) && (u.kind !== 'trooper' || Math.hypot(u.x - mouse.x, u.y - mouse.y) < 20) && !named.some(q => Math.abs(q.x - u.x) < 130 && Math.abs(q.y - u.y) < 16)) named.push(u) && text((u.kind === 'robot' ? 'Robot: ' : u.kind === 'hauler' ? 'Hauler: ' : '') + LABEL(u), u.x, u.y + 25, u.heavy ? '#8A4413' : '#3A4A63', u.heavy ? 14 : 12.5, u.heavy ? 'bold' : '600');
   ctx.fillStyle = `rgb(${COL[u.team]})`;
   if (u.kind === 'scout') { ctx.beginPath(); ctx.moveTo(u.x, u.y - 11); ctx.lineTo(u.x + 10, u.y + 8); ctx.lineTo(u.x - 10, u.y + 8); ctx.closePath(); ctx.fill(); }
   else if (u.kind === 'trooper') { circle(u.x, u.y, 5.5); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke(); }
   else if (u.kind === 'turret') { ctx.beginPath(); ctx.moveTo(u.x, u.y - 13); ctx.lineTo(u.x + 13, u.y); ctx.lineTo(u.x, u.y + 13); ctx.lineTo(u.x - 13, u.y); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#fff'; circle(u.x, u.y, 4); ctx.fill(); }
   else if (u.kind === 'hauler') { ctx.fillRect(u.x - 10, u.y - 10, 20, 20); ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui'; ctx.fillText('H', u.x, u.y + 1); }
-  else ctx.fillRect(u.x - 6.5, u.y - 6.5, 13, 13);
+  else { // a Robot: tracks, a body and two eyes
+    ctx.fillStyle = '#2a2a2a'; ctx.fillRect(u.x - 10, u.y - 8, 4, 16); ctx.fillRect(u.x + 6, u.y - 8, 4, 16); ctx.fillStyle = `rgb(${COL[u.team]})`; ctx.fillRect(u.x - 7, u.y - 8, 14, 15); ctx.fillStyle = '#fff'; ctx.fillRect(u.x - 4.5, u.y - 4, 3.5, 3.5); ctx.fillRect(u.x + 1, u.y - 4, 3.5, 3.5);
+  }
+  if (u.heavy) { gem(u.x, u.y - 19, 10, u.heavy); if (u.team === 'blue') { ctx.strokeStyle = '#E0A800'; ctx.lineWidth = 2; circle(u.x, u.y, 17 + Math.sin(state.t * 6) * 1.5); ctx.stroke(); } }
+  else if (u.order.type === 'haul' && u.order.p > 0) bar(u.x, u.y - 18, 24, u.order.p, CORE);
   if (u.carry > 0.5) { ctx.fillStyle = '#E3A33B'; ctx.fillRect(u.x - 4, u.y - (u.kind === 'hauler' ? 17 : 13), 8, 5); }
   const max = Sim.UNITS[u.kind].hp; if (u.hp < max) bar(u.x, u.y + (u.kind === 'trooper' ? 8 : 14), u.kind === 'trooper' ? 14 : 20, u.hp / max, '#c33');
   shotLine(u, u.kind === 'trooper' ? 1 : 1.5);
@@ -1739,6 +1819,8 @@ function drawGp(g) {
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; circle(g.x, g.y, 9.5); ctx.stroke();
   ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui'; ctx.fillText(Sim.SUITS[g.suit].letter, g.x, g.y + 1);
   if (g.human) { const mine = g.pid === ME; ctx.strokeStyle = mine ? '#1f9d55' : '#7A4FB5'; ctx.lineWidth = 3; circle(g.x, g.y, 20); ctx.stroke(); text(mine ? 'YOU' : g.name, g.x, g.y + 31, mine ? '#146c3a' : '#5B3392', 13); }
+  else if (g.team === 'blue' && names) text(`${g.suit} (teammate)`, g.x, g.y + 24, '#1d4f87', 12.5);
+  if (g.pid === ME && g.suit === 'Miner') { ctx.setLineDash([3, 7]); ctx.strokeStyle = 'rgba(224,168,0,0.7)'; ctx.lineWidth = 2; circle(g.x, g.y, Sim.R.lead); ctx.stroke(); ctx.setLineDash([]); }
   ctx.globalAlpha = 1;
   if (g.shield > s.t) { ctx.strokeStyle = '#2E9BD6'; ctx.lineWidth = 4; circle(g.x, g.y, 25); ctx.stroke(); }
   if (g.carry > 0.5) { ctx.strokeStyle = '#E3A33B'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(g.x, g.y, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * g.carry / Sim.R.gpCarry); ctx.stroke(); }
@@ -1775,15 +1857,16 @@ function drawWreck(w, far) {
   if (w.kind === 'small') return;
   if (w.sealed) {
     ctx.strokeStyle = '#2a2620'; ctx.lineWidth = 4; circle(w.x, w.y, rr); ctx.stroke();
-    const x = w.x + Math.cos(w.wp) * rr, y = w.y + Math.sin(w.wp) * rr, me = Sim.you(s, ME);
-    ctx.fillStyle = '#FFD23F'; circle(x, y, 8 + Math.sin(s.t * 8) * 1.5); ctx.fill(); ctx.strokeStyle = '#A8521A'; ctx.lineWidth = 2; ctx.stroke();
+    const me = Sim.you(s, ME), twin = w.lock === 'twin', left = w.half ? Math.max(0, w.half.until - s.t) : 0;
+    for (const i of twin ? [0, 1] : [0]) { const a = w.wp + i * Math.PI, x = w.x + Math.cos(a) * rr, y = w.y + Math.sin(a) * rr, done = w.half && w.half.i === i; ctx.fillStyle = done ? '#2f9e4f' : '#FFD23F'; circle(x, y, 8 + (done ? 0 : Math.sin(s.t * 8) * 1.5)); ctx.fill(); ctx.strokeStyle = done ? '#146c3a' : '#A8521A'; ctx.lineWidth = 2; ctx.stroke(); }
+    if (w.half) text(`${left.toFixed(1)}s`, w.x, w.y - rr - 28, '#C4201A', 18);
     bar(w.x, w.y - rr - 14, 50, w.cracks / Sim.R.cracks, '#E3A33B');
     if (me && !me.dead && Math.hypot(me.x - w.x, me.y - w.y) < 200) { const miss = w.spoilt && s.t - w.spoilt < 0.8;
-      text(hot && me.suit !== 'Miner' ? 'Too hot for anyone but a Miner' : miss ? 'Missed the yellow spot!' : `Sealed: shoot the yellow spot (${w.cracks}/${Sim.R.cracks})`, w.x, w.y + rr + 14, miss ? '#C4201A' : '#6b4a10', 12);
+      text(hot && me.suit !== 'Miner' ? 'Too hot for anyone but a Miner' : miss ? 'Missed the yellow spot!' : `${twin ? 'Two locks: break both within 6 seconds' : w.lock === 'alarm' ? (w.alarmed ? 'Alarm: hold them off and keep shooting' : 'Alarmed: opening it calls a Crew') : 'Sealed: shoot the yellow spot'} (${Math.min(w.cracks, Sim.R.cracks)}/${Sim.R.cracks})`, w.x, w.y + rr + 14, miss ? '#C4201A' : '#6b4a10', 12);
       text(`Grade ${pct(w.grade)}`, w.x, w.y + rr + 30, miss ? '#C4201A' : '#6b4a10', 14); }
   } else {
     for (let i = 0; i < w.cores; i++) gem(w.x - (w.cores - 1) * 12 + i * 24, w.y - rr - 10, 9, w.coreKind);
-    const me = Sim.you(s, ME); if (w.cores && me && !me.heavy && Math.hypot(me.x - w.x, me.y - w.y) < 90) { text(`E: pull out ${Sim.HEAVY[w.coreKind]}, grade ${pct(w.grade)}`, w.x, w.y + rr + 14, '#6b4a10', 13); text(`Your Refinery would get: ${Sim.sortedText(Sim.sorted(blue(), w.coreKind, w.grade))}`, w.x, w.y + rr + 30, '#6b4a10', 11.5); }
+    const me = Sim.you(s, ME); if (w.cores && me && !me.heavy && Math.hypot(me.x - w.x, me.y - w.y) < 90) { text(`${s.units.some(u => u.team === 'blue' && u.order.type === 'haul' && u.order.wreckId === w.id) ? 'Robots are coming. E: carry one yourself' : 'E: call Robots'} (grade ${pct(w.grade)})`, w.x, w.y + rr + 14, '#6b4a10', 13); text(`Your Refinery would get: ${Sim.sortedText(Sim.sorted(blue(), w.coreKind, w.grade))}`, w.x, w.y + rr + 30, '#6b4a10', 11.5); }
   }
   if (hot) text(`hot, ${Math.ceil(w.hotUntil - s.t)}s`, w.x, w.y - rr - 26, '#A23B12', 12);
 }
@@ -1801,7 +1884,7 @@ function draw() {
   ctx.strokeStyle = '#B9B3A4'; ctx.lineWidth = 6; ctx.strokeRect(0, 0, Sim.W, Sim.H);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
 
-  for (const c of s.camps) if ((c.known.blue || (me && inSight(me, c))) && onView(c, 150)) {
+  for (const c of s.camps) if (!c.alarm && (c.known.blue || (me && inSight(me, c))) && onView(c, 150)) {
     ctx.strokeStyle = `rgba(${COL.stray},${c.cleared ? 0.2 : 0.6})`; ctx.lineWidth = 2; ctx.setLineDash([4, 5]); circle(c.x, c.y, 62); ctx.stroke(); ctx.setLineDash([]);
     text(c.cleared ? 'Cleared' : c.size === 'big' ? 'Big Crash Site: 60 Metal + a Core piece' : 'Crash Site: 30 Metal', c.x, c.y + 76, `rgb(${COL.stray})`, 12);
   }
@@ -1817,7 +1900,7 @@ function draw() {
   for (const tm of [b, r]) for (const o of tm.outposts) if (onView(o) && drawn(o)) drawOutpost(o);
   for (const tm of [b, r]) if (onView(tm.truck, 120) && drawn(tm.truck)) drawTruck(tm);
   for (const tm of [b, r]) if (tm.stage && onView(tm.stage, 150)) drawRocket(tm);
-  for (const u of s.units) if (onView(u) && drawn(u)) drawUnit(u);
+  named = []; for (const u of [...s.units].sort((p, q) => !!q.heavy - !!p.heavy)) if (onView(u) && drawn(u)) drawUnit(u);
   for (const u of s.strays) if (onView(u) && drawn(u)) drawStray(u);
   for (const tm of [b, r]) for (const g of tm.gps) if (!g.dead && onView(g) && drawn(g)) drawGp(g);
   for (const e of enemies()) if (e.tagged > s.t && onView(e) && !Sim.cloaked(s, e)) { const q = e.cls === 'truck' ? 52 : 19; ctx.strokeStyle = '#E0261C'; ctx.lineWidth = 3; ctx.strokeRect(e.x - q, e.y - q, q * 2, q * 2); }
@@ -1883,9 +1966,9 @@ function draw() {
   }
 }
 const JOBS = [null,
-  { why: 'Get your team going with what is close by.', cab: 'scout the map, build Robots, pick your first Modules.', foot: 'raid small Crash Sites for your own Salvage.', miner: 'open rich Wreckage cleanly and bring Cores home.' },
-  { why: 'The Wreckage near the Trucks is running out. Big drops land further away.', cab: 'move closer, then park and build the first Rocket stage (K).', foot: 'guard the Rocket while it is built, or stop theirs.', miner: 'get to drops while they are hot, and fit the Rocket part.' },
-  { why: 'The last two Rocket stages need Rare Metals, which land in the middle.', cab: 'aim your Troopers (V) and protect the Rocket (D).', foot: 'win the middle, and stop their Rocket.', miner: 'get the Rare Metals out, with guards.' }];
+  { why: 'Robots gather the Metal close by. You go after the valuable things.', cab: 'scout the map, build Robots, pick your first Modules.', foot: 'open rich Wreckage, raid Crash Sites and guard your Robots.', miner: 'open rich Wreckage cleanly, and lead the Robots home with it.' },
+  { why: 'The Wreckage near the Trucks is running out. Big drops land further away.', cab: 'move closer, then park and build the first Rocket stage (K).', foot: 'win the drops, guard the Robots, and raid theirs.', miner: 'get to drops while they are hot, and lead the Robots home.' },
+  { why: 'The last two Rocket stages need Rare Metals, which land in the middle.', cab: 'aim your Troopers (V) and protect the Rocket (D).', foot: 'win the middle, and stop their Rocket.', miner: 'open the Rare Metals, and blast their walls and turrets.' }];
 
 function drawMini() {
   const s = state, k = mini.width / Sim.W, c = mctx, b = blue(), r = s.teams.red, px = 1 / k * (mini.width / mini.clientWidth); // px: one screen pixel, in the map's units
@@ -1898,7 +1981,7 @@ function drawMini() {
   for (const q of s.camps) if (q.known.blue && !q.cleared) { c.fillStyle = `rgb(${COL.stray})`; const z = (q.size === 'big' ? 5 : 3.5) * px; c.beginPath(); c.moveTo(q.x, q.y - z); c.lineTo(q.x + z, q.y + z); c.lineTo(q.x - z, q.y + z); c.closePath(); c.fill(); }
   for (const l of s.loose) if (seen(l.x, l.y) || l.team === 'blue') gem(l.x, l.y, 4 * px, l.kind, c);
   for (const [id, m] of Object.entries(lastSeen)) { const age = s.t - m.t, e = Sim.getEnt(s, id); if (age > 10 || !e || (e.cls === 'gp' && e.dead)) { delete lastSeen[id]; continue; } if (age > 0.3) { c.strokeStyle = `rgba(${COL.red},${0.9 * (1 - age / 10)})`; c.lineWidth = 1.5 * px; circle(m.x, m.y, (m.cls === 'truck' ? 6 : 3) * px, c); c.stroke(); } }
-  for (const u of s.units) if (u.team === 'blue') { if (u.kind === 'scout') sq(u, 2.5, `rgb(${COL.blue})`); else dot(u, u.kind === 'trooper' ? 1.3 : 1.7, `rgb(${COL.blue})`); }
+  for (const u of s.units) if (u.team === 'blue') { if (u.kind === 'scout') sq(u, 2.5, `rgb(${COL.blue})`); else dot(u, u.kind === 'trooper' ? 1.3 : 1.7, `rgb(${COL.blue})`); if (u.heavy) gem(u.x, u.y, 4 * px, u.heavy, c); }
   for (const o of b.outposts) sq(o, 3, `rgb(${COL.blue})`);
   sq(b.truck, 5, `rgb(${COL.blue})`);
   for (const e of enemies()) if (e.cls !== 'stray' && (spotted(e) || e.heavy)) { if (e.cls === 'truck') sq(e, 5, `rgb(${COL.red})`); else dot(e, e.cls === 'gp' ? 3 : 1.7, `rgb(${COL.red})`); if (e.heavy) { c.strokeStyle = e.heavy === 'rare' ? RARE : CORE; c.lineWidth = 2 * px; circle(e.x, e.y, (6 + Math.sin(s.t * 8) * 1.5) * px, c); c.stroke(); } }
@@ -1915,13 +1998,13 @@ function drawMapped() { // the never-seen part of the map, one pixel per square
 }
 
 // --- side panel ---
-function unitStatus(u) { return { idle: 'idle', hold: 'holding', move: 'moving', explore: 'exploring', gather: u.carry > 0 ? 'mining' : 'going to Wreckage', return: 'carrying Salvage back' }[u.order.type] || u.order.type; }
+function unitStatus(u) { return { idle: 'idle', hold: 'holding', move: 'moving', explore: 'exploring', gather: u.carry > 0 ? 'mining' : 'going to Wreckage', return: 'carrying Salvage back', haul: u.heavy ? 'bringing a piece home' : 'fetching a piece' }[u.order.type] || u.order.type; }
 function gpStatus(g) {
   if (g.dead) return `down, back in ${Math.ceil(g.respawnAt - state.t)}s`;
   if (g.task === 'fitting') return 'fitting the Rocket part';
   if (g.task === 'build' || g.task === 'building') return 'building a wall or trench';
   if (g.heavy) return `carrying ${Sim.HEAVY[g.heavy]}`;
-  return { idle: 'deciding what to do', site: 'mining', rich: 'working on rich Wreckage', camp: 'raiding a Crash Site', fetch: 'picking something up', guard: 'guarding the Rocket', assault: 'attacking their Rocket', resting: 'healing at the Truck', hauling: 'carrying Salvage back', hunting: 'hunting an enemy carrier', toPing: 'going to your Ping', raiding: 'attacking the enemy Truck', repairing: 'fixing the Truck', toSeat: 'heading for the Cab' }[g.task] || g.task;
+  return { idle: 'deciding what to do', escort: 'guarding Robots', rich: 'working on rich Wreckage', camp: 'raiding a Crash Site', fetch: 'picking something up', guard: 'guarding the Rocket', assault: 'attacking their Rocket', resting: 'healing at the Truck', hauling: 'carrying Salvage back', hunting: 'hunting an enemy carrier', toPing: 'going to your Ping', raiding: 'attacking the enemy Truck', repairing: 'fixing the Truck', toSeat: 'heading for the Cab' }[g.task] || g.task;
 }
 function commandCard() {
   const es = selEnts();
@@ -1968,7 +2051,7 @@ function recordResult() {
   recorded = true;
   const s = state, b = blue(), p = PRESETS.find(x => x[0] === preset), me = s.players[ME];
   results.unshift([p ? p[1] : 'Own mix', s.winner === 'blue' ? 'Won' : s.winner === 'red' ? 'Lost' : 'Draw', fmt(s.t), share({ a: me.seatTime, b: me.footTime }, 'a') + '%', s.swaps, me.opened, me.cores, share({ people: b.by.people + b.by.camps, robots: b.by.robots }, 'people') + '%', share(b.dmg, 'people') + '%', me.cores ? pct((me.grades || 0) / me.cores) : '–', me.fitted || 0]);
-  $('results').innerHTML = `<table class="cmp"><tr>${['Rules', 'Result', 'Length', 'Your time in the Cab', 'Swaps', 'Wreckage you opened', 'Pieces you brought', 'Metal from people', 'Damage by people', 'Your average grade', 'Rocket parts you fitted'].map(x => `<th>${x}</th>`).join('')}</tr>${results.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</table>`;
+  $('results').innerHTML = `<table class="cmp"><tr>${['Rules', 'Result', 'Length', 'Your time in the Cab', 'Swaps', 'Wreckage you opened', 'Pieces you got home', 'Metal from people', 'Damage by people', 'Your average grade', 'Rocket parts you fitted'].map(x => `<th>${x}</th>`).join('')}</tr>${results.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</table>`;
 }
 function renderPanel() {
   const s = state, c = s.config, b = blue(), r = s.teams.red, mine = s.units.filter(u => u.team === 'blue'), units = mine.filter(Sim.counts), nOf = k => mine.filter(u => u.kind === k).length;
@@ -1980,7 +2063,7 @@ function renderPanel() {
   const stat = (k, v) => `<div><span class="k">${k}</span><span class="v">${v}</span></div>`;
   const rk = (n, v, col) => `<div><span>${n}</span><span class="track"><i style="width:${Math.min(100, v * 100)}%;background:${col}"></i></span><span>${Math.round(Math.min(1, v) * 100)}%</span></div>`;
   $('hud').innerHTML = stat('Metal', Math.floor(b.salvage)) + stat('Cores', `${tenth(b.comps)} <span style="color:#FFC94D">◆</span>`) + (s.phase > 1 || b.rare >= 0.05 ? stat('Rare Metals', `${tenth(b.rare)} <span style="color:#DDA0F0">⬢</span>`) : '') +
-    (me ? stat('Your health', me.dead ? 'Down' : `${Math.ceil(me.hp)}/${Math.round(Sim.gpMaxHp(s, me))}`) + stat('You carry', me.heavy ? (me.heavy === 'part' ? 'Rocket part' : `${me.heavy === 'rare' ? 'Rare' : 'Core'}, ${pct(me.grade)}`) : `${Math.floor(me.carry)}/${Sim.R.gpCarry}`) : '') + stat('Your own', Math.floor((me || s.players[ME].me).own)) + (foot ? '' : stat('Units', `${units.length}/${c.popCap}`)) +
+    (me ? stat('Your health', me.dead ? 'Down' : `${Math.ceil(me.hp)}/${Math.round(Sim.gpMaxHp(s, me))}`) + (me.heavy ? stat('You carry', me.heavy === 'part' ? 'Rocket part' : `${me.heavy === 'rare' ? 'Rare' : 'Core'}, ${pct(me.grade)}`) : '') : '') + stat('Your own', Math.floor((me || s.players[ME].me).own)) + (foot ? '' : stat('Units', `${units.length}/${c.popCap}`)) +
     `<div class="rk"><span class="k">Rocket</span>${rk('You', Sim.rocketShare(b), '#6FA8FF')}${rk('Red', Sim.rocketShare(r), '#FF8A80')}</div>` + stat('Time', fmt(s.t));
   const fabBtn = k => { const d = Sim.UNITS[k], locked = d.needs && !b.done[d.needs]; return `<button class="cmd" data-fab="${k}" ${locked || foot || b.salvage < d.cost || over ? 'disabled' : ''} title="${locked ? 'Research ' + Sim.RESEARCH[d.needs].name + ' first' : ''}">${d.name} <small>${d.cost} · ${{ robot: 'Q', hauler: 'W', scout: 'E' }[k]}</small></button>`; };
   const modBtn = k => { const m = Sim.MODULES[k], has = b.mods[k], q = b.construct.find(j => j.key === k);
@@ -2015,7 +2098,7 @@ function renderPanel() {
     <div class="panel"><h3><span>What just happened</span></h3><div class="log">${s.log.slice(0, 40).map(e => `<div>${fmt(e.t)} ${e.team ? `<b class="${e.team}">●</b> ` : ''}${e.msg}</div>`).join('')}</div></div>
     ${foot ? `<details ${panelOpen ? 'open' : ''} id="cabPeek"><summary>What the Operator sees</summary>${cab}</details>` : ''}
     <div class="panel"><h3><span>Who is carrying the team?</span></h3>
-      <div class="help">Metal: people ${share({ p: b.by.people + b.by.camps, r: b.by.robots }, 'p')}% · Robots ${share({ p: b.by.people + b.by.camps, r: b.by.robots }, 'r')}% <br>Damage: people ${share(b.dmg, 'people')}% · Troopers and turrets ${share(b.dmg, 'troops')}% · Truck ${share(b.dmg, 'truck')}%<br>${Object.values(s.players).map(p => `${p.name}: ${fmt(p.seatTime)} in the Cab, ${fmt(p.footTime)} on foot, opened ${p.opened}, brought ${p.cores} pieces${p.cores ? ` (average grade ${pct((p.grades || 0) / p.cores)})` : ''} and ${Math.round(p.brought)} Salvage`).join('<br>')}</div></div>`;
+      <div class="help">Metal: people ${share({ p: b.by.people + b.by.camps, r: b.by.robots }, 'p')}% · Robots ${share({ p: b.by.people + b.by.camps, r: b.by.robots }, 'r')}% <br>Damage: people ${share(b.dmg, 'people')}% · Troopers and turrets ${share(b.dmg, 'troops')}% · Truck ${share(b.dmg, 'truck')}%<br>${Object.values(s.players).map(p => `${p.name}: ${fmt(p.seatTime)} in the Cab, ${fmt(p.footTime)} on foot, opened ${p.opened}, got ${p.cores} pieces home${p.cores ? ` (average grade ${pct((p.grades || 0) / p.cores)})` : ''}`).join('<br>')}</div></div>`;
   $('pause').textContent = paused ? 'Resume' : 'Pause';
   if (performance.now() > flashUntil) $('flash').textContent = '';
 }
@@ -2036,7 +2119,7 @@ function renderHint() {
   if (h.text === tipNow.text) tipNow.at = h.at; else if (now - tipAt > 900) { tipNow = h; tipAt = now; $('tip').innerHTML = chips(h.text); }
   const s = state, me = Sim.you(s, ME), b = blue(), k = [];
   if (me) {
-    k.push(['W A S D', 'walk'], ['Mouse', 'aim, click to shoot'], ['E', me.heavy ? 'put it down' : 'pick up'], ['Q', Sim.SUITS[me.suit].ability]);
+    k.push(['W A S D', 'walk'], ['Mouse', 'aim, click to shoot'], ['E', me.heavy ? 'put it down' : 'pick up, or call Robots'], ['Q', Sim.SUITS[me.suit].ability]);
     if (Math.hypot(me.x - b.truck.x, me.y - b.truck.y) <= Sim.R.seatRange) { k.push(['G', 'get in the Cab']); if (me.own >= Sim.gunCost(me) && (me.gun === 0 || b.mods.armory)) k.push(['F', 'better weapon']); }
   } else {
     k.push(['Click', 'select'], ['Right-click', 'send there'], ['Q', 'Robot'], ['E', 'Scout Drone']);
@@ -2053,8 +2136,12 @@ function drawHint(L, T, w, h) { // an arrow to where the hint wants you
   ctx.save(); ctx.translate(x, off ? y : y - 48 + bob); ctx.rotate(a); if (off) ctx.translate(bob, 0);
   ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(-6, -15); ctx.lineTo(-1, 0); ctx.lineTo(-6, 15); ctx.closePath(); ctx.fillStyle = '#FFD23F'; ctx.fill(); ctx.strokeStyle = '#172033'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.restore();
 }
-function showHow() { howOpen = true; keys.clear(); firing = false; $('how').classList.remove('off'); howPaused = SOLO && !paused; if (howPaused) send({ t: 'pause', on: true }); $('howGo').focus(); }
-function hideHow() { howOpen = false; $('how').classList.add('off'); document.activeElement.blur(); if (howPaused) send({ t: 'pause', on: false }); howPaused = false; try { sessionStorage.setItem('crew-how', '1'); } catch {} }
+let pick = null;
+function renderPick() { const me = state && Sim.you(state, ME), near = me && Math.hypot(me.x - blue().truck.x, me.y - blue().truck.y) <= Sim.R.seatRange, cur = pick || (me && me.suit); $('pick').innerHTML = near ? `<b>Your Suit</b>${suitButtons(null, 'pick', false).replace(`data-pick="${cur}"`, `data-pick="${cur}" style="background:#172033;color:#fff"`)}<p class="help">${Sim.SUITS[cur].about} <b>Q, ${Sim.SUITS[cur].ability}:</b> ${Sim.SUITS[cur].abText}.</p>` : ''; }
+$('pick').onclick = e => { const b = e.target.closest('[data-pick]'); if (b) { pick = b.dataset.pick; renderPick(); } };
+$('names').onclick = e => { names = !names; e.target.textContent = `Names on the map: ${names ? 'on' : 'off'}`; e.target.blur(); };
+function showHow() { pick = null; renderPick(); howOpen = true; keys.clear(); firing = false; $('how').classList.remove('off'); howPaused = SOLO && !paused; if (howPaused) send({ t: 'pause', on: true }); $('howGo').focus(); }
+function hideHow() { howOpen = false; $('how').classList.add('off'); document.activeElement.blur(); if (howPaused) send({ t: 'pause', on: false }); howPaused = false; const me = Sim.you(state, ME); if (pick && me && me.suit !== pick) { lastSuit = pick; cmd({ type: 'changeSuit', suit: pick }); } try { sessionStorage.setItem('crew-how', '1'); } catch {} }
 $('howGo').onclick = hideHow; $('howBtn').onclick = showHow;
 function renderTodo() { $('todo').innerHTML = TODO.map(([k, t]) => `<li class="${state.flags[k] ? 'done' : ''}">${t}</li>`).join(''); }
 function renderKnobs() {
