@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>City Salvage · Soldier demo (prototype)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font: 14px/1.35 system-ui, "Segoe UI", sans-serif; color: #eef; user-select: none; }
+  #c { width: 100%; height: 100%; display: block; outline: none; }
+  .panel { background: rgba(14, 18, 26, 0.72); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 8px 12px; }
+  #hud > * { position: fixed; }
+  #cross { left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none; }
+  #cross:before, #cross:after { content: ''; position: absolute; background: rgba(255,255,255,0.9); box-shadow: 0 0 2px #000; }
+  #cross:before { left: 10px; top: 2px; width: 2px; height: 18px; clip-path: polygon(0 0,100% 0,100% 35%,0 35%,0 65%,100% 65%,100% 100%,0 100%); }
+  #cross:after { top: 10px; left: 2px; height: 2px; width: 18px; clip-path: polygon(0 0,35% 0,35% 100%,0 100%,0 0,65% 0,100% 0,100% 100%,65% 100%); }
+  #hitm { left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; opacity: 0; pointer-events: none; }
+  #hitm:before, #hitm:after { content: ''; position: absolute; left: 14px; top: 0; width: 2px; height: 30px; background: #fff; clip-path: polygon(0 0,100% 0,100% 30%,0 30%,0 70%,100% 70%,100% 100%,0 100%); }
+  #hitm:before { transform: rotate(45deg); } #hitm:after { transform: rotate(-45deg); }
+  #hitm.show { opacity: 1; } #hitm.head:before, #hitm.head:after { background: #ff4a30; }
+  #vig { inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(170,0,0,0.75) 100%); transition: opacity .2s; }
+  #dmg { left: 50%; top: 50%; width: 260px; height: 260px; margin: -130px 0 0 -130px; pointer-events: none; opacity: 0; transition: opacity .3s; }
+  #dmg:before { content: ''; position: absolute; left: 90px; top: -6px; width: 80px; height: 16px; border-radius: 50%; background: radial-gradient(ellipse, rgba(255,40,20,0.95), transparent 70%); }
+  #vitals { left: 18px; bottom: 18px; width: 280px; }
+  .hpbar { height: 14px; background: rgba(255,255,255,0.12); border-radius: 4px; overflow: hidden; margin-top: 4px; }
+  #hp { height: 100%; background: linear-gradient(90deg, #4ccf7a, #9be38a); }
+  #fuel .hpbar { height: 6px; } #fuelb { height: 100%; background: #6cc8ff; }
+  #hpt { font-weight: 700; font-size: 18px; }
+  #weapon { right: 18px; bottom: 18px; text-align: right; min-width: 200px; }
+  #ammo b { font-size: 34px; } #ammo span { display: block; color: #aab; font-size: 13px; }
+  #nades { color: #ccd; font-size: 13px; }
+  #reload { right: 18px; bottom: 120px; color: #ffd46a; font-weight: 700; }
+  #top { left: 50%; top: 12px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; }
+  #clock { font-weight: 700; font-size: 18px; }
+  #rk .row { display: flex; gap: 8px; align-items: center; margin: 2px 0; }
+  .who { width: 90px; font-weight: 600; } .who.b { color: #8fb6ff; } .who.r { color: #ff8a7a; }
+  .bar { display: inline-flex; gap: 3px; } .bar i { width: 26px; height: 10px; border-radius: 2px; background: rgba(255,255,255,0.15); }
+  .bar i.on.blue { background: #3f7ff0; } .bar i.on.red { background: #e0453a; }
+  .need { color: #aab; font-size: 12px; width: 130px; }
+  #team { left: 18px; top: 12px; } #team b { color: #ffcf7a; font-size: 18px; } #team span { display: block; color: #aab; font-size: 12px; }
+  #truckhp { left: 18px; top: 76px; color: #8fb6ff; font-weight: 600; }
+  #mini { right: 14px; top: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); width: 200px; height: 200px; }
+  #log { left: 18px; top: 110px; width: 380px; font-size: 13px; text-shadow: 0 1px 2px #000; }
+  #log div { margin: 2px 0; } #log .good { color: #9be38a; } #log .bad { color: #ff9a8a; }
+  #banner { left: 50%; top: 22%; transform: translateX(-50%); font-size: 24px; font-weight: 800; text-shadow: 0 2px 6px #000; transition: opacity .3s; white-space: nowrap; }
+  #marks .mk { position: fixed; transform: translate(-50%, -100%); font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 10px; background: rgba(0,0,0,0.55); white-space: nowrap; pointer-events: none; }
+  .mk i { font-style: normal; color: #aab; margin-left: 6px; font-weight: 400; }
+  .mk.far { font-size: 11px; padding: 1px 6px; background: rgba(0,0,0,0.35); }
+  .mk.blue { color: #8fb6ff; } .mk.red { color: #ff8a7a; } .mk.wreck { color: #ffd23a; } .mk.open { color: #7fe9ff; } .mk.fall { color: #ff9a50; font-size: 14px; border: 1px solid #ff9a50; }
+  #pops { left: 50%; top: 58%; transform: translateX(-50%); text-align: center; pointer-events: none; }
+  .pop { color: #ffcf7a; font-weight: 700; animation: up 1.1s forwards; text-shadow: 0 1px 2px #000; }
+  @keyframes up { to { transform: translateY(-40px); opacity: 0; } }
+  #dead { left: 50%; top: 40%; transform: translate(-50%, -50%); font-size: 22px; text-align: center; }
+  #dead b { font-size: 48px; display: block; }
+  #shop { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 520px; padding: 14px 18px; }
+  #shop h2 { margin: 0 0 8px; font-size: 18px; }
+  .it { display: flex; gap: 10px; align-items: center; padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,0.07); }
+  .it span { flex: 1; } .it em { font-style: normal; color: #ffcf7a; } .it.no em { color: #ff8a7a; } .it.no span { opacity: .65; } .it.done { opacity: .4; }
+  #shop p { color: #aab; font-size: 12px; margin: 8px 0 0; }
+  kbd { display: inline-block; min-width: 22px; text-align: center; padding: 1px 6px; border-radius: 4px; background: #2a3242; border: 1px solid #4a5468; font: 600 12px system-ui; color: #fff; }
+  .screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(8, 10, 14, 0.82); z-index: 5; }
+  .screen[hidden], [hidden] { display: none !important; }
+  .card { max-width: 760px; padding: 26px 32px; background: #141a24; border: 1px solid #2c3546; border-radius: 12px; }
+  .card h1 { margin: 0 0 4px; font-size: 26px; } .card h1 small { font-size: 13px; color: #ffb36a; font-weight: 600; margin-left: 8px; }
+  .card p { color: #c8d0dc; margin: 8px 0; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 26px; margin: 14px 0; font-size: 13px; }
+  .cols div { display: flex; gap: 8px; align-items: center; } .cols kbd { min-width: 64px; }
+  .btns { display: flex; gap: 10px; margin-top: 16px; }
+  button { font: 600 15px system-ui; padding: 10px 18px; border-radius: 8px; border: 1px solid #4a5d80; background: #24324a; color: #fff; cursor: pointer; }
+  button:hover { background: #2f4366; }
+  button small { display: block; font-weight: 400; font-size: 12px; color: #aab; }
+  .sens { margin-top: 12px; font-size: 13px; color: #aab; display: flex; gap: 10px; align-items: center; }
+  #endStats div { margin: 4px 0; } #endStats b { color: #ffcf7a; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" hidden>
+  <div id="vig"></div><div id="dmg"></div><div id="marks"></div>
+  <div id="cross"></div><div id="hitm"></div><div id="pops"></div>
+  <div id="team" class="panel"></div><div id="truckhp"></div>
+  <div id="top" class="panel"><div id="clock">0:00</div><div id="rk"></div></div>
+  <canvas id="mini" width="200" height="200"></canvas>
+  <div id="log"></div><div id="banner"></div>
+  <div id="vitals" class="panel"><div>Health <span id="hpt"></span></div><div class="hpbar"><div id="hp"></div></div><div id="fuel" style="display:none">Jets<div class="hpbar"><div id="fuelb"></div></div></div></div>
+  <div id="weapon" class="panel"><div id="ammo"></div><div id="nades"></div></div>
+  <div id="reload">Reloading…</div>
+  <div id="dead" class="panel" hidden>You went down<b id="deadT">7</b>Back at the Truck soon</div>
+  <div id="shop" class="panel" hidden><h2>Fabricator <span style="font-weight:400;color:#aab;font-size:13px">press a number to buy · E to close</span></h2><div id="shopList"></div></div>
+</div>
+
+<div id="menu" class="screen"><div class="card">
+  <h1>City Salvage: the Soldier <small>throwaway demo</small></h1>
+  <p>You fight on foot in first person. Your Operator is the computer for now: it sends Robots to haul and builds your Rocket.</p>
+  <p><b>Your job:</b> open Wreckage by shooting its <span style="color:#ffd23a">yellow weak points</span>, keep your Robots alive while they haul, and hit the enemy's Robots, squads and Truck. Kills drop Metal. Spend it at your Truck on better gear, but everything you spend slows your Rocket.</p>
+  <p><b>Win</b> by launching your Rocket first or blowing up the enemy Truck. <b>Lose</b> if their Rocket launches or your Truck is destroyed.</p>
+  <div class="cols">
+    <div><kbd>W A S D</kbd> move</div><div><kbd>Mouse</kbd> look</div>
+    <div><kbd>Left click</kbd> shoot</div><div><kbd>Right click</kbd> aim down sights</div>
+    <div><kbd>Shift</kbd> sprint</div><div><kbd>Space</kbd> jump (and jets, once bought)</div>
+    <div><kbd>R</kbd> reload</div><div><kbd>Q</kbd> throw a grenade</div>
+    <div><kbd>E</kbd> Fabricator, at your Truck</div><div><kbd>1</kbd> <kbd>2</kbd> rifle, rockets</div>
+    <div><kbd>Esc</kbd> free the mouse and pause</div><div>You heal fast next to your Truck</div>
+  </div>
+  <div class="btns">
+    <button data-diff="easy">Easy<small>small squads, weak shots</small></button>
+    <button data-diff="normal">Normal<small>the intended game</small></button>
+    <button data-diff="hard">Hard<small>bigger squads, they hit harder</small></button>
+  </div>
+  <div class="sens">Mouse speed <input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="1"></div>
+</div></div>
+
+<div id="pause" class="screen" hidden><div class="card"><h1>Paused</h1><p>Click here to go back in. The game holds your mouse while you play.</p></div></div>
+<div id="end" class="screen" hidden><div class="card"><h1 id="endTitle"></h1><p id="endWhy"></p><div id="endStats"></div><div class="btns"><button id="again">Play again</button></div></div></div>
+<script>/*GAME*/</script>
+</body>
+</html>
