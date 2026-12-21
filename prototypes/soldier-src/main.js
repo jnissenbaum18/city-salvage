@@ -36,6 +36,7 @@ const KIND = {
   crawler: { name: 'Crawler', hp: 45, speed: 5.8, r: 0.6, h: 0.55, range: 2.2, melee: true, dmg: 9, cool: 0.8, scrap: 6 },
 };
 const STAGES = [{ m: 250, c: 4 }, { m: 300, c: 5 }, { m: 350, c: 6 }, { m: 400, c: 7 }];
+const PACK_M = 60, PACK_C = 2;
 const SHOP = [
   { key: '1', id: 'rifle', name: () => P.rifle < 2 ? 'Rifle Mk2: hits 45% harder' : 'Rifle Mk3: hits harder again, 40 rounds', cost: () => P.rifle === 1 ? [80, 0] : P.rifle === 2 ? [160, 2] : null },
   { key: '2', id: 'rocket', name: () => P.rocket ? '4 more rockets' : 'Rocket launcher, with 4 rockets: for Tanks and the enemy Truck', cost: () => P.rocket ? [30, 0] : [120, 1] },
@@ -322,7 +323,7 @@ function newGame(diff) {
   units = []; bolts = []; wrecks = []; pickups = []; fx = [];
   blueTruck = makeTruck('blue', BLUE_HOME); redTruck = makeTruck('red', RED_HOME);
   redTruck.root.rotation.y = 0;
-  P = { x: BLUE_HOME.x, z: BLUE_HOME.z + 9, y: 0, vy: 0, yaw: 0, pitch: 0, hp: 100, max: 100, plate: 0, rifle: 1, rocket: false, rockets: 0, nades: 3, jets: false, fuel: 1, servo: false, weapon: 'rifle', mag: 30, reload: 0, fire: 0, hurtAt: -99, dead: false, respawn: 0, onGround: true, kick: 0 };
+  P = { x: BLUE_HOME.x, z: BLUE_HOME.z + 9, y: 0, vy: 0, yaw: 0, pitch: 0, hp: 100, max: 100, plate: 0, rifle: 1, rocket: false, rockets: 0, nades: 3, jets: false, fuel: 1, servo: false, weapon: 'rifle', mag: 30, reload: 0, fire: 0, hurtAt: -99, dead: false, respawn: 0, onGround: true, kick: 0, packM: 0, packC: 0, mine: 0 };
   game = { t: 0, over: false, wave: 50, redRobotAt: 45, blueRobotAt: 40, squadAt: 30, fall: 40, fallWarn: null, escortUntil: 0, msg: [], banner: '', bannerT: 0, shop: false, spent: 0 };
   stats = { kills: 0, opened: 0, wrecksRed: 0, heads: 0, damage: 0 };
   for (let k = 0; k < 4; k++) makeUnit('robot', 'blue', BLUE_HOME.x + (k - 1.5) * 2.5, BLUE_HOME.z - 7);
@@ -474,7 +475,7 @@ function breakWeak(w, p, dmg) {
 function openWreck(w, team) {
   w.open = true; w.by = team; w.glow.isVisible = true; w.glow.scaling.set(6, 30, 6);
   for (const q of w.weak) if (q.m && !q.m.isDisposed()) q.m.dispose(); w.weak.forEach(q => { q.hp = 0; });
-  if (team === 'blue') { stats.opened++; say(`Wreckage open: ${w.metal} Metal, ${w.cores} Cores. Your Robots are on the way.`, 'good'); sfx('pick'); }
+  if (team === 'blue') { stats.opened++; say(`Wreckage open: ${w.metal} Metal, ${w.cores} Cores. Your Robots are on the way, or hold F next to it to mine it yourself.`, 'good'); sfx('pick'); }
   else { stats.wrecksRed++; if (dist(w, P) < 90) say('Enemy Robots cut a Wreckage open.', 'bad'); }
 }
 function fireRocket() {
@@ -518,7 +519,7 @@ function hurtPlayer(dmg, from) {
   if (P.dead || game.over) return; dmg *= D.dmg; P.hp -= dmg; P.hurtAt = game.t; sfx('hurt');
   if (from) { const a = Math.atan2(from.x - P.x, from.z - P.z) - P.yaw; const el = $('dmg'); el.style.transform = `rotate(${a}rad)`; el.style.opacity = 1; clearTimeout(hurtPlayer.t); hurtPlayer.t = setTimeout(() => { el.style.opacity = 0; }, 450); }
   $('vig').style.opacity = clamp(1 - P.hp / P.max, 0, 0.85);
-  if (P.hp <= 0) { P.dead = true; P.respawn = 7; game.shop = false; say('You went down. Back at the Truck in 7 s.', 'bad'); }
+  if (P.hp <= 0) { P.dead = true; P.respawn = 7; game.shop = false; if (P.packM) pickups.push(makePickup(P.x, P.z, 'metal', P.packM)); if (P.packC) pickups.push(makePickup(P.x + 0.6, P.z, 'core', P.packC)); const lost = P.packM || P.packC; P.packM = P.packC = 0; say('You went down. Back at the Truck in 7 s.' + (lost ? ' Your pack dropped where you fell.' : ''), 'bad'); }
 }
 function makePickup(x, z, what, n) {
   const root = new TransformNode('pk', scene); root.position.set(x, 0.5, z);
@@ -531,7 +532,7 @@ function dropScrap(x, z, n) { pickups.push(makePickup(x + rnd(-0.5, 0.5), z + rn
 function updatePlayer(dt) {
   if (P.dead) { P.respawn -= dt; if (P.respawn <= 0) { P.dead = false; P.hp = P.max; P.x = blueTruck.x; P.z = blueTruck.z + 8; P.y = 0; P.vy = 0; P.mag = P.weapon === 'rifle' ? magSize() : Math.min(1, P.rockets); $('vig').style.opacity = 0; } return; }
   const fwd = (keys.w ? 1 : 0) - (keys.s ? 1 : 0), side = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
-  const sprint = keys.shift && fwd > 0 && !aim, sp = 6.2 * (P.servo ? 1.15 : 1) * (sprint ? 1.45 : 1) * (aim ? 0.6 : 1);
+  const sprint = keys.shift && fwd > 0 && !aim, sp = 6.2 * (P.servo ? 1.15 : 1) * (sprint ? 1.45 : 1) * (aim ? 0.6 : 1) * (P.packM + P.packC * 10 > 30 ? 0.85 : 1);
   let mx = Math.sin(P.yaw) * fwd + Math.cos(P.yaw) * side, mz = Math.cos(P.yaw) * fwd - Math.sin(P.yaw) * side; const ml = Math.hypot(mx, mz);
   if (ml > 0) { mx /= ml; mz /= ml; }
   const ctrl = P.onGround ? 1 : 0.35; P.vx = (P.vx || 0) + (mx * sp - (P.vx || 0)) * Math.min(1, dt * 12 * ctrl); P.vz = (P.vz || 0) + (mz * sp - (P.vz || 0)) * Math.min(1, dt * 12 * ctrl);
@@ -547,7 +548,17 @@ function updatePlayer(dt) {
   // shooting
   P.fire = Math.max(P.fire - dt, mouseDown ? -0.2 : 0); P.kick = Math.max(0, P.kick - dt * 0.6);
   if (P.reload > 0) { P.reload -= dt; if (P.reload <= 0) { if (P.weapon === 'rifle') P.mag = magSize(); else { P.mag = 1; P.rockets--; } } }
-  if (mouseDown && P.fire <= 0 && P.reload <= 0 && !game.shop && !sprint) {
+  // mining: hold F next to open Wreckage. Your pack holds 60 Metal and 2 Cores; drop it off at the Truck.
+  const mw = keys.f && !game.shop ? wrecks.find(w => w.open && w.metal + w.cores > 0 && Math.hypot(w.x - P.x, w.z - P.z) < 4.5) : null;
+  P.mining = !!mw; const full = P.packM >= PACK_M && (P.packC >= PACK_C || !mw || mw.cores <= 0);
+  if (mw && !full) { P.mine += dt; if (P.mine >= 1) { P.mine = 0;
+    if (mw.cores > 0 && P.packC < PACK_C && Math.random() < 0.3) { mw.cores--; P.packC++; popup('+1 Core in your pack'); }
+    else if (mw.metal > 0 && P.packM < PACK_M) { const n = Math.min(10, mw.metal, PACK_M - P.packM); mw.metal -= n; P.packM += n; popup(`+${n} Metal in your pack`); }
+    else if (mw.cores > 0 && P.packC < PACK_C) { mw.cores--; P.packC++; popup('+1 Core in your pack'); }
+    sfx('pick'); } } else P.mine = 0;
+  if (mw && full && !P.fullSaid) { P.fullSaid = true; say('Pack full. Take it to your Truck.'); } if (!full) P.fullSaid = false;
+  if ((P.packM || P.packC) && dist(P, blueTruck) < 10) { blueTruck.metal += P.packM; blueTruck.cores += P.packC; stats.hauled = (stats.hauled || 0) + P.packM; popup(`Delivered ${P.packM} Metal${P.packC ? `, ${P.packC} Core${P.packC > 1 ? 's' : ''}` : ''}`); sfx('buy'); P.packM = P.packC = 0; }
+  if (mouseDown && P.fire <= 0 && P.reload <= 0 && !game.shop && !sprint && !P.mining) {
     if (P.mag <= 0) startReload();
     else if (P.weapon === 'rifle') { do { fireRifle(); P.mag--; P.fire += 0.095; } while (P.fire <= 0 && P.mag > 0); P.fire = Math.max(P.fire, 0); flash.isVisible = true; setTimeout(() => { flash.isVisible = false; }, 40); }
     else { fireRocket(); P.mag--; P.fire = 0.8; }
@@ -820,7 +831,7 @@ function updateHud(dt) {
   wrecks.forEach((w, k) => { if (w.metal + w.cores <= 0) return; const d = dist(w, P);
     if (d > 60 && !near3.includes(w)) return;
     if (d > 60) { marker('w' + k, w, 4, w.open ? '◆' : '◇', (w.open ? 'open' : 'wreck') + ' far'); return; }
-    marker('w' + k, w, 4, w.open ? `${w.by === 'red' ? 'Opened by them' : 'Open'} · ${w.metal} Metal · ${w.cores} Cores` : (w.cut > 0 ? `Wreckage · enemy Robots cutting it ${Math.round(w.cut * 100)}%` : 'Wreckage · shoot the yellow spots'), w.open ? 'open' : 'wreck'); });
+    marker('w' + k, w, 4, w.open ? `${w.by === 'red' ? 'Opened by them' : 'Open'} · ${w.metal} Metal · ${w.cores} Cores${d < 8 ? ' · hold F to mine' : ''}` : (w.cut > 0 ? `Wreckage · enemy Robots cutting it ${Math.round(w.cut * 100)}%` : 'Wreckage · shoot the yellow spots'), w.open ? 'open' : 'wreck'); });
   if (game.fallWarn) marker('fall', game.fallWarn, 1, `Wreckage lands in ${Math.ceil(game.fallWarn.at - game.t)} s`, 'fall');
   markEls.forEach((el, k) => { if (!el.used) { el.remove(); markEls.delete(k); } });
   if ((hudT -= dt) > 0) return; hudT = 0.1;
@@ -828,7 +839,7 @@ function updateHud(dt) {
   $('hp').style.width = Math.max(0, P.hp / P.max * 100) + '%'; $('hpt').textContent = `${Math.max(0, Math.ceil(P.hp))} / ${P.max}`;
   $('fuel').style.display = P.jets ? '' : 'none'; $('fuelb').style.width = P.fuel * 100 + '%';
   $('ammo').innerHTML = P.weapon === 'rifle' ? `<b>${P.reload > 0 ? '…' : P.mag}</b> / ${magSize()}<span>Rifle Mk${P.rifle}</span>` : `<b>${P.reload > 0 ? '…' : P.mag}</b> + ${P.rockets}<span>Rocket launcher</span>`;
-  $('nades').textContent = `Grenades ${P.nades} (Q)` + (P.rocket ? ' · 1 Rifle · 2 Rockets' : '');
+  $('nades').textContent = `Grenades ${P.nades} (Q)` + (P.rocket ? ' · 1 Rifle · 2 Rockets' : '') + (P.packM || P.packC ? ` · Pack ${P.packM}/${PACK_M} Metal${P.packC ? `, ${P.packC} C` : ''}` : '');
   $('team').innerHTML = `<b>${T.metal}</b> Metal · <b>${T.cores}</b> Cores<span>Shared with your Operator</span>`;
   const st = STAGES[T.stage], rs = STAGES[R.stage];
   $('rk').innerHTML = `<div class="row"><span class="who b">Your Rocket</span>${bar(T)}<span class="need">${st ? `next: ${st.m} M, ${st.c} C` : 'ready'}</span></div><div class="row"><span class="who r">Their Rocket</span>${bar(R)}<span class="need">${rs ? `Truck ${Math.ceil(R.hp / R.max * 100)}%` : ''}</span></div>`;
@@ -874,4 +885,4 @@ fxPools.push(poolArr(tracer, 24), poolArr(sparks, 30), poolArr(boom, 12));
 addEventListener('resize', () => engine.resize());
 
 // test hooks
-window.__g = { get P() { return P; }, get units() { return units; }, get wrecks() { return wrecks; }, get game() { return game; }, get trucks() { return [blueTruck, redTruck]; }, start, step, trace, eye, lookDir, fireRifle, openWreck, buy, SHOP, stats: () => stats, findPath, engine, scene, end };
+window.__g = { keys,  get P() { return P; }, get units() { return units; }, get wrecks() { return wrecks; }, get game() { return game; }, get trucks() { return [blueTruck, redTruck]; }, start, step, trace, eye, lookDir, fireRifle, openWreck, buy, SHOP, stats: () => stats, findPath, engine, scene, end };
