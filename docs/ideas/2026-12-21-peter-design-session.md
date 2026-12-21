@@ -107,7 +107,7 @@ A character is a **Suit**. **Any player can wear any Suit at any time**, with no
 
 | Demo | File | Notes |
 |---|---|---|
-| Operator as a full RTS | `prototypes/operator-only.html` | The old full-army Operator. It's due a rework into the support Operator. |
+| The support Operator | `prototypes/operator-only.html` | Reworked 21 Dec: 6–20 Units, base defenses, recon, buildings that pack into crates, Modules on the Truck, drop-offs, field camps, four enemy tiers, a computer Soldier and Miner. The attack rhythm is one tunable table (`RHYTHM`) at the top of the script. |
 | Soldier, first person | `prototypes/soldier-only.html` (source in `prototypes/soldier-src/`) | The computer plays the Operator. Hold F to mine open Wreckage (#5). |
 | Desktop app | `prototypes/desktop/` | Tauri, 3 MB `.exe`. Build with `node prototypes/desktop/build.mjs operator` or `soldier`. |
 
