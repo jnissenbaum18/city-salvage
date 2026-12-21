@@ -20,7 +20,7 @@ Peter's original framing was "an RTS player and an FPS player", and it made the 
   - Ground buildings can be packed into crates and carried. Packing and unpacking takes time, and nothing is produced meanwhile.
   - Wheeling a whole base up to the enemy must cost a lot: lost production, a slow and exposed convoy, and unpacking under fire.
   - Managing this is a logistics puzzle for the Operator, about the economy rather than fast clicking.
-  - Engineer field camps don't move. You abandon them and build new ones.
+  - Engineer field camps don't move. They stay until they're destroyed or abandoned (Peter, 21 Dec), so you leave them behind and build new ones.
 
 ## Characters
 
@@ -40,7 +40,8 @@ A character is a **Suit**. **Any player can wear any Suit at any time**, with no
 - **Every Suit has a basic weapon,** ideally a unique, weak one per Suit.
 - **A team of five of the same Suit must be winnable, but hard** ("cheesy", like five supports in League of Legends). The game is built for mixed teams.
 - **"Main character energy" is allowed:** one great player can carry. The limit is the map: one person can't be in two places, with several falls at once, a Truck under attack and haulers to escort. Skill isn't capped.
-- **Open:** whether there should be a separate field-support Suit. Claude's lean is no: repairs and cover go to the Engineer, recon and marking to the Scout, and the Operator Suit stays focused on the Cab.
+- **One support Suit** (Peter, 21 Dec): the Operator Suit, focused on the Cab. Field support goes to the Engineer (repairs, cover) and the Scout (recon, marking).
+- **Swapping Suits** (Peter, 21 Dec): at the Truck or a field camp, in a few seconds, for free. Your player level stays with you.
 
 ## The Cab
 
@@ -53,11 +54,13 @@ A character is a **Suit**. **Any player can wear any Suit at any time**, with no
 - **An idle connection drops.** After dropping out there's a **5 s lock** before you can reconnect, so contests for the Cab don't come down to latency.
 - **Solo play:** one player switches between both views (the Battlezone model). The role-vs-role 1-v-1 is dropped.
 - **Team size 1–5 is flexible.** Design rule: **nothing in the Cab should need someone sitting there.** Standing Orders carry the work, and James's Gather default covers an empty Cab.
-- **Rocket fix (proposed):** anyone can install Rocket Parts by hand at the Truck. Otherwise, with only the Operator Suit able to use the Cab, a team of five Soldiers could never launch.
+- **Rocket fix** (Peter, 21 Dec): anyone can install Rocket Parts by hand at the Truck. Otherwise, with only the Operator Suit able to use the Cab, a team of five Soldiers could never launch.
 
 ## Pace and progression: "power fantasy, RPG-style"
 
 **The world sets the pace, not the fastest player.** Ground Players should feel powerful and grow stronger over the match, the opposite of Call of Duty, where anyone can die to anyone at any time. Agreed by Peter, 21 Dec:
+
+> **Peter, 21 Dec: the attack rhythm needs more thought, and James's input.** This is not a zombies mode: it must not feel like hordes attacking every minute. How often attacks come, how big they are and how much quiet there is between them is a key feature, still open.
 
 1. **The heartbeat** is Falling Wreckage (about every 45 s, with a warning) plus Stranded attacks on a rough schedule you can see coming on the Scanner. No lanes.
 2. **Drop-pod machines** from the space war overhead land at random and attack anyone, both teams and the Stranded. They're rare early and common late.
@@ -110,12 +113,14 @@ A character is a **Suit**. **Any player can wear any Suit at any time**, with no
 
 ## Still open
 
-- One support Suit or two (Claude's lean: one, the Operator Suit, focused on the Cab).
-- The Rocket install fix, and whether James agrees that only the Operator Suit uses the Cab.
+- **The attack rhythm** (for James): how often attacks come and how much calm there is between them. It shouldn't feel like a zombies mode.
+- Whether James agrees that only the Operator Suit uses the Cab.
 - The hauler's cut against hogging.
-- Field camps: what happens to them when the Truck moves, and whether they count against a cap.
-- Calm stretches in the pace: whether there's room to build and plan between attacks.
+- Whether field camps count against a cap.
 - Whether bosses pull the team too far from the Truck.
 - Whether a cap of about 25 Units makes the Operator feel weak late in the match.
-- Suit swapping: how fast it is, and what it costs.
 - Whether Crawlers stay as the weakest enemy tier.
+
+## Next build
+
+Rework the RTS demo into the support Operator: a small Unit cap, defenses, recon, buildings that pack up, and drop-offs. That's the "Operator first" step (agreed by Peter, 21 Dec).
