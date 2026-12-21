@@ -1,0 +1,121 @@
+# Peter's design session, 20–21 Dec 2026
+
+*Peter + Claude. These are Peter's positions, so they stay tentative until James agrees (see the ticket comments of 21 Dec). They respond to James's comments of 20 Dec on #2, #5, #6, #7, #8, #9, #12 and #14.*
+
+## The big shift: the Operator is a support player
+
+Peter's original framing was "an RTS player and an FPS player", and it made the Operator a god role. In the playtests the Operator's army decided the match. The new framing: **the Operator is just another player, one who sees the game from an RTS view.** Their role is support and control. They are not a commander of armies.
+
+- **Home vs forward.** Roles split by place.
+  - **Home is the Operator's:** the base around the Truck, the economy, keeping the base safe, recon, and moving the Truck.
+  - **Forward is the Ground Players':** they find resources, take sites, mine them, hold them and bring Salvage home.
+  - An Operator who gets bored puts on a Suit and goes forward.
+- **Small Unit cap.**
+  - The Operator starts with 5–10 Units (Robots count) and can grow to about 25 through upgrades. Some of those are always busy hauling.
+  - A combat Unit is always weaker than a Ground Player at the same stage.
+  - Micro stays light because there are few Units.
+- **The Operator doesn't set up fights forward.** Dropping turrets at a fall site, from Peter's 18 Dec #8 brainstorm, is now the Engineer's job.
+- **The base can move, at a cost.** In the demo the Truck moved but the base around it didn't, and that felt wrong.
+  - Truck Modules ride on the Truck, as James proposed on #14. Truck space is the limit.
+  - Ground buildings can be packed into crates and carried. Packing and unpacking takes time, and nothing is produced meanwhile.
+  - Wheeling a whole base up to the enemy must cost a lot: lost production, a slow and exposed convoy, and unpacking under fire.
+  - Managing this is a logistics puzzle for the Operator, about the economy rather than fast clicking.
+  - Engineer field camps don't move. You abandon them and build new ones.
+
+## Characters
+
+A character is a **Suit**. **Any player can wear any Suit at any time**, with no limit per team, so nobody gets boxed out.
+
+| Character | What they do | Their responsibility | Build order |
+|---|---|---|---|
+| **Operator** (Suit + the Cab) | Keeps the team safe and informed | Truck position, base defenses, recon, drops, the economy | 1 |
+| **Soldier** (James's Assault) | Clears the way | Takes defended spots, protects teammates | 1 |
+| **Miner** | Brings in the money | Opens Wreckage fast, mines more, carries more | 2 |
+| **Engineer** | Builds and fixes away from the Truck | A small field camp (cap of about 3: drop-off, turret, maybe a revive point with a longer revive), repairs | 3 |
+| **Heavy** | Holds the line | Stops pushes, kills Tanks, guards the haul home | 4 |
+| **Scout** | Sees first, hits where it hurts | Spots and marks, raids haulers, sabotage | 5 |
+
+- **Merges:** Peter's Bombardier and #15's Brawler fold into Heavy. Stealth and Marksman fold into Scout. The "commander-type Suit" is the Operator Suit.
+- **Build order:** the Operator and Soldier first, balanced against each other as the two sides of the game. Then add the other Suits one at a time on top.
+- **Every Suit has a basic weapon,** ideally a unique, weak one per Suit.
+- **A team of five of the same Suit must be winnable, but hard** ("cheesy", like five supports in League of Legends). The game is built for mixed teams.
+- **"Main character energy" is allowed:** one great player can carry. The limit is the map: one person can't be in two places, with several falls at once, a Truck under attack and haulers to escort. Skill isn't capped.
+- **Open:** whether there should be a separate field-support Suit. Claude's lean is no: repairs and cover go to the Engineer, recon and marking to the Scout, and the Operator Suit stays focused on the Cab.
+
+## The Cab
+
+- **Only the Operator Suit can run the Cab.** Anyone can wear it. This differs from James's #8, where any player can take the Cab.
+- **One player is connected to the Cab at a time. The Cab is never split** (the "two Operators" idea was turned down earlier).
+- **Connecting from the field ("the link")** is a late upgrade of the Operator Suit, so for most of a match one player does the RTS work.
+  - While linked, your body stands in the field, exposed. A 1–2 s delay going in is suggested.
+  - Moving the Truck and building big Modules may still need you physically in the Cab.
+- **Someone physically in the Cab overrides a remote link.** Camping in the Cab is fine, because that's the job.
+- **An idle connection drops.** After dropping out there's a **5 s lock** before you can reconnect, so contests for the Cab don't come down to latency.
+- **Solo play:** one player switches between both views (the Battlezone model). The role-vs-role 1-v-1 is dropped.
+- **Team size 1–5 is flexible.** Design rule: **nothing in the Cab should need someone sitting there.** Standing Orders carry the work, and James's Gather default covers an empty Cab.
+- **Rocket fix (proposed):** anyone can install Rocket Parts by hand at the Truck. Otherwise, with only the Operator Suit able to use the Cab, a team of five Soldiers could never launch.
+
+## Pace and progression: "power fantasy, RPG-style"
+
+**The world sets the pace, not the fastest player.** Ground Players should feel powerful and grow stronger over the match, the opposite of Call of Duty, where anyone can die to anyone at any time. Agreed by Peter, 21 Dec:
+
+1. **The heartbeat** is Falling Wreckage (about every 45 s, with a warning) plus Stranded attacks on a rough schedule you can see coming on the Scanner. No lanes.
+2. **Drop-pod machines** from the space war overhead land at random and attack anyone, both teams and the Stranded. They're rare early and common late.
+3. **Enemy tiers:**
+   - Crawlers (weak, everywhere)
+   - Stranded crews (medium)
+   - drop-pod machines (strong)
+   - bosses at a few marked spots, with big rewards
+4. **Leveling:** each player has a level that stays with them when they swap Suits, and each Suit also has its own upgrades. Everything lasts for the match only.
+5. **Unit cap:** as above.
+6. **Attacks scale** with the team's level and size, so a solo player and a team of five both feel the pressure.
+7. **Late game:** in PvP the other team becomes the main fight. In co-op, bosses, the sunrise deadline and the machines fill that role.
+
+*Crawlers* are a demo invention (small, fast creatures that attack up close and come out of Falling Wreckage). They're not in the glossary yet.
+
+## Drop-offs
+
+- Resources are **never collected automatically.** Something has to be built where you drop them off, like a lumber camp in Age of Empires 2. Otherwise the Operator is weaker straight away.
+- Drop-offs are built by the Miner or the Engineer. Early on, everyone walks back to the Truck.
+- **The Soldier's weakness:** they can carry Salvage, but can't turn it into anything away from the Truck unless a teammate has built a drop-off nearby.
+- Moving the Truck forward shortens the walks but exposes the Truck.
+
+## Peter's answers to James's comments of 20 Dec
+
+| Ticket | Peter |
+|---|---|
+| #2 PvP shape | Agree: several teams on one map. Asked why fighting is optional. Agreed proposal: **contact between teams is forced** (e.g. Wreckage falls between bases), **fighting is a choice.** |
+| #2 Deadline | Try it, but he wants to see it in a real game. It may be one game type, not every match. Different planets with different rules would be a nice later idea. Define the base game first. |
+| #2 Solo vs a team of five | Decide later. |
+| #12 Modes | **Disagrees** with dropping "defeat the enemy". Launching before a deadline and beating the enemy are different goals, so they're different modes. |
+| #14 Base | Agrees with the update: the Truck is the only base, the Rocket is a Module on it, the Truck braces for the countdown, and moving cancels the countdown. Adds: ground buildings can pack up at a cost (above). |
+| #8 Empty Cab | Agrees: no AI Operator that spends Salvage. Queues keep running, and the default is Gather. Adds: only the Operator Suit uses the Cab, plus the Cab rules above. |
+| #7 Suits | Agrees for now with Assault/Soldier, Heavy, Engineer and Scout, plus the Miner. Build the Operator and Soldier first. |
+| #9 Loot | Agrees, as long as drops come from the Stranded (computer crews). A player's Corpse holds only their own belongings, for now (can be reopened). |
+| #5 Mining | Agrees. Now in the Soldier demo. Hogging: one idea is a **hauler's cut** (25% of what you deliver is yours to spend). |
+
+## How we work
+
+- Each person grills with their own Claude and posts "my position, to confirm" on the ticket. A ticket closes when the other person confirms. Big disagreements go to a call.
+- Peter's design pattern: brainstorm, solve, find the new problems the solution creates, repeat, and keep what you like. Problems are part of the process.
+- **AI prototyping is the big shift.** A feature can be tested within minutes, so ideas get tested right away instead of being planned ahead. A research ticket asks which minimal game-design process and agent skills would support this.
+
+## Demos (branch `prototype/crew-online`)
+
+| Demo | File | Notes |
+|---|---|---|
+| Operator as a full RTS | `prototypes/operator-only.html` | The old full-army Operator. It's due a rework into the support Operator. |
+| Soldier, first person | `prototypes/soldier-only.html` (source in `prototypes/soldier-src/`) | The computer plays the Operator. Hold F to mine open Wreckage (#5). |
+| Desktop app | `prototypes/desktop/` | Tauri, 3 MB `.exe`. Build with `node prototypes/desktop/build.mjs operator` or `soldier`. |
+
+## Still open
+
+- One support Suit or two (Claude's lean: one, the Operator Suit, focused on the Cab).
+- The Rocket install fix, and whether James agrees that only the Operator Suit uses the Cab.
+- The hauler's cut against hogging.
+- Field camps: what happens to them when the Truck moves, and whether they count against a cap.
+- Calm stretches in the pace: whether there's room to build and plan between attacks.
+- Whether bosses pull the team too far from the Truck.
+- Whether a cap of about 25 Units makes the Operator feel weak late in the match.
+- Suit swapping: how fast it is, and what it costs.
+- Whether Crawlers stay as the weakest enemy tier.
