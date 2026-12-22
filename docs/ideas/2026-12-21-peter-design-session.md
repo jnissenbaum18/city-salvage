@@ -17,7 +17,7 @@ Peter's original framing was "an RTS player and an FPS player", and it made the 
 - **The Operator doesn't set up fights forward.** Dropping turrets at a fall site, from Peter's 18 Dec #8 brainstorm, is now the Engineer's job.
 - **The base can move, at a cost.** In the demo the Truck moved but the base around it didn't, and that felt wrong.
   - Truck Modules ride on the Truck, as James proposed on #14. Truck space is the limit.
-  - Ground buildings can be packed into crates and carried. Packing and unpacking takes time, and nothing is produced meanwhile.
+  - Ground buildings pack up and then **drive on their own**, steered by the Operator (Peter, 21 Dec, deck review). They don't load onto the Truck: tying everything to it felt too restrictive. The Truck can go ahead and the buildings follow. They can unpack anywhere, not only near the Truck (Peter, 21 Dec). Packing and unpacking takes time, and nothing is produced meanwhile.
   - Wheeling a whole base up to the enemy must cost a lot: lost production, a slow and exposed convoy, and unpacking under fire.
   - Managing this is a logistics puzzle for the Operator, about the economy rather than fast clicking.
   - Engineer field camps don't move. They stay until they're destroyed or abandoned (Peter, 21 Dec), so you leave them behind and build new ones.
@@ -79,7 +79,7 @@ A character is a **Suit**. **Any player can wear any Suit at any time**, with no
 ## Drop-offs
 
 - Resources are **never collected automatically.** Something has to be built where you drop them off, like a lumber camp in Age of Empires 2. Otherwise the Operator is weaker straight away.
-- Drop-offs are built by the Miner or the Engineer. Early on, everyone walks back to the Truck.
+- Drop-offs are built by the **Operator** (near the Truck, through a Robot) or the **Engineer** (further out, as part of a field camp) (Peter, 21 Dec, deck review). An earlier version said the Miner or the Engineer; whether the Miner still can is open. Early on, everyone walks back to the Truck.
 - **The Soldier's weakness:** they can carry Salvage, but can't turn it into anything away from the Truck unless a teammate has built a drop-off nearby.
 - Moving the Truck forward shortens the walks but exposes the Truck.
 
@@ -107,13 +107,14 @@ A character is a **Suit**. **Any player can wear any Suit at any time**, with no
 
 | Demo | File | Notes |
 |---|---|---|
-| The support Operator | `prototypes/operator-only.html` | Reworked 21 Dec: 6–20 Units, base defenses, recon, buildings that pack into crates, Modules on the Truck, drop-offs, field camps, four enemy tiers, a computer Soldier and Miner. The attack rhythm is one tunable table (`RHYTHM`) at the top of the script. |
+| The support Operator | `prototypes/operator-only.html` | Reworked 21 Dec: 6–20 Units, base defenses, recon, buildings that pack up and drive on their own, Modules on the Truck, drop-offs, field camps, four enemy tiers, a computer Soldier and Miner. The attack rhythm is one tunable table (`RHYTHM`) at the top of the script. |
 | Soldier, first person | `prototypes/soldier-only.html` (source in `prototypes/soldier-src/`) | The computer plays the Operator. Hold F to mine open Wreckage (#5). |
 | Desktop app | `prototypes/desktop/` | Tauri, 3 MB `.exe`. Build with `node prototypes/desktop/build.mjs operator` or `soldier`. |
 
 ## Still open
 
-- **The attack rhythm** (for James): how often attacks come and how much calm there is between them. It shouldn't feel like a zombies mode.
+- **Whether there are raids on the base at all** (Peter, 21 Dec, deck review). The demo has them only so we can feel them. If yes: how often, how big, and how much calm in between. It shouldn't feel like a zombies mode. This is a discussion for Peter and James to have together, not a question for James to answer alone.
+- Whether to build one role at a time. This is Peter's idea, to discuss with James.
 - Whether James agrees that only the Operator Suit uses the Cab.
 - The hauler's cut against hogging.
 - Whether field camps count against a cap.
