@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE: Hero, Army, Factory</title>
+<!-- PROTOTYPE, throwaway. Question: is each of the three branches (hero, army, engineer) fun, and does switching between them feel good or like too much? Spec: docs/ideas/2026-12-22-hero-army-factory-spec.md. Open this file in a browser to play. -->
+<style>
+  :root { --ink:#161d2b; --panel:#1f293b; --line:#3a475e; --text:#eef1f6; --dim:#a9b4c6; --gold:#ffd23f; --blue:#4b93e6; --red:#e0604f; --green:#5cc98a; --hero:#ff9d5c; --army:#ff7f8f; --eng:#5fd0c0; }
+  * { box-sizing:border-box; } html,body { margin:0; height:100%; overflow:hidden; background:#000; color:var(--text); font:14px/1.35 system-ui,sans-serif; user-select:none; }
+  button { font:inherit; color:inherit; background:#2b3850; border:1px solid var(--line); border-radius:5px; padding:5px 10px; cursor:pointer; } button:hover { background:#36466a; } button:focus-visible { outline:2px solid var(--gold); }
+  kbd { font:600 12px system-ui; background:#0f1520; border:1px solid var(--line); border-radius:3px; padding:0 5px; color:#fff; }
+  #map { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #top { position:fixed; left:0; right:0; top:0; height:46px; display:flex; align-items:center; gap:18px; padding:0 12px; background:rgba(22,29,43,.94); border-bottom:1px solid var(--line); white-space:nowrap; }
+  #top .r { display:flex; align-items:baseline; gap:6px; } #top .r b { font-size:18px; font-variant-numeric:tabular-nums; } #top .r span { color:var(--dim); font-size:12px; } #top .r b.no { color:var(--red); } #top .sp { flex:1; } #top button { padding:4px 9px; font-size:13px; }
+  .xp { width:110px; } .xp small { display:block; font-size:12px; color:var(--dim); line-height:1.2; } .xp small b { color:#fff; } .bar { height:6px; background:#0f1520; border-radius:3px; overflow:hidden; } .bar u { display:block; height:100%; }
+  #pts { background:var(--gold); color:var(--ink); font-weight:700; animation:glow 1.4s infinite alternate; } @keyframes glow { to { box-shadow:0 0 14px var(--gold); } } @media (prefers-reduced-motion:reduce) { #pts { animation:none; } }
+  #msg { position:fixed; top:56px; max-width:50vw; left:50%; transform:translateX(-50%); display:grid; gap:4px; justify-items:center; pointer-events:none; } #msg div { background:rgba(22,29,43,.92); padding:5px 14px; border-radius:5px; font-weight:600; } #msg .bad { background:rgba(160,38,28,.95); } #msg .mode { background:var(--gold); color:var(--ink); }
+  #todo { position:fixed; right:12px; top:56px; width:290px; display:grid; gap:4px; } #todo h4 { margin:0; font-size:12px; text-shadow:0 1px 3px #000; } #todo div { background:rgba(31,41,59,.93); border-left:4px solid var(--gold); border-radius:5px; padding:5px 10px; } #todo div.bad { border-left-color:var(--red); } #todo small { display:block; color:var(--dim); }
+  #foe { position:fixed; left:12px; top:56px; width:250px; } #foe h4 { margin:0 0 4px; font-size:12px; text-shadow:0 1px 3px #000; } #foe div { background:rgba(31,41,59,.93); border-left:4px solid var(--red); border-radius:5px; padding:5px 10px; font-weight:600; font-size:13px; } #foe small { display:block; color:var(--dim); font-weight:400; } #foe p { margin:3px 0 0; font-weight:400; font-size:13px; }
+  #bot { position:fixed; left:0; right:0; bottom:0; height:208px; display:grid; grid-template-columns:264px minmax(0,1fr) 560px; background:rgba(22,29,43,.96); border-top:1px solid var(--line); }
+  #mini { width:248px; height:155px; margin:26px 0 0 8px; border:1px solid var(--line); cursor:crosshair; }
+  #mid { padding:8px 14px; display:grid; grid-template-rows:auto 1fr; gap:6px; min-width:0; } #abs { display:flex; gap:6px; align-items:stretch; } #champ { width:150px; } #champ b { font-size:14px; } .hp { height:7px; background:#0f1520; border-radius:3px; overflow:hidden; margin:3px 0; } .hp u { display:block; height:100%; background:var(--green); }
+  #abs button { width:82px; height:52px; position:relative; overflow:hidden; text-align:left; padding:3px 7px; font-size:12px; line-height:1.2; } #abs button.no { opacity:.45; } #abs button i { z-index:1; position:absolute; left:0; bottom:0; width:100%; background:rgba(8,12,20,.7); } #abs button em { position:absolute; inset:0; display:grid; place-items:center; font:700 20px system-ui; background:rgba(8,12,20,.72); }
+  #sel { overflow:auto; } #sel h3 { margin:0 0 2px; font-size:15px; } #sel p { margin:2px 0; color:var(--dim); font-size:13px; } .chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; } .chips button { padding:2px 8px; font-size:12px; }
+  #card { display:grid; grid-template-columns:repeat(5,1fr); gap:3px 4px; padding:5px 10px 5px 0; align-content:start; overflow:hidden; } #card h5 { grid-column:1/-1; margin:0; font-size:11px; line-height:14px; color:var(--dim); font-weight:600; } #card button { text-align:left; padding:3px 7px; position:relative; line-height:1.15; font-size:12px; height:33px; white-space:nowrap; overflow:hidden; } #card button.no { opacity:.5; } #card button.on { background:var(--gold); color:var(--ink); } #card kbd { position:absolute; right:3px; top:3px; padding:0 4px; font-size:11px; } #card small { display:block; color:var(--dim); font-size:11px; margin-top:1px; } #card button.on small { color:var(--ink); }
+  #tip { position:fixed; right:12px; bottom:216px; width:330px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:8px 12px; display:none; z-index:6; }
+  #tree { position:fixed; left:50%; top:60px; transform:translateX(-50%); width:min(1180px,calc(100vw - 24px)); background:rgba(22,29,43,.97); border:1px solid var(--gold); border-radius:10px; padding:12px 16px; z-index:5; } #tree[hidden] { display:none; } #tree header { display:flex; align-items:center; gap:12px; margin-bottom:8px; } #tree h2 { margin:0; font-size:18px; flex:1; } .cols { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; } .cols h3 { margin:0 0 5px; font-size:15px; } .cols button { width:100%; text-align:left; margin-bottom:5px; min-height:62px; border-left:4px solid var(--line); vertical-align:top; } .cols button small { display:block; color:var(--dim); font-size:12px; } .cols .got { opacity:1; background:#22402f; border-left-color:var(--green); cursor:default; } .cols .far { opacity:.45; cursor:default; } .cols .can { border-color:var(--gold); } .step { margin-bottom:6px; } .step h6 { margin:0 0 2px; font-size:11px; color:var(--dim); } .pair { display:grid; grid-template-columns:1fr 1fr; gap:5px; } .cols .pair button { margin:0; min-height:0; padding:4px 8px; line-height:1.25; } .cols .pair small { font-size:11.5px; } .cols .gone { opacity:.25; cursor:default; text-decoration:line-through; } .gear { display:flex; gap:8px; margin-top:6px; align-items:center; flex-wrap:wrap; }
+  #cur { position:fixed; left:0; top:0; width:0; height:0; z-index:99; pointer-events:none; } #cur[hidden] { display:none; } #cur svg { position:absolute; left:-2px; top:-2px; } #cur .x { display:none; left:-13px; top:-13px; } #cur.aim .p { display:none; } #cur.aim .x { display:block; }
+  .veil { position:fixed; inset:0; background:rgba(8,12,20,.74); display:grid; place-items:center; padding:16px; z-index:20; } .veil[hidden] { display:none; } .box { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:20px 28px; max-width:820px; max-height:100%; overflow:auto; } .box h1 { margin:0 0 6px; font-size:24px; } .box p { margin:6px 0; } .go { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; } .go button { font-size:16px; padding:9px 18px; } .go button.main { background:var(--gold); color:var(--ink); font-weight:700; } .go small { display:block; font-weight:400; font-size:12px; }
+  .three { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:12px 0; } .three div { background:#18202f; border-radius:8px; padding:10px 12px; border-top:4px solid; } .three h4 { margin:0 0 3px; } .keys { display:grid; grid-template-columns:1fr 1fr; gap:3px 24px; color:var(--dim); } .keys b { color:var(--text); } table.st td { padding:3px 18px 3px 0; } table.st td:not(:first-child) { text-align:right; font-variant-numeric:tabular-nums; } .tent { color:#ffcf6e; font-size:12px; }
+  @media (max-width:1400px) { #bot { grid-template-columns:264px minmax(0,1fr) 470px; } #abs button { width:66px; } #champ { width:110px; } #top { gap:10px; } .xp { width:84px; } }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="top"></div><div id="msg"></div><div id="todo"></div><div id="foe"></div>
+<div id="bot"><canvas id="mini"></canvas><div id="mid"><div id="abs"></div><div id="sel"></div></div><div id="card"></div></div>
+<div id="tip"></div><div id="tree" hidden></div>
+<div class="veil" id="start"><div class="box">
+  <h1>Hero, Army, Factory <span class="tent">first rough demo, everything can change</span></h1>
+  <p><b>Destroy the enemy core before they destroy yours.</b> You start with one upgrade point. Press <kbd>Tab</kbd> and choose a branch. Every step is a choice between two:</p>
+  <div class="three"><div style="border-color:var(--hero)"><h4>Hero</h4>Your champion gets stronger and learns new abilities. Being there when a big monster dies makes the whole team stronger.</div><div style="border-color:var(--army)"><h4>Army</h4>Cheaper, better or more Units, and either Giants or Archers. Units also loot stone and planks from enemy buildings.</div><div style="border-color:var(--eng)"><h4>Engineer</h4>Builders, belts and refining. Only an Engineer can build the Forge, which unlocks the best gear.</div></div>
+  <p>Fighting, mining and refining all give gold or XP. Each level gives one more point, enough for about one and a half branches in a match.</p>
+  <div class="keys" id="keys1"></div>
+  <div class="go" id="levels"><button id="resume" hidden>Back to the match</button><button data-lv="easy">Easy<small>The computer earns 30% less</small></button><button class="main" data-lv="normal">Normal<small>You'll probably lose at first</small></button><button data-lv="hard">Hard<small>The computer earns 35% more</small></button></div>
+</div></div>
+<div class="veil" id="help" hidden><div class="box"><h1>How it works</h1>
+  <p><b>A factory line:</b> put a Quarry on rock, drag a Belt from it to a Masonry, then drag another Belt from the Masonry to your core or a Storage. A Lumber Camp and a Sawmill do the same for planks.</p>
+  <p><b>Gold Mines</b> need no belts. <b>Storage</b> holds more, and lets you build around it, so that's how you expand.</p>
+  <p><b>Who beats whom:</b> Towers beat Grunts, Giants beat Towers, Archers beat Giants and champions, Grunts beat Archers. The panel at the top left shows what the enemy chose and what beats it.</p>
+  <p><b>The map</b> is different every match, and always the same for both sides.</p>
+  <p><b>The big monster</b> comes to the middle at 3:00, then 3 minutes after each time it dies. It pays gold, stone, planks and a damage boost.</p>
+  <p><b>From 12:00</b> buildings get weaker and hit less hard every minute, so matches come to an end.</p>
+  <div class="keys" id="keys2"></div><div class="go"><button class="main" id="helpok">Back to the match</button></div></div></div>
+<div class="veil" id="free" hidden><div class="box"><h1>Paused</h1><p id="freetext">Click anywhere to carry on</p></div></div>
+<div class="veil" id="end" hidden><div class="box" id="endbox"></div></div>
+<div id="cur" hidden><svg class="p" width="22" height="26"><path d="M2 2 L2 20 L7 15.5 L10.5 23 L14 21.5 L10.7 14.3 L17.5 14 Z" fill="#fff" stroke="#111" stroke-width="1.5"/></svg><svg class="x" width="26" height="26"><g stroke="#ffd23f" stroke-width="2.5" fill="none"><circle cx="13" cy="13" r="7"/><path d="M13 1v7M13 18v7M1 13h7M18 13h7"/></g></svg></div>
+<script>
+// ---------------------------------------------------------------- the match: pure rules, no drawing. Runs headless in node too
+// Every number worth tuning is in this first block.
+const TUNE = {
+  start: { gold: 260, stone: 40, planks: 40 }, passive: 0.9, // gold a second for just being there
+  mineGold: 1.05, mineXp: 0.4, goodXp: 1.6, goodGold: 1,       // a gold mine per second; each refined good that reaches storage
+  dmgPay: 0.2, killPay: 0.22, dmgXp: 0.16, killXp: 0.2,     // share of a victim's value paid out, spread over damage and on the kill
+  behind: 1.33,                                              // the team that is behind earns this much more from fighting
+  level: [90, 84], maxLevel: 14,                             // XP for the next level: a + b x level
+  team: [0, 800, 2100, 3900],                                // XP of the whole team for team levels 1 to 4
+  baseR: [440, 520, 600, 680], storeR: 250, forward: 260,                  // how far from the core, and from Storage, you may build
+  pop: 8, popHouse: 4, popTeam: 3,
+  campBack: 75, bossFirst: 180, bossBack: 180, bossWarn: 30, bossGrow: 1.4, trophy: 0.06, trophyMax: 4,       // each trophy: this much more damage for the whole team, for the rest of the match
+  loot: 8,                                                   // stone and planks when your Units destroy a building
+  siegeFrom: 720, siegeGrow: 0.6,                           // from 12:00, buildings take this much more damage every minute, so matches end. They also hit less hard
+  belt: 3.2, extract: 2.1, refine: 1.6,                      // tiles a second; seconds per item
+  respawn: [8, 1.6, 45],                                     // a + b x minutes, at most c
+};
+const LEVELS = { easy: { n: 'Easy', income: 0.7, wave: 1.35 }, normal: { n: 'Normal', income: 1, wave: 1 }, hard: { n: 'Hard', income: 1.35, wave: 0.85 } };
+const Sim = (() => {
+  const GW = 80, GH = 50, C = 40, W = GW * C, H = GH * C;
+  const DEF = {
+    champ:  { n: 'Champion', hp: 620, sp: 128, r: 13, dmg: 24, cd: 0.8, range: 125, sight: 330, val: 150 },
+    grunt:  { n: 'Grunt', hp: 105, sp: 92, r: 9, dmg: 8, cd: 0.9, range: 60, sight: 230, val: 35, pop: 1, gold: 35, time: 7, about: 'Cheap and quick. A crowd of them beats Archers. Towers and Slam beat a crowd.' },
+    archer: { n: 'Archer', hp: 95, sp: 88, r: 9, dmg: 13, cd: 1.2, range: 185, sight: 260, val: 55, pop: 1, gold: 45, planks: 3, time: 9, about: 'Shoots from far and steps back from slow enemies. Beats Giants and champions. Grunts that reach it beat it.' },
+    giant:  { n: 'Giant', hp: 760, sp: 66, r: 18, dmg: 42, cd: 1.5, range: 40, sight: 230, val: 190, pop: 4, gold: 120, stone: 15, planks: 15, time: 18, splash: 34, siege: 1.6, about: 'Slow and strong. Beats Towers and buildings, and Towers barely hurt it. Archers beat it.' },
+    builder:{ n: 'Builder', hp: 90, sp: 100, r: 8, dmg: 0, cd: 1, range: 0, sight: 200, val: 30, pop: 1 },
+    beast:  { n: 'Beast', hp: 120, sp: 95, r: 10, dmg: 8, cd: 1, range: 30, sight: 150, val: 44 },
+    brute:  { n: 'Brute', hp: 480, sp: 76, r: 16, dmg: 20, cd: 1.3, range: 34, sight: 150, val: 120 },
+    boss:   { n: 'Big monster', hp: 2300, sp: 58, r: 32, dmg: 48, cd: 1.5, range: 60, sight: 230, val: 150, splash: 70 },
+    // buildings: s = size in tiles
+    core:    { n: 'Core', b: 1, s: 4, hp: 3200, dmg: 34, cd: 0.8, range: 250, sight: 420, val: 0 },
+    gmine:   { n: 'Gold Mine', b: 1, s: 2, hp: 420, gold: 100, time: 8, val: 100, on: 'gold', about: 'Goes on a gold vein. Pays you gold and XP, no belts needed.' },
+    barracks:{ n: 'Barracks', b: 1, s: 3, hp: 800, gold: 110, time: 10, val: 110, about: 'Trains your army. More Barracks train more at once.' },
+    house:   { n: 'House', b: 1, s: 2, hp: 320, gold: 45, planks: 12, time: 6, val: 50, about: 'Room for 4 more population.' },
+    tower:   { n: 'Tower', b: 1, s: 2, hp: 620, gold: 90, stone: 20, time: 9, dmg: 20, cd: 0.8, range: 235, sight: 280, val: 110, splash: 30, about: 'Its shots burst, so it beats crowds of Grunts. Giants beat it.' },
+    wall:    { n: 'Wall', b: 1, s: 1, hp: 300, gold: 4, stone: 2, time: 1, val: 5, line: 1, about: 'Drag to place a line. Your own side can walk through, enemies have to break it.' },
+    belt:    { n: 'Belt', b: 1, s: 1, hp: 50, gold: 1, time: 0.25, val: 1, line: 1, flat: 1, eng: 1, about: 'Drag from one building to another. It carries items by itself.' },
+    splitter:{ n: 'Splitter', b: 1, s: 1, hp: 60, gold: 5, time: 0.5, val: 2, flat: 1, eng: 1, about: 'Shares items evenly between the belts that lead away from it.' },
+    quarry:  { n: 'Quarry', b: 1, s: 2, hp: 320, gold: 55, time: 6, val: 55, on: 'rock', eng: 1, makes: 'rock', about: 'Goes on rock. Digs up rock for a belt to carry to a Masonry.' },
+    lumber:  { n: 'Lumber Camp', b: 1, s: 2, hp: 320, gold: 55, time: 6, val: 55, on: 'wood', eng: 1, makes: 'wood', about: 'Goes in a forest. Cuts wood for a belt to carry to a Sawmill.' },
+    masonry: { n: 'Masonry', b: 1, s: 2, hp: 360, gold: 65, time: 7, val: 65, eng: 1, takes: 'rock', makes: 'stone', about: 'Turns rock into stone. Needs a belt in and a belt out.' },
+    sawmill: { n: 'Sawmill', b: 1, s: 2, hp: 360, gold: 65, time: 7, val: 65, eng: 1, takes: 'wood', makes: 'planks', about: 'Turns wood into planks. Needs a belt in and a belt out.' },
+    storage: { n: 'Storage', b: 1, s: 2, hp: 420, gold: 50, planks: 8, time: 6, sight: 260, val: 50, eng: 1, about: 'Belts can end here. Holds 150 more stone and planks, and lets you build around it.' },
+    forge:   { n: 'Forge', b: 1, s: 2, hp: 420, gold: 110, stone: 25, planks: 25, time: 10, val: 130, eng: 1, about: 'Lets everyone on the team buy level 2 and 3 weapons and armor.' },
+  };
+  // who beats whom: damage multiplied by this
+  const VS = { archer: { giant: 2, champ: 1.4 }, grunt: { archer: 1.35 }, tower: { giant: 0.55, champ: 0.85 } };
+  // every step is a choice between two: o[0] or o[1]. The other one is gone for this match
+  const TREE = {
+    hero: { n: 'Hero', nodes: [
+      { c: 1, o: [{ n: 'Brawler', d: '+30% health, and your normal attacks hit everyone close to the target' }, { n: 'Sharpshooter', d: 'Attack from much further away, +10% damage' }] },
+      { c: 1, o: [{ n: 'Dash', d: 'E: jump toward the mouse. You also walk 10% faster' }, { n: 'War cry', d: 'E: your Units nearby move and hit 35% faster for 6 seconds' }] },
+      { c: 2, o: [{ n: 'Earthquake', d: 'W reaches much further and stops enemies for 1 second' }, { n: 'Triple bolt', d: 'Q shoots three bolts in a fan' }] },
+      { c: 3, o: [{ n: 'Meteor', d: 'R: a huge blast where you point' }, { n: 'Rage', d: 'R: for 10 seconds, attack twice as fast and heal from every hit' }] }] },
+    army: { n: 'Army', nodes: [
+      { c: 1, o: [{ n: 'Drill', d: 'Units cost 20% less gold and train 30% faster' }, { n: 'Looters', d: 'Your Units earn 50% more gold from fighting' }] },
+      { c: 1, o: [{ n: 'Giants', d: 'New Unit. Slow and strong, breaks Towers. Weak to Archers' }, { n: 'Archers', d: 'New Unit. Beats Giants and champions from far. Weak to Grunts' }] },
+      { c: 2, o: [{ n: 'Horde', d: '+12 population' }, { n: 'Elite', d: '+30% Unit health and damage' }] },
+      { c: 3, o: [{ n: 'Mass training', d: 'Every Barracks trains two at once' }, { n: 'Raiders', d: 'Units move 30% faster, and heal when they are not fighting' }] }] },
+    eng: { n: 'Engineer', nodes: [
+      { c: 1, o: [{ n: 'Big crew', d: 'Unlocks belts, refining and Storage. You get 3 builders' }, { n: 'Thrifty', d: 'Unlocks belts, refining and Storage. 1 builder, but all buildings cost 25% less' }] },
+      { c: 1, o: [{ n: 'Fast works', d: 'Belts and machines run 60% faster' }, { n: 'Deep mines', d: 'Gold Mines pay 80% more gold' }] },
+      { c: 2, o: [{ n: 'Strong walls', d: 'Towers do 60% more damage and shoot further. Towers and walls +50% health' }, { n: 'Frost towers', d: 'Tower shots burst wider and slow everyone they hit' }] },
+      { c: 3, o: [{ n: 'Master builder', d: '2 more builders, buildings 30% cheaper and they repair themselves' }, { n: 'Forward base', d: 'Build Towers, Walls and Barracks anywhere near your champion' }] }] },
+  };
+  const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1]; // right, down, left, up
+
+  // ---- the map. Written for the left team; the other half is the same thing turned around
+  const turn = (x, y, w = 1, h = w) => [GW - x - w, GH - y - h];
+  const CORE = [[10, 30], turn(10, 30, 4)];
+  const HOME = { patch: [['gold', 5, 26, 2, 2], ['gold', 6, 38, 2, 2], ['gold', 20, 14, 2, 2], ['gold', 32, 43, 2, 2], ['rock', 17, 38, 4, 3], ['wood', 16, 24, 4, 3], ['rock', 25, 19, 4, 3], ['wood', 29, 32, 4, 3]],
+    rocks: [[33, 14, 3, 5], [35, 31, 2, 4], [12, 9, 6, 2], [25, 27, 2, 3], [24, 45, 3, 3], [2, 15, 3, 3], [44, 4, 4, 2]], camps: [[23, 12, 3], [35, 40, 3], [30, 28, 2], [9, 16, 2], [28, 8, 'b']] };
+  const both = L => L.flatMap(([on, x, y, w, h]) => { const [a, b] = turn(x, y, w, h); return [{ on, x, y, w, h }, { on, x: a, y: b, w, h }]; });
+  const SWAP = { quarry: 'lumber', lumber: 'quarry', masonry: 'sawmill', sawmill: 'masonry', rock: 'wood', wood: 'rock' };
+  // A new map every match: written for the left team and turned around for the other, so it's always fair. The factory spots near home keep their shape, but may be mirrored or swapped
+  function makeMap(s, fixed) {
+    if (fixed) return { ...HOME, plan: PLAN, name: 'fixed' };
+    const R = (a, b) => a + Math.floor(rnd(s) * (b - a + 1)), one = L => L[R(0, L.length - 1)], flip = rnd(s) < 0.5, swap = rnd(s) < 0.5, fy = (y, h) => flip ? 64 - y - h : y;
+    for (let round = 0; round < 60; round++) {
+      const patch = [], rocks = [], camps = [], used = [], hits = (x, y, w, h, g) => used.some(u => x < u.x + u.w + g && u.x < x + w + g && y < u.y + u.h + g && u.y < y + h + g), use = (x, y, w, h) => { used.push({ x, y, w, h }); const [a, b] = turn(x, y, w, h); used.push({ x: a, y: b, w, h }); };
+      const near = one([[5, 26], [8, 22], [3, 28]]), far = one([[6, 38], [2, 36], [10, 41]]); for (const [x, y] of [near, far]) patch.push(['gold', x, fy(y, 2), 2, 2]);
+      patch.push([swap ? 'wood' : 'rock', 17, fy(38, 3), 4, 3], [swap ? 'rock' : 'wood', 16, fy(24, 3), 4, 3]); use(0, 19, 25, 26); // home, and room to build
+      const okay = (x, y, w, h, g) => { const cx = x + w / 2, cy = y + h / 2, m = Math.hypot(cx - 40, cy - 25), d = Math.hypot(cx - 12, cy - 32), D = Math.hypot(cx - 68, cy - 18); return x >= 3 && y >= 3 && x + w <= GW - 3 && y + h <= GH - 3 && m > 7 && d < D - 3 && !hits(x, y, w, h, g); }, spot = (w, h, g, test) => { for (let i = 0; i < 90; i++) { const x = R(3, 44), y = R(3, GH - 3 - h); if (okay(x, y, w, h, g) && (!test || test(Math.hypot(x + w / 2 - 12, y + h / 2 - 32), x, y))) { use(x, y, w, h); return [x, y]; } } return null; };
+      // the vein to expand to, with a place for Storage between it and home
+      const exp = spot(2, 2, 2, d => d > 15 && d < 17.6); if (!exp) continue; patch.push(['gold', ...exp, 2, 2]); let store = null, sd = 1e9; for (let y = 3; y < 46; y++) for (let x = 3; x < 32; x++) { const d = Math.hypot(x + 1 - 12, y + 1 - 32), q = Math.hypot(x - exp[0], y - exp[1]); if (d > 12.7 || d < 10.5 || q > 5.9 || q < 3) continue; const clash = patch.some(([, a, b, w, h]) => x < a + w && a < x + 2 && y < b + h && b < y + 2) || PLAN.some(([k, a, b]) => typeof a === 'number' && k !== 'storage' && k !== 'gmine' && x < a + DEF[k].s && a < x + 2 && y < fy(b, DEF[k].s) + DEF[k].s && fy(b, DEF[k].s) < y + 2); if (!clash && q < sd) { sd = q; store = [x, y]; } } if (!store) continue; use(...store, 2, 2);
+      const more = [['gold', 2, 2, 21, 30], ['rock', 4, 3, 15, 27], ['wood', 4, 3, 15, 27]].map(([on, w, h, a, b]) => { const p = spot(w, h, 2, d => d > a && d < b); if (p) patch.push([on, ...p, w, h]); return p; }); if (more.some(p => !p)) continue;
+      for (const n of [3, 3, 2, 2, 'b']) { const p = spot(3, 3, 2, d => d > 14.5); if (p) camps.push([p[0] + 1, p[1] + 1, n]); } if (camps.length < 5) continue;
+      for (let i = R(6, 9); i > 0; i--) { const [w, h] = one([[3, 5], [2, 4], [6, 2], [2, 3], [3, 3], [4, 2]]), p = spot(w, h, 3); if (p) rocks.push([...p, w, h]); } if (rocks.length < 4) continue;
+      const tow = [[2, -1], [-2, 2], [2, 2], [-3, 0], [0, 3], [0, -3]].map(([a, b]) => [exp[0] + a, exp[1] + b]).find(([x, y]) => Math.hypot(x - store[0], y - store[1]) < 5.8 && !(Math.abs(x - store[0]) < 2 && Math.abs(y - store[1]) < 2) && !(Math.abs(x - exp[0]) < 2 && Math.abs(y - exp[1]) < 2)) || [22, 17]; let gold = 0;
+      const plan = PLAN.map(([k, x, y]) => { if (k === 'eng') return [k]; if (k === 'belts') return [k, x.map(([p, q]) => [p, fy(q, 1)])]; if (k === 'gmine') { const [a, b] = [[near[0], fy(near[1], 2)], [far[0], fy(far[1], 2)], exp][gold++]; return [k, a, b]; } if (k === 'storage') return [k, ...store]; if (k === 'tower' && x === 22) return [k, ...tow]; return [swap && SWAP[k] || k, x, fy(y, DEF[k].s)]; });
+      return { patch, rocks, camps, plan, name: (flip ? 'mirrored' : 'normal') + (swap ? ', swapped' : '') };
+    }
+    return { ...HOME, plan: PLAN, name: 'fallback' };
+  }
+  const MID = { x: W / 2, y: H / 2 };
+
+  const inG = (x, y) => x >= 0 && y >= 0 && x < GW && y < GH, cellOf = (x, y) => Math.max(0, Math.min(GH - 1, Math.floor(y / C))) * GW + Math.max(0, Math.min(GW - 1, Math.floor(x / C)));
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), get = (s, id) => s.byId.get(id), isB = e => !!DEF[e.kind].b, foe = (a, b) => a.team !== b.team;
+  function gap(e, t) { // from the middle of e to the edge of t
+    if (!isB(t)) return dist(e, t) - DEF[t.kind].r; const h = DEF[t.kind].s * C / 2; return Math.hypot(Math.max(0, Math.abs(e.x - t.x) - h), Math.max(0, Math.abs(e.y - t.y) - h));
+  }
+  const rnd = s => { s.seed = (s.seed + 0x6D2B79F5) | 0; let t = s.seed; t = Math.imul(t ^ (t >>> 15), 1 | t); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const say = (s, team, text, p, bad) => { s.log.push({ n: ++s.logN, t: s.t, team, text, x: p && p.x, y: p && p.y, bad }); if (s.log.length > 60) s.log.shift(); };
+  const fx = (s, o) => { s.fx.push({ t: s.t, ...o }); if (s.fx.length > 400) s.fx.splice(0, 100); };
+  const T = (s, e) => s.teams[e.team], has = (t, tree, i) => t.tree[tree] > i, chose = (t, tree, i, w) => t.pick[tree][i] === w;
+  const levelXp = L => TUNE.level[0] + TUNE.level[1] * L;
+
+  // ---- how strong things are, after levels and upgrades
+  function maxHp(s, e) {
+    const d = DEF[e.kind], t = T(s, e); if (!t) return e.kind === 'boss' ? d.hp * TUNE.bossGrow ** s.bossN : d.hp * (1 + s.t / 900);
+    if (e.kind === 'champ') return d.hp * (1 + 0.08 * (t.lv - 1)) * (chose(t, 'hero', 0, 0) ? 1.3 : 1) * (1 + 0.15 * t.armor);
+    if (d.b) return d.hp * (chose(t, 'eng', 2, 0) && (e.kind === 'tower' || e.kind === 'wall') ? 1.5 : 1) * (e.kind === 'core' ? 1 : 1 + 0.1 * (t.tl - 1));
+    return d.hp * (1 + 0.1 * (t.tl - 1)) * (chose(t, 'army', 2, 1) ? 1.3 : 1);
+  }
+  function dmgOf(s, e) {
+    const d = DEF[e.kind], t = T(s, e); if (!t) return e.kind === 'boss' ? d.dmg * (1 + 0.25 * s.bossN) : d.dmg * (1 + s.t / 900); const buff = (t.buff > s.t ? 1.2 : 1) * (1 + TUNE.trophy * t.trophy);
+    if (e.kind === 'champ') return d.dmg * (1 + 0.07 * (t.lv - 1)) * (chose(t, 'hero', 0, 1) ? 1.1 : 1) * (1 + 0.15 * t.weapon) * buff;
+    if (d.b) return d.dmg * (1 + 0.1 * (t.tl - 1)) * (chose(t, 'eng', 2, 0) && e.kind === 'tower' ? 1.6 : 1) / Math.sqrt(siege(s)) * (1 + TUNE.trophy * t.trophy);
+    return d.dmg * (1 + 0.1 * (t.tl - 1)) * (chose(t, 'army', 2, 1) ? 1.3 : 1) * buff;
+  }
+  const isArmy = e => e.kind === 'grunt' || e.kind === 'giant' || e.kind === 'archer';
+  const rangeOf = (s, e) => DEF[e.kind].range + (e.kind === 'tower' && chose(T(s, e), 'eng', 2, 0) ? 40 : e.kind === 'champ' && chose(T(s, e), 'hero', 0, 1) ? 85 : 0);
+  const speedOf = (s, e) => DEF[e.kind].sp * (e.kind === 'champ' ? (chose(T(s, e), 'hero', 1, 0) ? 1.1 : 1) : isArmy(e) && chose(T(s, e), 'army', 3, 1) ? 1.3 : 1) * (e.cry > s.t ? 1.35 : 1) * (e.stun > s.t ? 0 : e.slow > s.t ? 0.55 : 1);
+  const own = (s, team, kind) => s.ents.filter(e => e.team === team && (!kind || e.kind === kind)), done = e => e.built >= 1;
+  const cap = (s, team) => { const t = s.teams[team]; return TUNE.pop + TUNE.popTeam * (t.tl - 1) + (chose(t, 'army', 2, 0) ? 12 : 0) + TUNE.popHouse * s.ents.filter(e => e.team === team && e.kind === 'house' && done(e)).length; };
+  const pop = (s, team) => s.ents.reduce((n, e) => n + (e.team === team ? (DEF[e.kind].pop || 0) + (e.jobs ? e.jobs.reduce((k, j) => k + DEF[j.k].pop, 0) : 0) : 0), 0);
+  const room = (s, team) => 150 + 150 * s.ents.filter(e => e.team === team && e.kind === 'storage' && done(e)).length; // for stone, and the same for planks
+  const cost = (s, team, k) => { const d = DEF[k], t = s.teams[team], f = d.b ? (chose(t, 'eng', 0, 1) ? 0.75 : 1) * (chose(t, 'eng', 3, 0) ? 0.7 : 1) : chose(t, 'army', 0, 0) ? 0.8 : 1; return { gold: Math.max(1, Math.round((d.gold || 0) * f)), stone: d.b ? Math.ceil((d.stone || 0) * f) : d.stone || 0, planks: d.b ? Math.ceil((d.planks || 0) * f) : d.planks || 0 }; };
+  const short = (t, c, n = 1) => t.gold < c.gold * n ? `Not enough gold: ${c.gold * n} needed` : t.stone < c.stone * n ? `Not enough stone: ${c.stone * n} needed` : t.planks < c.planks * n ? `Not enough planks: ${c.planks * n} needed` : '';
+  const pay = (t, c, n = 1) => { t.gold -= c.gold * n; t.stone -= c.stone * n; t.planks -= c.planks * n; };
+  const gearCost = (t, k) => { const n = t[k] + 1; return { gold: 90 * n, stone: k === 'weapon' ? 20 * n : 0, planks: k === 'armor' ? 20 * n : 0 }; };
+
+  function add(s, kind, team, x, y, more) {
+    const e = { id: 'e' + s.n++, kind, team, x, y, px: x, py: y, a: team === 1 ? Math.PI : 0, hp: 1, max: 1, cd: 0, o: { t: 'idle' }, post: { x, y }, hitAt: -99, ...more };
+    e.max = maxHp(s, e); e.hp = e.max; s.ents.push(e); s.byId.set(e.id, e); return e;
+  }
+  function place(s, kind, team, cx, cy, built = 0, more) {
+    const n = DEF[kind].s, e = add(s, kind, team, (cx + n / 2) * C, (cy + n / 2) * C, { cx, cy, built, ...more }); if (built < 1) e.hp = e.max * 0.15;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) s.at[(cy + j) * GW + cx + i] = e; s.gridV++; return e;
+  }
+  function create(level = 'normal', seed = 1, fixed = false) {
+    const s = { t: 0, tick: 0, seed: seed * 7919, n: 1, ents: [], byId: new Map(), at: new Array(GW * GH).fill(null), rock: new Uint8Array(GW * GH), patch: new Array(GW * GH).fill(null), vis: new Uint8Array(GW * GH), seen: new Uint8Array(GW * GH), gridV: 1, fields: new Map(), fieldV: 0,
+      fx: [], log: [], logN: 0, winner: null, why: '', level, camps: [], bossAt: TUNE.bossFirst, bossN: 0, boss: null, warned: false, teams: [], bolts: [], meteors: [] };
+    const map = makeMap(s, fixed); s.map = map.name; s.plan = map.plan; s.patches = both(map.patch); s.rocks = both(map.rocks.map(q => [0, ...q])); s.camps = map.camps.flatMap(([x, y, n]) => [[x, y, n], [GW - 1 - x, GH - 1 - y, n]]).map(([x, y, n]) => ({ x: (x + 0.5) * C, y: (y + 0.5) * C, n, ids: [], back: 0 }));
+    for (const k of s.rocks) for (let j = 0; j < k.h; j++) for (let i = 0; i < k.w; i++) s.rock[(k.y + j) * GW + k.x + i] = 1;
+    for (const p of s.patches) for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) s.patch[(p.y + j) * GW + p.x + i] = p;
+    for (let i = 0; i < 2; i++) {
+      const t = { i, ...TUNE.start, xp: 0, total: 0, lv: 1, points: 1, tree: { hero: 0, army: 0, eng: 0 }, pick: { hero: [], army: [], eng: [] }, trophy: 0, rage: -1, tl: 1, weapon: 0, armor: 0, buff: -1, cds: { q: 0, w: 0, e: 0, r: 0 }, respawn: 0, income: 1, stats: { kills: 0, lost: 0, deaths: 0, stone: 0, planks: 0, mined: 0, fought: 0, trained: 0, boss: 0, loot: 0 } }; s.teams.push(t);
+      const [cx, cy] = CORE[i], c = place(s, 'core', i, cx, cy, 1); t.core = c.id; const d = i ? -1 : 1; t.champ = add(s, 'champ', i, c.x + d * 130, c.y - d * 40).id; t.rally = { x: c.x + d * 230, y: c.y - d * 60 };
+      for (let k = 0; k < 2; k++) add(s, 'grunt', i, c.x + d * 170, c.y + k * 30);
+    }
+    s.camps.forEach(c => fill(s, c)); look(s); return s;
+  }
+  function fill(s, c) { c.ids = (c.n === 'b' ? ['brute', 'beast'] : Array(c.n).fill('beast')).map((k, i) => add(s, k, 2, c.x + Math.cos(i * 2.1) * 34, c.y + Math.sin(i * 2.1) * 34).id); }
+  function look(s) { // what the left team sees
+    s.vis.fill(0); for (const e of s.ents) { if (e.team !== 0) continue; const v = isB(e) && !done(e) ? 90 : DEF[e.kind].sight || (DEF[e.kind].flat ? 70 : 170), x0 = Math.max(0, Math.floor((e.x - v) / C)), x1 = Math.min(GW - 1, Math.floor((e.x + v) / C)), y0 = Math.max(0, Math.floor((e.y - v) / C)), y1 = Math.min(GH - 1, Math.floor((e.y + v) / C)); for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) if (((i + 0.5) * C - e.x) ** 2 + ((j + 0.5) * C - e.y) ** 2 < v * v) { s.vis[j * GW + i] = 1; s.seen[j * GW + i] = 1; } }
+    for (const e of s.ents) if (e.team !== 0 && isB(e) && s.vis[cellOf(e.x, e.y)]) e.known = true;
+  }
+  const sees = (s, e) => s.vis[cellOf(e.x, e.y)] > 0;
+
+  // ---- finding the way. One map of distances per goal, shared by everyone going there
+  function blocked(s, team, c, skip) { if (s.rock[c]) return 2; const b = s.at[c]; if (!b || DEF[b.kind].flat || b.id === skip || !done(b)) return 0; if (b.team === team) return b.kind === 'wall' ? 0 : 2; return 1; } // 1: an enemy building, which can be broken
+  function field(s, team, goal) {
+    if (s.fieldV !== s.gridV || s.fields.size > 160) { s.fields.clear(); s.fieldV = s.gridV; }
+    const b = goal.id && get(s, goal.id), k = team + '|' + (b && isB(b) ? b.id : cellOf(goal.x, goal.y)); let F = s.fields.get(k); if (F) return F;
+    F = new Float64Array(GW * GH).fill(1e9); const heap = [], push = (c, d) => { let i = heap.length; heap.push([d, c]); while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } }, popMin = () => { const top = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let m = i, a = i * 2 + 1; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (a + 1 < heap.length && heap[a + 1][0] < heap[m][0]) m = a + 1; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    if (b && isB(b)) { const n = DEF[b.kind].s; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const c = (b.cy + j) * GW + b.cx + i; F[c] = 0; push(c, 0); } } else { const c = cellOf(goal.x, goal.y); F[c] = 0; push(c, 0); }
+    while (heap.length) { const [d, c] = popMin(); if (d > F[c]) continue; const x = c % GW, y = (c / GW) | 0;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { if (!i && !j) continue; const X = x + i, Y = y + j; if (!inG(X, Y)) continue; const n = Y * GW + X, z = blocked(s, team, n, b && b.id); if (z === 2) continue; if (i && j && (blocked(s, team, y * GW + X) || blocked(s, team, Y * GW + x))) continue; const q = d + (i && j ? 1.42 : 1) + (z ? 9 : 0); if (q < F[n] - 1e-4) { F[n] = q; push(n, q); } } }
+    s.fields.set(k, F); return F;
+  }
+  function clear(s, team, a, b, skip) { const q = dist(a, b), n = Math.ceil(q / 14); for (let i = 1; i <= n; i++) { const f = i / n; if (blocked(s, team, cellOf(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f), skip)) return false; } return true; }
+  function walk(s, e, p, dt, near = 4) { // true when there
+    const d = dist(e, p); e.block = null; if (d <= near) { e.moving = false; return true; } let to = p;
+    if (!(e.wpAt > s.t) || e.wpFor !== (p.id || cellOf(p.x, p.y))) {
+      e.wpFor = p.id || cellOf(p.x, p.y); e.wpAt = s.t + 0.2; e.wp = null;
+      if (!clear(s, e.team, e, p, p.id)) { const F = field(s, e.team, p); let c = cellOf(e.x, e.y); e.wp = null; if (F[c] > 1e8) { let best = 1e9; const x = c % GW, y = (c / GW) | 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (inG(x + i, y + j) && F[(y + j) * GW + x + i] < best) { best = F[(y + j) * GW + x + i]; c = (y + j) * GW + x + i; } if (best > 1e8) { e.moving = false; e.lost = true; return true; } e.wp = { x: (c % GW + 0.5) * C, y: (((c / GW) | 0) + 0.5) * C }; }
+        else for (let k = 0; k < 7; k++) { let m = -1, v = F[c]; const x = c % GW, y = (c / GW) | 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { if ((!i && !j) || !inG(x + i, y + j)) continue; const n = (y + j) * GW + x + i; if (F[n] >= v) continue; if (i && j && (blocked(s, e.team, y * GW + x + i) || blocked(s, e.team, (y + j) * GW + x))) continue; v = F[n]; m = n; } if (m < 0) break; const q = { x: (m % GW + 0.5) * C, y: (((m / GW) | 0) + 0.5) * C }; if (blocked(s, e.team, m, p.id) === 1) { if (k < 2) e.wall = s.at[m].id; break; } if (k && !clear(s, e.team, e, q, p.id)) break; e.wp = q; c = m; } }
+    }
+    if (e.wall) { const b = get(s, e.wall); if (b && gap(e, b) < 60) { e.block = b; e.wall = null; e.moving = false; return false; } e.wall = null; }
+    if (e.wp) { if (dist(e, e.wp) < 8) e.wpAt = 0; to = e.wp; }
+    const dx = to.x - e.x, dy = to.y - e.y, q = Math.hypot(dx, dy) || 1, st = Math.min(q, speedOf(s, e) * dt), nx = e.x + dx / q * st, ny = e.y + dy / q * st, free = (x, y) => !blocked(s, e.team, cellOf(x, y), p.id) || blocked(s, e.team, cellOf(e.x, e.y), p.id);
+    const bx = e.x, by = e.y; if (free(nx, ny)) { e.x = nx; e.y = ny; } else if (free(nx, e.y)) e.x = nx; else if (free(e.x, ny)) e.y = ny; e.x = Math.max(8, Math.min(W - 8, e.x)); e.y = Math.max(8, Math.min(H - 8, e.y)); e.moving = Math.hypot(e.x - bx, e.y - by) > 0.05; face(e, dx, dy, dt);
+    const net = d - dist(e, p); e.stuck = net < st * 0.2 ? (e.stuck || 0) + dt : Math.max(0, (e.stuck || 0) - dt * 2); if (e.stuck > 1.2 && d < 90 && !p.id) { e.stuck = 0; e.moving = false; return true; } // the spot is taken: close enough
+    return false;
+  }
+  function face(e, dx, dy, dt) { const to = Math.atan2(dy, dx); e.a += Math.atan2(Math.sin(to - e.a), Math.cos(to - e.a)) * Math.min(1, dt * 11); }
+  function apart(s) { // nobody stands inside anybody
+    const L = s.ents.filter(e => !isB(e)); const grid = new Map(); for (const e of L) { const k = ((e.y / 64) | 0) * 100 + ((e.x / 64) | 0); (grid.get(k) || grid.set(k, []).get(k)).push(e); }
+    for (const a of L) { const k0 = ((a.y / 64) | 0) * 100 + ((a.x / 64) | 0); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const b of grid.get(k0 + j * 100 + i) || []) { if (a.id >= b.id) continue; const need = DEF[a.kind].r + DEF[b.kind].r, dx = b.x - a.x, dy = b.y - a.y, q = Math.hypot(dx, dy); if (q >= need) continue; const ux = q > 0.01 ? dx / q : 1, uy = q > 0.01 ? dy / q : 0.3, p = (need - q) * 0.5, ma = DEF[a.kind].r ** 2, mb = DEF[b.kind].r ** 2, fa = mb / (ma + mb) * 2; shove(s, a, -ux * p * fa - uy * p * 0.3, -uy * p * fa + ux * p * 0.3); shove(s, b, ux * p * (2 - fa) + uy * p * 0.3, uy * p * (2 - fa) - ux * p * 0.3); } }
+  }
+  function shove(s, e, dx, dy) { const x = Math.max(8, Math.min(W - 8, e.x + dx)), y = Math.max(8, Math.min(H - 8, e.y + dy)); if (!blocked(s, e.team, cellOf(x, y)) || blocked(s, e.team, cellOf(e.x, e.y))) { e.x = x; e.y = y; } }
+
+  // ---- fighting, and getting paid for it
+  function gainXp(s, t, xp) {
+    t.xp += xp; t.total += xp; while (t.lv < TUNE.maxLevel && t.xp >= levelXp(t.lv)) { t.xp -= levelXp(t.lv); t.lv++; t.points++; const c = get(s, t.champ); if (c) { const m = maxHp(s, c); c.hp += m - c.max; c.max = m; fx(s, { k: 'level', x: c.x, y: c.y, team: t.i }); } say(s, t.i, `Level ${t.lv}: you have ${t.points} point${t.points > 1 ? 's' : ''} to spend (Tab)`); }
+    while (t.tl < TUNE.team.length && t.total >= TUNE.team[t.tl]) { t.tl++; refresh(s, t.i); fx(s, { k: 'teamup', team: t.i }); say(s, t.i, `Team level ${t.tl}: stronger Units and towers, a bigger base, +${TUNE.popTeam} population`); say(s, 1 - t.i, `The enemy reached team level ${t.tl}`, null, true); }
+  }
+  function refresh(s, team) { for (const e of s.ents) if (e.team === team) { const m = maxHp(s, e); if (m !== e.max) { e.hp *= m / e.max; e.max = m; } } }
+  const siege = s => 1 + Math.max(0, s.t - TUNE.siegeFrom) / 60 * TUNE.siegeGrow;
+  function hurt(s, team, e, amt, by) { // team: who did it
+    if (e.hp <= 0 || s.winner !== null) return; if (isB(e)) amt *= siege(s); if (by) amt *= (VS[by.kind] || {})[e.kind] || 1; amt = Math.min(e.hp, amt); e.hp -= amt; e.hitAt = s.t; if (by) e.hitBy = by.id; const t = s.teams[team], val = DEF[e.kind].val, v = T(s, e);
+    if (t && val) { const mul = (v && v.total > t.total * 1.15 ? TUNE.behind : 1) * (by && isArmy(by) && chose(t, 'army', 0, 1) ? 1.5 : 1), g = val * TUNE.dmgPay * amt / e.max * mul; t.gold += g; t.stats.fought += g; gainXp(s, t, val * TUNE.dmgXp * amt / e.max); }
+    if (v && e.team === 0 && (e.kind === 'champ' || isB(e)) && !DEF[e.kind].flat && s.t - (s.alarm || -99) > 12) { s.alarm = s.t; if (isB(e)) say(s, 0, `Your ${DEF[e.kind].n} is under attack`, e, true); }
+    if (e.hp > 0) return; e.hp = 0;
+    if (t) { const mul = (v && v.total > t.total * 1.15 ? TUNE.behind : 1) * (by && isArmy(by) && chose(t, 'army', 0, 1) ? 1.5 : 1), g = val * TUNE.killPay * mul; t.gold += g; t.stats.fought += g; t.stats.kills++; gainXp(s, t, val * TUNE.killXp); if (g >= 4) fx(s, { k: 'gold', x: e.x, y: e.y, n: Math.round(g + val * TUNE.dmgPay * mul), team }); }
+    if (t && v && by && isArmy(by) && isB(e) && !DEF[e.kind].flat && !['wall', 'core'].includes(e.kind)) { const R = room(s, team); t.stone = Math.max(t.stone, Math.min(R, t.stone + TUNE.loot)); t.planks = Math.max(t.planks, Math.min(R, t.planks + TUNE.loot)); t.stats.loot++; if (!t.stats.told) { t.stats.told = 1; say(s, team, `Your Units looted ${TUNE.loot} stone and ${TUNE.loot} planks for the team`, e); } }
+    if (v) v.stats.lost++; fx(s, { k: isB(e) && !DEF[e.kind].flat ? 'boom' : 'die', x: e.x, y: e.y, r: isB(e) ? DEF[e.kind].s * 20 : DEF[e.kind].r }); drop(s, e);
+    if (e.kind === 'champ') { v.respawn = s.t + Math.min(TUNE.respawn[2], TUNE.respawn[0] + TUNE.respawn[1] * s.t / 60); v.stats.deaths++; say(s, e.team, `Your champion is down. Back in ${Math.ceil(v.respawn - s.t)} seconds`, e, true); say(s, 1 - e.team, 'Enemy champion down!', e); }
+    if (e.kind === 'core') { s.winner = 1 - e.team; s.why = e.team ? 'You destroyed the enemy core.' : 'The enemy destroyed your core.'; }
+    if (e.kind === 'boss') { s.boss = null; s.bossN++; s.bossAt = s.t + TUNE.bossBack; s.warned = false; if (t) { t.stats.boss++; t.gold += 80 + 20 * s.bossN; t.stone = Math.min(room(s, team), t.stone + 40); t.planks = Math.min(room(s, team), t.planks + 40); t.buff = s.t + 75; const hero = get(s, t.champ); if (hero && dist(hero, e) < 500 && t.trophy < TUNE.trophyMax) { t.trophy++; say(s, team, `Trophy ${t.trophy}: your champion was there, so your whole team hits ${Math.round(TUNE.trophy * 100 * t.trophy)}% harder for the rest of the match`, e); } gainXp(s, t, 90 + 25 * s.bossN); say(s, team, 'Big monster down! Gold, 40 stone, 40 planks, and 20% more damage for 75 seconds', e); say(s, 1 - team, 'The enemy killed the big monster: they hit 20% harder for 75 seconds', e, true); } }
+  }
+  function drop(s, e) { s.byId.delete(e.id); s.ents.splice(s.ents.indexOf(e), 1); if (isB(e)) { const n = DEF[e.kind].s; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const c = (e.cy + j) * GW + e.cx + i; if (s.at[c] === e) s.at[c] = null; } s.gridV++; } }
+  function shoot(s, e, t) {
+    const d = DEF[e.kind]; e.cd = d.cd / (e.cry > s.t ? 1.35 : 1) / (e.kind === 'champ' && T(s, e).rage > s.t ? 2 : 1); e.shot = s.t; const own_ = T(s, e), frost = e.kind === 'tower' && chose(own_, 'eng', 2, 1), cleave = e.kind === 'champ' && chose(own_, 'hero', 0, 0), sp = cleave ? 55 : frost ? 75 : d.splash; let m = dmgOf(s, e); if (isB(t) && d.siege) m *= d.siege; if (e.kind === 'grunt' && isB(t)) m *= 0.6; if (e.kind === 'champ' && isB(t)) m *= 0.7;
+    fx(s, { k: 'shot', x: e.x, y: e.y, tx: t.x, ty: t.y, by: e.kind, team: e.team, tall: isB(t) });
+    if (sp) { for (const q of s.ents.slice()) if (foe(q, e) && q !== t && dist(q, t) < sp + (DEF[q.kind].r || 14) && !(e.team === 2 && q.team === 2) && !DEF[q.kind].flat) { if (frost) q.slow = s.t + 1.5; hurt(s, e.team, q, m * 0.5, e); } }
+    if (frost) t.slow = s.t + 1.5; if (e.kind === 'champ' && own_.rage > s.t) e.hp = Math.min(e.max, e.hp + m * 0.4);
+    hurt(s, e.team, t, m, e);
+  }
+  function acquire(s, e, R) { // people and towers first, then buildings, and belts or walls last
+    let b = null, bs = 1e9; for (const q of s.ents) { if (q.team === e.team || (q.team === 2 && e.o.t !== 'amove' && e.kind !== 'champ' && s.t - q.hitAt > 4 && !(gap(e, q) < 110))) continue; const dx = q.x - e.x, dy = q.y - e.y; if (dx > R + 80 || dx < -R - 80 || dy > R + 80 || dy < -R - 80) continue; const g = gap(e, q); if (g > R) continue; if (e.team === 0 && !sees(s, q)) continue;
+      const d = DEF[q.kind], sc = g + (d.b ? (q.kind === 'tower' || q.kind === 'core' ? 60 : d.flat || q.kind === 'wall' ? 900 : 260) : q.kind === 'builder' ? 40 : 0); if (sc < bs) { bs = sc; b = q; } }
+    return b;
+  }
+  function fight(s, e, t, dt) {
+    if (e.stun > s.t) return;
+    if (e.kind === 'archer' && e.cd > 0.15 && !isB(t) && DEF[t.kind].range < 100 && gap(e, t) < 120 && speedOf(s, e) > speedOf(s, t)) { const q = dist(e, t) || 1, st = speedOf(s, e) * dt; shove(s, e, (e.x - t.x) / q * st, (e.y - t.y) / q * st); e.moving = true; return; } // Archers step back from slower enemies between shots
+    const R = rangeOf(s, e); if (gap(e, t) <= R + (e.kind === 'champ' ? 0 : DEF[e.kind].r * 0.5)) { e.moving = false; face(e, t.x - e.x, t.y - e.y, dt); if (e.cd <= 0) shoot(s, e, t); return; }
+    walk(s, e, t, dt, 1); if (e.block) { face(e, e.block.x - e.x, e.block.y - e.y, dt); if (e.cd <= 0 && foe(e, e.block)) shoot(s, e, e.block); }
+  }
+  function stepUnit(s, e, dt) {
+    const o = e.o, champ = e.kind === 'champ'; e.moving = false; if (e.kind === 'builder') return stepBuilder(s, e, dt);
+    if (champ) { const t = T(s, e), c = get(s, t.core); if (c && dist(c, e) < 230) e.hp = Math.min(e.max, e.hp + e.max * (s.t - e.hitAt < 3 ? 0.02 : 0.08) * dt); else if (s.t - e.hitAt > 6) e.hp = Math.min(e.max, e.hp + e.max * 0.01 * dt); }
+    if (isArmy(e) && chose(T(s, e), 'army', 3, 1) && s.t - Math.max(e.hitAt, e.shot || -9) > 4) e.hp = Math.min(e.max, e.hp + e.max * 0.03 * dt);
+    if (o.t === 'move') { if (walk(s, e, o, dt, 6)) { e.o = { t: 'idle' }; e.post = { x: e.x, y: e.y }; } else if (e.block) { if (e.cd <= 0 && foe(e, e.block)) shoot(s, e, e.block); } return; }
+    if (o.t === 'attack') { const t = get(s, o.id); if (!t || (e.team === 0 && !sees(s, t) && !isB(t))) { e.o = { t: 'idle' }; e.post = { x: e.x, y: e.y }; return; } return fight(s, e, t, dt); }
+    if (o.t === 'build') { const b = get(s, o.id); if (!b || done(b)) { const nx = nearestSite(s, e); e.o = nx ? { t: 'build', id: nx.id } : { t: 'idle' }; e.post = { x: e.x, y: e.y }; return; } if (gap(e, b) < 60 || walk(s, e, b, dt, 1)) work(s, b, dt); return; }
+    // idle or attack-move: fight what's near
+    if (!(e.look > s.t)) { e.look = s.t + 0.25; const R = champ && o.t === 'idle' ? rangeOf(s, e) + 40 : 235, q = acquire(s, e, R); e.tgt = q ? q.id : null; }
+    let t = e.tgt && get(s, e.tgt); if (t && o.t === 'idle' && dist(e, e.post) > (champ ? 120 : 330)) { t = null; e.tgt = null; e.look = s.t + 1.5; }
+    if (t) return fight(s, e, t, dt);
+    if (o.t === 'amove') { if (walk(s, e, o, dt, 26)) { e.o = { t: 'idle' }; e.post = { x: o.x, y: o.y }; } else if (e.block && e.cd <= 0 && foe(e, e.block)) shoot(s, e, e.block); }
+    else if (dist(e, e.post) > 60) walk(s, e, e.post, dt, 30);
+  }
+  function stepBeast(s, e, dt) { // guards its spot, chases a little, then goes home and heals
+    e.moving = false; const far = dist(e, e.post), leash = e.kind === 'boss' ? 260 : 300;
+    if (far > leash) { e.tgt = null; e.home = true; } if (e.home) { e.hp = Math.min(e.max, e.hp + e.max * 0.2 * dt); if (walk(s, e, e.post, dt, 12)) e.home = false; return; }
+    let t = e.tgt && get(s, e.tgt); if (t && dist(t, e.post) > leash + 60) t = e.tgt = null;
+    if (!t && !(e.look > s.t)) { e.look = s.t + 0.3; const by = s.t - e.hitAt < 2 && get(s, e.hitBy); if (by && by.team !== 2) t = by; else { let bd = e.kind === 'boss' ? 150 : 105; for (const q of s.ents) if (q.team !== 2 && !isB(q) && gap(e, q) < bd) { bd = gap(e, q); t = q; } } e.tgt = t ? t.id : null; if (t) for (const q of s.ents) if (q.team === 2 && q.kind !== 'boss' && !q.tgt && dist(q, e) < 90) q.tgt = t.id; }
+    if (t) return fight(s, e, t, dt); if (far > 14) walk(s, e, e.post, dt, 12); else if (s.t - e.hitAt > 5) e.hp = Math.min(e.max, e.hp + e.max * 0.06 * dt);
+  }
+
+  // ---- building
+  function work(s, b, dt) { b.built = Math.min(1, b.built + dt / DEF[b.kind].time); b.hp = Math.min(b.max, b.hp + b.max * 0.85 * dt / DEF[b.kind].time); if (b.built >= 1) { s.gridV++; if (!DEF[b.kind].flat && b.kind !== 'wall') fx(s, { k: 'built', x: b.x, y: b.y, team: b.team }); } }
+  function nearestSite(s, e, skip) { let b = null, bd = 1e9; for (const q of s.ents) { if (q.team !== e.team || !isB(q) || done(q) || (skip && skip.has(q.id))) continue; const d = dist(e, q); if (d < bd) { bd = d; b = q; } } return b; }
+  function stepBuilder(s, e, dt) {
+    if (e.o.t === 'move') { if (walk(s, e, e.o, dt, 6)) e.o = { t: 'idle' }; return; }
+    let b = e.job && get(s, e.job); if (b && done(b) && b.hp >= b.max) b = null;
+    if (!b) { e.job = null; if (!(e.look > s.t)) { e.look = s.t + 0.2; const taken = new Set(s.ents.filter(q => q.kind === 'builder' && q.team === e.team && q !== e && q.job).map(q => q.job)); b = nearestSite(s, e, taken) || nearestSite(s, e); if (!b) { let bd = 1e9; for (const q of s.ents) if (q.team === e.team && isB(q) && q.hp < q.max * 0.95 && s.t - q.hitAt > 3 && dist(e, q) < bd) { bd = dist(e, q); b = q; } } if (b) e.job = b.id; } }
+    if (!b) { const c = get(s, T(s, e).core); if (c && dist(e, c) > 190) walk(s, e, c, dt, 150); return; }
+    if (gap(e, b) < 46 || walk(s, e, b, dt, 1)) { face(e, b.x - e.x, b.y - e.y, dt); e.moving = true; if (!done(b)) work(s, b, dt); else b.hp = Math.min(b.max, b.hp + 32 * dt); }
+  }
+  const inArea = (s, team, x, y) => { const t = s.teams[team], c = get(s, t.core); if (c && Math.hypot(x - c.x, y - c.y) <= TUNE.baseR[t.tl - 1]) return true; return s.ents.some(e => e.team === team && e.kind === 'storage' && done(e) && Math.hypot(x - e.x, y - e.y) <= TUNE.storeR); };
+  function canPlace(s, team, kind, cx, cy) { // '' when fine, else why not
+    const d = DEF[kind], n = d.s, t = s.teams[team]; if (d.eng && !has(t, 'eng', 0)) return 'Needs the first Engineer upgrade (Tab)'; if (!inG(cx, cy) || !inG(cx + n - 1, cy + n - 1)) return 'Off the map';
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const c = (cy + j) * GW + cx + i, b = s.at[c]; if (s.rock[c]) return 'Rocks are in the way'; if (b && !(b.team === team && kind === 'splitter' && b.kind === 'belt') && !(b.team === team && kind === 'belt' && b.kind === 'belt')) return `The ${DEF[b.kind].n} is in the way`; const p = s.patch[c]; if (d.on && (!p || p.on !== d.on)) return `A ${d.n} has to go on ${d.on === 'gold' ? 'a gold vein' : d.on === 'rock' ? 'rock' : 'a forest'}`; if (!d.on && p && p.on === 'gold' && !d.flat) return 'Keep the gold vein free for a Gold Mine'; }
+    const hero = get(s, t.champ); if (!inArea(s, team, (cx + n / 2) * C, (cy + n / 2) * C) && !(chose(t, 'eng', 3, 1) && ['tower', 'wall', 'barracks'].includes(kind) && hero && Math.hypot((cx + n / 2) * C - hero.x, (cy + n / 2) * C - hero.y) < TUNE.forward)) return has(t, 'eng', 0) ? 'Too far from your base. Build Storage nearby to expand' : 'Too far from your core';
+    return '';
+  }
+  // the tiles of a dragged line that get something, with the way each belt points
+  function route(s, team, path) {
+    const out = []; for (let i = 0; i < path.length; i++) { const [x, y] = path[i], b = s.at[y * GW + x]; if (b && !DEF[b.kind].flat) continue; if (b && b.kind === 'splitter') continue; const nx = path[i + 1], pv = path[i - 1]; let dir; if (nx) dir = DX.findIndex((q, k) => q === nx[0] - x && DY[k] === nx[1] - y); else { if (b && b.kind === 'belt' && path.length > 1) continue; dir = pv ? DX.findIndex((q, k) => q === x - pv[0] && DY[k] === y - pv[1]) : 0; const to = [dir, 0, 1, 2, 3].find(k => { const X = x + DX[k], Y = y + DY[k], q = inG(X, Y) && s.at[Y * GW + X]; return q && q.team === team && !DEF[q.kind].flat && ['core', 'storage', 'masonry', 'sawmill'].includes(q.kind) && !(pv && pv[0] === X && pv[1] === Y); }); if (to !== undefined) dir = to; } if (dir < 0) continue; out.push([x, y, dir]); }
+    return out;
+  }
+
+  // ---- belts and machines
+  const ahead = b => { const x = b.cx + DX[b.dir], y = b.cy + DY[b.dir]; return inG(x, y) ? s_at(x, y) : null; }; let cur = null; const s_at = (x, y) => cur.at[y * GW + x];
+  function give(s, b, item, from) { // from: the building handing it over
+    if (!b || !done(b) || b.team !== from.team) return false;
+    if (b.kind === 'belt') { if (b.item || ahead(b) === from) return false; b.item = item; b.p = 0; b.from = DX.findIndex((q, k) => b.cx + q === from.cx && b.cy + DY[k] === from.cy); return true; }
+    if (b.kind === 'splitter') { if (b.item) return false; b.item = item; b.p = 0; b.src = from.id; return true; }
+    if (DEF[b.kind].takes) { if (DEF[b.kind].takes !== item || b.stock >= 4) return false; b.stock = (b.stock || 0) + 1; return true; }
+    if ((b.kind === 'core' || b.kind === 'storage') && (item === 'stone' || item === 'planks')) { const t = s.teams[b.team]; if (t[item] >= room(s, b.team)) { b.full = s.t; return false; } t[item]++; t.stats[item]++; t.gold += TUNE.goodGold; gainXp(s, t, TUNE.goodXp); return true; }
+    return false;
+  }
+  function out(s, e) { // hand one finished item to a belt next to the building, each in turn
+    const n = DEF[e.kind].s, L = []; for (let i = 0; i < n; i++) L.push([e.cx + i, e.cy - 1], [e.cx + n, e.cy + i], [e.cx + n - 1 - i, e.cy + n], [e.cx - 1, e.cy + n - 1 - i]);
+    for (let k = 0; k < L.length; k++) { const q = (k + (e.turn || 0)) % L.length, [x, y] = L[q]; if (!inG(x, y)) continue; const b = s_at(x, y); if (b && DEF[b.kind].flat && give(s, b, DEF[e.kind].makes, e)) { e.turn = q + 1; return true; } } return false;
+  }
+  function stepB(s, e, dt) {
+    const d = DEF[e.kind], t = T(s, e); if (!done(e)) return; const fast = chose(t, 'eng', 1, 0) ? 1.6 : 1;
+    if (chose(t, 'eng', 3, 0) && s.t - e.hitAt > 4 && e.hp < e.max) e.hp = Math.min(e.max, e.hp + e.max * 0.02 * dt);
+    if (e.kind === 'belt') { if (e.item) { e.p = Math.min(1, e.p + TUNE.belt * fast * dt); if (e.p >= 1 && give(s, ahead(e), e.item, e)) e.item = null; } return; }
+    if (e.kind === 'splitter') { if (e.item) { e.p = Math.min(1, e.p + TUNE.belt * 2 * fast * dt); if (e.p >= 1) for (let k = 0; k < 4; k++) { const q = (k + (e.turn || 0)) % 4, x = e.cx + DX[q], y = e.cy + DY[q]; if (!inG(x, y)) continue; const b = s_at(x, y); if (!b || b.id === e.src) continue; if (give(s, b, e.item, e)) { e.item = null; e.turn = q + 1; break; } } } return; }
+    if (e.kind === 'gmine') { const g = TUNE.mineGold * (chose(t, 'eng', 1, 1) ? 1.8 : 1) * t.income * dt; t.gold += g; t.stats.mined += g; gainXp(s, t, TUNE.mineXp * dt); return; }
+    if (d.makes) { if (e.ready && out(s, e)) e.ready--; e.busy = false; if ((e.ready || 0) < 3 && (!d.takes || e.stock > 0)) { e.busy = true; e.work = (e.work || 0) + dt * fast; if (e.work >= (d.takes ? TUNE.refine : TUNE.extract)) { e.work = 0; if (d.takes) e.stock--; e.ready = (e.ready || 0) + 1; } } return; }
+    if (e.kind === 'barracks') { const lanes = chose(t, 'army', 3, 0) ? 2 : 1; e.jobs = e.jobs || []; for (let i = 0; i < Math.min(lanes, e.jobs.length); i++) { const j = e.jobs[i]; j.left -= dt * (chose(t, 'army', 0, 0) ? 1.3 : 1); if (j.left <= 0) { e.jobs.splice(i--, 1); const r = e.rally || t.rally, a = Math.atan2(r.y - e.y, r.x - e.x), u = add(s, j.k, e.team, e.x + Math.cos(a) * 78, e.y + Math.sin(a) * 78, { a }); if (blocked(s, e.team, cellOf(u.x, u.y))) { u.x = e.x; u.y = e.y; } u.px = u.x; u.py = u.y; u.o = { t: 'amove', x: r.x + rnd(s) * 60 - 30, y: r.y + rnd(s) * 60 - 30 }; u.post = { x: r.x, y: r.y }; t.stats.trained++; fx(s, { k: 'unit', x: u.x, y: u.y, team: e.team }); } } return; }
+    if (d.dmg) { e.cd -= dt; if (e.cd <= 0) { const R = rangeOf(s, e) + d.s * 14; let b = e.tgt && get(s, e.tgt); if (!b || gap(e, b) > R || isB(b)) { b = null; let bd = R; for (const q of s.ents) if (q.team !== e.team && !isB(q) && !(q.team === 2 && s.t - q.hitAt > 3)) { const g = gap(e, q); if (g < bd) { bd = g; b = q; } } } e.tgt = b ? b.id : null; if (b) { e.aim = Math.atan2(b.y - e.y, b.x - e.x); shoot(s, e, b); } else e.cd = 0.2; } }
+  }
+
+  // ---- abilities
+  const AB = { q: { n: 'Bolt', cd: 6, d: 'Flies toward the mouse and hits everything in its path' }, w: { n: 'Slam', cd: 9, d: 'Hurts and slows everything around you' }, e: { n: 'Dash', cd: 10, d: 'Jump toward the mouse', need: 1 }, r: { n: 'Meteor', cd: 55, d: 'A huge blast where the mouse is', need: 3 } };
+  const power = (s, t) => { const c = get(s, t.champ); return c ? dmgOf(s, c) * (has(t, 'hero', 2) ? 1.15 : 1) : 0; };
+  const abName = (t, k) => k === 'e' && chose(t, 'hero', 1, 1) ? 'War cry' : k === 'r' && chose(t, 'hero', 3, 1) ? 'Rage' : AB[k].n, slamR = t => chose(t, 'hero', 2, 0) ? 205 : 135;
+  function cast(s, t, k, x, y) {
+    const c = get(s, t.champ), a = AB[k]; if (!c) return 'Your champion is down'; if (a.need !== undefined && !has(t, 'hero', a.need)) return `${k.toUpperCase()} needs more Hero upgrades (Tab)`; if (t.cds[k] > s.t) return `${abName(t, k)} is ready in ${Math.ceil(t.cds[k] - s.t)}s`;
+    const ang = Math.atan2(y - c.y, x - c.x); t.cds[k] = s.t + a.cd; c.a = ang;
+    if (k === 'q') { const hit = new Set(); for (const o of chose(t, 'hero', 2, 1) ? [-0.24, 0, 0.24] : [0]) s.bolts.push({ team: t.i, x: c.x, y: c.y, vx: Math.cos(ang + o) * 620, vy: Math.sin(ang + o) * 620, left: 400, dmg: power(s, t) * 3, hit, by: c.id }); fx(s, { k: 'cast', x: c.x, y: c.y }); }
+    if (k === 'w') { const R = slamR(t); fx(s, { k: 'slam', x: c.x, y: c.y, r: R, team: t.i }); for (const q of s.ents.slice()) if (foe(q, c) && gap(c, q) < R) { hurt(s, t.i, q, power(s, t) * 2.2 * (isB(q) ? 0.5 : 1), c); q.slow = s.t + 2; if (R > 135 && q.kind !== 'boss') q.stun = s.t + 1; } }
+    if (k === 'e' && chose(t, 'hero', 1, 1)) { fx(s, { k: 'slam', x: c.x, y: c.y, r: 260, team: t.i }); for (const q of s.ents) if (q.team === t.i && (isArmy(q) || q === c) && dist(q, c) < 260) q.cry = s.t + 6; }
+    else if (k === 'e') { const q = Math.min(230, Math.hypot(x - c.x, y - c.y)); let p = null; for (let d = q; d > 10; d -= 12) { const z = { x: c.x + Math.cos(ang) * d, y: c.y + Math.sin(ang) * d }; if (z.x > 8 && z.y > 8 && z.x < W - 8 && z.y < H - 8 && !blocked(s, t.i, cellOf(z.x, z.y))) { p = z; break; } } if (p) { fx(s, { k: 'dash', x: c.x, y: c.y, tx: p.x, ty: p.y, team: t.i }); c.x = p.x; c.y = p.y; c.wpAt = 0; if (c.o.t !== 'attack') { c.o = { t: 'idle' }; c.post = { ...p }; } } }
+    if (k === 'r' && chose(t, 'hero', 3, 1)) { t.rage = s.t + 10; fx(s, { k: 'slam', x: c.x, y: c.y, r: 70, team: t.i }); }
+    else if (k === 'r') { const d = Math.min(480, Math.hypot(x - c.x, y - c.y)); s.meteors.push({ team: t.i, x: c.x + Math.cos(ang) * d, y: c.y + Math.sin(ang) * d, at: s.t + 0.9, r: 150, dmg: power(s, t) * 7, by: c.id }); fx(s, { k: 'cast', x: c.x, y: c.y }); }
+    return '';
+  }
+  function stepBolts(s, dt) {
+    for (const b of s.bolts) { const st = 620 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.left -= st; for (const q of s.ents.slice()) if (q.team !== b.team && !b.hit.has(q.id) && !DEF[q.kind].flat && gap(b, q) < 20) { b.hit.add(q.id); hurt(s, b.team, q, b.dmg * (isB(q) ? 0.5 : 1), get(s, b.by)); fx(s, { k: 'hit', x: q.x, y: q.y }); } } s.bolts = s.bolts.filter(b => b.left > 0);
+    for (const m of s.meteors) if (s.t >= m.at) { m.done = true; fx(s, { k: 'meteor', x: m.x, y: m.y, r: m.r }); for (const q of s.ents.slice()) if (q.team !== m.team && gap(m, q) < m.r) hurt(s, m.team, q, m.dmg * (isB(q) ? 0.5 : 1), get(s, m.by)); } s.meteors = s.meteors.filter(m => !m.done);
+  }
+
+  // ---- everything a player can ask for. { ok, msg }
+  function order(s, team, o) {
+    cur = s; const t = s.teams[team], no = msg => ({ ok: false, msg }), ok = msg => ({ ok: true, msg }), mine = (o.ids || []).map(i => get(s, i)).filter(e => e && e.team === team && !isB(e)); if (s.winner !== null) return no('');
+    switch (o.t) {
+      case 'move': case 'amove': { if (!mine.length) return no(''); const n = mine.length, col = Math.ceil(Math.sqrt(n)), sp = 30; mine.sort((a, b) => DEF[a.kind].r - DEF[b.kind].r).forEach((e, i) => { const x = Math.max(10, Math.min(W - 10, o.x + (n > 1 ? (i % col - (col - 1) / 2) * sp : 0))), y = Math.max(10, Math.min(H - 10, o.y + (n > 1 ? (Math.floor(i / col) - (col - 1) / 2) * sp : 0))); e.o = { t: e.kind === 'builder' ? 'move' : o.t, x, y }; e.tgt = null; e.look = 0; e.job = null; e.stuck = 0; e.wpAt = 0; }); return ok(); }
+      case 'attack': { const v = get(s, o.id); if (!v || v.team === team) return no(''); for (const e of mine) if (e.kind !== 'builder') { e.o = { t: 'attack', id: v.id }; e.tgt = null; } return ok(); }
+      case 'stop': for (const e of mine) { e.o = { t: 'idle' }; e.post = { x: e.x, y: e.y }; e.tgt = null; } return ok();
+      case 'work': { const b = get(s, o.id), c = get(s, t.champ); if (!b || !c || b.team !== team || !isB(b) || done(b)) return no(''); c.o = { t: 'build', id: b.id }; return ok('Your champion builds it'); }
+      case 'build': { const why = canPlace(s, team, o.kind, o.cx, o.cy), c = cost(s, team, o.kind); if (why) return no(why); const sh = short(t, c); if (sh) return no(sh); const old = s.at[o.cy * GW + o.cx]; if (old && o.kind === 'splitter') drop(s, old); pay(t, c); const b = place(s, o.kind, team, o.cx, o.cy); hands(s, t, b); return ok(); }
+      case 'line': { // belts or walls along a dragged path
+        const R = o.kind === 'belt' ? route(s, team, o.path) : o.path.filter(([x, y]) => !s.at[y * GW + x]).map(([x, y]) => [x, y, 0]); let n = 0, why = '', first = null; const c = cost(s, team, o.kind);
+        for (const [x, y, dir] of R) { const w = canPlace(s, team, o.kind, x, y); if (w) { why = w; continue; } const old = s.at[y * GW + x]; if (old) { old.dir = dir; n++; continue; } const sh = short(t, c); if (sh) { why = sh; break; } pay(t, c); const b = place(s, o.kind, team, x, y, 0, { dir }); first = first || b; n++; }
+        if (first) hands(s, t, first); return n ? ok(why) : no(why || 'Nothing to place there'); }
+      case 'scrap': { const b = get(s, o.id); if (!b || b.team !== team || !isB(b) || b.kind === 'core') return no(''); const c = cost(s, team, b.kind), f = done(b) ? 0.5 : 1; t.gold += c.gold * f; t.stone += c.stone * f; t.planks += c.planks * f; drop(s, b); return ok(); }
+      case 'train': { const L = own(s, team, 'barracks').filter(done); if (!L.length) return no('You need a Barracks first'); if (o.kind !== 'grunt' && !chose(t, 'army', 1, o.kind === 'giant' ? 0 : 1)) return no(`${DEF[o.kind].n}s need the Army upgrade "${DEF[o.kind].n}s" (Tab)`); const c = cost(s, team, o.kind), sh = short(t, c); if (sh) return no(sh); if (pop(s, team) + DEF[o.kind].pop > cap(s, team)) return no('No room: build a House, or raise your team level'); const b = (o.at && L.find(q => q.id === o.at)) || L.sort((a, q) => (a.jobs || []).length - (q.jobs || []).length)[0]; b.jobs = b.jobs || []; if (b.jobs.length >= 8) return no('That Barracks is full of orders'); pay(t, c); b.jobs.push({ k: o.kind, left: DEF[o.kind].time, paid: c }); return ok(); }
+      case 'untrain': { const b = get(s, o.id); if (!b || !b.jobs || !b.jobs[o.i]) return no(''); const [j] = b.jobs.splice(o.i, 1); t.gold += j.paid.gold; t.stone += j.paid.stone; t.planks += j.paid.planks; return ok(); }
+      case 'rally': { const p = { x: o.x, y: o.y }; if (o.at) { const b = get(s, o.at); if (b) b.rally = p; } else { t.rally = p; for (const b of own(s, team, 'barracks')) b.rally = null; } return ok('Rally point set: new Units go there and fight what they meet'); }
+      case 'point': { const tr = TREE[o.tree], i = t.tree[o.tree], nd = tr && tr.nodes[i], w = o.pick === 1 ? 1 : 0; if (!nd) return no('That branch is finished'); const c0 = nd.o[w]; if (t.points < nd.c) return no(`${c0.n} costs ${nd.c} point${nd.c > 1 ? 's' : ''}. Level up to get more`); t.points -= nd.c; t.tree[o.tree]++; t.pick[o.tree].push(w); refresh(s, team); const crew = o.tree !== 'eng' ? 0 : i === 0 ? (w ? 1 : 3) : i === 3 && !w ? 2 : 0, c = get(s, t.core); for (let k = 0; k < crew; k++) add(s, 'builder', team, c.x + (team ? -1 : 1) * 110, c.y - 30 + k * 30);
+        return ok(`${c0.n}: ${c0.d}`); }
+      case 'gear': { if (t[o.kind] >= 3) return no('Already the best there is'); if (t[o.kind] >= 1 && !own(s, team, 'forge').some(done)) return no('Level 2 and 3 gear needs a Forge, an Engineer building'); const c = gearCost(t, o.kind), sh = short(t, c); if (sh) return no(sh); pay(t, c); t[o.kind]++; refresh(s, team); return ok(`Better ${o.kind}: +15% champion ${o.kind === 'weapon' ? 'damage' : 'health'}`); }
+      case 'cast': { const why = cast(s, t, o.k, o.x, o.y); return why ? no(why) : ok(); }
+    } return no('');
+  }
+  function hands(s, t, b) { if (own(s, t.i, 'builder').length) return; const c = get(s, t.champ); if (c && c.o.t !== 'build') c.o = { t: 'build', id: b.id }; } // no builders yet: the champion does it
+
+  // ---- one tick
+  function step(s, dt) {
+    if (s.winner !== null) return; cur = s; s.t += dt; s.tick++; for (const e of s.ents) { e.px = e.x; e.py = e.y; }
+    for (const t of s.teams) { t.gold += TUNE.passive * t.income * dt; if (t.respawn && s.t >= t.respawn) { t.respawn = 0; const c = get(s, t.core); if (c) { const n = add(s, 'champ', t.i, c.x + (t.i ? -120 : 120), c.y); t.champ = n.id; say(s, t.i, 'Your champion is back', n); } } }
+    for (const e of s.ents.slice()) { if (e.hp <= 0) continue; if (isB(e)) stepB(s, e, dt); else { e.cd -= dt; if (e.team === 2) stepBeast(s, e, dt); else stepUnit(s, e, dt); } if (s.winner !== null) return; }
+    stepBolts(s, dt); apart(s);
+    for (const c of s.camps) { if (c.ids.some(i => get(s, i))) { c.back = 0; continue; } if (!c.back) c.back = s.t + TUNE.campBack; else if (s.t >= c.back && !s.ents.some(e => e.team !== 2 && dist(e, c) < 130)) { c.back = 0; fill(s, c); } }
+    if (!s.boss) { if (!s.warned && s.t > s.bossAt - TUNE.bossWarn) { s.warned = true; for (const i of [0, 1]) say(s, i, 'A big monster appears in the middle in 30 seconds', MID); } if (s.t >= s.bossAt) { s.boss = add(s, 'boss', 2, MID.x, MID.y).id; fx(s, { k: 'boss', x: MID.x, y: MID.y }); for (const i of [0, 1]) say(s, i, 'The big monster is here: gold, stone, planks and a damage boost for whoever kills it', MID, true); } }
+    if (!s.sieged && s.t >= TUNE.siegeFrom) { s.sieged = true; for (const i of [0, 1]) say(s, i, 'Siege time: from now on, all buildings get weaker every minute', null, true); }
+    if (s.tick % 6 === 0) look(s); for (const a of s.ai || []) think(s, a, dt);
+  }
+
+  // ---- the computer player. Same buildings, Units, costs and orders as a person
+  const PLAN = [ // written for the left team
+    ['gmine', 5, 26], ['barracks', 17, 31], ['gmine', 6, 38], ['eng'],
+    ['quarry', 17, 38], ['masonry', 17, 34], ['belts', [[17, 38], [17, 37], [17, 36], [17, 35]]], ['belts', [[17, 34], [16, 34], [15, 34], [14, 34], [14, 33], [13, 33]]],
+    ['tower', 21, 29], ['lumber', 17, 25], ['sawmill', 17, 28], ['belts', [[17, 26], [17, 27], [17, 28]]], ['belts', [[17, 28], [16, 28], [15, 28], [14, 28], [14, 29], [14, 30], [13, 30]]],
+    ['house', 9, 26], ['tower', 21, 34], ['house', 12, 26], ['house', 9, 36], ['house', 12, 36], ['forge', 8, 30], ['storage', 19, 19], ['gmine', 20, 14], ['tower', 22, 17], ['house', 5, 31], ['house', 5, 34], ['barracks', 13, 39], ['tower', 13, 23], ['house', 2, 30], ['house', 2, 33], ['house', 9, 40], ['tower', 21, 24],
+  ];
+  const LEAN = { hero: ['eng', 'hero', 'hero', 'hero', 'army', 'hero', 'army', 'eng', 'army'], army: ['eng', 'army', 'army', 'army', 'hero', 'army', 'hero', 'eng', 'hero'], eng: ['eng', 'eng', 'army', 'eng', 'army', 'eng', 'hero', 'hero', 'army'] };
+  function computer(s, team, level = 'normal', lean) { const k = lean || ['hero', 'army', 'eng'][Math.floor(rnd(s) * 3)]; const L = LEVELS[level]; s.teams[team].income = L.income; (s.ai = s.ai || []).push({ team, at: 0, plan: 0, lean: k, pts: LEAN[k].slice(), wave: 0, need: Math.round(8 * L.wave), slow: L.wave, out: [], next: 150 * L.wave }); return k; }
+  function answer(s, me, tree, i) { // which of the two the computer takes: it answers what the other side has, else it's random
+    const f = s.teams[1 - me], L = s.ents.filter(e => e.team === 1 - me), n = k => L.filter(e => e.kind === k).length, any = rnd(s) < 0.5 ? 0 : 1;
+    if (tree === 'army' && i === 1) return chose(f, 'army', 1, 0) ? 1 : n('tower') >= 3 || chose(f, 'army', 1, 1) ? 0 : f.tree.hero >= 2 ? 1 : any;
+    if (tree === 'hero' && i === 0) return n('grunt') > 7 ? 0 : any; if (tree === 'eng' && i === 2) return n('grunt') > 9 ? 1 : any;
+    if (tree === 'eng' && i === 0) return 0; if (tree === 'eng' && i === 3) return 0; // it can't use Forward base yet
+    return any;
+  }
+  function think(s, a, dt) {
+    if ((a.at -= dt) > 0) return; a.at = 0.4; const t = s.teams[a.team], me = a.team, ord = o => order(s, me, o), M = (x, y, n = 1) => me ? turn(x, y, n) : [x, y], core = get(s, t.core), champ = get(s, t.champ); if (!core) return;
+    while (a.pts.length && TREE[a.pts[0]].nodes[t.tree[a.pts[0]]] && t.points >= TREE[a.pts[0]].nodes[t.tree[a.pts[0]]].c) { const tree = a.pts.shift(); ord({ t: 'point', tree, pick: answer(s, me, tree, t.tree[tree]) }); } if (!a.pts.length && t.points > 2) for (const k of ['hero', 'army', 'eng']) if (ord({ t: 'point', tree: k, pick: answer(s, me, k, t.tree[k]) }).ok) break;
+    // rebuild what was lost, then the next thing on the plan
+    const P = cx => cx, army = own(s, me).filter(e => isArmy(e)), used = pop(s, me), room = cap(s, me), standing = i => { const [k, x, y] = s.plan[i]; if (k === 'eng') return has(t, 'eng', 0); if (k === 'belts') { const R = x.map(([p, q]) => M(p, q)); return R.every(([p, q]) => s.at[q * GW + p] && s.at[q * GW + p].team === me); } const [p, q] = M(x, y, DEF[k].s), b = s.at[q * GW + p]; return b && b.kind === k && b.team === me; };
+    let want = -1; for (let i = 0; i <= Math.min(a.plan, s.plan.length - 1); i++) if (!standing(i)) { want = i; break; } if (want < 0 && a.plan < s.plan.length - 1) { a.plan++; want = a.plan; if (standing(want)) want = -1; }
+    let saving = null; if (want >= 0) { const [k, x, y] = s.plan[want]; if (k === 'belts') { if (t.gold > x.length) ord({ t: 'line', kind: 'belt', path: x.map(([p, q]) => M(p, q)) }); } else if (k !== 'eng') { const [p, q] = M(x, y, DEF[k].s), c = cost(s, me, k); if (canPlace(s, me, k, p, q)) { if (want === a.plan && a.plan < s.plan.length - 1) a.plan++; } else if (short(t, c)) saving = c; else ord({ t: 'build', kind: k, cx: p, cy: q }); } }
+    if (!saving && t.gold > 420 && own(s, me, 'barracks').length < 5 && own(s, me, 'barracks').every(done)) for (let i = 0; i < 12; i++) { // money to spare: more Barracks, with room to walk around them
+      const cx = Math.floor(core.x / C + rnd(s) * 26 - 13), cy = Math.floor(core.y / C + rnd(s) * 26 - 13); if (canPlace(s, me, 'barracks', cx, cy)) continue; let free = true; for (let y = -1; y <= 3; y++) for (let x = -1; x <= 3; x++) if (!inG(cx + x, cy + y) || s.at[(cy + y) * GW + cx + x]) free = false; if (free) { ord({ t: 'build', kind: 'barracks', cx, cy }); break; } }
+    const min = Math.min(room * 0.8, 3 + s.t / 60 * 1.3), free = c => !saving || used < min || (t.gold - c.gold >= saving.gold && t.stone - c.stone >= saving.stone && t.planks - c.planks >= saving.planks), queued = own(s, me, 'barracks').reduce((n, b) => n + (b.jobs || []).length, 0);
+    if (queued < 2 * own(s, me, 'barracks').length) { const big = chose(t, 'army', 1, 0), bow = chose(t, 'army', 1, 1), g = cost(s, me, 'giant'), u = cost(s, me, 'grunt'), w = cost(s, me, 'archer'); if (big && used + 4 <= room && free(g) && !short(t, g)) ord({ t: 'train', kind: 'giant' }); else if (bow && free(w) && !short(t, w) && army.filter(e => e.kind === 'archer').length < army.length * 0.6) ord({ t: 'train', kind: 'archer' }); else if (free(u) && !(big && t.stone > 15 && t.planks > 15 && room - used < 5 && t.gold < g.gold)) ord({ t: 'train', kind: 'grunt' }); }
+    if (!saving) for (const k of ['weapon', 'armor']) if (t[k] < 3 && a.lean === 'hero' && !short(t, gearCost(t, k))) ord({ t: 'gear', kind: k });
+    // threats at home come first
+    const bad = s.ents.filter(e => e.team === 1 - me && !isB(e) && dist(e, core) < TUNE.baseR[t.tl - 1] + 190), alarm = bad.length ? bad.reduce((b, e) => dist(e, core) < dist(b, core) ? e : b) : null, badPow = bad.reduce((n, e) => n + (e.kind === 'champ' ? 5 : DEF[e.kind].pop || 0), 0);
+    const home = { x: t.rally.x, y: t.rally.y }; a.out = a.out.filter(i => get(s, i)); const outing = a.out.map(i => get(s, i)), rest = army.filter(e => !a.out.includes(e.id));
+    if (alarm) { ord({ t: 'amove', ids: rest.filter(e => e.o.t === 'idle' || !e.tgt).map(e => e.id), x: alarm.x, y: alarm.y }); if (badPow > 7 && outing.length && dist(outing[0], core) < 1300) { a.out = []; } }
+    const strength = rest.reduce((n, e) => n + DEF[e.kind].pop, 0), boss = s.boss && get(s, s.boss);
+    if (outing.length && !alarm && strength >= Math.min(a.need, Math.max(8 * a.slow, room * 0.6))) { a.out.push(...rest.map(e => e.id)); a.sent = strength + outing.reduce((n, e) => n + DEF[e.kind].pop, 0); outing.push(...rest); a.wave++; a.need = Math.round((8 + 4 * a.wave) * a.slow); } // reinforcements
+    if (outing.length) { const p = outing.reduce((n, e) => n + DEF[e.kind].pop, 0); if (p < a.sent * 0.25) { ord({ t: 'move', ids: a.out, ...home }); a.out = []; a.target = null; } else { let g = a.target && get(s, a.target); if (a.boss) { if (!boss) { a.boss = false; g = null; } else g = boss; } if (!g) { const L = s.ents.filter(e => e.team === 1 - me && isB(e) && !DEF[e.kind].flat && e.kind !== 'wall'); g = L.length ? L.reduce((b, e) => dist(e, outing[0]) + (e.kind === 'core' ? 150 : 0) < dist(b, outing[0]) + (b.kind === 'core' ? 150 : 0) ? e : b) : null; a.target = g && g.id; } if (g) { const idle = outing.filter(e => e.o.t === 'idle' && !(e.tgt && get(s, e.tgt))); if (idle.length) ord(g.kind === 'boss' ? { t: 'attack', ids: idle.map(e => e.id), id: g.id } : { t: 'amove', ids: idle.map(e => e.id), x: g.x + (me ? 1 : -1) * 70, y: g.y }); } } }
+    else if (!alarm && boss && strength >= 6 + s.bossN * 3 && champ && champ.hp > champ.max * 0.6) { a.out = rest.map(e => e.id); a.sent = strength; a.boss = true; ord({ t: 'attack', ids: a.out, id: boss.id }); }
+    else if (!alarm && s.t > a.next && (strength >= Math.min(a.need, Math.max(8 * a.slow, room * 0.6)) || (strength >= 5 && s.t > a.next + 100 * a.slow))) { a.out = rest.map(e => e.id); a.sent = strength; a.boss = false; a.target = null; a.wave++; a.need = Math.round((8 + 4 * a.wave) * a.slow); a.next = s.t + 75 * a.slow; }
+    // the champion: heal, defend, join the army, or hunt monsters
+    if (champ && !(champ.o.t === 'build' && get(s, champ.o.id))) {
+      const near = s.ents.filter(e => e.team !== me && !DEF[e.kind].flat && dist(e, champ) < 260 && (e.team !== 2 || s.t - e.hitAt < 3 || e.tgt)), low = champ.hp < champ.max * (a.heal ? 0.9 : 0.32); a.heal = low;
+      if (near.length) { const n = near.reduce((b, e) => dist(e, champ) < dist(b, champ) ? e : b); if (t.cds.q <= s.t && !low) ord({ t: 'cast', k: 'q', x: n.x, y: n.y }); if (t.cds.w <= s.t && near.filter(e => gap(champ, e) < slamR(t) - 15).length >= 2) ord({ t: 'cast', k: 'w', x: n.x, y: n.y }); if (has(t, 'hero', 3) && t.cds.r <= s.t && (near.length > 4 || near.some(e => e.kind === 'champ' || e.kind === 'boss'))) ord({ t: 'cast', k: 'r', x: n.x, y: n.y }); if (chose(t, 'hero', 1, 1) ? near.length > 2 && !low && t.cds.e <= s.t : low && has(t, 'hero', 1) && t.cds.e <= s.t) ord({ t: 'cast', k: 'e', x: core.x, y: core.y }); }
+      if (low) { if (dist(champ, core) > 160) ord({ t: 'move', ids: [champ.id], x: core.x + (me ? -110 : 110), y: core.y }); }
+      else { let g = null; if (alarm) g = alarm; else if (outing.length) { const lead = outing.reduce((b, e) => dist(e, champ) < dist(b, champ) ? e : b); g = a.boss && boss ? boss : { x: lead.x + (me ? 30 : -30), y: lead.y }; } else { const L = s.camps.filter(c => !c.back && c.ids.some(i => get(s, i)) && (me ? c.x > W * 0.45 : c.x < W * 0.55) && (c.n !== 'b' || t.lv > 3)); g = L.length ? L.reduce((b, c) => dist(c, champ) < dist(b, champ) ? c : b) : home; }
+        if (g && dist(champ, g) > 90 && (champ.o.t === 'idle' ? !champ.tgt || !get(s, champ.tgt) : dist(champ.o.x !== undefined ? champ.o : champ, g) > 90)) ord({ t: 'amove', ids: [champ.id], x: g.x, y: g.y }); }
+    }
+  }
+  return { W, H, C, GW, GH, DEF, TREE, AB, DX, DY, VS, CORE, chose, abName, slamR, isArmy, MID, PLAN, create, computer, step, order, get, own, isB, done, has, sees, cellOf, dist, gap, cap, pop, room, cost, short, gearCost, canPlace, inArea, route, add, place, drop, levelXp, maxHp, dmgOf, rangeOf, speedOf, blocked, siege };
+})();
+// ---------------------------------------------------------------- the page: draws the match and turns clicks into orders
+const $ = id => document.getElementById(id), cv = $('map'), g = cv.getContext('2d'), mini = $('mini'), mg = mini.getContext('2d'), { DEF, TREE, AB, W, H, C, GW, GH, DX, DY } = Sim, ME = 0, DT = 1 / 30;
+const TEAM = ['#3f8ae0', '#d9534a', '#8a6bb0'], DARK = ['#1f4f8c', '#8c2b25', '#54407a'], ITEM = { rock: '#8d8f96', stone: '#dfe3ea', wood: '#8a5a2e', planks: '#e9b872' }, BR = { hero: '#ff9d5c', army: '#ff7f8f', eng: '#5fd0c0' };
+const PANEL = 208, TOPH = 46, K = 0.68;
+let s = null, sel = new Set(), eye = null, groups = {}, mode = null, drag = null, path = null, cam = { x: 700, y: 1250, z: 1 }, mouse = { x: 0, y: 0, in: false }, keys = new Set(), paused = true, speed = 1, acc = 0, sound = true, notes = [], logAt = 0, jump = null, shake = 0, mdrag = false, pan = null, follow = false, marks = [], did = { hero: 0, army: 0, eng: 0 };
+const E = id => Sim.get(s, id), me = () => s.teams[ME], CH = () => E(me().champ), picked = () => [...sel].map(E).filter(Boolean), army = () => s.ents.filter(e => e.team === ME && Sim.isArmy(e)), fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(Math.max(0, t) % 60)).padStart(2, '0')}`, seen = e => e.team === ME || Sim.sees(s, e) || (Sim.isB(e) && e.known);
+const note = (text, bad) => { if (!text) return; notes = notes.filter(n => n.text !== text); notes.push({ text, bad, at: performance.now() }); if (notes.length > 3) notes.shift(); };
+const toW = (x, y) => ({ x: (x - innerWidth / 2) / cam.z + cam.x, y: (y - (TOPH + (innerHeight - PANEL - TOPH) / 2)) / (cam.z * K) + cam.y });
+const tileAt = p => [Math.floor(p.x / C), Math.floor(p.y / C)];
+
+// ---- sound: short made-up noises, no files
+let ac = null; const lastS = {};
+function beep(k, f, d, type = 'square', v = 0.04, to) { if (!sound) return; const n = performance.now(); if (n - (lastS[k] || 0) < (k === 'shot' ? 80 : 60)) return; lastS[k] = n; try { ac = ac || new AudioContext(); const o = ac.createOscillator(), a = ac.createGain(), t = ac.currentTime; o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); a.gain.setValueAtTime(v, t); a.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(a).connect(ac.destination); o.start(t); o.stop(t + d); } catch { sound = false; } }
+const SND = { shot: () => beep('shot', 300 + Math.random() * 120, 0.05, 'square', 0.012, 140), cast: () => beep('cast', 500, 0.16, 'triangle', 0.08, 1100), slam: () => beep('slam', 130, 0.25, 'sawtooth', 0.07, 40), dash: () => beep('dash', 300, 0.14, 'triangle', 0.07, 900), meteor: () => beep('meteor', 80, 0.6, 'sawtooth', 0.12, 22), boom: () => beep('boom', 120, 0.35, 'sawtooth', 0.06, 28), gold: () => beep('gold', 880, 0.06, 'triangle', 0.03, 1250), level: () => { beep('l1', 520, 0.12, 'triangle', 0.08); setTimeout(() => beep('l2', 780, 0.2, 'triangle', 0.08), 110); }, teamup: () => { beep('t1', 390, 0.16, 'triangle', 0.08); setTimeout(() => beep('t2', 590, 0.16, 'triangle', 0.08), 130); setTimeout(() => beep('t3', 880, 0.3, 'triangle', 0.08), 260); }, unit: () => beep('unit', 520, 0.09, 'triangle', 0.05, 700), built: () => beep('built', 420, 0.12, 'triangle', 0.06, 620), boss: () => beep('boss', 70, 0.9, 'sawtooth', 0.1, 45), order: () => beep('order', 300, 0.04, 'triangle', 0.04, 380), lay: () => beep('lay', 220, 0.05, 'triangle', 0.06, 300), no: () => beep('no', 150, 0.13, 'square', 0.03), alarm: () => { beep('a1', 640, 0.15, 'square', 0.035); setTimeout(() => beep('a2', 480, 0.18, 'square', 0.035), 170); } };
+
+// ---- orders. It also counts which branch your orders belong to
+function cmd(o, branch) { const r = Sim.order(s, ME, o); if (r.msg) note(r.msg, !r.ok); if (r.ok) { if (branch) did[branch]++; (o.t === 'line' || o.t === 'build' ? SND.lay : SND.order)(); } else if (r.msg) SND.no(); return r; }
+const PICKB = ['hero', 'army', 'eng'];
+function begin(level, fixed) { s = Sim.create(level, (Math.random() * 1e6) | 0, fixed); drawLand(); Sim.computer(s, 1, level); sel = new Set([me().champ]); groups = {}; eye = mode = drag = path = null; notes = []; marks = []; logAt = 0; did = { hero: 0, army: 0, eng: 0 }; paused = false; fi.data.fill(0); $('start').hidden = $('end').hidden = true; centre(CH()); $('tree').hidden = true; grab(); draws(); }
+function clampCam() { const w = innerWidth / cam.z / 2, h = (innerHeight - PANEL - TOPH) / (cam.z * K) / 2; cam.x = w * 2 > W ? W / 2 : Math.max(w - 80, Math.min(W - w + 80, cam.x)); cam.y = h * 2 > H ? H / 2 : Math.max(h - 80, Math.min(H - h + 80, cam.y)); }
+function centre(p) { if (!p) return; cam.x = p.x; cam.y = p.y; clampCam(); }
+function size() { const d = devicePixelRatio || 1; cv.width = innerWidth * d; cv.height = innerHeight * d; mini.width = 248 * d; mini.height = 155 * d; } addEventListener('resize', size); size();
+
+// ---- the ground, drawn once
+const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }, land = document.createElement('canvas'); land.width = W / 2; land.height = H / 2; let PROPS = [], ROCKY = []; // props: little rocks, trees and nuggets on the patches, hidden where something stands
+function drawLand() { const c = land.getContext('2d'); c.setTransform(0.5, 0, 0, 0.5, 0, 0); PROPS = []; ROCKY = []; c.fillStyle = '#87a663'; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 240; i++) { const x = hash(i) * W, y = hash(i + 0.5) * H, r = 90 + hash(i * 3.1) * 230, q = c.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, i % 2 ? 'rgba(168,196,120,.45)' : 'rgba(98,132,76,.35)'); q.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = q; c.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (const [x, y] of Sim.CORE) { const q = c.createRadialGradient((x + 2) * C, (y + 2) * C, 60, (x + 2) * C, (y + 2) * C, 460); q.addColorStop(0, 'rgba(206,188,146,.95)'); q.addColorStop(0.8, 'rgba(206,188,146,.55)'); q.addColorStop(1, 'rgba(206,188,146,0)'); c.fillStyle = q; c.fillRect((x + 2) * C - 460, (y + 2) * C - 460, 920, 920); }
+  { const q = c.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 250); q.addColorStop(0, 'rgba(122,96,130,.8)'); q.addColorStop(1, 'rgba(122,96,130,0)'); c.fillStyle = q; c.fillRect(W / 2 - 250, H / 2 - 250, 500, 500); }
+  for (const p of s.patches) { c.fillStyle = p.on === 'gold' ? '#b98f2a' : p.on === 'rock' ? '#9a9688' : '#5f7a42'; c.beginPath(); c.roundRect(p.x * C - 6, p.y * C - 6, p.w * C + 12, p.h * C + 12, 22); c.fill(); }
+  for (const p of s.patches) for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) for (let k = 0; k < 2; k++) { const q = (p.x + i) * 7 + (p.y + j) * 131 + k * 17; PROPS.push({ on: p.on, c: (p.y + j) * GW + p.x + i, x: (p.x + i + 0.2 + hash(q) * 0.6) * C, y: (p.y + j + 0.2 + hash(q + 0.3) * 0.6) * C, r: 0.8 + hash(q + 0.7) * 0.5 }); }
+  for (const r of s.rocks) for (let j = 0; j < r.h; j++) for (let i = 0; i < r.w; i++) ROCKY.push({ rock: 1, x: (r.x + i + 0.5) * C, y: (r.y + j + 0.5) * C, h: 26 + hash(r.x + i * 3 + j * 11) * 22 });
+}
+const fog = document.createElement('canvas'); fog.width = GW; fog.height = GH; const fc = fog.getContext('2d'), fi = fc.createImageData(GW, GH), soft = document.createElement('canvas'), sc = soft.getContext('2d'); soft.width = GW * 4; soft.height = GH * 4;
+function drawFog() { for (let i = 0; i < GW * GH; i++) { fi.data[i * 4] = 14; fi.data[i * 4 + 1] = 20; fi.data[i * 4 + 2] = 28; const to = s.vis[i] ? 0 : s.seen[i] ? 95 : 205, a = fi.data[i * 4 + 3]; fi.data[i * 4 + 3] = a + (to - a) * 0.25; } fc.putImageData(fi, 0, 0); sc.clearRect(0, 0, GW * 4, GH * 4); sc.filter = 'blur(3px)'; sc.drawImage(fog, 0, 0, GW * 4, GH * 4); }
+
+// ---- simple solid shapes. Everything below draws around the spot it stands on
+const disc = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 6.2832); };
+const ring = (x, y, r) => { g.beginPath(); g.ellipse(x, y * K, Math.max(0, r), Math.max(0, r) * K, 0, 0, 6.2832); };
+const tones = new Map(); function tone(hex, f) { const k = hex + f.toFixed(2); let v = tones.get(k); if (!v) { const n = parseInt(hex.slice(1), 16), q = z => Math.min(255, Math.round((n >> z & 255) * f)); v = `rgb(${q(16)},${q(8)},${q(0)})`; tones.set(k, v); } return v; }
+function solid(pts, z, h, col) {
+  let cx = 0, cy = 0; for (const p of pts) { cx += p[0] / pts.length; cy += p[1] / pts.length; }
+  for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; let nx = b[1] - a[1], ny = a[0] - b[0]; if (nx * ((a[0] + b[0]) / 2 - cx) + ny * ((a[1] + b[1]) / 2 - cy) < 0) { nx = -nx; ny = -ny; } if (ny <= 0) continue; g.fillStyle = tone(col, 0.62 - 0.16 * nx / (Math.hypot(nx, ny) || 1)); g.beginPath(); g.moveTo(a[0], a[1] * K - z); g.lineTo(b[0], b[1] * K - z); g.lineTo(b[0], b[1] * K - z - h); g.lineTo(a[0], a[1] * K - z - h); g.fill(); }
+  g.fillStyle = col; g.beginPath(); for (const p of pts) g.lineTo(p[0], p[1] * K - z - h); g.fill();
+}
+function box(a, x, y, l, w, z, h, col) { const c = Math.cos(a), n = Math.sin(a); solid([[x - l, y - w], [x + l, y - w], [x + l, y + w], [x - l, y + w]].map(([p, q]) => [p * c - q * n, p * n + q * c]), z, h, col); }
+function drum(x, y, r, z, h, col) { const b = y * K - z, e = r * K; g.fillStyle = tone(col, 0.6); g.beginPath(); g.ellipse(x, b, r, e, 0, 0, Math.PI); g.lineTo(x - r, b - h); g.lineTo(x + r, b - h); g.fill(); g.fillRect(x - r, b - h, r * 2, h); g.fillStyle = col; g.beginPath(); g.ellipse(x, b - h, r, e, 0, 0, 6.2832); g.fill(); }
+function roof(l, w, z, h, col) { const y0 = -w * K - z, y1 = w * K - z, m = -z - h; g.fillStyle = tone(col, 0.72); g.beginPath(); g.moveTo(-l, y0); g.lineTo(l, y0); g.lineTo(l * 0.8, m); g.lineTo(-l * 0.8, m); g.fill(); g.fillStyle = col; g.beginPath(); g.moveTo(-l, y1); g.lineTo(l, y1); g.lineTo(l * 0.8, m); g.lineTo(-l * 0.8, m); g.fill(); }
+function rod(a, from, z0, to, z1, w, col) { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(Math.cos(a) * from, Math.sin(a) * from * K - z0); g.lineTo(Math.cos(a) * to, Math.sin(a) * to * K - z1); g.stroke(); g.lineCap = 'butt'; }
+const ball = (x, y, r, col) => { g.fillStyle = tone(col, 0.75); disc(g, x, y, r); g.fill(); g.fillStyle = col; disc(g, x - r * 0.15, y - r * 0.2, r * 0.75); g.fill(); };
+function label(t, x, y, col = '#fff', px = 12) { g.font = `700 ${px / cam.z}px system-ui`; g.textAlign = 'center'; g.lineWidth = 3 / cam.z; g.strokeStyle = 'rgba(15,20,30,.85)'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); }
+function gauge(x, y, w, v, col) { g.fillStyle = 'rgba(10,14,22,.75)'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 6); g.fillStyle = col; g.fillRect(x - w / 2, y, w * Math.max(0, Math.min(1, v)), 4); }
+const TALL = { forge: 52, archer: 28, champ: 40, grunt: 26, giant: 50, builder: 22, beast: 20, brute: 34, boss: 78, core: 96, gmine: 46, barracks: 60, house: 44, tower: 74, wall: 26, quarry: 44, lumber: 44, masonry: 50, sawmill: 50, storage: 38 };
+function mover(e) { // champions, Units and monsters
+  const c = TEAM[e.team], d = DARK[e.team], a = e.a, r = DEF[e.kind].r, bob = e.moving ? Math.abs(Math.sin(s.t * 11 + e.x * 0.05)) * 2.5 : 0, hit = s.t - (e.shot ?? -9) < 0.14 ? 5 : 0, iron = '#d5dae3';
+  g.fillStyle = 'rgba(20,30,20,.3)'; g.beginPath(); g.ellipse(0, 0, r * 1.15, r * 1.1 * K, 0, 0, 6.2832); g.fill();
+  if (e.kind === 'champ') { g.strokeStyle = e.team ? '#ffb0a6' : '#ffe27a'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(0, 0, 19, 19 * K, 0, 0, 6.2832); g.stroke(); if (Math.sin(a) < 0) rod(a, 6, 16 + bob, 26 + hit, 22 + bob, 4, iron); solid([[-9, -7], [9, -7], [12, 7], [-12, 7]], 2 + bob, 18, c); drum(0, 0, 9, 18 + bob, 5, d); ball(0, -31 - bob, 7.5, '#f0c9a0'); g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(-7, -36 - bob); g.lineTo(-7, -44 - bob); g.lineTo(-3, -39 - bob); g.lineTo(0, -46 - bob); g.lineTo(3, -39 - bob); g.lineTo(7, -44 - bob); g.lineTo(7, -36 - bob); g.fill(); if (Math.sin(a) >= 0) rod(a, 6, 16 + bob, 26 + hit, 18 + bob, 4, iron); return; }
+  if (e.kind === 'grunt') { if (Math.sin(a) < 0) rod(a, 2, 10 + bob, 20 + hit, 12 + bob, 2.4, iron); drum(0, 0, 7, bob, 13, c); ball(0, -18 - bob, 5.4, '#f0c9a0'); g.fillStyle = d; g.beginPath(); g.arc(0, -19 - bob, 5.6, Math.PI, 0); g.fill(); if (Math.sin(a) >= 0) rod(a, 2, 10 + bob, 20 + hit, 9 + bob, 2.4, iron); return; }
+  if (e.kind === 'archer') { solid([[-5, -4], [5, -4], [7, 5], [-7, 5]], bob, 14, c); ball(0, -19 - bob, 5.2, '#f0c9a0'); g.fillStyle = d; g.beginPath(); g.moveTo(-6, -19 - bob); g.lineTo(0, -29 - bob); g.lineTo(6, -19 - bob); g.fill(); g.save(); g.translate(Math.cos(a) * 9, Math.sin(a) * 9 * K - 11 - bob); g.rotate(Math.atan2(Math.sin(a) * K, Math.cos(a))); g.strokeStyle = '#7a4c22'; g.lineWidth = 2.6; g.beginPath(); g.arc(-4, 0, 10, -1.2, 1.2); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.beginPath(); g.moveTo(-0.4, -9.3); g.lineTo(-0.4 - hit, 0); g.lineTo(-0.4, 9.3); g.stroke(); g.restore(); return; }
+  if (e.kind === 'giant') { drum(0, 0, 16, bob, 26, c); for (const q of [-1, 1]) { const x = Math.cos(a + q * 1.1) * 17, y = Math.sin(a + q * 1.1) * 17 * K; ball(x + Math.cos(a) * hit, y - 16 - bob, 6.5, d); } ball(0, -34 - bob, 10, '#d9b48c'); g.fillStyle = '#23262e'; g.fillRect(-5 + Math.cos(a) * 3, -36 - bob, 3, 3); g.fillRect(2 + Math.cos(a) * 3, -36 - bob, 3, 3); return; }
+  if (e.kind === 'builder') { drum(0, 0, 6, bob, 11, c); ball(0, -15 - bob, 4.8, '#f0c9a0'); g.fillStyle = '#ffb52e'; g.beginPath(); g.arc(0, -16 - bob, 5.4, Math.PI, 0); g.fill(); g.fillRect(-7, -17 - bob, 14, 2); if (e.job) rod(a, 5, 10, 14, 10 + Math.sin(s.t * 16) * 5, 2.4, '#5b4630'); return; }
+  const m = e.kind === 'boss' ? 1 : e.kind === 'brute' ? 0.55 : 0.36, col = e.kind === 'boss' ? '#7b4fb0' : e.kind === 'brute' ? '#a0693f' : '#8b77b8'; // round monsters with eyes
+  g.save(); g.scale(m, m); for (const q of [-1, 1]) ball(q * 20, -4, 11, tone(col, 0.6).replace(/rgb\((\d+),(\d+),(\d+)\)/, (_, x, y, z) => '#' + [x, y, z].map(v => (+v).toString(16).padStart(2, '0')).join(''))); drum(0, 0, 30, bob * 2, 30, col); ball(0, -34 - bob * 2, 28, col); for (const q of [-1, 1]) { g.fillStyle = '#f2e6c8'; g.beginPath(); g.moveTo(q * 14, -56 - bob * 2); g.lineTo(q * 28, -76 - bob * 2); g.lineTo(q * 25, -48 - bob * 2); g.fill(); } if (Math.sin(a) > -0.4) for (const q of [-1, 1]) { ball(q * 10 + Math.cos(a) * 9, -38 - bob * 2, 6.5, '#ffffff'); g.fillStyle = '#1b1b24'; disc(g, q * 10 + Math.cos(a) * 11, -37 - bob * 2, 3); g.fill(); } g.restore();
+}
+function building(e, kind = e.kind) {
+  const c = TEAM[e.team], d = DARK[e.team], n = DEF[kind].s, h = n * C / 2, spin = s.t * 3, on = e.busy;
+  if (kind !== 'wall') solid([[-h + 2, -h + 2], [h - 2, -h + 2], [h - 2, h - 2], [-h + 2, h - 2]], 0, 4, '#8a8274');
+  switch (kind) {
+    case 'core': drum(0, 0, 66, 4, 22, '#c9cfda'); drum(0, 0, 48, 26, 18, c); drum(0, 0, 24, 44, 14, d); { const y = -84 + Math.sin(s.t * 2) * 4; g.fillStyle = tone(c, 1.35); g.beginPath(); g.moveTo(0, y - 28); g.lineTo(16, y); g.lineTo(0, y + 26); g.lineTo(-16, y); g.fill(); g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.moveTo(0, y - 28); g.lineTo(-16, y); g.lineTo(-3, y); g.fill(); } break;
+    case 'gmine': box(0, 0, 4, 27, 24, 4, 16, '#7a6248'); roof(31, 27, 20, 20, c); for (let i = 0; i < 4; i++) ball(-15 + i * 10, 17, 5.5, '#ffd23f'); break;
+    case 'barracks': box(0, 0, 0, 48, 42, 4, 26, '#b7a98c'); roof(53, 46, 30, 26, c); g.fillStyle = '#3c3226'; g.fillRect(-11, 5, 22, 21); rod(0, 44, 20, 44, 82, 3, '#5b4630'); g.fillStyle = d; g.beginPath(); g.moveTo(44, -82); g.lineTo(66, -75); g.lineTo(44, -67); g.fill(); break;
+    case 'house': box(0, 0, 2, 25, 22, 4, 18, '#e2d3ae'); roof(30, 26, 22, 20, c); g.fillStyle = '#5b4630'; g.fillRect(-5, -1, 10, 15); break;
+    case 'tower': { drum(0, 0, 25, 4, 34, '#b9b4a7'); drum(0, 0, 29, 38, 10, c); const u = e.aim ?? e.a; rod(u, 0, 54, 30, 52, 7, '#30343d'); ball(0, -56, 8, d); break; }
+    case 'wall': solid([[-19, -19], [19, -19], [19, 19], [-19, 19]], 0, 22, '#aaa597'); g.fillStyle = c; g.fillRect(-19, 19 * K - 22, 38, 4); break;
+    case 'quarry': box(0, 0, 0, 30, 28, 4, 6, '#77736a'); { const y = on ? Math.abs(Math.sin(spin)) * 12 : 4; rod(0, -22, 8, -22, 48, 4, '#5b4630'); rod(0, 22, 8, 22, 48, 4, '#5b4630'); g.fillStyle = c; g.fillRect(-25, -52, 50, 7); rod(0, 0, 46, 0, 12 + y, 7, '#4a4f5a'); } break;
+    case 'lumber': box(0, -6, -4, 22, 20, 4, 18, '#a88358'); roof(30, 24, 22, 14, c); for (let i = 0; i < 3; i++) { g.fillStyle = '#8a5a2e'; g.fillRect(10, 8 - i * 6, 22, 5); g.fillStyle = '#e9b872'; g.fillRect(30, 8 - i * 6, 3, 5); } break;
+    case 'masonry': box(0, 0, 0, 30, 28, 4, 20, '#c2bfb6'); g.fillStyle = '#dfe3ea'; for (let i = 0; i < 3; i++) g.fillRect(-24 + i * 17, 2, 14, 9); box(0, 0, -4, 22, 14, 24, 6, c); box(0, 14, -10, 5, 5, 30, 20, '#8a4a3a'); puff(on, 14, -58); break;
+    case 'sawmill': box(0, 0, 0, 30, 28, 4, 18, '#a88358'); box(0, 0, -6, 27, 14, 22, 6, c); g.save(); g.translate(8, -20); g.rotate(on ? spin * 3 : 0); g.fillStyle = '#d5dae3'; g.beginPath(); for (let i = 0; i < 16; i++) { const r = i % 2 ? 11 : 14; g.lineTo(Math.cos(i / 16 * 6.283) * r, Math.sin(i / 16 * 6.283) * r); } g.fill(); g.fillStyle = '#4a4f5a'; disc(g, 0, 0, 3); g.fill(); g.restore(); break;
+    case 'storage': box(0, 0, 0, 31, 29, 4, 24, '#a88358'); g.fillStyle = c; g.fillRect(-31, -3, 62, 5); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(-1, -8, 2, 24); box(0, -12, -6, 9, 8, 28, 9, ITEM.stone); box(0, 12, 2, 10, 7, 28, 7, ITEM.planks); break;
+    case 'forge': box(0, 0, 0, 30, 28, 4, 18, '#6d6a72'); roof(32, 27, 22, 12, c); box(0, 18, -8, 6, 6, 26, 26, '#4a4750'); puff(true, 18, -62); g.fillStyle = '#ff8a3c'; g.fillRect(-20, 1, 15, 12); g.fillStyle = '#ffd23f'; g.fillRect(-17, 6, 9, 7); break;
+    case 'splitter': box(0, 0, 0, 16, 16, 2, 8, c); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); for (let i = 0; i < 3; i++) { const a = -0.9 + i * 0.9; g.moveTo(-8, -10); g.lineTo(-8 + Math.cos(a) * 15, -10 + Math.sin(a) * 10); } g.stroke(); break;
+  }
+}
+const puff = (on, x, y) => { if (!on) return; for (let i = 0; i < 3; i++) { const f = (s.t * 0.7 + i / 3) % 1; g.fillStyle = `rgba(240,240,240,${0.5 * (1 - f)})`; disc(g, x + f * 8, y - f * 26, 3 + f * 7); g.fill(); } };
+function belt(e, ghost) { // flat, with arrows that move and the item on top
+  const x = e.x, y = e.y * K, t = ghost ? 0 : (s.t * TUNE.belt * (Sim.has(s.teams[e.team], 'eng', 1) ? 1.5 : 1)) % 1; g.save(); g.translate(x, y); if (!ghost && e.built < 1) g.globalAlpha = 0.45; g.fillStyle = '#3f444e'; g.fillRect(-19.5, -19.5 * K, 39, 39 * K); g.fillStyle = '#5a616e'; g.fillRect(-16, -16 * K, 32, 32 * K); g.scale(1, K); g.rotate(e.dir * Math.PI / 2); g.beginPath(); g.rect(-19, -19, 38, 38); g.clip(); g.strokeStyle = e.team ? '#ff9a90' : '#ffd23f'; g.lineWidth = 3; for (let i = -1; i < 2; i++) { const q = i * 20 + t * 20; g.beginPath(); g.moveTo(q - 5, -8); g.lineTo(q + 3, 0); g.lineTo(q - 5, 8); g.stroke(); } g.restore();
+}
+function itemAt(e) { if (!e.item) return; const p = e.p; let x, y; if (e.kind === 'splitter') { x = e.x; y = e.y; } else { const f = e.from ?? -1, a = p < 0.5 && f >= 0 ? { x: DX[f], y: DY[f] } : { x: DX[e.dir], y: DY[e.dir] }, q = p < 0.5 ? (f >= 0 ? 0.5 - p : 0) : p - 0.5; x = e.x + a.x * q * C; y = e.y + a.y * q * C; } g.save(); g.translate(x, y * K); const raw = e.item === 'rock' || e.item === 'wood'; if (raw) ball(0, -7, 7.5, ITEM[e.item]); else box(0, 0, 0, 8, 7, 2, 8, ITEM[e.item]); g.restore(); }
+
+// ---- one frame
+const PLACE = k => mode && mode.startsWith('b:') ? mode.slice(2) : null;
+function draw(al) {
+  const d = devicePixelRatio || 1, now = performance.now(); g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = '#131a24'; g.fillRect(0, 0, innerWidth, innerHeight); if (follow && CH()) { cam.x += (CH().x - cam.x) * 0.12; cam.y += (CH().y - cam.y) * 0.12; clampCam(); }
+  shake *= 0.86; g.translate(innerWidth / 2 + (shake > 0.4 ? (Math.random() - 0.5) * shake : 0), TOPH + (innerHeight - PANEL - TOPH) / 2 + (shake > 0.4 ? (Math.random() - 0.5) * shake : 0)); g.scale(cam.z, cam.z); g.translate(-cam.x, -cam.y * K);
+  g.drawImage(land, 0, 0, W, H * K); const A = toW(0, 0), B = toW(innerWidth, innerHeight), on = (p, m = 130) => p.x > A.x - m && p.x < B.x + m && p.y > A.y - m && p.y < B.y + m + 60, pos = e => Sim.isB(e) ? e : { x: e.px + (e.x - e.px) * al, y: e.py + (e.y - e.py) * al };
+  const kind = PLACE(), t = me(), mp = toW(mouse.x, mouse.y);
+  if (kind) { g.save(); g.fillStyle = 'rgba(120,200,255,.13)'; g.strokeStyle = 'rgba(200,235,255,.75)'; g.lineWidth = 2; const core = E(t.core); g.beginPath(); if (core) g.ellipse(core.x, core.y * K, TUNE.baseR[t.tl - 1], TUNE.baseR[t.tl - 1] * K, 0, 0, 6.2832); g.fill(); g.stroke(); for (const e of s.ents) if (e.team === ME && e.kind === 'storage' && Sim.done(e)) { ring(e.x, e.y, TUNE.storeR); g.fill(); g.stroke(); } if (Sim.chose(t, 'eng', 3, 1) && ['tower', 'wall', 'barracks'].includes(kind) && CH()) { ring(CH().x, CH().y, TUNE.forward); g.fill(); g.stroke(); } g.strokeStyle = 'rgba(255,255,255,.1)'; g.lineWidth = 1; g.beginPath(); for (let x = Math.max(0, Math.floor(A.x / C)); x <= Math.min(GW, B.x / C + 1); x++) { g.moveTo(x * C, Math.max(0, A.y) * K); g.lineTo(x * C, Math.min(H, B.y) * K); } for (let y = Math.max(0, Math.floor(A.y / C)); y <= Math.min(GH, B.y / C + 1); y++) { g.moveTo(Math.max(0, A.x), y * C * K); g.lineTo(Math.min(W, B.x), y * C * K); } g.stroke(); g.restore(); }
+  const flat = [], L = []; for (const e of s.ents) { if (!on(e) || !seen(e)) continue; (DEF[e.kind].flat ? flat : L).push(e); }
+  for (const e of flat) if (e.kind === 'belt') belt(e); for (const e of flat) if (e.kind === 'splitter') { g.save(); g.translate(e.x, e.y * K); if (e.built < 1) g.globalAlpha = 0.45; building(e); g.restore(); } for (const e of flat) itemAt(e);
+  for (const p of PROPS) if (!s.at[p.c] && on(p)) L.push({ prop: p, x: p.x, y: p.y }); for (const r of ROCKY) if (on(r)) L.push(r);
+  for (const e of sel) { const q = E(e); if (q && !Sim.isB(q)) { const p = pos(q); g.strokeStyle = '#6dff9c'; g.lineWidth = 2.5; ring(p.x, p.y, DEF[q.kind].r + 5); g.stroke(); } }
+  L.sort((a, b) => a.y - b.y);
+  for (const e of L) {
+    if (e.prop) { const p = e.prop; g.save(); g.translate(p.x, p.y * K); g.scale(p.r, p.r); if (p.on === 'wood') { g.fillStyle = 'rgba(20,30,20,.25)'; g.beginPath(); g.ellipse(2, 0, 11, 6, 0, 0, 6.283); g.fill(); g.fillStyle = '#6b4a2a'; g.fillRect(-2, -10, 4, 11); ball(0, -20, 12, '#3f7a3c'); ball(-3, -29, 8, '#4f9148'); } else if (p.on === 'rock') { ball(0, -4, 9, '#a9a69c'); ball(8, -2, 5, '#918e84'); } else { ball(0, -3, 6, '#ffd23f'); ball(6, -1, 4, '#e0ac1f'); } g.restore(); continue; }
+    if (e.rock) { g.save(); g.translate(e.x, e.y * K); solid([[-21, -21], [21, -21], [21, 21], [-21, 21]], 0, e.h, '#8b8778'); g.restore(); continue; }
+    const p = pos(e), b = Sim.isB(e), dim = b && e.team !== ME && !Sim.sees(s, e); g.save(); g.translate(p.x, p.y * K); if (dim) g.globalAlpha = 0.55; else if (b && e.built < 1) g.globalAlpha = 0.35 + e.built * 0.5;
+    if (b && sel.has(e.id)) { const h = DEF[e.kind].s * C / 2 + 3; g.strokeStyle = '#6dff9c'; g.lineWidth = 3; g.strokeRect(-h, -h * K, h * 2, h * 2 * K); } if (b) building(e); else mover(e); if (e.cry > s.t || (e.kind === 'champ' && s.teams[e.team].rage > s.t)) { g.strokeStyle = '#ff9d3c'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(0, 0, DEF[e.kind].r + 6, (DEF[e.kind].r + 6) * K, 0, 0, 6.283); g.stroke(); } if (e.slow > s.t) { g.strokeStyle = 'rgba(150,220,255,.8)'; g.lineWidth = 2; g.beginPath(); g.ellipse(0, 0, DEF[e.kind].r + 3, (DEF[e.kind].r + 3) * K, 0, 0, 6.283); g.stroke(); } g.restore();
+    const top = p.y * K - TALL[e.kind] - 10, w = b ? DEF[e.kind].s * 26 : e.kind === 'champ' ? 44 : e.kind === 'boss' ? 90 : DEF[e.kind].r * 2.4; if (e.kind === 'champ' || e.kind === 'boss' || e.hp < e.max * 0.995 || sel.has(e.id)) gauge(p.x, top, w, e.hp / e.max, b && e.built < 1 ? '#ffd23f' : e.team === ME ? '#5fe08d' : e.team === 1 ? '#ff6b5c' : '#c79bff');
+    if (e.kind === 'champ') label(`${s.teams[e.team].lv}`, p.x - 31, top + 6, '#ffe27a', 13); if (e.kind === 'barracks' && e.jobs && e.jobs.length && e.team === ME) gauge(p.x, top + 9, w, 1 - e.jobs[0].left / DEF[e.jobs[0].k].time, '#7db8ff');
+    if (e.team === ME && (e.kind === 'masonry' || e.kind === 'sawmill' || DEF[e.kind].on === 'rock' || DEF[e.kind].on === 'wood') && Sim.done(e) && !e.busy) { const idle = (e.ready || 0) >= 3 ? 'No belt out, or it is full' : DEF[e.kind].takes ? `Waiting for ${DEF[e.kind].takes}` : ''; if (idle) label(idle, p.x, top - 6, '#ffcf6e', 11); }
+  }
+  for (const b of s.bolts) if (b.team === ME || Sim.sees(s, b)) { const a = Math.atan2(b.vy, b.vx); g.strokeStyle = b.team ? '#ff9a8a' : '#9fe0ff'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(b.x, b.y * K - 16); g.lineTo(b.x - Math.cos(a) * 34, (b.y - Math.sin(a) * 34) * K - 16); g.stroke(); g.lineCap = 'butt'; }
+  for (const m of s.meteors) { const f = Math.max(0, Math.min(1, (m.at - s.t) / 0.9)); g.strokeStyle = '#ff7a3c'; g.lineWidth = 3; ring(m.x, m.y, m.r); g.stroke(); g.fillStyle = 'rgba(255,110,50,.22)'; ring(m.x, m.y, m.r * (1 - f)); g.fill(); ball(m.x + f * 160, m.y * K - f * 460, 22, '#ff8a3c'); }
+  effects();
+  g.drawImage(soft, 0, 0, W, H * K);
+  if (!s.boss && s.bossAt - s.t < TUNE.bossWarn) { ring(Sim.MID.x, Sim.MID.y, 90 + Math.sin(s.t * 5) * 8); g.strokeStyle = '#d6a2ff'; g.lineWidth = 3; g.stroke(); label(`Big monster in ${Math.ceil(s.bossAt - s.t)}`, Sim.MID.x, Sim.MID.y * K, '#e3c0ff', 15); }
+  if (t.rally && (army().some(e => sel.has(e.id)) || mode === 'rally' || picked().some(e => e.kind === 'barracks'))) { const b = picked().find(e => e.kind === 'barracks' && e.rally), r = b ? b.rally : t.rally; rod2(r); }
+  marks = marks.filter(m => now - m.at < 450); for (const m of marks) { const f = (now - m.at) / 450; g.strokeStyle = m.col; g.globalAlpha = 1 - f; g.lineWidth = 3; ring(m.x, m.y, 22 * (1 - f) + 4); g.stroke(); g.globalAlpha = 1; }
+  if (kind && mouse.y < innerHeight - PANEL && mouse.y > TOPH) ghost(kind, mp); const hot = !mode && !drag ? hit(mp) : null;
+  if (mode === 'scrap') { const q = own1(mp); if (q) { const h = DEF[q.kind].s * C / 2; g.strokeStyle = '#ff6b5c'; g.lineWidth = 3; g.strokeRect(q.x - h, (q.y - h) * K, h * 2, h * 2 * K); } }
+  if (hot && !Sim.isB(hot) && hot.team !== ME) { g.strokeStyle = '#ff6b5c'; g.lineWidth = 2; ring(hot.x, hot.y, DEF[hot.kind].r + 5); g.stroke(); }
+  const c = CH(); if (c && hoverAb) { const r = { q: 400, w: Sim.slamR(me()), e: Sim.chose(me(), 'hero', 1, 1) ? 260 : 230, r: Sim.chose(me(), 'hero', 3, 1) ? 60 : 480 }[hoverAb]; g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2; ring(c.x, c.y, r); g.stroke(); }
+  g.setTransform(d, 0, 0, d, 0, 0); if (drag && drag.on) { g.strokeStyle = '#6dff9c'; g.fillStyle = 'rgba(109,255,156,.12)'; g.lineWidth = 1.5; const x = Math.min(drag.x, mouse.x), y = Math.min(drag.y, mouse.y), w = Math.abs(drag.x - mouse.x), h = Math.abs(drag.y - mouse.y); g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h); }
+}
+function rod2(r) { g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(r.x, r.y * K); g.lineTo(r.x, r.y * K - 34); g.stroke(); g.fillStyle = '#6dff9c'; g.beginPath(); g.moveTo(r.x, r.y * K - 34); g.lineTo(r.x + 20, r.y * K - 27); g.lineTo(r.x, r.y * K - 20); g.fill(); label('Rally', r.x, r.y * K + 14, '#c9ffdc', 11); }
+function ghost(kind, mp) {
+  const n = DEF[kind].s;
+  if (DEF[kind].line) { const P = path && path.length ? path : [tileAt(mp)], R = kind === 'belt' ? Sim.route(s, ME, P) : P.filter(([x, y]) => x >= 0 && y >= 0 && x < GW && y < GH && !s.at[y * GW + x]).map(([x, y]) => [x, y, 0]); let bad = 0; for (const [x, y, dir] of R) { const why = Sim.canPlace(s, ME, kind, x, y); if (why) bad++; g.globalAlpha = 0.75; if (kind === 'belt') belt({ x: (x + 0.5) * C, y: (y + 0.5) * C, dir, team: 0 }, true); g.globalAlpha = 1; g.fillStyle = why ? 'rgba(255,70,50,.5)' : 'rgba(110,255,160,.28)'; g.fillRect(x * C, y * C * K, C, C * K); } if (path && path.length > 1) { const c = Sim.cost(s, ME, kind); label(`${R.length} × ${DEF[kind].n}: ${c.gold * R.length} gold${c.stone ? `, ${c.stone * R.length} stone` : ''}`, mp.x, mp.y * K - 24, bad ? '#ff9d8d' : '#fff', 13); } return; }
+  const cx = Math.round(mp.x / C - n / 2), cy = Math.round(mp.y / C - n / 2), why = Sim.canPlace(s, ME, kind, cx, cy), x = (cx + n / 2) * C, y = (cy + n / 2) * C; g.save(); g.translate(x, y * K); g.globalAlpha = 0.65; building({ team: ME, a: 0, x, y }, kind); g.restore(); g.fillStyle = why ? 'rgba(255,70,50,.4)' : 'rgba(110,255,160,.28)'; g.fillRect(cx * C, cy * C * K, n * C, n * C * K); if (DEF[kind].range) { g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2; ring(x, y, DEF[kind].range + 40); g.stroke(); } if (why) label(why, x, y * K + n * C * K / 2 + 18, '#ff9d8d', 13);
+}
+function effects() {
+  for (const f of s.fx) { const a = s.t - f.t; if (a > 1.3 || a < 0 || f.x == null) continue; if (!Sim.sees(s, f)) continue;
+    if (f.k === 'shot') { if (a > 0.13) continue; const far = f.by === 'archer' || f.by === 'tower' || f.by === 'core' || f.by === 'champ'; if (far) { const z = f.by === 'champ' ? 18 : f.by === 'core' ? 84 : f.by === 'archer' ? 14 : 54; g.strokeStyle = f.team ? '#ff9a8a' : '#bfe6ff'; g.lineWidth = f.by === 'archer' ? 2 : f.by === 'champ' ? 3.5 : 4.5; const q = a / 0.13, r = Math.min(1, q + 0.35), X = v => f.x + (f.tx - f.x) * v, Y = v => (f.y + (f.ty - f.y) * v) * K - z * (1 - v) - 12 * v; g.beginPath(); g.moveTo(X(q), Y(q)); g.lineTo(X(r), Y(r)); g.stroke(); } else { g.fillStyle = 'rgba(255,240,200,.9)'; disc(g, f.tx, f.ty * K - 14, 6 * (1 - a / 0.13) + 2); g.fill(); } }
+    else if (f.k === 'die') { if (a > 0.5) continue; g.fillStyle = `rgba(245,240,225,${0.7 * (1 - a * 2)})`; for (let i = 0; i < 5; i++) { const q = i * 1.26 + f.x; disc(g, f.x + Math.cos(q) * a * 50, f.y * K - 10 + Math.sin(q) * a * 30, f.r * 0.5 * (1 - a)); g.fill(); } }
+    else if (f.k === 'boom' || f.k === 'meteor') { if (a > 0.7) continue; const q = a / 0.7; g.fillStyle = `rgba(255,${170 - q * 90},70,${0.75 * (1 - q)})`; ring(f.x, f.y, f.r * (0.5 + q * 0.7)); g.fill(); g.strokeStyle = `rgba(255,240,200,${1 - q})`; g.lineWidth = 4; ring(f.x, f.y, f.r * (0.6 + q)); g.stroke(); }
+    else if (f.k === 'slam') { if (a > 0.4) continue; const q = a / 0.4; g.strokeStyle = `rgba(${f.team ? '255,150,130' : '160,225,255'},${1 - q})`; g.lineWidth = 9 * (1 - q) + 1; ring(f.x, f.y, f.r * (0.25 + 0.75 * q)); g.stroke(); }
+    else if (f.k === 'dash') { if (a > 0.25) continue; g.strokeStyle = `rgba(255,240,180,${1 - a * 4})`; g.lineWidth = 12; g.beginPath(); g.moveTo(f.x, f.y * K - 14); g.lineTo(f.tx, f.ty * K - 14); g.stroke(); }
+    else if (f.k === 'level') { if (a > 1) continue; g.strokeStyle = `rgba(255,220,90,${1 - a})`; g.lineWidth = 4; ring(f.x, f.y, 14 + a * 46); g.stroke(); label('Level up!', f.x, f.y * K - 56 - a * 24, '#ffe27a', 15); }
+    else if (f.k === 'gold' && f.team === ME) label(`+${f.n}`, f.x, f.y * K - 26 - a * 30, '#ffd23f', 13);
+  }
+}
+function drawMini() {
+  const d = devicePixelRatio || 1, k = 248 * d / W; mg.setTransform(1, 0, 0, 1, 0, 0); mg.drawImage(land, 0, 0, mini.width, mini.height); mg.fillStyle = '#6f6b60'; for (const r of s.rocks) mg.fillRect(r.x * C * k, r.y * C * k, r.w * C * k, r.h * C * k); mg.globalAlpha = 0.85; mg.drawImage(fog, 0, 0, mini.width, mini.height); mg.globalAlpha = 1;
+  for (const p of s.patches) { mg.fillStyle = p.on === 'gold' ? '#ffd23f' : p.on === 'rock' ? '#c9c6bb' : '#2f6b2f'; mg.fillRect(p.x * C * k, p.y * C * k, p.w * C * k, p.h * C * k); }
+  for (const e of s.ents) { if (!seen(e)) continue; mg.fillStyle = e.kind === 'champ' ? (e.team ? '#ffb0a6' : '#fff') : e.team === 2 ? '#c79bff' : TEAM[e.team]; const r = Sim.isB(e) ? DEF[e.kind].s * 20 * k : (e.kind === 'champ' ? 3.4 : e.kind === 'boss' ? 5 : 1.8) * d; if (Sim.isB(e)) mg.fillRect(e.x * k - r, e.y * k - r, r * 2, r * 2); else { disc(mg, e.x * k, e.y * k, r); mg.fill(); } }
+  if (!s.boss && s.bossAt - s.t < TUNE.bossWarn) { mg.strokeStyle = '#e3c0ff'; mg.lineWidth = 2 * d; disc(mg, W / 2 * k, H / 2 * k, (5 + (s.t * 8) % 7) * d); mg.stroke(); }
+  if (jump && s.t - jump.t < 8 && jump.bad) { mg.strokeStyle = '#ff3b28'; mg.lineWidth = 2 * d; disc(mg, jump.x * k, jump.y * k, (4 + (s.t * 9) % 8) * d); mg.stroke(); }
+  const a = toW(0, TOPH), b = toW(innerWidth, innerHeight - PANEL); mg.strokeStyle = '#fff'; mg.lineWidth = d; mg.strokeRect(a.x * k, a.y * k, (b.x - a.x) * k, (b.y - a.y) * k);
+}
+
+// ---- picking and commanding
+function hit(p) { let b = null, bd = 1e9; for (const e of s.ents) { if (!seen(e) || DEF[e.kind].flat) continue; if (Sim.isB(e)) { const h = DEF[e.kind].s * C / 2, up = Math.min(TALL[e.kind], 50) / K; if (Math.abs(p.x - e.x) < h && p.y < e.y + h && p.y > e.y - h - up * 0.5) { const d = 40 + Math.abs(p.y - e.y); if (d < bd) { bd = d; b = e; } } } else { const d = Math.hypot(p.x - e.x, (p.y + TALL[e.kind] * 0.5) - e.y); if (d < DEF[e.kind].r + 12 && d < bd) { bd = d; b = e; } } } return b; }
+const own1 = p => { const [x, y] = tileAt(p), b = x >= 0 && y >= 0 && x < GW && y < GH && s.at[y * GW + x]; return b && b.team === ME && b.kind !== 'core' ? b : null; };
+function boxPick(a, b, plus) { const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y); let L = s.ents.filter(e => e.team === ME && !Sim.isB(e) && e.x > x0 - 6 && e.x < x1 + 6 && e.y > y0 - 6 && e.y - TALL[e.kind] / K < y1 + 6 && e.y < y1 + 26); if (L.some(e => e.kind !== 'builder')) L = L.filter(e => e.kind !== 'builder'); if (!plus) sel = new Set(); for (const e of L) sel.add(e.id); eye = null; }
+let lastClick = { k: '', at: 0 };
+function clickPick(p, plus) { const e = hit(p), now = performance.now(); eye = null; if (!e) { if (!plus) sel = new Set(); return; } if (e.team !== ME) { eye = e.id; if (!plus) sel = new Set(); return; } if (lastClick.k === e.kind && now - lastClick.at < 350) sel = new Set(s.ents.filter(q => q.team === ME && q.kind === e.kind && Math.abs(q.x - cam.x) < innerWidth / cam.z / 2 && Math.abs(q.y - cam.y) < innerHeight / cam.z / K / 2).map(q => q.id)); else if (plus) { sel.has(e.id) ? sel.delete(e.id) : sel.add(e.id); } else sel = new Set([e.id]); lastClick = { k: e.kind, at: now }; }
+const mark = (p, col) => marks.push({ x: p.x, y: p.y, at: performance.now(), col });
+function rightClick(p) {
+  if (mode) { mode = path = null; return; } const L = picked(), ids = L.filter(e => !Sim.isB(e)).map(e => e.id), v = hit(p); if (!L.length && CH()) { ids.push(CH().id); }
+  const br = ids.length && !(ids.length === 1 && ids[0] === me().champ) ? 'army' : 'hero'; const bar = L.filter(e => e.kind === 'barracks'); if (!ids.length && bar.length) { for (const b of bar) cmd({ t: 'rally', at: b.id, x: p.x, y: p.y }, 'army'); return; } if (!ids.length) return;
+  if (v && v.team !== ME) { cmd({ t: 'attack', ids, id: v.id }, br); mark(v, '#ff6b5c'); return; } const site = v && Sim.isB(v) && !Sim.done(v) ? v : own1(p); if (site && !Sim.done(site) && ids.includes(me().champ)) { cmd({ t: 'work', id: site.id }, 'eng'); mark(site, '#ffd23f'); return; }
+  cmd({ t: 'move', ids, x: p.x, y: p.y }, br); mark(p, '#6dff9c');
+}
+function extend(p) { // the dragged line, one tile at a time, never diagonal. Going back over it shortens it
+  let [x, y] = tileAt(p); x = Math.max(0, Math.min(GW - 1, x)); y = Math.max(0, Math.min(GH - 1, y)); if (!path) { path = [[x, y]]; return; } let [a, b] = path[path.length - 1], n = 0; while ((a !== x || b !== y) && n++ < 120) { if (Math.abs(x - a) >= Math.abs(y - b)) a += Math.sign(x - a); else b += Math.sign(y - b); const i = path.findIndex(q => q[0] === a && q[1] === b); if (i >= 0) path.length = i + 1; else path.push([a, b]); }
+}
+function leftDown(p, more) {
+  const kind = PLACE(); if (mode === 'amove') { const ids = picked().filter(e => !Sim.isB(e)).map(e => e.id); const v = hit(p); if (v && v.team !== ME) cmd({ t: 'attack', ids, id: v.id }, 'army'); else cmd({ t: 'amove', ids, x: p.x, y: p.y }, 'army'); mark(p, '#ff6b5c'); if (!more) mode = null; return; }
+  if (mode === 'rally') { cmd({ t: 'rally', x: p.x, y: p.y }, 'army'); if (!more) mode = null; return; }
+  if (mode === 'scrap') { const b = own1(p); if (b) cmd({ t: 'scrap', id: b.id }, 'eng'); path = []; return; }
+  if (!kind) return; if (DEF[kind].line) { path = null; extend(p); return; }
+  const n = DEF[kind].s, r = cmd({ t: 'build', kind, cx: Math.round(p.x / C - n / 2), cy: Math.round(p.y / C - n / 2) }, 'eng'); if (r.ok && !more) mode = null;
+}
+function leftUp() { const kind = PLACE(); if (kind && DEF[kind].line && path) { cmd({ t: 'line', kind, path }, 'eng'); } path = null; }
+
+// ---- the panels
+const BUILD = [['gmine', 'g'], ['barracks', 'k'], ['house', 'h'], ['tower', 't'], ['wall', 'l'], ['belt', 'c'], ['splitter', 'v'], ['quarry', 'u'], ['masonry', 'n'], ['lumber', 'm'], ['sawmill', 'j'], ['storage', 'o'], ['forge', 'i']];
+const price = c => [c.gold && `${c.gold} gold`, c.stone && `${c.stone} stone`, c.planks && `${c.planks} planks`].filter(Boolean).join(', '), brief = c => [c.gold && `${c.gold}g`, c.stone && `${c.stone}s`, c.planks && `${c.planks}p`].filter(Boolean).join(' ');
+let shown = [], hoverAb = null, htmlWas = {};
+const put = (id, html) => { if (htmlWas[id] !== html) { htmlWas[id] = html; $(id).innerHTML = html; } };
+function buttons() {
+  const t = me(), L = [], bar = Sim.own(s, ME, 'barracks').some(Sim.done); const b = (kind, key) => { const c = Sim.cost(s, ME, kind), lock = DEF[kind].eng && !Sim.has(t, 'eng', 0) ? 'Needs the first Engineer upgrade (Tab)' : ''; L.push({ g: DEF[kind].eng ? 'e' : 'a', n: DEF[kind].n, key, small: lock ? 'Engineer' : brief(c), tip: `${DEF[kind].about}<br>${price(c)}`, why: lock || Sim.short(t, c), lock: !!lock, on: mode === 'b:' + kind, fn: () => { mode = mode === 'b:' + kind ? null : 'b:' + kind; path = null; } }); };
+  const u = (kind, key) => { const c = Sim.cost(s, ME, kind), lock = kind !== 'grunt' && !Sim.has(t, 'army', 1), why = lock ? 'Needs the second Army upgrade (Tab): Giants or Archers' : !bar ? 'You need a Barracks first' : Sim.short(t, c) || (Sim.pop(s, ME) + DEF[kind].pop > Sim.cap(s, ME) ? 'No room: build a House, or raise your team level' : ''), q = Sim.own(s, ME, 'barracks').reduce((n, e) => n + (e.jobs || []).filter(j => j.k === kind).length, 0); L.push({ g: 'u', n: lock ? 'Special Unit' : DEF[kind].n + (q ? ` ×${q}` : ''), key, small: lock ? 'Giant or Archer' : brief(c), tip: lock ? 'The second Army upgrade lets you choose Giants or Archers.' : `${DEF[kind].about}<br>${price(c)}, ${DEF[kind].pop} population. Shift: five at once`, why, lock, fn: e => { const at = picked().find(x => x.kind === 'barracks'); for (let i = 0; i < (e && e.shiftKey ? 5 : 1); i++) if (!cmd({ t: 'train', kind, at: at && at.id }, 'army').ok) break; } }); };
+  u('grunt', 'z'); u(Sim.chose(t, 'army', 1, 1) ? 'archer' : 'giant', 'b'); L.push({ g: 'u', n: 'Rally point', key: 'y', small: 'where Units go', tip: 'New Units walk here and fight whatever they meet. Put it near the enemy base and they attack by themselves.', on: mode === 'rally', fn: () => { mode = 'rally'; } }, { g: 'u', n: 'Attack-move', key: 'a', small: 'fight on the way', tip: 'The selected Units go there and fight everything on the way. With nothing selected, it takes your whole army.', on: mode === 'amove', fn: () => { if (!picked().some(e => !Sim.isB(e) && e.kind !== 'builder')) sel = new Set(army().map(e => e.id)); if (sel.size) mode = 'amove'; else note('You have no army yet', true); } }, { g: 'u', n: 'Remove', key: 'x', small: 'half refunded', tip: 'Click or drag over your own buildings and belts to remove them. You get half back.', on: mode === 'scrap', fn: () => { mode = 'scrap'; } });
+  for (const [k, key] of BUILD) b(k, key); return L;
+}
+function todo() { // what to do next, one or two at a time
+  const t = me(), L = [], own = k => Sim.own(s, ME, k), add = (h, d, bad) => L.push({ h, d, bad }), dig = own('quarry').length + own('lumber').length, c = CH();
+  const foes = s.ents.filter(e => e.team === 1 && !Sim.isB(e) && E(t.core) && Sim.dist(e, E(t.core)) < 620 && Sim.sees(s, e)); if (foes.length) add('Enemies at your base', `${foes.length} close to your core. Space brings you to your champion`, true);
+  if (s.boss) add('The big monster is in the middle', 'If your champion is there when it dies, your team hits 6% harder for good');
+  if (t.points > 0 && !t.tree.hero && !t.tree.army && !t.tree.eng) add('Choose your first upgrade', 'Press Tab. Engineer unlocks belts, Army and Hero help you fight');
+  if (!own('gmine').length) add('Build a Gold Mine', 'Press G and click a gold vein near your core. Your champion walks there and builds it'); else if (!own('barracks').length) add('Build a Barracks', 'Press K. Then Z trains Grunts'); else if (army().length < 5 && s.t < 400) add('Train Grunts', 'Press Z a few times. Shift+Z trains five'); else if (t.points > 0 && s.t > 60) add('You have a point to spend', 'Press Tab. Each step is a choice between two');
+  if (Sim.has(t, 'eng', 0)) { if (!dig) add('Start a factory line', 'U: Quarry on the grey rock near your core. N: Masonry close by'); else if (!t.stats.stone && !t.stats.planks) add('Connect it with belts', 'Press C and drag from the Quarry to the Masonry, then from the Masonry to your core'); else if (!own('lumber').length && s.t < 600) add('Add planks', 'M: Lumber Camp in the forest near your core. J: Sawmill'); }
+  if (c && c.hp < c.max * 0.35) add('Your champion is hurt', 'It heals quickly beside your core', true); if (own('barracks').length && s.t > 60 && s.t < 420 && t.stats.kills < 6) add('Hunt monsters', 'Purple dots on the map. They pay gold and XP'); if (Sim.pop(s, ME) >= Sim.cap(s, ME) - 1 && own('barracks').length) add('You are out of room', 'H: a House adds 4 population'); if (t.stone >= Sim.room(s, ME) || t.planks >= Sim.room(s, ME)) add('Your storage is full', 'Spend stone and planks on Towers, a Forge or gear, or build Storage'); if (s.t > 480 && army().length > 12) add('Go for their core', 'It is in the top right corner'); return L.slice(0, 3);
+}
+function selected() {
+  const L = picked(), q = eye && E(eye); if (q) { const T = s.teams[q.team]; return `<h3>${q.team === 1 ? 'Enemy ' : ''}${DEF[q.kind].n}</h3><p>Health ${Math.ceil(q.hp)} / ${Math.round(q.max)}${DEF[q.kind].dmg ? ` · Damage ${Math.round(Sim.dmgOf(s, q))} every ${DEF[q.kind].cd}s` : ''}</p>${q.kind === 'champ' ? `<p>Level ${T.lv}, leaning towards ${s.ai[0].lean === 'eng' ? 'Engineer' : s.ai[0].lean === 'army' ? 'Army' : 'Hero'}</p>` : ''}`; }
+  if (!L.length) return `<p>Nothing selected: right-click still moves your champion. <kbd>1</kbd> champion, <kbd>2</kbd> army, <kbd>3</kbd> builders.</p>`; if (L.length === 1) { const e = L[0], d = DEF[e.kind]; let x = `<h3>${d.n}</h3><p>Health ${Math.ceil(e.hp)} / ${Math.round(e.max)}${d.dmg ? ` · Damage ${Math.round(Sim.dmgOf(s, e))} every ${d.cd}s` : ''}</p>`; if (Sim.isB(e) && !Sim.done(e)) x += `<p>Being built: ${Math.round(e.built * 100)}%. Right-click it with your champion to help</p>`; else if (e.kind === 'barracks') x += (e.jobs || []).length ? `<div class="chips">${e.jobs.map((j, i) => `<button data-j="${i}">${DEF[j.k].n} ✕</button>`).join('')}</div>` : '<p>Z: Grunt, B: Giant or Archer. Right-click sets where its Units go</p>'; else if (e.kind === 'core') x += '<p>Lose this and you lose the match. Belts can end here.</p>'; else if (d.about) x += `<p>${d.about}</p>`; if (e.kind === 'storage') x += `<p>Stone ${me().stone | 0}, planks ${me().planks | 0}, room for ${Sim.room(s, ME)} each</p>`; return x; }
+  const n = {}; for (const e of L) n[e.kind] = (n[e.kind] || 0) + 1; return `<h3>${L.length} selected</h3><div class="chips">${Object.entries(n).map(([k, v]) => `<button data-k="${k}">${v} ${DEF[k].n}${v > 1 && k !== 'barracks' ? 's' : ''}</button>`).join('')}</div>`;
+}
+function treeHtml() {
+  const t = me(), forge = Sim.own(s, ME, 'forge').some(Sim.done); let key = 0; return `<header><h2>${t.points} point${t.points === 1 ? '' : 's'} to spend</h2><span style="color:var(--dim)">Each step: choose one of two. The match keeps running</span><button data-z="1">Close <kbd>Tab</kbd></button></header><div class="cols">${PICKB.map(k => `<div><h3 style="color:${BR[k]}">${TREE[k].n} <small style="color:var(--dim)">${t.tree[k]}/4</small></h3>${TREE[k].nodes.map((n, i) => { const got = i < t.tree[k], nx = i === t.tree[k], can = nx && t.points >= n.c; return `<div class="step"><h6>Step ${i + 1} · ${n.c} point${n.c > 1 ? 's' : ''}</h6><div class="pair">${n.o.map((o, w) => { const mine = got && t.pick[k][i] === w; if (nx) key = PICKB.indexOf(k) * 2 + w + 1; return `<button ${nx ? `data-n="${k}" data-p="${w}"` : ''} class="${mine ? 'got' : got ? 'gone' : can ? 'can' : nx ? '' : 'far'}"><b>${mine ? '✓ ' : ''}${o.n}</b>${nx ? ` <kbd>${key}</kbd>` : ''}<small>${o.d}</small></button>`; }).join('')}</div></div>`; }).join('')}</div>`).join('')}</div><div class="gear"><b>Champion gear</b>${['weapon', 'armor'].map(k => t[k] >= 3 ? `<button class="got">${k === 'weapon' ? 'Weapon' : 'Armor'}: best</button>` : `<button data-w="${k}" ${t[k] && !forge ? 'style="opacity:.5"' : ''}>${k === 'weapon' ? 'Weapon' : 'Armor'} level ${t[k] + 1}: +15% ${k === 'weapon' ? 'damage' : 'health'} <small>(${t[k] && !forge ? 'needs a Forge, an Engineer building' : price(Sim.gearCost(t, k))})</small></button>`).join('')}</div>`;
+}
+// what the enemy is building towards, and what beats it
+function enemyHtml() {
+  const f = s.teams[1], top = PICKB.reduce((b, k) => f.tree[k] > f.tree[b] ? k : b), got = PICKB.flatMap(k => f.pick[k].map((w, i) => ({ k, n: TREE[k].nodes[i].o[w].n }))), c = (k, i, w) => Sim.chose(f, k, i, w);
+  const tip = top === 'army' && c('army', 1, 0) ? 'Giants break Towers. Archers beat them' : top === 'army' && c('army', 1, 1) ? 'Archers hurt champions and Giants. Grunts beat them' : top === 'army' ? 'Many Grunts: use Towers, Slam and Brawler' : top === 'hero' ? 'A strong champion: use Archers, and don\'t fight it alone' : 'Towers and gold: break them early, or bring Giants';
+  return `<h4>Enemy team, level ${f.tl}</h4>${got.length ? `<div>${PICKB.map(k => `<span style="color:${BR[k]}">${TREE[k].n} ${f.tree[k]}</span>`).join(' · ')}<small>${got.map(q => q.n).join(', ')}</small>${got.length > 1 ? `<p><b>To beat it:</b> ${tip}</p>` : ''}</div>` : '<div><small>No upgrades yet</small></div>'}`;
+}
+function draws() {
+  if (!s) return; const t = me(), cap = Sim.cap(s, ME), pop = Sim.pop(s, ME), room = Sim.room(s, ME), need = Sim.levelXp(t.lv), tn = TUNE.team[t.tl], tp = TUNE.team[t.tl - 1], r = (n, l, no) => `<div class="r"><b class="${no ? 'no' : ''}">${n}</b><span>${l}</span></div>`;
+  put('top', `${r(t.gold | 0, 'gold')}${r(`${t.stone | 0}`, `/${room} stone`, t.stone >= room)}${r(`${t.planks | 0}`, `/${room} planks`, t.planks >= room)}${r(`${pop}/${cap}`, 'population', pop >= cap)}<div class="xp"><small>Level <b>${t.lv}</b></small><div class="bar"><u style="width:${t.lv >= TUNE.maxLevel ? 100 : (t.xp / need * 100) | 0}%;background:var(--gold)"></u></div></div><div class="xp"><small>Team level <b>${t.tl}</b></small><div class="bar"><u style="width:${tn ? ((t.total - tp) / (tn - tp) * 100) | 0 : 100}%;background:var(--eng)"></u></div></div><button ${t.points ? 'id="pts"' : ''} data-b="tree">${t.points ? `${t.points} point${t.points > 1 ? 's' : ''}!` : 'Upgrades'} <kbd>Tab</kbd></button><div class="sp"></div>${r(s.boss ? 'here now' : fmt(s.bossAt - s.t), 'big monster')}<div class="r"><b>${fmt(s.t)}</b></div><button data-b="pause">${paused ? 'Resume' : 'Pause'}</button><button data-b="speed">${speed}×</button><button data-b="sound">Sound ${sound ? 'on' : 'off'}</button><button data-b="help">Help</button><button data-b="menu">Menu</button>`);
+  const c = CH(), hp = c ? c.hp / c.max : 0; put('abs', `<div id="champ"><b>Champion</b>${c ? `<div class="hp"><u style="width:${(hp * 100) | 0}%;background:${hp < 0.35 ? 'var(--red)' : 'var(--green)'}"></u></div><small>${Math.ceil(c.hp)} / ${Math.round(c.max)}${t.buff > s.t || t.trophy ? ` · <b style="color:var(--gold)">+${Math.round((((t.buff > s.t ? 1.2 : 1) * (1 + TUNE.trophy * t.trophy)) - 1) * 100)}% dmg</b>` : ''}</small>` : `<br><span style="color:#ff9d8d">Back in ${Math.max(0, Math.ceil(t.respawn - s.t))}s</span>`}</div>${Object.entries(AB).map(([k, a]) => { const lock = a.need !== undefined && !Sim.has(t, 'hero', a.need), full = a.cd, left = Math.max(0, t.cds[k] - s.t); return `<button data-a="${k}" class="${lock ? 'no' : ''}"><kbd>${k.toUpperCase()}</kbd> ${lock ? 'Locked' : Sim.abName(t, k)}${lock ? '<br><small>Hero upgrade</small>' : ''}${left > 0 ? `<i style="height:${(left / full * 100) | 0}%"></i><em>${Math.ceil(left)}</em>` : ''}</button>`; }).join('')}`);
+  put('sel', selected()); shown = buttons().filter(b => !b.lock); let i = 0; const grp = (k, h) => `<h5>${h}</h5>` + shown.map((b, j) => b.g === k ? `<button data-c="${j}" class="${b.on ? 'on' : b.why ? 'no' : ''}"><kbd>${b.key.toUpperCase()}</kbd>${b.n}<small>${b.small}</small></button>` : '').join('');
+  put('card', grp('u', 'Army and commands') + grp('a', 'Build: anyone') + (shown.some(b => b.g === 'e') ? `<h5 style="color:var(--eng)">Build: Engineer</h5>` : '') + shown.map((b, j) => b.g === 'e' ? `<button data-c="${j}" class="${b.on ? 'on' : b.why ? 'no' : ''}"><kbd>${b.key.toUpperCase()}</kbd>${b.n}<small>${b.small}</small></button>` : '').join(''));
+  const now = performance.now(); notes = notes.filter(n => now - n.at < 4500); const MODE = { amove: 'Click where to attack. Right-click cancels', rally: 'Click where new Units should go', scrap: 'Click or drag over your buildings to remove them. Right-click stops' }, k = PLACE(); put('msg', (mode ? `<div class="mode">${k ? (DEF[k].line ? `Drag to lay ${k === 'belt' ? 'a belt' : 'walls'}. Right-click stops` : `Click to place the ${DEF[k].n}. Shift places several. Right-click cancels`) : MODE[mode]}</div>` : '') + notes.map(n => `<div class="${n.bad ? 'bad' : ''}">${n.text}</div>`).join(''));
+  { const T = todo(); put('todo', (T.length ? '<h4>What to do next</h4>' : '') + T.map(q => `<div class="${q.bad ? 'bad' : ''}">${q.h}<small>${q.d}</small></div>`).join('')); } put('foe', enemyHtml()); if (!$('tree').hidden) put('tree', treeHtml()); $('cur').classList.toggle('aim', !!mode);
+}
+const KEYS = [['Right-click', 'move and attack'], ['Q W E R', 'champion abilities, toward the mouse'], ['1 / 2 / 3', 'champion / whole army / builders'], ['A', 'attack-move: fight on the way'], ['Drag', 'select Units. Double-click: all of that kind'], ['Y', 'rally point for new Units'], ['Tab', 'upgrades and gear'], ['Space', 'jump to your champion (F: follow it)'], ['S / X', 'stop / remove buildings'], ['Mouse at the edge, arrows', 'scroll. Wheel: zoom'], ['Ctrl+4 to 9', 'save a group'], ['P / F1', 'pause / help']].map(([a, b]) => `<div><b>${a}</b> ${b}</div>`).join(''); $('keys1').innerHTML = $('keys2').innerHTML = KEYS;
+
+// ---- mouse and keys
+let held = false, wanted = false, under = null; // held: the browser gives us the mouse, so it can't leave the window
+async function grab() { wanted = true; for (let i = 0; i < 4 && wanted; i++) { try { await document.body.requestPointerLock(); if (document.pointerLockElement) return; } catch { } await new Promise(q => setTimeout(q, 450)); if (document.pointerLockElement) return; } if (wanted && !held) { note('This browser won\'t hold the mouse. Scroll with the arrow keys or the middle button'); $('free').hidden = true; paused = false; } }
+const letGo = () => { wanted = false; if (document.pointerLockElement) document.exitPointerLock(); };
+document.addEventListener('pointerlockchange', () => { const was = held; held = !!document.pointerLockElement; $('cur').hidden = !held; if (held) { $('free').hidden = true; paused = false; mouse.in = true; } else if (was && wanted && s && s.winner === null) { paused = true; drag = pan = path = null; mdrag = false; keys.clear(); $('free').hidden = false; } if (s) draws(); });
+$('free').addEventListener('mousedown', () => { $('freetext').textContent = 'One second...'; grab().then(() => { $('freetext').textContent = 'Click anywhere to carry on'; }); });
+for (const type of ['mousedown', 'mouseup', 'mousemove', 'click', 'contextmenu']) addEventListener(type, e => { // while held, the browser's own mouse stands still, so we move one ourselves and pass its clicks on
+  if (!held || !e.isTrusted) return; e.stopImmediatePropagation(); e.preventDefault(); if (type === 'click' || type === 'contextmenu') return;
+  if (type === 'mousemove') { mouse.x = Math.max(0, Math.min(innerWidth - 1, mouse.x + e.movementX)); mouse.y = Math.max(0, Math.min(innerHeight - 1, mouse.y + e.movementY)); $('cur').style.transform = `translate(${mouse.x}px,${mouse.y}px)`; }
+  const to = document.elementFromPoint(mouse.x, mouse.y) || cv, o = { clientX: mouse.x, clientY: mouse.y, button: e.button, shiftKey: e.shiftKey, bubbles: true, cancelable: true }; to.dispatchEvent(new MouseEvent(type, o)); if (type === 'mousedown') under = to; if (type === 'mouseup' && under === to) to.dispatchEvent(new MouseEvent('click', o));
+}, true);
+const at = e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true; }, live = () => s && s.winner === null;
+for (const el of [cv, $('bot'), $('top'), $('tree')]) el.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('mousedown', e => { at(e); if (!live()) return; const p = toW(mouse.x, mouse.y); if (e.button === 1) { e.preventDefault(); pan = { x: e.clientX, y: e.clientY }; } else if (e.button === 2) rightClick(p); else if (e.button === 0) { if (mode) leftDown(p, e.shiftKey); else drag = { x: e.clientX, y: e.clientY, on: false }; } draws(); });
+addEventListener('mousemove', e => { at(e); $('cur').style.transform = `translate(${mouse.x}px,${mouse.y}px)`; tipAt(e.target); if (!live()) return; if (path) { if (mode === 'scrap') { const b = own1(toW(mouse.x, mouse.y)); if (b) cmd({ t: 'scrap', id: b.id }, 'eng'); } else extend(toW(mouse.x, mouse.y)); } if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.on = true; if (pan) { follow = false; cam.x -= (e.clientX - pan.x) / cam.z; cam.y -= (e.clientY - pan.y) / (cam.z * K); pan = { x: e.clientX, y: e.clientY }; clampCam(); } if (mdrag) centre(miniAt(e)); });
+addEventListener('mouseup', e => { if (!live()) return; if (e.button === 0) { if (path) leftUp(); if (drag) { const p = toW(e.clientX, e.clientY); if (drag.on) boxPick(toW(drag.x, drag.y), p, e.shiftKey); else clickPick(p, e.shiftKey); drag = null; } } pan = null; mdrag = false; draws(); });
+document.documentElement.addEventListener('mouseleave', () => { if (!held) mouse.in = false; }); addEventListener('blur', () => { keys.clear(); mouse.in = false; });
+addEventListener('wheel', e => { if (!live() || !$('start').hidden) return; e.preventDefault(); const a = toW(mouse.x, mouse.y); cam.z = Math.max(0.5, Math.min(2.2, cam.z * (e.deltaY > 0 ? 0.89 : 1.12))); const b = toW(mouse.x, mouse.y); if (!follow) { cam.x += a.x - b.x; cam.y += a.y - b.y; } clampCam(); }, { passive: false });
+const miniAt = e => { const r = mini.getBoundingClientRect(); return { x: Math.max(0, Math.min(W, (e.clientX - r.left) / r.width * W)), y: Math.max(0, Math.min(H, (e.clientY - r.top) / r.height * H)) }; };
+mini.addEventListener('mousedown', e => { if (!live()) return; const p = miniAt(e); if (e.button === 2) rightClick(p); else if (mode === 'amove' || mode === 'rally') leftDown(p, e.shiftKey); else { mdrag = true; follow = false; centre(p); } });
+let tipped = null; function tipAt(el) { const q = el && el.closest, b = q && el.closest('[data-c]'), a = q && el.closest('[data-a]'); hoverAb = a ? a.dataset.a : null; const x = b ? shown[b.dataset.c] : null, k = b ? 'c' + b.dataset.c : a ? 'a' + a.dataset.a : null; if (k === tipped) return; tipped = k; $('tip').style.display = k ? 'block' : 'none'; if (x) $('tip').innerHTML = `<b>${x.n}</b><br>${x.tip}${x.why ? `<br><span style="color:#ff9d8d">${x.why}</span>` : ''}`; else if (a) { const q = a.dataset.a, z = AB[q], i = { w: 2, q: 2, e: 1, r: 3 }[q], T = me(), w = T.pick.hero[i], own = w !== undefined && (q === 'e' || q === 'r' || (q === 'w' ? w === 0 : w === 1)), d = own ? TREE.hero.nodes[i].o[w].d : z.need !== undefined ? TREE.hero.nodes[i].o.map(o => `${o.n}: ${o.d}`).join('<br>or ') : z.d; $('tip').innerHTML = `<b>${z.need !== undefined && !own ? 'Choose one of two' : Sim.abName(T, q)}</b><br>${d}<br>Ready again after ${z.cd}s. Press ${a.dataset.a.toUpperCase()} with the mouse where you want it.`; } }
+function press(b, e) { if (!live()) return; if (b.why) { note(b.why, true); SND.no(); draws(); return; } b.fn(e); draws(); }
+$('card').addEventListener('mousedown', e => { const b = e.target.closest('[data-c]'); if (b && shown[b.dataset.c]) press(shown[b.dataset.c], e); });
+$('sel').addEventListener('mousedown', e => { const k = e.target.closest('[data-k]'), j = e.target.closest('[data-j]'); if (k) sel = new Set(picked().filter(q => q.kind === k.dataset.k).map(q => q.id)); if (j) cmd({ t: 'untrain', id: [...sel][0], i: +j.dataset.j }); draws(); });
+const openTree = on => { $('tree').hidden = !(on ?? $('tree').hidden); draws(); };
+const spend = (k, w) => { const was = buttons().filter(b => b.lock).map(b => b.key); if (cmd({ t: 'point', tree: k, pick: w }).ok) { SND.level(); const fresh = buttons().filter(b => !b.lock && was.includes(b.key)); if (fresh.length) note(`New: ${fresh.map(b => b.n).join(', ')}`); if (!me().points) openTree(false); } draws(); };
+$('tree').addEventListener('mousedown', e => { if (!live()) return; const n = e.target.closest('[data-n]'), w = e.target.closest('[data-w]'); if (e.target.closest('[data-z]')) return openTree(false); if (n) spend(n.dataset.n, +n.dataset.p); if (w) cmd({ t: 'gear', kind: w.dataset.w }, 'hero'); draws(); });
+const help = on => { $('help').hidden = !on; if (on) { letGo(); paused = true; } else { paused = false; grab(); } };
+$('top').addEventListener('mousedown', e => { const b = e.target.closest('[data-b]'); if (!b || !s) return; const k = b.dataset.b; if (k === 'tree') openTree(); if (k === 'pause') paused = !paused; if (k === 'sound') sound = !sound; if (k === 'speed') speed = { 1: 1.5, 1.5: 2, 2: 1 }[speed]; if (k === 'help') help(true); if (k === 'menu') { letGo(); paused = true; $('resume').hidden = s.winner !== null; $('start').hidden = false; } draws(); });
+$('levels').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.blur(); if (b.id === 'resume') { $('start').hidden = true; paused = false; grab(); } else begin(b.dataset.lv); });
+$('helpok').addEventListener('click', () => help(false)); $('end').addEventListener('click', e => { const b = e.target.closest('[data-lv]'); if (b) begin(b.dataset.lv); });
+addEventListener('keyup', e => keys.delete(e.key));
+let tap = { k: '', at: 0 }; function pick(k, L) { L = L.filter(Boolean); if (!L.length) return; sel = new Set(L.map(e => e.id)); eye = null; const now = performance.now(); if (tap.k === k && now - tap.at < 400) { follow = false; centre({ x: L.reduce((n, e) => n + e.x, 0) / L.length, y: L.reduce((n, e) => n + e.y, 0) / L.length }); } tap = { k, at: now }; }
+addEventListener('keydown', e => {
+  if (e.key === 'Tab' || e.key === 'F1' || e.key === ' ') e.preventDefault(); if (!live() || !$('start').hidden || !$('free').hidden || e.altKey) return; const k = e.key.toLowerCase(); if (!$('help').hidden) { if (k === 'f1' || k === 'escape') help(false); return; }
+  if (k.startsWith('arrow')) { keys.add(e.key); follow = false; e.preventDefault(); return; } const n = /^Digit([1-9])$/.exec(e.code);
+  if (n) { e.preventDefault(); const i = +n[1]; if (e.ctrlKey || e.metaKey) { if (sel.size) { groups[i] = [...sel]; note(`Saved as group ${i}`); } } else if (!$('tree').hidden) { if (i < 7) spend(PICKB[(i - 1) >> 1], (i - 1) % 2); } else if (groups[i]) pick(k, groups[i].map(E)); else if (i === 1) pick(k, [CH()]); else if (i === 2) pick(k, army()); else if (i === 3) pick(k, Sim.own(s, ME, 'builder')); draws(); return; }
+  if (e.ctrlKey || e.metaKey || e.repeat) return; if (k === 'tab') return openTree(); if (k === 'f1') return help(true); if (k === ' ') { centre(CH() || E(me().core)); return; } if (k === 'escape') { if (!$('tree').hidden) openTree(false); else if (mode) mode = path = null; else sel = new Set(); draws(); return; }
+  if (AB[k]) { const p = toW(mouse.x, mouse.y); cmd({ t: 'cast', k, x: p.x, y: p.y }, 'hero'); draws(); return; } const b = buttons().find(q => q.key === k); if (b) return press(b, e);
+  if (k === 's') cmd({ t: 'stop', ids: [...sel] }); else if (k === 'f') { follow = !follow; note(follow ? 'The camera follows your champion' : 'The camera is free again'); } else if (k === 'p') paused = !paused; draws();
+});
+
+// ---- running
+let toldFx = new WeakSet();
+function news() {
+  for (const f of s.fx) { if (toldFx.has(f)) continue; toldFx.add(f); if (['unit', 'built', 'level', 'teamup', 'gold'].includes(f.k)) { if (f.team === ME) SND[f.k](); continue; } if (f.x == null || !SND[f.k]) continue; const a = toW(0, 0), b = toW(innerWidth, innerHeight); if (f.k !== 'boss' && (f.x < a.x || f.x > b.x || f.y < a.y || f.y > b.y || !Sim.sees(s, f))) continue; SND[f.k](); if (f.k === 'meteor' || f.k === 'boom') shake = Math.max(shake, f.k === 'meteor' ? 12 : 6); }
+  for (const l of s.log) { if (l.n <= logAt || l.team !== ME) continue; note(l.text, l.bad); if (l.x != null) jump = l; if (l.bad) SND.alarm(); } logAt = s.logN; for (const id of sel) if (!E(id)) sel.delete(id); if (!sel.size && !eye && s.back && CH()) { sel = new Set([CH().id]); } s.back = !CH();
+}
+function finish() {
+  letGo(); const won = s.winner === ME, [a, b] = s.teams, all = did.hero + did.army + did.eng || 1, row = (n, x, y) => `<tr><td>${n}</td><td>${x}</td><td>${y}</td></tr>`, pc = k => Math.round(did[k] / all * 100), m = Math.max(1, s.t / 60);
+  $('endbox').innerHTML = `<h1>${won ? 'You won!' : 'You lost'}</h1><p>${s.why} The match took ${fmt(s.t)} on ${LEVELS[s.level].n}. The computer started out towards ${{ hero: 'Hero', army: 'Army', eng: 'Engineer' }[s.ai[0].lean]}.</p><table class="st">${row('', 'You', 'Computer')}${row('Level', a.lv, b.lv)}${row('Points in Hero / Army / Engineer', PICKB.map(k => a.tree[k]).join(' / '), PICKB.map(k => b.tree[k]).join(' / '))}${row('Kills', a.stats.kills, b.stats.kills)}${row('Champion deaths', a.stats.deaths, b.stats.deaths)}${row('Gold from mining', a.stats.mined | 0, b.stats.mined | 0)}${row('Gold from fighting', a.stats.fought | 0, b.stats.fought | 0)}${row('Stone / planks made', `${a.stats.stone} / ${a.stats.planks}`, `${b.stats.stone} / ${b.stats.planks}`)}${row('Big monsters / trophies', `${a.stats.boss} / ${a.trophy}`, `${b.stats.boss} / ${b.trophy}`)}${row('Buildings looted', a.stats.loot, b.stats.loot)}</table><p><b>Your orders:</b> ${Math.round(all / m)} a minute: ${pc('hero')}% champion, ${pc('army')}% army, ${pc('eng')}% building.</p><p>Worth noting down: which branch was the most fun? Did switching between them feel good, or like too much? Were belts worth the effort? Did you change your plan because of what the enemy did?</p><div class="go"><button class="main" data-lv="${s.level}">Play again</button>${Object.keys(LEVELS).filter(l => l !== s.level).map(l => `<button data-lv="${l}">Try ${LEVELS[l].n}</button>`).join('')}</div>`; $('end').hidden = false;
+}
+let last = performance.now(), panelAt = 0;
+function frame(now) {
+  const real = Math.min(0.1, (now - last) / 1000); last = now; requestAnimationFrame(frame); if (!s) return;
+  if (!paused && s.winner === null) { acc += real * speed; let n = 0; while (acc >= DT && n++ < 8) { Sim.step(s, DT); acc -= DT; news(); if (s.winner !== null) { finish(); break; } } if (n > 8) acc = 0; }
+  let dx = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0), dy = (keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0); if (mouse.in && $('start').hidden && $('free').hidden && $('help').hidden && s.winner === null && !drag) { const m = held ? 3 : 16; if (mouse.x < m) dx = -1; if (mouse.x > innerWidth - 1 - m) dx = 1; if (mouse.y < 3) dy = -1; if (mouse.y > innerHeight - 4) dy = 1; }
+  if (dx || dy) { follow = false; cam.x += dx * 1050 * real / cam.z; cam.y += dy * 1050 * real / (cam.z * K); clampCam(); }
+  drawFog(); draw(paused ? 1 : Math.min(1, acc / DT)); if (now - panelAt > 100) { panelAt = now; drawMini(); draws(); }
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # Spec: first demo of the hero, army and factory game
 
-**Draft, 22 Dec 2026. Nothing is built yet.** Based on the [one-page description](2026-12-22-hero-army-factory-one-page.md) and [the notes](2026-12-22-hero-army-factory.md). Lines marked **(new)** are Claude's proposals that Peter and James haven't seen. All numbers are starting points to tune.
+**Draft, 22 Dec 2026. A first version is built: `prototypes/hero-army-factory.html`.** What changed while building is [at the end](#changes-made-while-building). Based on the [one-page description](2026-12-22-hero-army-factory-one-page.md) and [the notes](2026-12-22-hero-army-factory.md). Lines marked **(new)** are Claude's proposals that Peter and James haven't seen. All numbers are starting points to tune.
 
 ## What the demo should tell us
 
@@ -30,6 +30,8 @@ It can't test teamwork, because one person plays alone.
 
 - One personal level. XP comes from fighting, from mining gold and from finished goods reaching storage. Each level gives one point. You start with one. **(new)**
 - Points go into any branch. Later upgrades cost more, so a match covers about one and a half branches.
+
+> The table below is the first version. Since 23 Dec every step is a choice between two: see [version 2](#version-2-23-dec-2026).
 
 | Branch | 1 point | 1 point | 2 points | 3 points |
 |---|---|---|---|---|
@@ -93,3 +95,45 @@ It uses the same buildings, Units, belts and costs as you. It builds from a fixe
 - A new file, `prototypes/hero-army-factory.html`. The Truck demo doesn't change. It also gets its own desktop app.
 - The match rules run without graphics, so the computer can play both sides many times to check match length and balance.
 - Checks before Peter plays: belts, splitters and refining deliver; a cut belt stops; no Unit gets stuck; each branch's upgrades work; matches end; no errors in a real browser window.
+
+## Changes made while building
+
+All of these are Claude's choices, made because test matches showed a problem or because the spec left a gap.
+
+- **Siege time:** from 12:00, buildings take 60% more damage for every minute that passes (40% in the first version), and hit less hard. Without it, some computer-against-computer matches never ended.
+- **Finished goods pay you:** each stone or plank that reaches storage gives its owner 1 gold and some XP. Otherwise the Engineer earned too little.
+- **Population:** starts at 8. A House adds 4, a team level 3, the Army upgrade "Horde" 12.
+- **Upgrade numbers:** they are on the upgrade screen (`Tab`). The maximum level is 14. Weapons and armor have 3 levels each.
+- **The big monster's boost** is 20% more damage for 75 seconds.
+- **Remove:** `X` takes down your own buildings and belts for half the price.
+
+## Version 2 (23 Dec 2026)
+
+Peter asked for the changes suggested when we compared the concept with the [scorecard](../scorecard.md). James hasn't seen them. The details are Claude's.
+
+**1. Every upgrade step is a choice between two.** The other one is gone for that match.
+
+| Step | Hero | Army | Engineer |
+|---|---|---|---|
+| 1 (1 point) | Brawler: health, hits groups. Or Sharpshooter: long range | Drill: cheaper Units. Or Looters: more gold from fighting | Big crew: 3 builders. Or Thrifty: 1 builder, buildings 25% cheaper |
+| 2 (1 point) | Dash. Or War cry: nearby Units speed up | Giants. Or Archers (a new Unit) | Fast works: faster belts. Or Deep mines: more gold |
+| 3 (2 points) | Earthquake: bigger Slam that stops enemies. Or Triple bolt | Horde: +12 population. Or Elite: stronger Units | Strong walls. Or Frost towers: slow enemies |
+| 4 (3 points) | Meteor. Or Rage | Mass training. Or Raiders: fast, and heal between fights | Master builder. Or Forward base: build near your champion |
+
+**2. You can see what the enemy chose, and each choice can be beaten.** Towers beat Grunts, Giants beat Towers, Archers beat Giants and champions, Grunts beat Archers. A panel shows the enemy's upgrades and a tip. The computer also picks some upgrades to answer yours.
+
+**3. The map is different every match.** Gold veins, rock, forests, monster camps and rocks move, always the same for both sides. The spots for the first factory lines keep their shape, but may be mirrored or swapped.
+
+**4. Each branch gives the team something.**
+
+- **Engineer:** the Forge, a building that lets everyone buy level 2 and 3 gear.
+- **Hero:** a trophy each time a big monster dies with the champion close by. The whole team hits 6% harder for the rest of the match, up to 4 trophies.
+- **Army:** Units that destroy a building bring 8 stone and 8 planks to the shared store.
+
+With one player, this only shows that the branches help each other. Whether it makes teammates need each other can't be tested yet.
+
+**5. Locked buttons are hidden** (Peter's pick, to make the start less overwhelming). Engineer buildings appear after the first Engineer upgrade, and Giants or Archers after the second Army upgrade, with a short message naming what's new. Three more ideas wait until after a playtest: a Barracks that keeps training by itself, a pause while choosing upgrades, and a calmer start.
+
+**Known gap:** the computer never picks Thrifty or Forward base.
+
+**What test matches show** (computer on both sides, 10 matches): they last 9 to 20 minutes and all end. Balance isn't there yet: against another branch, Hero won 4 of 5 matches and Engineer 1 of 5. How it feels for a person is still untested.
