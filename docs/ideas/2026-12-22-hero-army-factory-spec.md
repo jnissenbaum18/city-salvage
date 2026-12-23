@@ -84,7 +84,7 @@ It can't test teamwork, because one person plays alone.
 
 ## Left out of this demo
 
-Online play, other players on your team, giving gold and the 20% tax, more champions, more maps, and the real look.
+More champions, more maps, and the real look. (Online play, teammates and giving gold were left out at first. They are now in [version 3](#version-3-teams-ai-teammates-and-a-lobby-built-23-dec-2026).)
 
 ## The computer's team
 
@@ -137,3 +137,55 @@ With one player, this only shows that the branches help each other. Whether it m
 **Known gap:** the computer never picks Thrifty or Forward base.
 
 **What test matches show** (computer on both sides, 10 matches): they last 9 to 20 minutes and all end. Balance isn't there yet: against another branch, Hero won 4 of 5 matches and Engineer 1 of 5. How it feels for a person is still untested.
+
+## Version 3: teams, AI teammates and a lobby (built 23 Dec 2026)
+
+Peter asked for zero to four AI teammates, a window before the match to wait for people or set up teammates and opponents, and a way for Peter and James to play together online. Details marked **(new)** are Claude's proposals.
+
+**The lobby**
+
+- Your team has five places. The first is yours. Each other place is empty, an AI teammate, or open for a person.
+- You choose what an AI player leans towards: Hero, Army, Engineer or random. Random fills the branches the team is missing. **(new)**
+- The enemy team is as big as yours, unless you change it. You choose the difficulty and each enemy's branch. **(new)**
+- The person who opened the lobby starts the match. Open places nobody took become AI teammates. If a person leaves during a match, AI takes over for them. **(new)**
+
+**What is yours and what is the team's**
+
+| Yours | The team's |
+|---|---|
+| Gold, level, upgrades, gear, champion, Units, population | Core, base area, stone, planks, team level, trophies, the big monster's reward, what everyone can see |
+
+- **Units:** no limit on how many of each type. Only your population and what you can pay for limit you. (Peter, 23 Dec.) That includes Builders, which you can now train, and a Barracks takes as many orders as you can pay for. Giants or Archers stays a choice for each player.
+- **What you build helps the team:** a Gold Mine or a House gives you the full amount and each teammate half. Otherwise five players would fight over the same few gold veins. **(new)**
+- **Giving gold:** a button beside each teammate gives 50 gold. They receive 40, because of the 20% tax.
+- A teammate's builders also build for you.
+- Team levels, the core and the big monster grow with the size of the team. **(new)**
+
+**AI teammates** use the same costs and orders as you, with no extra income. They share the building work, hunt different monsters, defend the base, and join an attack when a teammate starts one, including you. **(new)**
+
+**Playing together online**
+
+- One computer runs a small program that serves the game and passes orders around. Everyone opens a link in Chrome or Edge.
+- Every player's page plays the same match from the same orders, so little has to be sent. The pages compare notes, and warn you if they ever disagree.
+- `node prototypes/hero-online.mjs` starts it. By itself it only lets this computer in, for example with two browser windows. Adding `--online` opens a temporary public link through the program `cloudflared`, which has to be installed first. Peter decides on that separately. Everyone who hosts runs `npm install` once.
+- Someone who arrives during a match waits for the next one. If the host leaves, the next person becomes the host. Anyone can pause.
+- People can only join your team for now. People against people comes later.
+
+**Changes to the balance that came with teams (new)**
+
+- Team fights stalled at first: champions wiped out armies in the middle of the map. So champion abilities do about half damage to Units, Units gain 25% health per team level (was 10%), and Brawler gives 20% health (was 30%).
+- From 12:00, champions do less damage to Units every minute. In team matches they also stay down longer.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| Earlier rule tests, and new ones for teams | All pass |
+| Team matches between AI players, 2 against 2 up to 5 against 5 | The last 13 all ended, after 9.5 to 24 minutes |
+| Which branch wins one against one (24 matches) | Hero 11 of 16, Army 7 of 16, Engineer 6 of 16. Hero is still the strongest |
+| Speed with ten players | About 58 pictures a second |
+| Two and three browser windows in one match | They stay the same. When one was changed on purpose, all of them warned |
+| A match of 11 minutes in the browser and outside it | Exactly the same |
+| 40,000 odd or broken orders | None broke the match |
+
+Not tested yet: two different computers, or a slow connection.

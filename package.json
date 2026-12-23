@@ -7,5 +7,5 @@
     "scenarios": "node scenarios/run.ts",
     "map": "node tools/draw-map.ts > docs/map.svg"
   },
-  "devDependencies": { "typescript": "^5.9.3" }
+  "devDependencies": { "typescript": "^5.9.3", "ws": "^8.23.2" }
 }
