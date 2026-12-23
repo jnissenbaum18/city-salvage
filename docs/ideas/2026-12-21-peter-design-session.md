@@ -2,6 +2,8 @@
 
 *Peter + Claude. These are Peter's positions, so they stay tentative until James agrees (see the ticket comments of 21 Dec). They respond to James's comments of 20 Dec on #2, #5, #6, #7, #8, #9, #12 and #14.*
 
+> **22 Dec: the scope is smaller for now.** After their call, Peter and James chose top-down co-op against the computer. See [the pivot notes](2026-12-22-topdown-coop-pivot.md) for what changed and what is parked.
+
 ## The big shift: the Operator is a support player
 
 Peter's original framing was "an RTS player and an FPS player", and it made the Operator a god role. In the playtests the Operator's army decided the match. The new framing: **the Operator is just another player, one who sees the game from an RTS view.** Their role is support and control. They are not a commander of armies.
@@ -42,6 +44,23 @@ A character is a **Suit**. **Any player can wear any Suit at any time**, with no
 - **"Main character energy" is allowed:** one great player can carry. The limit is the map: one person can't be in two places, with several falls at once, a Truck under attack and haulers to escort. Skill isn't capped.
 - **One support Suit** (Peter, 21 Dec): the Operator Suit, focused on the Cab. Field support goes to the Engineer (repairs, cover) and the Scout (recon, marking).
 - **Swapping Suits** (Peter, 21 Dec): at the Truck or a field camp, in a few seconds, for free. Your player level stays with you.
+
+## Third-person view for some roles (Peter, 22 Dec, to discuss with James)
+
+- **Peter's idea:** certain Suits are played in third person, seen from behind, as a third view next to first person and the Operator's RTS view. Other Suits don't have it.
+- **The Suit is designed around that view** (Peter), to help balance it and make it more engaging.
+- **Peter's lore:** the Suit's cameras build a 3D, out-of-body picture of the wearer and their surroundings, like the live view on a Tesla's screen.
+- **Always third person** (Peter, 22 Dec): these Suits never switch to first person. There's no timer and no power cost, because the view is part of what the Suit is.
+- **The Suit decides which views you get** (Peter, 22 Dec): some Suits allow the Operator role (RTS, seen from above at an angle), others allow first person (FPS), and others allow third person (TPS).
+- **Camera** (Peter, 22 Dec): fairly close behind the player, like Gears of War but slightly further out.
+- **Why have it** (Peter, 22 Dec): one objective of the game is to merge different playstyles, and third person is another playstyle out there.
+
+Claude's suggestions, not decided:
+
+- **Fair corners:** the picture shows only what the wearer or the team can really see. The rest is a plain outline from the Mapped city, with no enemies in it. This follows from the lore and the existing Observed and Mapped rules (ADR 0002), and stops third person from being a free look around corners.
+- **Which Suits are third person:** the Heavy, Engineer and Miner are the best candidates. The Soldier and Scout stay in first person for aiming.
+- **Balance through the Suit, not the view:** since third person is unlimited, the Suit's own weapons, range and speed have to make up for the extra awareness. For example: strong up close, weak at long range.
+- **First test:** the Miner, who is next to be built after the Operator and Soldier.
 
 ## The Cab
 
@@ -111,6 +130,27 @@ A character is a **Suit**. **Any player can wear any Suit at any time**, with no
 | Soldier, first person | `prototypes/soldier-only.html` (source in `prototypes/soldier-src/`) | The computer plays the Operator. Hold F to mine open Wreckage (#5). |
 | Desktop app | `prototypes/desktop/` | Tauri, 3 MB `.exe`. Build with `node prototypes/desktop/build.mjs operator` or `soldier`. |
 
+## Peter's first playtest of the support Operator (21 Dec, Normal, won in 16:30)
+
+6048 Ingots, 44 kills, 4 raids, 18 orders a minute. Overall: calm to the point of dull, no real threat, and unclear what things were for. He liked that the Rocket is built in stages.
+
+| Note | What changed in the demo |
+|---|---|
+| Soldier stood around | Clears enemy camps, scouts ahead, falls back when hurt |
+| No reason for Turrets or Walls | Raids come sooner, grow, and often go for outlying buildings |
+| Didn't feel stronger; Ingots piled up | Every building has two upgrade levels |
+| Rally points, queues, number keys | B sets a rally point; Research and Modules queue; Robots start as groups 1 to 4 |
+| Couldn't see health or damage | Health bars on everything; click anything, enemies too, for its numbers. There is no armor |
+| Rare Metals, Rocket Parts, Truck slots unclear | A goal checklist shows what the next Rocket step needs and where to find it |
+| Wreckage ran out too fast | About twice as much in each pile |
+
+Not decided:
+
+- **Robot jobs: not for now** (Peter, 21 Dec). Different kinds of Robots start to take over what the players on foot do. The dullness of sending one horde still needs another answer.
+- **Replayability** (raised by Peter, 21 Dec). Every match has the same map, boss spots, goal and best plan. Not solved.
+- **More resource types,** as in other RTS games.
+- **The Scout Drone.** It pulls the Operator away from the base, which should be their focus. Peter is torn on keeping it.
+
 ## Still open
 
 - **Whether there are raids on the base at all** (Peter, 21 Dec, deck review). The demo has them only so we can feel them. If yes: how often, how big, and how much calm in between. It shouldn't feel like a zombies mode. This is a discussion for Peter and James to have together, not a question for James to answer alone.
@@ -121,6 +161,7 @@ A character is a **Suit**. **Any player can wear any Suit at any time**, with no
 - Whether bosses pull the team too far from the Truck.
 - Whether a cap of about 25 Units makes the Operator feel weak late in the match.
 - Whether Crawlers stay as the weakest enemy tier.
+- **The setting** (Peter, 22 Dec): not sure the game is only set in a city. The Operator demo looks more like a desert, so the location stays out of the one-sentence goal.
 
 ## Next build
 
