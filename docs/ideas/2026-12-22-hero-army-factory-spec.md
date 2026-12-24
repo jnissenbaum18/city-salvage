@@ -189,3 +189,31 @@ Peter asked for zero to four AI teammates, a window before the match to wait for
 | 40,000 odd or broken orders | None broke the match |
 
 Not tested yet: two different computers, or a slow connection.
+
+## Next idea: team requests (not built, 23 Dec 2026)
+
+Peter wants quick ways for each player to show what they're making and for teammates to say what they need. He likes the request idea below. James hasn't seen it yet. Details marked **(new)** are Claude's proposals. Peter plays James's version before anything here is built.
+
+**The same system for all three roles**
+
+1. **See:** what each teammate is making or doing shows beside their name. **(new)**
+2. **Ask:** Alt-click what you need. The request goes to the players who can help, not the whole team.
+3. **Answer:** they click **On it** or **Can't**, and the person who asked sees it straight away. No typing.
+
+| Player | Teammates see | Teammates ask them for | They ask for |
+|---|---|---|---|
+| Engineer | What's being made, how fast, and what's stuck | Stone, planks, arrows, a tower here | Protection, gold |
+| Army | Units in training, army size, where it's heading | Units of a type, help at a spot | Gold, planks, Houses |
+| Hero | Health, abilities ready, where they're going | Help here, kill this | "Come with me" to an enemy, a node or the big monster, Units, a tower |
+
+**Example:** you're 15 planks short of a Giant, so you Alt-click the Giant button. The Engineer sees "Peter needs 15 planks" and clicks **On it**. The request clears when the planks arrive.
+
+**Details (new)**
+
+- A request shows the name and color of the person who asked, and a marker on the map if a place matters.
+- It clears itself when it's met, or after about 45 seconds.
+- If two players ask for the same thing, it becomes one request with both names. Each player sees at most three at a time.
+- For Units, **On it** also offers to send them to the person who asked.
+- AI teammates answer the same requests, so they're useful when playing alone.
+
+**Decided against:** the Hero player setting a plan for the whole team (Peter, 23 Dec). Hero players use the same requests as everyone, and teammates choose whether to follow.
