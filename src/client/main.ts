@@ -5,11 +5,14 @@ import type { Point, TeamId } from '../sim/basics.ts'
 import { createCamera, lookAt } from './camera.ts'
 import { drawMatch, drawMinimap, type Scene } from './draw.ts'
 import { createFog } from './fog.ts'
+import { claimToken } from './identity.ts'
 import { listen } from './input.ts'
 import { paintLand } from './land.ts'
 import { createLobbyScreen } from './lobby-screen.ts'
 import { TEAM_LOOK } from './look.ts'
+import { createMenu } from './menu.ts'
 import { createMotion } from './motion.ts'
+import { createSettings } from './settings.ts'
 import { createState, receive } from './state.ts'
 
 const find = <T extends HTMLElement>(id: string): T => {
@@ -35,10 +38,8 @@ const asked = params.get('team')
 const preferred: TeamId | null = asked === 'blue' ? 0 : asked === 'red' ? 1 : null
 const name = params.get('name')?.trim().slice(0, 24) || (preferred === null ? 'Player' : TEAM_LOOK[preferred].name)
 
-// A tab is a person, and each Team's link in a tab is a different one, so both can be played side by side.
-const TOKEN_KEY = `haf-token-${room}-${asked ?? ''}`
-const token = sessionStorage.getItem(TOKEN_KEY) ?? Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(36)).join('')
-sessionStorage.setItem(TOKEN_KEY, token)
+// Each Team's link is a different person, so both can be played side by side.
+let token = ''
 
 const state = createState()
 const camera = createCamera()
@@ -99,11 +100,15 @@ function centreOnChampion(): void {
   if (champion) lookAt(camera, motion.position(champion, performance.now()))
 }
 
-const panByKeys = listen(canvas, minimap, camera, {
+const settings = createSettings()
+const menu = createMenu(find<HTMLButtonElement>('menu-button'), find('menu'), find<HTMLInputElement>('edge-scrolling'), settings)
+
+const scroll = listen(canvas, minimap, camera, {
   order: (order) => { if (state.view) send({ type: 'order', order }) },
   clicked: (at) => { click = { at, since: performance.now() } },
   centre: centreOnChampion,
   playing: () => state.view !== null,
+  mayEdgeScroll: () => settings.get().edgeScrolling && !menu.isOpen(),
 })
 endButton.onclick = () => send({ type: 'end' })
 
@@ -125,7 +130,7 @@ function frame(now: number): void {
   last = now
   const { map, view } = state
   if (!map || !view || !land) return
-  panByKeys(seconds)
+  scroll(seconds, now)
   if (camera.follow) centreOnChampion()
   fog.update(view)
   const scene: Scene = { map, view, land, fog, camera, motion, click, now }
@@ -136,5 +141,8 @@ function frame(now: number): void {
   }
 }
 
-connect()
+void claimToken(room, asked ?? '').then((claimed) => {
+  token = claimed
+  connect()
+})
 requestAnimationFrame(frame)

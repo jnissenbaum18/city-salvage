@@ -7,7 +7,8 @@
 - **Where to read:** `src/sim/match.ts` (the rules' interface), `src/sim/view.ts` (what a Player may know), `src/server/server.ts` (rooms and reconnecting), `scenarios/` (the rules as names).
 - **Placeholders until their phase:** AI seats stand still and someone who leaves has their Champion wait (phase 4). Camps are places on the map with no monsters, and Champions have no health (phase 2).
 - **Not ported yet:** the host script (`npm run host`), which waits for hosting to be planned.
-- **Claude's choices, for James to check:** someone arriving during a match waits for the next one, as in the spec, even if an AI seat is free. Browsers scroll by dragging, arrows or the minimap, with no mouse capture, so two Teams fit on one screen. The server only listens on this computer unless told otherwise. Someone who drops out keeps their seat, name and being host for 10 seconds. A building is seen when any tile of it is.
+- **James, 26 Dec:** edge scrolling is an option in the Menu, off by default. Someone who drops out has 60 seconds to come back before losing host (and in the lobby their seat and name). Late arrivals waiting for the next match, as in the spec, stays for now.
+- **Claude's choices, for James to check:** the mouse isn't captured, so two Teams fit on one screen. Edge scrolling waits 120 ms at an edge, so crossing to the other half doesn't scroll. Closing a tab and opening the same link again is the same person coming back. The server only listens on this computer unless told otherwise. A building is seen when any tile of it is.
 
 The game as designed is described by the [progress note of 23 Dec](docs/ideas/2026-12-23-james-progress-for-peter.md) on top of the [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md). This file records what has changed since, and wins where they differ.
 

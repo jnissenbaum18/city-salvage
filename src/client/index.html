@@ -16,7 +16,7 @@
   .in-match { display: none; }
   .playing .in-match { display: flex; }
   .playing #before { display: none; }
-  #top { position: fixed; left: 0; right: 0; top: 0; gap: 6px 14px; flex-wrap: wrap; align-items: center; padding: 8px 12px; background: rgba(22,29,43,.94); }
+  #top { position: fixed; left: 0; right: 0; top: 0; gap: 6px 14px; flex-wrap: wrap; align-items: center; padding: 8px 88px 8px 12px; background: rgba(22,29,43,.94); }
   #sight { padding: 2px 9px; border-radius: 4px; background: #2b3850; }
   #sight.spotted { background: #a0261c; font-weight: 700; }
   .note { color: #a9b4c6; }
@@ -34,6 +34,13 @@
   .seat { display: flex; gap: 8px; align-items: center; height: 40px; margin-bottom: 4px; padding: 0 8px; background: #18202f; border-radius: 6px; }
   .seat small { color: #a9b4c6; }
   .seat input, .seat select { min-width: 0; flex: 0 1 210px; }
+  #menu-button { position: fixed; right: 10px; top: 6px; z-index: 3; }
+  #menu { position: fixed; right: 10px; top: 44px; z-index: 3; width: min(320px, calc(100% - 20px)); padding: 12px 14px; background: #1f293b; border: 1px solid #3a475e; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
+  #menu[hidden] { display: none; }
+  #menu h2 { margin-top: 0; }
+  #menu label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  #menu input { width: 17px; height: 17px; margin: 0; }
+  #menu p { margin: 8px 0 0; }
   #problem { position: fixed; left: 50%; top: 56px; transform: translateX(-50%); padding: 6px 12px; border-radius: 5px; background: #a0261c; }
   #problem:empty { display: none; }
 </style>
@@ -57,6 +64,12 @@
     <div id="lobby"></div>
   </div>
 </main>
+<button id="menu-button" aria-expanded="false" aria-controls="menu">Menu</button>
+<aside id="menu" hidden>
+  <h2>Settings</h2>
+  <label><input id="edge-scrolling" type="checkbox"> Edge scrolling</label>
+  <p class="note">Rest the mouse at a window edge to scroll. F follows your Champion again.</p>
+</aside>
 <div id="problem" role="status"></div>
 <script type="module" src="/client.js"></script>
 </body>

@@ -4,6 +4,7 @@ import type { Point } from '../sim/basics.ts'
 import { WORLD } from '../sim/content/map.ts'
 import type { Order } from '../sim/orders.ts'
 import { lookAt, toWorld, zoomAt, type Camera } from './camera.ts'
+import { edgePush, EDGE_WAIT_MS } from './edges.ts'
 import { SLANT } from './look.ts'
 
 type Hands = {
@@ -11,6 +12,7 @@ type Hands = {
   clicked(at: Point): void
   centre(): void
   playing(): boolean
+  mayEdgeScroll(): boolean
 }
 
 const insideMap = ({ x, y }: Point): Point => ({
@@ -22,6 +24,9 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
   const held = new Set<string>()
   let pan: Point | null = null
   let scrubbing = false
+  // where the pointer rests, unless it's outside the window or on something to click
+  let pointer: Point | null = null
+  let atEdgeSince: number | null = null
 
   const move = (to: Point) => {
     const at = insideMap(to)
@@ -59,6 +64,8 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     }
   })
   addEventListener('mousemove', (event) => {
+    const onControl = event.target instanceof Element && event.target.closest('button, #menu, #minimap')
+    pointer = onControl ? null : { x: event.clientX, y: event.clientY }
     if (scrubbing) look(onMinimap(event))
     if (!pan) return
     const dx = event.clientX - pan.x
@@ -89,6 +96,8 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     event.preventDefault()
   })
   addEventListener('keyup', (event) => held.delete(event.key.toLowerCase()))
+  document.documentElement.addEventListener('mouseleave', () => { pointer = null })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pointer = null })
   addEventListener('blur', () => {
     held.clear()
     pan = null
@@ -96,9 +105,19 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
   })
 
   /** Called every frame. */
-  return (seconds: number): void => {
-    const x = Number(held.has('arrowright')) - Number(held.has('arrowleft'))
-    const y = Number(held.has('arrowdown')) - Number(held.has('arrowup'))
+  return (seconds: number, now: number): void => {
+    let x = Number(held.has('arrowright')) - Number(held.has('arrowleft'))
+    let y = Number(held.has('arrowdown')) - Number(held.has('arrowup'))
+    const push = pointer && !pan && !scrubbing && hands.mayEdgeScroll() ? edgePush(pointer, camera.width, camera.height) : null
+    if (push && (push.x || push.y)) {
+      atEdgeSince ??= now
+      if (now - atEdgeSince >= EDGE_WAIT_MS) {
+        x = Math.sign(x + push.x)
+        y = Math.sign(y + push.y)
+      }
+    } else {
+      atEdgeSince = null
+    }
     const speed = (1050 * seconds) / camera.zoom
     if (x || y) look({ x: camera.x + x * speed, y: camera.y + (y * speed) / SLANT })
   }

@@ -22,7 +22,7 @@ export type GameServer = {
 export const TICKS_PER_UPDATE = TICKS_PER_SECOND / 10
 const EMPTY_ROOM_LASTS = TICKS_PER_SECOND * 3 * 60 // long enough to come back
 /** A dropped connection or reload shorter than this costs nothing: not the seat, the name or being host. */
-export const AWAY_GRACE = TICKS_PER_SECOND * 10
+export const AWAY_GRACE = TICKS_PER_SECOND * 60
 
 /** `sent` is the View this connection has, so that only changes follow. */
 type Client = { id: number; room: Room; connection: Connection; sent: View | null }
@@ -59,7 +59,7 @@ export function createServer(startMatch: (players: PlayerSetup[]) => Match): Gam
     if (id !== undefined && member) {
       const old = room.clients.get(id)
       if (old) {
-        send(old, { type: 'refused', reason: 'This place was opened in another window or a copy of this tab. Reload here to take it back.' })
+        send(old, { type: 'refused', reason: 'This place was opened in another window. Reload here to take it back.' })
         clients.delete(old.connection)
         old.connection.close()
       }

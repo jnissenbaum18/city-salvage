@@ -17,7 +17,8 @@ npm start
 
 - `http://localhost:8080/both` shows both Teams side by side, for checking fog of war. Press Start in Blue's half.
 - `http://localhost:8080/?room=test&team=blue` and `...&team=red` are the two Teams in separate windows. Any room name works.
-- A tab is a person. A duplicated tab takes over from the one it was copied from.
+- Closing a tab and opening the same link again in that browser brings you back as the same person. You have 60 seconds before losing host, and in the lobby your seat. Tabs open at the same time are different people. Over plain http on another computer's address, only reloading brings you back.
+- **Menu**, top right, has edge scrolling. It's off by default, and the browser remembers it.
 - `PORT` changes the port. The server only takes connections from this computer unless started with `HOST=0.0.0.0`.
 
 ```sh

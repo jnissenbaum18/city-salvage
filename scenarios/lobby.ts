@@ -209,6 +209,28 @@ export const lobby: Scenarios = {
     same('cleared', a.state.notice, null)
   },
 
+  'you have 60 seconds to come back before losing host and seat': () => {
+    const game = startServer()
+    const a = game.connect('A', 0)
+    const b = game.connect('B', 1)
+    a.leave()
+    game.run(59 * TICKS_PER_SECOND)
+    check('still host at 59 seconds', b.state.lobby?.host !== b.state.you && b.state.lobby?.seats[0][0]?.member !== null)
+    game.run(1 * TICKS_PER_SECOND + 1)
+    same('host passed at 60', b.state.lobby?.host, b.state.you)
+    same('seat free at 60', b.state.lobby?.seats[0][0]?.member, null)
+  },
+
+  'the same 60 seconds apply to being host during a match': () => {
+    const game = startServer()
+    const { blue, red } = game.duel()
+    blue.leave()
+    game.run(59 * TICKS_PER_SECOND)
+    check('still host at 59 seconds', red.state.lobby?.host !== red.state.you)
+    game.run(1 * TICKS_PER_SECOND + 1)
+    same('host passed at 60', red.state.lobby?.host, red.state.you)
+  },
+
   'rooms are separate': () => {
     const game = startServer()
     game.duel()
