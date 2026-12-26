@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE: City Salvage, the support Operator</title>
+<!-- PROTOTYPE, throwaway. Question: does an Operator who runs a small base, defenses, recon and logistics (instead of commanding an army) feel fun and useful, while the Ground Players (played by the computer here) fight and mine forward? Everything is tentative until James agrees. Open this file in a browser to play. -->
+<style>
+  :root { --ink:#161d2b; --panel:#1f293b; --line:#3a475e; --text:#eef1f6; --dim:#a9b4c6; --gold:#ffd23f; --blue:#4b93e6; --red:#e0604f; --green:#5cc98a; --teal:#2ec4b0; }
+  * { box-sizing:border-box; } html,body { margin:0; height:100%; overflow:hidden; background:#000; color:var(--text); font:14px/1.35 system-ui,sans-serif; user-select:none; }
+  button { font:inherit; color:inherit; background:#2b3850; border:1px solid var(--line); border-radius:5px; padding:5px 10px; cursor:pointer; } button:hover { background:#36466a; } button:focus-visible { outline:2px solid var(--gold); }
+  kbd { font:600 12px system-ui; background:#0f1520; border:1px solid var(--line); border-radius:3px; padding:0 5px; }
+  #map { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #top { position:fixed; left:0; right:0; top:0; display:flex; align-items:center; gap:6px 16px; padding:6px 12px; background:rgba(22,29,43,.93); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  #top .r { display:flex; align-items:baseline; gap:6px; } #top .r b { font-size:18px; font-variant-numeric:tabular-nums; } #top .r span { color:var(--dim); font-size:12px; } #top button { padding:4px 8px; font-size:13px; } #top .r b.no { color:var(--red); }
+  .rk { display:grid; grid-template-columns:auto 80px auto; gap:1px 7px; align-items:center; font-size:12px; } .rk i { height:7px; background:#0f1520; border-radius:4px; overflow:hidden; display:block; } .rk i u { display:block; height:100%; }
+  #top .sp { flex:1; } #clock { font-size:17px; font-weight:700; font-variant-numeric:tabular-nums; }
+  #ops { position:fixed; right:12px; top:var(--top,62px); width:285px; display:grid; gap:5px; } #ops h4 { margin:0; font-size:12px; color:#fff; text-shadow:0 1px 3px #000; }
+  #ops button { text-align:left; background:rgba(31,41,59,.93); border-left:4px solid var(--gold); } #ops button.bad { border-left-color:var(--red); } #ops small { color:var(--dim); display:block; }
+  .scan { background:rgba(12,18,28,.92); border:1px solid #2d6b63; border-radius:6px; padding:6px 9px; display:grid; grid-template-columns:auto 1fr; gap:2px 10px; font-size:12px; } .scan b { font-variant-numeric:tabular-nums; text-align:right; } .scan span { color:#9fe7dc; } .scan .hot { color:#ff8d7d; } .scan .calm { color:var(--green); } .goal { border-color:var(--gold); } .scan.goal i b { color:#fff; } .scan i { grid-column:1/-1; color:var(--dim); font-style:normal; font-size:11px; }
+  #roster { position:fixed; left:12px; top:var(--top,62px); width:206px; display:grid; gap:4px; } #roster h4 { margin:4px 0 0; font-size:12px; text-shadow:0 1px 3px #000; } #roster button { text-align:left; background:rgba(31,41,59,.93); border-left:4px solid var(--blue); padding:4px 9px; } #roster button.gp { border-left-color:var(--teal); } #roster button.on { border-color:#4dff96; } #roster small { display:block; color:var(--dim); } #roster small b { color:var(--gold); } #roster .hp { width:100%; height:4px; margin-top:2px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(138px,1fr)); gap:4px; } .cards button { text-align:left; padding:2px 7px 4px; position:relative; overflow:hidden; line-height:1.2; } .cards b { font-size:12px; } .cards small { display:block; font-size:11px; color:var(--dim); white-space:nowrap; } .cards i { position:absolute; left:0; bottom:0; height:2px; background:var(--green); }
+  #cur { position:fixed; left:0; top:0; width:0; height:0; z-index:99; pointer-events:none; } #cur[hidden] { display:none; } #cur svg { position:absolute; left:-2px; top:-2px; } #cur .x { display:none; left:-13px; top:-13px; } #cur.aim .p { display:none; } #cur.aim .x { display:block; }
+  #msg { position:fixed; top:var(--top,64px); max-width:46vw; left:50%; transform:translateX(-50%); display:grid; gap:4px; justify-items:center; pointer-events:none; } #msg div { background:rgba(22,29,43,.92); padding:5px 14px; border-radius:5px; font-weight:600; } #msg .bad { background:rgba(160,38,28,.95); } #msg .mode { background:var(--gold); color:var(--ink); }
+  #bot { position:fixed; left:0; right:0; bottom:0; height:196px; display:grid; grid-template-columns:264px minmax(0,1fr) 540px; background:rgba(22,29,43,.96); border-top:1px solid var(--line); }
+  #mini { width:252px; height:168px; margin:14px 0 0 8px; border:1px solid var(--line); cursor:crosshair; }
+  #sel { padding:10px 14px; overflow:auto; } #sel h3 { margin:0 0 4px; font-size:16px; } #sel p { margin:3px 0; color:var(--dim); } .chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; } .chips button { padding:3px 9px; } .hp { height:6px; width:190px; background:#0f1520; border-radius:3px; } .hp u { display:block; height:100%; background:var(--green); border-radius:3px; }
+  .mods { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; } .mods button { padding:2px 7px; font-size:12px; } .mods span { padding:2px 7px; font-size:12px; border:1px dashed var(--line); border-radius:5px; color:var(--dim); }
+  #card { display:grid; grid-template-columns:repeat(4,1fr); grid-auto-rows:auto; gap:3px 4px; padding:6px 10px 6px 0; align-content:start; overflow:auto; } #card button { text-align:left; padding:3px 7px; position:relative; line-height:1.15; font-size:12px; overflow:hidden; height:38px; white-space:nowrap; } #card button.no { opacity:.5; } #card button.on { background:var(--gold); color:var(--ink); } #card kbd { position:absolute; right:4px; top:3px; } #card small { display:block; color:var(--dim); font-size:11px; margin-top:1px; white-space:nowrap; } #card button.on small { color:var(--ink); } #card button.on kbd { color:#fff; } #card .bar { position:absolute; left:0; bottom:0; height:4px; background:var(--gold); } #card h5 { grid-column:1/-1; margin:1px 0 0; font-size:10px; line-height:12px; color:var(--dim); font-weight:600; }
+  #tipbox { position:fixed; right:12px; bottom:204px; width:330px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:8px 12px; display:none; } #tipbox.high { left:12px; right:auto; top:48px; bottom:auto; z-index:5; }
+  .veil { position:fixed; inset:0; background:rgba(8,12,20,.72); display:grid; place-items:center; padding:16px; } .veil[hidden] { display:none; } .box { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:22px 28px; max-width:760px; max-height:100%; overflow:auto; } .box h1 { margin:0 0 6px; font-size:24px; } .box p { margin:6px 0; } .box .go { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; } .box .go button { font-size:16px; padding:9px 18px; } .box .go button.main { background:var(--gold); color:var(--ink); font-weight:700; } .box .go small { display:block; font-weight:400; font-size:12px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:6px 24px; margin-top:10px; } .two h4 { margin:6px 0 2px; } .two div { color:var(--dim); } .two div b { color:var(--text); } table.st td { padding:3px 16px 3px 0; } table.st td:not(:first-child) { text-align:right; font-variant-numeric:tabular-nums; }
+  .tent { color:#ffcf6e; font-size:12px; }
+  @media (max-width:1100px) { #bot { grid-template-columns:264px minmax(0,1fr) 400px; } #card { grid-template-columns:repeat(4,1fr); } #card button { font-size:12px; } #ops { width:230px; } #roster { width:170px; } }
+  @media (max-width:820px) { #bot { grid-template-columns:264px minmax(0,1fr); } #sel { position:fixed; left:0; right:0; bottom:196px; background:rgba(22,29,43,.9); max-height:108px; } }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="top"></div>
+<div id="msg"></div>
+<div id="ops"></div>
+<div id="roster"></div>
+<div id="bot"><canvas id="mini"></canvas><div id="sel"></div><div id="card"></div></div>
+<div id="tipbox"></div>
+<div class="veil" id="start"><div class="box">
+  <h1>City Salvage: the support Operator</h1>
+  <p>You run the base from the Truck's Cab. Two Ground Players, a <b style="color:var(--teal)">Soldier</b> and a <b style="color:var(--teal)">Miner</b> (played by the computer), go forward, fight and bring Salvage home. <b>Keep them supplied, keep the base safe, see attacks coming, and build the Rocket.</b> <span class="tent">Tentative: a demo of Peter's 21 Dec notes, not agreed with James yet.</span></p>
+  <div class="two">
+    <div><h4>A small crew, not an army</h4>You have room for <b>6 Units</b> (Robots count), up to 20 with Research. Your <b>Guard Robots</b> are much weaker than a Ground Player: they guard, they don't conquer.</div>
+    <div><h4>Nothing is collected by itself</h4>Salvage counts only when someone <b>carries it to the Truck or a Drop-off</b>. Drive the Truck forward to shorten the walks, but it's exposed out there.</div>
+    <div><h4>Moving the base costs</h4>Robots can only put up new buildings near the Truck. To move one, <b>pack it up</b> (it stops working). It then <b>drives on its own wheels</b>: slow, and easy to destroy. <b>Unpack</b> it anywhere you've scouted (slow again). Only Modules ride on the Truck.</div>
+    <div><h4>Threats</h4><b>Crawlers</b> climb out of Falling Wreckage. <b>Stranded</b> raid the base every few minutes, and often go for your Drop-offs and other outlying buildings. Turrets and Walls hold them; a Sensor Tower or Scanner sees them coming. <b>Drop-pod machines</b> hit anyone. Two <b>bosses</b> guard Rocket Parts. There is no other team in this demo.</div>
+    <div style="grid-column:1/-1"><h4>Mouse and keys</h4>The mouse <b>stays inside the game</b> (push an edge to scroll, <kbd>Esc</kbd> frees it and pauses). <b>Drag</b> selects, <b>right-click</b> orders. Select a Ground Player and right-click to <b>Ping</b> a spot for them, <kbd>D</kbd> sends them a <b>Resupply drop</b>. <kbd>V</kbd> Truck &nbsp;<kbd>I</kbd> waiting Robot &nbsp;<kbd>F</kbd> Guards &nbsp;<kbd>Tab</kbd> next Unit &nbsp;<kbd>Space</kbd> last event &nbsp;<kbd>H</kbd> help</div>
+  </div>
+  <p style="margin-top:12px">Attack rhythm (James hasn't weighed in, so these are just three settings of one tunable table):</p>
+  <div class="go" id="levels"><button data-lv="calm">Calm<small>Long quiet, small attacks</small></button><button class="main" data-lv="normal">Normal<small>The first guess</small></button><button data-lv="busy">Busy<small>More often, bigger</small></button><button id="resume" hidden>Back to the match</button></div>
+</div></div>
+<div class="veil" id="help" hidden><div class="box">
+  <h1>Help</h1>
+  <div class="two">
+    <div><h4>Mouse</h4><b>Drag</b> a box to select, <b>click</b> to pick one, double-click for all of that kind. <b>Right-click</b>: Robots gather Wreckage, build or repair; Guards move or attack; the Truck drives; a Ground Player gets a <b>Ping</b>. <b>Shift</b> queues. Middle-drag or arrow keys scroll, the wheel zooms.</div>
+    <div><h4>The Truck</h4><kbd>Q</kbd> Robot &nbsp;<kbd>E</kbd> Scout Drone &nbsp;<kbd>R</kbd> Rocket. Modules: <kbd>Z</kbd> Auto Turret &nbsp;<kbd>X</kbd> Scanner Array &nbsp;<kbd>C</kbd> Repair Bay &nbsp;<kbd>N</kbd> Launch Pad. Research: <kbd>M</kbd> More Units &nbsp;<kbd>J</kbd> cutters &nbsp;<kbd>Y</kbd> Truck Expansion &nbsp;<kbd>K</kbd> turret guns. Press again to queue. <kbd>B</kbd> sets a <b>rally point</b> for new Units, on the Truck and on a Workshop.</div>
+    <div><h4>Robots build</h4><kbd>D</kbd> Drop-off &nbsp;<kbd>T</kbd> Turret &nbsp;<kbd>W</kbd> Wall &nbsp;<kbd>O</kbd> Sensor Tower &nbsp;<kbd>G</kbd> Workshop (makes Guard Robots and Combat Drones). Within reach of the Truck only.</div>
+    <div><h4>Upgrading and moving buildings</h4>Select a building: <kbd>L</kbd> upgrades it, <kbd>K</kbd> packs it up. A packed building drives by itself: <b>right-click</b> to move it, or <kbd>U</kbd> then click a spot and it drives there and unpacks. It can unpack anywhere you've scouted, near the Truck or not.</div>
+    <div><h4>Ground Players</h4>The <b style="color:var(--teal)">Soldier</b> and <b style="color:var(--teal)">Miner</b> level up as they fight and haul. The Miner builds <b>field camps</b> (drop-off and respawn point) far from the Truck. Camps don't move; unused ones are abandoned.</div>
+    <div><h4>Keys</h4><kbd>V</kbd> Truck &nbsp;<kbd>I</kbd> waiting Robot &nbsp;<kbd>F</kbd> Guards &nbsp;<kbd>A</kbd> attack-move &nbsp;<kbd>S</kbd> stop &nbsp;<kbd>Tab</kbd> next &nbsp;<kbd>Space</kbd> last event &nbsp;<kbd>Ctrl</kbd> or <kbd>Shift</kbd>+<kbd>1</kbd>-<kbd>9</kbd> save a group, <kbd>1</kbd>-<kbd>9</kbd> pick it (your first 4 Robots start as 1-4) &nbsp;<kbd>P</kbd> pause &nbsp;<kbd>H</kbd> this help</div>
+  </div>
+  <div class="go"><button class="main" id="helpok">Back to the match</button></div>
+</div></div>
+<div class="veil" id="free" hidden><div class="box"><h1>Paused</h1><p>Your mouse is free again. <b id="freetext">Click anywhere to carry on</b></p></div></div>
+<div id="cur" hidden><svg class="p" width="24" height="28" viewBox="0 0 24 28"><path d="M2 2v20l5.4-4.6 3.4 8 4-1.700-3.400-7.800H19z" fill="#fff" stroke="#111" stroke-width="1.700"/></svg><svg class="x" width="26" height="26" viewBox="0 0 26 26"><g fill="none" stroke="#111" stroke-width="4.500"><circle cx="13" cy="13" r="7"/><path d="M13 1v7M13 18v7M1 13h7M18 13h7"/></g><g fill="none" stroke="#ff5a46" stroke-width="2"><circle cx="13" cy="13" r="7"/><path d="M13 1v7M13 18v7M1 13h7M18 13h7"/></g></svg></div>
+<div class="veil" id="end" hidden><div class="box" id="endbox"></div></div>
+<script>
+// ================================================================ THE ATTACK RHYTHM: every number James might want to tune
+// All times are seconds of game time. PACE (the start buttons) multiplies the gaps and the sizes.
+const RHYTHM = {
+  // The heartbeat: Falling Wreckage, with a warning ring before it lands
+  wreckFirst: 35, wreckEvery: 45, wreckJitter: 8, wreckWarn: 15,
+  richShare: 0.25,              // share of falls that are sealed Wreckage with Rare Metals inside
+  crawlerChance: 0.6,           // chance a fall carries Crawlers at all
+  crawlersPerFall: [1, 3],      // how many climb out (min, max), before scaling
+  // Stranded raids on the base, on a rough schedule the Scanner can show
+  raidFirst: 210,               // the first raid arrives at 3:30
+  raidEvery: [140, 190],        // then about every 2.5 to 3 minutes, counted from the last raid's arrival
+  raidQuiet: 70,                // and never sooner than this after the last raid was beaten: real calm
+  raidSize: 4, raidGrowth: 1,   // Stranded in the first raid, plus this many per raid after
+  raidMax: 14,                  // never more than this many in one raid, after scaling: no hordes
+  raidMachine: 5,               // from this raid on, a captured machine comes along (two from twice this number)
+  raidOutlying: 0.6,            // chance a raid goes for a Drop-off or another building away from the Truck, not the Truck itself
+  raidDistance: 1150,           // how far from the Truck they gather
+  warnShort: 15,                // seconds of warning with no recon
+  warnLong: 75,                 // with a working Sensor Tower, a Scanner Array or a Scout Drone near where they gather
+  // Drop-pod machines from the space war overhead: strong, hostile to everyone, rare early and common late
+  podFrom: 240, podEvery: 40,   // first chance at 4:00, then one roll every 40 s
+  podChance: 0.05, podRamp: 0.02, podMax: 0.35, // chance per roll, + per minute after podFrom, capped
+  podWarn: 10, podNearBase: 0.35, podPair: 900, // warning; share that lands near the base; after this time a pod carries 2 machines
+  // Scaling: attacks grow with the team
+  perLevel: 0.08,               // +8% attack size per average Ground Player level above 1
+  players: 2,                   // Ground Players (2 in this demo; a solo player would be 1)
+};
+const PACE = { calm: { gap: 1.4, size: 0.7, n: 'Calm' }, normal: { gap: 1, size: 1, n: 'Normal' }, busy: { gap: 0.72, size: 1.35, n: 'Busy' } };
+
+// ---------------------------------------------------------------- the rules: pure logic, no page
+const Sim = (() => {
+  const W = 3600, H = 2400, C = 50, GW = W / C, GH = H / C;
+  // m: Metal Ingots, rare: Rare Metals, sup: Unit cap it takes, r: size, cd: seconds between shots, pack: seconds to pack (unpacking takes 25% longer)
+  const DEF = {
+    robot:    { n: 'Robot', m: 50, time: 7, hp: 60, r: 13, sp: 80, sup: 1, sight: 220, at: 'truck', about: 'Gathers Wreckage and carries it to a drop-off. Builds and repairs.' },
+    drone:    { n: 'Scout Drone', m: 60, time: 7, hp: 45, r: 9, sp: 190, sup: 1, sight: 450, fly: 1, at: 'truck', about: 'Recon. Flies fast and sees far. Park it where raids gather to see them coming early. Can\'t fight.' },
+    guard:    { n: 'Guard Robot', m: 80, time: 10, hp: 110, r: 13, sp: 75, sup: 1, sight: 240, army: 1, dmg: 5, cd: 0.7, range: 160, at: 'workshop', about: 'A small gun on tracks. Much weaker than a Ground Player: it guards, it doesn\'t conquer.' },
+    gunship:  { n: 'Combat Drone', m: 110, rare: 1, time: 12, hp: 70, r: 10, sp: 150, sup: 1, sight: 260, fly: 1, army: 1, dmg: 4, cd: 0.5, range: 140, at: 'workshop', about: 'Flies over rocks to help where it\'s needed. Fragile.' },
+    soldier:  { n: 'Soldier', hp: 420, r: 12, sp: 96, sight: 300, gp: 1, dmg: 16, cd: 0.45, range: 210, about: 'A Ground Player (the computer plays them here). Clears the way and guards the Miner. Right-click to Ping, D for a Resupply drop.' },
+    miner:    { n: 'Miner', hp: 300, r: 12, sp: 90, sight: 260, gp: 1, dmg: 6, cd: 0.6, range: 170, about: 'A Ground Player. Opens Wreckage fast, carries 30 Ingots, builds field camps far from the Truck.' },
+    crawler:  { n: 'Crawler', hp: 28, r: 8, sp: 112, sight: 210, dmg: 4, cd: 0.6, range: 20, melee: 1, xp: 1 },
+    stray:    { n: 'Stranded', hp: 70, r: 11, sp: 80, sight: 250, dmg: 5, cd: 0.7, range: 140, xp: 3 },
+    machine:  { n: 'Drop-pod machine', hp: 650, r: 20, sp: 52, sight: 320, dmg: 20, cd: 1.1, range: 190, xp: 20 },
+    boss:     { n: 'Boss', hp: 2000, r: 32, sp: 44, sight: 330, dmg: 28, cd: 1.6, range: 220, splash: 70, xp: 80 },
+    truck:    { n: 'Truck', hp: 3000, r: 38, sp: 40, sight: 380, b: 1, dmg: 12, cd: 0.6, range: 230 },
+    turret:   { n: 'Turret', m: 90, time: 10, hp: 320, r: 15, sight: 300, b: 1, dmg: 12, cd: 0.7, range: 240, pack: 6, about: 'Shoots enemies that come close.' },
+    wall:     { n: 'Wall', m: 20, time: 4, hp: 450, r: 16, sight: 60, b: 1, pack: 3, about: 'Cheap and tough. Enemies walk around it or stop to break it.' },
+    depot:    { n: 'Drop-off', m: 100, time: 12, hp: 380, r: 24, sight: 240, b: 1, drop: 1, pack: 8, reach: 1.6, about: 'Anyone can drop Salvage off here instead of walking to the Truck. Can stand a bit further out.' },
+    sensor:   { n: 'Sensor Tower', m: 90, time: 10, hp: 200, r: 14, sight: 650, b: 1, recon: 1, pack: 6, about: 'Sees far, and raids show up on the Scanner long before they arrive.' },
+    workshop: { n: 'Workshop', m: 150, time: 16, hp: 600, r: 32, sight: 240, b: 1, pack: 12, about: 'Makes Guard Robots and Combat Drones.' },
+    camp:     { n: 'Field camp', hp: 300, r: 22, sight: 260, b: 1, drop: 1, dmg: 7, cd: 0.8, range: 200, about: 'Built by the Ground Players. Drop-off and respawn point. It doesn\'t move: it stays until destroyed or abandoned.' },
+    crate:    { n: 'Packed building', hp: 160, r: 18, sp: 34, sight: 160, about: 'A building on wheels. Slow and fragile, and it does nothing until it\'s unpacked.' },
+  };
+  const MODS = {
+    fab:    { n: 'Fabricator', space: 2, fixed: 1, col: '#e8ecf2', about: 'Makes Robots and Scout Drones.' },
+    gun:    { n: 'Auto Turret', key: 'z', space: 1, m: 80, time: 12, col: '#22262e', about: 'A gun on the Truck. Rides along when the Truck moves.' },
+    scan:   { n: 'Scanner Array', key: 'x', space: 1, m: 100, time: 14, col: '#2ec4b0', about: 'The Truck sees further, and raids show up on the Scanner long before they arrive.' },
+    repair: { n: 'Repair Bay', key: 'c', space: 1, m: 90, time: 12, col: '#5cc98a', about: 'Slowly repairs the Truck and everything of yours within 240.' },
+    pad:    { n: 'Launch Pad', key: 'n', space: 3, m: 200, rare: 2, time: 20, col: '#ffd23f', about: 'Needed for the Rocket. The first stage Deploys the Truck: it can\'t move until launch.' },
+  };
+  const TECH = {
+    cap:     { n: 'More Units', key: 'm', lv: [6, 9, 12, 16, 20], m: [120, 200, 300, 400], rare: [0, 1, 2, 3], time: 25, about: 'Lets you have more Units at once. Robots count too.' },
+    cutters: { n: 'Robot cutters', key: 'j', m: [100, 220], rare: [0, 1], time: 25, about: 'Robots gather 30% faster per level.' },
+    expand:  { n: 'Truck Expansion', key: 'y', m: [200, 350], rare: [1, 2], time: 30, about: 'Makes the Truck bigger: 3 more slots for Modules. It can\'t move while it expands.' },
+    guns:    { n: 'Turret guns', key: 'k', m: [150, 280], rare: [1, 2], time: 25, about: 'Turrets, the Truck and field camps do 20% more damage per level.' },
+  };
+  const UP = { // each building's own upgrade: two levels
+    turret:   { n: 'Bigger gun', m: [90, 160], rare: [0, 1], time: 14, hp: 0.3, about: '+40% damage and +30% health per level.' },
+    depot:    { n: 'Sorter', m: [120, 200], rare: [0, 1], time: 16, hp: 0.2, about: '+15% Ingots from everything dropped off here, per level.' },
+    workshop: { n: 'Better Units', m: [150, 260], rare: [1, 2], time: 20, hp: 0.2, about: 'All Guard Robots and Combat Drones get +25% damage and health per level.' },
+    wall:     { n: 'Thicker', m: [25, 50], rare: [0, 0], time: 5, hp: 0.6, about: '+60% health per level.' },
+    sensor:   { n: 'Longer range', m: [80, 140], rare: [0, 1], time: 12, hp: 0.2, about: 'Sees 25% further per level.' },
+  };
+  const maxOf = (k, lvl) => DEF[k].hp * (1 + (UP[k] ? UP[k].hp : 0) * (lvl || 0));
+  const STAGES = [{ n: 'Frame', m: 300, rare: 0, part: 0 }, { n: 'Hull', m: 400, rare: 2, part: 0 }, { n: 'Engines', m: 450, rare: 3, part: 1 }, { n: 'Flight computer', m: 500, rare: 4, part: 1 }];
+  const R = { reach: 600, stage: 40, launch: 60, contest: 230, queue: 5, space: 6, respawn: 12, carry: 30, campCost: 60, campMax: 3, campDist: 800, campBuild: 6, abandon: 150, bossLevel: 4, dropCost: 40, dropCd: 20, buff: 30 };
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const cl = (v, a, b) => Math.max(a, Math.min(b, v)), inX = x => cl(x, 30, W - 30), inY = y => cl(y, 30, H - 30);
+  function rnd(s) { s.seed = (s.seed + 0x6D2B79F5) | 0; let t = s.seed; t = Math.imul(t ^ (t >>> 15), 1 | t); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+  const HOME = { x: 480, y: 1900 };
+  const LAIRS = [{ x: 2250, y: 360 }, { x: 3230, y: 1950 }]; // the marked boss spots
+  const CAMPS = [[1300, 1150], [1950, 1850], [2700, 950]]; // Stranded camps guarding sealed Wreckage
+  const ROCKS = [];
+  {
+    const g = { seed: 41 }, keep = [[HOME.x, HOME.y, 430], ...LAIRS.map(p => [p.x, p.y, 260]), ...CAMPS.map(([x, y]) => [x, y, 190])];
+    for (let i = 0; i < 2500 && ROCKS.length < 70; i++) {
+      const x = 80 + rnd(g) * (W - 160), y = 80 + rnd(g) * (H - 160), r = 22 + rnd(g) * 42;
+      if (keep.some(([p, q, d]) => Math.hypot(x - p, y - q) < d + r) || ROCKS.some(k => Math.hypot(k.x - x, k.y - y) < k.r + r + 95)) continue;
+      ROCKS.push({ x, y, r });
+    }
+  }
+  function clear(x, y, pad) { // the nearest spot that isn't inside a rock
+    for (const k of ROCKS) { const d = Math.hypot(x - k.x, y - k.y), need = k.r + pad; if (d < need) { const ux = d > 0.1 ? (x - k.x) / d : 1, uy = d > 0.1 ? (y - k.y) / d : 0; x = k.x + ux * need; y = k.y + uy * need; } }
+    return { x: inX(x), y: inY(y) };
+  }
+
+  const get = (s, id) => s.byId.get(id) || null;
+  const own = (s, k) => s.ents.filter(e => e.team === 'blue' && (!k || e.kind === k));
+  const isArmy = e => !!DEF[e.kind].army, isB = e => !!DEF[e.kind].b, isGP = e => !!DEF[e.kind].gp, isUnit = e => e.team === 'blue' && !!DEF[e.kind].sup;
+  const up = e => e.built >= 1 && !e.pack && !e.unpack && e.kind !== 'crate' && !e.gone; // a building that works right now
+  const hostile = (a, b) => a.team !== b.team && (a.team === 'blue' || b.team === 'blue' || a.team === 'machine' || b.team === 'machine');
+  const truckOf = s => get(s, s.truck);
+  function add(s, kind, team, x, y, more) {
+    const d = DEF[kind], p = d.fly ? { x: inX(x), y: inY(y) } : clear(x, y, d.r);
+    const e = { id: 'e' + s.n++, kind, team, ...p, px: p.x, py: p.y, hp: d.hp, max: d.hp, a: -0.6, o: { t: 'idle' }, q: [], post: { ...p }, cd: 0, look: rnd(s) * 0.3, stuck: 0, carry: null, built: 1, jobs: [], rally: null, hitAt: -99, ...more };
+    s.ents.push(e); s.byId.set(e.id, e); return e;
+  }
+  function wreck(s, res, x, y, amt, fall, sealed) { // res: metal | rare | part
+    const p = clear(x, y, res === 'metal' ? 42 : 30), w = { id: 'w' + s.n++, res, ...p, amt, max: amt, seal: sealed ? 100 : 0, landAt: fall ? s.t + fall : 0, down: !fall, r: res === 'metal' ? (amt > 800 ? 26 : 20) : sealed ? 28 : 16, known: false, a: rnd(s) * 6 };
+    s.wrecks.push(w); s.byId.set(w.id, w); return w;
+  }
+  function create(pace = 'normal', seed = 1) {
+    const s = { t: 0, seed: seed * 7919, n: 1, ents: [], byId: new Map(), wrecks: [], fx: [], log: [], winner: null, why: '', pace, m: 250, rare: 0, part: 0, tech: { cap: 0, cutters: 0, expand: 0, guns: 0 }, doing: null, rq: [], cons: null, cq: [], arm: 0, rocket: 0, site: null, alert: null, got: 0, kills: 0, lost: 0, gpDeaths: 0, vis: new Uint8Array(GW * GH), seen: new Uint8Array(GW * GH), next: { wreck: RHYTHM.wreckFirst, pod: RHYTHM.podFrom }, pods: [], drops: [], respawn: [], dropAt: -99, look: 0, think: 0, raid: null, raids: 0, xp: { soldier: 0, miner: 0 } };
+    const T = add(s, 'truck', 'blue', HOME.x, HOME.y, { mods: [{ k: 'fab' }, { k: 'gun' }] }); s.truck = T.id;
+    for (let i = 0; i < 4; i++) add(s, 'robot', 'blue', HOME.x + 80 + (i % 2) * 46, HOME.y + 20 + (i >> 1) * 60);
+    add(s, 'drone', 'blue', HOME.x - 60, HOME.y - 70);
+    add(s, 'soldier', 'blue', HOME.x + 150, HOME.y - 70, { lv: 1, xp: 0, carry: null }); add(s, 'miner', 'blue', HOME.x + 120, HOME.y - 120, { lv: 1, xp: 0, carry: { metal: 0, rare: 0, part: 0 } });
+    const g = { seed: s.seed };
+    for (let i = 0; i < 5; i++) { const a = -1.2 + i * 0.55 + rnd(g) * 0.3, d = 230 + i * 45; wreck(s, 'metal', HOME.x + Math.cos(a) * d, HOME.y + Math.sin(a) * d, 520); }
+    for (let i = 0; i < 26; i++) { const x = 500 + rnd(g) * (W - 650), y = 150 + rnd(g) * (H - 300); if (Math.hypot(x - HOME.x, y - HOME.y) < 600) continue; const far = Math.hypot(x - HOME.x, y - HOME.y), w = wreck(s, 'metal', x, y, Math.round(500 + far * 0.25)); if (far > 1400 && rnd(g) < 0.35) for (let k = 0; k < 2; k++) add(s, 'crawler', 'stray', w.x + 40 * Math.cos(k * 3), w.y + 40 * Math.sin(k * 3), { o: { t: 'guard', leash: 300 } }); }
+    for (const [x, y] of CAMPS) { const w = wreck(s, 'rare', x, y, 3, 0, true); for (let i = 0; i < 4; i++) add(s, 'stray', 'stray', w.x + Math.cos(i * 1.6) * 64, w.y + Math.sin(i * 1.6) * 64, { o: { t: 'guard', leash: 330 } }); }
+    for (const p of LAIRS) { add(s, 'boss', 'stray', p.x, p.y, { o: { t: 'guard', leash: 420 }, a: 2.5 }); wreck(s, 'metal', p.x + 120, p.y + 60, 1200); }
+    planRaid(s); look(s); return s;
+  }
+  const cell = (x, y) => cl(Math.floor(y / C), 0, GH - 1) * GW + cl(Math.floor(x / C), 0, GW - 1);
+  const sees = (s, e) => s.vis[cell(e.x, e.y)] > 0, explored = (s, x, y) => s.seen[cell(x, y)] > 0;
+  const sightOf = (s, e) => e.kind === 'truck' ? (hasMod(e, 'scan') ? 620 : DEF.truck.sight) : e.built < 1 || e.unpack || e.pack ? 110 : DEF[e.kind].sight * (e.kind === 'sensor' ? 1 + 0.25 * (e.lvl || 0) : 1);
+  function look(s) {
+    s.vis.fill(0);
+    for (const e of s.ents) {
+      if (e.team !== 'blue') continue; const v = sightOf(s, e), x0 = Math.max(0, Math.floor((e.x - v) / C)), x1 = Math.min(GW - 1, Math.floor((e.x + v) / C)), y0 = Math.max(0, Math.floor((e.y - v) / C)), y1 = Math.min(GH - 1, Math.floor((e.y + v) / C));
+      for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) if (((i + 0.5) * C - e.x) ** 2 + ((j + 0.5) * C - e.y) ** 2 < v * v) { s.vis[j * GW + i] = 1; s.seen[j * GW + i] = 1; }
+    }
+    for (const w of s.wrecks) if (w.down && sees(s, w)) w.known = true;
+  }
+  const hasMod = (T, k) => !!T && T.mods.some(m => m.k === k);
+  const space = s => R.space + 3 * s.tech.expand;
+  const spaceUsed = s => { const T = truckOf(s); return T.mods.reduce((n, m) => n + MODS[m.k].space, 0) + (s.cons ? MODS[s.cons.k].space : 0) + s.cq.reduce((n, k) => n + MODS[k].space, 0); };
+  const cap = s => TECH.cap.lv[s.tech.cap];
+  const used = s => s.ents.reduce((n, e) => n + (e.team === 'blue' ? (DEF[e.kind].sup || 0) + e.jobs.reduce((k, j) => k + DEF[j.k].sup, 0) : 0), 0);
+  const fx = (s, o) => { s.fx.push({ t: s.t, ...o }); if (s.fx.length > 300) s.fx.splice(0, 60); };
+  const say = (s, text, p, bad) => { s.log.push({ t: s.t, text, x: p && p.x, y: p && p.y, bad }); if (s.log.length > 60) s.log.shift(); };
+  const level = xp => { let L = 1; while (L < 10 && xp >= 5 * L * (L + 1)) L++; return L; };
+  const avgLevel = s => (level(s.xp.soldier) + level(s.xp.miner)) / 2;
+  const sizeMul = s => PACE[s.pace].size * (1 + RHYTHM.perLevel * (avgLevel(s) - 1)) * (0.5 + 0.25 * RHYTHM.players);
+  const gapMul = s => PACE[s.pace].gap;
+
+  // ---- moving
+  let SOLID = ROCKS; // rocks and buildings, refreshed every tick
+  function go(e, x, y, dt, near = 3) {
+    const d = DEF[e.kind]; let dx = x - e.x, dy = y - e.y; const far = Math.hypot(dx, dy); if (far <= near) { e.moving = false; return true; }
+    dx /= far; dy /= far;
+    if (e.flip > 0) e.flip -= dt;
+    if (!d.fly) for (const k of SOLID) { // round a rock that's in the way, by the shorter side
+      if (k.id === e.id || Math.hypot(k.x - x, k.y - y) < k.r + d.r + 4) continue; const rx = k.x - e.x, ry = k.y - e.y, q = Math.hypot(rx, ry), pad = k.r + d.r + 5; if (q > pad + 28 || q > far + k.r || rx * dx + ry * dy <= 0) continue;
+      const off = rx * dy - ry * dx; if (Math.abs(off) > pad) continue;
+      const side = (off >= 0 ? 1 : -1) * (e.flip > 0 ? -1 : 1), f = q < pad + 3 ? 1 : 0.7; dx = -ry / q * side * f + dx * (1 - f); dy = rx / q * side * f + dy * (1 - f); const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n; break;
+    }
+    const st = Math.min(far, d.sp * dt), bx = e.x, by = e.y; e.x = inX(e.x + dx * st); e.y = inY(e.y + dy * st); if (!d.fly) Object.assign(e, clear(e.x, e.y, d.r));
+    const to = Math.atan2(dy, dx); e.a += Math.atan2(Math.sin(to - e.a), Math.cos(to - e.a)) * Math.min(1, dt * 9);
+    const net = far - Math.hypot(x - e.x, y - e.y); e.stuck = net < st * 0.25 ? e.stuck + dt : Math.max(0, e.stuck - dt * 2); e.moving = Math.hypot(e.x - bx, e.y - by) > 0.1;
+    if (e.stuck > 1.5 && far >= 110 && !(e.flip > 0)) { e.flip = 2; e.stuck = 0; }
+    if (e.stuck > 1.2 && far < 110) { e.stuck = 0; return true; } // a crowd is standing on the spot: close enough
+    return false;
+  }
+  function apart(s) { // Units are solid: no two ever share a spot
+    const L = s.ents, n = L.length;
+    for (let turn = 0; turn < 4; turn++) { let hit = false;
+      for (let i = 0; i < n; i++) { const a = L[i], A = DEF[a.kind]; for (let j = i + 1; j < n; j++) {
+        const b = L[j], B = DEF[b.kind], need = A.r + B.r + 1, dx = b.x - a.x; if (dx > need || dx < -need) continue; const dy = b.y - a.y; if (dy > need || dy < -need || !!A.fly !== !!B.fly || (A.b && B.b)) continue;
+        const q = Math.hypot(dx, dy); if (q >= need - 0.05) continue; hit = true;
+        let ux = q > 0.01 ? dx / q : Math.cos(i), uy = q > 0.01 ? dy / q : Math.sin(i); const p = need - q, fa = A.b ? 0 : B.b ? 1 : a.moving && !b.moving ? 0.7 : b.moving && !a.moving ? 0.3 : 0.5, side = turn ? 0 : p * 0.6; // and they step aside to pass each other
+        if (!A.b) { a.x -= ux * p * fa - uy * side * fa; a.y -= uy * p * fa + ux * side * fa; } if (!B.b) { b.x += ux * p * (1 - fa) - uy * side * (1 - fa); b.y += uy * p * (1 - fa) + ux * side * (1 - fa); }
+      } }
+      for (const e of L) { const d = DEF[e.kind]; if (d.b) continue; if (d.fly) { e.x = inX(e.x); e.y = inY(e.y); } else Object.assign(e, clear(e.x, e.y, d.r)); }
+      if (!hit) break;
+    }
+  }
+  function reach(e, p, near, dt) { // go and stand beside something. In a crowd, the second row counts too
+    const q = dist(e, p); if (e.at === p.id && q < near + 34) { e.moving = false; return true; } e.at = null;
+    if (go(e, p.x, p.y, dt, near) || (e.stuck > 0.5 && q < near + 26)) { e.at = p.id; e.stuck = 0; return true; } return false;
+  }
+  function next(e) { e.o = e.q.shift() || { t: 'idle' }; e.tgt = null; e.at = null; e.stuck = 0; e.post = { x: e.x, y: e.y }; }
+  const nearest = (p, L) => { let b = null, d = 1e9; for (const q of L) { const k = dist(p, q); if (k < d) { d = k; b = q; } } return b; };
+
+  // ---- fighting
+  function hurt(s, by, e, amt) {
+    if (e.hp <= 0) return; const A = DEF[by.kind];
+    if (by.team === 'blue' && (A.b || by.kind === 'truck')) amt *= 1 + 0.2 * s.tech.guns;
+    if (e.kind === 'crate' || e.pack || e.unpack || e.built < 1) amt *= 1.5;
+    e.hp -= amt; e.hitAt = s.t; e.by = by.id;
+    if (e.team === 'blue' && (!s.alert || s.t - s.alert.t > 5 || isB(e))) s.alert = { t: s.t, x: e.x, y: e.y, kind: e.kind, first: !s.alert || s.t - s.alert.t > 9 ? s.t : s.alert.first };
+    if (e.hp > 0) return;
+    fx(s, { k: 'boom', x: e.x, y: e.y, r: DEF[e.kind].r * 1.8, team: e.team });
+    if (e.team === 'blue') { s.lost++; if (isGP(e)) say(s, `The ${DEF[e.kind].n} is down. Back in ${R.respawn}s`, e, true); return; }
+    if (by.team === 'blue') { s.kills++; const xp = DEF[e.kind].xp || 0; for (const q of s.ents) if (isGP(q) && q.hp > 0 && (q === by || dist(q, e) < 500)) gain(s, q, q === by ? xp : xp / 2); }
+    if (e.kind === 'stray' && rnd(s) < 0.3) wreck(s, 'rare', e.x, e.y, 1);
+    if (e.kind === 'machine') { wreck(s, 'rare', e.x, e.y, 2); if (rnd(s) < 0.25) { wreck(s, 'part', e.x + 30, e.y, 1); say(s, 'The machine dropped a Rocket Part', e); } }
+    if (e.kind === 'boss') { wreck(s, 'part', e.x, e.y, 1); wreck(s, 'rare', e.x + 40, e.y + 10, 4); wreck(s, 'metal', e.x - 50, e.y + 20, 400); say(s, 'Boss down! A Rocket Part, Rare Metals and Ingots to carry home', e); fx(s, { k: 'ready' }); }
+  }
+  function gain(s, e, xp) { const was = e.lv; s.xp[e.kind] += xp; e.xp = s.xp[e.kind]; e.lv = level(e.xp); if (e.lv > was) { const m = DEF[e.kind].hp * (1 + 0.12 * (e.lv - 1)); e.hp += m - e.max; e.max = m; say(s, `The ${DEF[e.kind].n} reached level ${e.lv}`, e); fx(s, { k: 'ready' }); } }
+  function dmgOf(s, e) { // one shot, with levels and upgrades
+    let k = DEF[e.kind].dmg || 0; if (isGP(e)) k *= (1 + 0.15 * (e.lv - 1)) * (e.buff > s.t ? 1.3 : 1); if (e.kind === 'truck') k *= e.mods.filter(m => m.k === 'gun').length;
+    if (e.kind === 'turret') k *= 1 + 0.4 * (e.lvl || 0); if (isArmy(e) && e.team === 'blue') k *= 1 + 0.25 * s.arm; return k;
+  }
+  const power = (s, e) => dmgOf(s, e) * (e.team === 'blue' && isB(e) ? 1 + 0.2 * s.tech.guns : 1);
+  function shoot(s, e, g) {
+    const d = DEF[e.kind]; e.aim = Math.atan2(g.y - e.y, g.x - e.x); if (!isB(e)) e.a = e.aim; if (e.cd > 0) return; e.cd = d.cd;
+    const dmg = dmgOf(s, e);
+    if (d.melee) { fx(s, { k: 'bite', x: g.x, y: g.y, team: e.team }); return hurt(s, e, g, dmg); }
+    fx(s, { k: 'shot', x: e.x, y: e.y, x2: g.x + (rnd(s) - 0.5) * 8, y2: g.y + (rnd(s) - 0.5) * 8, team: e.team, big: dmg > 14 });
+    if (d.splash) { fx(s, { k: 'blast', x: g.x, y: g.y, r: d.splash }); for (const q of s.ents) if (q.hp > 0 && hostile(e, q) && !DEF[q.kind].fly && dist(q, g) < d.splash + DEF[q.kind].r) hurt(s, e, q, dmg * (q === g ? 1 : 0.5)); }
+    else hurt(s, e, g, dmg);
+  }
+  const gap = (a, b) => dist(a, b) - DEF[b.kind].r;
+  const canSee = (s, e, g) => (e.team === 'blue' ? sees(s, g) : dist(e, g) < DEF[e.kind].sight + DEF[g.kind].r);
+  const range = (s, e) => e.kind === 'truck' && !hasMod(e, 'gun') ? 0 : DEF[e.kind].range;
+  function acquire(s, e, reach) {
+    const d = DEF[e.kind]; let best = null, bs = 1e9;
+    for (const g of s.ents) {
+      if (!hostile(e, g) || g.hp <= 0 || (d.melee && DEF[g.kind].fly)) continue; const q = gap(e, g); if (q > reach || !canSee(s, e, g)) continue;
+      const v = q + (g.kind === 'wall' || g.kind === 'crate' ? 150 : isB(g) ? 40 : 0) + (q <= d.range ? -60 : 0) + g.hp / g.max * 25; if (v < bs) { bs = v; best = g; }
+    }
+    return best;
+  }
+  function stepFighter(s, e, dt) { // Guard Robots, Combat Drones and every enemy
+    const d = DEF[e.kind], o = e.o; e.cd -= dt; e.look -= dt; e.moving = false;
+    if (o.t === 'move') { if (go(e, o.x, o.y, dt, 6)) next(e); return; }
+    if (e.back) { if (go(e, e.post.x, e.post.y, dt, 25)) e.back = false; return; } // walked too far from where it guards: go back, ignoring everything
+    let g = null;
+    if (o.t === 'attack') { g = get(s, o.id); if (!g || g.hp <= 0) return next(e); if (!canSee(s, e, g)) { if (go(e, g.x, g.y, dt, 60)) next(e); return; } }
+    else {
+      g = e.tgt && get(s, e.tgt); if (g && (g.hp <= 0 || !canSee(s, e, g) || gap(e, g) > d.range + 200)) g = null;
+      if (e.look <= 0) { e.look = 0.3 + rnd(s) * 0.1; g = acquire(s, e, o.t === 'hold' ? d.range : d.range + (e.team === 'blue' ? 110 : d.sight)) || g; const b = !g && s.t - e.hitAt < 1 && get(s, e.by); if (b && b.hp > 0 && canSee(s, e, b) && hostile(e, b)) g = b; }
+      const lea = o.t === 'guard' ? o.leash : o.t === 'idle' && e.team === 'blue' ? 330 : 0;
+      if (g && lea && dist(e, e.post) > lea) { e.tgt = null; e.back = true; return; }
+      e.tgt = g ? g.id : null;
+    }
+    if (g) { e.moving = false; if (gap(e, g) <= d.range) return shoot(s, e, g); if (o.t !== 'hold') go(e, g.x, g.y, dt); return; }
+    if (o.t === 'amove') { if (go(e, o.x, o.y, dt, 10)) next(e); }
+    else if (o.t === 'raid') { const T = (o.goal && get(s, o.goal)) || truckOf(s); if (T) go(e, T.x, T.y, dt, 60); }
+    else if (o.t === 'hunt') { // drop-pod machines: walk to whoever is nearest, from any side
+      if (!e.goal || s.t > e.goalAt) { e.goalAt = s.t + 3; const L = s.ents.filter(q => q.team !== 'machine' && q.hp > 0 && !DEF[q.kind].fly && dist(q, e) < 1400); const n = nearest(e, L); e.goal = n ? { x: n.x, y: n.y } : { ...truckOf(s) }; }
+      go(e, e.goal.x, e.goal.y, dt, 40);
+    }
+    else if (o.t === 'guard') { if (dist(e, e.post) > 30) go(e, e.post.x, e.post.y, dt, 25); if (e.kind === 'boss' && s.t - e.hitAt > 6) e.hp = Math.min(e.max, e.hp + 25 * dt); }
+    else if (o.t === 'idle' && e.q.length) next(e);
+  }
+
+  // ---- Robots
+  const dropOffs = (s, part) => s.ents.filter(e => e.team === 'blue' && (e.kind === 'truck' || (!part && DEF[e.kind].drop && up(e) && !e.abandoned)));
+  const can = (s, w) => w.amt > 0 && (w.known || !w.down) && (w.down || w.landAt - s.t < 5);
+  const gatherAt = w => ({ t: 'gather', id: w.id, res: w.res, x: w.x, y: w.y });
+  function deliver(s, e, b, c) { // c: { metal, rare, part }
+    const T = b.kind === 'truck', got = (c.metal || 0) * (b.kind === 'depot' ? 1 + 0.15 * (b.lvl || 0) : 1); s.m += got; s.got += got; s.rare += c.rare || 0; s.part += c.part || 0; if (b.kind === 'camp') b.used = s.t;
+    if (c.rare) say(s, `${c.rare} Rare Metal${c.rare > 1 ? 's' : ''} delivered`, b); if (c.part) say(s, 'A Rocket Part is on the Truck', b); fx(s, { k: 'drop', x: b.x, y: b.y }); return T;
+  }
+  function stepRobot(s, e, dt) {
+    const o = e.o; e.moving = false;
+    if (o.t === 'move') { if (go(e, o.x, o.y, dt, 6)) next(e); return; }
+    if (o.t === 'build') {
+      const b = get(s, o.id);
+      if (!b || b.hp <= 0 || b.kind === 'crate' || (b.built >= 1 && b.hp >= b.max)) return next(e);
+      if (reach(e, b, DEF[b.kind].r + 16, dt)) {
+        e.a = Math.atan2(b.y - e.y, b.x - e.x); e.work = s.t;
+        if (b.built < 1) { const k = dt / DEF[b.kind].time; b.built = Math.min(1, b.built + k); b.hp = Math.min(b.max, b.hp + b.max * 0.9 * k); if (b.built >= 1) { say(s, `${DEF[b.kind].n} ready`, b); fx(s, { k: 'ready' }); } } else b.hp = Math.min(b.max, b.hp + 14 * dt);
+      }
+      return;
+    }
+    if (o.t !== 'gather') return;
+    const fast = 1 + 0.3 * s.tech.cutters; let w = get(s, o.id); if (w && !can(s, w)) w = null;
+    const full = e.carry && e.carry.n >= (e.carry.k === 'metal' ? 10 : 1);
+    if (full || (e.carry && !w)) {
+      const b = nearest(e, dropOffs(s, e.carry.k === 'part')); if (!b || !reach(e, b, DEF[b.kind].r + 16, dt)) return;
+      deliver(s, e, b, { [e.carry.k]: e.carry.n }); e.carry = null; e.stuck = 0; return;
+    }
+    if (!w) return next(e); // that heap is gone
+    if (reach(e, w, w.r + 16, dt)) {
+      if (!w.down) return; e.a = Math.atan2(w.y - e.y, w.x - e.x); e.work = s.t;
+      if (w.seal > 0) { w.seal -= 4.5 * fast * dt; if (w.seal <= 0) fx(s, { k: 'open', x: w.x, y: w.y }); return; }
+      if (w.res === 'metal') { if (!e.carry || e.carry.k !== 'metal') e.carry = { k: 'metal', n: 0 }; const a = Math.min(2.6 * fast * dt, w.amt, 10 - e.carry.n); e.carry.n += a; w.amt -= a; if (e.carry.n > 9.99) e.carry.n = 10; if (w.amt < 0.01) w.amt = 0; }
+      else { e.pull = (e.pull || 0) + dt * fast; if (e.pull >= 3.5) { e.pull = 0; w.amt--; e.carry = { k: w.res, n: 1 }; } }
+    }
+  }
+  function stepPacked(s, c, dt) { // a packed building drives itself, and unpacks on arrival if it was told to
+    const o = c.o; if (o.t !== 'move' || !go(c, o.x, o.y, dt, 6)) return; next(c); if (!o.unpack) return;
+    const bad = canPlace(s, c.holds, c.x, c.y, c.id); if (bad) say(s, `Can't unpack there: ${bad}`, c, true); else unpack(s, c);
+  }
+  function unpack(s, c) { const k = c.holds, f = c.hp / c.max; c.kind = k; c.max = maxOf(k, c.lvl); c.hp = c.max * Math.max(0.2, f); c.unpack = DEF[k].pack * 1.25; c.holds = null; c.o = { t: 'idle' }; c.q = []; c.moving = false; c.px = c.x; c.py = c.y; c.post = { x: c.x, y: c.y }; }
+
+  // ---- Ground Players, played by the computer. The Operator can only Ping them and send drops
+  const threatW = { crawler: 0.5, stray: 1, machine: 4, boss: 6 };
+  function thinkGP(s) {
+    const S = own(s, 'soldier')[0], M = own(s, 'miner')[0], T = truckOf(s);
+    if (S) {
+      const pinged = S.ping && s.t < S.ping.until;
+      const base = s.ents.filter(e => e.team !== 'blue' && dist(e, T) < 650 && sees(s, e)).reduce((n, e) => n + (threatW[e.kind] || 0), 0);
+      const boss = s.ents.filter(e => e.kind === 'boss').sort((a, b) => dist(a, S) - dist(b, S))[0];
+      if (pinged) { S.mode = 'ping'; S.o = { t: 'move', x: S.ping.x, y: S.ping.y }; if (dist(S, S.ping) < 70) S.ping = null; }
+      else if (base >= 3 && T.hp < T.max * 0.6 && dist(S, T) < 2500) { // only when the base is really losing: holding it is the Operator's job
+         S.mode = 'defend'; S.o = { t: 'move', x: T.x + 60, y: T.y - 60 }; }
+      else if (boss && (S.mode === 'boss' ? S.hp > S.max * 0.3 : S.lv >= R.bossLevel && S.hp > S.max * 0.75 && M)) { S.mode = 'boss'; S.o = dist(S, boss) > 170 ? { t: 'move', x: boss.x, y: boss.y } : { t: 'idle' }; }
+      else if (S.hp < S.max * 0.3 || (S.mode === 'hurt' && S.hp < S.max * 0.7)) { S.mode = 'hurt'; const b = nearest(S, dropOffs(s)); S.o = dist(S, b) > 110 ? { t: 'move', x: b.x + 60, y: b.y + 40 } : { t: 'idle' }; }
+      else if (M) { const near = s.ents.filter(e => hostile(S, e) && e.team !== 'blue' && dist(e, M) < 450 && e.kind !== 'boss').sort((a, b) => dist(a, M) - dist(b, M))[0]; const foe = near || s.ents.filter(e => (e.kind === 'stray' || e.kind === 'crawler') && e.o.t === 'guard' && dist(e, M) < 1100).sort((a, b) => dist(a, S) - dist(b, S))[0];
+        if (foe) { S.mode = near ? 'escort' : 'clear'; S.o = gap(S, foe) > 150 ? { t: 'move', x: foe.x, y: foe.y } : { t: 'idle' }; }
+        else { // nothing to fight near the Miner: scout the dark ground ahead, but stay within reach
+          if (S.scout && (explored(s, S.scout.x, S.scout.y) || s.t > S.scout.until)) S.scout = null;
+          if (!S.scout) { let best = null, bs = 1e9; for (let i = 0; i < 40; i++) { const a = rnd(s) * 6.283, d = 250 + rnd(s) * 750, q = clear(M.x + Math.cos(a) * d, M.y + Math.sin(a) * d, 14); if (explored(s, q.x, q.y) || LAIRS.some(l => dist(l, q) < 480)) continue; const v = dist(S, q) + dist(M, q) * 0.5; if (v < bs) { bs = v; best = q; } } if (best) S.scout = { ...best, until: s.t + 25 }; }
+          S.mode = S.scout ? 'scout' : 'follow'; S.o = S.scout ? { t: 'move', x: S.scout.x, y: S.scout.y } : dist(S, M) > 140 ? { t: 'move', x: M.x - 60, y: M.y + 40 } : { t: 'idle' }; }
+      }
+      else { S.mode = 'home'; S.o = dist(S, T) > 160 ? { t: 'move', x: T.x + 90, y: T.y - 90 } : { t: 'idle' }; }
+    }
+    if (M) {
+      const c = M.carry, load = c.metal + c.rare * 10 + c.part * 30, pinged = M.ping && s.t < M.ping.until;
+      if (M.o.t === 'camp') return;
+      if (pinged) { M.mode = 'ping'; if (dist(M, M.ping) > 70) { M.o = { t: 'move', x: M.ping.x, y: M.ping.y }; return; } M.ping = null; const w = nearest(M, s.wrecks.filter(w => can(s, w) && dist(w, M) < 400)); if (w) M.o = { t: 'mine', id: w.id }; return; }
+      if (M.o.t === 'deliver' && load > 0) return;
+      if (load >= R.carry || c.part || (M.hp < M.max * 0.3 && load > 0)) { M.o = { t: 'deliver' }; return; }
+      if (M.hp < M.max * 0.3) { M.mode = 'hurt'; const b = nearest(M, dropOffs(s)); M.o = { t: 'move', x: b.x + 50, y: b.y + 50 }; return; }
+      if (S && S.mode === 'boss') { const loot = s.wrecks.find(w => w.down && w.res === 'part'); if (loot && dist(loot, S) < 600) { M.o = { t: 'mine', id: loot.id }; return; } M.mode = 'boss'; M.o = dist(M, S) > 160 ? { t: 'move', x: S.x - 80, y: S.y + 60 } : { t: 'idle' }; return; }
+      const cur = M.o.t === 'mine' && get(s, M.o.id); if (cur && can(s, cur)) return;
+      const home = dropOffs(s), danger = w => s.ents.some(e => (e.kind === 'boss' || e.kind === 'machine') && dist(e, w) < 450), score = w => dist(M, w) + dist(w, nearest(w, home)) * 0.5 - (w.res === 'rare' ? 500 : w.res === 'part' ? 2500 : 0) + (w.seal ? 100 : 0);
+      const w = s.wrecks.filter(w => w.amt > 0 && (w.known || dist(w, M) < 300) && w.down && !danger(w)).sort((a, b) => score(a) - score(b))[0];
+      M.mode = 'mine'; if (w) M.o = { t: 'mine', id: w.id }; else if (load > 0) M.o = { t: 'deliver' }; else M.o = dist(M, T) > 200 ? { t: 'move', x: T.x + 120, y: T.y - 40 } : { t: 'idle' };
+    }
+  }
+  function stepGP(s, e, dt) {
+    const d = DEF[e.kind], o = e.o; e.cd -= dt; e.look -= dt; e.moving = false;
+    if (s.t - e.hitAt > 6) e.hp = Math.min(e.max, e.hp + 8 * dt);
+    if (e.look <= 0) { e.look = 0.25; const g = acquire(s, e, d.range); e.tgt = g ? g.id : null; } // they shoot on the move
+    const g = e.tgt && get(s, e.tgt); if (g && g.hp > 0 && gap(e, g) <= d.range) shoot(s, e, g);
+    if (o.t === 'move') { if (go(e, o.x, o.y, dt, 30)) e.o = { t: 'idle' }; return; }
+    if (o.t === 'camp') { e.work = s.t; if ((o.left -= dt) <= 0) { const p = clear(o.x, o.y, DEF.camp.r); add(s, 'camp', 'blue', p.x, p.y, { used: s.t }); say(s, 'The Miner built a field camp: drop-off and respawn point', p); fx(s, { k: 'ready' }); e.o = { t: 'idle' }; } return; }
+    if (o.t === 'deliver') {
+      const c = e.carry, b = nearest(e, dropOffs(s, c.part > 0)); if (!b) return; if (!reach(e, b, DEF[b.kind].r + 16, dt)) return;
+      deliver(s, e, b, c); gain(s, e, c.metal / 15 + c.rare); e.carry = { metal: 0, rare: 0, part: 0 }; e.o = { t: 'idle' }; return;
+    }
+    if (o.t === 'mine') {
+      const w = get(s, o.id), c = e.carry; if (!w || w.amt <= 0) { e.o = { t: 'idle' }; return; }
+      if (!reach(e, w, w.r + 16, dt)) return;
+      if (!o.checked) { o.checked = true; const nd = nearest(w, dropOffs(s)), camps = own(s, 'camp').filter(q => !q.abandoned).length; if ((!nd || dist(nd, w) > R.campDist) && camps < R.campMax && s.m >= R.campCost && w.res !== 'part') { s.m -= R.campCost; const a = Math.atan2(e.y - w.y, e.x - w.x); e.o = { t: 'camp', left: R.campBuild, x: w.x + Math.cos(a) * (w.r + 60), y: w.y + Math.sin(a) * (w.r + 60) }; return; } }
+      if (!w.down) return; e.a = Math.atan2(w.y - e.y, w.x - e.x); e.work = s.t;
+      if (w.seal > 0) { w.seal -= 30 * dt; if (w.seal <= 0) fx(s, { k: 'open', x: w.x, y: w.y }); return; }
+      if (w.res === 'metal') { const a = Math.min(7 * dt, w.amt, R.carry - c.metal); c.metal += a; w.amt -= a; if (w.amt < 0.01) w.amt = 0; if (c.metal >= R.carry - 0.01) e.o = { t: 'deliver' }; }
+      else { e.pull = (e.pull || 0) + dt; if (e.pull >= 1) { e.pull = 0; w.amt--; c[w.res]++; if (w.res === 'part' || c.rare >= 3) e.o = { t: 'deliver' }; } }
+    }
+  }
+
+  // ---- the world's own rhythm: Falling Wreckage, raids, drop pods
+  function planRaid(s) {
+    const prev = s.raid, T = truckOf(s), every = RHYTHM.raidEvery, gp = gapMul(s);
+    const at = !prev ? RHYTHM.raidFirst * gp : Math.max(prev.at + (every[0] + rnd(s) * (every[1] - every[0])) * gp, s.t + RHYTHM.raidQuiet * gp);
+    const toward = Math.atan2(H / 2 - T.y, W * 0.6 - T.x), dir = toward + (rnd(s) - 0.5) * 1.8;
+    s.raid = { n: s.raids + 1, at, dir, ids: [], on: false, quietFrom: prev ? s.t : 0 };
+  }
+  const raidSpot = s => { const T = truckOf(s), r = s.raid; return clear(T.x + Math.cos(r.dir) * RHYTHM.raidDistance, T.y + Math.sin(r.dir) * RHYTHM.raidDistance, 14); };
+  const recon = s => { const T = truckOf(s), p = s.raid && raidSpot(s); return hasMod(T, 'scan') || own(s, 'sensor').some(up) || (p && own(s, 'drone').some(d => dist(d, p) < 500)); };
+  const warnFor = s => (recon(s) ? RHYTHM.warnLong : RHYTHM.warnShort) * Math.max(1, 1);
+  function rhythm(s) {
+    const g = gapMul(s), mul = sizeMul(s);
+    if (s.t > s.next.wreck) { // Falling Wreckage
+      s.next.wreck = s.t + (RHYTHM.wreckEvery + (rnd(s) - 0.5) * 2 * RHYTHM.wreckJitter) * g;
+      const x = 300 + rnd(s) * (W - 600), y = 200 + rnd(s) * (H - 400), rich = rnd(s) < RHYTHM.richShare;
+      const w = rich ? wreck(s, 'rare', x, y, 3, RHYTHM.wreckWarn, true) : wreck(s, 'metal', x, y, 550 + (rnd(s) * 350 | 0), RHYTHM.wreckWarn);
+      if (rnd(s) < RHYTHM.crawlerChance) { const [a, b] = RHYTHM.crawlersPerFall; w.crawlers = Math.max(1, Math.round((a + rnd(s) * (b - a)) * mul)); }
+      say(s, rich ? 'Falling Wreckage with Rare Metals inside' : 'Falling Wreckage', w);
+    }
+    const r = s.raid; // Stranded raids
+    if (!r.on && s.t >= r.at) {
+      r.on = true; s.raids++; const n = Math.min(RHYTHM.raidMax, Math.max(1, Math.round((RHYTHM.raidSize + RHYTHM.raidGrowth * (r.n - 1)) * mul))), p = raidSpot(s), far = own(s).filter(b => isB(b) && b.kind !== 'truck' && b.kind !== 'wall' && dist(b, truckOf(s)) > 220), aim = far.length && rnd(s) < RHYTHM.raidOutlying ? nearest(p, far) : truckOf(s); r.aim = aim.kind;
+      for (let i = 0; i < n; i++) r.ids.push(add(s, 'stray', 'stray', p.x + Math.cos(i * 2.4) * (20 + i * 6), p.y + Math.sin(i * 2.4) * (20 + i * 6), { o: { t: 'raid', goal: aim.id } }).id);
+      if (PACE[s.pace].size >= 1) for (let i = 0; i < Math.min(2, Math.floor(r.n / RHYTHM.raidMachine)); i++) r.ids.push(add(s, 'machine', 'stray', p.x + i * 46, p.y, { o: { t: 'raid', goal: aim.id } }).id); // captured machines come along later on
+      say(s, `Stranded raid: ${r.ids.length} coming for the ${DEF[aim.kind].n}`, p, true);
+    }
+    if (r.on && r.ids.every(id => !get(s, id))) { say(s, 'Raid beaten. It goes quiet for a while', truckOf(s)); planRaid(s); }
+    if (s.t > s.next.pod) { // drop pods
+      s.next.pod = s.t + RHYTHM.podEvery * g; const ch = Math.min(RHYTHM.podMax, RHYTHM.podChance + RHYTHM.podRamp * (s.t - RHYTHM.podFrom) / 60) * PACE[s.pace].size;
+      if (rnd(s) < ch) { const T = truckOf(s), near = rnd(s) < RHYTHM.podNearBase, a = rnd(s) * 6.283, d = 350 + rnd(s) * 350, p = near ? clear(T.x + Math.cos(a) * d, T.y + Math.sin(a) * d, 24) : clear(300 + rnd(s) * (W - 600), 200 + rnd(s) * (H - 400), 24); s.pods.push({ ...p, at: s.t + RHYTHM.podWarn, n: s.t > RHYTHM.podFrom + RHYTHM.podPair ? 2 : 1 }); say(s, near ? 'A drop pod is coming down near the base!' : 'A drop pod is coming down', p, near); }
+    }
+    for (const p of s.pods) if (s.t >= p.at) { p.done = true; fx(s, { k: 'land', x: p.x, y: p.y, r: 30 }); for (let i = 0; i < p.n; i++) add(s, 'machine', 'machine', p.x + i * 46, p.y, { o: { t: 'hunt' } }); for (const e of s.ents) if (!isB(e) && e.hp > 0 && e.kind !== 'machine' && dist(e, p) < 60) hurt(s, { kind: 'machine', team: 'machine', id: 'pod' }, e, 60); }
+    s.pods = s.pods.filter(p => !p.done);
+  }
+
+  // ---- orders: everything the player does goes through here
+  function spots(us, x, y) { // a block facing the way they're going
+    const c = us.reduce((p, e) => ({ x: p.x + e.x / us.length, y: p.y + e.y / us.length }), { x: 0, y: 0 }), a = Math.atan2(y - c.y, x - c.x), L = [...us], n = Math.ceil(Math.sqrt(L.length * 1.8)), rows = Math.ceil(L.length / n), sp = 32;
+    return L.map((e, i) => { const row = Math.floor(i / n), inRow = Math.min(n, L.length - row * n), k = (i % n) - (inRow - 1) / 2, f = (rows - 1) / 2 - row; return [e, { x: inX(x + Math.cos(a) * f * sp - Math.sin(a) * k * sp), y: inY(y + Math.sin(a) * f * sp + Math.cos(a) * k * sp) }]; });
+  }
+  const no = msg => ({ ok: false, msg }), ok = (msg = '') => ({ ok: true, msg });
+  const short = (s, m, rare = 0, part = 0) => (s.m < m ? `Not enough Ingots: ${m} needed` : s.rare < rare ? `Not enough Rare Metals: ${rare} needed` : s.part < part ? `Needs ${part} Rocket Part${part > 1 ? 's' : ''}: bosses and machines drop them` : '');
+  const reachOf = kind => R.reach * (DEF[kind].reach || 1);
+  function canPlace(s, kind, x, y, skip) {
+    const r = DEF[kind].r, T = truckOf(s); if (x < r + 20 || y < r + 20 || x > W - r - 20 || y > H - r - 20) return 'Too close to the edge'; if (!explored(s, x, y)) return 'You haven\'t seen that spot yet';
+    if (skip == null && dist(T, { x, y }) > reachOf(kind)) return `Too far from the Truck (${Math.round(reachOf(kind))} at most). Move the Truck closer`;
+    if (ROCKS.some(k => Math.hypot(k.x - x, k.y - y) < k.r + r + 4)) return 'A rock is in the way'; if (s.ents.some(e => e.id !== skip && (isB(e) || e.kind === 'crate') && dist(e, { x, y }) < DEF[e.kind].r + r + (kind === 'wall' && e.kind === 'wall' ? 2 : 14))) return 'A building is in the way'; if (s.wrecks.some(w => w.known && dist(w, { x, y }) < w.r + r + 4)) return 'Wreckage is in the way'; return '';
+  }
+  const techAt = (s, k) => s.tech[k] + (s.doing && s.doing.key === k ? 1 : 0) + s.rq.filter(q => q.key === k).length; // the level the next order would buy
+  function order(s, o) {
+    if (s.winner) return no(''); const mine = (o.ids || []).map(id => get(s, id)).filter(e => e && e.team === 'blue' && e.hp > 0), us = mine.filter(e => DEF[e.kind].sup || e.kind === 'crate'), T = truckOf(s);
+    const give = (e, n) => { if (o.add && e.o.t !== 'idle') e.q.push(n); else { e.q = []; e.o = n; e.tgt = null; e.stuck = 0; e.look = 0; e.pull = 0; e.at = null; e.back = false; } };
+    const robots = () => { let r = us.filter(e => e.kind === 'robot'); if (!r.length) { const all = own(s, 'robot').filter(e => e.o.t !== 'build'); r = [nearest(o, all.filter(e => e.o.t === 'idle')) || nearest(o, all)].filter(Boolean); } return r; };
+    switch (o.t) {
+      case 'move': case 'amove': {
+        for (const [e, p] of spots(us, o.x, o.y)) give(e, { t: o.t === 'amove' && isArmy(e) ? 'amove' : 'move', ...(DEF[e.kind].fly ? p : clear(p.x, p.y, DEF[e.kind].r)) });
+        if (mine.includes(T) && o.t === 'move') { if (s.site) return no('The Truck is Deployed for the Rocket: it can\'t move until launch'); if (s.doing && s.doing.key === 'expand') return no('The Truck can\'t move while it expands'); T.o = { t: 'move', ...clear(o.x, o.y, 42) }; } return ok();
+      }
+      case 'attack': { const g = get(s, o.id); if (!g || g.team === 'blue') return no(''); us.filter(isArmy).forEach(e => give(e, { t: 'attack', id: g.id })); return ok(); }
+      case 'gather': { const w = get(s, o.id); if (!w || !w.res) return no(''); us.filter(e => e.kind === 'robot').forEach(e => give(e, gatherAt(w))); return ok(); }
+      case 'help': { const b = get(s, o.id); if (!b || b.team !== 'blue' || !isB(b)) return no(''); us.filter(e => e.kind === 'robot').forEach(e => give(e, { t: 'build', id: b.id })); return ok(); }
+      case 'stop': case 'hold': us.forEach(e => { e.q = []; give(e, { t: o.t === 'hold' && isArmy(e) ? 'hold' : 'idle' }); e.post = { x: e.x, y: e.y }; }); if (mine.includes(T)) T.o = { t: 'idle' }; return ok();
+      case 'rally': mine.filter(e => e.kind === 'workshop' || e.kind === 'truck').forEach(e => { e.rally = { x: o.x, y: o.y, id: o.id || null }; }); return ok('Rally point set: new Units go there');
+      case 'build': {
+        if (!['depot', 'turret', 'wall', 'sensor', 'workshop'].includes(o.kind)) return no(''); const d = DEF[o.kind], bad = canPlace(s, o.kind, o.x, o.y) || short(s, d.m); if (bad) return no(bad);
+        const r = robots(); if (!r.length) return no('You need a Robot to build that');
+        s.m -= d.m; const b = add(s, o.kind, 'blue', o.x, o.y, { built: 0, hp: d.hp * 0.1 }); r.forEach(e => give(e, { t: 'build', id: b.id })); return ok();
+      }
+      case 'pack': { const b = mine.find(e => DEF[e.kind].pack); if (!b) return no('Only your ground buildings pack up'); if (b.built < 1) return no('Finish building it first'); if (b.unpack) return no('It\'s still unpacking'); if (b.upg) return no('Wait for the upgrade to finish'); if (b.pack) { b.pack = 0; return ok('Packing cancelled'); } b.pack = DEF[b.kind].pack; return ok(`Packing the ${DEF[b.kind].n}: ${DEF[b.kind].pack}s, and it stops working now`); }
+      case 'unpack': {
+        const c = get(s, o.id); if (!c || c.kind !== 'crate') return no(''); const bad = canPlace(s, c.holds, o.x, o.y, c.id); if (bad) return no(bad);
+        if (dist(c, o) < 12) { unpack(s, c); return ok(`Unpacking: ${Math.round(DEF[c.kind].pack * 1.25)}s`); }
+        give(c, { t: 'move', x: o.x, y: o.y, unpack: true }); return ok(`The packed ${DEF[c.holds].n} drives there, then unpacks`);
+      }
+      case 'mod': {
+        const d = MODS[o.k]; if (!d || d.fixed) return no(''); if (s.cq.length >= R.queue - 1) return no('That queue is full'); if (o.k === 'pad' && (hasMod(T, 'pad') || (s.cons && s.cons.k === 'pad') || s.cq.includes('pad'))) return no('One Launch Pad is enough'); if (spaceUsed(s) + d.space > space(s)) return no(`Not enough Truck space: it needs ${d.space}. Remove a Module or research Truck Expansion`);
+        const bad = short(s, d.m, d.rare); if (bad) return no(bad); s.m -= d.m; s.rare -= d.rare || 0; if (s.cons) { s.cq.push(o.k); return ok(`${d.n} queued`); } s.cons = { k: o.k, left: d.time }; return ok(`Constructing the ${d.n}`);
+      }
+      case 'unqueue': { // o.what: 'mod' or 'tech'; o.i: 0 is the one being made now. Full refund
+        if (o.what === 'mod') { const k = o.i ? s.cq[o.i - 1] : s.cons && s.cons.k; if (!k) return no(''); if (o.i) s.cq.splice(o.i - 1, 1); else s.cons = null; s.m += MODS[k].m; s.rare += MODS[k].rare || 0; return ok('Cancelled and refunded'); }
+        const j = o.i ? s.rq[o.i - 1] : s.doing; if (!j) return no(''); const z = s.rq.map(q => q.key).lastIndexOf(j.key), hit = z >= 0 ? s.rq[z] : j; if (z >= 0) s.rq.splice(z, 1); else s.doing = null; s.m += hit.m; s.rare += hit.rare; return ok('Cancelled and refunded'); // the last level queued goes first
+      }
+      case 'upgrade': {
+        const b = mine.find(e => UP[e.kind]), u = b && UP[b.kind]; if (!b) return no(''); const l = b.lvl || 0; if (!up(b)) return no('It has to be built and unpacked first'); if (b.upg) return no('Already upgrading'); if (l >= u.m.length) return no('Fully upgraded');
+        const bad = short(s, u.m[l], u.rare[l]); if (bad) return no(bad); s.m -= u.m[l]; s.rare -= u.rare[l]; b.upg = u.time; return ok(`Upgrading the ${DEF[b.kind].n}: ${u.time}s`);
+      }
+      case 'unmod': { const m = T.mods[o.i]; if (!m || MODS[m.k].fixed) return no(''); if (m.k === 'pad' && s.site) return no('The Rocket stands on it'); T.mods.splice(o.i, 1); s.m += Math.floor((MODS[m.k].m || 0) / 2); return ok(`${MODS[m.k].n} removed. Half its cost back`); }
+      case 'train': {
+        const d = DEF[o.kind]; if (!d || !d.sup) return no('');
+        let L = (mine.some(e => e.kind === d.at) ? mine : own(s)).filter(e => e.kind === d.at && up(e)); if (!L.length) return no(d.at === 'workshop' ? 'Build a Workshop first (select a Robot, then G)' : ''); L = L.filter(e => e.jobs.length < R.queue); if (!L.length) return no('That queue is full');
+        const bad = short(s, d.m, d.rare); if (bad) return no(bad); if (used(s) + d.sup > cap(s)) return no(`Unit cap reached (${cap(s)}). Research More Units on the Truck`);
+        const b = L.sort((a, c) => a.jobs.length - c.jobs.length)[0]; s.m -= d.m; s.rare -= d.rare || 0; b.jobs.push({ k: o.kind, left: d.time }); return ok();
+      }
+      case 'cancel': { const b = mine[0], j = b && b.jobs[o.i]; if (!j) return no(''); b.jobs.splice(o.i, 1); s.m += DEF[j.k].m; s.rare += DEF[j.k].rare || 0; return ok('Cancelled and refunded'); }
+      case 'tech': {
+        const d = TECH[o.key]; if (!d) return no(''); const l = techAt(s, o.key); if (l >= d.m.length) return no(s.tech[o.key] >= d.m.length ? 'Already finished' : 'Every level is already queued'); if (s.rq.length >= R.queue - 1) return no('That queue is full'); if (o.key === 'expand' && !s.doing && T.o.t === 'move') return no('Stop the Truck first');
+        const bad = short(s, d.m[l], d.rare[l]); if (bad) return no(bad); s.m -= d.m[l]; s.rare -= d.rare[l]; const j = { key: o.key, left: d.time, m: d.m[l], rare: d.rare[l] }; if (s.doing || s.rq.length) { s.rq.push(j); return ok(`${d.n} queued`); } s.doing = j; return ok(`${d.n} started`);
+      }
+      case 'rocket': {
+        const st = STAGES[s.rocket]; if (!hasMod(T, 'pad')) return no('Construct a Launch Pad Module on the Truck first (N)'); if (s.site && s.site.busy) return no('A stage is already being built'); if (!st) return no(''); if (T.o.t === 'move') return no('Stop the Truck first'); const bad = short(s, st.m, st.rare, st.part); if (bad) return no(bad);
+        s.m -= st.m; s.rare -= st.rare; s.part -= st.part; const first = !s.site; s.site = { x: T.x, y: T.y, p: 0, busy: true, launch: false, stop: false };
+        return ok(`Building the ${st.n}.${first ? ' The Truck is Deployed: it can\'t move until launch' : ''}`);
+      }
+      case 'ping': { const L = mine.filter(isGP); if (!L.length) return no(''); L.forEach(e => { e.ping = { x: o.x, y: o.y, until: s.t + 45 }; }); return ok(`Ping: the ${L.map(e => DEF[e.kind].n).join(' and ')} will head there`); }
+      case 'drop': {
+        const e = mine.find(isGP); if (!e) return no('Select a Ground Player to send a drop to'); if (s.t < s.dropAt) return no(`The drop Drone is back in ${Math.ceil(s.dropAt - s.t)}s`); const bad = short(s, R.dropCost); if (bad) return no(bad);
+        s.m -= R.dropCost; s.dropAt = s.t + R.dropCd; s.drops.push({ x0: T.x, y0: T.y, id: e.id, t0: s.t, x: T.x, y: T.y }); return ok(`Resupply drop on its way to the ${DEF[e.kind].n}`);
+      }
+    } return no('');
+  }
+
+  // ---- one tick
+  function step(s, dt) {
+    if (s.winner) return; s.t += dt; const T = truckOf(s);
+    for (const e of s.ents) { e.px = e.x; e.py = e.y; } SOLID = ROCKS.slice(); for (const e of s.ents) if (isB(e)) SOLID.push({ id: e.id, x: e.x, y: e.y, r: DEF[e.kind].r });
+    rhythm(s);
+    for (const w of s.wrecks) if (!w.down && s.t >= w.landAt) {
+      w.down = true; fx(s, { k: 'land', x: w.x, y: w.y, r: w.r });
+      for (const e of s.ents) if (!isB(e) && !DEF[e.kind].fly && e.hp > 0 && dist(e, w) < w.r + 8) hurt(s, { kind: 'crate', team: 'sky', id: 'sky' }, e, w.res === 'metal' ? 35 : 90);
+      for (let i = 0; i < (w.crawlers || 0); i++) add(s, 'crawler', 'stray', w.x + Math.cos(i * 2.1) * (w.r + 18), w.y + Math.sin(i * 2.1) * (w.r + 18), { o: { t: 'guard', leash: 330 } });
+    }
+    if (s.t >= s.think) { s.think = s.t + 0.5; thinkGP(s); }
+    if (s.doing && (s.doing.left -= dt) <= 0) { s.tech[s.doing.key]++; say(s, `${TECH[s.doing.key].n} finished`); fx(s, { k: 'ready' }); s.doing = null; }
+    if (!s.doing && s.rq.length && !(s.rq[0].key === 'expand' && T.o.t === 'move')) s.doing = s.rq.shift();
+    if (s.cons && (s.cons.left -= dt) <= 0) { T.mods.push({ k: s.cons.k }); say(s, `${MODS[s.cons.k].n} ready on the Truck`, T); fx(s, { k: 'ready' }); s.cons = null; }
+    if (!s.cons && s.cq.length) { const k = s.cq.shift(); s.cons = { k, left: MODS[k].time }; }
+    for (const p of s.drops) { const g = get(s, p.id); if (!g) { p.done = true; continue; } const q = dist(p, g), st = 380 * dt; if (q <= st) { p.done = true; g.hp = g.max; g.buff = s.t + R.buff; fx(s, { k: 'ready' }); fx(s, { k: 'open', x: g.x, y: g.y }); say(s, `Resupply drop landed: the ${DEF[g.kind].n} is healed and hits harder for ${R.buff}s`, g); } else { p.x += (g.x - p.x) / q * st; p.y += (g.y - p.y) / q * st; } }
+    s.drops = s.drops.filter(p => !p.done);
+    for (const r of s.respawn) if (s.t >= r.at) { r.done = true; const other = own(s).find(isGP), camps = own(s, 'camp').filter(c => up(c) && !c.abandoned), at = (other && nearest(other, camps)) || T; const e = add(s, r.kind, 'blue', at.x + 50, at.y + 50, { lv: level(s.xp[r.kind]), xp: s.xp[r.kind], carry: r.kind === 'miner' ? { metal: 0, rare: 0, part: 0 } : null }); e.max = e.hp = DEF[r.kind].hp * (1 + 0.12 * (e.lv - 1)); say(s, `The ${DEF[r.kind].n} is back, at the ${at.kind === 'camp' ? 'field camp' : 'Truck'}`, e); }
+    s.respawn = s.respawn.filter(r => !r.done);
+    for (const e of [...s.ents]) {
+      if (e.hp <= 0) continue; const d = DEF[e.kind];
+      if (e.kind === 'robot') stepRobot(s, e, dt); else if (d.gp) stepGP(s, e, dt); else if (d.dmg && !d.b) stepFighter(s, e, dt); else if (e.kind === 'drone') { if (e.o.t === 'move' && go(e, e.o.x, e.o.y, dt, 8)) next(e); }
+      else if (e.kind === 'crate') stepPacked(s, e, dt);
+      else if (e.built >= 1) {
+        if (e.pack) { if ((e.pack -= dt) <= 0) { e.pack = 0; e.holds = e.kind; const f = e.hp / e.max; e.kind = 'crate'; e.max = DEF.crate.hp; e.hp = e.max * f; say(s, `${DEF[e.holds].n} packed up and ready to drive`, e); } continue; }
+        if (e.unpack) { if ((e.unpack -= dt) <= 0) { e.unpack = 0; say(s, `${DEF[e.kind].n} unpacked and working`, e); fx(s, { k: 'ready' }); } continue; }
+        if (e.upg && (e.upg -= dt) <= 0) {
+          e.upg = 0; e.lvl = (e.lvl || 0) + 1; const m = maxOf(e.kind, e.lvl); e.hp += m - e.max; e.max = m; say(s, `${DEF[e.kind].n} upgraded to level ${e.lvl + 1}: ${UP[e.kind].n}`, e); fx(s, { k: 'ready' });
+          if (e.kind === 'workshop' && e.lvl > s.arm) { s.arm = e.lvl; for (const q of s.ents) if (q.team === 'blue' && isArmy(q)) { const h = DEF[q.kind].hp * (1 + 0.25 * s.arm); q.hp += h - q.max; q.max = h; } }
+        }
+        if (e.kind === 'truck') { if (e.o.t === 'move' && go(e, e.o.x, e.o.y, dt, 6)) e.o = { t: 'idle' }; if (s.t - e.hitAt > 12) e.hp = Math.min(e.max, e.hp + 5 * dt); if (hasMod(e, 'repair')) for (const q of s.ents) if (q.team === 'blue' && q.hp < q.max && !isGP(q) && dist(q, e) < 240 && q.built >= 1) q.hp = Math.min(q.max, q.hp + 6 * dt); }
+        if (e.kind === 'camp' && !e.abandoned && s.t - e.used > R.abandon && !s.ents.some(q => isGP(q) && dist(q, e) < 700)) { e.abandoned = true; say(s, 'A field camp was abandoned. It will fall apart', e); }
+        if (e.abandoned) { e.hp -= 2 * dt; if (e.hp <= 0) fx(s, { k: 'boom', x: e.x, y: e.y, r: 30, team: 'blue' }); continue; }
+        if (d.dmg && range(s, e)) { e.cd -= dt; const g = acquire(s, e, range(s, e)); if (g) { const a = e.a; shoot(s, e, g); if (e.kind === 'truck') e.a = a; } }
+        const j = e.jobs[0]; if (j && (j.left -= dt) <= 0) {
+          e.jobs.shift(); const r = e.rally, a = r ? Math.atan2(r.y - e.y, r.x - e.x) : -0.6, u = add(s, j.k, 'blue', e.x + Math.cos(a) * (d.r + 16), e.y + Math.sin(a) * (d.r + 16)), w = r && r.id && get(s, r.id);
+          if (isArmy(u)) u.max = u.hp = DEF[u.kind].hp * (1 + 0.25 * s.arm);
+          fx(s, { k: 'unit' }); if (r && r.id && j.k === 'robot' && w) u.o = gatherAt(w); else if (r) u.o = { t: isArmy(u) ? 'amove' : 'move', x: r.x + (rnd(s) - 0.5) * 50, y: r.y + (rnd(s) - 0.5) * 50 };
+        }
+      }
+    }
+    apart(s);
+    const x = s.site; // the Rocket
+    if (x && x.busy && !s.winner) {
+      x.stop = s.ents.some(e => e.team !== 'blue' && e.hp > 0 && dist(e, x) < R.contest); if (!x.stop) {
+        x.p += dt / (x.launch ? R.launch : R.stage);
+        if (x.p >= 1) { if (x.launch) { s.winner = 'blue'; s.why = 'Your Rocket launched with the crew aboard.'; } else { s.rocket++; say(s, `${STAGES[s.rocket - 1].n} finished`, x); fx(s, { k: 'ready' }); x.p = 0; if (s.rocket === 4) { x.launch = true; say(s, `The Rocket launches in ${R.launch} seconds! Keep enemies out of the ring`, x, true); } else x.busy = false; } }
+      }
+    }
+    if (T.hp <= 0 && !s.winner) { s.winner = 'enemy'; s.why = 'The Truck was destroyed.'; }
+    if (s.ents.some(e => e.hp <= 0)) {
+      for (const e of s.ents) if (e.hp <= 0 && e.kind !== 'truck') {
+        s.byId.delete(e.id);
+        if (isGP(e)) { s.gpDeaths++; s.respawn.push({ kind: e.kind, at: s.t + R.respawn }); const c = e.carry; if (c && c.metal > 1) wreck(s, 'metal', e.x, e.y, Math.round(c.metal)); if (c && c.rare) wreck(s, 'rare', e.x + 20, e.y, c.rare); if (c && c.part) wreck(s, 'part', e.x - 20, e.y, c.part); }
+        if (e.kind === 'robot' && e.carry && e.carry.k !== 'metal') wreck(s, e.carry.k, e.x, e.y, 1);
+      }
+      s.ents = s.ents.filter(e => e.hp > 0 || e.kind === 'truck');
+    }
+    if (s.wrecks.some(w => w.amt <= 0)) { for (const w of s.wrecks) if (w.amt <= 0) s.byId.delete(w.id); s.wrecks = s.wrecks.filter(w => w.amt > 0); }
+    if (s.t > s.look) { s.look = s.t + 0.2; look(s); }
+    while (s.fx.length && s.t - s.fx[0].t > 1.2) s.fx.shift();
+  }
+  return { W, H, C, GW, GH, DEF, MODS, TECH, UP, STAGES, techAt, power, R, ROCKS, HOME, LAIRS, create, step, order, get, own, isArmy, isB, isGP, isUnit, up, hostile, sees, explored, cell, cap, used, space, spaceUsed, canPlace, dist, short, can, hasMod, truckOf, raidSpot, recon, warnFor, level, avgLevel, sizeMul, reachOf };
+})();
+// ---------------------------------------------------------------- the page: draws the match and turns clicks into orders
+const $ = id => document.getElementById(id), cv = $('map'), g = cv.getContext('2d'), mini = $('mini'), mg = mini.getContext('2d'), { DEF, MODS, TECH, UP, STAGES, W, H, C, GW, GH } = Sim, ME = 'blue', DT = 1 / 30;
+const COL = { blue: '#2f78cf', stray: '#a5771f', machine: '#8e3a5a' }, DARK = { blue: '#173f73', stray: '#5e4310', machine: '#4a1a2e' }, RES = { metal: '#68707d', rare: '#b45bd0', part: '#ffd23f' }, TEAL = '#2ec4b0';
+let s = null, sel = new Set(), eye = null, groups = {}, mode = null, drag = null, cam = { x: 700, y: 1750, z: 1 }, mouse = { x: 0, y: 0, in: false }, keys = new Set(), paused = true, speed = 1, acc = 0, sound = true, notes = [], marks = [], logAt = 0, jump = null, live = {}, shake = 0, mdrag = false, pan = null;
+const E = id => Sim.get(s, id), picked = () => [...sel].map(E).filter(e => e && e.hp > 0), seen = e => (e.team === ME || Sim.sees(s, e)), fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(Math.max(0, t) % 60)).padStart(2, '0')}`, TK = () => Sim.truckOf(s);
+const note = (text, bad) => { notes = notes.filter(n => n.text !== text); notes.push({ text, bad, at: performance.now() }); if (notes.length > 3) notes.shift(); };
+
+// ---- sound: short made-up noises, no files
+let ac = null; const lastS = {};
+function beep(k, f, d, type = 'square', v = 0.04, to) { if (!sound) return; const n = performance.now(); if (n - (lastS[k] || 0) < (k === 'shot' ? 70 : 60)) return; lastS[k] = n; try { ac = ac || new AudioContext(); const o = ac.createOscillator(), a = ac.createGain(), t = ac.currentTime; o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); a.gain.setValueAtTime(v, t); a.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(a).connect(ac.destination); o.start(t); o.stop(t + d); } catch { sound = false; } }
+const SND = { shot: () => beep('shot', 420 + Math.random() * 120, 0.05, 'square', 0.012, 160), big: () => beep('big', 170, 0.14, 'sawtooth', 0.03, 50), bite: () => beep('bite', 260, 0.05, 'sawtooth', 0.015, 120), blast: () => beep('blast', 95, 0.35, 'sawtooth', 0.06, 28), boom: () => beep('boom', 140, 0.3, 'sawtooth', 0.045, 30), land: () => beep('land', 75, 0.5, 'sine', 0.12, 25), unit: () => beep('unit', 520, 0.09, 'triangle', 0.06, 700), ready: () => { beep('r1', 520, 0.12, 'triangle', 0.07); setTimeout(() => beep('r2', 780, 0.16, 'triangle', 0.07), 110); }, order: () => beep('order', 300, 0.04, 'triangle', 0.05, 380), no: () => beep('no', 150, 0.13, 'square', 0.03), alarm: () => { beep('a1', 640, 0.15, 'square', 0.04); setTimeout(() => beep('a2', 480, 0.18, 'square', 0.04), 170); } };
+
+// ---- orders. It also keeps track of how long you go without giving one
+const tally = { n: 0, last: 0, gap: 0, gapAt: 0 };
+function did() { tally.n++; const q = s.t - tally.last; if (q > tally.gap) { tally.gap = q; tally.gapAt = tally.last; } tally.last = s.t; }
+function cmd(o) { const r = Sim.order(s, o); if (r.msg) note(r.msg, !r.ok); if (r.ok) { did(); SND.order(); } else if (r.msg) SND.no(); return r; }
+const mark = (p, col) => marks.push({ x: p.x, y: p.y, col, at: performance.now() });
+function begin(pace) { s = Sim.create(pace, (Math.random() * 1e6) | 0); sel = new Set(); groups = {}; eye = null; mode = null; notes = []; marks = []; logAt = 0; live = {}; acc = 0; Object.assign(tally, { n: 0, last: 0, gap: 0, gapAt: 0 }); cam.z = Math.max(1.05, innerWidth / 1100); const T = TK(); centre({ x: T.x + 160, y: T.y - 90 }); $('start').hidden = true; $('end').hidden = true; paused = false; sel = new Set(Sim.own(s, 'robot').map(e => e.id)); Sim.own(s, 'robot').forEach((e, i) => { groups[i + 1] = [e.id]; }); note('Your 4 Robots are selected. Right-click Wreckage to send them all, or press 1 to 4 to pick one'); draws(); grab(); }
+
+// ---- the view: a camera tilted down at the desert. K squashes the ground, and everything on it stands up by its height
+const PANEL = 196, TOPH = 44, K = 0.64, HT = { robot: 20, drone: 46, guard: 22, gunship: 44, soldier: 32, miner: 32, crawler: 12, stray: 27, machine: 44, boss: 70, truck: 50, depot: 40, workshop: 46, turret: 34, wall: 24, sensor: 64, camp: 34, crate: 26 };
+const toW = (x, y) => ({ x: (x - innerWidth / 2) / cam.z + cam.x, y: (y - (innerHeight - PANEL + TOPH) / 2) / (cam.z * K) + cam.y }), toS = (x, y, h = 0) => ({ x: (x - cam.x) * cam.z + innerWidth / 2, y: ((y - cam.y) * K - h) * cam.z + (innerHeight - PANEL + TOPH) / 2 });
+function clampCam() { const w = innerWidth / cam.z / 2, h = (innerHeight - PANEL - TOPH) / (cam.z * K) / 2; cam.x = w * 2 > W ? W / 2 : Math.max(w - 60, Math.min(W - w + 60, cam.x)); cam.y = h * 2 > H ? H / 2 : Math.max(h - 60, Math.min(H - h + 60, cam.y)); }
+function centre(p) { cam.x = p.x; cam.y = p.y; clampCam(); }
+function size() { const d = devicePixelRatio || 1; cv.width = innerWidth * d; cv.height = innerHeight * d; mini.width = 252 * d; mini.height = 168 * d; } addEventListener('resize', size); size();
+const hash = n => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
+const land = document.createElement('canvas'); land.width = W / 2; land.height = H / 2;
+{ const c = land.getContext('2d'); c.scale(0.5, 0.5); c.fillStyle = '#dcc08d'; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 260; i++) { const x = hash(i) * W, y = hash(i + 0.5) * H, r = 90 + hash(i * 3.1) * 230, q = c.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, i % 2 ? 'rgba(236,212,164,.45)' : 'rgba(190,156,104,.35)'); q.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = q; c.fillRect(x - r, y - r, r * 2, r * 2); }
+  c.lineWidth = 2; for (let i = 0; i < 520; i++) { const x = hash(i * 1.7) * W, y = hash(i * 2.3) * H, l = 30 + hash(i) * 70; c.strokeStyle = 'rgba(150,116,70,.25)'; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l / 2, y - 9, x + l, y); c.stroke(); } }
+const ROCKY = Sim.ROCKS.map(k => ({ ...k, rock: 1, pts: f => Array.from({ length: 9 }, (_, i) => { const a = i / 9 * 6.283, r = k.r * f * (0.92 + 0.14 * hash(k.x + i * 7)); return [Math.cos(a) * r, Math.sin(a) * r]; }) })); for (const k of ROCKY) { k.low = k.pts(1); k.top = k.pts(0.66); }
+const fog = document.createElement('canvas'); fog.width = GW; fog.height = GH; const fc = fog.getContext('2d'), fi = fc.createImageData(GW, GH), soft = document.createElement('canvas'), sc = soft.getContext('2d'); soft.width = GW * 4; soft.height = GH * 4;
+function drawFog() { for (let i = 0; i < GW * GH; i++) { fi.data[i * 4] = 14; fi.data[i * 4 + 1] = 18; fi.data[i * 4 + 2] = 28; const to = s.vis[i] ? 0 : s.seen[i] ? 115 : 232, a = fi.data[i * 4 + 3]; fi.data[i * 4 + 3] = a + (to - a) * 0.25; } fc.putImageData(fi, 0, 0); sc.clearRect(0, 0, GW * 4, GH * 4); sc.filter = 'blur(3px)'; sc.drawImage(fog, 0, 0, GW * 4, GH * 4); }
+
+// ---- simple solid shapes. Everything below draws around the spot it stands on
+const disc = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 6.2832); };
+const ring = (x, y, r) => { g.beginPath(); g.ellipse(x, y * K, r, r * K, 0, 0, 6.2832); };
+const tones = new Map(); function tone(hex, f) { const k = hex + f.toFixed(2); let v = tones.get(k); if (!v) { const n = parseInt(hex.slice(1), 16), q = s => Math.min(255, Math.round((n >> s & 255) * f)); v = `rgb(${q(16)},${q(8)},${q(0)})`; tones.set(k, v); } return v; }
+function solid(pts, z, h, col) { // pts: corners on the ground. Sides facing us first, then the top
+  let cx = 0, cy = 0; for (const p of pts) { cx += p[0] / pts.length; cy += p[1] / pts.length; }
+  for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; let nx = b[1] - a[1], ny = a[0] - b[0]; if (nx * ((a[0] + b[0]) / 2 - cx) + ny * ((a[1] + b[1]) / 2 - cy) < 0) { nx = -nx; ny = -ny; } if (ny <= 0) continue;
+    g.fillStyle = tone(col, 0.62 - 0.16 * nx / (Math.hypot(nx, ny) || 1)); g.beginPath(); g.moveTo(a[0], a[1] * K - z); g.lineTo(b[0], b[1] * K - z); g.lineTo(b[0], b[1] * K - z - h); g.lineTo(a[0], a[1] * K - z - h); g.fill(); }
+  g.fillStyle = col; g.beginPath(); for (const p of pts) g.lineTo(p[0], p[1] * K - z - h); g.fill();
+}
+function box(a, x, y, l, w, z, h, col) { const c = Math.cos(a), n = Math.sin(a); solid([[x - l, y - w], [x + l, y - w], [x + l, y + w], [x - l, y + w]].map(([p, q]) => [p * c - q * n, p * n + q * c]), z, h, col); }
+function drum(x, y, r, z, h, col) { const b = y * K - z, e = r * K; g.fillStyle = tone(col, 0.6); g.beginPath(); g.ellipse(x, b, r, e, 0, 0, Math.PI); g.lineTo(x - r, b - h); g.lineTo(x + r, b - h); g.fill(); g.fillRect(x - r, b - h, r * 2, h); g.fillStyle = col; g.beginPath(); g.ellipse(x, b - h, r, e, 0, 0, 6.2832); g.fill(); }
+function rod(a, from, z0, to, z1, w, col) { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(Math.cos(a) * from, Math.sin(a) * from * K - z0); g.lineTo(Math.cos(a) * to, Math.sin(a) * to * K - z1); g.stroke(); g.lineCap = 'butt'; }
+const ball = (x, y, r, col) => { g.fillStyle = tone(col, 0.75); disc(g, x, y, r); g.fill(); g.fillStyle = col; disc(g, x - r * 0.15, y - r * 0.2, r * 0.75); g.fill(); };
+function label(t, x, y, col = '#fff', px = 12) { g.font = `700 ${px / cam.z}px system-ui`; g.textAlign = 'center'; g.lineWidth = 3 / cam.z; g.strokeStyle = 'rgba(15,20,30,.85)'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); }
+function gauge(x, y, w, v, col) { g.fillStyle = 'rgba(10,14,22,.75)'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 6); g.fillStyle = col; g.fillRect(x - w / 2, y, w * Math.max(0, Math.min(1, v)), 4); }
+function person(e, c, skin, visor, scale = 1) { // a Ground Player or one of the Stranded
+  const a = e.a, run = e.moving ? Math.sin(s.t * 14 + e.x) * 1.5 : 0, gun = '#22262e'; g.save(); g.scale(scale, scale);
+  g.fillStyle = '#343943'; g.fillRect(-4, -8 + Math.min(0, run), 3, 8); g.fillRect(1, -8 - Math.max(0, run), 3, 8); if (Math.sin(a) < 0) rod(a, 2, 14, 15, 14, 2.6, gun); drum(0, 0, 5.4, 7, 10, c); ball(0, -21, 4.6, skin); g.fillStyle = visor; if (Math.sin(a) > -0.3) g.fillRect(-2.8 + Math.cos(a) * 1.8, -22.5, 5.6, 2.8); if (Math.sin(a) >= 0) rod(a, 2, 14, 15, 13, 2.6, gun); g.restore();
+}
+function body(e, x, y, ghost) { // what each thing looks like
+  const c = e.team === 'blue' ? '#3f8ae0' : e.team === 'machine' ? '#b04a72' : '#b98a2e', d = DARK[e.team] || '#333', D = DEF[e.kind], a = e.a, n = Math.cos(a) >= 0 ? 1 : -1, iron = '#343943', gun = '#22262e', u = e.aim ?? a;
+  g.save(); g.translate(x, y * K); if (ghost) g.globalAlpha = 0.5; else if (e.built < 1) g.globalAlpha = 0.4 + e.built * 0.4; else if (e.pack || e.unpack || e.abandoned) g.globalAlpha = 0.6; g.fillStyle = 'rgba(60,40,20,.3)'; g.beginPath(); g.ellipse(D.r * 0.25, D.r * 0.15, D.r * 1.15, D.r * 1.1 * K, 0, 0, 6.2832); g.fill();
+  const treads = (l, w, at, h) => { box(a, 0, -n * at, l, w, 0, h, iron); return () => box(a, 0, n * at, l, w, 0, h, iron); };
+  switch (e.kind) {
+    case 'robot': { const near = treads(10, 2.6, 7, 6); box(a, 0, 0, 8, 6, 4, 9, c); near(); const hx = Math.cos(a) * 4, hy = Math.sin(a) * 4 * K - 13; g.fillStyle = iron; g.fillRect(hx - 1, hy - 4, 2, 5); ball(hx, hy - 6, 4.2, '#eef2f7'); g.fillStyle = '#1b2432'; g.fillRect(hx - 2.6 + Math.cos(a) * 1.5, hy - 7.2, 5.2, 2.2); if (e.carry) box(a, -5, 0, 4.5, 5, 13, 7, RES[e.carry.k]); break; }
+    case 'guard': { const near = treads(11, 3, 8, 7); box(a, 0, 0, 9, 7, 5, 8, c); near(); if (Math.sin(u) < 0) rod(u, 3, 18, 20, 18, 3.4, gun); drum(0, 0, 6, 13, 6, d); if (Math.sin(u) >= 0) rod(u, 3, 18, 20, 17, 3.4, gun); break; }
+    case 'drone': case 'gunship': g.translate(0, -34 + Math.sin(s.t * 4 + x) * 2); solid([[14, 0], [-9, -10], [-4, 0], [-9, 10]].map(([p, q]) => [p * Math.cos(a) - q * Math.sin(a), p * Math.sin(a) + q * Math.cos(a)]), 0, 4, e.kind === 'gunship' ? d : c); ball(0, -5, 3.5, e.kind === 'gunship' ? '#ff9d6e' : '#eef2f7'); break;
+    case 'soldier': case 'miner': { g.fillStyle = 'rgba(46,196,176,.3)'; g.beginPath(); g.ellipse(0, 0, 17, 17 * K, 0, 0, 6.2832); g.fill(); if (e.kind === 'miner') { const C2 = e.carry, l = C2 ? C2.metal + C2.rare * 10 + C2.part * 30 : 0; box(a, -6, 0, 5, 6, 14, 11 + Math.min(10, l / 3), l ? (C2.part ? RES.part : C2.rare ? RES.rare : '#8f98a6') : '#5b6270'); } person(e, e.kind === 'soldier' ? '#1f9e8e' : '#3bb3a2', '#eef2f7', '#103c38', 1.25); if (e.buff > s.t) { g.strokeStyle = '#ffd23f'; g.lineWidth = 2; g.beginPath(); g.ellipse(0, 0, 18, 18 * K, 0, 0, 6.2832); g.stroke(); } break; }
+    case 'stray': person(e, c, '#e2c48c', '#4b3512'); break;
+    case 'crawler': { const k = Math.sin(s.t * 18 + x) * 2; g.strokeStyle = '#2b1a22'; g.lineWidth = 2; for (const q of [-1, 1]) for (const p of [-5, 0, 5]) { g.beginPath(); g.moveTo(p, -3); g.lineTo(p + q * 2 + k * q, q * 6 * K); g.stroke(); } drum(0, 0, 7, 2, 4, '#6d4a5e'); ball(Math.cos(a) * 5, Math.sin(a) * 5 * K - 8, 3.4, '#c25b5b'); break; }
+    case 'machine': { for (const q of [-1, 1]) { box(a, 0, q * 13, 5, 4, 0, 16, iron); } box(a, 0, 0, 17, 14, 14, 16, c); if (Math.sin(u) < 0) rod(u, 6, 32, 30, 32, 5, gun); drum(0, 0, 8, 30, 7, d); ball(Math.cos(a) * 6, Math.sin(a) * 6 * K - 40, 3.5, '#ff5a46'); if (Math.sin(u) >= 0) rod(u, 6, 32, 30, 31, 5, gun); break; }
+    case 'boss': { for (const q of [-1, 1]) for (const p of [-14, 14]) box(a, p, q * 22, 6, 5, 0, 22, iron); box(a, 0, 0, 30, 24, 20, 26, '#6b2438'); drum(0, 0, 15, 46, 14, '#8e3a5a'); if (Math.sin(u) < 0) rod(u, 8, 54, 46, 54, 8, gun); ball(Math.cos(a) * 10, Math.sin(a) * 10 * K - 64, 6, '#ff3b28'); if (Math.sin(u) >= 0) rod(u, 8, 54, 46, 53, 8, gun); break; }
+    case 'truck': { const wheels = q => { for (const p of [-27, -3, 23]) box(a, p, q * 24, 8, 5, 0, 14, '#22262e'); }; wheels(-n); const bed = () => { box(a, -13, 0, 27, 23, 9, 17, c); box(a, -13, 0, 21, 17, 26, 3, d); const L = [...e.mods.flatMap(m => Array(MODS[m.k].space).fill(MODS[m.k].col))]; L.forEach((col, i) => box(a, -32 + (i >> 1) * 11, (i & 1 ? 8 : -8), 4.6, 4.6, 29, 7, col)); }, cab = () => { box(a, 28, 0, 13, 21, 9, 27, c); box(a, 37, 0, 4.2, 17, 22, 9, '#bfe0ff'); }; if (Math.sin(a) >= 0) bed(), cab(); else cab(), bed(); wheels(n); if (Sim.hasMod(e, 'gun')) { const ox = -Math.cos(a) * 13, oy = -Math.sin(a) * 13; g.translate(ox, oy * K); if (Math.sin(u) < 0) rod(u, 4, 42, 30, 42, 5, gun); drum(0, 0, 9, 36, 7, '#e8ecf2'); if (Math.sin(u) >= 0) rod(u, 6, 40, 30, 39, 5, gun); } break; }
+    case 'depot': { const hex = r => Array.from({ length: 6 }, (_, i) => [Math.cos(i * 1.047) * r, Math.sin(i * 1.047) * r]); solid(hex(24), 0, 10, d); solid(hex(18), 10, 8, c); box(0, 0, 0, 7, 7, 18, 8, '#8f98a6'); g.strokeStyle = '#e8ecf2'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -26); g.lineTo(0, -40); g.stroke(); ball(0, -41, 3.4, '#ffd23f'); break; }
+    case 'workshop': solid([[-33, -26], [33, -26], [33, 26], [-33, 26]], 0, 25, c); solid([[-25, -18], [25, -18], [25, 16], [-25, 16]], 25, 8, d); g.fillStyle = '#ffd23f'; g.fillRect(-12, 26 * K - 19, 24, 19); break;
+    case 'turret': { drum(0, 0, 14, 0, 15, d); if (Math.sin(u) < 0) rod(u, 3, 23, 25, 23, 5, gun); drum(0, 0, 9, 15, 10, c); if (Math.sin(u) >= 0) rod(u, 5, 21, 25, 20, 5, gun); break; }
+    case 'wall': box(0.15, 0, 0, 16, 9, 0, 22, '#8a93a3'); break;
+    case 'sensor': { drum(0, 0, 11, 0, 8, d); g.strokeStyle = '#d8dee8'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -8); g.lineTo(0, -54); g.stroke(); g.save(); g.translate(0, -58); g.rotate(Math.sin(s.t * 0.8) * 0.6); g.fillStyle = TEAL; g.beginPath(); g.ellipse(0, 0, 12, 5, 0, 0, 6.2832); g.fill(); g.restore(); break; }
+    case 'camp': { const col = e.abandoned ? '#6d7480' : '#2a9d8f'; solid([[-18, -14], [18, -14], [18, 14], [-18, 14]], 0, 4, '#5b6270'); g.fillStyle = tone(col, 0.7); g.beginPath(); g.moveTo(-16, 12 * K - 4); g.lineTo(0, -26); g.lineTo(16, 12 * K - 4); g.fill(); g.fillStyle = col; g.beginPath(); g.moveTo(-16, -10 * K - 4); g.lineTo(0, -26); g.lineTo(-16, 12 * K - 4); g.fill(); g.strokeStyle = '#e8ecf2'; g.lineWidth = 2; g.beginPath(); g.moveTo(14, -4); g.lineTo(14, -36); g.stroke(); g.fillStyle = e.abandoned ? '#888' : TEAL; g.fillRect(14, -36, 12, 8); break; }
+    case 'crate': { const wh = q => { for (const p of [-10, 10]) box(a, p, q * 11, 5, 3, 0, 9, '#22262e'); }; wh(-n); box(a, 0, 0, 17, 11, 6, 5, d); box(a, -3, 0, 12, 10, 11, 13, PACKED[e.holds] || '#8a93a3'); box(a, 14, 0, 3, 8, 11, 6, '#bfe0ff'); wh(n); break; }
+  } g.restore();
+}
+function heap(w) { // Wreckage, and loot lying on the ground
+  g.save(); g.translate(w.x, w.y * K); g.fillStyle = 'rgba(60,40,20,.28)'; g.beginPath(); g.ellipse(3, 2, w.r * 1.15, w.r * 1.1 * K, 0, 0, 6.2832); g.fill();
+  if (w.res === 'metal') { const n = Math.max(1, Math.ceil(7 * w.amt / w.max)), L = []; for (let i = 0; i < n; i++) L.push([Math.cos(i * 2.4 + w.a) * (i ? w.r * 0.55 : 0), Math.sin(i * 2.4 + w.a) * (i ? w.r * 0.55 : 0), i]); L.sort((p, q) => p[1] - q[1]); for (const [x, y, i] of L) { g.save(); g.translate(x, y * K); box(w.a + i * 1.3, 0, 0, 7 + hash(i + w.x) * 3, 4.5 + hash(i * 3 + w.x) * 3, 0, 7 + hash(i * 5 + w.x) * 9, ['#8f98a6', '#757e8c', '#a5aebb'][i % 3]); g.restore(); } }
+  else if (w.seal || w.max >= 3 && w.res === 'rare' && w.r > 20) { const pts = Array.from({ length: 8 }, (_, i) => [Math.cos(i * 0.785 + w.a) * 29, Math.sin(i * 0.785 + w.a) * 25]); solid(pts, 0, 15, '#5b6270'); drum(0, 0, 19, 15, w.seal > 0 ? 5 : 1, w.seal > 0 ? '#858e9d' : '#2b2f38'); for (let i = 0; i < w.amt; i++) ball(Math.cos(i * 2.09) * 11, Math.sin(i * 2.09) * 7 - (w.seal > 0 ? 24 : 19), 4.6, RES[w.res]); }
+  else for (let i = 0; i < w.amt; i++) { if (w.res === 'part') { box(w.a, Math.cos(i * 2) * 8, 0, 8, 6, 0, 10, '#ffd23f'); ball(0, -14, 3, '#fff6c8'); } else ball(Math.cos(i * 1.6) * 9, Math.sin(i * 1.6) * 6 - 5, 5, RES.rare); }
+  g.restore();
+}
+function rocket() { const x = s.site, n = s.rocket + (x.launch ? 0 : x.p), h = 14 + n * 17, up = x.launch && x.p > 0.97 ? (x.p - 0.97) * 4000 : 0; g.save(); g.translate(x.x + 70, x.y * K); drum(0, 0, 24, 0, 5, '#4a505c'); g.translate(0, -up); drum(0, 0, 10, 5, h, '#eef1f5'); g.fillStyle = TEAL; g.beginPath(); g.moveTo(-10, -5 - h); g.quadraticCurveTo(0, -30 - h, 10, -5 - h); g.ellipse(0, -5 - h, 10, 6, 0, 0, Math.PI); g.fill(); g.fillRect(-17, -16, 7, 14); g.fillRect(10, -16, 7, 14); g.restore(); }
+
+// ---- what something is doing, in words
+const MODE = { clear: 'Clearing out enemies ahead', scout: 'Scouting ahead of the Miner', ping: 'Heading to your Ping', defend: 'Called home: the base is falling', boss: 'Fighting the boss', escort: 'Clearing the way for the Miner', follow: 'Guarding the Miner', home: 'Waiting at the Truck', hurt: 'Hurt: falling back', mine: 'Mining' };
+const PACKED = { workshop: '#5f86b8', turret: '#6b7687', wall: '#a3abb8', sensor: '#2ec4b0', depot: '#d9a441' };
+function status(e) {
+  const o = e.o, w = o.id && E(o.id), busy = e.work && s.t - e.work < 0.3;
+  if (e.kind === 'crate') return o.t === 'move' ? (o.unpack ? 'Driving, then unpacking' : 'Driving') : 'Packed, waiting';
+  if (e.built < 1) return `${Math.round(e.built * 100)}% built`; if (e.pack) return `Packing: ${Math.ceil(e.pack)}s`; if (e.unpack) return `Unpacking: ${Math.ceil(e.unpack)}s`; if (e.abandoned) return 'Abandoned';
+  if (Sim.isGP(e)) { if (o.t === 'camp') return 'Building a field camp'; if (o.t === 'deliver') return 'Carrying Salvage home'; if (o.t === 'mine') return busy ? (w && w.seal > 0 ? 'Cutting Wreckage open' : 'Mining') : 'Going to Wreckage'; return MODE[e.mode] || 'Looking around'; }
+  if (e.upg) return `Upgrading: ${Math.ceil(e.upg)}s`;
+  if (e.jobs.length) return `Making a ${DEF[e.jobs[0].k].n}`; if (Sim.isB(e)) return o.t === 'move' ? 'Driving' : '';
+  if (o.t === 'idle') return Sim.isArmy(e) ? (e.tgt ? 'Fighting' : 'On guard') : e.kind === 'drone' ? 'Watching' : 'Waiting for orders'; if (o.t === 'build') return w ? `${busy ? (w.built < 1 ? 'Building' : 'Repairing') : 'On the way to'} the ${DEF[w.kind].n}` : 'Building';
+  if (o.t === 'gather') { const C2 = e.carry; if (C2 && (!w || C2.k !== 'metal' || C2.n >= 10)) return `Taking ${NAMES[C2.k]} home`; return busy ? (w && w.seal > 0 ? 'Cutting it open' : `Gathering ${NAMES[o.res]}`) : 'Going to Wreckage'; } return { move: 'Moving', amove: 'Attack-moving', attack: 'Attacking', hold: 'Holding position' }[o.t] || '';
+}
+const NAMES = { metal: 'Ingots', rare: 'Rare Metals', part: 'a Rocket Part' }, waits = e => e.team === ME && e.kind === 'robot' && e.o.t === 'idle', gpName = e => `${DEF[e.kind].n} · Lv ${e.lv}`;
+let near = null;
+function draw(al) {
+  const d = devicePixelRatio || 1, now = performance.now(), T = TK(); g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = '#0c1018'; g.fillRect(0, 0, innerWidth, innerHeight); const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0; shake *= 0.85; if (shake < 0.3) shake = 0;
+  g.translate(innerWidth / 2 + sx, (innerHeight - PANEL + TOPH) / 2 + sx); g.scale(cam.z, cam.z); g.translate(-cam.x, -cam.y * K); g.imageSmoothingEnabled = true; g.drawImage(land, 0, 0, W, H * K);
+  const A = toW(0, 0), B = toW(innerWidth, innerHeight), on = (p, m = 110) => p.x > A.x - m && p.x < B.x + m && p.y > A.y - m && p.y < B.y + m + 60, pos = e => ({ x: e.px + (e.x - e.px) * al, y: e.py + (e.y - e.py) * al }), mp = toW(mouse.x, mouse.y); near = mouse.in && !drag ? hit(mp) : null; const heapAt = mouse.in && !near && !drag ? hitWreck(mp, 4) : null;
+  // flat things on the sand
+  for (const w of s.wrecks) if (!w.down) { const left = w.landAt - s.t; g.strokeStyle = RES[w.res]; g.lineWidth = 2.5; g.setLineDash([7, 6]); ring(w.x, w.y, w.r + 4 + left * 3); g.stroke(); g.setLineDash([]); g.fillStyle = 'rgba(60,40,20,.3)'; ring(w.x, w.y, w.r * Math.max(0.1, 1 - left / 16)); g.fill(); }
+  for (const p of s.pods) { const left = p.at - s.t; g.strokeStyle = '#ff3b28'; g.lineWidth = 3; g.setLineDash([9, 6]); ring(p.x, p.y, 30 + left * 6); g.stroke(); g.setLineDash([]); }
+  for (const p of Sim.LAIRS) { g.strokeStyle = 'rgba(200,40,60,.55)'; g.lineWidth = 2; g.setLineDash([12, 8]); ring(p.x, p.y, 420); g.stroke(); g.setLineDash([]); }
+  if (s.raid && !s.raid.on && s.raid.at - s.t <= Sim.warnFor(s)) { const p = Sim.raidSpot(s); g.strokeStyle = '#ff5a46'; g.lineWidth = 3; g.setLineDash([10, 7]); ring(p.x, p.y, 90 + Math.sin(s.t * 4) * 8); g.stroke(); g.setLineDash([]); }
+  if (heapAt && heapAt.down) { g.strokeStyle = '#fff'; g.lineWidth = 2; ring(heapAt.x, heapAt.y, heapAt.r + 7); g.stroke(); }
+  const pickT = sel.has(T.id) || (mode && mode.build); if (pickT) { g.strokeStyle = 'rgba(80,180,255,.5)'; g.lineWidth = 2; g.setLineDash([4, 8]); ring(T.x, T.y, Sim.R.reach); g.stroke(); g.setLineDash([]); }
+  if (s.site) { g.strokeStyle = TEAL; g.globalAlpha = 0.6; g.lineWidth = 2; g.setLineDash([10, 8]); ring(s.site.x, s.site.y, Sim.R.contest); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
+  const list = [];
+  for (const e of s.ents) {
+    if (!seen(e)) continue;
+    const p = pos(e), D = DEF[e.kind], me_ = e.team === ME, pick = sel.has(e.id);
+    if (pick) { // where it's been told to go
+      let a = p; g.lineWidth = 1.8; if (!Sim.isB(e) || e.kind === 'truck') { if (Sim.isGP(e) && e.ping && e.ping.until > s.t) { g.strokeStyle = 'rgba(46,196,176,.9)'; g.setLineDash([8, 5]); g.beginPath(); g.moveTo(p.x, p.y * K); g.lineTo(e.ping.x, e.ping.y * K); g.stroke(); g.setLineDash([]); } else if (!Sim.isGP(e)) for (const o of [e.o, ...e.q]) { const q = o.id ? E(o.id) : o.x != null ? o : null; if (!q || o.t === 'idle') break; g.strokeStyle = o.t === 'amove' || o.t === 'attack' ? 'rgba(255,80,60,.75)' : 'rgba(110,255,170,.7)'; g.setLineDash([8, 5]); g.beginPath(); g.moveTo(a.x, a.y * K); g.lineTo(q.x, q.y * K); g.stroke(); g.setLineDash([]); ring(q.x, q.y, 5); g.stroke(); a = q; } }
+      if (e.rally) { g.strokeStyle = 'rgba(255,210,63,.9)'; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(p.x, p.y * K); g.lineTo(e.rally.x, e.rally.y * K); g.stroke(); g.setLineDash([]); g.fillStyle = '#ffd23f'; g.fillRect(e.rally.x - 1, e.rally.y * K - 26, 2, 26); g.fillRect(e.rally.x, e.rally.y * K - 26, 15, 10); }
+      if (D.range && Sim.isB(e) && sel.size < 4) { g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 1; ring(p.x, p.y, D.range); g.stroke(); }
+      if (e.kind === 'sensor') { g.strokeStyle = 'rgba(46,196,176,.5)'; g.lineWidth = 1; ring(p.x, p.y, D.sight * (1 + 0.25 * (e.lvl || 0))); g.stroke(); }
+    }
+    if (!on(p)) continue;
+    ring(p.x, p.y, D.r + (pick ? 6 : 4)); if (pick) { g.fillStyle = 'rgba(80,255,150,.35)'; g.fill(); g.strokeStyle = '#4dff96'; g.lineWidth = 3; } else if (e === near) { g.strokeStyle = me_ ? '#fff' : '#ff8d7d'; g.lineWidth = 2.5; } else { g.strokeStyle = Sim.isGP(e) ? 'rgba(46,196,176,.95)' : me_ ? 'rgba(35,105,200,.85)' : e.team === 'machine' ? 'rgba(200,50,110,.75)' : 'rgba(170,60,30,.7)'; g.lineWidth = Sim.isGP(e) ? 2.5 : 1.8; if (me_ && !Sim.isB(e)) { g.fillStyle = 'rgba(75,150,240,.28)'; g.fill(); } } g.stroke();
+    list.push({ y: p.y + (D.fly ? 5000 : 0), e, p });
+  }
+  for (const w of s.wrecks) if (w.down && w.known && on(w)) list.push({ y: w.y, w }); for (const k of ROCKY) if (on(k)) list.push({ y: k.y, k }); if (s.site) list.push({ y: s.site.y + 1, rk: 1 });
+  list.sort((a, b) => a.y - b.y);
+  for (const q of list) {
+    if (q.k) { const k = q.k; g.save(); g.translate(k.x, k.y * K); g.fillStyle = 'rgba(70,48,25,.35)'; g.beginPath(); g.ellipse(k.r * 0.2, 3, k.r * 1.12, k.r * 1.08 * K, 0, 0, 6.2832); g.fill(); solid(k.low, 0, k.r * 0.34, '#97795a'); solid(k.top, k.r * 0.34, k.r * 0.24, '#ae9070'); g.restore(); }
+    else if (q.w) heap(q.w); else if (q.rk) rocket(); else { body(q.e, q.p.x, q.p.y); const e = q.e; if (e.work && s.t - e.work < 0.2) for (let i = 0; i < 2; i++) if (Math.random() < 0.5) { g.fillStyle = '#fff3b0'; disc(g, q.p.x + Math.cos(e.a) * 15 + (Math.random() - 0.5) * 9, (q.p.y + Math.sin(e.a) * 15) * K - 6 - Math.random() * 9, 1.8); g.fill(); } }
+  }
+  for (const p of s.drops) { g.fillStyle = 'rgba(40,25,10,.4)'; ring(p.x, p.y, 6); g.fill(); g.save(); g.translate(p.x, p.y * K - 60); box(s.t * 3, 0, 0, 7, 7, 0, 8, '#ffd23f'); g.restore(); }
+  for (const f of s.fx) { const a = s.t - f.t, vis = f.x == null || Sim.sees(s, f) || f.team === ME; if (!vis) continue;
+    if (f.k === 'shot' && a < 0.09) { g.strokeStyle = f.team === 'blue' ? '#d6ebff' : f.team === 'machine' ? '#ffb0d8' : '#ffe4a6'; g.lineWidth = f.big ? 3.5 : 1.8; const u = Math.atan2(f.y2 - f.y, f.x2 - f.x), x = f.x + Math.cos(u) * 16, y = (f.y + Math.sin(u) * 16) * K - 15; g.beginPath(); g.moveTo(x, y); g.lineTo(f.x2, f.y2 * K - 11); g.stroke(); g.fillStyle = '#fff3b0'; disc(g, x, y, f.big ? 5 : 3); g.fill(); }
+    if (f.k === 'bite' && a < 0.15) { g.strokeStyle = '#ff6a58'; g.lineWidth = 2; ring(f.x, f.y, 8 + a * 40); g.stroke(); }
+    if (f.k === 'drop' && a < 0.6) { label('+', f.x, f.y * K - 40 - a * 30, '#ffd23f', 16); }
+    if ((f.k === 'boom' || f.k === 'blast' || f.k === 'land') && a < 0.55) { const r = (f.r || 20) * (f.k === 'land' ? 2 : 1) * (0.4 + a * 1.5), o = 1 - a / 0.55; g.fillStyle = f.k === 'land' ? `rgba(150,115,70,${o * 0.6})` : `rgba(255,${170 - a * 200 | 0},50,${o * 0.75})`; g.beginPath(); g.ellipse(f.x, f.y * K - a * 30, r, r * 0.8, 0, 0, 6.2832); g.fill(); } }
+  g.drawImage(soft, 0, 0, W, H * K);
+  // on top of everything: health, names and markers, so nothing can hide them
+  for (const p of Sim.LAIRS) if (s.ents.some(e => e.kind === 'boss' && Sim.dist(e, p) < 600)) label('BOSS: a Rocket Part and big loot', p.x, p.y * K - 90, '#ff8d7d', 13);
+  const tags = {}; for (const k in groups) for (const id of groups[k]) tags[id] = (tags[id] ? tags[id] + ' ' : '') + k;
+  for (const q of list) { if (!q.e) continue; const e = q.e, p = q.p, D = DEF[e.kind], y = p.y * K - HT[e.kind];
+    if (tags[e.id]) { g.fillStyle = 'rgba(15,20,30,.85)'; const w = 6 + tags[e.id].length * 6; g.fillRect(p.x + D.r * 0.85 + 3, y - 14, w, 13); g.fillStyle = '#ffd23f'; g.font = '700 11px system-ui'; g.textAlign = 'center'; g.fillText(tags[e.id], p.x + D.r * 0.85 + 3 + w / 2, y - 4); }
+    if (e.lvl && e.team === ME) label('★'.repeat(e.lvl), p.x, p.y * K + D.r * K + 13, '#ffd23f', 12); if (e.upg) gauge(p.x, p.y * K + D.r * K + 3, D.r * 1.6, 1 - e.upg / UP[e.kind].time, '#ffd23f');
+    if (e.kind !== 'wall' || e.hp < e.max * 0.995 || sel.has(e.id)) gauge(p.x, y - 9, Math.max(22, D.r * 1.7), e.hp / e.max, e.team === ME ? '#5cc98a' : '#e0604f');
+    if (Sim.isGP(e)) label(gpName(e), p.x, y - 15, '#9fe7dc', 12);
+    if (e.built < 1) label(`${Math.round(e.built * 100)}%`, p.x, y + 14); else if (e.pack || e.unpack) { gauge(p.x, y + 10, 40, e.pack ? 1 - e.pack / D.pack : 1 - e.unpack / (D.pack * 1.25), '#ffd23f'); label(e.pack ? 'Packing' : 'Unpacking', p.x, y + 30, '#ffd23f'); } else if (e.team === ME && e.jobs.length) gauge(p.x, p.y * K + D.r * K + 9, D.r * 1.6, 1 - e.jobs[0].left / DEF[e.jobs[0].k].time, '#ffd23f');
+    if (e.kind === 'crate' && (sel.has(e.id) || e === near)) label(`Packed ${DEF[e.holds].n}`, p.x, y - 10, '#ffd23f');
+    if (waits(e)) { const b = y - 21 - Math.abs(Math.sin(s.t * 3)) * 3; g.fillStyle = '#ffd23f'; disc(g, p.x, b, 8); g.fill(); g.strokeStyle = '#161d2b'; g.lineWidth = 1.5; g.stroke(); g.fillStyle = '#161d2b'; g.fillRect(p.x - 1.3, b - 5, 2.6, 6); g.fillRect(p.x - 1.3, b + 2.4, 2.6, 2.6); }
+  }
+  for (const w of s.wrecks) { if (w.down) { if (w.known && w.seal > 0 && w.seal < 100) gauge(w.x, w.y * K - 40, 46, 1 - w.seal / 100, RES[w.res]); } else { g.strokeStyle = RES[w.res]; g.lineWidth = 3; ring(w.x, w.y, 40); g.stroke(); label(`${w.res === 'rare' ? 'Rare Metals' : 'Wreckage'} in ${Math.ceil(w.landAt - s.t)}s${w.crawlers ? ': Crawlers inside' : ''}`, w.x, w.y * K - 34, w.res === 'rare' ? RES.rare : '#fff'); } }
+  for (const p of s.pods) label(`DROP POD ${Math.ceil(p.at - s.t)}s`, p.x, p.y * K - 40, '#ff8d7d', 14);
+  if (s.raid && !s.raid.on && s.raid.at - s.t <= Sim.warnFor(s)) { const p = Sim.raidSpot(s); label(`Stranded raid gathering: ${fmt(s.raid.at - s.t)}`, p.x, p.y * K - 60, '#ff8d7d', 14); }
+  if (near && !mode) { const p = pos(near), t = near.team === ME ? status(near) : near.team === 'machine' ? 'attacks everyone' : near.o.t === 'raid' ? 'raiding' : 'hostile'; label((Sim.isGP(near) ? gpName(near) : DEF[near.kind].n) + (t ? `: ${t}` : ''), p.x, p.y * K - HT[near.kind] - (waits(near) ? 36 : Sim.isGP(near) ? 30 : 16), near.team === ME ? '#fff' : '#ffb3a8', 13); }
+  if (heapAt && !mode) label(heapAt.down ? `${heapAt.res === 'metal' ? 'Wreckage' : NAMES[heapAt.res]}: ${Math.ceil(heapAt.amt)} left${heapAt.seal > 0 ? ', sealed' : ''}` : `Landing in ${Math.ceil(heapAt.landAt - s.t)}s`, heapAt.x, heapAt.y * K - 34, '#fff', 13);
+  if (s.site) { const x = s.site; if (x.busy) { gauge(x.x + 70, x.y * K + 28, 90, x.p, TEAL); label(x.stop ? 'STOPPED: enemies too close' : x.launch ? `LAUNCH in ${Math.ceil((1 - x.p) * Sim.R.launch)}s` : `${STAGES[s.rocket].n} ${Math.round(x.p * 100)}%`, x.x + 70, x.y * K + 50, x.stop ? '#ff9d8d' : '#fff', 13); } }
+  marks = marks.filter(m => now - m.at < 500); for (const m of marks) { g.strokeStyle = m.col; g.lineWidth = 3.5; ring(m.x, m.y, 30 * (1 - (now - m.at) / 500)); g.stroke(); }
+  const ghost = mode && (mode.build || (mode.unpack && E(mode.unpack) && E(mode.unpack).holds));
+  if (ghost && mouse.in) { const skip = mode.unpack, bad = Sim.canPlace(s, ghost, mp.x, mp.y, skip), D = DEF[ghost]; body({ kind: ghost, team: ME, a: -0.6, built: 1 }, mp.x, mp.y, true); g.strokeStyle = bad ? '#ff6a58' : '#4dff96'; g.lineWidth = 3; ring(mp.x, mp.y, D.r + 6); g.stroke(); if (D.range) { g.lineWidth = 1; ring(mp.x, mp.y, D.range); g.stroke(); } if (bad) label(bad, mp.x, mp.y * K - HT[ghost] - 16, '#ff9d8d', 13); }
+  if (drag && drag.on) { const a = toW(drag.x, drag.y); g.strokeStyle = '#4dff96'; g.lineWidth = 1.5 / cam.z; g.fillStyle = 'rgba(80,255,150,.14)'; g.fillRect(a.x, a.y * K, mp.x - a.x, (mp.y - a.y) * K); g.strokeRect(a.x, a.y * K, mp.x - a.x, (mp.y - a.y) * K); }
+  const red = mode === 'amove' || (near && near.team !== ME && picked().some(Sim.isArmy)); cv.style.cursor = red ? 'crosshair' : 'default'; $('cur').className = red ? 'aim' : '';
+}
+function drawMini() {
+  const k = mini.width / W, sq = (x, y, r, c) => { mg.fillStyle = c; mg.fillRect(x - r / k, y - r / k, r * 2 / k, r * 2 / k); }, D = devicePixelRatio || 1; mg.setTransform(k, 0, 0, k, 0, 0); mg.drawImage(land, 0, 0, W, H); mg.fillStyle = '#9a7c5c'; for (const q of Sim.ROCKS) { disc(mg, q.x, q.y, q.r); mg.fill(); }
+  for (const w of s.wrecks) if (w.known && w.down) sq(w.x, w.y, (w.res === 'metal' ? 1 : 2.4) * D, RES[w.res]); mg.drawImage(soft, 0, 0, W, H);
+  for (const w of s.wrecks) if (!w.down && (w.res !== 'metal' || (s.t * 3 | 0) % 2)) { mg.strokeStyle = RES[w.res]; mg.lineWidth = 1.5 * D / k; disc(mg, w.x, w.y, (w.res === 'metal' ? 2 : 5) * D / k); mg.stroke(); }
+  for (const p of Sim.LAIRS) { mg.strokeStyle = '#d02a40'; mg.lineWidth = 1.5 * D / k; disc(mg, p.x, p.y, 6 * D / k); mg.stroke(); }
+  for (const e of s.ents) { if (!seen(e)) continue; sq(e.x, e.y, (Sim.isB(e) ? (e.kind === 'truck' ? 4 : 2.6) : Sim.isGP(e) ? 2.8 : 1.5) * D, e.team === ME ? (Sim.isGP(e) ? TEAL : Sim.isArmy(e) ? '#9ad0ff' : COL.blue) : e.team === 'machine' ? '#ff4fa0' : '#ff5a3a'); }
+  for (const p of s.pods) { mg.strokeStyle = '#ff3b28'; mg.lineWidth = 2 * D / k; disc(mg, p.x, p.y, (4 + (s.t * 10) % 6) * D / k); mg.stroke(); }
+  if (s.raid && !s.raid.on && s.raid.at - s.t <= Sim.warnFor(s)) { const p = Sim.raidSpot(s); mg.strokeStyle = '#ff3b28'; mg.lineWidth = 2 * D / k; disc(mg, p.x, p.y, (6 + (s.t * 8) % 6) * D / k); mg.stroke(); }
+  const al = s.alert; if (al && s.t - al.t < 4) { mg.strokeStyle = '#ff3b28'; mg.lineWidth = 2 * D / k; disc(mg, al.x, al.y, (3 + (s.t * 18) % 12) * D / k); mg.stroke(); }
+  const a = toW(0, TOPH), b = toW(innerWidth, innerHeight - PANEL); mg.strokeStyle = '#fff'; mg.lineWidth = 1.2 * D / k; mg.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+}
+
+// ---- choosing things
+function hit(p) { let b = null, bd = 1e9; for (const e of s.ents) { if (!seen(e)) continue; const r = DEF[e.kind].r + 4, y = p.y * K, foot = e.y * K + r * K, head = e.y * K - HT[e.kind] - 3, dx = Math.abs(p.x - e.x); if (dx > r || y > foot || y < head) continue; const d = dx + Math.abs(y - (foot + head) / 2) * 0.7 + (Sim.isB(e) ? 18 : 0); if (d < bd) { bd = d; b = e; } } return b; }
+const hitWreck = (p, slack = 8) => s.wrecks.filter(w => (w.known || !w.down) && Sim.dist(w, p) < w.r + slack).sort((a, b) => Sim.dist(a, p) - Sim.dist(b, p))[0];
+function boxPick(a, b, plus) { const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y), L = Sim.own(s).filter(e => { const r = DEF[e.kind].r * 0.6; return e.x + r > x0 && e.x - r < x1 && e.y + r > y0 && e.y - HT[e.kind] / K * 0.8 < y1; }); let r = L.filter(Sim.isArmy); if (!r.length) r = L.filter(e => e.kind === 'robot'); if (!r.length) r = L.filter(e => e.kind === 'drone'); if (!r.length) r = L.filter(Sim.isGP); if (!r.length) r = L.filter(e => e.kind === 'crate'); if (!r.length) r = L.slice(0, 1); if (!plus) sel = new Set(); r.forEach(e => sel.add(e.id)); }
+let lastClick = { id: null, at: 0 };
+function clickPick(p, plus) { const e = hit(p), now = performance.now(); eye = e && e.team !== ME ? e.id : null; if (!e || e.team !== ME) { if (!plus) sel = new Set(); return; } if (lastClick.id === e.id && now - lastClick.at < 350) { const a = toW(0, TOPH), b = toW(innerWidth, innerHeight - PANEL); Sim.own(s, e.kind).filter(q => q.x > a.x && q.x < b.x && q.y > a.y && q.y < b.y).forEach(q => sel.add(q.id)); } else if (plus) { if (sel.has(e.id)) sel.delete(e.id); else sel.add(e.id); } else sel = new Set([e.id]); lastClick = { id: e.id, at: now }; }
+function rightClick(p, add, slack) {
+  if (mode) { mode = null; return; } const us = picked(); if (!us.length) return note('Select something first: drag a box around your Units'); const ids = L => L.map(e => e.id), army = us.filter(Sim.isArmy), bots = us.filter(e => e.kind === 'robot'), rest = us.filter(e => e.kind === 'drone' || e.kind === 'crate'), gps = us.filter(Sim.isGP), e = slack ? null : hit(p), w = hitWreck(p, slack || 8), T = us.find(q => q.kind === 'truck'), shops = us.filter(q => q.kind === 'workshop');
+  if (gps.length) { cmd({ t: 'ping', ids: ids(gps), ...p }); mark(p, TEAL); }
+  if (army.length) { if (e && e.team !== ME) { cmd({ t: 'attack', ids: ids(army), id: e.id, add }); mark(p, '#ff5a46'); } else { cmd({ t: 'move', ids: ids([...army, ...rest]), ...p, add }); mark(p, '#7dffb0'); } }
+  else if (rest.length) { cmd({ t: 'move', ids: ids(rest), ...p, add }); mark(p, '#7dffb0'); }
+  if (bots.length) { if (e && e.team === ME && Sim.isB(e) && (e.built < 1 || e.hp < e.max)) cmd({ t: 'help', ids: ids(bots), id: e.id, add }); else if (w) cmd({ t: 'gather', ids: ids(bots), id: w.id, add }); else cmd({ t: 'move', ids: ids(bots), ...p, add }); mark(w || p, '#7dffb0'); }
+  if (shops.length && !army.length && !bots.length) { cmd({ t: 'rally', ids: ids(shops), ...p }); mark(p, '#ffd23f'); }
+  if (T && us.every(q => q === T || q.kind === 'crate')) { if (w && us.length === 1) { cmd({ t: 'rally', ids: [T.id], x: w.x, y: w.y, id: w.id }); mark(w, '#ffd23f'); } else { cmd({ t: 'move', ids: [T.id], ...p }); mark(p, '#7dffb0'); } }
+}
+function leftDown(p, add) { // when a mode is on
+  if (mode === 'rally') { const w = hitWreck(p), T = TK(), ids = picked().filter(e => e.kind === 'workshop' || e.kind === 'truck').map(e => e.id); cmd({ t: 'rally', ids: ids.length ? ids : [T.id], x: w ? w.x : p.x, y: w ? w.y : p.y, id: w ? w.id : null }); mark(w || p, '#ffd23f'); mode = null; return; }
+  if (mode.build) { const r = cmd({ t: 'build', kind: mode.build, ids: [...sel], ...p, add }); if (r.ok && !add) mode = null; return; }
+  if (mode.unpack) { const r = cmd({ t: 'unpack', id: mode.unpack, ids: [...sel], ...p }); if (r.ok) { mode = null; mark(p, '#ffd23f'); } return; }
+  if (mode === 'amove') { const ids = picked().filter(Sim.isArmy).map(e => e.id), e = hit(p); if (e && e.team !== ME) cmd({ t: 'attack', ids, id: e.id, add }); else cmd({ t: 'amove', ids, ...p, add }); mark(p, '#ff5a46'); if (!add) mode = null; }
+}
+
+// ---- the buttons. Each has a key, and they depend on what is selected
+function buttons() {
+  const us = picked(), T = TK(), out = [], army = us.some(Sim.isArmy), shops = us.filter(e => e.kind === 'workshop'), ids = us.map(e => e.id), truck = !us.length || us.some(e => e.kind === 'truck'), bots = us.some(e => e.kind === 'robot'), gp = us.find(Sim.isGP), crate = us.find(e => e.kind === 'crate'), bld = us.length === 1 && DEF[us[0].kind].pack ? us[0] : null;
+  const cost = (m, r, p) => `${m}${r ? ` · ${r} Rare` : ''}${p ? ` · ${p} Part` : ''}`, B = (key, n, small, fn, why, tip, x) => out.push({ key, n, small, fn, why, tip, ...x }), head = t => out.push({ head: t });
+  const train = (key, k) => { const d = DEF[k], n = Sim.own(s).reduce((q, e) => q + e.jobs.filter(j => j.k === k).length, 0); B(key, d.n + (n ? ` ×${n}` : ''), cost(d.m, d.rare), ev => { for (let i = 0; i < (ev && ev.shiftKey ? 5 : 1); i++) if (!cmd({ t: 'train', kind: k, ids }).ok) break; }, Sim.short(s, d.m, d.rare) || (Sim.used(s) + d.sup > Sim.cap(s) ? `Unit cap reached (${Sim.cap(s)})` : ''), `${d.about} Takes 1 of your Unit cap. Shift queues 5.`); };
+  const build = (key, k) => B(key, DEF[k].n, cost(DEF[k].m), () => { const bad = Sim.short(s, DEF[k].m); if (bad) { note(bad, true); SND.no(); } else mode = { build: k }; }, Sim.short(s, DEF[k].m), `${DEF[k].about} A Robot builds it, within reach of the Truck. ${DEF[k].pack ? `Packs up in ${DEF[k].pack}s.` : ''}`, { on: mode && mode.build === k });
+  if (gp) { B('d', 'Resupply drop', s.t < s.dropAt ? `back in ${Math.ceil(s.dropAt - s.t)}s` : cost(Sim.R.dropCost), () => cmd({ t: 'drop', ids }), s.t < s.dropAt ? 'The drop Drone is still on its way back' : Sim.short(s, Sim.R.dropCost), `A Drone flies a Resupply Pack to them: full health and 30% more damage for ${Sim.R.buff}s.`); B('', 'Ping: right-click', 'a spot for them', () => note('Right-click the ground to Ping a spot'), '', 'They head there for a while, then carry on as they see fit. You can\'t order them: they\'re players.'); return out; }
+  if (army) { B('a', 'Attack-move', 'then click', () => { mode = 'amove'; }, '', 'Go there and fight everything on the way.', { on: mode === 'amove' }); B('s', 'Stop', '', () => cmd({ t: 'stop', ids }), '', 'Stop and guard this spot.'); return out; }
+  if (crate) { B('u', 'Unpack at…', 'then click', () => { mode = { unpack: crate.id }; }, '', `Click any spot you've scouted, near the Truck or not. The packed ${DEF[crate.holds].n} drives there and unpacks in ${Math.round(DEF[crate.holds].pack * 1.25)}s. Click it where it stands to unpack right there.`, { on: mode && mode.unpack === crate.id }); B('', 'Drive: right-click', 'a spot', () => note('Right-click the ground to drive there'), '', 'It drives on its own and doesn\'t need the Truck, but it\'s slow and easy to destroy.'); B('s', 'Stop', '', () => cmd({ t: 'stop', ids }), '', ''); return out; }
+  const rally = where => B('b', 'Rally point', 'then click', () => { mode = 'rally'; }, '', `Where new Units from ${where} go. Click Wreckage and new Robots start gathering it.`, { on: mode === 'rally' });
+  if (bld && UP[bld.kind]) { const u = UP[bld.kind], l = bld.lvl || 0, full = l >= u.m.length; B('l', u.n, bld.upg ? `${Math.ceil(bld.upg)}s` : full ? 'top level' : `lv ${l + 2} · ${cost(u.m[l], u.rare[l])}`, () => cmd({ t: 'upgrade', ids }), bld.built < 1 ? 'Finish building it first' : bld.pack || bld.unpack ? 'Not while it packs or unpacks' : bld.upg ? 'Already upgrading' : full ? 'Fully upgraded' : Sim.short(s, u.m[l], u.rare[l]), `Upgrade this ${DEF[bld.kind].n}. ${u.about}`, { bar: bld.upg ? 1 - bld.upg / u.time : 0 }); }
+  if (bld) { B('k', bld.pack ? 'Cancel packing' : `Pack up`, bld.pack ? `${Math.ceil(bld.pack)}s left` : `${DEF[bld.kind].pack}s`, () => cmd({ t: 'pack', ids }), bld.built < 1 ? 'Finish building it first' : bld.unpack ? 'Still unpacking' : '', `Packs up onto its own wheels, so you can drive it somewhere else. It stops working while it packs, and unpacking takes ${Math.round(DEF[bld.kind].pack * 1.25)}s.`); }
+  if (shops.length) { train('q', 'guard'); train('e', 'gunship'); rally('here'); shops.slice(0, 1).forEach(b => b.jobs.forEach((j, i) => B('', `✕ ${DEF[j.k].n}`, i ? 'waiting' : `${Math.ceil(j.left)}s`, () => cmd({ t: 'cancel', ids: [b.id], i }), '', 'Click to cancel and get a refund.'))); return out; }
+  if (bots) { head('Robots build (near the Truck)'); build('d', 'depot'); build('t', 'turret'); build('w', 'wall'); build('o', 'sensor'); build('g', 'workshop'); B('s', 'Stop', '', () => cmd({ t: 'stop', ids }), '', ''); return out; }
+  if (truck) {
+    head('Fabricator'); train('q', 'robot'); train('e', 'drone'); rally('the Truck'); const st = STAGES[s.rocket], x = s.site;
+    if (x && x.busy) B('r', x.launch ? 'Launching' : STAGES[s.rocket].n, x.stop ? 'stopped by enemies' : `${Math.round(x.p * 100)}%`, () => centre(x), '', 'Click to look at the Rocket.', { bar: x.p }); else if (st) B('r', 'Rocket', `${st.n} · ${cost(st.m, st.rare, st.part)}`, () => cmd({ t: 'rocket' }), !Sim.hasMod(T, 'pad') ? 'Needs a Launch Pad Module (N)' : Sim.short(s, st.m, st.rare, st.part) || (T.o.t === 'move' ? 'Stop the Truck first' : ''), `Stage ${s.rocket + 1} of 4. Takes ${Sim.R.stage}s. The first stage Deploys the Truck: it can't move until launch.`);
+    head(`Modules: parts you add to the Truck · ${Sim.spaceUsed(s)} of ${Sim.space(s)} slots used`); for (const k of ['gun', 'scan', 'repair', 'pad']) { const d = MODS[k], on = s.cons && s.cons.k === k, has = k === 'pad' && Sim.hasMod(T, 'pad'), need = Sim.spaceUsed(s) + d.space - Sim.space(s); B(d.key, d.n.replace('Scanner Array', 'Scanner'), on ? `${Math.ceil(s.cons.left)}s` : has ? 'on the Truck' : `${cost(d.m, d.rare)} · ${d.space} slot${d.space > 1 ? 's' : ''}`, () => cmd({ t: 'mod', k }), has ? 'Already on the Truck' : need > 0 ? `Needs ${need} more free slot${need > 1 ? 's' : ''}: research Truck Expansion (Y), or remove a Module` : Sim.short(s, d.m, d.rare), `${d.about} Takes ${d.space} of the Truck's slots.`, { bar: on ? 1 - s.cons.left / d.time : 0 }); }
+    head('Research: press again to queue the next one'); for (const k of ['cap', 'cutters', 'expand', 'guns']) { const l = Sim.techAt(s, k), d = TECH[k], on = s.doing && s.doing.key === k, max = l >= d.m.length; B(d.key, { cap: 'Unit cap', cutters: 'Cutters', expand: 'Expansion', guns: 'Turret guns' }[k], `${on ? `${Math.ceil(s.doing.left)}s · ` : ''}${max ? (on ? 'last' : s.tech[k] >= d.m.length ? 'done' : 'queued') : `${k === 'cap' ? `→${d.lv[l + 1]}` : k === 'expand' ? '+3 slots' : `lv ${l + 1}`} · ${cost(d.m[l], d.rare[l])}`}`, () => cmd({ t: 'tech', key: k }), max ? (s.tech[k] >= d.m.length ? 'Finished' : 'Every level is already queued') : Sim.short(s, d.m[l], d.rare[l]), d.about, { bar: on ? 1 - s.doing.left / d.time : 0 }); }
+  } else if (us.length && !bld) B('s', 'Stop', '', () => cmd({ t: 'stop', ids }), '', '');
+  return out;
+}
+let shown = [], html = {}; const put = (id, h) => { if (html[id] !== h) { html[id] = h; $(id).innerHTML = h; } };
+// the Scanner's look ahead: when the next things happen. Raids only show early with recon
+function scanner() {
+  const r = s.raid, w = Sim.warnFor(s), L = [], rows = (k, v, cls = '') => L.push(`<span>${k}</span><b class="${cls}">${v}</b>`);
+  const fall = s.wrecks.filter(q => !q.down).sort((a, b) => a.landAt - b.landAt)[0]; rows('Falling Wreckage', fall ? `lands in ${fmt(fall.landAt - s.t)}` : `next in ~${fmt(s.next.wreck - s.t + RHYTHM.wreckWarn)}`);
+  const left = r.ids.filter(id => E(id)).length;
+  if (r.on) rows('Stranded raid', `${left} attacking`, 'hot');
+  else if (r.at - s.t <= w) rows('Stranded raid', `arrives in ${fmt(r.at - s.t)}`, 'hot');
+  else if (Sim.recon(s)) rows('Stranded raid', 'nothing gathering', 'calm');
+  else rows('Stranded raid', 'not seen yet');
+  for (const p of s.pods) rows('Drop pod', `lands in ${fmt(p.at - s.t)}`, 'hot');
+  const ch = s.t < RHYTHM.podFrom ? 0 : Math.min(RHYTHM.podMax, RHYTHM.podChance + RHYTHM.podRamp * (s.t - RHYTHM.podFrom) / 60) * PACE[s.pace].size; if (!s.pods.length) rows('Drop-pod risk', s.t < RHYTHM.podFrom ? 'none yet' : `${Math.round(ch * 100)}% every ${Math.round(RHYTHM.podEvery * PACE[s.pace].gap)}s`);
+  const quiet = !r.on && !s.pods.length && r.at - s.t > w; L.push(`<i>${quiet ? '<span class="calm">Quiet.</span> ' : ''}${Sim.recon(s) ? 'Recon on: raids show ' + RHYTHM.warnLong + 's ahead.' : 'No recon: raids show only ' + RHYTHM.warnShort + 's ahead. A Sensor Tower, Scanner Array or Scout Drone sees more.'} Pace: ${PACE[s.pace].n}.</i>`);
+  return `<h4>Scanner</h4><div class="scan">${L.join('')}</div>`;
+}
+// what's worth doing right now, with a place to look
+function chances() {
+  const L = [], idle = Sim.own(s, 'robot').filter(e => e.o.t === 'idle'), add = (text, small, p, bad, fn) => L.push({ text, small, p, bad, fn }), T = TK(), M = Sim.own(s, 'miner')[0], S = Sim.own(s, 'soldier')[0];
+  if (s.site && s.site.stop) add('Your Rocket is stopped', 'Clear the enemies out of its ring', s.site, true);
+  const close = s.ents.filter(e => e.team !== ME && Sim.dist(e, T) < 700 && Sim.sees(s, e)); if (close.length) add(`${close.length} enem${close.length > 1 ? 'ies' : 'y'} near the base`, 'Turrets and Walls hold them; the Soldier comes back for big ones', close[0], true);
+  for (const g2 of [S, M]) if (g2 && g2.hp < g2.max * 0.4) { add(`The ${DEF[g2.kind].n} is hurt`, s.t < s.dropAt ? 'The drop Drone is on its way back' : 'Select them, then D: Resupply drop', g2, true, () => { sel = new Set([g2.id]); }); break; }
+  if (idle.length) add(`${idle.length} Robot${idle.length > 1 ? 's are' : ' is'} waiting for orders`, 'Click to select, then right-click Wreckage', idle[0], false, () => pickIdle(true));
+  const crates = s.ents.filter(c => c.kind === 'crate' && c.o.t === 'idle'); if (crates.length) add(`${crates.length} packed building${crates.length > 1 ? 's' : ''} waiting`, 'They do nothing until unpacked. Select one, then U', crates[0]);
+  if (M && M.o.t === 'deliver') { const b = [T, ...Sim.own(s).filter(e => DEF[e.kind].drop && Sim.up(e))].sort((a, c) => Sim.dist(a, M) - Sim.dist(c, M))[0]; if (b && Sim.dist(b, M) > 900) add('The Miner has a long walk home', 'Drive the Truck closer, or build a Drop-off', M); }
+  if (Sim.cap(s) - Sim.used(s) < 1) add('Unit cap reached', 'Truck, then M: More Units', T);
+  if (s.part > 0 && !Sim.hasMod(T, 'pad')) add('You have a Rocket Part', 'Build a Launch Pad on the Truck (N)', T);
+  const st = STAGES[s.rocket]; if (st && Sim.hasMod(T, 'pad') && !(s.site && s.site.busy) && !Sim.short(s, st.m, st.rare, st.part)) add(`You can build the ${st.n}`, 'Truck, then R', T);
+  return L.slice(0, 3);
+}
+// the one goal, and what's still missing for its next step
+function goal() {
+  const T = TK(), pad = Sim.hasMod(T, 'pad'), st = STAGES[s.rocket], n = s.rocket + (pad ? 1 : 0); if (s.site && s.site.launch) return `<h4>Goal: launch the Rocket</h4><div class="scan goal"><i>Launching. Keep enemies out of the ring!</i></div>`;
+  if (s.site && s.site.busy) return `<h4>Goal: launch the Rocket (step ${n + 1} of 5)</h4><div class="scan goal"><span>Building the ${st.n}</span><b>${Math.round(s.site.p * 100)}%</b></div>`;
+  const need = pad ? st : { n: 'Launch Pad on the Truck', m: MODS.pad.m, rare: MODS.pad.rare, part: 0 }, row = (k, have, want, col) => want ? `<span style="color:${col}">${k}</span><b class="${have >= want ? 'calm' : 'hot'}">${Math.floor(have)} / ${want}</b>` : '';
+  const free = Sim.space(s) - Sim.spaceUsed(s), miss = s.part < need.part ? 'Rocket Parts: the two bosses each carry one (red rings on the map). Drop-pod machines sometimes do. Select the Soldier and Ping a boss.' : s.rare < need.rare ? 'Rare Metals: in sealed Wreckage (purple on the map). Robots can cut it open, the Miner is faster.' : s.m < need.m ? 'Ingots: from ordinary Wreckage.' : !pad && s.cons && s.cons.k === 'pad' ? 'Building it now.' : !pad && free < 3 ? 'Not enough free slots: research Truck Expansion (Y).' : `Ready! Truck, then ${pad ? 'R' : 'N'}.`;
+  return `<h4>Goal: launch the Rocket (step ${n + 1} of 5)</h4><div class="scan goal"><i><b>Next: ${need.n}</b></i>${row('Ingots', s.m, need.m, '#cfd6e2')}${row('Rare Metals', s.rare, need.rare, '#d79be6')}${row('Rocket Parts', s.part, need.part, RES.part)}${pad ? '' : row('Free Truck slots', free, 3, '#9fe7dc')}<i>${miss}</i></div>`;
+}
+const strength = e => { const D = DEF[e.kind], d = Sim.power(s, e); return d && D.cd ? `<b style="color:#fff">${Math.round(d)}</b> damage a shot · <b style="color:#fff">${Math.round(d / D.cd)}</b> a second · range ${D.range}` : ''; }; // no armour in this demo: health and damage only
+const TIPS = {
+  m: ['Ingots', 'From ordinary Wreckage. They pay for everything. Drop-offs with a Sorter upgrade earn more.'],
+  rare: ['Rare Metals', 'Pay for the Launch Pad, the later Rocket stages, higher Unit caps, Truck Expansion and the second level of most upgrades. Found in sealed Wreckage (purple), and dropped by the Stranded and drop-pod machines.'],
+  part: ['Rocket Parts', 'You need 2, for the last two Rocket stages. Each boss carries one, and drop-pod machines sometimes drop one.'],
+  units: ['Units', 'Robots, Drones and Guards you have, out of the most you can have. Research Unit cap on the Truck (M).'],
+  slots: ['Truck slots', 'Modules are parts you add to the Truck: a gun, a Scanner, a Repair Bay, the Launch Pad. Each takes slots. Select the Truck to add or remove them. Truck Expansion (Y) adds 3 slots.'],
+};
+// what the Truck is making and what waits behind it. Click one to cancel it
+function queues() {
+  const row = (what, name, L) => L.length ? `<div class="chips"><span style="color:var(--dim)">${name}:</span>${L.map((n, i) => `<button data-x="${what}:${i}" title="Cancel: you get everything back">${i ? '' : '<b style="color:var(--gold)">now</b> '}${n} ✕</button>`).join('')}</div>` : '';
+  return row('tech', 'Research', [...(s.doing ? [s.doing] : []), ...s.rq].map(j => TECH[j.key].n)) + row('mod', 'Modules', [...(s.cons ? [s.cons.k] : []), ...s.cq].map(k => MODS[k].n));
+}
+let ops = [];
+function draws() { // everything in the panels
+  const us = picked(), room = [Sim.used(s), Sim.cap(s)], rk = (s.rocket + (s.site && s.site.busy && !s.site.launch ? s.site.p : 0)) / 4;
+  put('top', `<div class="r" data-t="m"><span>Ingots</span><b>${Math.floor(s.m)}</b></div><div class="r" data-t="rare"><span style="color:${RES.rare}">Rare Metals</span><b>${s.rare}</b></div><div class="r" data-t="part"><span style="color:${RES.part}">Rocket Parts</span><b>${s.part}</b></div><div class="r" data-t="units"><span>Units</span><b class="${room[1] - room[0] < 1 ? 'no' : ''}">${room[0]}/${room[1]}</b></div><div class="r" data-t="slots"><span>Truck slots</span><b>${Sim.spaceUsed(s)}/${Sim.space(s)}</b></div><div class="rk"><span>Rocket</span><i><u style="width:${rk * 100}%;background:var(--teal)"></u></i><span>${s.rocket}/4</span></div><div class="sp"></div><span id="clock">${fmt(s.t)}</span><button data-b="speed">Speed ${speed}×</button><button data-b="sound">Sound ${sound ? 'on' : 'off'}</button><button data-b="pause">${paused ? 'Resume' : 'Pause'} (P)</button><button data-b="help">Help (H)</button><button data-b="full">Full screen</button><button data-b="menu">Menu</button>`);
+  const now = performance.now(); notes = notes.filter(n => now - n.at < 3200); put('msg', (mode ? `<div class="mode">${mode === 'amove' ? 'Click where your Guards should fight their way to' : mode === 'rally' ? 'Click where new Units should go. Click Wreckage and new Robots start on it' : mode.unpack ? 'Click where it should drive to and unpack' : `Click to place the ${DEF[mode.build].n}`}. Right-click cancels</div>` : '') + notes.map(n => `<div class="${n.bad ? 'bad' : ''}">${n.text}</div>`).join(''));
+  const th = $('top').offsetHeight + 6 + 'px'; if (document.body.style.getPropertyValue('--top') !== th) document.body.style.setProperty('--top', th);
+  ops = chances(); put('ops', goal() + scanner() + (ops.length ? '<h4>Worth doing now</h4>' + ops.map((o, i) => `<button data-o="${i}" class="${o.bad ? 'bad' : ''}">${o.text}<small>${o.small}</small></button>`).join('') : ''));
+  const n = {}; us.forEach(e => { n[e.kind] = (n[e.kind] || 0) + 1; }); const ks = Object.keys(n); let h;
+  const foe = !us.length && eye && E(eye); if (foe && seen(foe)) h = `<h3 style="color:#ffb3a8">${DEF[foe.kind].n}</h3><div class="hp"><u style="width:${foe.hp / foe.max * 100}%;background:var(--red)"></u></div><p>${Math.ceil(foe.hp)} / ${Math.round(foe.max)} health</p><p>${strength(foe)}</p>`;
+  else if (!us.length) h = '<h3>Nothing selected</h3><p>The buttons on the right work for your Truck. Drag a box to select Units. <kbd>H</kbd> for help.</p>';
+  else if (us.length === 1) { const e = us[0], D = DEF[e.kind], o = status(e); h = `<h3>${Sim.isGP(e) ? gpName(e) : e.kind === 'crate' ? `Packed ${DEF[e.holds].n}` : D.n}</h3><div class="hp"><u style="width:${e.hp / e.max * 100}%"></u></div><p>${Math.ceil(e.hp)} / ${Math.round(e.max)} health${Sim.isGP(e) ? ` · ${Math.round(e.xp)} XP${e.buff > s.t ? ' · <b style="color:var(--gold)">resupplied</b>' : ''}` : ''}${e.lvl ? ` · level ${e.lvl + 1}` : ''}</p>${strength(e) ? `<p>${strength(e)}</p>` : ''}${o ? `<p style="color:#fff;font-weight:600">${o}</p>` : ''}<p>${e.kind === 'truck' ? 'Right-click the ground to drive.' : D.about || ''}</p>`;
+    if (e.kind === 'truck') h += `<div class="mods">${e.mods.map((m, i) => MODS[m.k].fixed ? `<span>${MODS[m.k].n}</span>` : `<button data-m="${i}" title="Remove: half its cost back">${MODS[m.k].n} ✕</button>`).join('')}${'<span>empty slot</span>'.repeat(Math.max(0, Sim.space(s) - Sim.spaceUsed(s)))}</div>`; }
+  else h = `<h3>${us.length} selected</h3><p>${us.length > 12 ? 'Click a type to pick only those' : 'Click one to pick only that one'}</p>`;
+  if (us.length > 1 && us.length <= 12) h += `<div class="cards">${us.map(e => `<button data-u="${e.id}"><b>${DEF[e.kind].n}</b><small>${status(e)}</small><i style="width:${e.hp / e.max * 100}%"></i></button>`).join('')}</div>`; else if (us.length > 1) h += `<div class="chips">${ks.map(k => `<button data-k="${k}">${n[k]} ${DEF[k].n}</button>`).join('')}</div>`;
+  if (!us.length && !foe || us.some(e => e.kind === 'truck')) h += queues();
+  const gs = Object.keys(groups).filter(k => groups[k].some(id => E(id))); if (gs.length) h += `<div class="chips">${gs.map(k => `<button data-g="${k}"><kbd>${k}</kbd> ${(L => L.length === 1 ? DEF[L[0].kind].n : L.length)(groups[k].map(E).filter(Boolean))}</button>`).join('')}</div>`; put('sel', h);
+  put('roster', roster()); shown = buttons(); put('card', shown.map((b, i) => b.head ? `<h5>${b.head}</h5>` : `<button data-c="${i}" class="${b.why ? 'no' : ''} ${b.on ? 'on' : ''}">${b.n}${b.key ? `<kbd>${b.key.toUpperCase()}</kbd>` : ''}<small>${b.small}</small>${b.bar ? `<span class="bar" style="width:${b.bar * 100}%"></span>` : ''}</button>`).join(''));
+}
+const pickArmy = () => { const L = Sim.own(s).filter(Sim.isArmy); if (!L.length) return note('No Guards yet. Build a Workshop: select a Robot, then G'); sel = new Set(L.map(e => e.id)); twice('f', L); };
+const pickIdle = all => { const L = Sim.own(s).filter(waits); if (!L.length) return note('No Robots are waiting'); if (all) { sel = new Set(L.map(e => e.id)); centre(L[0]); } else { const i = L.findIndex(e => sel.has(e.id)), q = L[(i + 1) % L.length]; sel = new Set([q.id]); if (!onScreen(q)) centre(q); } };
+const onScreen = e => { const p = toS(e.x, e.y); return p.x > 40 && p.x < innerWidth - 40 && p.y > TOPH + 40 && p.y < innerHeight - PANEL - 20; };
+function pickNext(back) { const L = Sim.own(s).filter(e => !Sim.isB(e) && e.kind !== 'crate').sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)); if (!L.length) return; const i = L.findIndex(e => sel.has(e.id)), q = L[(i + (back ? L.length - 1 : 1)) % L.length]; sel = new Set([q.id]); if (!onScreen(q)) centre(q); }
+const ORDER = ['soldier', 'miner', 'robot', 'drone', 'guard', 'gunship'], TEN = { robot: 'Robots', drone: 'Scout Drones', guard: 'Guard Robots', gunship: 'Combat Drones' };
+// the list on the left: the Ground Players first, then your Units
+function roster() {
+  const gp = ['soldier', 'miner'].map(k => { const e = Sim.own(s, k)[0], r = s.respawn.find(q => q.kind === k); if (!e) return `<button class="gp"><b>${DEF[k].n}</b> · Lv ${Sim.level(s.xp[k])}<small><b>Down: back in ${r ? Math.ceil(r.at - s.t) : '?'}s</b></small></button>`; return `<button class="gp ${sel.has(e.id) ? 'on' : ''}" data-r="${k}"><b>${DEF[k].n}</b> · Lv ${e.lv}<small>${status(e)}</small><div class="hp"><u style="width:${e.hp / e.max * 100}%"></u></div></button>`; }).join('');
+  const un = ORDER.slice(2).map(k => { const L = Sim.own(s, k); if (!L.length) return ''; let d = ''; if (k === 'robot') { const w = L.filter(waits).length, h = L.filter(e => status(e).startsWith('Taking')).length, b = L.filter(e => e.o.t === 'build').length, m = L.filter(e => e.o.t === 'move').length, q = L.length - w - h - b - m; d = [q && `${q} gathering`, h && `${h} taking it home`, b && `${b} building`, m && `${m} moving`, w && `<b>${w} waiting</b>`].filter(Boolean).join(', '); } else if (k === 'drone') d = L.map(status)[0]; else { const f = L.filter(e => e.o.t === 'attack' || e.tgt).length; d = f ? `${f} fighting` : L.some(e => e.o.t !== 'idle') ? 'On the move' : 'On guard'; } return `<button data-r="${k}" class="${L.some(e => sel.has(e.id)) ? 'on' : ''}"><b>${L.length}</b> ${L.length === 1 ? DEF[k].n : TEN[k]}<small>${d}</small></button>`; }).join('');
+  return `<h4>Ground Players (computer)</h4>${gp}<h4>Your Units · ${Sim.used(s)}/${Sim.cap(s)}</h4>${un}`;
+}
+let tap = { k: '', at: 0 }; function twice(k, L) { const now = performance.now(); if (tap.k === k && now - tap.at < 400 && L.length) centre({ x: L.reduce((n, e) => n + e.x, 0) / L.length, y: L.reduce((n, e) => n + e.y, 0) / L.length }); tap = { k, at: now }; }
+const group = k => { const L = (groups[k] || []).map(E).filter(Boolean); if (L.length) { sel = new Set(L.map(e => e.id)); twice(k, L); } };
+const help = show => { $('help').hidden = !show; if (show) { letGo(); paused = true; } else { paused = false; grab(); } };
+
+// ---- mouse and keys
+let held = false, wanted = false, under = null; // held: the browser gives us the mouse, so it can't leave the window
+async function grab() { wanted = true; for (let i = 0; i < 4 && wanted; i++) { try { await document.body.requestPointerLock(); if (document.pointerLockElement) return; } catch { } await new Promise(q => setTimeout(q, 450)); if (document.pointerLockElement) return; } if (wanted && !held) { note('This browser won\'t hold the mouse. Scroll with the arrow keys or the middle button'); $('free').hidden = true; paused = false; } }
+const letGo = () => { wanted = false; if (document.pointerLockElement) document.exitPointerLock(); };
+document.addEventListener('pointerlockchange', () => { const was = held; held = !!document.pointerLockElement; $('cur').hidden = !held; if (held) { $('free').hidden = true; paused = false; mouse.in = true; } else if (was && wanted && s && !s.winner) { paused = true; drag = pan = null; mdrag = false; keys.clear(); $('free').hidden = false; } if (s) draws(); });
+$('free').addEventListener('mousedown', () => { $('freetext').textContent = 'One second...'; grab().then(() => { $('freetext').textContent = 'Click anywhere to carry on'; }); });
+for (const type of ['mousedown', 'mouseup', 'mousemove', 'click', 'contextmenu']) addEventListener(type, e => { // while held, the browser's own mouse stands still, so we move one ourselves and pass its clicks on
+  if (!held || !e.isTrusted) return; e.stopImmediatePropagation(); e.preventDefault(); if (type === 'click' || type === 'contextmenu') return;
+  if (type === 'mousemove') { mouse.x = Math.max(0, Math.min(innerWidth - 1, mouse.x + e.movementX)); mouse.y = Math.max(0, Math.min(innerHeight - 1, mouse.y + e.movementY)); $('cur').style.transform = `translate(${mouse.x}px,${mouse.y}px)`; }
+  const to = document.elementFromPoint(mouse.x, mouse.y) || cv, o = { clientX: mouse.x, clientY: mouse.y, button: e.button, shiftKey: e.shiftKey, bubbles: true, cancelable: true }; to.dispatchEvent(new MouseEvent(type, o)); if (type === 'mousedown') under = to; if (type === 'mouseup' && under === to) to.dispatchEvent(new MouseEvent('click', o));
+}, true);
+const at = e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true; };
+cv.addEventListener('contextmenu', e => e.preventDefault()); $('bot').addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('mousedown', e => { at(e); if (!s || s.winner) return; const p = toW(mouse.x, mouse.y); if (e.button === 1) { e.preventDefault(); pan = { x: e.clientX, y: e.clientY }; } else if (e.button === 2) rightClick(p, e.shiftKey); else if (e.button === 0) { if (mode) leftDown(p, e.shiftKey); else drag = { x: e.clientX, y: e.clientY, on: false }; } });
+addEventListener('mousemove', e => { at(e); $('cur').style.transform = `translate(${mouse.x}px,${mouse.y}px)`; tipAt(e.target); if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.on = true; if (pan) { cam.x -= (e.clientX - pan.x) / cam.z; cam.y -= (e.clientY - pan.y) / (cam.z * K); pan = { x: e.clientX, y: e.clientY }; clampCam(); } if (mdrag) centre(miniAt(e)); });
+addEventListener('mouseup', e => { if (drag && e.button === 0) { const p = toW(e.clientX, e.clientY); if (drag.on) boxPick(toW(drag.x, drag.y), p, e.shiftKey); else clickPick(p, e.shiftKey); drag = null; } pan = null; mdrag = false; });
+let out = null; document.documentElement.addEventListener('mouseleave', e => { if (held) return; mouse.in = false; const x = e.clientX, y = e.clientY; out = { at: performance.now(), dx: x <= 2 ? -1 : x >= innerWidth - 3 ? 1 : 0, dy: y <= 2 ? -1 : y >= innerHeight - 3 ? 1 : 0 }; }); addEventListener('blur', () => { keys.clear(); mouse.in = false; });
+addEventListener('wheel', e => { if (!s || !$('start').hidden || s.winner) return; const box = (held ? document.elementFromPoint(mouse.x, mouse.y) : e.target)?.closest?.('#card,#sel,#ops,#roster'); if (box) { if (held) box.scrollTop += e.deltaY; return; } e.preventDefault(); const a = toW(mouse.x, mouse.y); cam.z = Math.max(0.45, Math.min(2.4, cam.z * (e.deltaY > 0 ? 0.89 : 1.12))); const b = toW(mouse.x, mouse.y); cam.x += a.x - b.x; cam.y += a.y - b.y; clampCam(); }, { passive: false });
+const miniAt = e => { const r = mini.getBoundingClientRect(); return { x: Math.max(0, Math.min(W, (e.clientX - r.left) / r.width * W)), y: Math.max(0, Math.min(H, (e.clientY - r.top) / r.height * H)) }; };
+mini.addEventListener('mousedown', e => { if (!s || s.winner) return; const p = miniAt(e); if (e.button === 2) rightClick(p, e.shiftKey, 50); else if (mode === 'amove') { cmd({ t: 'amove', ids: picked().filter(Sim.isArmy).map(q => q.id), ...p, add: e.shiftKey }); mode = null; } else { mdrag = true; centre(p); } });
+$('card').addEventListener('mousedown', e => { const b = e.target.closest('[data-c]'); if (b && shown[b.dataset.c]) press(shown[b.dataset.c], e); });
+let tipped = null; function tipAt(el) { const q = el && el.closest && el.closest('[data-t]'); if (q) { tipped = q; const d = TIPS[q.dataset.t], b = $('tipbox'); b.classList.add('high'); b.style.display = 'block'; b.innerHTML = `<b>${d[0]}</b><br>${d[1]}`; return; } $('tipbox').classList.remove('high'); const b = el && el.closest && el.closest('[data-c]'), x = b && shown[b.dataset.c]; if (x === tipped) return; tipped = x; $('tipbox').style.display = x && (x.tip || x.why) ? 'block' : 'none'; if (x) $('tipbox').innerHTML = `<b>${x.n}</b><br>${x.tip}${x.why ? `<br><span style="color:#ff9d8d">${x.why}</span>` : ''}`; }
+function press(b, e) { if (!s || s.winner || !b.fn) return; if (b.why) { note(b.why, true); SND.no(); return; } b.fn(e); draws(); }
+$('sel').addEventListener('mousedown', e => { const k = e.target.closest('[data-k]'), q = e.target.closest('[data-g]'), m = e.target.closest('[data-m]'), x = e.target.closest('[data-x]'); if (x) { const [what, i] = x.dataset.x.split(':'); cmd({ t: 'unqueue', what, i: +i }); } if (k) sel = new Set(picked().filter(x => x.kind === k.dataset.k).map(x => x.id)); const u = e.target.closest('[data-u]'); if (u) sel = new Set([u.dataset.u]); if (q) group(q.dataset.g); if (m) cmd({ t: 'unmod', i: +m.dataset.m }); draws(); });
+$('roster').addEventListener('mousedown', e => { const b = e.target.closest('[data-r]'); if (!b) return; const L = Sim.own(s, b.dataset.r); sel = new Set(L.map(q => q.id)); if (L.length && !L.some(onScreen)) centre(L[0]); draws(); });
+$('ops').addEventListener('mousedown', e => { const b = e.target.closest('[data-o]'), o = b && ops[b.dataset.o]; if (o) { if (o.p) centre(o.p); if (o.fn) o.fn(); draws(); } });
+$('top').addEventListener('mousedown', e => { const b = e.target.closest('[data-b]'); if (!b) return; const k = b.dataset.b; if (k === 'pause') paused = !paused; if (k === 'sound') sound = !sound; if (k === 'speed') speed = { 1: 1.5, 1.5: 2, 2: 3, 3: 1 }[speed]; if (k === 'help') help(true); if (k === 'full') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); } if (k === 'menu') { letGo(); paused = true; $('resume').hidden = !!s.winner; $('start').hidden = false; } draws(); });
+$('levels').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.blur(); if (b.id === 'resume') { $('start').hidden = true; paused = false; grab(); } else begin(b.dataset.lv); });
+$('helpok').addEventListener('click', () => help(false));
+$('end').addEventListener('click', e => { const b = e.target.closest('[data-lv]'); if (b) begin(b.dataset.lv); });
+addEventListener('keyup', e => keys.delete(e.key));
+addEventListener('keydown', e => {
+  if (!s || !$('start').hidden || !$('free').hidden || s.winner || ((e.ctrlKey || e.metaKey) && !/^Digit[1-9]$/.test(e.code)) || e.altKey) return; const k = e.key.toLowerCase();
+  if (!$('help').hidden) { if (k === 'h' || k === 'escape') help(false); return; } if (k === 'h') return help(true);
+  if (k.startsWith('arrow')) { keys.add(e.key); e.preventDefault(); return; }
+  const n = /^Digit([1-9])$/.exec(e.code); if (n) { e.preventDefault(); if (e.shiftKey || e.ctrlKey || e.metaKey) { if (!sel.size) return; groups[n[1]] = [...sel]; note(`Saved as group ${n[1]}. Press ${n[1]} to select it, twice to jump there`); } else group(n[1]); draws(); return; }
+  if (e.repeat) return; if (k === ' ') { e.preventDefault(); if (jump) centre(jump); return; } if (k === 'escape') { if (mode) mode = null; else sel = new Set(); draws(); return; }
+  const b = buttons().find(q => q.key === k); if (b) return press(b, e);
+  if (k === 'f') pickArmy(); else if (k === 'i') pickIdle(e.shiftKey); else if (k === 'p') paused = !paused; else if (k === 'v') { const T = TK(); sel = new Set([T.id]); twice('v', [T]); } else if (k === 'a') { pickArmy(); if (picked().some(Sim.isArmy)) mode = 'amove'; } else if ('dtwog'.includes(k)) { const w = Sim.own(s).find(waits) || Sim.own(s, 'robot')[0]; if (!w) note('You need a Robot to build', true); else { sel = new Set([w.id]); const q = buttons().find(x => x.key === k); if (q) press(q, e); } } else if (k === 'tab') { e.preventDefault(); pickNext(e.shiftKey); }
+  draws();
+});
+
+// ---- running
+function news() { // sounds and messages for what just happened
+  for (const f of s.fx) { if (f.told) continue; f.told = true; if (f.k === 'unit' || f.k === 'ready') { SND[f.k](); continue; } if (f.x == null) continue; const a = toW(0, 0), b = toW(innerWidth, innerHeight); if (f.x < a.x || f.x > b.x || f.y < a.y || f.y > b.y || !Sim.sees(s, f)) continue; if (f.k === 'shot') SND[f.big ? 'big' : 'shot'](); else if (SND[f.k]) SND[f.k](); if (f.k === 'land' || f.k === 'blast') shake = Math.max(shake, 4); }
+  for (const l of s.log) { if (l.t <= logAt) continue; note(l.text, l.bad); if (l.x != null) jump = l; if (l.bad) SND.alarm(); } logAt = s.t;
+  const al = s.alert; if (al && al.first !== live.alert && s.t - al.t < 1 && !Sim.isGP(al)) { live.alert = al.first; note(`Your ${DEF[al.kind].n} is under attack. Space: look there`, true); SND.alarm(); } if (al && s.t - al.t < 1) jump = al;
+  for (const id of sel) if (!E(id)) sel.delete(id);
+}
+function finish() { letGo(); did(); const won = s.winner === ME, m = Math.max(1, s.t / 60); $('endbox').innerHTML = `<h1>${won ? 'You escaped!' : 'Defeat'}</h1><p>${s.why} The match took ${fmt(s.t)}.</p><table class="st"><tr><td>Ingots delivered</td><td>${Math.round(s.got)}</td></tr><tr><td>Enemies destroyed</td><td>${s.kills}</td></tr><tr><td>Stranded raids</td><td>${s.raids}</td></tr><tr><td>Ground Player levels</td><td>Soldier ${Sim.level(s.xp.soldier)}, Miner ${Sim.level(s.xp.miner)}</td></tr><tr><td>Ground Players downed</td><td>${s.gpDeaths}</td></tr><tr><td>Rocket stages</td><td>${s.rocket}/4</td></tr></table><p><b>Did supporting feel useful, and was there always something to do?</b> You gave ${Math.round(tally.n / m)} orders a minute. Your longest stretch without one was ${Math.round(tally.gap)} seconds, at ${fmt(tally.gapAt)}.</p><p>Worth noting down: was the calm between attacks too long or too short? Did moving the base feel like a real decision? Would James's Soldier have wanted more from you?</p><div class="go"><button class="main" data-lv="${s.pace}">Play again</button>${['calm', 'normal', 'busy'].filter(l => l !== s.pace).map(l => `<button data-lv="${l}">Try ${PACE[l].n}</button>`).join('')}</div>`; $('end').hidden = false; }
+let last = performance.now(), panelAt = 0;
+function frame(now) {
+  const real = Math.min(0.1, (now - last) / 1000); last = now; requestAnimationFrame(frame); if (!s) return;
+  if (!paused && !s.winner) { acc += real * speed; let n = 0; while (acc >= DT && n++ < 12) { Sim.step(s, DT); acc -= DT; news(); if (s.winner) { finish(); break; } } if (n > 12) acc = 0; }
+  let dx = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0), dy = (keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0); if (mouse.in && $('start').hidden && $('free').hidden && $('help').hidden && !s.winner && !drag) { const m = held ? 3 : 22; if (mouse.x < m) dx = -1; if (mouse.x > innerWidth - 1 - m) dx = 1; if (mouse.y < (held ? 3 : 8)) dy = -1; if (mouse.y > innerHeight - (held ? 4 : 9)) dy = 1; }
+  if (!mouse.in && out && !paused && performance.now() - out.at < 1500) { dx = dx || out.dx; dy = dy || out.dy; } // the mouse slipped out of the window: keep scrolling that way for a moment
+  if (dx || dy) { cam.x += dx * 1000 * real / cam.z; cam.y += dy * 1000 * real / (cam.z * K); clampCam(); }
+  drawFog(); draw(paused ? 1 : Math.min(1, acc / DT)); drawMini(); if (now - panelAt > 100) { panelAt = now; draws(); }
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

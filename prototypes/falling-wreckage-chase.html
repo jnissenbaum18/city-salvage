@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE: Falling Wreckage chase</title>
+<style>
+  :root { --ink:#172033; --muted:#5b6473; --bg:#F6F4EF; --line:#dcd8cf; --blue:#2563A8; --red:#B23A3A; --accent:#A8521A; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",Inter,sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:18px 24px 4px; max-width:1440px; margin:0 auto; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .tag { display:inline-block; font-size:11px; letter-spacing:.06em; text-transform:uppercase; background:var(--accent); color:#fff; padding:2px 7px; border-radius:3px; margin-right:8px; vertical-align:middle; }
+  .q { color:var(--muted); max-width:980px; margin:4px 0; }
+  main { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:18px; padding:8px 24px 28px; max-width:1440px; margin:0 auto; }
+  canvas { width:100%; aspect-ratio:3/2; background:#fff; border:1px solid var(--line); border-radius:6px; display:block; cursor:crosshair; }
+  .bar { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; align-items:center; }
+  button { font:inherit; border:1px solid var(--line); background:#fff; border-radius:5px; padding:5px 10px; cursor:pointer; color:var(--ink); }
+  button:hover:not(:disabled) { border-color:var(--ink); }
+  button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  button:disabled { opacity:.45; cursor:default; }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:6px; padding:10px 14px; margin-bottom:10px; }
+  .panel h3 { margin:0 0 6px; font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .row { display:flex; justify-content:space-between; gap:8px; }
+  .meter { height:8px; background:#eee; border-radius:4px; overflow:hidden; margin:3px 0 8px; }
+  .meter i { display:block; height:100%; }
+  .gp { font-size:13px; padding:3px 4px; border-bottom:1px dashed #eee; cursor:pointer; border-radius:3px; }
+  .gp.sel { background:#EEF3FA; }
+  .log { font-size:12px; color:var(--muted); max-height:180px; overflow:auto; }
+  .log div { padding:1px 0; }
+  .log b.blue { color:var(--blue); } .log b.red { color:var(--red); }
+  .tabs { display:flex; gap:4px; flex-wrap:wrap; margin-top:14px; }
+  .tabbody { background:#fff; border:1px solid var(--line); border-radius:6px; padding:12px 16px; margin-top:6px; }
+  .tabbody ul { margin:6px 0 10px; padding-left:20px; }
+  .help { font-size:12.5px; color:var(--muted); }
+  kbd { border:1px solid var(--line); border-radius:3px; padding:0 4px; font-size:11px; background:#fafafa; }
+  label.sl { display:grid; grid-template-columns:170px 1fr 44px; gap:8px; align-items:center; font-size:12.5px; margin:3px 0; }
+  .banner { font-weight:600; color:var(--accent); margin-top:4px; }
+  .flash { min-height:20px; font-size:12.5px; color:var(--accent); }
+  details { margin-top:12px; }
+  summary { cursor:pointer; font-weight:600; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="tag">Prototype · throwaway</span>Falling Wreckage chase</h1>
+  <p class="q"><b>The question:</b> is it fun to be the Operator of a slow, mobile Truck that chases contested Falling Wreckage? You read the sky, decide which drop to go for, move the Truck closer to shorten the hauls, and point your Ground Players at a site. Wreckage is plentiful for the first two minutes, then big drops land at several sites at once and the teams have to fight over them.</p>
+  <p class="q help">Because this is a "does it feel fun?" question, it runs in real time rather than step by step. The rules live in one self-contained <code>Sim</code> module, separate from the page. Left out on purpose: aiming and shooting (Ground Players fight automatically), the Rocket, fog of war, the Stranded, Drones. Red stands in for the other team in PvP or a Stranded Crew in co-op.</p>
+</header>
+<main>
+  <section>
+    <canvas id="map" width="1200" height="800"></canvas>
+    <div class="bar">
+      <button id="pause">Pause</button>
+      <button data-speed="1" class="on">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button>
+      <button id="restart">Restart scenario</button>
+      <span style="width:12px"></span>
+      <button id="upgrade">Upgrade Truck engine</button>
+      <button id="build">Engineer: build outpost here</button>
+      <button id="release">Back to autopilot</button>
+    </div>
+    <div class="flash" id="flash"></div>
+    <p class="help">
+      <b>You are Blue's Operator.</b> <b>Click the map</b> to drive the Truck there.
+      <b>Right-click Wreckage</b> to ping it: your Ground Players will prefer it. Right-click empty ground to clear the ping.
+      To give a Ground Player a direct order, <b>click them</b> (or press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>), then click Wreckage or a spot on the map. Press <kbd>Esc</kbd> to deselect.
+      <kbd>Space</kbd> pauses. Ground Players carry Salvage and bank it only at the Truck, so <b>where you park decides how long every haul takes.</b>
+      Orange dashed circles are drops still in the sky, with seconds until they land.
+    </p>
+
+    <div class="tabs" id="tabs"></div>
+    <div class="tabbody" id="tabbody"></div>
+
+    <details>
+      <summary>Tuning knobs</summary>
+      <div id="knobs" style="margin-top:8px"></div>
+      <div class="bar"><button id="apply">Apply and restart</button><button id="reset">Reset knobs</button></div>
+    </details>
+  </section>
+  <aside id="panel"></aside>
+</main>
+
+<script>
+// ---------------------------------------------------------------------------
+// Sim: the rules. Pure logic, no DOM. The page below only calls into it.
+// ---------------------------------------------------------------------------
+const Sim = (() => {
+  const W = 1200, H = 800;
+  const SUITS = {
+    Miner:    { mine: 9, dps: 9,  speed: 70, letter: 'M' },
+    Engineer: { mine: 4, dps: 9,  speed: 70, letter: 'E' },
+    Soldier:  { mine: 3, dps: 24, speed: 80, letter: 'S' },
+  };
+  const R = { deposit: 34, mine: 18, gun: 110, turret: 130, turretDps: 14, outpostHp: 220, gpHp: 100, respawn: 6, earlyEnd: 120, waveEvery: 30, maxOutposts: 3 };
+  const defaultConfig = {
+    truckSpeed: 14, forecast: 10, earlyAbundance: 1, midSites: 2, carryCap: 15, startScrap: 3,
+    matchLength: 600, winAt: 1200, outpostCost: 40, upgradeCost: 70, rivalOn: true, rivalReadsSky: true,
+  };
+
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const clampX = x => Math.max(30, Math.min(W - 30, x));
+  const clampY = y => Math.max(30, Math.min(H - 30, y));
+  function rand(s) { // seeded, so a scenario plays the same way each time
+    s.seed = (s.seed + 0x6D2B79F5) | 0; let t = s.seed;
+    t = Math.imul(t ^ (t >>> 15), 1 | t); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function moveToward(o, x, y, speed, dt) {
+    const dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy);
+    if (d < 0.5) return true;
+    const st = Math.min(d, speed * dt); o.x += dx / d * st; o.y += dy / d * st;
+    return st >= d - 0.01;
+  }
+  const teamName = id => (id === 'blue' ? 'Blue' : 'Red');
+  function log(s, msg, team) { s.log.unshift({ t: s.t, msg, team }); if (s.log.length > 80) s.log.pop(); }
+  const foeOf = (s, id) => (id === 'blue' ? s.teams.red : s.teams.blue);
+  const wreckById = (s, id) => s.wreck.find(w => w.id === id);
+  const validSite = w => !!w && w.amount > 0.5;
+  function findGp(s, id) { for (const t of Object.values(s.teams)) for (const g of t.gps) if (g.id === id) return g; return null; }
+
+  function addWreck(s, x, y, amount, landed) {
+    const w = { id: s.nextId++, x: clampX(x), y: clampY(y), amount, max: amount, landAt: landed ? s.t : s.t + s.config.forecast, landed, dropped: false };
+    s.wreck.push(w); return w;
+  }
+  function makeTeam(id, x, y) {
+    return { id, truck: { x, y, tx: x, ty: y, upgraded: false, movingTime: 0 }, salvage: 0, gps: [], outposts: [], ping: null, raidedFrom: 0, raidedBy: 0, nextThink: 0 };
+  }
+  function addGps(team) {
+    ['Miner', 'Engineer', 'Soldier'].forEach((suit, i) => team.gps.push({
+      id: team.id + (i + 1), team: team.id, suit, x: team.truck.x + (i - 1) * 22, y: team.truck.y + 34,
+      hp: R.gpHp, carry: 0, task: 'idle', targetId: null, hunt: null, px: 0, py: 0, manual: false, dead: false, respawnAt: 0, shot: null,
+    }));
+  }
+
+  function createState(config, scenario) {
+    const c = Object.assign({}, defaultConfig, config || {});
+    const s = { config: c, t: 0, seed: 20261218, nextId: 1, wreck: [], teams: {}, log: [], nextEarly: 2, nextWave: R.earlyEnd, winner: null, scenario };
+    let b = [150, 650], r = [1050, 150];
+    if (scenario === 'mid' || scenario === 'oneSite') { b = [380, 560]; r = [820, 240]; }
+    if (scenario === 'behind') { b = [260, 620]; r = [860, 300]; }
+    s.teams.blue = makeTeam('blue', b[0], b[1]); s.teams.red = makeTeam('red', r[0], r[1]);
+    addGps(s.teams.blue); addGps(s.teams.red);
+    const blue = s.teams.blue, red = s.teams.red;
+
+    if (scenario === 'early') {
+      for (const tm of [blue, red]) for (let i = 0; i < c.startScrap; i++) {
+        const a = rand(s) * Math.PI * 2, d = 90 + rand(s) * 70;
+        addWreck(s, tm.truck.x + Math.cos(a) * d, tm.truck.y + Math.sin(a) * d, 30, true);
+      }
+      log(s, 'Match starts. Each Truck has a little Wreckage nearby, and more is falling.');
+    }
+    if (scenario === 'mid' || scenario === 'oneSite') {
+      if (scenario === 'oneSite') c.midSites = 1;
+      s.t = 116; s.nextEarly = Infinity; s.nextWave = 120;
+      blue.salvage = 150; red.salvage = 150;
+      addWreck(s, 470, 470, 12, true); addWreck(s, 720, 330, 10, true);
+      log(s, `Minute 2: the early Wreckage is nearly gone. Watch the sky: ${c.midSites === 1 ? 'one big drop is' : c.midSites + ' big drops are'} about to appear.`);
+    }
+    if (scenario === 'behind') {
+      s.t = 150; s.nextEarly = Infinity; s.nextWave = 158;
+      blue.salvage = 100; red.salvage = 300; red.truck.upgraded = true;
+      const mid = addWreck(s, 720, 420, 160, true);
+      addWreck(s, 230, 230, 120, true);
+      red.outposts.push({ x: 690, y: 380, hp: R.outpostHp }, { x: 765, y: 470, hp: R.outpostHp });
+      const m = red.gps[0]; m.x = 715; m.y = 410; m.carry = 10; m.task = 'mining'; m.targetId = mid.id;
+      log(s, 'Minute 2:30. Red is ahead with 300 Salvage, a faster Truck and two outposts in the middle. There is an unguarded pile in the north-west.');
+    }
+    if (!c.rivalOn) red.gps.forEach(g => { g.dead = true; g.respawnAt = Infinity; });
+    return s;
+  }
+
+  function spawnFalls(s) {
+    const c = s.config;
+    if (s.t < R.earlyEnd) {
+      if (s.t >= s.nextEarly) {
+        const n = 1;
+        for (let i = 0; i < n; i++) addWreck(s, 60 + rand(s) * (W - 120), 60 + rand(s) * (H - 120), Math.round(15 + rand(s) * 10), false);
+        s.nextEarly += 6 / Math.max(0.2, c.earlyAbundance);
+      }
+    } else if (s.t >= s.nextWave) {
+      const pts = [];
+      for (let k = 0; k < c.midSites; k++) {
+        let p = null;
+        for (let tries = 0; tries < 40; tries++) {
+          p = { x: 90 + rand(s) * (W - 180), y: 90 + rand(s) * (H - 180) };
+          if (pts.every(q => dist(p, q) > 380)) break;
+        }
+        pts.push(p); addWreck(s, p.x, p.y, Math.round(150 + rand(s) * 100), false);
+      }
+      log(s, `Sky: ${c.midSites === 1 ? 'a big drop is' : c.midSites + ' big drops are'} coming down, landing in ${c.forecast}s.`);
+      s.nextWave += R.waveEvery;
+    }
+  }
+
+  function chooseSite(s, team, gp) {
+    const c = s.config, foe = foeOf(s, team.id);
+    const sees = team.id === 'blue' || c.rivalReadsSky;
+    let best = null, bs = 0;
+    for (const w of s.wreck) {
+      if (w.amount < 1 || (!w.landed && !sees)) continue;
+      let sc = w.amount / (dist(gp, w) + 150);
+      if (!w.landed) sc *= 0.8;
+      const threats = foe.gps.filter(g => !g.dead && dist(g, w) < 140).length + foe.outposts.filter(o => dist(o, w) < R.turret).length;
+      sc *= Math.pow(0.6, threats);
+      if (team.ping === w.id) sc *= 5;
+      if (sc > bs) { bs = sc; best = w; }
+    }
+    return best;
+  }
+  function findPrey(s, team, gp) {
+    return foeOf(s, team.id).gps.filter(g => !g.dead && g.carry > 3 && dist(g, gp) < 320).sort((a, b) => dist(a, gp) - dist(b, gp))[0] || null;
+  }
+
+  function damageGp(s, g, amt) {
+    g.hp -= amt;
+    if (g.hp > 0 || g.dead) return;
+    const team = s.teams[g.team], foe = foeOf(s, g.team);
+    g.dead = true; g.respawnAt = s.t + R.respawn;
+    if (g.carry > 0.5) {
+      addWreck(s, g.x, g.y, Math.round(g.carry), true).dropped = true;
+      team.raidedFrom += g.carry; foe.raidedBy += g.carry;
+      log(s, `${teamName(g.team)} ${g.suit} was killed hauling ${Math.round(g.carry)} Salvage. It's on the ground for anyone to grab.`, g.team);
+    } else log(s, `${teamName(g.team)} ${g.suit} was killed.`, g.team);
+    g.carry = 0; g.task = 'idle'; g.targetId = null; g.hunt = null; g.manual = false;
+  }
+  function shoot(s, team, gp, dt) {
+    const foe = foeOf(s, team.id), dps = SUITS[gp.suit].dps;
+    let tgt = null, td = R.gun;
+    for (const g of foe.gps) { if (g.dead) continue; const d = dist(g, gp); if (d < td) { td = d; tgt = g; } }
+    if (tgt) { damageGp(s, tgt, dps * dt); gp.shot = { x: tgt.x, y: tgt.y, until: s.t + 0.08 }; return; }
+    for (const o of foe.outposts) { const d = dist(o, gp); if (d < td) { td = d; tgt = o; } }
+    if (tgt) { tgt.hp -= dps * dt; gp.shot = { x: tgt.x, y: tgt.y, until: s.t + 0.08 }; }
+  }
+
+  function stepGp(s, team, gp, dt) {
+    const c = s.config, suit = SUITS[gp.suit];
+    if (gp.dead) {
+      if (s.t >= gp.respawnAt) { gp.dead = false; gp.hp = R.gpHp; gp.x = team.truck.x; gp.y = team.truck.y + 20; gp.task = 'idle'; }
+      return;
+    }
+    shoot(s, team, gp, dt);
+    const spd = suit.speed * (gp.carry > 0 ? 0.8 : 1);
+    if (gp.carry >= c.carryCap - 0.01) gp.task = 'hauling';
+    if (gp.task === 'toSite' || gp.task === 'mining') {
+      if (!validSite(wreckById(s, gp.targetId))) {
+        if (gp.carry > 0.5) gp.task = 'hauling'; else { gp.task = 'idle'; gp.manual = false; }
+      }
+    }
+    if (!gp.manual && gp.suit === 'Soldier' && gp.carry < 3 && ['idle', 'toSite', 'mining'].includes(gp.task)) {
+      const prey = findPrey(s, team, gp);
+      if (prey) { gp.task = 'hunting'; gp.hunt = prey.id; }
+    }
+    switch (gp.task) {
+      case 'idle': if (!gp.manual) { const w = chooseSite(s, team, gp); if (w) { gp.task = 'toSite'; gp.targetId = w.id; } } break;
+      case 'holding': break;
+      case 'toPoint': if (moveToward(gp, gp.px, gp.py, spd, dt)) gp.task = 'holding'; break;
+      case 'toSite': {
+        const w = wreckById(s, gp.targetId);
+        if (dist(gp, w) > R.mine - 4) moveToward(gp, w.x, w.y, spd, dt); else if (w.landed) gp.task = 'mining';
+        break;
+      }
+      case 'mining': {
+        const w = wreckById(s, gp.targetId);
+        const amt = Math.min(suit.mine * dt, w.amount, c.carryCap - gp.carry);
+        gp.carry += amt; w.amount -= amt;
+        break;
+      }
+      case 'hauling': {
+        if (dist(gp, team.truck) <= R.deposit) {
+          team.salvage += gp.carry; gp.carry = 0;
+          if (validSite(wreckById(s, gp.targetId))) gp.task = 'toSite'; else { gp.task = 'idle'; gp.manual = false; }
+        } else moveToward(gp, team.truck.x, team.truck.y, spd, dt);
+        break;
+      }
+      case 'hunting': {
+        const prey = findGp(s, gp.hunt);
+        if (!prey || prey.dead || (prey.carry < 1 && dist(prey, gp) > R.gun)) { gp.task = 'idle'; gp.hunt = null; break; }
+        if (dist(gp, prey) > R.gun * 0.7) moveToward(gp, prey.x, prey.y, spd, dt);
+        break;
+      }
+    }
+  }
+
+  function stepTruck(s, team, dt) {
+    const tr = team.truck, sp = s.config.truckSpeed * (tr.upgraded ? 1.6 : 1);
+    if (Math.hypot(tr.tx - tr.x, tr.ty - tr.y) > 1) { moveToward(tr, tr.tx, tr.ty, sp, dt); tr.movingTime += dt; }
+  }
+
+  function rivalThink(s, team) {
+    if (s.t < team.nextThink) return;
+    team.nextThink = s.t + 3;
+    const tr = team.truck, c = s.config;
+    let best = null, bs = 0;
+    for (const w of s.wreck) {
+      if (w.amount < 20 || (!w.landed && !c.rivalReadsSky)) continue;
+      const sc = w.amount / (dist(tr, w) + 300);
+      if (sc > bs) { bs = sc; best = w; }
+    }
+    if (best) {
+      const d = dist(tr, best);
+      if (d > 160) { tr.tx = best.x + (tr.x - best.x) / d * 120; tr.ty = best.y + (tr.y - best.y) / d * 120; }
+    }
+    if (!tr.upgraded && team.salvage >= c.upgradeCost + 80) order(s, { type: 'upgradeTruck', team: team.id });
+    const eng = team.gps.find(g => g.suit === 'Engineer' && !g.dead && g.task === 'mining');
+    if (eng && team.salvage >= c.outpostCost + 40 && team.outposts.length < R.maxOutposts && !team.outposts.some(o => dist(o, eng) < 220)) order(s, { type: 'buildOutpost', gpId: eng.id });
+  }
+
+  function order(s, o) {
+    const c = s.config, ok = msg => ({ ok: true, msg }), no = msg => ({ ok: false, msg });
+    if (s.winner) return no('The match is over. Restart to play again.');
+    switch (o.type) {
+      case 'truckTo': { const tr = s.teams[o.team].truck; tr.tx = clampX(o.x); tr.ty = clampY(o.y); return ok('Truck is on its way.'); }
+      case 'gpToWreck': case 'gpTo': {
+        const g = findGp(s, o.gpId);
+        if (!g || g.dead) return no('That Ground Player is down.');
+        g.manual = true; g.hunt = null;
+        if (o.type === 'gpToWreck') { g.task = g.carry >= c.carryCap - 0.01 ? 'hauling' : 'toSite'; g.targetId = o.wreckId; return ok(`${g.suit} is heading to that Wreckage.`); }
+        g.task = 'toPoint'; g.px = clampX(o.x); g.py = clampY(o.y); return ok(`${g.suit} is moving there and will hold.`);
+      }
+      case 'release': { const g = findGp(s, o.gpId); if (!g) return no(''); g.manual = false; g.task = g.carry > 0.5 ? 'hauling' : 'idle'; return ok(`${g.suit} is back on autopilot.`); }
+      case 'ping': {
+        const t = s.teams[o.team];
+        if (o.wreckId == null) { if (t.ping) log(s, `${teamName(o.team)} Operator cleared the ping.`, o.team); t.ping = null; return ok('Ping cleared.'); }
+        t.ping = o.wreckId; log(s, `${teamName(o.team)} Operator pinged a drop site.`, o.team); return ok('Pinged: your Ground Players will prefer this site.');
+      }
+      case 'buildOutpost': {
+        const g = findGp(s, o.gpId);
+        if (!g || g.dead) return no('That Ground Player is down.');
+        if (g.suit !== 'Engineer') return no('Only the Engineer can build outposts.');
+        const t = s.teams[g.team];
+        if (t.outposts.length >= R.maxOutposts) return no(`Already at the limit of ${R.maxOutposts} outposts.`);
+        if (t.salvage < c.outpostCost) return no(`An outpost costs ${c.outpostCost} Salvage.`);
+        t.salvage -= c.outpostCost; t.outposts.push({ x: g.x, y: g.y, hp: R.outpostHp });
+        log(s, `${teamName(g.team)} Engineer built an outpost (−${c.outpostCost}).`, g.team);
+        return ok('Outpost built.');
+      }
+      case 'upgradeTruck': {
+        const t = s.teams[o.team];
+        if (t.truck.upgraded) return no('The engine is already upgraded.');
+        if (t.salvage < c.upgradeCost) return no(`The upgrade costs ${c.upgradeCost} Salvage.`);
+        t.salvage -= c.upgradeCost; t.truck.upgraded = true;
+        log(s, `${teamName(o.team)} upgraded its Truck engine: 60% faster (−${c.upgradeCost}).`, o.team);
+        return ok('Truck engine upgraded.');
+      }
+    }
+    return no('Unknown order.');
+  }
+
+  function step(s, dt) {
+    if (s.winner) return;
+    const c = s.config;
+    s.t += dt;
+    spawnFalls(s);
+    for (const w of s.wreck) if (!w.landed && s.t >= w.landAt) {
+      w.landed = true;
+      if (w.max >= 100) log(s, `A big drop (${w.max} Salvage) has landed.`);
+    }
+    const teams = [s.teams.blue, s.teams.red];
+    for (const tm of teams) {
+      if (tm.id === 'red') { if (!c.rivalOn) continue; rivalThink(s, tm); }
+      stepTruck(s, tm, dt);
+    }
+    for (const tm of teams) for (const g of tm.gps) stepGp(s, tm, g, dt);
+    for (const tm of teams) {
+      const foe = foeOf(s, tm.id);
+      for (const o of tm.outposts) {
+        let tgt = null, td = R.turret;
+        for (const g of foe.gps) { if (g.dead) continue; const d = dist(g, o); if (d < td) { td = d; tgt = g; } }
+        if (tgt) { damageGp(s, tgt, R.turretDps * dt); o.shot = { x: tgt.x, y: tgt.y, until: s.t + 0.08 }; }
+      }
+      const before = tm.outposts.length;
+      tm.outposts = tm.outposts.filter(o => o.hp > 0);
+      if (tm.outposts.length < before) log(s, `${teamName(tm.id)} lost an outpost.`, tm.id);
+    }
+    s.wreck = s.wreck.filter(w => !w.landed || w.amount >= 0.5);
+    for (const tm of teams) if (tm.ping && !s.wreck.some(w => w.id === tm.ping)) tm.ping = null;
+    const b = s.teams.blue.salvage, r = s.teams.red.salvage;
+    if (b >= c.winAt || r >= c.winAt || s.t >= c.matchLength) {
+      s.winner = Math.round(b) === Math.round(r) ? 'draw' : (b > r ? 'blue' : 'red');
+      log(s, s.winner === 'draw' ? 'Match over: a draw.' : `Match over: ${teamName(s.winner)} wins, ${Math.round(Math.max(b, r))} to ${Math.round(Math.min(b, r))}.`);
+    }
+  }
+
+  return { W, H, R, SUITS, defaultConfig, createState, step, order, findGp, wreckById };
+})();
+
+// ---------------------------------------------------------------------------
+// Page: drawing, input and the side panel. Throwaway.
+// ---------------------------------------------------------------------------
+const SCENARIOS = [
+  { id: 'early', name: '1 · Early game', desc: 'A fresh match. Each Truck starts with a little Wreckage nearby, and small pieces fall all over the map for the first two minutes. There should be enough for everyone.',
+    watch: ['Do the teams spread out and gather without fighting?', 'Is there anything for the Operator to decide in the first two minutes, or is it just waiting?', 'When does the first fight happen, and why?'] },
+  { id: 'mid', name: '2 · Two drops at once', desc: 'Jumps to minute 2. Both teams have 150 Salvage, the early Wreckage is used up, and the first big wave of two drops is about to show up in the sky.',
+    watch: ['Do you split your Ground Players or commit them all to one drop?', 'Does moving the Truck closer feel like a real decision: shorter hauls vs leaving the area?', 'Does seeing the drop 10 seconds early give you an edge? Try sending the Engineer ahead to build an outpost before it lands.'] },
+  { id: 'behind', name: '3 · Behind: can you come back?', desc: 'Minute 2:30. Red has 300 Salvage, a faster Truck and two outposts guarding the middle drop. You have 100. There is an unguarded pile in the north-west.',
+    watch: ["Can you catch up by taking the unguarded pile, raiding Red's haulers with your Soldier, or both?", 'Does the leader snowball, or does the next wave give you a fair shot?', 'Is raiding fun, or a chore?'] },
+  { id: 'oneSite', name: '4 · Only one drop', desc: 'Same as scenario 2, but each wave has just one big drop. Play it after scenario 2 and compare.',
+    watch: ['Does a single drop force more fighting?', 'Does it feel unfair to the team that happens to be further away?', 'Which feels better: one drop per wave or two?'] },
+];
+const KNOBS = [
+  ['truckSpeed', 'Truck speed', 4, 40, 1], ['forecast', 'Seconds of warning before a drop lands', 0, 20, 1],
+  ['earlyAbundance', 'Early Wreckage (× normal)', 0.3, 3, 0.1], ['midSites', 'Drops per wave after 2:00', 1, 4, 1],
+  ['carryCap', 'Salvage a Ground Player can carry', 5, 40, 1], ['outpostCost', 'Outpost cost', 10, 150, 5],
+  ['upgradeCost', 'Truck engine upgrade cost', 20, 200, 5], ['winAt', 'Salvage needed to win', 300, 1500, 50],
+  ['matchLength', 'Match length (seconds)', 120, 900, 30],
+];
+const COL = { blue: '37,99,168', red: '178,58,58' };
+const $ = id => document.getElementById(id);
+const canvas = $('map'), ctx = canvas.getContext('2d');
+
+let config = Object.assign({}, Sim.defaultConfig);
+let scenario = 'early', state, paused = false, speed = 1, selected = null, flashUntil = 0;
+
+function restart(sc) {
+  if (sc) scenario = sc;
+  selected = null; state = Sim.createState(config, scenario);
+  renderTabs(); renderPanel();
+}
+function flash(msg) { $('flash').textContent = msg || ''; flashUntil = performance.now() + 3500; }
+const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+// --- canvas ---
+function resize() {
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth;
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(w * dpr * Sim.H / Sim.W);
+}
+function toWorld(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * Sim.W, y: (e.clientY - r.top) / r.height * Sim.H };
+}
+function hitGp(p) { return state.teams.blue.gps.find(g => !g.dead && Math.hypot(g.x - p.x, g.y - p.y) < 18) || null; }
+function hitWreck(p) {
+  let best = null, bd = Infinity;
+  for (const w of state.wreck) { const d = Math.hypot(w.x - p.x, w.y - p.y); const r = w.landed ? 14 + Math.sqrt(w.amount) * 1.7 : 36; if (d < r && d < bd) { bd = d; best = w; } }
+  return best;
+}
+function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
+function hash(n) { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); }
+
+function draw() {
+  const s = state, k = canvas.width / Sim.W;
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  ctx.fillStyle = '#F3F1EA'; ctx.fillRect(0, 0, Sim.W, Sim.H);
+  ctx.strokeStyle = '#E4E0D6'; ctx.lineWidth = 1;
+  for (let x = 100; x < Sim.W; x += 100) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, Sim.H); ctx.stroke(); }
+  for (let y = 100; y < Sim.H; y += 100) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(Sim.W, y); ctx.stroke(); }
+  const teams = [s.teams.blue, s.teams.red];
+
+  for (const tm of teams) for (const o of tm.outposts) {
+    ctx.fillStyle = `rgba(${COL[tm.id]},0.07)`; circle(o.x, o.y, Sim.R.turret); ctx.fill();
+    ctx.fillStyle = `rgb(${COL[tm.id]})`; ctx.beginPath(); ctx.moveTo(o.x, o.y - 18); ctx.lineTo(o.x + 17, o.y + 13); ctx.lineTo(o.x - 17, o.y + 13); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ddd'; ctx.fillRect(o.x - 18, o.y + 18, 36, 4); ctx.fillStyle = '#4a4'; ctx.fillRect(o.x - 18, o.y + 18, 36 * o.hp / Sim.R.outpostHp, 3);
+    if (o.shot && o.shot.until > s.t) { ctx.strokeStyle = `rgba(${COL[tm.id]},0.8)`; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(o.shot.x, o.shot.y); ctx.stroke(); }
+  }
+
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const w of s.wreck) {
+    if (!w.landed) {
+      const left = Math.max(0, w.landAt - s.t), rr = 22 + left * 3;
+      ctx.setLineDash([6, 5]); ctx.strokeStyle = '#D9822B'; ctx.lineWidth = 2; circle(w.x, w.y, rr); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#B5651D'; ctx.font = 'bold 18px system-ui'; ctx.fillText(`${Math.ceil(left)}s`, w.x, w.y - 3);
+      ctx.font = '13px system-ui'; ctx.fillText(`~${w.max}`, w.x, w.y + 15);
+    } else {
+      const r = 9 + Math.sqrt(w.amount) * 1.7;
+      ctx.fillStyle = w.dropped ? '#9C8C6E' : '#6B6F76'; ctx.beginPath();
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, rr = r * (0.7 + 0.3 * hash(w.id * 10 + i)); const x = w.x + Math.cos(a) * rr, y = w.y + Math.sin(a) * rr; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 13px system-ui'; ctx.fillText(Math.round(w.amount), w.x, w.y);
+    }
+    if (s.teams.blue.ping === w.id) { ctx.strokeStyle = `rgb(${COL.blue})`; ctx.lineWidth = 2; circle(w.x, w.y, 40); ctx.stroke(); ctx.fillStyle = `rgb(${COL.blue})`; ctx.font = 'bold 13px system-ui'; ctx.fillText('PING', w.x, w.y - 50); }
+  }
+
+  for (const tm of teams) {
+    const tr = tm.truck, c = `rgb(${COL[tm.id]})`;
+    if (Math.hypot(tr.tx - tr.x, tr.ty - tr.y) > 1) { ctx.setLineDash([4, 6]); ctx.strokeStyle = `rgba(${COL[tm.id]},0.6)`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(tr.x, tr.y); ctx.lineTo(tr.tx, tr.ty); ctx.stroke(); ctx.setLineDash([]); circle(tr.tx, tr.ty, 4); ctx.stroke(); }
+    ctx.setLineDash([3, 4]); ctx.strokeStyle = `rgba(${COL[tm.id]},0.5)`; ctx.lineWidth = 1; circle(tr.x, tr.y, Sim.R.deposit); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = c; ctx.fillRect(tr.x - 32, tr.y - 19, 64, 38);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 13px system-ui'; ctx.fillText(tr.upgraded ? 'TRUCK+' : 'TRUCK', tr.x, tr.y);
+  }
+
+  for (const tm of teams) for (const g of tm.gps) {
+    if (g.dead) {
+      if (isFinite(g.respawnAt)) { ctx.fillStyle = `rgba(${COL[tm.id]},0.5)`; ctx.font = '13px system-ui'; ctx.fillText(`${g.suit[0]} ${Math.ceil(g.respawnAt - state.t)}s`, tm.truck.x + (g.id.slice(-1) - 2) * 32, tm.truck.y - 32); }
+      continue;
+    }
+    if (g.shot && g.shot.until > s.t) { ctx.strokeStyle = `rgba(${COL[tm.id]},0.85)`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.lineTo(g.shot.x, g.shot.y); ctx.stroke(); }
+    if (tm.id === 'blue' && g.id === selected) {
+      ctx.strokeStyle = '#172033'; ctx.lineWidth = 2; circle(g.x, g.y, 21); ctx.stroke();
+      const tgt = g.task === 'toPoint' || g.task === 'holding' ? { x: g.px, y: g.py } : Sim.wreckById(s, g.targetId);
+      if (tgt) { ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.lineTo(tgt.x, tgt.y); ctx.stroke(); ctx.setLineDash([]); }
+    }
+    ctx.fillStyle = `rgb(${COL[tm.id]})`; circle(g.x, g.y, 13); ctx.fill();
+    if (g.manual) { ctx.strokeStyle = '#D9822B'; ctx.lineWidth = 2; circle(g.x, g.y, 15); ctx.stroke(); }
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 14px system-ui'; ctx.fillText(Sim.SUITS[g.suit].letter, g.x, g.y + 1);
+    if (g.carry > 0.5) { ctx.strokeStyle = '#E3A33B'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(g.x, g.y, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * g.carry / s.config.carryCap); ctx.stroke(); }
+    if (g.hp < Sim.R.gpHp) { ctx.fillStyle = '#ddd'; ctx.fillRect(g.x - 14, g.y - 25, 28, 4); ctx.fillStyle = '#c33'; ctx.fillRect(g.x - 14, g.y - 25, 28 * g.hp / Sim.R.gpHp, 3); }
+  }
+
+  if (s.winner) {
+    ctx.fillStyle = 'rgba(23,32,51,0.55)'; ctx.fillRect(0, 0, Sim.W, Sim.H);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 40px system-ui';
+    ctx.fillText(s.winner === 'draw' ? 'Draw' : s.winner === 'blue' ? 'Blue wins' : 'Red wins', Sim.W / 2, Sim.H / 2 - 16);
+    ctx.font = '18px system-ui'; ctx.fillText(`${Math.round(s.teams.blue.salvage)} vs ${Math.round(s.teams.red.salvage)} Salvage · Restart or pick a scenario`, Sim.W / 2, Sim.H / 2 + 24);
+  }
+}
+
+// --- side panel ---
+function statusOf(g) {
+  if (g.dead) return isFinite(g.respawnAt) ? `down, back in ${Math.ceil(g.respawnAt - state.t)}s` : 'not playing';
+  const w = Sim.wreckById(state, g.targetId);
+  const label = { idle: 'looking for Wreckage', toSite: w && !w.landed ? 'waiting at a drop site' : 'heading to Wreckage', mining: 'mining', hauling: 'hauling to the Truck', hunting: 'hunting a hauler', toPoint: 'moving (your order)', holding: 'holding (your order)' }[g.task] || g.task;
+  return `${label}${g.manual && g.task !== 'toPoint' && g.task !== 'holding' ? ' (your order)' : ''}`;
+}
+function gpRow(g, clickable) {
+  const cap = state.config.carryCap;
+  return `<div class="gp ${g.id === selected ? 'sel' : ''}" ${clickable ? `data-gp="${g.id}"` : ''}><b>${g.suit}</b>: ${statusOf(g)}<br><span class="help">carrying ${Math.floor(g.carry)}/${cap} · ${Math.max(0, Math.round(g.hp))} hp</span></div>`;
+}
+function renderPanel() {
+  const s = state, c = s.config, b = s.teams.blue, r = s.teams.red;
+  const phase = s.t < Sim.R.earlyEnd ? 'Early: plenty for everyone' : 'Contested: big drops every 30s';
+  const next = s.t < Sim.R.earlyEnd ? `Small Wreckage keeps falling until 2:00. First big wave at 2:00 (${Math.ceil(Sim.R.earlyEnd - s.t)}s).` : `Next wave appears in the sky in ${Math.max(0, Math.ceil(s.nextWave - s.t))}s.`;
+  const meter = (v, col) => `<div class="meter"><i style="width:${Math.min(100, v / c.winAt * 100)}%;background:${col}"></i></div>`;
+  const moving = t => Math.hypot(t.truck.tx - t.truck.x, t.truck.ty - t.truck.y) > 1 ? 'moving' : 'parked';
+  $('panel').innerHTML = `
+    <div class="panel"><h3>Match</h3><div class="row"><b style="font-size:18px">${fmt(s.t)}</b><span>${phase}</span></div>
+      <div class="help">${next}</div>${s.winner ? `<div class="banner">${s.winner === 'draw' ? 'Draw.' : (s.winner === 'blue' ? 'You win.' : 'Red wins.')}</div>` : ''}</div>
+    <div class="panel"><h3>Salvage banked · first to ${c.winAt}</h3>
+      <div class="row"><b style="color:var(--blue)">Blue (you)</b><span>${Math.round(b.salvage)}</span></div>${meter(b.salvage, 'var(--blue)')}
+      <div class="row"><b style="color:var(--red)">Red</b><span>${Math.round(r.salvage)}</span></div>${meter(r.salvage, 'var(--red)')}
+      <div class="help">Outposts and the engine upgrade are paid from this total: invest, or bank toward the win.</div></div>
+    <div class="panel"><h3>Your team</h3>
+      <div class="help" style="margin-bottom:4px">Truck ${moving(b)}${b.truck.upgraded ? ', engine upgraded' : ''} · ${b.outposts.length} outpost${b.outposts.length === 1 ? '' : 's'}${b.ping ? ' · a site is pinged' : ''}</div>
+      ${b.gps.map(g => gpRow(g, true)).join('')}</div>
+    <div class="panel"><h3>Red</h3>
+      <div class="help" style="margin-bottom:4px">${c.rivalOn ? `Truck ${moving(r)}${r.truck.upgraded ? ', engine upgraded' : ''} · ${r.outposts.length} outpost${r.outposts.length === 1 ? '' : 's'}` : 'Switched off in the tuning knobs.'}</div>
+      ${c.rivalOn ? r.gps.map(g => gpRow(g, false)).join('') : ''}</div>
+    <div class="panel"><h3>Raids</h3><div class="help">Salvage you lost when a hauler was killed: <b>${Math.round(b.raidedFrom)}</b><br>Salvage Red lost to you: <b>${Math.round(b.raidedBy)}</b></div></div>
+    <div class="panel"><h3>What just happened</h3><div class="log">${s.log.slice(0, 40).map(e => `<div>${fmt(e.t)} ${e.team ? `<b class="${e.team}">●</b> ` : ''}${e.msg}</div>`).join('')}</div></div>`;
+  const sel = selected && Sim.findGp(s, selected);
+  $('build').disabled = !(sel && sel.suit === 'Engineer' && !sel.dead) || !!s.winner;
+  $('release').disabled = !(sel && sel.manual) || !!s.winner;
+  $('upgrade').disabled = b.truck.upgraded || !!s.winner;
+  $('upgrade').textContent = b.truck.upgraded ? 'Truck engine upgraded' : `Upgrade Truck engine (${c.upgradeCost})`;
+  $('build').textContent = `Engineer: build outpost here (${c.outpostCost})`;
+  $('pause').textContent = paused ? 'Resume' : 'Pause';
+  if (performance.now() > flashUntil) $('flash').textContent = '';
+}
+function renderTabs() {
+  $('tabs').innerHTML = SCENARIOS.map(sc => `<button data-sc="${sc.id}" class="${sc.id === scenario ? 'on' : ''}">${sc.name}</button>`).join('');
+  const sc = SCENARIOS.find(x => x.id === scenario);
+  $('tabbody').innerHTML = `<b>${sc.name}</b><p style="margin:6px 0">${sc.desc}</p><b>Things to watch</b><ul>${sc.watch.map(w => `<li>${w}</li>`).join('')}</ul><button data-sc="${sc.id}">Start this scenario again</button>`;
+}
+function renderKnobs() {
+  $('knobs').innerHTML = KNOBS.map(([key, label, min, max, st]) =>
+    `<label class="sl">${label}<input type="range" data-k="${key}" min="${min}" max="${max}" step="${st}" value="${config[key]}"><span>${config[key]}</span></label>`).join('') +
+    `<label class="sl">Rival team plays<input type="checkbox" data-k="rivalOn" ${config.rivalOn ? 'checked' : ''}><span></span></label>` +
+    `<label class="sl">Rival can read the sky<input type="checkbox" data-k="rivalReadsSky" ${config.rivalReadsSky ? 'checked' : ''}><span></span></label>`;
+}
+
+// --- input ---
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('mousedown', e => {
+  if (state.winner) return;
+  const p = toWorld(e);
+  if (e.button === 2) { const w = hitWreck(p); flash(Sim.order(state, { type: 'ping', team: 'blue', wreckId: w ? w.id : null }).msg); return; }
+  const g = hitGp(p);
+  if (g) { selected = selected === g.id ? null : g.id; flash(selected ? `${g.suit} selected: click Wreckage or a spot to send them. Esc to deselect.` : ''); renderPanel(); return; }
+  if (selected) {
+    const w = hitWreck(p);
+    flash(Sim.order(state, w ? { type: 'gpToWreck', gpId: selected, wreckId: w.id } : { type: 'gpTo', gpId: selected, x: p.x, y: p.y }).msg);
+    return;
+  }
+  Sim.order(state, { type: 'truckTo', team: 'blue', x: p.x, y: p.y });
+});
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (['1', '2', '3'].includes(e.key)) { const g = state.teams.blue.gps[+e.key - 1]; selected = g.dead ? null : g.id; flash(g.dead ? `${g.suit} is down.` : `${g.suit} selected.`); }
+  else if (e.key === 'Escape') { selected = null; flash(''); }
+  else if (e.key === ' ') { e.preventDefault(); paused = !paused; }
+  renderPanel();
+});
+$('panel').addEventListener('mousedown', e => { const el = e.target.closest('[data-gp]'); if (el) { selected = selected === el.dataset.gp ? null : el.dataset.gp; renderPanel(); } });
+$('pause').onclick = () => { paused = !paused; renderPanel(); };
+document.querySelectorAll('[data-speed]').forEach(btn => btn.onclick = () => {
+  speed = +btn.dataset.speed; document.querySelectorAll('[data-speed]').forEach(x => x.classList.toggle('on', x === btn));
+});
+$('restart').onclick = () => restart();
+$('upgrade').onclick = () => { flash(Sim.order(state, { type: 'upgradeTruck', team: 'blue' }).msg); renderPanel(); };
+$('build').onclick = () => { flash(Sim.order(state, { type: 'buildOutpost', gpId: selected }).msg); renderPanel(); };
+$('release').onclick = () => { flash(Sim.order(state, { type: 'release', gpId: selected }).msg); renderPanel(); };
+document.addEventListener('click', e => { const el = e.target.closest('[data-sc]'); if (el) restart(el.dataset.sc); });
+$('knobs').addEventListener('input', e => {
+  const k = e.target.dataset.k; if (!k) return;
+  config[k] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value;
+  if (e.target.nextElementSibling) e.target.nextElementSibling.textContent = e.target.type === 'checkbox' ? '' : config[k];
+});
+$('apply').onclick = () => restart();
+$('reset').onclick = () => { config = Object.assign({}, Sim.defaultConfig); renderKnobs(); restart(); };
+
+// --- loop ---
+let last = performance.now(), acc = 0, lastPanel = 0;
+function frame(now) {
+  const real = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!paused && !state.winner) { acc += real * speed; while (acc >= 1 / 30) { Sim.step(state, 1 / 30); acc -= 1 / 30; } }
+  draw();
+  if (now - lastPanel > 200) { renderPanel(); lastPanel = now; }
+  requestAnimationFrame(frame);
+}
+window.addEventListener('resize', resize);
+resize(); renderKnobs(); restart('early'); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
