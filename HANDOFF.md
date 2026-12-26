@@ -18,6 +18,7 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | Park the Truck game and build Hero, Army, Factory | Peter and James, 22 Dec | Yes |
 | The earner keeps half of mining and kill XP | Peter proposed 24 Dec, James agreed 26 Dec | Their proposal |
 | All XP and gold from fighting comes on the kill, never for hits, as in MOBAs | James, 26 Dec | No. It replaces their "damage XP stays personal" |
+| Kill gold is split exactly like XP | James, 26 Dec | No |
 | That split is the general rule for XP, including destroying buildings | James, 26 Dec | No |
 | A building hit in the last 10 seconds can't be removed with `X`, or replaced by a Splitter or Underpass, so kills can't be denied | James, 26 Dec (replacing is the same exploit by another key) | No |
 | Production pays when it finishes, never on delivery. Items have no owner | James, 26 Dec | No |
@@ -43,7 +44,7 @@ Whoever earns XP keeps half, and the other half is divided evenly across the tea
 | **Exception:** Fletcher cycle | The Fletcher's owner | Personal |
 | **Exception:** big monster bonus | Every player on the team | Each gets it in full, as well as the kill XP |
 
-A kill pays 1.8 times the victim's value in XP and 0.42 times in gold. Hits pay neither. Kill gold isn't split: it goes to the killer, or evenly to the team for a Core kill. If nobody on a team lands the kill (a monster does), nothing is paid. An owner can't get out of a kill by removing the building: every hit, from anyone, locks removal and replacement of that building for 10 seconds.
+A kill pays 1.8 times the victim's value in XP and 0.42 times in gold. Hits pay neither. Kill gold uses the same split as XP: the killer keeps half and the other half is divided evenly across the team, killer included, or all of it evenly for a Core kill. Looters and the behind bonus raise the amount before it's split. If nobody on a team lands the kill (a monster does), nothing is paid. An owner can't get out of a kill by removing the building: every hit, from anyone, locks removal and replacement of that building for 10 seconds.
 
 ### Production rewards
 

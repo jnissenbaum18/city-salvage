@@ -15,7 +15,7 @@ Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roa
 
 - **Rewards come when something is finished,** through the building that made it. Moving items never earns gold or XP.
 - **Items never record an owner.** Don't add producer or player fields to items.
-- **One XP split:** the earner keeps half, and the other half is divided evenly across the team, earner included. HANDOFF.md lists the only exceptions.
+- **One split, for XP and kill gold:** the earner keeps half, and the other half is divided evenly across the team, earner included. HANDOFF.md lists the only exceptions.
 - **AI obeys fog of war.** It gets its team's view and sends the orders a person could.
 - **No "player team".** Nothing may assume team 0 is the human or the only team with vision.
 - **The server is authoritative** and sends each team only what it may know (ADR 0001, ADR 0002).
