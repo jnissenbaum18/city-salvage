@@ -1,7 +1,7 @@
 import { TICKS_PER_SECOND, type PlayerId, type Point } from '../src/sim/basics.ts'
 import { MAP, WORLD } from '../src/sim/content/map.ts'
 import { UNITS } from '../src/sim/content/units.ts'
-import { clearWalk, findPath } from '../src/sim/map/paths.ts'
+import { clearWalk, findPath, standingSpot } from '../src/sim/map/paths.ts'
 import { areaCentre, canStand, createTerrain, tileCentre, tileIndex } from '../src/sim/map/terrain.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { matchFrom } from '../src/sim/match.ts'
@@ -55,6 +55,37 @@ export const movement: Scenarios = {
       match.tick()
       near('x', blue.x + red.x, WORLD.width, 1e-6)
       near('y', blue.y + red.y, WORLD.height, 1e-6)
+    }
+  },
+
+  'mirrored Orders give mirrored walks, whichever Team gives them': () => {
+    for (let seed = 0; seed < 25; seed++) {
+      const world = createWorld(seed, [person(0), person(1)])
+      const random = createRandom(seed + 9)
+      const cores = world.map.cores.map(areaCentre)
+      for (let i = 0; i < 120; i++) {
+        let from: Point
+        do from = { x: random.whole(20, WORLD.width - 20), y: random.whole(20, WORLD.height - 20) }
+        while (!canStand(world.terrain, from, radius))
+        const to = i < 2 ? cores[i]! : { x: random.whole(0, WORLD.width), y: random.whole(0, WORLD.height) }
+        const turn = (p: Point): Point => ({ x: WORLD.width - p.x, y: WORLD.height - p.y })
+        const walk = (a: Point, b: Point): Point[] => findPath(world.terrain, a, standingSpot(world.terrain, b, radius, a), radius)
+        const one = walk(from, to)
+        const two = walk(turn(from), turn(to)).map(turn)
+        same(`map ${seed}: corners`, two.length, one.length)
+        one.forEach((point, n) => check(`map ${seed}, walk ${i}: mirrored`, away(point, two[n]!) < 1e-6))
+      }
+    }
+  },
+
+  'of equally near free spots, mirrored clicks get mirrored ones': () => {
+    const world = openWorld()
+    const [blue, red] = world.map.cores.map(areaCentre) as [Point, Point]
+    for (const [dx, dy] of [[-300, 0], [300, 0], [0, -300], [0, 300]] as const) {
+      const one = standingSpot(world.terrain, blue, radius, { x: blue.x + dx, y: blue.y + dy })
+      const two = standingSpot(world.terrain, red, radius, { x: red.x - dx, y: red.y - dy })
+      near('x', one.x + two.x, WORLD.width, 1e-6)
+      near('y', one.y + two.y, WORLD.height, 1e-6)
     }
   },
 

@@ -25,6 +25,7 @@ export function receive(state: State, message: ToClient): void {
       state.view = null
       return
     case 'lobby':
+      state.notice = null // whatever was wrong has been changed
       state.lobby = message.lobby
       if (!message.lobby.playing) {
         state.map = null
@@ -32,6 +33,7 @@ export function receive(state: State, message: ToClient): void {
       }
       return
     case 'match':
+      state.notice = null
       state.map = message.map
       state.view = null
       return

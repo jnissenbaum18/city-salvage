@@ -1,17 +1,24 @@
 // The PvP guard: people on both Teams, failing if either is sent something it can't see.
 
 import { TEAMS, type Point, type TeamId } from '../src/sim/basics.ts'
-import { WORLD } from '../src/sim/content/map.ts'
+import { MAP, WORLD } from '../src/sim/content/map.ts'
 import { BUILDINGS, UNITS } from '../src/sim/content/units.ts'
-import { tileAt, tileCentre } from '../src/sim/map/terrain.ts'
+import { tileCentre, TILES } from '../src/sim/map/terrain.ts'
 import { createRandom } from '../src/sim/random.ts'
-import { createWorld, type World } from '../src/sim/world.ts'
+import { createWorld, type Entity, type World } from '../src/sim/world.ts'
 import { away, champion, check, MIDDLE, person, put, same, startServer, type Scenarios } from './harness.ts'
 
 /** Worked out here from the rule itself, without the game's own vision code. */
-function maySee(world: World, team: TeamId, at: Point): boolean {
-  const centre = tileCentre(tileAt(at))
-  return [...world.entities.values()].some((e) => e.team === team && away(e, centre) < (e.kind === 'core' ? BUILDINGS.core.sight : UNITS.champion.sight))
+function maySee(world: World, team: TeamId, it: Entity): boolean {
+  const centres: Point[] = []
+  // a body's tiles are the ones touching its centre, a building's are all of its own
+  const reach = it.kind === 'core' ? (BUILDINGS.core.size * MAP.tile) / 2 - MAP.tile / 2 : MAP.tile / 2
+  for (let tile = 0; tile < TILES; tile++) {
+    const centre = tileCentre(tile)
+    if (Math.abs(centre.x - it.x) <= reach && Math.abs(centre.y - it.y) <= reach) centres.push(centre)
+  }
+  const eyes = [...world.entities.values()].filter((e) => e.team === team)
+  return centres.some((centre) => eyes.some((e) => away(e, centre) < (e.kind === 'core' ? BUILDINGS.core.sight : UNITS.champion.sight)))
 }
 
 /** What each Team receives when the other does `act` out of its sight. */

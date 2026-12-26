@@ -19,7 +19,7 @@ A Player's single character, with four abilities. It respawns at the Core.
 _Avoid_: Hero (that's the Branch), avatar
 
 **View**:
-Everything a Team is allowed to know at one moment. People and AI get the same kind.
+Everything a Player is allowed to know at one moment: what their Team knows, plus their own Orders. People and AI get the same kind.
 _Avoid_: Snapshot, state
 
 **Fog of war**:

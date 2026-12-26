@@ -48,10 +48,15 @@ export function removeMember(lobby: LobbyState, id: number): void {
   pickHost(lobby)
 }
 
-/** The host passes on when they go. */
+/** The host stays while they're in the room, even briefly out of touch. server.ts says when that's been too long. */
 export function pickHost(lobby: LobbyState): void {
-  if (lobby.members.some((m) => m.id === lobby.host && m.connected)) return
+  if (lobby.members.some((m) => m.id === lobby.host)) return
   lobby.host = lobby.members.find((m) => m.connected)?.id ?? null
+}
+
+/** People waiting get seats as they come free, in the order they came. */
+export function seatWaiting(lobby: LobbyState, prefer: TeamId | null = null): void {
+  for (const member of lobby.members) if (member.connected) seatSomewhere(lobby, member.id, prefer)
 }
 
 export function seatSomewhere(lobby: LobbyState, id: number, prefer: TeamId | null): void {
@@ -87,6 +92,7 @@ export type Setup = { players: (PlayerSetup & { member: number | null })[] } | {
 
 export function setupMatch(lobby: LobbyState): Setup {
   const players: (PlayerSetup & { member: number | null })[] = []
+  let computers = 0
   for (const team of TEAMS) {
     let size = 0
     for (const { kind, member } of lobby.seats[team]) {
@@ -95,7 +101,7 @@ export function setupMatch(lobby: LobbyState): Setup {
       const person = lobby.members.find((m) => m.id === member)
       players.push(person
         ? { name: person.name, team, ai: false, member: person.id }
-        : { name: `AI ${size}`, team, ai: true, member: null })
+        : { name: `AI ${++computers}`, team, ai: true, member: null })
     }
     if (size === 0) return { problem: 'Both Teams need at least one open or AI seat' }
   }

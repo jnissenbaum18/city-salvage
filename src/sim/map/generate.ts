@@ -52,7 +52,7 @@ function attempt(random: Random): GameMap | null {
   /** A free place on this Team's side, the given distance from its Core. */
   const findSpot = (w: number, h: number, gap: number, from = 0, to = Infinity): Area | null => {
     for (let i = 0; i < TRIES_PER_SPOT; i++) {
-      const spot = { x: random.whole(MAP.edge, 44), y: random.whole(MAP.edge, MAP.height - MAP.edge - h), w, h }
+      const spot = { x: random.whole(MAP.edge, MAP.furthestX), y: random.whole(MAP.edge, MAP.height - MAP.edge - h), w, h }
       const own = between(spot, MAP.core)
       if (own <= from || own >= to) continue
       if (own >= between(spot, turned(MAP.core)) - MAP.ownSide) continue
@@ -116,7 +116,7 @@ function storageSpot(expansion: Area, taken: Area[]): Area | null {
   let best: Area | null = null
   let bestAway = Infinity
   for (let y = MAP.edge; y < MAP.height - MAP.edge - 1; y++) {
-    for (let x = MAP.edge; x < 32; x++) {
+    for (let x = MAP.edge; x < MAP.storageFurthestX; x++) {
       const spot = { x, y, w: 2, h: 2 }
       const fromCore = between(spot, MAP.core)
       const away = between(spot, expansion)

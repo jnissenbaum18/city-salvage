@@ -7,7 +7,7 @@ import { TICKS_PER_SECOND, type PlayerId } from '../sim/basics.ts'
 import type { Match } from '../sim/match.ts'
 import type { View } from '../sim/view.ts'
 import type { PlayerSetup } from '../sim/world.ts'
-import { addMember, createLobby, pickHost, removeMember, seatSomewhere, setSeat, setupMatch, sit, type LobbyState } from './lobby.ts'
+import { addMember, createLobby, pickHost, removeMember, seatWaiting, setSeat, setupMatch, sit, type LobbyState } from './lobby.ts'
 
 export type Connection = { send(text: string): void; close(): void }
 
@@ -21,6 +21,8 @@ export type GameServer = {
 /** Ten updates a second: clients draw smoothly in between. */
 export const TICKS_PER_UPDATE = TICKS_PER_SECOND / 10
 const EMPTY_ROOM_LASTS = TICKS_PER_SECOND * 3 * 60 // long enough to come back
+/** A dropped connection or reload shorter than this costs nothing: not the seat, the name or being host. */
+export const AWAY_GRACE = TICKS_PER_SECOND * 10
 
 /** `sent` is the View this connection has, so that only changes follow. */
 type Client = { id: number; room: Room; connection: Connection; sent: View | null }
@@ -33,6 +35,8 @@ type Room = {
   clients: Map<number, Client>
   playing: { match: Match; playerOf: Map<number, PlayerId> } | null
   emptySince: number | null
+  /** When each person out of touch dropped out, until it's been too long. */
+  awaySince: Map<number, number>
 }
 
 export function createServer(startMatch: (players: PlayerSetup[]) => Match): GameServer {
@@ -47,7 +51,7 @@ export function createServer(startMatch: (players: PlayerSetup[]) => Match): Gam
   function join(connection: Connection, { room: code, token, name, team }: Extract<ToServer, { type: 'join' }>): void {
     let room = rooms.get(code)
     if (!room) {
-      room = { code, lobby: createLobby(), tokens: new Map(), clients: new Map(), playing: null, emptySince: null }
+      room = { code, lobby: createLobby(), tokens: new Map(), clients: new Map(), playing: null, emptySince: null, awaySince: new Map() }
       rooms.set(code, room)
     }
     let id = room.tokens.get(token)
@@ -55,12 +59,14 @@ export function createServer(startMatch: (players: PlayerSetup[]) => Match): Gam
     if (id !== undefined && member) {
       const old = room.clients.get(id)
       if (old) {
-        send(old, { type: 'refused', reason: 'This place was opened in another window' })
+        send(old, { type: 'refused', reason: 'This place was opened in another window or a copy of this tab. Reload here to take it back.' })
         clients.delete(old.connection)
         old.connection.close()
       }
       member.connected = true
+      room.awaySince.delete(id)
       pickHost(room.lobby)
+      if (!room.playing) seatWaiting(room.lobby)
     } else {
       id = nextMember++
       room.tokens.set(token, id)
@@ -95,20 +101,33 @@ export function createServer(startMatch: (players: PlayerSetup[]) => Match): Gam
     room.clients.delete(id)
 
     const player = room.playing?.playerOf.get(id)
-    if (room.playing && player !== undefined) {
-      // keeps their seat, so they can come back
-      const member = room.lobby.members.find((m) => m.id === id)
-      if (member) member.connected = false
-      room.playing.match.setConnected(player, false)
-      pickHost(room.lobby)
-    } else {
-      forget(room, id)
-    }
+    const member = room.lobby.members.find((m) => m.id === id)
+    if (member) member.connected = false
+    room.awaySince.set(id, now)
+    if (room.playing && player !== undefined) room.playing.match.setConnected(player, false)
     if (room.clients.size === 0) room.emptySince = now
     tellRoom(room)
   }
 
+  function checkAway(room: Room): void {
+    let changed = false
+    for (const [id, since] of room.awaySince) {
+      if (now - since < AWAY_GRACE) continue
+      room.awaySince.delete(id)
+      changed = true
+      if (room.playing?.playerOf.has(id)) {
+        // keeps their seat for the match, but someone here has to be able to end it
+        if (room.lobby.host === id) room.lobby.host = room.lobby.members.find((m) => m.connected)?.id ?? null
+      } else {
+        forget(room, id)
+        if (!room.playing) seatWaiting(room.lobby)
+      }
+    }
+    if (changed) tellRoom(room)
+  }
+
   function forget(room: Room, id: number): void {
+    room.awaySince.delete(id)
     removeMember(room.lobby, id)
     for (const [token, member] of room.tokens) if (member === id) room.tokens.delete(token)
   }
@@ -123,6 +142,7 @@ export function createServer(startMatch: (players: PlayerSetup[]) => Match): Gam
     const playerOf = new Map<number, PlayerId>()
     setup.players.forEach(({ member }, index) => { if (member !== null) playerOf.set(member, index as PlayerId) })
     room.playing = { match, playerOf }
+    for (const [id, player] of playerOf) if (!room.clients.has(id)) match.setConnected(player, false)
     room.lobby.playing = true
     tellRoom(room)
     for (const client of room.clients.values()) {
@@ -135,7 +155,7 @@ export function createServer(startMatch: (players: PlayerSetup[]) => Match): Gam
     room.playing = null
     room.lobby.playing = false
     for (const member of room.lobby.members.filter((m) => !m.connected)) forget(room, member.id)
-    for (const member of room.lobby.members) seatSomewhere(room.lobby, member.id, null)
+    seatWaiting(room.lobby)
     for (const client of room.clients.values()) client.sent = null
     tellRoom(room)
   }
@@ -167,17 +187,19 @@ export function createServer(startMatch: (players: PlayerSetup[]) => Match): Gam
       }
       case 'sit':
         problem = sit(lobby, id, message.team, message.seat)
+        if (!problem) seatWaiting(lobby)
         break
       case 'setSeat':
         problem = host ? setSeat(lobby, message.team, message.seat, message.kind) : 'Only the host can change seats'
-        if (!problem && message.kind === 'open') for (const member of lobby.members) seatSomewhere(lobby, member.id, message.team)
+        if (!problem && message.kind === 'open') seatWaiting(lobby, message.team)
     }
     if (problem) send(client, { type: 'notice', text: problem })
     else tellRoom(room)
   }
 
   function stepRoom(room: Room): void {
-    if (room.emptySince !== null && (!room.playing || now - room.emptySince >= EMPTY_ROOM_LASTS)) {
+    checkAway(room)
+    if (room.emptySince !== null && now - room.emptySince >= (room.playing ? EMPTY_ROOM_LASTS : AWAY_GRACE)) {
       rooms.delete(room.code)
       return
     }

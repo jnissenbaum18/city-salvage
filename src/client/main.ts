@@ -7,7 +7,7 @@ import { drawMatch, drawMinimap, type Scene } from './draw.ts'
 import { createFog } from './fog.ts'
 import { listen } from './input.ts'
 import { paintLand } from './land.ts'
-import { showLobby } from './lobby-screen.ts'
+import { createLobbyScreen } from './lobby-screen.ts'
 import { TEAM_LOOK } from './look.ts'
 import { createMotion } from './motion.ts'
 import { createState, receive } from './state.ts'
@@ -30,7 +30,7 @@ const problem = find('problem')
 const endButton = find<HTMLButtonElement>('end')
 
 const params = new URLSearchParams(location.search)
-const room = (params.get('room') ?? 'main').slice(0, 32) || 'main'
+const room = params.get('room')?.trim().slice(0, 32) || 'main'
 const asked = params.get('team')
 const preferred: TeamId | null = asked === 'blue' ? 0 : asked === 'red' ? 1 : null
 const name = params.get('name')?.trim().slice(0, 24) || (preferred === null ? 'Player' : TEAM_LOOK[preferred].name)
@@ -51,13 +51,15 @@ let socket: WebSocket | null = null
 const send = (message: ToServer): void => {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
 }
+const updateLobby = createLobbyScreen(lobbyBox, send)
 
 function connect(): void {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/play`)
   socket = ws
   ws.onopen = () => {
     problem.textContent = ''
-    send({ type: 'join', room, token, name, team: preferred })
+    const known = state.lobby?.members.find((m) => m.id === state.you)?.name
+    send({ type: 'join', room, token, name: known ?? name, team: preferred })
   }
   ws.onmessage = (event) => {
     const message = JSON.parse(String(event.data)) as ToClient
@@ -67,8 +69,10 @@ function connect(): void {
       camera.follow = true
     }
     if (message.type === 'view' || message.type === 'changes') motion.update(state.view, performance.now())
-    if (message.type === 'notice' || message.type === 'refused') problem.textContent = state.refused ?? state.notice
-    if (message.type === 'joined' || message.type === 'lobby') showLobby(lobbyBox, state, send)
+    problem.textContent = state.refused ?? state.notice ?? ''
+    if (message.type === 'joined' || message.type === 'lobby') updateLobby(state)
+    // the side-by-side page waits for this, so that Blue is the host
+    if (message.type === 'joined' && parent !== window) parent.postMessage('joined', location.origin)
     showPanels()
   }
   ws.onclose = () => {
@@ -99,6 +103,7 @@ const panByKeys = listen(canvas, minimap, camera, {
   order: (order) => { if (state.view) send({ type: 'order', order }) },
   clicked: (at) => { click = { at, since: performance.now() } },
   centre: centreOnChampion,
+  playing: () => state.view !== null,
 })
 endButton.onclick = () => send({ type: 'end' })
 
@@ -131,6 +136,5 @@ function frame(now: number): void {
   }
 }
 
-showLobby(lobbyBox, state, send)
 connect()
 requestAnimationFrame(frame)

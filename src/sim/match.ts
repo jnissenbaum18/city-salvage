@@ -6,7 +6,7 @@ import { applyOrder, type Order } from './orders.ts'
 import { stop, tickMovement } from './systems/movement.ts'
 import { tickVision } from './systems/vision.ts'
 import { viewFor, type View } from './view.ts'
-import { championOf, createWorld, type PlayerSetup, type World } from './world.ts'
+import { championOf, createWorld, type PlayerSetup, type Secret, type World } from './world.ts'
 
 export type Match = {
   /** Public to both Teams. */
@@ -18,8 +18,8 @@ export type Match = {
   view(player: PlayerId): View
 }
 
-export function createMatch(seed: number, players: readonly PlayerSetup[]): Match {
-  return matchFrom(createWorld(seed, players))
+export function createMatch(seed: number, players: readonly PlayerSetup[], secret?: Secret): Match {
+  return matchFrom(createWorld(seed, players, secret))
 }
 
 /** For scenarios that set up a particular situation first. */

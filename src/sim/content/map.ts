@@ -53,6 +53,10 @@ export const MAP = {
   rockCount: { fewest: 6, most: 9, needed: 4 },
   rockShapes: [{ w: 3, h: 5 }, { w: 2, h: 4 }, { w: 6, h: 2 }, { w: 2, h: 3 }, { w: 3, h: 3 }, { w: 4, h: 2 }],
 
+  /** Random pieces start no further across than this, and the expansion's Storage than this. */
+  furthestX: 44,
+  storageFurthestX: 32,
+
   /** Random pieces stay this far from the middle, where the Big monster will be, */
   middleClear: 7,
   /** this far from the map's edge, */

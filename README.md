@@ -17,6 +17,7 @@ npm start
 
 - `http://localhost:8080/both` shows both Teams side by side, for checking fog of war. Press Start in Blue's half.
 - `http://localhost:8080/?room=test&team=blue` and `...&team=red` are the two Teams in separate windows. Any room name works.
+- A tab is a person. A duplicated tab takes over from the one it was copied from.
 - `PORT` changes the port. The server only takes connections from this computer unless started with `HOST=0.0.0.0`.
 
 ```sh

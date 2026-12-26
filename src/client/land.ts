@@ -35,6 +35,7 @@ export function paintLand(map: GameMap): HTMLCanvasElement {
     g.fill()
   }
   for (const node of map.nodes) paintPatch(g, node, map.tile)
+  for (const camp of map.camps) paintCamp(g, (camp.x + 0.5) * map.tile, (camp.y + 0.5) * map.tile, camp.kind === 'brute')
 
   // back to front, so what's nearer covers what's behind
   const pieces: { y: number; paint(): void }[] = []
@@ -70,6 +71,17 @@ function paintPatch(g: CanvasRenderingContext2D, node: MapNode, tile: number): v
   g.setLineDash([18, 12])
   g.stroke()
   g.setLineDash([])
+}
+
+/** Where monsters will be, from phase 2. */
+function paintCamp(g: CanvasRenderingContext2D, x: number, y: number, brute: boolean): void {
+  g.strokeStyle = '#7b5aa6'
+  g.fillStyle = 'rgba(123,90,166,.3)'
+  g.lineWidth = brute ? 6 : 3
+  g.beginPath()
+  g.ellipse(x, y * SLANT, 48, 48 * SLANT, 0, 0, Math.PI * 2)
+  g.fill()
+  g.stroke()
 }
 
 function paintRock(g: CanvasRenderingContext2D, x: number, y: number, size: number, seed: number): void {

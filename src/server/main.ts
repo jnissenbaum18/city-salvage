@@ -1,6 +1,7 @@
 // The real server: serves the game's files, carries messages over WebSockets, and runs every match on a clock.
 // Everything else is in server.ts, which doesn't know how messages travel. Run with: npm start
 
+import { randomInt } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
 import { extname } from 'node:path'
@@ -28,7 +29,7 @@ const TYPES: Record<string, string> = {
   '.map': 'application/json',
 }
 
-const game = createServer((players) => createMatch(Math.floor(Math.random() * 2 ** 31), players))
+const game = createServer((players) => createMatch(randomInt(2 ** 31), players, () => randomInt(1, 2_000_000_000)))
 
 const http = createHttpServer((request, response) => {
   // not new URL(): it throws on some requests, such as //

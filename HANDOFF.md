@@ -6,7 +6,8 @@
 
 - **Where to read:** `src/sim/match.ts` (the rules' interface), `src/sim/view.ts` (what a Player may know), `src/server/server.ts` (rooms and reconnecting), `scenarios/` (the rules as names).
 - **Placeholders until their phase:** AI seats stand still and someone who leaves has their Champion wait (phase 4). Camps are places on the map with no monsters, and Champions have no health (phase 2).
-- **Claude's choices, for James to check:** someone arriving during a match waits for the next one, as in the spec, even if an AI seat is free. Browsers scroll by dragging, arrows or the minimap, with no mouse capture, so two Teams fit on one screen. The server only listens on this computer unless told otherwise.
+- **Not ported yet:** the host script (`npm run host`), which waits for hosting to be planned.
+- **Claude's choices, for James to check:** someone arriving during a match waits for the next one, as in the spec, even if an AI seat is free. Browsers scroll by dragging, arrows or the minimap, with no mouse capture, so two Teams fit on one screen. The server only listens on this computer unless told otherwise. Someone who drops out keeps their seat, name and being host for 10 seconds. A building is seen when any tile of it is.
 
 The game as designed is described by the [progress note of 23 Dec](docs/ideas/2026-12-23-james-progress-for-peter.md) on top of the [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md). This file records what has changed since, and wins where they differ.
 
@@ -84,6 +85,7 @@ Question 2, the XP system, is settled above.
 James decided on 26 Dec not to balance either of these yet. Don't tune for them until James asks. Numbers are from 32 AI 5v5s on the prototype.
 
 - **Sides.** Blue won 22, against 18 when both teams used the same AI rules. The teammate-only AI rules may explain some of it. It isn't proven, and other asymmetries (who acts first, team-0-only vision) haven't been measured.
+- **Crowds.** In the rewrite, pushes are worked out in Player order, so mirrored crowds drift apart. It favored neither side in tests.
 - **Match length.** With XP on the kill the median was 17.1 minutes and the longest 38.5, against a 15 to 20 minute target. With gold on the kill as well, one match hadn't ended after 40.
 
 ## Next, not in the PvE rewrite

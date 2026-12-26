@@ -63,6 +63,39 @@ export const vision: Scenarios = {
     check('hidden', !viewFor(world, BLUE).entities.some((e) => e.id === champion(world, 1).id))
   },
 
+  'both Teams find each other and their Cores from the same distance': () => {
+    for (const step of [0, 5, 10, 20, 25]) {
+      for (let back = 300; back < 520; back++) {
+        const world = openWorld()
+        const core = world.entities.get(world.teams[1].core)!
+        const at = { x: core.x - back, y: core.y + step }
+        put(champion(world, 0), at)
+        put(champion(world, 1), { x: WORLD.width - at.x, y: WORLD.height - at.y })
+        matchFrom(world)
+        const sees = (player: PlayerId, id: number) => viewFor(world, player).entities.some((e) => e.id === id)
+        same(`Core, ${back} back`, sees(BLUE, world.teams[1].core), sees(RED, world.teams[0].core))
+      }
+    }
+    for (let back = 250; back < 400; back++) {
+      for (const y of [1000, 1010, 1020]) {
+        const world = openWorld()
+        put(champion(world, 0), { x: 1600 - back / 2, y })
+        put(champion(world, 1), { x: 1600 + back / 2, y: 2000 - y })
+        matchFrom(world)
+        const sees = (player: PlayerId, other: number) => viewFor(world, player).entities.some((e) => e.id === champion(world, other).id)
+        same(`Champion, ${back} away`, sees(BLUE, 1), sees(RED, 0))
+      }
+    }
+  },
+
+  'a building is seen as soon as any tile of it is': () => {
+    const world = openWorld()
+    const core = world.entities.get(world.teams[1].core)!
+    put(champion(world, 0), { x: core.x - 380, y: core.y + 20 })
+    matchFrom(world)
+    check('its edge is enough', viewFor(world, BLUE).entities.some((e) => e.id === core.id))
+  },
+
   'teammates share sight': () => {
     const world = openWorld([person(0), person(0), person(1)])
     put(champion(world, 1), MIDDLE)

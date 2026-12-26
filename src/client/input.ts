@@ -10,6 +10,7 @@ type Hands = {
   order(order: Order): void
   clicked(at: Point): void
   centre(): void
+  playing(): boolean
 }
 
 const insideMap = ({ x, y }: Point): Point => ({
@@ -72,17 +73,18 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
   })
   canvas.addEventListener('wheel', (event) => {
     event.preventDefault()
+    if (!event.deltaY) return // sideways scrolling
     zoomAt(camera, { x: event.offsetX, y: event.offsetY }, event.deltaY > 0 ? 0.89 : 1.12)
   }, { passive: false })
 
   addEventListener('keydown', (event) => {
-    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
+    if (!hands.playing() || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
     const key = event.key.toLowerCase()
     if (key.startsWith('arrow')) held.add(key)
     else if (key === ' ') hands.centre()
     else if (event.repeat || event.ctrlKey || event.metaKey) return
-    else if (key === 'f') camera.follow = !camera.follow
-    else if (key === 's') hands.order({ type: 'stop' })
+    else if (event.code === 'KeyF') camera.follow = !camera.follow
+    else if (event.code === 'KeyS') hands.order({ type: 'stop' })
     else return
     event.preventDefault()
   })

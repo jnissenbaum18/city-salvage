@@ -11,4 +11,4 @@ Whole views of the prototype in a 5v5 would be about 540 KB/s a player. So `view
 
 ## Consequences
 
-The map is public and sent once. Entity ids are scattered, so they don't reveal how much the other Team has made. A scenario checks at every update that applying the changes gives exactly `viewFor`'s answer.
+The map is public and sent once. Entity ids come from the server's own unpredictable source, unrelated to the seed, so they don't reveal how much the other Team has made. The map can give away its seed, so nothing hidden may ever be drawn from the map's seed. A scenario checks at every update that applying the changes gives exactly `viewFor`'s answer.

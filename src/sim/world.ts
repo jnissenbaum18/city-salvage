@@ -5,7 +5,7 @@ import { TUNING } from './content/tuning.ts'
 import { generateMap } from './map/generate.ts'
 import { areaCentre, createTerrain, TILES, type Terrain } from './map/terrain.ts'
 import type { GameMap } from './map/types.ts'
-import { createRandom, type Random } from './random.ts'
+import { createRandom } from './random.ts'
 
 type OnMap = { id: EntityId; team: TeamId; x: number; y: number }
 
@@ -50,14 +50,18 @@ export type World = {
   teams: Record<TeamId, Team>
   players: Map<PlayerId, Player>
   entities: Map<EntityId, Entity>
+  /** For ids. The server's comes from a source nobody can predict, unrelated to the seed. */
+  secret: Secret
 }
+
+/** A random whole number nobody can predict. */
+export type Secret = () => number
 
 export type PlayerSetup = { name: string; team: TeamId; ai: boolean }
 
-export function createWorld(seed: number, setup: readonly PlayerSetup[]): World {
+export function createWorld(seed: number, setup: readonly PlayerSetup[], secret: Secret = repeatable(seed)): World {
   const map = generateMap(createRandom(seed))
   const terrain = createTerrain(map)
-  const ids = createRandom(seed ^ 0x5f3759df)
   const entities = new Map<EntityId, Entity>()
   const players = new Map<PlayerId, Player>()
 
@@ -65,7 +69,7 @@ export function createWorld(seed: number, setup: readonly PlayerSetup[]): World 
   for (const team of TEAMS) {
     const area = map.cores.find((c) => c.team === team)
     if (!area) throw new Error(`No Core for team ${team}`)
-    const core: Core = { kind: 'core', id: newId(ids, entities), team, owner: null, ...areaCentre(area) }
+    const core: Core = { kind: 'core', id: newId(secret, entities), team, owner: null, ...areaCentre(area) }
     entities.set(core.id, core)
     teams[team] = { id: team, core: core.id, visible: new Uint8Array(TILES), explored: new Uint8Array(TILES) }
   }
@@ -80,7 +84,7 @@ export function createWorld(seed: number, setup: readonly PlayerSetup[]): World 
     const forward = core.x < (map.width * map.tile) / 2 ? 1 : -1
     const champion: Champion = {
       kind: 'champion',
-      id: newId(ids, entities),
+      id: newId(secret, entities),
       team,
       owner: id,
       x: core.x + forward * TUNING.spawnAhead,
@@ -94,13 +98,19 @@ export function createWorld(seed: number, setup: readonly PlayerSetup[]): World 
     players.set(id, { id, name, team, ai, connected: !ai, champion: champion.id })
   })
 
-  return { tick: 0, map, terrain, teams, players, entities }
+  return { tick: 0, map, terrain, teams, players, entities, secret }
+}
+
+/** For scenarios, which have to play the same way every time. */
+function repeatable(seed: number): Secret {
+  const random = createRandom(seed ^ 0x5f3759df)
+  return () => random.whole(1, 2_000_000_000)
 }
 
 /** Ids are scattered, so that they don't tell the other Team how many things have been made. */
-function newId(random: Random, entities: Map<EntityId, Entity>): EntityId {
+function newId(secret: Secret, entities: Map<EntityId, Entity>): EntityId {
   for (;;) {
-    const id = random.whole(1, 2_000_000_000) as EntityId
+    const id = secret() as EntityId
     if (!entities.has(id)) return id
   }
 }

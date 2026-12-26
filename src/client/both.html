@@ -24,7 +24,9 @@
   const blue = document.getElementById('blue')
   const red = document.getElementById('red')
   // Blue first, so Blue is the host
-  blue.addEventListener('load', () => setTimeout(() => { red.src = frame('red') }, 400), { once: true })
+  addEventListener('message', (event) => {
+    if (event.origin === location.origin && event.source === blue.contentWindow && event.data === 'joined' && !red.src) red.src = frame('red')
+  })
   blue.src = frame('blue')
 </script>
 </body>

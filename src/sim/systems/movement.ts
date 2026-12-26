@@ -10,7 +10,7 @@ import type { Champion, World } from '../world.ts'
 const { speed, radius } = UNITS.champion
 
 export function moveTo(world: World, champion: Champion, wanted: Point): void {
-  const goal = standingSpot(world.terrain, wanted, radius)
+  const goal = standingSpot(world.terrain, wanted, radius, champion)
   champion.path = findPath(world.terrain, champion, goal, radius)
   champion.destination = champion.path[champion.path.length - 1] ?? null
   champion.heldUp = 0
@@ -73,8 +73,8 @@ function separate(world: World, champions: Champion[]): void {
       const ux = away > 0.01 ? (b.x - a.x) / away : 1
       const uy = away > 0.01 ? (b.y - a.y) / away : 0
       const push = (radius * 2 - away) / 2
-      const px = push * (ux + uy * 0.3)
-      const py = push * (uy - ux * 0.3)
+      const px = push * (ux + uy * TUNING.pushSideways)
+      const py = push * (uy - ux * TUNING.pushSideways)
       slide(world, a, { x: a.x - px, y: a.y - py })
       slide(world, b, { x: b.x + px, y: b.y + py })
     }
@@ -86,7 +86,7 @@ function noticeHeldUp(world: World, champion: Champion, before: Point): void {
   if (!goal) return
   const next = champion.path[0] ?? goal
   const gained = distance(before, next) - distance(champion, next)
-  champion.heldUp = gained < speed * TICK * 0.2 ? champion.heldUp + TICK : Math.max(0, champion.heldUp - TICK * 2)
+  champion.heldUp = gained < speed * TICK * TUNING.heldUpBelow ? champion.heldUp + TICK : Math.max(0, champion.heldUp - TICK * TUNING.heldUpRecovers)
   if (champion.heldUp < TUNING.heldUpSeconds) return
   if (distance(champion, goal) < TUNING.heldUpWithin && champion.path.length <= 1) stop(champion)
   else moveTo(world, champion, goal) // pushed off its path: find another

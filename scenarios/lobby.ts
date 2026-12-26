@@ -1,3 +1,4 @@
+import { AWAY_GRACE } from '../src/server/server.ts'
 import { TICKS_PER_SECOND } from '../src/sim/basics.ts'
 import { check, same, startServer, type Scenarios } from './harness.ts'
 
@@ -97,6 +98,7 @@ export const lobby: Scenarios = {
     const game = startServer()
     const [a, b] = [game.connect('A'), game.connect('B')]
     a.leave()
+    game.run(AWAY_GRACE + 1)
     same('host', b.state.lobby?.host, b.state.you)
   },
 
@@ -147,6 +149,7 @@ export const lobby: Scenarios = {
     const game = startServer()
     const { blue, red } = game.duel()
     blue.leave()
+    game.run(AWAY_GRACE + 1)
     same('host', red.state.lobby?.host, red.state.you)
   },
 
@@ -160,6 +163,50 @@ export const lobby: Scenarios = {
     same('Red', red.state.view, null)
     blue.say({ type: 'start' })
     same('a second match', game.worlds.length, 2)
+  },
+
+  'a short drop-out costs nothing: seat, name, seat settings or being host': () => {
+    const game = startServer()
+    const a = game.connect('A', 0)
+    a.say({ type: 'name', name: 'James' })
+    a.say({ type: 'setSeat', team: 1, seat: 2, kind: 'ai' })
+    a.leave()
+    game.run(AWAY_GRACE - 2)
+    const back = game.connect('A', 0)
+    const lobby = back.state.lobby!
+    same('host', lobby.host, back.state.you)
+    same('name', lobby.members[0]?.name, 'James')
+    same('seat', lobby.seats[0][0]?.member, back.state.you)
+    same('settings', lobby.seats[1][2]?.kind, 'ai')
+  },
+
+  'someone waiting gets a seat when one comes free': () => {
+    const game = startServer()
+    const a = game.connect('A', 0)
+    const b = game.connect('B', 1)
+    const c = game.connect('C')
+    same('waiting', Object.values(a.state.lobby!.seats).flat().some((s) => s.member === c.state.you), false)
+    b.leave()
+    game.run(AWAY_GRACE + 1)
+    same('seated', c.state.lobby?.seats[1][0]?.member, c.state.you)
+  },
+
+  'a match started while someone is briefly away has them as away': () => {
+    const game = startServer()
+    const a = game.connect('A', 0)
+    game.connect('B', 1).leave()
+    a.say({ type: 'start' })
+    same('away', a.view.players[1]?.connected, false)
+  },
+
+  'a complaint clears once something changes': () => {
+    const game = startServer()
+    const a = game.connect('A', 0)
+    a.say({ type: 'setSeat', team: 1, seat: 0, kind: 'closed' })
+    a.say({ type: 'start' })
+    check('told', a.state.notice !== null)
+    a.say({ type: 'setSeat', team: 1, seat: 0, kind: 'ai' })
+    same('cleared', a.state.notice, null)
   },
 
   'rooms are separate': () => {

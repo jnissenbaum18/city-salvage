@@ -5,6 +5,7 @@ import { MAP, WORLD } from '../content/map.ts'
 import { canStand, inMap, TILES, tileAt, tileCentre, tileIndex, type Terrain } from './terrain.ts'
 
 const AROUND = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]] as const
+const SAME = 1e-6
 const SAMPLE = 4 // pixels between checks along a straight line
 
 /** Whether a body can walk straight from one point to the other. */
@@ -17,8 +18,19 @@ export function clearWalk(terrain: Terrain, from: Point, to: Point, radius: numb
   return true
 }
 
-/** The nearest place to `wanted` that a body can stand. */
-export function standingSpot(terrain: Terrain, wanted: Point, radius: number): Point {
+// Every tie is broken as seen by the walker, so that mirrored Orders give mirrored walks: one heading
+// backwards across the map is worked out on the map turned half round, and turned back.
+const backwards = (from: Point, to: Point): boolean => to.x < from.x || (to.x === from.x && to.y < from.y)
+const turnedPoint = ({ x, y }: Point): Point => ({ x: WORLD.width - x, y: WORLD.height - y })
+const turnedTerrain = (terrain: Terrain): Terrain => ({ solid: terrain.solid.slice().reverse() })
+
+/** The nearest place to `wanted` that a body can stand. Of equally near ones, the nearest to the walker. */
+export function standingSpot(terrain: Terrain, wanted: Point, radius: number, walker: Point): Point {
+  if (backwards(walker, wanted)) return turnedPoint(spotForwards(turnedTerrain(terrain), turnedPoint(wanted), radius, turnedPoint(walker)))
+  return spotForwards(terrain, wanted, radius, walker)
+}
+
+function spotForwards(terrain: Terrain, wanted: Point, radius: number, walker: Point): Point {
   const point = {
     x: Math.min(WORLD.width - radius, Math.max(radius, wanted.x)),
     y: Math.min(WORLD.height - radius, Math.max(radius, wanted.y)),
@@ -26,11 +38,17 @@ export function standingSpot(terrain: Terrain, wanted: Point, radius: number): P
   if (canStand(terrain, point, radius)) return point
   let best = point
   let bestAway = Infinity
+  let bestWalk = Infinity
   for (let tile = 0; tile < TILES; tile++) {
     if (terrain.solid[tile]) continue
     const centre = tileCentre(tile)
     const away = distance(centre, point)
-    if (away < bestAway) { best = centre; bestAway = away }
+    if (away > bestAway + SAME) continue
+    const walk = distance(centre, walker)
+    if (away >= bestAway - SAME && walk >= bestWalk - SAME) continue
+    best = centre
+    bestAway = away
+    bestWalk = walk
   }
   return best
 }
@@ -40,6 +58,11 @@ export function standingSpot(terrain: Terrain, wanted: Point, radius: number): P
  * A body must be no wider than a tile, so that every tile centre is safe to stand on.
  */
 export function findPath(terrain: Terrain, from: Point, to: Point, radius: number): Point[] {
+  if (backwards(from, to)) return pathForwards(turnedTerrain(terrain), turnedPoint(from), turnedPoint(to), radius).map(turnedPoint)
+  return pathForwards(terrain, from, to, radius)
+}
+
+function pathForwards(terrain: Terrain, from: Point, to: Point, radius: number): Point[] {
   if (clearWalk(terrain, from, to, radius)) return [to]
 
   const start = tileAt(from)
