@@ -3,12 +3,11 @@
 import type { Changes } from './changes.ts'
 import { number, object, oneOf, orNull, tagged, text, whole, type Check } from './checks.ts'
 import type { Point, TeamId } from './sim/basics.ts'
-import { WORLD } from './sim/content/map.ts'
 import { TUNING } from './sim/content/tuning.ts'
 import type { GameMap } from './sim/map/types.ts'
 import type { Order } from './sim/orders.ts'
 import type { View } from './sim/view.ts'
-import type { LobbyState, SeatKind } from './server/lobby.ts'
+import type { LobbyState, SeatKind } from './lobby-state.ts'
 
 export type ToServer =
   /** The browser keeps the token, to come back as the same person. */
@@ -37,9 +36,11 @@ export type ToClient =
   /** The connection closes after this, and shouldn't be retried. */
   | { type: 'refused'; reason: string }
 
+const FURTHEST = 1e6
 const team = oneOf<TeamId>(0, 1)
 const seat = whole(0, TUNING.maxTeamSize - 1)
-const point = object<Point>({ x: number(0, WORLD.width), y: number(0, WORLD.height) })
+// the server also checks it's on the map being played, whose size isn't known here
+const point = object<Point>({ x: number(0, FURTHEST), y: number(0, FURTHEST) })
 const order = tagged<Order>({ move: { to: point }, stop: {} })
 
 const toServer: Check<ToServer> = tagged<ToServer>({

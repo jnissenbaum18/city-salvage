@@ -1,14 +1,17 @@
 import { TICKS_PER_SECOND, type PlayerId, type Point } from '../src/sim/basics.ts'
-import { MAP, WORLD } from '../src/sim/content/map.ts'
-import { UNITS } from '../src/sim/content/units.ts'
-import { clearWalk, findPath, standingSpot } from '../src/sim/map/paths.ts'
+import { MAP } from '../src/sim/content/map.ts'
+import { worldSize } from '../src/sim/map/shape.ts'
+import { BODIES } from '../src/sim/content/kinds.ts'
+import { clearWalk, findPath, findPaths, searches, standingSpot } from '../src/sim/map/paths.ts'
 import { areaCentre, canStand, createTerrain, tileCentre, tileIndex } from '../src/sim/map/terrain.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import { createWorld } from '../src/sim/world.ts'
 import { away, champion, check, MIDDLE, near, openWorld, person, put, same, type Scenarios } from './harness.ts'
 
-const { speed, radius } = UNITS.champion
+const WORLD = worldSize(MAP)
+
+const { speed, radius } = BODIES.champion
 const BLUE = 0 as PlayerId
 const RED = 1 as PlayerId
 
@@ -62,7 +65,7 @@ export const movement: Scenarios = {
     for (let seed = 0; seed < 25; seed++) {
       const world = createWorld(seed, [person(0), person(1)])
       const random = createRandom(seed + 9)
-      const cores = world.map.cores.map(areaCentre)
+      const cores = world.map.cores.map((a) => areaCentre(MAP, a))
       for (let i = 0; i < 120; i++) {
         let from: Point
         do from = { x: random.whole(20, WORLD.width - 20), y: random.whole(20, WORLD.height - 20) }
@@ -80,13 +83,43 @@ export const movement: Scenarios = {
 
   'of equally near free spots, mirrored clicks get mirrored ones': () => {
     const world = openWorld()
-    const [blue, red] = world.map.cores.map(areaCentre) as [Point, Point]
+    const [blue, red] = world.map.cores.map((a) => areaCentre(MAP, a)) as [Point, Point]
     for (const [dx, dy] of [[-300, 0], [300, 0], [0, -300], [0, 300]] as const) {
       const one = standingSpot(world.terrain, blue, radius, { x: blue.x + dx, y: blue.y + dy })
       const two = standingSpot(world.terrain, red, radius, { x: red.x - dx, y: red.y - dy })
       near('x', one.x + two.x, WORLD.width, 1e-6)
       near('y', one.y + two.y, WORLD.height, 1e-6)
     }
+  },
+
+  'one Order to fifty bodies makes one search, and every path is clear': () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const world = createWorld(seed, [person(0), person(1)])
+      const random = createRandom(seed + 5)
+      const spot = (x: number, y: number): Point => standingSpot(world.terrain, { x: x + random.whole(-90, 90), y: y + random.whole(-90, 90) }, 9, MIDDLE)
+      const walkers = Array.from({ length: 50 }, () => ({ from: spot(420, 1250), to: spot(2700, 720), radius: 9 }))
+      const before = searches.fields
+      const paths = findPaths(world.terrain, walkers)
+      check('at most one search', searches.fields - before <= 1)
+      walkers.forEach(({ from, to, radius: size }, i) => {
+        let here = from
+        for (const corner of paths[i]!) {
+          check(`map ${seed}: clear`, clearWalk(world.terrain, here, corner, size))
+          here = corner
+        }
+        check(`map ${seed}: gets there`, away(here, to) < 1e-6)
+      })
+    }
+  },
+
+  'a map of another size works': () => {
+    const world = createWorld(3, [person(0), person(1)])
+    world.map.width = 120
+    world.map.height = 90
+    world.map.rocks = []
+    world.terrain = createTerrain(world.map)
+    const far = { x: 4700, y: 3500 }
+    same('a path beyond the usual edge', findPath(world.terrain, champion(world, 0), far, radius).at(-1), far)
   },
 
   'S stops it where it is': () => {
@@ -134,7 +167,7 @@ export const movement: Scenarios = {
     const world = openWorld()
     const match = matchFrom(world)
     const it = champion(world, 0)
-    const core = areaCentre(world.map.cores[0]!)
+    const core = areaCentre(MAP, world.map.cores[0]!)
     match.send(BLUE, { type: 'move', to: core })
     for (let i = 0; i < 10 * TICKS_PER_SECOND; i++) match.tick()
     same('stopped', it.destination, null)
@@ -159,8 +192,8 @@ export const movement: Scenarios = {
     // a diagonal wall, where each rock only touches the next at a corner
     world.map.rocks = Array.from({ length: 16 }, (_, i) => ({ x: 34 + i, y: 17 + i, w: 1, h: 1 }))
     world.terrain = createTerrain(world.map)
-    const from = tileCentre(tileIndex(40, 26))
-    const to = tileCentre(tileIndex(44, 23))
+    const from = tileCentre(MAP, tileIndex(MAP, 40, 26))
+    const to = tileCentre(MAP, tileIndex(MAP, 44, 23))
     check('blocked straight on', !clearWalk(world.terrain, from, to, radius))
     let here = from
     for (const corner of findPath(world.terrain, from, to, radius)) {
@@ -210,7 +243,7 @@ export const movement: Scenarios = {
       const match = matchFrom(world)
       const it = champion(world, 0)
       put(champion(world, 1), { x: 20, y: 20 })
-      const targets: Point[] = [...world.map.nodes.map(areaCentre), areaCentre(world.map.cores[1]!), ...world.map.camps.map((c) => ({ x: (c.x + 0.5) * MAP.tile, y: (c.y + 0.5) * MAP.tile }))]
+      const targets: Point[] = [...world.map.nodes.map((a) => areaCentre(MAP, a)), areaCentre(MAP, world.map.cores[1]!), ...world.map.camps.map((c) => ({ x: (c.x + 0.5) * MAP.tile, y: (c.y + 0.5) * MAP.tile }))]
       for (const to of targets) {
         match.send(BLUE, { type: 'move', to })
         match.tick()

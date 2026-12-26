@@ -1,10 +1,13 @@
 import type { PlayerId } from '../src/sim/basics.ts'
-import { WORLD } from '../src/sim/content/map.ts'
+import { MAP } from '../src/sim/content/map.ts'
+import { worldSize } from '../src/sim/map/shape.ts'
 import { parseToServer } from '../src/protocol.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { viewFor } from '../src/sim/view.ts'
 import { createWorld } from '../src/sim/world.ts'
 import { check, same, startServer, type Scenarios } from './harness.ts'
+
+const WORLD = worldSize(MAP)
 
 export const network: Scenarios = {
   "changes rebuild exactly the server's View, at every update": () => {
@@ -49,6 +52,14 @@ export const network: Scenarios = {
       '{"type":"join","room":"r","token":"t","name":"","team":null}',
     ]
     for (const text of bad) same(text, parseToServer(text), null)
+  },
+
+  'an Order off the map being played is ignored': () => {
+    const game = startServer()
+    const { blue } = game.duel()
+    blue.say({ type: 'order', order: { type: 'move', to: { x: WORLD.width + 1, y: 400 } } })
+    game.update()
+    same('no destination', blue.view.you.destination, null)
   },
 
   'bad messages do not disturb a match': () => {

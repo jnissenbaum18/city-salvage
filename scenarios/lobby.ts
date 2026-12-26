@@ -132,7 +132,7 @@ export const lobby: Scenarios = {
     blue.leave()
     game.update()
     same('told', red.view.players[0]?.connected, false)
-    check('stopped', [...world.entities.values()].every((e) => e.kind !== 'champion' || e.destination === null))
+    check('stopped', [...world.entities.values()].every((e) => e.shape !== 'body' || e.destination === null))
   },
 
   'the same person in a second window replaces the first': () => {

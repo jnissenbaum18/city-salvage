@@ -2,14 +2,14 @@
 
 import type { ToClient, ToServer } from '../protocol.ts'
 import type { Point, TeamId } from '../sim/basics.ts'
-import { createCamera, lookAt } from './camera.ts'
+import { createCamera, lookAt, useMap } from './camera.ts'
 import { drawMatch, drawMinimap, type Scene } from './draw.ts'
-import { createFog } from './fog.ts'
+import { createFog, type Fog } from './fog.ts'
 import { claimToken } from './identity.ts'
 import { listen } from './input.ts'
 import { paintLand } from './land.ts'
 import { createLobbyScreen } from './lobby-screen.ts'
-import { TEAM_LOOK } from './look.ts'
+import { bodyRole, TEAM_LOOK } from './look.ts'
 import { createMenu } from './menu.ts'
 import { createMotion } from './motion.ts'
 import { createSettings } from './settings.ts'
@@ -44,7 +44,7 @@ let token = ''
 const state = createState()
 const camera = createCamera()
 const motion = createMotion()
-const fog = createFog()
+let fog: Fog | null = null
 let land: HTMLCanvasElement | null = null
 let click: { at: Point; since: number } | null = null
 let socket: WebSocket | null = null
@@ -67,7 +67,8 @@ function connect(): void {
     receive(state, message)
     if (message.type === 'match') {
       land = paintLand(message.map)
-      camera.follow = true
+      fog = createFog(message.map)
+      useMap(camera, message.map)
     }
     if (message.type === 'view' || message.type === 'changes') motion.update(state.view, performance.now())
     problem.textContent = state.refused ?? state.notice ?? ''
@@ -90,7 +91,7 @@ function showPanels(): void {
   if (!view) return
   status.textContent = `${TEAM_LOOK[view.you.team].name} team`
   status.style.color = TEAM_LOOK[view.you.team].color
-  const enemies = view.entities.filter((e) => e.kind === 'champion' && e.team !== view.you.team).length
+  const enemies = view.entities.filter((e) => bodyRole(e.kind) === 'champion' && e.team !== view.you.team).length
   sight.textContent = enemies ? `Enemy Champion in sight: ${enemies}` : 'No enemy in sight'
   sight.classList.toggle('spotted', enemies > 0)
 }
@@ -129,7 +130,7 @@ function frame(now: number): void {
   const seconds = Math.min(0.1, (now - last) / 1000)
   last = now
   const { map, view } = state
-  if (!map || !view || !land) return
+  if (!map || !view || !land || !fog) return
   scroll(seconds, now)
   if (camera.follow) centreOnChampion()
   fog.update(view)

@@ -1,11 +1,14 @@
 import { TEAMS, type PlayerId } from '../src/sim/basics.ts'
-import { WORLD } from '../src/sim/content/map.ts'
-import { BUILDINGS, UNITS } from '../src/sim/content/units.ts'
-import { createTerrain, tileAt, tileCentre, TILES } from '../src/sim/map/terrain.ts'
+import { MAP } from '../src/sim/content/map.ts'
+import { worldSize } from '../src/sim/map/shape.ts'
+import { BODIES, BUILDINGS } from '../src/sim/content/kinds.ts'
+import { createTerrain, tileAt, tileCentre, tileCount } from '../src/sim/map/terrain.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { viewFor } from '../src/sim/view.ts'
 import { away, champion, check, MIDDLE, openWorld, person, put, same, type Scenarios } from './harness.ts'
+
+const WORLD = worldSize(MAP)
 
 const BLUE = 0 as PlayerId
 const RED = 1 as PlayerId
@@ -19,9 +22,9 @@ export const vision: Scenarios = {
       matchFrom(world)
       for (const team of TEAMS) {
         const eyes = [...world.entities.values()].filter((e) => e.team === team)
-        for (let tile = 0; tile < TILES; tile++) {
-          const centre = tileCentre(tile)
-          const expected = eyes.some((e) => away(e, centre) < (e.kind === 'core' ? BUILDINGS.core.sight : UNITS.champion.sight))
+        for (let tile = 0; tile < tileCount(MAP); tile++) {
+          const centre = tileCentre(MAP, tile)
+          const expected = eyes.some((e) => away(e, centre) < (e.kind === 'core' ? BUILDINGS.core.sight : BODIES.champion.sight))
           if ((world.teams[team].visible[tile] === 1) !== expected) throw new Error(`Team ${team} is wrong about tile ${tile}`)
         }
       }
@@ -122,7 +125,7 @@ export const vision: Scenarios = {
     put(it, { x: 300, y: 300 })
     match.tick()
     const view = viewFor(world, BLUE)
-    const tile = tileAt(MIDDLE)
+    const tile = tileAt(MAP, MIDDLE)
     check('explored', view.explored.includes(tile))
     check('not visible', !view.visible.includes(tile))
   },

@@ -2,7 +2,7 @@
 // Built from elements, never from text, so a name can't become markup.
 
 import type { ToServer } from '../protocol.ts'
-import type { Member, SeatKind } from '../server/lobby.ts'
+import type { Member, SeatKind } from '../lobby-state.ts'
 import { TEAMS, type TeamId } from '../sim/basics.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { TEAM_LOOK } from './look.ts'

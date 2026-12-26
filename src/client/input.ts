@@ -1,9 +1,8 @@
 // Mouse and keys, turned into Orders and camera moves.
 
 import type { Point } from '../sim/basics.ts'
-import { WORLD } from '../sim/content/map.ts'
 import type { Order } from '../sim/orders.ts'
-import { lookAt, toWorld, zoomAt, type Camera } from './camera.ts'
+import { insideMap, lookAt, toWorld, zoomAt, type Camera } from './camera.ts'
 import { edgePush, EDGE_WAIT_MS } from './edges.ts'
 import { SLANT } from './look.ts'
 
@@ -15,11 +14,6 @@ type Hands = {
   mayEdgeScroll(): boolean
 }
 
-const insideMap = ({ x, y }: Point): Point => ({
-  x: Math.max(0, Math.min(WORLD.width, x)),
-  y: Math.max(0, Math.min(WORLD.height, y)),
-})
-
 export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, camera: Camera, hands: Hands) {
   const held = new Set<string>()
   let pan: Point | null = null
@@ -29,13 +23,13 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
   let atEdgeSince: number | null = null
 
   const move = (to: Point) => {
-    const at = insideMap(to)
+    const at = insideMap(camera, to)
     hands.order({ type: 'move', to: at })
     hands.clicked(at)
   }
   const onMinimap = (event: MouseEvent): Point => {
     const box = minimap.getBoundingClientRect()
-    return insideMap({ x: ((event.clientX - box.left) / box.width) * WORLD.width, y: ((event.clientY - box.top) / box.height) * WORLD.height })
+    return insideMap(camera, { x: ((event.clientX - box.left) / box.width) * camera.world.width, y: ((event.clientY - box.top) / box.height) * camera.world.height })
   }
   const look = (at: Point) => {
     camera.follow = false

@@ -5,20 +5,10 @@
 //
 // While testing, people can take seats on both Teams.
 
+import type { LobbyState, Seat, SeatKind } from '../lobby-state.ts'
 import { TEAMS, type TeamId } from '../sim/basics.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { PlayerSetup } from '../sim/world.ts'
-
-export type SeatKind = 'open' | 'ai' | 'closed'
-export type Seat = { kind: SeatKind; member: number | null }
-export type Member = { id: number; name: string; connected: boolean }
-
-export type LobbyState = {
-  host: number | null
-  members: Member[]
-  seats: Record<TeamId, Seat[]>
-  playing: boolean
-}
 
 export function createLobby(): LobbyState {
   const seats = (): Seat[] =>

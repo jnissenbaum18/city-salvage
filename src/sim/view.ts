@@ -36,7 +36,7 @@ export function viewFor(world: World, id: PlayerId): View {
 
   const entities: Seen[] = []
   for (const entity of world.entities.values())
-    if (entity.team === team.id || canSee(team, entity)) entities.push(asSeen(entity))
+    if (entity.team === team.id || canSee(world.map, team, entity)) entities.push(asSeen(entity))
   entities.sort((a, b) => a.id - b.id)
 
   const to = championOf(world, id)?.destination
@@ -56,7 +56,7 @@ function asSeen(entity: Entity): Seen {
     id, kind, team, owner,
     x: Math.round(entity.x),
     y: Math.round(entity.y),
-    facing: entity.kind === 'champion' ? Math.round(entity.facing * 100) / 100 : 0,
+    facing: entity.shape === 'body' ? Math.round(entity.facing * 100) / 100 : 0,
   }
 }
 

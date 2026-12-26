@@ -3,11 +3,14 @@
 import type { ToClient, ToServer } from '../src/protocol.ts'
 import { createServer, TICKS_PER_UPDATE, type Connection } from '../src/server/server.ts'
 import { distance, type EntityId, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
-import { WORLD } from '../src/sim/content/map.ts'
+import { MAP } from '../src/sim/content/map.ts'
+import { worldSize } from '../src/sim/map/shape.ts'
 import { createTerrain } from '../src/sim/map/terrain.ts'
 import { matchFrom } from '../src/sim/match.ts'
-import { createWorld, type Champion, type PlayerSetup, type World } from '../src/sim/world.ts'
+import { createWorld, type Body, type PlayerSetup, type World } from '../src/sim/world.ts'
 import { createState, receive } from '../src/client/state.ts'
+
+const WORLD = worldSize(MAP)
 
 export type Scenarios = Record<string, () => void>
 
@@ -34,14 +37,14 @@ export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed 
   return world
 }
 
-export function champion(world: World, player: number): Champion {
+export function champion(world: World, player: number): Body {
   const id = world.players.get(player as PlayerId)?.champion as EntityId
   const entity = world.entities.get(id)
-  if (entity?.kind !== 'champion') throw new Error(`Player ${player} has no Champion`)
+  if (entity?.shape !== 'body') throw new Error(`Player ${player} has no Champion`)
   return entity
 }
 
-export const put = (at: Champion, to: Point): void => { at.x = to.x; at.y = to.y }
+export const put = (at: Body, to: Point): void => { at.x = to.x; at.y = to.y }
 export const MIDDLE: Point = { x: WORLD.width / 2, y: WORLD.height / 2 }
 export const away = distance
 

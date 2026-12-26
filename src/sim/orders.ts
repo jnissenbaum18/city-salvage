@@ -13,7 +13,7 @@ export function applyOrder(world: World, from: PlayerId, order: Order): void {
   const champion = championOf(world, from)
   if (!champion) return
   switch (order.type) {
-    case 'move': moveTo(world, champion, order.to); return
+    case 'move': moveTo(world, [champion], order.to); return
     case 'stop': stop(champion)
   }
 }

@@ -2,7 +2,7 @@
 
 import { applyChanges } from '../changes.ts'
 import type { ToClient } from '../protocol.ts'
-import type { LobbyState } from '../server/lobby.ts'
+import type { LobbyState } from '../lobby-state.ts'
 import type { GameMap } from '../sim/map/types.ts'
 import type { View } from '../sim/view.ts'
 

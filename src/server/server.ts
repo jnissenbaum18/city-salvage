@@ -2,12 +2,14 @@
 // is anything that can send text, so scenarios use in-memory ones.
 
 import { changesBetween } from '../changes.ts'
+import type { LobbyState } from '../lobby-state.ts'
 import { parseToServer, type ToClient, type ToServer } from '../protocol.ts'
-import { TICKS_PER_SECOND, type PlayerId } from '../sim/basics.ts'
+import { TICKS_PER_SECOND, type PlayerId, type Point } from '../sim/basics.ts'
+import { worldSize, type Grid } from '../sim/map/shape.ts'
 import type { Match } from '../sim/match.ts'
 import type { View } from '../sim/view.ts'
 import type { PlayerSetup } from '../sim/world.ts'
-import { addMember, createLobby, pickHost, removeMember, seatWaiting, setSeat, setupMatch, sit, type LobbyState } from './lobby.ts'
+import { addMember, createLobby, pickHost, removeMember, seatWaiting, setSeat, setupMatch, sit } from './lobby.ts'
 
 export type Connection = { send(text: string): void; close(): void }
 
@@ -37,6 +39,11 @@ type Room = {
   emptySince: number | null
   /** When each person out of touch dropped out, until it's been too long. */
   awaySince: Map<number, number>
+}
+
+function onMap(map: Grid, { x, y }: Point): boolean {
+  const { width, height } = worldSize(map)
+  return x <= width && y <= height
 }
 
 export function createServer(startMatch: (players: PlayerSetup[]) => Match): GameServer {
@@ -165,7 +172,10 @@ export function createServer(startMatch: (players: PlayerSetup[]) => Match): Gam
     const { lobby, playing } = room
     if (message.type === 'order') {
       const player = playing?.playerOf.get(id)
-      if (playing && player !== undefined) playing.match.send(player, message.order)
+      if (!playing || player === undefined) return
+      const { order } = message
+      if (order.type === 'move' && !onMap(playing.match.map, order.to)) return
+      playing.match.send(player, order)
       return
     }
     const host = lobby.host === id

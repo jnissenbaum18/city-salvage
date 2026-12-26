@@ -1,0 +1,66 @@
+// Who may use what. An agent that breaks a layer by accident fails here.
+
+import { readdirSync, readFileSync } from 'node:fs'
+import { dirname, join, relative, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { check, same, type Scenarios } from './harness.ts'
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url))
+const path = (file: string): string => relative(ROOT, file).split(sep).join('/')
+
+/** The parts of the rules a browser may run: numbers, and sums over a map it was given. */
+const CLIENT_MAY_RUN = [/^src\/sim\/basics\.ts$/, /^src\/sim\/content\/(?!map\.ts$)/, /^src\/sim\/map\/shape\.ts$/]
+/** And whose types it may use: what it's sent, and what it sends. */
+const CLIENT_MAY_NAME = [...CLIENT_MAY_RUN, /^src\/sim\/(view|orders)\.ts$/, /^src\/sim\/map\/types\.ts$/]
+
+type Import = { from: string; to: string; typeOnly: boolean }
+
+function allImports(): Import[] {
+  const found: Import[] = []
+  const files = readdirSync(join(ROOT, 'src'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts'))
+  for (const name of files) {
+    const file = join(ROOT, 'src', name)
+    const code = readFileSync(file, 'utf8')
+    const add = (to: string, typeOnly: boolean) => found.push({ from: path(file), to: to.startsWith('.') ? path(resolve(dirname(file), to)) : to, typeOnly })
+    for (const [, type, to] of code.matchAll(/^(?:import|export) (type )?[^'"]*?from ['"]([^'"]+)['"]/gm)) add(to!, type !== undefined)
+    for (const [, to] of code.matchAll(/^import ['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]/gm)) if (to) add(to, false)
+    check(`${path(file)} has no dynamic imports`, !/\bimport\(/.test(code))
+  }
+  return found
+}
+
+const broken = (imports: Import[]): string[] => imports.map(({ from, to }) => `${from} uses ${to}`)
+const within = (file: string, folder: string): boolean => file.startsWith(`src/${folder}/`)
+
+export const boundaries: Scenarios = {
+  'the rules use only the rules': () => {
+    same('broken', broken(allImports().filter((i) => within(i.from, 'sim') && !within(i.to, 'sim'))), [])
+  },
+
+  'the server never uses the browser': () => {
+    same('broken', broken(allImports().filter((i) => within(i.from, 'server') && within(i.to, 'client'))), [])
+  },
+
+  'the browser never uses the server, even for a type': () => {
+    same('broken', broken(allImports().filter((i) => within(i.from, 'client') && within(i.to, 'server'))), [])
+  },
+
+  'the browser never runs rules, or names the World': () => {
+    const bad = allImports().filter((i) => within(i.from, 'client') && within(i.to, 'sim') && !(i.typeOnly ? CLIENT_MAY_NAME : CLIENT_MAY_RUN).some((rule) => rule.test(i.to)))
+    same('broken', broken(bad), [])
+  },
+
+  'what both sides share uses neither side': () => {
+    const shared = allImports().filter((i) => i.from.split('/').length === 2)
+    same('broken', broken(shared.filter((i) => within(i.to, 'client') || within(i.to, 'server'))), [])
+  },
+
+  "only the generator reads the generator's map size": () => {
+    const readers = allImports().filter((i) => i.to === 'src/sim/content/map.ts' && !i.typeOnly && i.from !== 'src/sim/map/generate.ts')
+    same('broken', broken(readers), [])
+  },
+
+  'nothing in src uses a prototype': () => {
+    same('broken', broken(allImports().filter((i) => i.to.startsWith('prototypes/'))), [])
+  },
+}

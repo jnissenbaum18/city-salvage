@@ -1,16 +1,19 @@
 // All the state of one match, as plain data. Anything a Team owns lives on that Team.
 
 import { TEAMS, type EntityId, type PlayerId, type Point, type TeamId } from './basics.ts'
+import { kindOf, type BodyKind, type BuildingKind } from './content/kinds.ts'
 import { TUNING } from './content/tuning.ts'
 import { generateMap } from './map/generate.ts'
-import { areaCentre, createTerrain, TILES, type Terrain } from './map/terrain.ts'
+import { areaCentre, createTerrain, tileCount, worldSize, type Terrain } from './map/terrain.ts'
 import type { GameMap } from './map/types.ts'
 import { createRandom } from './random.ts'
 
 type OnMap = { id: EntityId; team: TeamId; x: number; y: number }
 
-export type Champion = OnMap & {
-  kind: 'champion'
+/** Anything that walks. */
+export type Body = OnMap & {
+  shape: 'body'
+  kind: BodyKind
   owner: PlayerId
   /** Radians: the way it faces. */
   facing: number
@@ -20,10 +23,10 @@ export type Champion = OnMap & {
   heldUp: number
 }
 
-/** No Player owns a Core. */
-export type Core = OnMap & { kind: 'core'; owner: null }
+/** Anything that stands on tiles. No Player owns a Core. */
+export type Building = OnMap & { shape: 'building'; kind: BuildingKind; owner: PlayerId | null }
 
-export type Entity = Champion | Core
+export type Entity = Body | Building
 
 export type Player = {
   id: PlayerId
@@ -42,6 +45,8 @@ export type Team = {
   /** By tile: 1 where it has ever seen. */
   explored: Uint8Array
 }
+
+export const sightOf = (entity: Entity): number => kindOf(entity.kind).sight
 
 export type World = {
   tick: number
@@ -69,9 +74,9 @@ export function createWorld(seed: number, setup: readonly PlayerSetup[], secret:
   for (const team of TEAMS) {
     const area = map.cores.find((c) => c.team === team)
     if (!area) throw new Error(`No Core for team ${team}`)
-    const core: Core = { kind: 'core', id: newId(secret, entities), team, owner: null, ...areaCentre(area) }
+    const core: Building = { shape: 'building', kind: 'core', id: newId(secret, entities), team, owner: null, ...areaCentre(map, area) }
     entities.set(core.id, core)
-    teams[team] = { id: team, core: core.id, visible: new Uint8Array(TILES), explored: new Uint8Array(TILES) }
+    teams[team] = { id: team, core: core.id, visible: new Uint8Array(tileCount(map)), explored: new Uint8Array(tileCount(map)) }
   }
 
   const places: Record<TeamId, number> = { 0: 0, 1: 0 }
@@ -81,8 +86,9 @@ export function createWorld(seed: number, setup: readonly PlayerSetup[], secret:
     const id = index as PlayerId
     const core = entities.get(teams[team].core)!
     // each Team sets out toward the other
-    const forward = core.x < (map.width * map.tile) / 2 ? 1 : -1
-    const champion: Champion = {
+    const forward = core.x < worldSize(map).width / 2 ? 1 : -1
+    const champion: Body = {
+      shape: 'body',
       kind: 'champion',
       id: newId(secret, entities),
       team,
@@ -115,8 +121,8 @@ function newId(secret: Secret, entities: Map<EntityId, Entity>): EntityId {
   }
 }
 
-export function championOf(world: World, player: PlayerId): Champion | null {
+export function championOf(world: World, player: PlayerId): Body | null {
   const found = world.players.get(player)
   const entity = found && world.entities.get(found.champion)
-  return entity?.kind === 'champion' ? entity : null
+  return entity?.shape === 'body' ? entity : null
 }
