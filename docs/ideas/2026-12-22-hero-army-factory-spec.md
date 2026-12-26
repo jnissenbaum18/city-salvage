@@ -218,15 +218,15 @@ Peter wants quick ways for each player to show what they're making and for teamm
 
 **Decided against:** the Hero player setting a plan for the whole team (Peter, 23 Dec). Hero players use the same requests as everyone, and teammates choose whether to follow.
 
-## Proposed change: XP split (needs James's agreement, 24 Dec 2026)
+## Agreed change: XP split (26 Dec 2026)
 
-**Status:** Peter wants XP to be only partly shared, so good players get ahead and their team still benefits. James hasn't agreed yet. Nothing changes in the game until he does.
+**Status: agreed, not built yet.** Peter proposed this on 24 Dec 2026 and James agreed on 26 Dec. XP is only partly shared, so good players get ahead and their team still benefits. The prototypes don't use this split: build the game from this section, not from their code.
 
-**In James's version 2 now:** XP from mining and kills is split evenly across the team.
+**Before this change (and still in `hero-army-factory-2.html`):** XP from mining and kills is split evenly across the team.
 
-**Proposal:** whoever earns the XP keeps half. The other half is split evenly across the whole team, including the person who earned it.
+**The rule:** whoever earns the XP keeps half. The other half is split evenly across the whole team, including the person who earned it.
 
-| XP earned | Team size | Now: earner / each teammate | Proposed: earner / each teammate |
+| XP earned | Team size | Before: earner / each teammate | Agreed: earner / each teammate |
 |---|---|---|---|
 | 10 (one mining cycle) | 5 | 2 / 2 | 6 / 1 |
 | 44 (a monster) | 3 | 16 / 14 | About 29 / 7 |
@@ -235,7 +235,7 @@ Peter wants quick ways for each player to show what they're making and for teamm
 - The total XP is the same, so team levels aren't affected directly. Playing alone doesn't change.
 - Keep fractions of XP instead of rounding. With 10 XP in a team of 3, rounding down would leave each teammate 1 XP instead of 1.7. **(new)**
 
-**Questions for James**
+**Peter's questions, and the outcome**
 
-1. Do you agree with partly shared XP, and is half the right amount to keep?
-2. Mining pays all match long. Would this put the Engineer too far ahead? If so, mining could stay evenly split and only kills would change.
+1. Do you agree with partly shared XP, and is half the right amount to keep? **James agreed to the proposal: the earner keeps half.**
+2. Mining pays all match long. Would this put the Engineer too far ahead? If so, mining could stay evenly split and only kills would change. **The proposal stands as written, so mining and kills both use the new split. Whether it puts the Engineer too far ahead is something to watch in playtests.**
