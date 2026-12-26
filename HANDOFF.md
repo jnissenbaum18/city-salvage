@@ -16,6 +16,7 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | AI obeys fog of war. Difficulty comes from income and timing | James, 26 Dec | No |
 | A Lumber Camp goes next to a forest, never on it | James, 26 Dec | The rule is in the 23 Dec note |
 | No other building goes on a forest. Belts, Splitters and Underpasses may | Claude's default, accepted by James 26 Dec | No |
+| Basic refining is built in phase 3, so the phase 4 playtest can test the Engineer | James, 26 Dec | No |
 | PvE first, on a design that allows PvP without a rewrite | James, 26 Dec | No |
 | Remove the Truck game from the tree and keep it in tags | James, 26 Dec | No |
 | Security waits while testing is only between James and Peter | James, 26 Dec | No |
@@ -70,7 +71,6 @@ Question 2, the XP system, is settled above.
 - **Removing a building denies its kill.** An owner can remove a building just before it falls, for half its price back, and the attacker gets no XP or kill gold. Proposed, not decided: no removing a building hit in the last few seconds. Decide by phase 3.
 - **What `R` does with a factory building or wreckage selected.** It's both rotate or repair and the ultimate. Decide by phase 5.
 - **What difficulty's income setting covers.** In the prototype it's only mining and passive gold, though the lobby says all earnings. Decide by phase 4.
-- **Stone and planks at the phase 4 playtest.** The factory is phase 5, so that playtest runs on the starting stock. Either accept that or bring part of phase 5 forward. Decide before phase 4.
 - **Not yet reviewed:** repair details, talent numbers, passive gold and Healer strength, all flagged in the progress note.
 - **AI balance under fog.** The prototype's AI saw the whole map, so its match results won't carry over.
 
