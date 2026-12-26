@@ -1,32 +1,78 @@
 // All the state of one match, as plain data. Anything a Team owns lives on that Team.
 
-import { TEAMS, type EntityId, type PlayerId, type Point, type TeamId } from './basics.ts'
-import { kindOf, type BodyKind, type BuildingKind } from './content/kinds.ts'
+import { TEAMS, type Area, type EntityId, type PlayerId, type Point, type Side, type TeamId } from './basics.ts'
+import { STARTING_ABILITIES, type AbilityKind, type Loadout, type Slot } from './content/abilities.ts'
+import { COMBAT_TEST, type CombatTest } from './content/combat-test.ts'
+import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
+import type { CampKind } from './content/map.ts'
 import { TUNING } from './content/tuning.ts'
 import { generateMap } from './map/generate.ts'
+import { standingSpot } from './map/paths.ts'
 import { areaCentre, createTerrain, tileCount, worldSize, type Terrain } from './map/terrain.ts'
 import type { GameMap } from './map/types.ts'
 import { createRandom } from './random.ts'
 
-type OnMap = { id: EntityId; team: TeamId; x: number; y: number }
+type OnMap = {
+  id: EntityId
+  x: number
+  y: number
+  health: number
+  maxHealth: number
+  /** The tick it may next hit. */
+  readyAt: number
+  target: EntityId | null
+  /** The tick it was last hit, and by what. */
+  hitAt: number
+  hitBy: EntityId | null
+}
+
+/** What a body was told to do. Only its owner is ever told. */
+export type Task =
+  | { do: 'idle' }
+  | { do: 'move'; to: Point }
+  | { do: 'attackMove'; to: Point }
+  | { do: 'attack'; target: EntityId }
+
+/** Why it's walking where it's walking. */
+export type Errand = 'task' | 'chase' | 'home'
 
 /** Anything that walks. */
 export type Body = OnMap & {
   shape: 'body'
   kind: BodyKind
-  owner: PlayerId
+  team: Side
+  owner: PlayerId | null
   /** Radians: the way it faces. */
   facing: number
-  /** Where it was told to go. Only its owner is ever told. */
+
+  task: Task
+  errand: Errand | null
+  /** Where its path ends. */
   destination: Point | null
   path: Point[]
   heldUp: number
+  /** Where it was left: an idle body comes back here. */
+  post: Point
+  /** The tick it may next look for a fight, and next search for a path by itself. */
+  lookAt: number
+  searchAt: number
+  /** Where its target was when it set off after it. */
+  chasing: Point | null
+
+  slowUntil: number
+  cryUntil: number
+  rageUntil: number
+  /** A monster that gave up and is going back to its spot. */
+  retreating: boolean
 }
 
 /** Anything that stands on tiles. No Player owns a Core. */
-export type Building = OnMap & { shape: 'building'; kind: BuildingKind; owner: PlayerId | null }
+export type Building = OnMap & { shape: 'building'; kind: BuildingKind; team: TeamId; owner: PlayerId | null }
 
 export type Entity = Body | Building
+
+/** A building as last seen. */
+export type Remembered = { id: EntityId; shape: 'building'; kind: BuildingKind; team: TeamId; x: number; y: number }
 
 export type Player = {
   id: PlayerId
@@ -35,26 +81,90 @@ export type Player = {
   ai: boolean
   connected: boolean
   champion: EntityId
+  /** Their place in their Team. */
+  place: number
+  /** The tick their Champion comes back, while it's down. */
+  respawnAt: number | null
+  abilities: Loadout
+  /** The tick each ability is ready. */
+  ready: Record<Slot, number>
+  stats: { kills: number; deaths: number; lost: number }
 }
 
 export type Team = {
   id: TeamId
   core: EntityId
+  size: number
+  /** 1 if it faces right, -1 if left. What one Team does one way, the other does turned round. */
+  forward: number
   /** By tile: 1 where the Team can see now. */
   visible: Uint8Array
   /** By tile: 1 where it has ever seen. */
   explored: Uint8Array
+  /** The other Team's buildings, as last seen. */
+  remembered: Map<EntityId, Remembered>
+  /** The ground as this Team knows it. Paths are found on this, so that a walk can't give away what it hasn't seen. */
+  ground: Terrain
+  /** What it witnessed since the last update. */
+  events: Witnessed[]
+  alarmAt: number
 }
 
-export const sightOf = (entity: Entity): number => kindOf(entity.kind).sight
+export type Bolt = {
+  x: number
+  y: number
+  dx: number
+  dy: number
+  left: number
+  damage: number
+  team: TeamId
+  player: PlayerId
+  by: EntityId
+  hit: Set<EntityId>
+}
+
+export type Meteor = { x: number; y: number; landsAt: number; damage: number; team: TeamId; player: PlayerId; by: EntityId }
+
+/** A hit decided this tick. They all land together at its end, so that nobody gains from acting first. */
+export type Hit = {
+  victim: EntityId
+  amount: number
+  team: Side
+  player: PlayerId | null
+  by: EntityId
+  byKind: Kind
+}
+
+/** Everything that happened this tick, before anyone decides who saw it (view.ts). */
+export type Happening =
+  | { type: 'shot'; from: Point; to: Point; by: Kind; team: Side; victimTeam: Side }
+  | { type: 'fell'; at: Point; kind: Kind; team: Side }
+  | { type: 'cast'; ability: AbilityKind; at: Point; team: TeamId }
+  | { type: 'landed'; at: Point; team: TeamId }
+  | { type: 'alarm'; at: Point; kind: Kind; team: TeamId }
+
+/** What a Team saw of them. */
+export type Witnessed =
+  | { type: 'shot'; from: Point | null; to: Point | null; by: Kind | null; team: Side }
+  | Exclude<Happening, { type: 'shot' }>
+
+export type CampState = { at: Point; kind: CampKind; forward: number; monsters: EntityId[]; backAt: number | null }
 
 export type World = {
   tick: number
   map: GameMap
+  /** The ground as it really is. */
   terrain: Terrain
+  test: CombatTest
   teams: Record<TeamId, Team>
   players: Map<PlayerId, Player>
   entities: Map<EntityId, Entity>
+  camps: CampState[]
+  bolts: Bolt[]
+  meteors: Meteor[]
+  hits: Hit[]
+  happened: Happening[]
+  winner: TeamId | 'draw' | null
   /** For ids. The server's comes from a source nobody can predict, unrelated to the seed. */
   secret: Secret
 }
@@ -64,61 +174,192 @@ export type Secret = () => number
 
 export type PlayerSetup = { name: string; team: TeamId; ai: boolean }
 
-export function createWorld(seed: number, setup: readonly PlayerSetup[], secret: Secret = repeatable(seed)): World {
+export const sightOf = (entity: Entity): number => kindOf(entity.kind).sight
+
+export function createWorld(
+  seed: number,
+  setup: readonly PlayerSetup[],
+  secret: Secret = repeatable(seed),
+  test: CombatTest = 'off',
+): World {
   const map = generateMap(createRandom(seed))
   const terrain = createTerrain(map)
-  const entities = new Map<EntityId, Entity>()
-  const players = new Map<PlayerId, Player>()
+  const middle = worldSize(map).width / 2
 
   const teams = {} as Record<TeamId, Team>
-  for (const team of TEAMS) {
-    const area = map.cores.find((c) => c.team === team)
-    if (!area) throw new Error(`No Core for team ${team}`)
-    const core: Building = { shape: 'building', kind: 'core', id: newId(secret, entities), team, owner: null, ...areaCentre(map, area) }
-    entities.set(core.id, core)
-    teams[team] = { id: team, core: core.id, visible: new Uint8Array(tileCount(map)), explored: new Uint8Array(tileCount(map)) }
+  for (const id of TEAMS) {
+    const area = map.cores.find((c) => c.team === id)
+    if (!area) throw new Error(`No Core for team ${id}`)
+    const size = setup.filter((p) => p.team === id).length
+    if (size > TUNING.maxTeamSize) throw new Error(`Team ${id} is too big`)
+    teams[id] = {
+      id,
+      core: 0 as EntityId,
+      size,
+      forward: areaCentre(map, area).x < middle ? 1 : -1,
+      visible: new Uint8Array(tileCount(map)),
+      explored: new Uint8Array(tileCount(map)),
+      remembered: new Map(),
+      ground: terrain,
+      events: [],
+      alarmAt: 0,
+    }
+  }
+  const world: World = {
+    tick: 0, map, terrain, test, teams,
+    players: new Map(), entities: new Map(), camps: [], bolts: [], meteors: [], hits: [], happened: [],
+    winner: null, secret,
+  }
+
+  for (const id of TEAMS) {
+    const team = teams[id]
+    const core = addBuilding(world, 'core', id, null, areaCentre(map, map.cores.find((c) => c.team === id)!))
+    core.maxHealth *= 1 + TUNING.coreForEachTeammate * Math.max(0, team.size - 1)
+    if (test !== 'off') core.maxHealth *= COMBAT_TEST.coreHealth
+    core.health = core.maxHealth
+    team.core = core.id
+  }
+  // where both Cores are is public
+  for (const id of TEAMS) {
+    for (const other of TEAMS) if (other !== id) remember(teams[id], world.entities.get(teams[other].core) as Building)
   }
 
   const places: Record<TeamId, number> = { 0: 0, 1: 0 }
   setup.forEach(({ name, team, ai }, index) => {
-    const place = places[team]++
-    if (place >= TUNING.maxTeamSize) throw new Error(`Team ${team} is too big`)
     const id = index as PlayerId
-    const core = entities.get(teams[team].core)!
-    // each Team sets out toward the other
-    const forward = core.x < worldSize(map).width / 2 ? 1 : -1
-    const champion: Body = {
-      shape: 'body',
-      kind: 'champion',
-      id: newId(secret, entities),
-      team,
-      owner: id,
-      x: core.x + forward * TUNING.spawnAhead,
-      y: core.y + forward * TUNING.spawnAside[place]!,
-      facing: forward > 0 ? 0 : Math.PI,
-      destination: null,
-      path: [],
-      heldUp: 0,
+    const place = places[team]++
+    const player: Player = {
+      id, name, team, ai, connected: !ai, place,
+      champion: 0 as EntityId,
+      respawnAt: null,
+      abilities: test === 'off' ? { ...STARTING_ABILITIES } : { ...COMBAT_TEST.abilities[test] },
+      ready: { q: 0, w: 0, e: 0, r: 0 },
+      stats: { kills: 0, deaths: 0, lost: 0 },
     }
-    entities.set(champion.id, champion)
-    players.set(id, { id, name, team, ai, connected: !ai, champion: champion.id })
+    world.players.set(id, player)
+    spawnChampion(world, player)
+
+    const row = TUNING.startingGrunts
+    const aside = TUNING.spawnAside[place]! + (place === 0 ? row.firstAside : 0)
+    for (let i = 0; i < row.count; i++) addBody(world, 'grunt', team, id, fromCore(world, team, row.ahead + i * row.spacing, aside))
   })
 
-  return { tick: 0, map, terrain, teams, players, entities, secret }
+  if (test !== 'off') setUpCombatTest(world)
+
+  for (const camp of map.camps) {
+    const at = areaCentre(map, { x: camp.x, y: camp.y, w: 1, h: 1 })
+    world.camps.push({ at, kind: camp.kind, forward: at.x < middle ? 1 : -1, monsters: [], backAt: null })
+  }
+  return world
 }
+
+/** A place this far from a Team's Core, toward the enemy and aside. The same for both Teams, turned round. */
+function fromCore(world: World, team: TeamId, ahead: number, aside: number): Point {
+  const { core, forward } = world.teams[team]
+  const at = world.entities.get(core)!
+  return { x: at.x + forward * ahead, y: at.y + forward * aside }
+}
+
+function setUpCombatTest(world: World): void {
+  const from = COMBAT_TEST.gruntsFrom
+  for (const team of TEAMS) {
+    addBuilding(world, 'tower', team, null, fromCore(world, team, COMBAT_TEST.towerAhead, 0))
+    const players = [...world.players.values()].filter((p) => p.team === team)
+    if (players.length === 0) continue
+    for (let i = 0; i < COMBAT_TEST.grunts; i++) {
+      const ahead = from.ahead + (i % from.across) * from.spacing
+      const aside = from.aside - Math.floor(i / from.across) * from.spacing
+      const { radius } = bodyOf('grunt')
+      const wanted = fromCore(world, team, ahead, aside)
+      const at = standingSpot(world.terrain, wanted, radius, world.entities.get(world.teams[team].core)!)
+      addBody(world, 'grunt', team, players[i % players.length]!.id, at)
+    }
+  }
+}
+
+export function spawnChampion(world: World, player: Player): Body {
+  const wanted = fromCore(world, player.team, TUNING.spawnAhead, TUNING.spawnAside[player.place]!)
+  const { radius } = bodyOf('champion')
+  const at = standingSpot(world.terrain, wanted, radius, world.entities.get(world.teams[player.team].core)!)
+  const champion = addBody(world, 'champion', player.team, player.id, at)
+  player.champion = champion.id
+  player.respawnAt = null
+  return champion
+}
+
+export function addBody(world: World, kind: BodyKind, team: Side, owner: PlayerId | null, at: Point, maxHealth: number = bodyOf(kind).health): Body {
+  const forward = team === null ? 1 : world.teams[team].forward
+  const body: Body = {
+    shape: 'body', kind, team, owner,
+    ...fresh(world, at, maxHealth),
+    facing: forward > 0 ? 0 : Math.PI,
+    task: { do: 'idle' },
+    errand: null,
+    destination: null,
+    path: [],
+    heldUp: 0,
+    post: { x: at.x, y: at.y },
+    lookAt: 0,
+    searchAt: 0,
+    chasing: null,
+    slowUntil: 0,
+    cryUntil: 0,
+    rageUntil: 0,
+    retreating: false,
+  }
+  world.entities.set(body.id, body)
+  return body
+}
+
+/** `at` is its centre. */
+export function addBuilding(world: World, kind: BuildingKind, team: TeamId, owner: PlayerId | null, at: Point): Building {
+  const building: Building = { shape: 'building', kind, team, owner, ...fresh(world, at, buildingOf(kind).health) }
+  world.entities.set(building.id, building)
+  refreshTerrain(world)
+  return building
+}
+
+function fresh(world: World, at: Point, health: number): OnMap {
+  let id: EntityId
+  // scattered, so that they don't tell the other Team how many things have been made
+  do id = world.secret() as EntityId
+  while (world.entities.has(id))
+  return { id, x: at.x, y: at.y, health, maxHealth: health, readyAt: 0, target: null, hitAt: -Infinity, hitBy: null }
+}
+
+export function footprint(map: GameMap, building: { kind: BuildingKind; x: number; y: number }): Area {
+  const { size } = buildingOf(building.kind)
+  return { x: Math.round(building.x / map.tile - size / 2), y: Math.round(building.y / map.tile - size / 2), w: size, h: size }
+}
+
+export function remember(team: Team, { id, kind, team: theirs, x, y }: Building): void {
+  team.remembered.set(id, { id, shape: 'building', kind, team: theirs, x, y })
+}
+
+/** After buildings change. */
+export function refreshTerrain(world: World): void {
+  const all: Area[] = []
+  for (const entity of world.entities.values()) if (entity.shape === 'building') all.push(footprint(world.map, entity))
+  world.terrain = createTerrain(world.map, all)
+  for (const team of TEAMS) refreshGround(world, world.teams[team])
+}
+
+/** After what a Team knows of them changes. */
+export function refreshGround(world: World, team: Team): void {
+  const known: Area[] = []
+  for (const entity of world.entities.values())
+    if (entity.shape === 'building' && entity.team === team.id) known.push(footprint(world.map, entity))
+  for (const seen of team.remembered.values()) known.push(footprint(world.map, seen))
+  team.ground = createTerrain(world.map, known)
+}
+
+/** The ground something finds its way on. Monsters know theirs. */
+export const groundFor = (world: World, body: Body): Terrain => (body.team === null ? world.terrain : world.teams[body.team].ground)
 
 /** For scenarios, which have to play the same way every time. */
 function repeatable(seed: number): Secret {
   const random = createRandom(seed ^ 0x5f3759df)
   return () => random.whole(1, 2_000_000_000)
-}
-
-/** Ids are scattered, so that they don't tell the other Team how many things have been made. */
-function newId(secret: Secret, entities: Map<EntityId, Entity>): EntityId {
-  for (;;) {
-    const id = secret() as EntityId
-    if (!entities.has(id)) return id
-  }
 }
 
 export function championOf(world: World, player: PlayerId): Body | null {

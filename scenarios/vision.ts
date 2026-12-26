@@ -1,11 +1,12 @@
 import { TEAMS, type PlayerId } from '../src/sim/basics.ts'
 import { MAP } from '../src/sim/content/map.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
-import { BODIES, BUILDINGS } from '../src/sim/content/kinds.ts'
-import { createTerrain, tileAt, tileCentre, tileCount } from '../src/sim/map/terrain.ts'
+import { kindOf } from '../src/sim/content/kinds.ts'
+import { tileAt, tileCentre, tileCount } from '../src/sim/map/terrain.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { viewFor } from '../src/sim/view.ts'
+import { refreshTerrain } from '../src/sim/world.ts'
 import { away, champion, check, MIDDLE, openWorld, person, put, same, type Scenarios } from './harness.ts'
 
 const WORLD = worldSize(MAP)
@@ -24,7 +25,7 @@ export const vision: Scenarios = {
         const eyes = [...world.entities.values()].filter((e) => e.team === team)
         for (let tile = 0; tile < tileCount(MAP); tile++) {
           const centre = tileCentre(MAP, tile)
-          const expected = eyes.some((e) => away(e, centre) < (e.kind === 'core' ? BUILDINGS.core.sight : BODIES.champion.sight))
+          const expected = eyes.some((e) => away(e, centre) < (kindOf(e.kind).sight))
           if ((world.teams[team].visible[tile] === 1) !== expected) throw new Error(`Team ${team} is wrong about tile ${tile}`)
         }
       }
@@ -110,7 +111,7 @@ export const vision: Scenarios = {
   "rocks don't block sight": () => {
     const world = openWorld()
     world.map.rocks = [{ x: 41, y: 22, w: 1, h: 6 }]
-    world.terrain = createTerrain(world.map)
+    refreshTerrain(world)
     put(champion(world, 0), MIDDLE)
     put(champion(world, 1), { x: MIDDLE.x + 140, y: MIDDLE.y })
     matchFrom(world)

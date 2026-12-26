@@ -21,6 +21,16 @@ export const insideMap = (c: Camera, { x, y }: Point): Point => ({
   y: Math.max(0, Math.min(c.world.height, y)),
 })
 
+/** How far past the map's edge the screen may go, so the edge isn't under the panels. */
+const PAST_EDGE = 110
+
+/** The centre that keeps the screen on the map, given half of what it shows. */
+function kept(wanted: number, half: number, size: number, past: number): number {
+  const low = half - past
+  const high = size - half + past
+  return low > high ? size / 2 : Math.max(low, Math.min(high, wanted))
+}
+
 export const toScreen = (c: Camera, p: Point): Point => ({
   x: (p.x - c.x) * c.zoom + c.width / 2,
   y: (p.y - c.y) * c.zoom * SLANT + c.height / 2,
@@ -32,8 +42,8 @@ export const toWorld = (c: Camera, p: Point): Point => ({
 })
 
 export function lookAt(c: Camera, p: Point): void {
-  c.x = Math.max(0, Math.min(c.world.width, p.x))
-  c.y = Math.max(0, Math.min(c.world.height, p.y))
+  c.x = kept(p.x, c.width / c.zoom / 2, c.world.width, PAST_EDGE / c.zoom)
+  c.y = kept(p.y, c.height / (c.zoom * SLANT) / 2, c.world.height, PAST_EDGE / (c.zoom * SLANT))
 }
 
 export function zoomAt(c: Camera, screen: Point, factor: number): void {

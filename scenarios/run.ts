@@ -3,7 +3,9 @@
 
 import { boundaries } from './boundaries.ts'
 import { client } from './client.ts'
+import { combat } from './combat.ts'
 import { leaks } from './leaks.ts'
+import { fairness } from './fairness.ts'
 import { lobby } from './lobby.ts'
 import { map } from './map.ts'
 import { movement } from './movement.ts'
@@ -13,7 +15,7 @@ import { vision } from './vision.ts'
 const only = process.argv[2]
 let passed = 0
 let failed = 0
-for (const [group, scenarios] of Object.entries({ Lobby: lobby, Map: map, Movement: movement, Vision: vision, 'PvP guard': leaks, Network: network, Client: client, Boundaries: boundaries })) {
+for (const [group, scenarios] of Object.entries({ Lobby: lobby, Map: map, Movement: movement, Vision: vision, Combat: combat, Fairness: fairness, 'PvP guard': leaks, Network: network, Client: client, Boundaries: boundaries })) {
   if (only && !group.includes(only)) continue
   console.log(`\n${group}`)
   for (const [name, play] of Object.entries(scenarios)) {

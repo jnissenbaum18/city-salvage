@@ -13,7 +13,7 @@ import type { PlayerSetup } from '../sim/world.ts'
 export function createLobby(): LobbyState {
   const seats = (): Seat[] =>
     Array.from({ length: TUNING.maxTeamSize }, (_, i) => ({ kind: i === 0 ? 'open' : 'closed', member: null }))
-  return { host: null, members: [], seats: { 0: seats(), 1: seats() }, playing: false }
+  return { host: null, members: [], seats: { 0: seats(), 1: seats() }, playing: false, test: 'off' }
 }
 
 export const seatOf = (lobby: LobbyState, id: number): { team: TeamId; seat: Seat } | null => {

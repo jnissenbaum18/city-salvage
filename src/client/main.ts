@@ -1,10 +1,13 @@
 // The browser's side: connects, keeps the latest state, and shows the lobby or the match.
 
 import type { ToClient, ToServer } from '../protocol.ts'
-import type { Point, TeamId } from '../sim/basics.ts'
+import type { TeamId } from '../sim/basics.ts'
 import { createCamera, lookAt, useMap } from './camera.ts'
+import { createControls } from './controls.ts'
 import { drawMatch, drawMinimap, type Scene } from './draw.ts'
+import { createEffects } from './effects.ts'
 import { createFog, type Fog } from './fog.ts'
+import { createHud } from './hud.ts'
 import { claimToken } from './identity.ts'
 import { listen } from './input.ts'
 import { paintLand } from './land.ts'
@@ -12,6 +15,7 @@ import { createLobbyScreen } from './lobby-screen.ts'
 import { bodyRole, TEAM_LOOK } from './look.ts'
 import { createMenu } from './menu.ts'
 import { createMotion } from './motion.ts'
+import { createSelection } from './selection.ts'
 import { createSettings } from './settings.ts'
 import { createState, receive } from './state.ts'
 
@@ -46,13 +50,25 @@ const camera = createCamera()
 const motion = createMotion()
 let fog: Fog | null = null
 let land: HTMLCanvasElement | null = null
-let click: { at: Point; since: number } | null = null
+let viewAt = 0
 let socket: WebSocket | null = null
 
 const send = (message: ToServer): void => {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
 }
 const updateLobby = createLobbyScreen(lobbyBox, send)
+const effects = createEffects()
+const selection = createSelection()
+const controls = createControls({
+  view: () => state.view,
+  tile: () => state.map?.tile ?? 1,
+  camera,
+  motion,
+  selection,
+  send: (order) => send({ type: 'order', order }),
+  say: (text) => hud.say(text, true),
+})
+const hud = createHud(controls, selection, () => send({ type: 'start' }), () => send({ type: 'end' }))
 
 function connect(): void {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/play`)
@@ -69,8 +85,17 @@ function connect(): void {
       land = paintLand(message.map)
       fog = createFog(message.map)
       useMap(camera, message.map)
+      hud.update(null, false)
+      selection.update(null)
+      effects.clear()
+      controls.cancel()
     }
-    if (message.type === 'view' || message.type === 'changes') motion.update(state.view, performance.now())
+    if (message.type === 'view' || message.type === 'changes') {
+      viewAt = performance.now()
+      motion.update(state.view, viewAt)
+      selection.update(state.view)
+      effects.add(state.view?.events ?? [], viewAt)
+    }
     problem.textContent = state.refused ?? state.notice ?? ''
     if (message.type === 'joined' || message.type === 'lobby') updateLobby(state)
     // the side-by-side page waits for this, so that Blue is the host
@@ -87,7 +112,9 @@ function connect(): void {
 function showPanels(): void {
   const { view, lobby, you } = state
   document.body.classList.toggle('playing', view !== null)
-  endButton.hidden = lobby?.host !== you
+  const host = lobby?.host === you
+  endButton.hidden = !host || view?.result != null
+  hud.update(view, host)
   if (!view) return
   status.textContent = `${TEAM_LOOK[view.you.team].name} team`
   status.style.color = TEAM_LOOK[view.you.team].color
@@ -104,9 +131,8 @@ function centreOnChampion(): void {
 const settings = createSettings()
 const menu = createMenu(find<HTMLButtonElement>('menu-button'), find('menu'), find<HTMLInputElement>('edge-scrolling'), settings)
 
-const scroll = listen(canvas, minimap, camera, {
-  order: (order) => { if (state.view) send({ type: 'order', order }) },
-  clicked: (at) => { click = { at, since: performance.now() } },
+const input = listen(canvas, minimap, camera, {
+  controls,
   centre: centreOnChampion,
   playing: () => state.view !== null,
   mayEdgeScroll: () => settings.get().edgeScrolling && !menu.isOpen(),
@@ -131,10 +157,17 @@ function frame(now: number): void {
   last = now
   const { map, view } = state
   if (!map || !view || !land || !fog) return
-  scroll(seconds, now)
+  input.scroll(seconds, now)
+  hud.tick(now)
   if (camera.follow) centreOnChampion()
   fog.update(view)
-  const scene: Scene = { map, view, land, fog, camera, motion, click, now }
+  const scene: Scene = {
+    map, view, viewAt, land, fog, camera, motion, effects, selection, now,
+    mode: controls.mode(),
+    mark: controls.mark(),
+    box: input.box(),
+    pointer: input.aiming(),
+  }
   drawMatch(g, scene)
   if (now - minimapDrawn >= MINIMAP_EVERY_MS) {
     minimapDrawn = now

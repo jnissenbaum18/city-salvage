@@ -151,13 +151,20 @@ export function findPaths(terrain: Terrain, walkers: readonly Walker[]): Point[]
     goal.x += to.x / walkers.length
     goal.y += to.y / walkers.length
   }
-  if (!backwards(middle, goal)) return groupForwards(terrain, walkers, goal)
+  if (!backwards(middle, goal)) return groupForwards(terrain, walkers)
   const turn = turner(terrain)
   const turned = walkers.map(({ from, to, radius }) => ({ from: turn(from), to: turn(to), radius }))
-  return groupForwards(turnedTerrain(terrain), turned, turn(goal)).map((path) => path.map(turn))
+  return groupForwards(turnedTerrain(terrain), turned).map((path) => path.map(turn))
 }
 
-function groupForwards(terrain: Terrain, walkers: readonly Walker[], goal: Point): Point[][] {
+function groupForwards(terrain: Terrain, walkers: readonly Walker[]): Point[][] {
+  // averaged here, after any turning: an average turned can differ from the turned average in its last bit,
+  // and on the line between two tiles that bit picks the tile
+  const goal = { x: 0, y: 0 }
+  for (const { to } of walkers) {
+    goal.x += to.x / walkers.length
+    goal.y += to.y / walkers.length
+  }
   let field: Field | null = null
   return walkers.map(({ from, to, radius }) => {
     if (clearWalk(terrain, from, to, radius)) return [to]

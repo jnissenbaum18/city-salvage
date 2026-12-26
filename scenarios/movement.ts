@@ -3,11 +3,11 @@ import { MAP } from '../src/sim/content/map.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
 import { BODIES } from '../src/sim/content/kinds.ts'
 import { clearWalk, findPath, findPaths, searches, standingSpot } from '../src/sim/map/paths.ts'
-import { areaCentre, canStand, createTerrain, tileCentre, tileIndex } from '../src/sim/map/terrain.ts'
+import { areaCentre, canStand, tileCentre, tileIndex } from '../src/sim/map/terrain.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { matchFrom } from '../src/sim/match.ts'
-import { createWorld } from '../src/sim/world.ts'
-import { away, champion, check, MIDDLE, near, openWorld, person, put, same, type Scenarios } from './harness.ts'
+import { createWorld, refreshTerrain } from '../src/sim/world.ts'
+import { away, champion, check, MIDDLE, near, openWorld, peaceful, person, put, same, type Scenarios } from './harness.ts'
 
 const WORLD = worldSize(MAP)
 
@@ -17,7 +17,7 @@ const RED = 1 as PlayerId
 
 export const movement: Scenarios = {
   'both Teams start mirrored beside their own Cores': () => {
-    const world = openWorld([person(0), person(0), person(0), person(0), person(0), person(1), person(1), person(1), person(1), person(1)])
+    const world = peaceful(openWorld([person(0), person(0), person(0), person(0), person(0), person(1), person(1), person(1), person(1), person(1)]))
     for (let i = 0; i < 5; i++) {
       const [a, b] = [champion(world, i), champion(world, i + 5)]
       near('mirrored x', a.x + b.x, WORLD.width, 1e-6)
@@ -27,7 +27,7 @@ export const movement: Scenarios = {
   },
 
   'a Champion walks at its speed': () => {
-    const world = openWorld()
+    const world = peaceful(openWorld())
     const match = matchFrom(world)
     const it = champion(world, 0)
     put(it, MIDDLE)
@@ -37,7 +37,7 @@ export const movement: Scenarios = {
   },
 
   'it arrives, and stops': () => {
-    const world = openWorld()
+    const world = peaceful(openWorld())
     const match = matchFrom(world)
     const it = champion(world, 0)
     put(it, MIDDLE)
@@ -49,7 +49,7 @@ export const movement: Scenarios = {
   },
 
   'both Teams walk at the same speed, mirrored': () => {
-    const world = openWorld()
+    const world = peaceful(openWorld())
     const match = matchFrom(world)
     const [blue, red] = [champion(world, 0), champion(world, 1)]
     match.send(BLUE, { type: 'move', to: { x: blue.x + 300, y: blue.y - 100 } })
@@ -82,7 +82,7 @@ export const movement: Scenarios = {
   },
 
   'of equally near free spots, mirrored clicks get mirrored ones': () => {
-    const world = openWorld()
+    const world = peaceful(openWorld())
     const [blue, red] = world.map.cores.map((a) => areaCentre(MAP, a)) as [Point, Point]
     for (const [dx, dy] of [[-300, 0], [300, 0], [0, -300], [0, 300]] as const) {
       const one = standingSpot(world.terrain, blue, radius, { x: blue.x + dx, y: blue.y + dy })
@@ -117,13 +117,13 @@ export const movement: Scenarios = {
     world.map.width = 120
     world.map.height = 90
     world.map.rocks = []
-    world.terrain = createTerrain(world.map)
+    refreshTerrain(world)
     const far = { x: 4700, y: 3500 }
     same('a path beyond the usual edge', findPath(world.terrain, champion(world, 0), far, radius).at(-1), far)
   },
 
   'S stops it where it is': () => {
-    const world = openWorld()
+    const world = peaceful(openWorld())
     const match = matchFrom(world)
     const it = champion(world, 0)
     put(it, MIDDLE)
@@ -137,7 +137,7 @@ export const movement: Scenarios = {
   },
 
   'the latest Order in a tick is the one that counts': () => {
-    const world = openWorld()
+    const world = peaceful(openWorld())
     const match = matchFrom(world)
     const it = champion(world, 0)
     put(it, MIDDLE)
@@ -148,9 +148,9 @@ export const movement: Scenarios = {
   },
 
   'it walks round a wall of rocks without touching it': () => {
-    const world = openWorld()
+    const world = peaceful(openWorld())
     world.map.rocks = [{ x: 40, y: 17, w: 2, h: 16 }]
-    world.terrain = createTerrain(world.map)
+    refreshTerrain(world)
     const match = matchFrom(world)
     const it = champion(world, 0)
     put(it, { x: 1480, y: 1000 })
@@ -164,7 +164,7 @@ export const movement: Scenarios = {
   },
 
   'sent into a Core or rock, it stops at the nearest free ground': () => {
-    const world = openWorld()
+    const world = peaceful(openWorld())
     const match = matchFrom(world)
     const it = champion(world, 0)
     const core = areaCentre(MAP, world.map.cores[0]!)
@@ -175,9 +175,9 @@ export const movement: Scenarios = {
   },
 
   'sent somewhere walled off, it goes as near as it can and stops': () => {
-    const world = openWorld()
+    const world = peaceful(openWorld())
     world.map.rocks = [{ x: 30, y: 10, w: 7, h: 1 }, { x: 30, y: 16, w: 7, h: 1 }, { x: 30, y: 11, w: 1, h: 5 }, { x: 36, y: 11, w: 1, h: 5 }]
-    world.terrain = createTerrain(world.map)
+    refreshTerrain(world)
     const match = matchFrom(world)
     const it = champion(world, 0)
     put(it, { x: 1000, y: 560 })
@@ -188,10 +188,10 @@ export const movement: Scenarios = {
   },
 
   'no path cuts a corner between rocks': () => {
-    const world = openWorld()
+    const world = peaceful(openWorld())
     // a diagonal wall, where each rock only touches the next at a corner
     world.map.rocks = Array.from({ length: 16 }, (_, i) => ({ x: 34 + i, y: 17 + i, w: 1, h: 1 }))
-    world.terrain = createTerrain(world.map)
+    refreshTerrain(world)
     const from = tileCentre(MAP, tileIndex(MAP, 40, 26))
     const to = tileCentre(MAP, tileIndex(MAP, 44, 23))
     check('blocked straight on', !clearWalk(world.terrain, from, to, radius))
@@ -204,7 +204,7 @@ export const movement: Scenarios = {
   },
 
   'Champions never end up standing inside each other': () => {
-    const world = openWorld([person(0), person(0), person(0), person(1), person(1)])
+    const world = peaceful(openWorld([person(0), person(0), person(0), person(1), person(1)]))
     const match = matchFrom(world)
     const all = [0, 1, 2, 3, 4].map((i) => champion(world, i))
     all.forEach((it, i) => put(it, { x: MIDDLE.x + i * 4, y: MIDDLE.y }))
@@ -213,7 +213,7 @@ export const movement: Scenarios = {
   },
 
   'two walking head-on get past each other': () => {
-    const world = openWorld()
+    const world = peaceful(openWorld())
     const match = matchFrom(world)
     const [a, b] = [champion(world, 0), champion(world, 1)]
     put(a, { x: MIDDLE.x - 150, y: MIDDLE.y })
@@ -226,7 +226,7 @@ export const movement: Scenarios = {
   },
 
   'two sent to one spot both settle': () => {
-    const world = openWorld([person(0), person(0), person(1)])
+    const world = peaceful(openWorld([person(0), person(0), person(1)]))
     const match = matchFrom(world)
     const [a, b] = [champion(world, 0), champion(world, 1)]
     put(a, { x: MIDDLE.x - 150, y: MIDDLE.y })
@@ -239,7 +239,7 @@ export const movement: Scenarios = {
 
   'on real maps it reaches every Node, Camp and the other Core, never inside rock': () => {
     for (let seed = 0; seed < 12; seed++) {
-      const world = createWorld(seed, [person(0), person(1)])
+      const world = peaceful(createWorld(seed, [person(0), person(1)]))
       const match = matchFrom(world)
       const it = champion(world, 0)
       put(champion(world, 1), { x: 20, y: 20 })
@@ -259,7 +259,7 @@ export const movement: Scenarios = {
   'random Orders never put anyone in rock or off the map': () => {
     for (let seed = 0; seed < 8; seed++) {
       const players = [person(0), person(0), person(0), person(1), person(1), person(1)]
-      const world = createWorld(seed, players)
+      const world = peaceful(createWorld(seed, players))
       const match = matchFrom(world)
       const random = createRandom(seed + 1000)
       for (let tick = 0; tick < 1500; tick++) {

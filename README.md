@@ -4,7 +4,7 @@ A top-down team strategy game in the browser: League of Legends meets Factorio. 
 
 *Working title. The repo is still called `city-salvage`, after the game it replaced.*
 
-**Status:** being rewritten from prototypes. Phase 1 of the [roadmap](docs/roadmap.md) runs: a lobby, a new fair map every match, Champion movement and fog of war. There's no combat, economy or AI yet, so it isn't a game yet.
+**Status:** being rewritten from prototypes. Phase 2 of the [roadmap](docs/roadmap.md) runs: a lobby, a new fair map every match, fog of war, and combat you can win or lose. There's no economy or AI yet, so it isn't the whole game yet.
 
 ## Run the rewrite
 
@@ -19,6 +19,7 @@ npm start
 - `http://localhost:8080/?room=test&team=blue` and `...&team=red` are the two Teams in separate windows. Any room name works.
 - Closing a tab and opening the same link again in that browser brings you back as the same person. You have 60 seconds before losing host, and in the lobby your seat. Tabs open at the same time are different people. Over plain http on another computer's address, only reloading brings you back.
 - **Menu**, top right, has edge scrolling. It's off by default, and the browser remembers it.
+- To try fights, set **Combat test** in the lobby before pressing Start.
 - `PORT` changes the port. The server only takes connections from this computer unless started with `HOST=0.0.0.0`.
 
 ```sh

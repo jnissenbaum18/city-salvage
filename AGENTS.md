@@ -26,10 +26,11 @@ Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roa
 - One roadmap phase at a time, on its own branch. Stop for James's review at the end of each.
 - Port behavior from the prototype. Don't copy its code wholesale.
 - The prototypes are references. Change one only when James asks.
-- Every rule gets a named scenario. After any change, run `npm run check` and `npm run scenarios`. The PvP guard (`scenarios/leaks.ts`) must always pass.
+- Every rule gets a named scenario. After any change, run `npm run check` and `npm run scenarios`. The PvP guard (`scenarios/leaks.ts`) and fairness (`scenarios/fairness.ts`) must always pass.
 - A kind of Unit, monster or building is a line in `src/sim/content/kinds.ts`. Rules test its shape or role, not its name.
 - Map sizes come from the GameMap in hand. Only the generator reads `content/map.ts`.
 - `scenarios/boundaries.ts` enforces who may use what.
+- Hits are decided during a tick and land at its end. Never let the order things are listed in decide a fight, and break ties with `wins()`.
 - `src/sim/` is rules only: no browser, Node or network. `src/sim/view.ts` is the only place that decides what a Player may know.
 
 ## Agent skills

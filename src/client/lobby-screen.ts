@@ -4,6 +4,7 @@
 import type { ToServer } from '../protocol.ts'
 import type { Member, SeatKind } from '../lobby-state.ts'
 import { TEAMS, type TeamId } from '../sim/basics.ts'
+import { COMBAT_TEST, type CombatTest } from '../sim/content/combat-test.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { TEAM_LOOK } from './look.ts'
 import type { State } from './state.ts'
@@ -17,8 +18,14 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', class
 
 const KINDS: Record<SeatKind, string> = {
   open: 'Open for a person',
-  ai: 'AI (stands still until phase 4)',
+  ai: 'AI (only defends itself until phase 4)',
   closed: 'Closed',
+}
+
+const TESTS: Record<CombatTest, string> = {
+  off: 'Off: a normal match',
+  dash: 'On, with Dash and Meteor',
+  warCry: 'On, with War cry and Rage',
 }
 
 const describe = (member: Member): string => (member.connected ? member.name : `${member.name} (away)`)
@@ -46,13 +53,26 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     })
     teams.append(column)
   }
-  for (const part of [teams, waiting, start, end]) part.hidden = true
-  into.replaceChildren(message, teams, waiting, start, end)
+  const testing = element('label', 'Combat test ', 'testing')
+  const pickTest = element('select')
+  pickTest.id = 'combat-test'
+  for (const [value, label] of Object.entries(TESTS)) {
+    const option = element('option', label)
+    option.value = value
+    pickTest.append(option)
+  }
+  pickTest.onchange = () => send({ type: 'setTest', test: pickTest.value as CombatTest })
+  testing.append(pickTest, element('small', `For trying fights before economy and AI: ${COMBAT_TEST.grunts} Grunts and a Tower a Team, all four abilities, and Cores at ${COMBAT_TEST.coreHealth * 100}% health.`))
+  for (const part of [teams, waiting, testing, start, end]) part.hidden = true
+  into.replaceChildren(message, teams, waiting, testing, start, end)
 
   return ({ lobby, you }) => {
     if (!lobby) return
     const host = lobby.host === you
     teams.hidden = lobby.playing
+    testing.hidden = lobby.playing
+    pickTest.disabled = !host
+    pickTest.value = lobby.test
     start.hidden = lobby.playing || !host
     end.hidden = !lobby.playing || !host
     message.textContent = lobby.playing

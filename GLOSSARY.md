@@ -180,6 +180,14 @@ _Avoid_: Crash Site, lair
 The neutral monster in the middle that both Teams want.
 _Avoid_: Boss (except in code)
 
+**Task**:
+What a body was last told to do: idle, move, attack-move or attack. Only its owner knows it.
+_Avoid_: Order (that's the message that sets one)
+
+**Combat test**:
+A Lobby option for trying fights before there is an economy or AI. It isn't balance.
+_Avoid_: Practice, sandbox
+
 **Siege time**:
 From 12:00, when buildings weaken every minute so that matches end.
 _Avoid_: Deadline, sudden death

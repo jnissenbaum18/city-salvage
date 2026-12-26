@@ -18,8 +18,9 @@ export const network: Scenarios = {
       if (step % 20 === 0)
         for (const client of [blue, red]) client.say({ type: 'order', order: { type: 'move', to: { x: random.whole(0, WORLD.width), y: random.whole(0, WORLD.height) } } })
       game.update()
-      same('Blue', blue.view, viewFor(world, 0 as PlayerId))
-      same('Red', red.view, viewFor(world, 1 as PlayerId))
+      // events belong to one update, and the server has just cleared them
+      same('Blue', { ...blue.view, events: [] }, viewFor(world, 0 as PlayerId))
+      same('Red', { ...red.view, events: [] }, viewFor(world, 1 as PlayerId))
     }
   },
 

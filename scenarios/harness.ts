@@ -5,9 +5,9 @@ import { createServer, TICKS_PER_UPDATE, type Connection } from '../src/server/s
 import { distance, type EntityId, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
 import { MAP } from '../src/sim/content/map.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
-import { createTerrain } from '../src/sim/map/terrain.ts'
 import { matchFrom } from '../src/sim/match.ts'
-import { createWorld, type Body, type PlayerSetup, type World } from '../src/sim/world.ts'
+import { kindOf } from '../src/sim/content/kinds.ts'
+import { createWorld, refreshTerrain, type Body, type PlayerSetup, type World } from '../src/sim/world.ts'
 import { createState, receive } from '../src/client/state.ts'
 
 const WORLD = worldSize(MAP)
@@ -33,7 +33,19 @@ export const person = (team: TeamId, name = 'Someone'): PlayerSetup => ({ name, 
 export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed = 7): World {
   const world = createWorld(seed, players)
   world.map.rocks = []
-  world.terrain = createTerrain(world.map)
+  world.camps = []
+  for (const [id, entity] of world.entities) if (entity.shape === 'body' && entity.kind !== 'champion') world.entities.delete(id)
+  refreshTerrain(world)
+  return world
+}
+
+/** A world for walking in: nothing in it hurts anything. */
+export function peaceful(world: World): World {
+  world.camps = []
+  for (const [id, entity] of world.entities) {
+    if (entity.shape === 'body' && entity.kind !== 'champion') world.entities.delete(id)
+    else if (kindOf(entity.kind).attack) entity.readyAt = Infinity
+  }
   return world
 }
 
@@ -44,7 +56,11 @@ export function champion(world: World, player: number): Body {
   return entity
 }
 
-export const put = (at: Body, to: Point): void => { at.x = to.x; at.y = to.y }
+export const put = (at: Body, to: Point): void => {
+  at.x = to.x
+  at.y = to.y
+  at.post = { x: to.x, y: to.y }
+}
 export const MIDDLE: Point = { x: WORLD.width / 2, y: WORLD.height / 2 }
 export const away = distance
 

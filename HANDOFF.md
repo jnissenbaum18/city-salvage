@@ -1,16 +1,35 @@
 # Hero, Army, Factory: handoff
 
-**Where things stand (26 Dec 2026):** phases 0 (cleanup) and 1 (skeleton) of the [roadmap](docs/roadmap.md) are built and waiting for James's review. Phase 1 is on `phase-1-skeleton`, on top of `hero-army-factory-refactory`. Phase 2 hasn't started. Keep this file current after each phase.
+**Where things stand (26 Dec 2026):** phases 0 (cleanup), 1 (skeleton) and 2 (combat) of the [roadmap](docs/roadmap.md) are built. Phase 2 is waiting for James's review on `phase-2-combat`, on top of `phase-1-skeleton`, on top of `hero-army-factory-refactory`. Phase 3 hasn't started. Keep this file current after each phase.
 
 ## What phase 1 built
 
 - **Where to read:** `src/sim/match.ts` (the rules' interface), `src/sim/view.ts` (what a Player may know), `src/server/server.ts` (rooms and reconnecting), `scenarios/` (the rules as names).
-- **Placeholders until their phase:** AI seats stand still and someone who leaves has their Champion wait (phase 4). Camps are places on the map with no monsters, and Champions have no health (phase 2).
+- **Placeholders until their phase:** AI seats and the Champion of someone who left only defend themselves (phase 4).
 - **Not ported yet:** the host script (`npm run host`), which waits for hosting to be planned.
 - **James, 26 Dec:** edge scrolling is an option in the Menu, off by default. Someone who drops out has 60 seconds to come back before losing host (and in the lobby their seat and name). Late arrivals waiting for the next match, as in the spec, stays for now.
 - **Claude's choices, for James to check:** the mouse isn't captured, so two Teams fit on one screen. Edge scrolling waits 120 ms at an edge, so crossing to the other half doesn't scroll. Closing a tab and opening the same link again is the same person coming back. The server only listens on this computer unless told otherwise. A building is seen when any tile of it is.
 
 The game as designed is described by the [progress note of 23 Dec](docs/ideas/2026-12-23-james-progress-for-peter.md) on top of the [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md). This file records what has changed since, and wins where they differ.
+
+## What phase 2 built
+
+- **In:** attacks, attack-move and attack Orders, the six base abilities, the starting Grunts, Towers, monsters and Camps that come back, Champions healing and respawning, Siege time, winning, losing and a draw.
+- **Where to read:** `src/sim/match.ts` (the order of a tick), `src/sim/systems/behavior.ts` (what a body does), `src/sim/systems/combat.ts` (hits), `src/sim/content/kinds.ts` (the numbers).
+- **Waiting for phase 3:** XP, gold, levels, team levels and talents. `die()` in `combat.ts` is where a kill will pay. E and R are talents, so a normal match has only Q and W. Nothing can be built, so a normal match has no Towers.
+- **The Combat test** is a Host's option in the Lobby, off by default: 30 more Grunts and a Tower a Team, all four abilities, and Cores at a quarter health. It's for playtesting before economy and AI, and isn't balance.
+
+### How combat differs from the prototype, on purpose
+
+| Prototype | Rewrite | Why |
+|---|---|---|
+| Whoever is listed first strikes first | Hits land together. Two can kill each other, and two Cores at once is a draw | Neither Team is favored |
+| Blue's ties go one way for both Teams | Ties are broken as each Team faces, positions snap to a fine symmetrical grid, and pushes don't depend on list order | A mirrored battle stays mirrored to the last bit |
+| Equal last hits on a monster go to Blue | They take turns | The last hit now gets the kill's half |
+| Cooldowns of 0.8, 0.9 and 1 second take a tick longer, from float rounding | They take what they say | It was a bug. Those fights end up to 4% sooner |
+| Paths know every building | A Team paths round the buildings it knows | A walk can't give away what's in the fog |
+| Shots from the fog show their source | Only where they land | Fog of war |
+| Left-drag on the map (rewrite, phase 1) scrolled | It selects, as in the prototype. Middle-drag, arrows, the minimap and edge scrolling scroll | Selecting needs it |
 
 ## Decided
 
@@ -87,7 +106,6 @@ Question 2, the XP system, is settled above.
 James decided on 26 Dec not to balance either of these yet. Don't tune for them until James asks. Numbers are from 32 AI 5v5s on the prototype.
 
 - **Sides.** Blue won 22, against 18 when both teams used the same AI rules. The teammate-only AI rules may explain some of it. It isn't proven, and other asymmetries (who acts first, team-0-only vision) haven't been measured.
-- **Crowds.** In the rewrite, pushes are worked out in Player order, so mirrored crowds drift apart. It favored neither side in tests.
 - **Match length.** With XP on the kill the median was 17.1 minutes and the longest 38.5, against a 15 to 20 minute target. With gold on the kill as well, one match hadn't ended after 40.
 
 ## Next, not in the PvE rewrite

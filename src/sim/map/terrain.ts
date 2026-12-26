@@ -28,9 +28,10 @@ export const tileCentre = (grid: Grid, tile: number): Point => ({
   y: (Math.floor(tile / grid.width) + 0.5) * grid.tile,
 })
 
-export function createTerrain(map: GameMap): Terrain {
+/** `buildings` are the ones standing on it besides the Cores, whose places are part of the map. */
+export function createTerrain(map: GameMap, buildings: readonly Area[] = []): Terrain {
   const solid = new Uint8Array(tileCount(map))
-  for (const area of [...map.rocks, ...map.cores])
+  for (const area of [...map.rocks, ...map.cores, ...buildings])
     for (let y = area.y; y < area.y + area.h; y++)
       for (let x = area.x; x < area.x + area.w; x++)
         if (inMap(map, x, y)) solid[tileIndex(map, x, y)] = 1

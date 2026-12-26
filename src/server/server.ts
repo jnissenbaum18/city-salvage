@@ -5,6 +5,7 @@ import { changesBetween } from '../changes.ts'
 import type { LobbyState } from '../lobby-state.ts'
 import { parseToServer, type ToClient, type ToServer } from '../protocol.ts'
 import { TICKS_PER_SECOND, type PlayerId, type Point } from '../sim/basics.ts'
+import type { CombatTest } from '../sim/content/combat-test.ts'
 import { worldSize, type Grid } from '../sim/map/shape.ts'
 import type { Match } from '../sim/match.ts'
 import type { View } from '../sim/view.ts'
@@ -35,7 +36,7 @@ type Room = {
   /** Tokens are secret and say who someone is. Ids are shown to everyone. */
   tokens: Map<string, number>
   clients: Map<number, Client>
-  playing: { match: Match; playerOf: Map<number, PlayerId> } | null
+  playing: { match: Match; playerOf: Map<number, PlayerId>; over: boolean } | null
   emptySince: number | null
   /** When each person out of touch dropped out, until it's been too long. */
   awaySince: Map<number, number>
@@ -46,7 +47,7 @@ function onMap(map: Grid, { x, y }: Point): boolean {
   return x <= width && y <= height
 }
 
-export function createServer(startMatch: (players: PlayerSetup[]) => Match): GameServer {
+export function createServer(startMatch: (players: PlayerSetup[], test: CombatTest) => Match): GameServer {
   let now = 0
   let nextMember = 1
   const rooms = new Map<string, Room>()
@@ -145,10 +146,10 @@ export function createServer(startMatch: (players: PlayerSetup[]) => Match): Gam
       send(by, { type: 'notice', text: setup.problem })
       return
     }
-    const match = startMatch(setup.players.map(({ name, team, ai }) => ({ name, team, ai })))
+    const match = startMatch(setup.players.map(({ name, team, ai }) => ({ name, team, ai })), room.lobby.test)
     const playerOf = new Map<number, PlayerId>()
     setup.players.forEach(({ member }, index) => { if (member !== null) playerOf.set(member, index as PlayerId) })
-    room.playing = { match, playerOf }
+    room.playing = { match, playerOf, over: false }
     for (const [id, player] of playerOf) if (!room.clients.has(id)) match.setConnected(player, false)
     room.lobby.playing = true
     tellRoom(room)
@@ -174,13 +175,20 @@ export function createServer(startMatch: (players: PlayerSetup[]) => Match): Gam
       const player = playing?.playerOf.get(id)
       if (!playing || player === undefined) return
       const { order } = message
-      if (order.type === 'move' && !onMap(playing.match.map, order.to)) return
+      if ('to' in order && !onMap(playing.match.map, order.to)) return
       playing.match.send(player, order)
       return
     }
     const host = lobby.host === id
     if (message.type === 'end') {
       if (host && playing) end(room)
+      return
+    }
+    if (message.type === 'start' && playing?.over) {
+      // play again: straight into the next, with the same seats
+      if (!host) return
+      end(room)
+      start(room, client)
       return
     }
     if (playing) return // the lobby is frozen during a match
@@ -190,6 +198,10 @@ export function createServer(startMatch: (players: PlayerSetup[]) => Match): Gam
       case 'start':
         if (host) start(room, client)
         return
+      case 'setTest':
+        if (host) lobby.test = message.test
+        else problem = 'Only the host can change that'
+        break
       case 'name': {
         const member = lobby.members.find((m) => m.id === id)
         if (member) member.name = message.name.trim()
@@ -221,9 +233,11 @@ export function createServer(startMatch: (players: PlayerSetup[]) => Match): Gam
       const player = playerOf.get(client.id)
       if (player === undefined || !client.sent) continue
       const view = match.view(player)
+      if (view.result) room.playing.over = true
       send(client, { type: 'changes', changes: changesBetween(client.sent, view) })
       client.sent = view
     }
+    match.updateSent()
   }
 
   return {
