@@ -80,7 +80,6 @@ Question 2, the XP system, is settled above.
 
 `prototypes/hero-army-factory-2.html` differs from the decisions above in these ways:
 
-- XP is split evenly, destroying a building is personal, and the Core's kill credit goes to the team's first player.
 - The AI sees the whole map. Only team 0 has vision at all.
 - Lumber Camps and other buildings can be placed on forests. The AI's building plan depends on it: with only the rule fixed it builds no Lumber Camps, so fix its placement too.
 

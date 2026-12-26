@@ -28,7 +28,7 @@ The biggest changes:
 
 ## The new XP system
 
-> **Update, 26 Dec 2026:** the even split described below has been replaced by the [agreed XP split](2026-12-22-hero-army-factory-spec.md#agreed-change-xp-split-26-dec-2026): the earner keeps half, and the other half is shared. This section still describes what the prototype does.
+> **Update, 26 Dec 2026:** the even split described below has been replaced by the [agreed XP split](2026-12-22-hero-army-factory-spec.md#agreed-change-xp-split-26-dec-2026): the earner keeps half, and the other half is shared. The prototype now uses the new split, so the tables in this section are history.
 
 This is the change James most wants you to see. XP now comes from the building or fighter that earned it, and most of it is shared.
 

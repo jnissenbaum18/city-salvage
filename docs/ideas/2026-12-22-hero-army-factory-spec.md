@@ -222,9 +222,9 @@ Peter wants quick ways for each player to show what they're making and for teamm
 
 ## Agreed change: XP split (26 Dec 2026)
 
-**Status: agreed, not built yet.** Peter proposed this on 24 Dec 2026 and James agreed on 26 Dec. XP is only partly shared, so good players get ahead and their team still benefits. The prototypes don't use this split: build the game from this section, not from their code.
+**Status: agreed, built in `hero-army-factory-2.html` on 26 Dec.** Peter proposed this on 24 Dec 2026 and James agreed on 26 Dec. XP is only partly shared, so good players get ahead and their team still benefits. The original demo doesn't use it.
 
-**Before this change (and still in `hero-army-factory-2.html`):** XP from mining and kills is split evenly across the team.
+**Before this change:** XP from mining and kills is split evenly across the team.
 
 **The rule:** whoever earns the XP keeps half. The other half is split evenly across the whole team, including the person who earned it.
 
