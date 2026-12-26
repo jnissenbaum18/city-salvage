@@ -54,7 +54,7 @@ This is the change James most wants you to see. XP now comes from the building o
 **Kills**
 
 - Killing an enemy Unit, champion or neutral monster splits the kill XP the same way, with the leftover going to the killer. A 44 XP monster in a team of 3 gives 16 / 14 / 14.
-- XP for *damage* before the kill still goes to whoever dealt it. *(Changed 26 Dec 2026 for monsters: they give all their XP on the kill.)* Destroying a building still rewards only the player who did it. *(Changed 26 Dec 2026: it uses the XP split. See the [handoff](../../HANDOFF.md#xp).)*
+- XP for *damage* before the kill still goes to whoever dealt it. *(Changed 26 Dec 2026: there is no damage XP. Everything gives all its XP on the kill.)* Destroying a building still rewards only the player who did it. *(Changed 26 Dec 2026: it uses the XP split. See the [handoff](../../HANDOFF.md#xp).)*
 
 **Arrows:** a Fletcher's cycle gives its owner 10 XP, unshared, because arrows aren't mined.
 
@@ -260,7 +260,7 @@ Everything here was run on the final version:
 ## Decisions for Peter
 
 1. **How should the talent point budget work?** This one is marked TBD above.
-2. **Is the XP system right?** In particular, should kill XP be shared, or only mining? And should damage XP stay personal? **Settled 26 Dec 2026:** mining and kill XP are both partly shared, and damage XP stays personal. See the [agreed XP split](2026-12-22-hero-army-factory-spec.md#agreed-change-xp-split-26-dec-2026).
+2. **Is the XP system right?** In particular, should kill XP be shared, or only mining? And should damage XP stay personal? **Settled 26 Dec 2026:** mining and kill XP are both partly shared. Damage XP was then removed: all of a target's XP comes on the kill. See the [agreed XP split](2026-12-22-hero-army-factory-spec.md#agreed-change-xp-split-26-dec-2026).
 3. **Do you agree with multiplying the other XP numbers by 5?**
 4. **Are you happy with fixed inputs and outputs on the stone line too?** James chose every factory building, so there's one rule to learn. The cost is more to think about when laying out a base.
 5. **Are you happy with single talents in the tree,** or should every step stay a choice of two?
