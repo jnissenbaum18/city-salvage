@@ -75,7 +75,7 @@ It can't test teamwork, because one person plays alone.
 
 ## Money from fighting
 
-- Killing an enemy pays gold. Since 26 Dec hitting one pays nothing. The total is always less than the Unit cost, about half.
+- Killing an enemy pays gold, split like XP. Since 26 Dec hitting one pays nothing. The total is always less than the Unit cost, about half.
 - The team that is behind earns about a third more. **(new number)**
 
 ## Controls and screen
