@@ -26,7 +26,8 @@ Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roa
 - One roadmap phase at a time, on its own branch. Stop for James's review at the end of each.
 - Port behavior from the prototype. Don't copy its code wholesale.
 - The prototypes are references. Change one only when James asks.
-- Every rule gets a named scenario. There is no `src/` or test suite until phase 1 creates them.
+- Every rule gets a named scenario. After any change, run `npm run check` and `npm run scenarios`. The PvP guard (`scenarios/leaks.ts`) must always pass.
+- `src/sim/` is rules only: no browser, Node or network. `src/sim/view.ts` is the only place that decides what a Player may know.
 
 ## Agent skills
 

@@ -4,7 +4,25 @@ A top-down team strategy game in the browser: League of Legends meets Factorio. 
 
 *Working title. The repo is still called `city-salvage`, after the game it replaced.*
 
-**Status:** the game exists as prototypes and is being rewritten. See the [roadmap](docs/roadmap.md).
+**Status:** being rewritten from prototypes. Phase 1 of the [roadmap](docs/roadmap.md) runs: a lobby, a new fair map every match, Champion movement and fog of war. There's no combat, economy or AI yet, so it isn't a game yet.
+
+## Run the rewrite
+
+Needs Node 22.18 or later.
+
+```sh
+npm install
+npm start
+```
+
+- `http://localhost:8080/both` shows both Teams side by side, for checking fog of war. Press Start in Blue's half.
+- `http://localhost:8080/?room=test&team=blue` and `...&team=red` are the two Teams in separate windows. Any room name works.
+- `PORT` changes the port. The server only takes connections from this computer unless started with `HOST=0.0.0.0`.
+
+```sh
+npm run check       # type-checks
+npm run scenarios   # plays every rule, including the PvP guard
+```
 
 ## Read first
 

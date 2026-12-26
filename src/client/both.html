@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Both teams: Hero, Army, Factory</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+  body { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  iframe { width: 100%; height: 100%; border: 0; }
+</style>
+</head>
+<body>
+<iframe id="blue" title="Blue team"></iframe>
+<iframe id="red" title="Red team"></iframe>
+<script>
+  // Both Teams on one screen, for checking fog of war. Reloading keeps the same room, so both come back to their match.
+  const params = new URLSearchParams(location.search)
+  if (!params.get('room')) {
+    params.set('room', 'review-' + Math.random().toString(36).slice(2, 8))
+    history.replaceState(null, '', '?' + params)
+  }
+  const frame = (team) => '/?' + new URLSearchParams({ room: params.get('room'), team })
+  const blue = document.getElementById('blue')
+  const red = document.getElementById('red')
+  // Blue first, so Blue is the host
+  blue.addEventListener('load', () => setTimeout(() => { red.src = frame('red') }, 400), { once: true })
+  blue.src = frame('blue')
+</script>
+</body>
+</html>

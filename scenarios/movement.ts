@@ -1,0 +1,220 @@
+import { TICKS_PER_SECOND, type PlayerId, type Point } from '../src/sim/basics.ts'
+import { MAP, WORLD } from '../src/sim/content/map.ts'
+import { UNITS } from '../src/sim/content/units.ts'
+import { clearWalk, findPath } from '../src/sim/map/paths.ts'
+import { areaCentre, canStand, createTerrain, tileCentre, tileIndex } from '../src/sim/map/terrain.ts'
+import { createRandom } from '../src/sim/random.ts'
+import { matchFrom } from '../src/sim/match.ts'
+import { createWorld } from '../src/sim/world.ts'
+import { away, champion, check, MIDDLE, near, openWorld, person, put, same, type Scenarios } from './harness.ts'
+
+const { speed, radius } = UNITS.champion
+const BLUE = 0 as PlayerId
+const RED = 1 as PlayerId
+
+export const movement: Scenarios = {
+  'both Teams start mirrored beside their own Cores': () => {
+    const world = openWorld([person(0), person(0), person(0), person(0), person(0), person(1), person(1), person(1), person(1), person(1)])
+    for (let i = 0; i < 5; i++) {
+      const [a, b] = [champion(world, i), champion(world, i + 5)]
+      near('mirrored x', a.x + b.x, WORLD.width, 1e-6)
+      near('mirrored y', a.y + b.y, WORLD.height, 1e-6)
+      check('standing on free ground', canStand(world.terrain, a, radius) && canStand(world.terrain, b, radius))
+    }
+  },
+
+  'a Champion walks at its speed': () => {
+    const world = openWorld()
+    const match = matchFrom(world)
+    const it = champion(world, 0)
+    put(it, MIDDLE)
+    match.send(BLUE, { type: 'move', to: { x: MIDDLE.x + 600, y: MIDDLE.y } })
+    for (let i = 0; i < TICKS_PER_SECOND; i++) match.tick()
+    near('pixels in one second', it.x - MIDDLE.x, speed, 0.5)
+  },
+
+  'it arrives, and stops': () => {
+    const world = openWorld()
+    const match = matchFrom(world)
+    const it = champion(world, 0)
+    put(it, MIDDLE)
+    const to = { x: MIDDLE.x + 90, y: MIDDLE.y + 40 }
+    match.send(BLUE, { type: 'move', to })
+    for (let i = 0; i < 60; i++) match.tick()
+    check('there', away(it, to) <= 3)
+    same('no destination left', it.destination, null)
+  },
+
+  'both Teams walk at the same speed, mirrored': () => {
+    const world = openWorld()
+    const match = matchFrom(world)
+    const [blue, red] = [champion(world, 0), champion(world, 1)]
+    match.send(BLUE, { type: 'move', to: { x: blue.x + 300, y: blue.y - 100 } })
+    match.send(RED, { type: 'move', to: { x: red.x - 300, y: red.y + 100 } })
+    for (let i = 0; i < 45; i++) {
+      match.tick()
+      near('x', blue.x + red.x, WORLD.width, 1e-6)
+      near('y', blue.y + red.y, WORLD.height, 1e-6)
+    }
+  },
+
+  'S stops it where it is': () => {
+    const world = openWorld()
+    const match = matchFrom(world)
+    const it = champion(world, 0)
+    put(it, MIDDLE)
+    match.send(BLUE, { type: 'move', to: { x: MIDDLE.x + 500, y: MIDDLE.y } })
+    for (let i = 0; i < 10; i++) match.tick()
+    match.send(BLUE, { type: 'stop' })
+    match.tick()
+    const stopped = { x: it.x, y: it.y }
+    for (let i = 0; i < 20; i++) match.tick()
+    same('still there', { x: it.x, y: it.y }, stopped)
+  },
+
+  'the latest Order in a tick is the one that counts': () => {
+    const world = openWorld()
+    const match = matchFrom(world)
+    const it = champion(world, 0)
+    put(it, MIDDLE)
+    match.send(BLUE, { type: 'move', to: { x: MIDDLE.x - 300, y: MIDDLE.y } })
+    match.send(BLUE, { type: 'move', to: { x: MIDDLE.x + 300, y: MIDDLE.y } })
+    match.tick()
+    check('went right', it.x > MIDDLE.x)
+  },
+
+  'it walks round a wall of rocks without touching it': () => {
+    const world = openWorld()
+    world.map.rocks = [{ x: 40, y: 17, w: 2, h: 16 }]
+    world.terrain = createTerrain(world.map)
+    const match = matchFrom(world)
+    const it = champion(world, 0)
+    put(it, { x: 1480, y: 1000 })
+    const to = { x: 1800, y: 1000 }
+    match.send(BLUE, { type: 'move', to })
+    for (let i = 0; i < 20 * TICKS_PER_SECOND && it.destination !== null || i === 0; i++) {
+      match.tick()
+      check('never inside rock', canStand(world.terrain, it, radius))
+    }
+    check('got round', away(it, to) <= 3)
+  },
+
+  'sent into a Core or rock, it stops at the nearest free ground': () => {
+    const world = openWorld()
+    const match = matchFrom(world)
+    const it = champion(world, 0)
+    const core = areaCentre(world.map.cores[0]!)
+    match.send(BLUE, { type: 'move', to: core })
+    for (let i = 0; i < 10 * TICKS_PER_SECOND; i++) match.tick()
+    same('stopped', it.destination, null)
+    check('beside it', canStand(world.terrain, it, radius) && away(it, core) < 150)
+  },
+
+  'sent somewhere walled off, it goes as near as it can and stops': () => {
+    const world = openWorld()
+    world.map.rocks = [{ x: 30, y: 10, w: 7, h: 1 }, { x: 30, y: 16, w: 7, h: 1 }, { x: 30, y: 11, w: 1, h: 5 }, { x: 36, y: 11, w: 1, h: 5 }]
+    world.terrain = createTerrain(world.map)
+    const match = matchFrom(world)
+    const it = champion(world, 0)
+    put(it, { x: 1000, y: 560 })
+    match.send(BLUE, { type: 'move', to: { x: 1340, y: 540 } })
+    for (let i = 0; i < 15 * TICKS_PER_SECOND; i++) match.tick()
+    same('stopped', it.destination, null)
+    check('outside the walls, and close', (it.x < 1200 || it.x > 1480 || it.y < 400 || it.y > 680) && away(it, { x: 1340, y: 540 }) < 260)
+  },
+
+  'no path cuts a corner between rocks': () => {
+    const world = openWorld()
+    // a diagonal wall, where each rock only touches the next at a corner
+    world.map.rocks = Array.from({ length: 16 }, (_, i) => ({ x: 34 + i, y: 17 + i, w: 1, h: 1 }))
+    world.terrain = createTerrain(world.map)
+    const from = tileCentre(tileIndex(40, 26))
+    const to = tileCentre(tileIndex(44, 23))
+    check('blocked straight on', !clearWalk(world.terrain, from, to, radius))
+    let here = from
+    for (const corner of findPath(world.terrain, from, to, radius)) {
+      check(`clear to ${corner.x},${corner.y}`, clearWalk(world.terrain, here, corner, radius))
+      here = corner
+    }
+    same('gets there', here, to)
+  },
+
+  'Champions never end up standing inside each other': () => {
+    const world = openWorld([person(0), person(0), person(0), person(1), person(1)])
+    const match = matchFrom(world)
+    const all = [0, 1, 2, 3, 4].map((i) => champion(world, i))
+    all.forEach((it, i) => put(it, { x: MIDDLE.x + i * 4, y: MIDDLE.y }))
+    for (let i = 0; i < 90; i++) match.tick()
+    all.forEach((a, i) => { for (const b of all.slice(i + 1)) check('apart', away(a, b) > radius * 2 - 2) })
+  },
+
+  'two walking head-on get past each other': () => {
+    const world = openWorld()
+    const match = matchFrom(world)
+    const [a, b] = [champion(world, 0), champion(world, 1)]
+    put(a, { x: MIDDLE.x - 150, y: MIDDLE.y })
+    put(b, { x: MIDDLE.x + 150, y: MIDDLE.y })
+    const [toA, toB] = [{ x: MIDDLE.x + 150, y: MIDDLE.y }, { x: MIDDLE.x - 150, y: MIDDLE.y }]
+    match.send(BLUE, { type: 'move', to: toA })
+    match.send(RED, { type: 'move', to: toB })
+    for (let i = 0; i < 8 * TICKS_PER_SECOND; i++) match.tick()
+    check('both arrived', away(a, toA) < 5 && away(b, toB) < 5)
+  },
+
+  'two sent to one spot both settle': () => {
+    const world = openWorld([person(0), person(0), person(1)])
+    const match = matchFrom(world)
+    const [a, b] = [champion(world, 0), champion(world, 1)]
+    put(a, { x: MIDDLE.x - 150, y: MIDDLE.y })
+    put(b, { x: MIDDLE.x, y: MIDDLE.y - 150 })
+    match.send(BLUE, { type: 'move', to: MIDDLE })
+    match.send(RED, { type: 'move', to: MIDDLE })
+    for (let i = 0; i < 12 * TICKS_PER_SECOND; i++) match.tick()
+    same('both stopped', [a.destination, b.destination], [null, null])
+  },
+
+  'on real maps it reaches every Node, Camp and the other Core, never inside rock': () => {
+    for (let seed = 0; seed < 12; seed++) {
+      const world = createWorld(seed, [person(0), person(1)])
+      const match = matchFrom(world)
+      const it = champion(world, 0)
+      put(champion(world, 1), { x: 20, y: 20 })
+      const targets: Point[] = [...world.map.nodes.map(areaCentre), areaCentre(world.map.cores[1]!), ...world.map.camps.map((c) => ({ x: (c.x + 0.5) * MAP.tile, y: (c.y + 0.5) * MAP.tile }))]
+      for (const to of targets) {
+        match.send(BLUE, { type: 'move', to })
+        match.tick()
+        for (let i = 0; i < 90 * TICKS_PER_SECOND && it.destination; i++) {
+          match.tick()
+          if (!canStand(world.terrain, it, radius)) throw new Error(`inside rock on map ${seed}`)
+        }
+        check(`map ${seed}: reached ${to.x},${to.y}`, it.destination === null && away(it, to) < 160)
+      }
+    }
+  },
+
+  'random Orders never put anyone in rock or off the map': () => {
+    for (let seed = 0; seed < 8; seed++) {
+      const players = [person(0), person(0), person(0), person(1), person(1), person(1)]
+      const world = createWorld(seed, players)
+      const match = matchFrom(world)
+      const random = createRandom(seed + 1000)
+      for (let tick = 0; tick < 1500; tick++) {
+        if (tick % 40 === 0) players.forEach((_, i) => match.send(i as PlayerId, { type: 'move', to: { x: random.whole(0, WORLD.width), y: random.whole(0, WORLD.height) } }))
+        match.tick()
+        players.forEach((_, i) => check(`Player ${i} on free ground, map ${seed}`, canStand(world.terrain, champion(world, i), radius)))
+      }
+    }
+  },
+
+  'the same seed and Orders play the same match': () => {
+    const play = (): string => {
+      const world = createWorld(321, [person(0), person(1)])
+      const match = matchFrom(world)
+      match.send(BLUE, { type: 'move', to: { x: 2200, y: 700 } })
+      match.send(RED, { type: 'move', to: { x: 900, y: 1300 } })
+      for (let i = 0; i < 400; i++) match.tick()
+      return JSON.stringify([...world.entities.values()])
+    }
+    same('match', play(), play())
+  },
+}

@@ -1,0 +1,31 @@
+// Plays every scenario and says which went as expected. Run with: npm run scenarios
+// npm run scenarios -- Vision   runs just the groups with that in their name.
+
+import { leaks } from './leaks.ts'
+import { lobby } from './lobby.ts'
+import { map } from './map.ts'
+import { movement } from './movement.ts'
+import { network } from './network.ts'
+import { vision } from './vision.ts'
+
+const only = process.argv[2]
+let passed = 0
+let failed = 0
+for (const [group, scenarios] of Object.entries({ Lobby: lobby, Map: map, Movement: movement, Vision: vision, 'PvP guard': leaks, Network: network })) {
+  if (only && !group.includes(only)) continue
+  console.log(`\n${group}`)
+  for (const [name, play] of Object.entries(scenarios)) {
+    const started = performance.now()
+    try {
+      play()
+      passed++
+      const took = (performance.now() - started) / 1000
+      console.log(`  ok    ${name}${took > 2 ? `  (${took.toFixed(1)} s)` : ''}`)
+    } catch (error) {
+      failed++
+      console.log(`  FAIL  ${name}\n        ${(error as Error).stack?.split('\n').slice(0, 4).join('\n        ')}`)
+    }
+  }
+}
+console.log(`\n${passed} passed, ${failed} failed`)
+if (failed) process.exitCode = 1

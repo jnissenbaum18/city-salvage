@@ -1,0 +1,103 @@
+// The ground, painted once a match. All of it is public.
+
+import type { Area } from '../sim/basics.ts'
+import { WORLD } from '../sim/content/map.ts'
+import type { GameMap, MapNode } from '../sim/map/types.ts'
+import { SLANT } from './look.ts'
+
+const DETAIL = 0.75 // canvas pixels for each map pixel
+
+const scatter = (n: number): number => {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
+  return x - Math.floor(x)
+}
+
+export function paintLand(map: GameMap): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
+  canvas.width = WORLD.width * DETAIL
+  canvas.height = WORLD.height * SLANT * DETAIL
+  const g = canvas.getContext('2d')!
+  g.scale(DETAIL, DETAIL)
+  g.fillStyle = '#87a663'
+  g.fillRect(0, 0, WORLD.width, WORLD.height * SLANT)
+
+  for (let i = 0; i < 260; i++) {
+    g.fillStyle = i % 2 ? 'rgba(168,196,120,.16)' : 'rgba(98,132,76,.14)'
+    const radius = 50 + scatter(i * 3.1) * 120
+    g.beginPath()
+    g.ellipse(scatter(i) * WORLD.width, scatter(i + 0.5) * WORLD.height * SLANT, radius, radius * SLANT, 0, 0, Math.PI * 2)
+    g.fill()
+  }
+  for (const core of map.cores) {
+    g.fillStyle = 'rgba(206,188,146,.7)'
+    g.beginPath()
+    g.ellipse((core.x + core.w / 2) * map.tile, (core.y + core.h / 2) * map.tile * SLANT, 300, 300 * SLANT, 0, 0, Math.PI * 2)
+    g.fill()
+  }
+  for (const node of map.nodes) paintPatch(g, node, map.tile)
+
+  // back to front, so what's nearer covers what's behind
+  const pieces: { y: number; paint(): void }[] = []
+  for (const rock of map.rocks) eachTile(rock, (x, y) => {
+    pieces.push({ y: (y + 1) * map.tile, paint: () => paintRock(g, x * map.tile, y * map.tile, map.tile, x * 13 + y * 31) })
+  })
+  for (const node of map.nodes) eachTile(node, (x, y) => {
+    for (let i = 0; i < (node.kind === 'forest' ? 3 : 2); i++) {
+      const seed = x * 7 + y * 131 + i * 17
+      const px = (x + 0.15 + scatter(seed) * 0.7) * map.tile
+      const py = (y + 0.2 + scatter(seed + 0.3) * 0.7) * map.tile
+      pieces.push({ y: py, paint: () => (node.kind === 'forest' ? paintTree(g, px, py, seed) : paintLump(g, px, py, node.kind === 'gold')) })
+    }
+  })
+  pieces.sort((a, b) => a.y - b.y)
+  for (const piece of pieces) piece.paint()
+  return canvas
+}
+
+function eachTile(area: Area, visit: (x: number, y: number) => void): void {
+  for (let y = area.y; y < area.y + area.h; y++)
+    for (let x = area.x; x < area.x + area.w; x++) visit(x, y)
+}
+
+function paintPatch(g: CanvasRenderingContext2D, node: MapNode, tile: number): void {
+  g.fillStyle = node.kind === 'gold' ? '#b98f2a' : node.kind === 'rock' ? '#9a9688' : '#5f7a42'
+  g.beginPath()
+  g.roundRect(node.x * tile - 4, (node.y * tile - 4) * SLANT, node.w * tile + 8, (node.h * tile + 8) * SLANT, 16)
+  g.fill()
+  if (!node.contested) return
+  g.strokeStyle = 'rgba(255,225,120,.9)'
+  g.lineWidth = 5
+  g.setLineDash([18, 12])
+  g.stroke()
+  g.setLineDash([])
+}
+
+function paintRock(g: CanvasRenderingContext2D, x: number, y: number, size: number, seed: number): void {
+  const height = 18 + scatter(seed) * 16
+  g.fillStyle = '#5d5a50'
+  g.fillRect(x, y * SLANT - height, size, size * SLANT + height)
+  g.fillStyle = '#8b8778'
+  g.fillRect(x, y * SLANT - height, size, size * SLANT)
+}
+
+function paintTree(g: CanvasRenderingContext2D, x: number, y: number, seed: number): void {
+  const base = y * SLANT
+  const size = 0.8 + scatter(seed + 0.7) * 0.4
+  g.fillStyle = '#6b4a2a'
+  g.fillRect(x - 2, base - 10, 4, 10)
+  g.fillStyle = scatter(seed + 0.5) > 0.5 ? '#2a6537' : '#3f7a3c'
+  for (const [up, wide] of [[6, 13], [17, 10]] as const) {
+    g.beginPath()
+    g.moveTo(x - wide * size, base - up * size)
+    g.lineTo(x + wide * size, base - up * size)
+    g.lineTo(x, base - (up + 19) * size)
+    g.fill()
+  }
+}
+
+function paintLump(g: CanvasRenderingContext2D, x: number, y: number, gold: boolean): void {
+  g.fillStyle = gold ? '#ffd23f' : '#aaa79d'
+  g.beginPath()
+  g.ellipse(x, y * SLANT - 3, 7, 5.5, 0, 0, Math.PI * 2)
+  g.fill()
+}

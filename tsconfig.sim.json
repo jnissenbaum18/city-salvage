@@ -1,0 +1,6 @@
+{
+  // Proves ADR 0001: the rules compile with no browser, Node or network types at all.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": [] },
+  "include": ["src/sim"]
+}

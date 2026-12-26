@@ -1,0 +1,136 @@
+// The browser's side: connects, keeps the latest state, and shows the lobby or the match.
+
+import type { ToClient, ToServer } from '../protocol.ts'
+import type { Point, TeamId } from '../sim/basics.ts'
+import { createCamera, lookAt } from './camera.ts'
+import { drawMatch, drawMinimap, type Scene } from './draw.ts'
+import { createFog } from './fog.ts'
+import { listen } from './input.ts'
+import { paintLand } from './land.ts'
+import { showLobby } from './lobby-screen.ts'
+import { TEAM_LOOK } from './look.ts'
+import { createMotion } from './motion.ts'
+import { createState, receive } from './state.ts'
+
+const find = <T extends HTMLElement>(id: string): T => {
+  const found = document.getElementById(id)
+  if (!found) throw new Error(`No #${id}`)
+  return found as T
+}
+
+const canvas = find<HTMLCanvasElement>('map')
+const minimap = find<HTMLCanvasElement>('minimap')
+const g = canvas.getContext('2d', { alpha: false })!
+const miniG = minimap.getContext('2d', { alpha: false })!
+const MINIMAP_EVERY_MS = 100
+const lobbyBox = find('lobby')
+const status = find('status')
+const sight = find('sight')
+const problem = find('problem')
+const endButton = find<HTMLButtonElement>('end')
+
+const params = new URLSearchParams(location.search)
+const room = (params.get('room') ?? 'main').slice(0, 32) || 'main'
+const asked = params.get('team')
+const preferred: TeamId | null = asked === 'blue' ? 0 : asked === 'red' ? 1 : null
+const name = params.get('name')?.trim().slice(0, 24) || (preferred === null ? 'Player' : TEAM_LOOK[preferred].name)
+
+// A tab is a person, and each Team's link in a tab is a different one, so both can be played side by side.
+const TOKEN_KEY = `haf-token-${room}-${asked ?? ''}`
+const token = sessionStorage.getItem(TOKEN_KEY) ?? Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(36)).join('')
+sessionStorage.setItem(TOKEN_KEY, token)
+
+const state = createState()
+const camera = createCamera()
+const motion = createMotion()
+const fog = createFog()
+let land: HTMLCanvasElement | null = null
+let click: { at: Point; since: number } | null = null
+let socket: WebSocket | null = null
+
+const send = (message: ToServer): void => {
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
+}
+
+function connect(): void {
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/play`)
+  socket = ws
+  ws.onopen = () => {
+    problem.textContent = ''
+    send({ type: 'join', room, token, name, team: preferred })
+  }
+  ws.onmessage = (event) => {
+    const message = JSON.parse(String(event.data)) as ToClient
+    receive(state, message)
+    if (message.type === 'match') {
+      land = paintLand(message.map)
+      camera.follow = true
+    }
+    if (message.type === 'view' || message.type === 'changes') motion.update(state.view, performance.now())
+    if (message.type === 'notice' || message.type === 'refused') problem.textContent = state.refused ?? state.notice
+    if (message.type === 'joined' || message.type === 'lobby') showLobby(lobbyBox, state, send)
+    showPanels()
+  }
+  ws.onclose = () => {
+    if (state.refused) return
+    problem.textContent = 'Connection lost. Trying again…'
+    setTimeout(connect, 1000)
+  }
+}
+
+function showPanels(): void {
+  const { view, lobby, you } = state
+  document.body.classList.toggle('playing', view !== null)
+  endButton.hidden = lobby?.host !== you
+  if (!view) return
+  status.textContent = `${TEAM_LOOK[view.you.team].name} team`
+  status.style.color = TEAM_LOOK[view.you.team].color
+  const enemies = view.entities.filter((e) => e.kind === 'champion' && e.team !== view.you.team).length
+  sight.textContent = enemies ? `Enemy Champion in sight: ${enemies}` : 'No enemy in sight'
+  sight.classList.toggle('spotted', enemies > 0)
+}
+
+function centreOnChampion(): void {
+  const champion = state.view?.entities.find((e) => e.id === state.view?.you.champion)
+  if (champion) lookAt(camera, motion.position(champion, performance.now()))
+}
+
+const panByKeys = listen(canvas, minimap, camera, {
+  order: (order) => { if (state.view) send({ type: 'order', order }) },
+  clicked: (at) => { click = { at, since: performance.now() } },
+  centre: centreOnChampion,
+})
+endButton.onclick = () => send({ type: 'end' })
+
+function resize(): void {
+  camera.width = innerWidth
+  camera.height = innerHeight
+  // one canvas pixel a screen pixel: sharper costs four times as much on a dense screen, for flat shapes
+  canvas.width = innerWidth
+  canvas.height = innerHeight
+}
+addEventListener('resize', resize)
+resize()
+
+let last = performance.now()
+let minimapDrawn = 0
+function frame(now: number): void {
+  requestAnimationFrame(frame)
+  const seconds = Math.min(0.1, (now - last) / 1000)
+  last = now
+  const { map, view } = state
+  if (!map || !view || !land) return
+  panByKeys(seconds)
+  if (camera.follow) centreOnChampion()
+  fog.update(view)
+  const scene: Scene = { map, view, land, fog, camera, motion, click, now }
+  drawMatch(g, scene)
+  if (now - minimapDrawn >= MINIMAP_EVERY_MS) {
+    minimapDrawn = now
+    drawMinimap(miniG, scene)
+  }
+}
+
+showLobby(lobbyBox, state, send)
+connect()
+requestAnimationFrame(frame)

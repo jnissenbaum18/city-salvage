@@ -16,8 +16,8 @@ src/
 scenarios/    every rule as a named, runnable test
 ```
 
-- **State is per team** from the start. The idea is ADR 0003 in `truck-game-adrs`, to be rewritten for this game.
-- **The server sends changes, not whole views** (ADR 0005 there). In a trial on three AI 5v5s, changes sent 10 times a second took 7–9 KB/s per player at the median and 39–44 at p99, against about 540 for whole views 30 times a second.
+- **State is per team** from the start ([ADR 0008](adr/0008-every-team-has-its-own-state.md)).
+- **The server sends changes, not whole views** ([ADR 0009](adr/0009-the-server-sends-changes.md)). In a trial on three AI 5v5s, changes sent 10 times a second took 7–9 KB/s per player at the median and 39–44 at p99, against about 540 for whole views 30 times a second.
 - **Port from `truck-game-final`:** the server, rooms, lobby with reconnect, message checking, the host script and the scenario harness. Leave the 3D client, city, Truck and Stranded.
 
 ## Phases
@@ -27,7 +27,7 @@ Each phase is one branch, and ends with James's review.
 | # | Phase | What gets built | Done when | State |
 |---|---|---|---|---|
 | 0 | **Cleanup** | Remove the old game, rewrite the docs | An agent opening the repo describes the new game | In review |
-| 1 | **Skeleton** | Server, lobby, map, Champion movement, team vision | Two browsers move Champions, and opposite teams can't see each other through fog | Not started |
+| 1 | **Skeleton** | Server, lobby, map, Champion movement, team vision | Two browsers move Champions, and opposite teams can't see each other through fog | In review |
 | 2 | **Combat** | Attacks, abilities, Grunts, Towers, monsters, Core, siege time (Units and Towers placed by scenarios until phase 3) | A match can be won and lost | |
 | 3 | **Economy and basic refining** | Gold, building, Builders, Barracks, population, Walls, levels, the XP rule, the talent system. Basic refining: Quarry, Lumber Camp and its forest rule, Masonry, Sawmill, Belts, Ports, Storage, production rewards | You can grow from one Champion to an army, stone and planks flow from node to Core, a cut belt stops them, delivery pays nothing, and every XP source that exists so far has a scenario (the rest get theirs as they arrive) | |
 | 4 | **Basic AI** | An opponent written against team views that builds, trains, scouts, defends, attacks and runs a stone and a plank line, with its Lumber Camps beside forests | **First playable PvE, with all three Branches worth testing. Peter and James playtest before phase 5** | |

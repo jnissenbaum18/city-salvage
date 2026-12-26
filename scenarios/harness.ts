@@ -1,0 +1,100 @@
+// Pretend browsers, connected to the real server and rules in memory.
+
+import type { ToClient, ToServer } from '../src/protocol.ts'
+import { createServer, TICKS_PER_UPDATE, type Connection } from '../src/server/server.ts'
+import { distance, type EntityId, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
+import { WORLD } from '../src/sim/content/map.ts'
+import { createTerrain } from '../src/sim/map/terrain.ts'
+import { matchFrom } from '../src/sim/match.ts'
+import { createWorld, type Champion, type PlayerSetup, type World } from '../src/sim/world.ts'
+import { createState, receive } from '../src/client/state.ts'
+
+export type Scenarios = Record<string, () => void>
+
+export function check(what: string, ok: boolean): void {
+  if (!ok) throw new Error(`Expected: ${what}`)
+}
+
+export function same(what: string, actual: unknown, expected: unknown): void {
+  const [got, wanted] = [JSON.stringify(actual), JSON.stringify(expected)]
+  if (got !== wanted) throw new Error(`${what}: expected ${wanted?.slice(0, 300)}, got ${got?.slice(0, 300)}`)
+}
+
+export function near(what: string, actual: number, expected: number, within: number): void {
+  if (Math.abs(actual - expected) > within) throw new Error(`${what}: expected ${expected} give or take ${within}, got ${actual}`)
+}
+
+export const person = (team: TeamId, name = 'Someone'): PlayerSetup => ({ name, team, ai: false })
+
+/** Flat ground with nothing on it but the Cores. */
+export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed = 7): World {
+  const world = createWorld(seed, players)
+  world.map.rocks = []
+  world.terrain = createTerrain(world.map)
+  return world
+}
+
+export function champion(world: World, player: number): Champion {
+  const id = world.players.get(player as PlayerId)?.champion as EntityId
+  const entity = world.entities.get(id)
+  if (entity?.kind !== 'champion') throw new Error(`Player ${player} has no Champion`)
+  return entity
+}
+
+export const put = (at: Champion, to: Point): void => { at.x = to.x; at.y = to.y }
+export const MIDDLE: Point = { x: WORLD.width / 2, y: WORLD.height / 2 }
+export const away = distance
+
+export function startServer(makeWorld: (players: PlayerSetup[]) => World = (players) => openWorld(players)) {
+  const worlds: World[] = []
+  const server = createServer((players) => {
+    const world = makeWorld(players)
+    worlds.push(world)
+    return matchFrom(world)
+  })
+  const run = (ticks: number): void => { for (let i = 0; i < ticks; i++) server.step() }
+
+  function connect(name: string, team: TeamId | null = null, room = 'room', token = `secret-${name}`) {
+    const state = createState()
+    /** Exactly what went over the wire. */
+    const wire: string[] = []
+    const messages: ToClient[] = []
+    let closed = false
+    const connection: Connection = {
+      send(text) {
+        wire.push(text)
+        const message = JSON.parse(text) as ToClient
+        messages.push(message)
+        receive(state, message)
+      },
+      close() { closed = true },
+    }
+    const say = (message: ToServer) => server.receive(connection, JSON.stringify(message))
+    const raw = (text: string) => server.receive(connection, text)
+    say({ type: 'join', room, token, name, team })
+    return {
+      state, wire, messages, say, raw,
+      get closed() { return closed },
+      get view() {
+        if (!state.view) throw new Error(`${name} isn't in a match`)
+        return state.view
+      },
+      sees(id: EntityId): boolean {
+        return state.view?.entities.some((e) => e.id === id) ?? false
+      },
+      leave: () => server.disconnected(connection),
+    }
+  }
+
+  /** One person on each Team, playing. */
+  function duel() {
+    const blue = connect('Blue', 0)
+    const red = connect('Red', 1)
+    blue.say({ type: 'start' })
+    const world = worlds[worlds.length - 1]
+    if (!world) throw new Error("The match didn't start")
+    return { blue, red, world }
+  }
+
+  return { server, worlds, connect, duel, run, update: () => run(TICKS_PER_UPDATE) }
+}

@@ -1,6 +1,12 @@
 # Hero, Army, Factory: handoff
 
-**Where things stand (26 Dec 2026):** phase 0 of the [roadmap](docs/roadmap.md), the cleanup, is done and waiting for James's review. Phase 1 hasn't started. Keep this file current after each phase.
+**Where things stand (26 Dec 2026):** phases 0 (cleanup) and 1 (skeleton) of the [roadmap](docs/roadmap.md) are built and waiting for James's review. Phase 1 is on `phase-1-skeleton`, on top of `hero-army-factory-refactory`. Phase 2 hasn't started. Keep this file current after each phase.
+
+## What phase 1 built
+
+- **Where to read:** `src/sim/match.ts` (the rules' interface), `src/sim/view.ts` (what a Player may know), `src/server/server.ts` (rooms and reconnecting), `scenarios/` (the rules as names).
+- **Placeholders until their phase:** AI seats stand still and someone who leaves has their Champion wait (phase 4). Camps are places on the map with no monsters, and Champions have no health (phase 2).
+- **Claude's choices, for James to check:** someone arriving during a match waits for the next one, as in the spec, even if an AI seat is free. Browsers scroll by dragging, arrows or the minimap, with no mouse capture, so two Teams fit on one screen. The server only listens on this computer unless told otherwise.
 
 The game as designed is described by the [progress note of 23 Dec](docs/ideas/2026-12-23-james-progress-for-peter.md) on top of the [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md). This file records what has changed since, and wins where they differ.
 
@@ -116,5 +122,5 @@ James decided on 26 Dec not to balance either of these yet. Don't tune for them 
 ## Known issues, for later
 
 - `prototypes/hero-online.mjs` exits on a request for `//`, because `new URL` throws. A malformed lobby `set` message from the host also throws, in `Lobby.change`.
-- The Truck game's server, which phase 1 ports from, does the same, and also exits on a WebSocket message over 64 KB, because its sockets have no `error` handler. Don't port either.
+- The Truck game's server had the same crash, and another on a WebSocket message over 64 KB. The rewrite's server has neither.
 - Online play and the desktop build both use the original demo, not version 2.
