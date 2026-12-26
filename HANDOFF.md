@@ -10,7 +10,7 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 |---|---|---|
 | Park the Truck game and build Hero, Army, Factory | Peter and James, 22 Dec | Yes |
 | The earner keeps half of mining and kill XP | Peter proposed 24 Dec, James agreed 26 Dec | Their proposal |
-| All XP from fighting comes on the kill, never for hits, as in MOBAs | James, 26 Dec | No. It replaces their "damage XP stays personal" |
+| All XP and gold from fighting comes on the kill, never for hits, as in MOBAs | James, 26 Dec | No. It replaces their "damage XP stays personal" |
 | That split is the general rule for XP, including destroying buildings | James, 26 Dec | No |
 | Production pays when it finishes, never on delivery. Items have no owner | James, 26 Dec | No |
 | AI obeys fog of war. Difficulty comes from income and timing | James, 26 Dec | No |
@@ -35,7 +35,7 @@ Whoever earns XP keeps half, and the other half is divided evenly across the tea
 | **Exception:** Fletcher cycle | The Fletcher's owner | Personal |
 | **Exception:** big monster bonus | Every player on the team | Each gets it in full, as well as the kill XP |
 
-A kill pays 1.8 times the victim's value, and hits pay no XP. If nobody on a team lands the kill (a monster does, or the owner removes the building first), no XP is paid.
+A kill pays 1.8 times the victim's value in XP and 0.42 times in gold. Hits pay neither. Kill gold isn't split: it goes to the killer, or evenly to the team for a Core kill. If nobody on a team lands the kill (a monster does, or the owner removes the building first), no XP is paid.
 
 ### Production rewards
 
@@ -67,7 +67,6 @@ Question 2, the XP system, is settled above.
 
 ## Open
 
-- **Hit gold can still be farmed.** XP is fixed (26 Dec), but hits still pay gold, again each time the target is healed or repaired. Proposed, not decided: pay that gold on the kill too. Decide by phase 3.
 - **Removing a building denies its kill.** An owner can remove a building just before it falls, for half its price back, and the attacker gets no XP or kill gold. Proposed, not decided: no removing a building hit in the last few seconds. Decide by phase 3.
 - **What `R` does with a factory building or wreckage selected.** It's both rotate or repair and the ultimate. Decide by phase 5.
 - **What difficulty's income setting covers.** In the prototype it's only mining and passive gold, though the lobby says all earnings. Decide by phase 4.
