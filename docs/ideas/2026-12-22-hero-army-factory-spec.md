@@ -28,7 +28,7 @@ It can't test teamwork, because one person plays alone.
 
 ## Leveling
 
-- One personal level. XP comes from fighting, from mining gold and from finished goods reaching storage. Each level gives one point. You start with one. **(new)**
+- One personal level. XP comes from fighting and production ([production rule](#agreed-change-production-rewards-26-dec-2026)). Each level gives one point. You start with one. **(new)**
 - Points go into any branch. Later upgrades cost more, so a match covers about one and a half branches.
 
 > The table below is the first version. Since 23 Dec every step is a choice between two: see [version 2](#version-2-23-dec-2026).
@@ -101,7 +101,7 @@ It uses the same buildings, Units, belts and costs as you. It builds from a fixe
 All of these are Claude's choices, made because test matches showed a problem or because the spec left a gap.
 
 - **Siege time:** from 12:00, buildings take 60% more damage for every minute that passes (40% in the first version), and hit less hard. Without it, some computer-against-computer matches never ended.
-- **Finished goods pay you:** each stone or plank that reaches storage gives its owner 1 gold and some XP. Otherwise the Engineer earned too little.
+- **Finished goods pay you:** otherwise the Engineer earned too little. This first paid on arrival at storage. Since 26 Dec it [pays on production](#agreed-change-production-rewards-26-dec-2026).
 - **Population:** starts at 8. A House adds 4, a team level 3, the Army upgrade "Horde" 12.
 - **Upgrade numbers:** they are on the upgrade screen (`Tab`). The maximum level is 14. Weapons and armor have 3 levels each.
 - **The big monster's boost** is 20% more damage for 75 seconds.
@@ -239,3 +239,22 @@ Peter wants quick ways for each player to show what they're making and for teamm
 
 1. Do you agree with partly shared XP, and is half the right amount to keep? **James agreed to the proposal: the earner keeps half.**
 2. Mining pays all match long. Would this put the Engineer too far ahead? If so, mining could stay evenly split and only kills would change. **The proposal stands as written, so mining and kills both use the new split. Whether it puts the Engineer too far ahead is something to watch in playtests.**
+
+## Agreed change: production rewards (26 Dec 2026)
+
+**Status: decided by James, built in `hero-army-factory-2.html`. Peter hasn't seen it.** The original `hero-army-factory.html`, which online play uses, still pays on arrival.
+
+**The rule:** anything earned from making something, gold or XP, is awarded when it's finished, through the building that made it. Moving items never earns anything.
+
+| When this finishes a cycle | Gold | XP |
+|---|---|---|
+| Gold Mine | 5 to its owner, half that to each teammate | 10, by the XP split |
+| Quarry, Lumber Camp | None | 10, by the XP split |
+| Masonry, Sawmill, Steelworks | 1.6 to its owner | None |
+| Fletcher (2 arrows a cycle) | 1.6 to its owner | 10 to its owner |
+| Any belt, Splitter or Underpass, and any arrival at a Storage, Core or Archer Tower | **None** | **None** |
+
+- Items never record who made them. The building already knows its owner.
+- A backed-up building stops when its output is full, so it stops earning.
+- No recipe may turn an item back into one of its own ingredients, so nothing can be earned by going in a loop.
+- The rule is about when rewards are given. It adds no new ones: refineries other than the Fletcher still give no XP, so one resource can't pay twice.

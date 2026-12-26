@@ -36,6 +36,7 @@ This is the change James most wants you to see. XP now comes from the building o
 - The 10 XP is split evenly across the team, and any leftover goes to the building's owner.
 - Items on belts don't belong to any player. The XP is tied to the building, not the item.
 - Masonries, Sawmills and delivery give no XP, so one resource can't pay twice.
+- *Update, 26 Dec 2026:* delivery gives no gold either. Refineries pay their owner when they finish an item: see the [production rule](2026-12-22-hero-army-factory-spec.md#agreed-change-production-rewards-26-dec-2026).
 - A Lumber Camp with nowhere to send its logs stops after filling its 3-item buffer, so it can't farm XP.
 
 | Team size | Split of 10 XP |
