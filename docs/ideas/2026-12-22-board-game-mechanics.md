@@ -1,5 +1,7 @@
 # Board game mechanics and City Salvage
 
+> **Parked, 26 Dec 2026: this is about the Truck game.** Kept as a record; don't build from it. The files it mentions are in the `truck-game-*` git tags. See [HANDOFF.md](../../HANDOFF.md) for the current game.
+
 *Claude, 22 Dec 2026, for Peter. Suggestions only: nothing here is decided.*
 
 All 178 mechanics from BoardGameGeek's list, sorted by whether they suit City Salvage. BoardGameGeek blocks automated reading, so the names come from [Board Game Design Lab's copy](https://boardgamedesignlab.com/mechanism-master-list/), which may miss recent additions. It splits one mechanic (Variable Phase Order) into two entries; that is fixed here. The links go to BoardGameGeek's definitions. I couldn't open those, so the definitions and the sorting rely on what I know of each mechanic.

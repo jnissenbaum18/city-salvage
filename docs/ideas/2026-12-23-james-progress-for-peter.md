@@ -1,5 +1,7 @@
 # Hero, Army, Factory: progress update for Peter (James, 23 Dec 2026)
 
+> **Update, 26 Dec 2026:** this is now the base of the rewrite and wins over the older spec. [HANDOFF.md](../../HANDOFF.md) records what has changed since, including XP, production gold and forests.
+
 *Written by Claude for James, after a session building on the demo. Nothing here overrides the [spec](2026-12-22-hero-army-factory-spec.md) until you and James agree. The spec, the [one-page description](2026-12-22-hero-army-factory-one-page.md) and the [scorecard](../scorecard.md) haven't been updated to match.*
 
 ## The short version
@@ -52,7 +54,7 @@ This is the change James most wants you to see. XP now comes from the building o
 **Kills**
 
 - Killing an enemy Unit, champion or neutral monster splits the kill XP the same way, with the leftover going to the killer. A 44 XP monster in a team of 3 gives 16 / 14 / 14.
-- XP for *damage* before the kill still goes to whoever dealt it. Destroying a building still rewards only the player who did it.
+- XP for *damage* before the kill still goes to whoever dealt it. Destroying a building still rewards only the player who did it. *(Changed 26 Dec 2026: it uses the XP split. See the [handoff](../../HANDOFF.md#xp).)*
 
 **Arrows:** a Fletcher's cycle gives its owner 10 XP, unshared, because arrows aren't mined.
 

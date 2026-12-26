@@ -1,6 +1,8 @@
 # Enemies: the Stranded (draft for pass 5)
 
-**Built in pass 5.** This draft is kept for its reasoning. What was decided is in HANDOFF.md, the terms are in GLOSSARY.md (callouts became **Shouts**, since "callout" is kept away from Pings), and how it works today is in [docs/game/stranded.md](../game/stranded.md). Where the two differ, those win.
+> **Parked, 26 Dec 2026: this is about the Truck game.** Kept as a record; don't build from it. The files it mentions are in the `truck-game-*` git tags. See [HANDOFF.md](../../HANDOFF.md) for the current game.
+
+**Built in pass 5.** This draft is kept for its reasoning. What was decided is in HANDOFF.md, the terms are in GLOSSARY.md (callouts became **Shouts**, since "callout" is kept away from Pings), and how it works today is in [docs/game/stranded.md](https://github.com/jnissenbaum18/city-salvage/blob/truck-game-final/docs/game/stranded.md). Where the two differ, those win.
 
 Answers to the open questions (user, 2026-12-15): the Stranded can pick up what's on the ground (such as what a destroyed Cargo Hold spills) but can never take from the Truck Inventory; players go Downed and get revived too; players unlock the chaingun through Research; Crews don't get tougher over time for now; and the pressure system is to be tuned once the MVP runs.
 

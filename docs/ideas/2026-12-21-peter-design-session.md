@@ -1,5 +1,7 @@
 # Peter's design session, 20–21 Dec 2026
 
+> **Parked, 26 Dec 2026: this is about the Truck game.** Kept as a record; don't build from it. The files it mentions are in the `truck-game-*` git tags. See [HANDOFF.md](../../HANDOFF.md) for the current game.
+
 *Peter + Claude. These are Peter's positions, so they stay tentative until James agrees (see the ticket comments of 21 Dec). They respond to James's comments of 20 Dec on #2, #5, #6, #7, #8, #9, #12 and #14.*
 
 > **22 Dec: the scope is smaller for now.** After their call, Peter and James chose top-down co-op against the computer. See [the pivot notes](2026-12-22-topdown-coop-pivot.md) for what changed and what is parked.

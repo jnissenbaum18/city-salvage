@@ -1,6 +1,6 @@
 # New direction: hero, army and factory (Peter and James, 22 Dec 2026)
 
-> **Under discussion. Nothing has been built.** Summarized by Claude from a Discord chat Peter pasted. The paste didn't show who said what, so ideas aren't credited to either person here.
+> **Update, 26 Dec 2026: this is now the game.** See [HANDOFF.md](../../HANDOFF.md). When this note was written: **Under discussion. Nothing has been built.** Summarized by Claude from a Discord chat Peter pasted. The paste didn't show who said what, so ideas aren't credited to either person here.
 
 **In one line:** "what if League of Legends met Factorio." Entirely top-down. It is a different game from City Salvage as designed so far, and it drops the Truck.
 

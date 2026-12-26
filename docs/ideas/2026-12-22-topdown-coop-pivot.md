@@ -1,5 +1,7 @@
 # Smaller scope: top-down co-op (Peter and James, 22 Dec 2026)
 
+> **Parked, 26 Dec 2026: this is about the Truck game.** Kept as a record; don't build from it. The files it mentions are in the `truck-game-*` git tags. See [HANDOFF.md](../../HANDOFF.md) for the current game.
+
 Decided by Peter and James on their call, as reported by Peter. This is the scope **for now**. Everything it sets aside is parked below, not dropped.
 
 ## Decided
@@ -30,7 +32,7 @@ Decided by Peter and James on their call, as reported by Peter. This is the scop
 | Third person for some Suits, and "the Suit decides your view" | [Design session](2026-12-21-peter-design-session.md), "Third-person view for some roles" |
 | Teams against teams, forced contact, "defeat the enemy" as a mode | [Design session](2026-12-21-peter-design-session.md), "Peter's answers", and GitHub issues #2 and #12 |
 | Joining the Operator demo and the first-person demo into one match | No longer needed at this scope |
-| Driving the Truck from behind (Drive Mode) and other first-person details | [Glossary](../../GLOSSARY.md), which still describes the original, larger game |
+| Driving the Truck from behind (Drive Mode) and other first-person details | [Glossary](https://github.com/jnissenbaum18/city-salvage/blob/truck-game-final/GLOSSARY.md), which still describes the original, larger game |
 | Board-game mechanics to borrow | [Mechanics list](2026-12-22-board-game-mechanics.md) |
 
 Not parked: the Operator as a support player, the Cab rules, Suits as roles, bases that pack up and move, Drop-offs, and the [playtest scorecard](../scorecard.md).

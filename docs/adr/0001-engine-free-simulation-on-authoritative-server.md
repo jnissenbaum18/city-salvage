@@ -1,5 +1,7 @@
 # Game logic is engine-free and runs on an authoritative server
 
+**Update (26 Dec 2026):** written for the Truck game. The decision stands for Hero, Army, Factory. Only the engine changes: the client is top-down Canvas 2D, so read "Babylon.js" as that.
+
 The first version of City Salvage renders with Babylon.js in the browser so it can be prototyped quickly and shared with friends, but it may later move to a more capable engine. We therefore keep all game logic in a simulation that has no dependency on any rendering engine, and run it on a hosted server that is the source of truth for the game. Browsers send inputs and draw the state they receive.
 
 ## Considered Options

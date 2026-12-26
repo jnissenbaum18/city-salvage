@@ -1,5 +1,7 @@
 # Spec: first demo of the hero, army and factory game
 
+> **Update, 26 Dec 2026:** much of this describes the original demo. The [progress note of 23 Dec](2026-12-23-james-progress-for-peter.md) changes belts, talents, Units and XP, and [HANDOFF.md](../../HANDOFF.md) wins over both. The "Agreed change" sections at the end are current.
+
 **Draft, 22 Dec 2026. A first version is built: `prototypes/hero-army-factory.html`.** What changed while building is [at the end](#changes-made-while-building). Based on the [one-page description](2026-12-22-hero-army-factory-one-page.md) and [the notes](2026-12-22-hero-army-factory.md). Lines marked **(new)** are Claude's proposals that Peter and James haven't seen. All numbers are starting points to tune.
 
 ## What the demo should tell us
@@ -232,6 +234,7 @@ Peter wants quick ways for each player to show what they're making and for teamm
 | 44 (a monster) | 3 | 16 / 14 | About 29 / 7 |
 
 - It covers the XP that is shared now: mining cycles and kills. XP for damage stays personal, as in version 2.
+- **James, 26 Dec (Peter hasn't seen it):** this is the general rule, so destroying a building is split the same way, and a new XP source uses it by default. A kill by the Core is divided evenly. The [handoff](../../HANDOFF.md#xp) has every source and exception.
 - The total XP is the same, so team levels aren't affected directly. Playing alone doesn't change.
 - Keep fractions of XP instead of rounding. With 10 XP in a team of 3, rounding down would leave each teammate 1 XP instead of 1.7. **(new)**
 
