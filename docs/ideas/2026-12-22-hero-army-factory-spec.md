@@ -234,6 +234,7 @@ Peter wants quick ways for each player to show what they're making and for teamm
 | 44 (a monster) | 3 | 16 / 14 | About 29 / 7 |
 
 - It covers the XP that is shared now: mining cycles and kills. XP for damage stays personal, as in version 2.
+- **James, 26 Dec (Peter hasn't seen it), replacing part of the line above:** monsters give no XP for hits. All of a monster's XP comes on the kill, by this split. A Beast's 79.2 is what its hits and kill used to pay together.
 - **James, 26 Dec (Peter hasn't seen it):** this is the general rule, so destroying a building is split the same way, and a new XP source uses it by default. A kill by the Core is divided evenly. The [handoff](../../HANDOFF.md#xp) has every source and exception.
 - The total XP is the same, so team levels aren't affected directly. Playing alone doesn't change.
 - Keep fractions of XP instead of rounding. With 10 XP in a team of 3, rounding down would leave each teammate 1 XP instead of 1.7. **(new)**

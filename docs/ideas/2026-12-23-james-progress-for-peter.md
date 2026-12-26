@@ -54,7 +54,7 @@ This is the change James most wants you to see. XP now comes from the building o
 **Kills**
 
 - Killing an enemy Unit, champion or neutral monster splits the kill XP the same way, with the leftover going to the killer. A 44 XP monster in a team of 3 gives 16 / 14 / 14.
-- XP for *damage* before the kill still goes to whoever dealt it. Destroying a building still rewards only the player who did it. *(Changed 26 Dec 2026: it uses the XP split. See the [handoff](../../HANDOFF.md#xp).)*
+- XP for *damage* before the kill still goes to whoever dealt it. *(Changed 26 Dec 2026 for monsters: they give all their XP on the kill.)* Destroying a building still rewards only the player who did it. *(Changed 26 Dec 2026: it uses the XP split. See the [handoff](../../HANDOFF.md#xp).)*
 
 **Arrows:** a Fletcher's cycle gives its owner 10 XP, unshared, because arrows aren't mined.
 
