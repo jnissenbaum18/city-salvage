@@ -73,6 +73,13 @@ Question 2, the XP system, is settled above.
 - **Not yet reviewed:** repair details, talent numbers, passive gold and Healer strength, all flagged in the progress note.
 - **AI balance under fog.** The prototype's AI saw the whole map, so its match results won't carry over.
 
+## Balance: left for future passes
+
+James decided on 26 Dec not to balance either of these yet. Don't tune for them until James asks. Numbers are from 32 AI 5v5s on the prototype.
+
+- **Sides.** Blue won 22, against 18 when both teams used the same AI rules. The teammate-only AI rules may explain some of it. It isn't proven, and other asymmetries (who acts first, team-0-only vision) haven't been measured.
+- **Match length.** With XP on the kill the median was 17.1 minutes and the longest 38.5, against a 15 to 20 minute target. With gold on the kill as well, one match hadn't ended after 40.
+
 ## Next, not in the PvE rewrite
 
 - **Team requests** (Peter, 23 Dec): see the [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md#next-idea-team-requests-not-built-23-dec-2026). Peter plays James's version before it's built.
@@ -105,7 +112,6 @@ Question 2, the XP system, is settled above.
 | Fog leaks: the placement preview, inspected health, destroyed buildings, new wrecks, meteors | The page and `canPlace` |
 | "Under attack" alerts exist only for team 0 | `hurt` |
 | AI can't make steel | `STEEL_AI` is off |
-| Blue wins more AI 5v5s | Possibly the teammate-only AI rules. Not proven |
 
 ## Known issues, for later
 

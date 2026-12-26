@@ -36,6 +36,10 @@ Each phase is one branch, and ends with James's review.
 | 7 | **Full PvE** | AI roles and teammates, difficulty, balance runs, UI polish | A scored playtest is at least as good as one of the prototype (score that by phase 4), which is then retired | |
 | Later | **PvP, team requests, hosting and security** | | Planned separately | |
 
+## Deferred
+
+Balancing the two sides and match length is for future passes, after the game works. See [HANDOFF.md](../HANDOFF.md#balance-left-for-future-passes). Phases report both and don't tune for them.
+
 ## The lobby
 
 Port the connection, room and reconnect code, but not the Truck game's matchmaking. The lobby itself is the one in the [spec](ideas/2026-12-22-hero-army-factory-spec.md#version-3-teams-ai-teammates-and-a-lobby-built-23-dec-2026): a host, five seats, AI or open places, and AI takes over for someone who leaves until they reconnect. For testing, phase 1 also lets people take seats on both teams.
