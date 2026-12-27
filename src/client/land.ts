@@ -1,7 +1,7 @@
 // The ground, painted once a match. All of it is public.
 
 import type { Area } from '../sim/basics.ts'
-import { WORLD } from '../sim/content/map.ts'
+import { worldSize } from '../sim/map/shape.ts'
 import type { GameMap, MapNode } from '../sim/map/types.ts'
 import { SLANT } from './look.ts'
 
@@ -13,19 +13,20 @@ const scatter = (n: number): number => {
 }
 
 export function paintLand(map: GameMap): HTMLCanvasElement {
+  const world = worldSize(map)
   const canvas = document.createElement('canvas')
-  canvas.width = WORLD.width * DETAIL
-  canvas.height = WORLD.height * SLANT * DETAIL
+  canvas.width = world.width * DETAIL
+  canvas.height = world.height * SLANT * DETAIL
   const g = canvas.getContext('2d')!
   g.scale(DETAIL, DETAIL)
   g.fillStyle = '#87a663'
-  g.fillRect(0, 0, WORLD.width, WORLD.height * SLANT)
+  g.fillRect(0, 0, world.width, world.height * SLANT)
 
   for (let i = 0; i < 260; i++) {
     g.fillStyle = i % 2 ? 'rgba(168,196,120,.16)' : 'rgba(98,132,76,.14)'
     const radius = 50 + scatter(i * 3.1) * 120
     g.beginPath()
-    g.ellipse(scatter(i) * WORLD.width, scatter(i + 0.5) * WORLD.height * SLANT, radius, radius * SLANT, 0, 0, Math.PI * 2)
+    g.ellipse(scatter(i) * world.width, scatter(i + 0.5) * world.height * SLANT, radius, radius * SLANT, 0, 0, Math.PI * 2)
     g.fill()
   }
   for (const core of map.cores) {

@@ -8,6 +8,12 @@ export type Changes = {
   tick: number
   you?: View['you']
   players?: View['players']
+  remembered?: View['remembered']
+  bolts?: View['bolts']
+  meteors?: View['meteors']
+  result?: View['result']
+  /** Not what changed, but what was witnessed since the last update. */
+  events?: View['events']
   /** A new entity in full, or only the fields of a known one that changed. */
   entities?: ({ id: EntityId } & Partial<Seen>)[]
   gone?: EntityId[]
@@ -22,6 +28,11 @@ export function changesBetween(before: View, after: View): Changes {
   const changes: Changes = { tick: after.tick }
   if (!alike(before.you, after.you)) changes.you = after.you
   if (!alike(before.players, after.players)) changes.players = after.players
+  if (!alike(before.remembered, after.remembered)) changes.remembered = after.remembered
+  if (!alike(before.bolts, after.bolts)) changes.bolts = after.bolts
+  if (!alike(before.meteors, after.meteors)) changes.meteors = after.meteors
+  if (!alike(before.result, after.result)) changes.result = after.result
+  if (after.events.length) changes.events = after.events
 
   const known = new Map(before.entities.map((e) => [e.id, e]))
   const updated: ({ id: EntityId } & Partial<Seen>)[] = []
@@ -53,9 +64,15 @@ export function applyChanges(before: View, changes: Changes): View {
   for (const update of changes.entities ?? []) entities.set(update.id, { ...entities.get(update.id), ...update } as Seen)
   return {
     tick: changes.tick,
+    test: before.test,
     you: changes.you ?? before.you,
     players: changes.players ?? before.players,
     entities: [...entities.values()].sort((a, b) => a.id - b.id),
+    remembered: changes.remembered ?? before.remembered,
+    bolts: changes.bolts ?? before.bolts,
+    meteors: changes.meteors ?? before.meteors,
+    events: changes.events ?? [],
+    result: changes.result ?? before.result,
     visible: edited(before.visible, changes.shown, changes.hidden),
     explored: edited(before.explored, changes.explored),
   }

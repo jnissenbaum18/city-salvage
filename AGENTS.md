@@ -2,6 +2,8 @@
 
 This repo (still named `city-salvage`) is being rewritten as **Hero, Army, Factory**, a top-down team strategy game. It used to be the Truck game, a co-op FPS + RTS. That game is parked in git tags: don't build from it.
 
+**A new session starts at [HANDOFF.md, "Start here"](HANDOFF.md#start-here-session-of-26-dec-2026-ended):** the branch to be on, what's done, what's next, what to ask James. To move work between a workspace and James's repo, follow [docs/james-git-sync.md](docs/james-git-sync.md).
+
 Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roadmap.md](docs/roadmap.md) (the current phase) and [GLOSSARY.md](GLOSSARY.md) (the game's terms; use them) before changing anything.
 
 ## When sources disagree
@@ -23,10 +25,15 @@ Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roa
 
 ## Working
 
+- Keep testing light until the refactor is finished: type-check, scenarios and one browser pass. List small bugs in HANDOFF.md for the smoothing pass instead of fixing them.
 - One roadmap phase at a time, on its own branch. Stop for James's review at the end of each.
 - Port behavior from the prototype. Don't copy its code wholesale.
 - The prototypes are references. Change one only when James asks.
-- Every rule gets a named scenario. After any change, run `npm run check` and `npm run scenarios`. The PvP guard (`scenarios/leaks.ts`) must always pass.
+- Every rule gets a named scenario. After any change, run `npm run check` and `npm run scenarios`. The PvP guard (`scenarios/leaks.ts`) and fairness (`scenarios/fairness.ts`) must always pass.
+- A kind of Unit, monster or building is a line in `src/sim/content/kinds.ts`. Rules test its shape or role, not its name.
+- Map sizes come from the GameMap in hand. Only the generator reads `content/map.ts`.
+- `scenarios/boundaries.ts` enforces who may use what.
+- Hits are decided during a tick and land at its end. Never let the order things are listed in decide a fight, and break ties with `wins()`.
 - `src/sim/` is rules only: no browser, Node or network. `src/sim/view.ts` is the only place that decides what a Player may know.
 
 ## Agent skills

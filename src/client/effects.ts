@@ -1,0 +1,80 @@
+// Short-lived marks of what this Team witnessed. Nothing here is invented: it's all from the View's events.
+
+import { ABILITIES } from '../sim/content/abilities.ts'
+import type { View } from '../sim/view.ts'
+import { SLANT, sideLook } from './look.ts'
+
+type Event = View['events'][number]
+
+function lifeOf(event: Event): number {
+  if (event.type === 'shot') return 160
+  if (event.type === 'fell') return 500
+  if (event.type === 'landed') return 600
+  return 400
+}
+
+export function createEffects() {
+  let live: { event: Event; since: number; life: number }[] = []
+
+  return {
+    clear(): void {
+      live = []
+    },
+    add(events: readonly Event[], now: number): void {
+      for (const event of events) if (event.type !== 'alarm') live.push({ event, since: now, life: lifeOf(event) })
+    },
+    draw(g: CanvasRenderingContext2D, now: number): void {
+      live = live.filter(({ since, life }) => now - since < life)
+      for (const { event, since, life } of live) drawOne(g, event, (now - since) / life)
+    },
+  }
+}
+
+export type Effects = ReturnType<typeof createEffects>
+
+function ring(g: CanvasRenderingContext2D, x: number, y: number, radius: number): void {
+  g.beginPath()
+  g.ellipse(x, y * SLANT, radius, radius * SLANT, 0, 0, Math.PI * 2)
+}
+
+function drawOne(g: CanvasRenderingContext2D, event: Event, part: number): void {
+  switch (event.type) {
+    case 'shot': {
+      const { from, to, by, team } = event
+      const color = sideLook(team).color
+      if (from && to && (by === 'core' || by === 'tower' || by === 'champion')) {
+        const up = by === 'core' ? 84 : by === 'tower' ? 54 : 18
+        const end = Math.min(1, part + 0.4)
+        const at = (t: number): [number, number] => [from.x + (to.x - from.x) * t, (from.y + (to.y - from.y) * t) * SLANT - up * (1 - t) - 12 * t]
+        g.strokeStyle = team === null ? color : '#eaf4ff'
+        g.lineWidth = by === 'champion' ? 3 : 4.5
+        g.beginPath()
+        g.moveTo(...at(part))
+        g.lineTo(...at(end))
+        g.stroke()
+      } else if (to) {
+        g.fillStyle = from ? '#fff0c8' : '#ffb36b'
+        g.fillRect(to.x - 3, to.y * SLANT - 17, 6 * (1 - part) + 2, 6 * (1 - part) + 2)
+      }
+      return
+    }
+    case 'fell':
+      g.fillStyle = `rgba(245,240,225,${0.6 * (1 - part)})`
+      ring(g, event.at.x, event.at.y, (event.kind === 'core' ? 70 : event.kind === 'tower' ? 45 : 14) * (0.6 + part))
+      g.fill()
+      return
+    case 'landed':
+      g.fillStyle = `rgba(255,${Math.round(170 - part * 90)},70,${0.75 * (1 - part)})`
+      ring(g, event.at.x, event.at.y, ABILITIES.meteor.radius * (0.5 + part * 0.5))
+      g.fill()
+      return
+    case 'cast': {
+      const ability = ABILITIES[event.ability]
+      const radius = 'radius' in ability && event.ability !== 'meteor' ? ability.radius : 40
+      g.strokeStyle = event.ability === 'warCry' || event.ability === 'rage' ? '#ff9d3c' : sideLook(event.team).color
+      g.lineWidth = 7 * (1 - part) + 1
+      ring(g, event.at.x, event.at.y, radius * (0.3 + 0.7 * part))
+      g.stroke()
+    }
+  }
+}

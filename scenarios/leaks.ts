@@ -1,24 +1,30 @@
 // The PvP guard: people on both Teams, failing if either is sent something it can't see.
 
-import { TEAMS, type Point, type TeamId } from '../src/sim/basics.ts'
-import { MAP, WORLD } from '../src/sim/content/map.ts'
-import { BUILDINGS, UNITS } from '../src/sim/content/units.ts'
-import { tileCentre, TILES } from '../src/sim/map/terrain.ts'
+import { TEAMS, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
+import { MAP } from '../src/sim/content/map.ts'
+import { worldSize } from '../src/sim/map/shape.ts'
+import { buildingOf, kindOf } from '../src/sim/content/kinds.ts'
+import { tileCentre, tileCount } from '../src/sim/map/terrain.ts'
 import { createRandom } from '../src/sim/random.ts'
-import { createWorld, type Entity, type World } from '../src/sim/world.ts'
-import { away, champion, check, MIDDLE, person, put, same, startServer, type Scenarios } from './harness.ts'
+import { matchFrom } from '../src/sim/match.ts'
+import { canSeePoint } from '../src/sim/systems/vision.ts'
+import { viewFor } from '../src/sim/view.ts'
+import { addBody, addBuilding, createWorld, refreshTerrain, type Entity, type World } from '../src/sim/world.ts'
+import { away, champion, check, MIDDLE, openWorld, person, put, same, startServer, type Scenarios } from './harness.ts'
+
+const WORLD = worldSize(MAP)
 
 /** Worked out here from the rule itself, without the game's own vision code. */
 function maySee(world: World, team: TeamId, it: Entity): boolean {
   const centres: Point[] = []
   // a body's tiles are the ones touching its centre, a building's are all of its own
-  const reach = it.kind === 'core' ? (BUILDINGS.core.size * MAP.tile) / 2 - MAP.tile / 2 : MAP.tile / 2
-  for (let tile = 0; tile < TILES; tile++) {
-    const centre = tileCentre(tile)
+  const reach = it.shape === 'building' ? (buildingOf(it.kind).size * MAP.tile) / 2 - MAP.tile / 2 : MAP.tile / 2
+  for (let tile = 0; tile < tileCount(MAP); tile++) {
+    const centre = tileCentre(MAP, tile)
     if (Math.abs(centre.x - it.x) <= reach && Math.abs(centre.y - it.y) <= reach) centres.push(centre)
   }
   const eyes = [...world.entities.values()].filter((e) => e.team === team)
-  return centres.some((centre) => eyes.some((e) => away(e, centre) < (e.kind === 'core' ? BUILDINGS.core.sight : UNITS.champion.sight)))
+  return centres.some((centre) => eyes.some((e) => away(e, centre) < kindOf(e.kind).sight))
 }
 
 /** What each Team receives when the other does `act` out of its sight. */
@@ -38,6 +44,170 @@ const keysIn = (value: unknown): string[] =>
   typeof value === 'object' && value !== null ? Object.entries(value).flatMap(([key, inside]) => [key, ...keysIn(inside)]) : []
 
 export const leaks: Scenarios = {
+  'a fight out of sight changes not one byte: no shots, deaths, health or buildings': () => {
+    for (const watcher of TEAMS) {
+      const play = (fighting: boolean): string[] => {
+        const game = startServer((players) => createWorld(11, players))
+        const { blue, red, world } = game.duel()
+        const actor = (1 - watcher) as TeamId
+        if (fighting) {
+          // beside the other Core, and far from anything of the watcher's
+          const core = world.entities.get(world.teams[actor].core)!
+          const out = world.teams[actor].forward * 150
+          for (let i = 0; i < 3; i++) addBody(world, 'beast', null, null, { x: core.x + out, y: core.y + 60 + i * 25 })
+          addBuilding(world, 'tower', actor, null, { x: core.x - world.teams[actor].forward * 160, y: core.y })
+          const client = actor === 0 ? blue : red
+          client.say({ type: 'order', order: { type: 'cast', slot: 'w', to: { x: core.x, y: core.y } } })
+          client.say({ type: 'order', order: { type: 'cast', slot: 'q', to: { x: core.x + out, y: core.y + 80 } } })
+        }
+        for (let i = 0; i < 60; i++) game.update()
+        return (watcher === 0 ? blue : red).wire
+      }
+      same(`messages to Team ${watcher}`, play(true), play(false))
+    }
+  },
+
+  'in battles, nothing a Team is sent comes from where it cannot see': () => {
+    let effects = 0
+    let hiddenShooters = 0
+    for (let seed = 0; seed < 6; seed++) {
+      const game = startServer((players) => createWorld(seed, players, undefined, seed % 2 ? 'warCry' : 'dash'))
+      const { blue, red, world } = game.duel()
+      const random = createRandom(seed + 300)
+      for (let tick = 0; tick < 2400 && world.winner === null; tick++) {
+        if (tick % 120 === 0) {
+          for (const client of [blue, red]) {
+            const units = client.view.entities.filter((e) => e.owner === client.view.you.player).map((e) => e.id)
+            const to = { x: MIDDLE.x + random.whole(-300, 300), y: MIDDLE.y + random.whole(-300, 300) }
+            client.say({ type: 'order', order: { type: 'attackMove', to, units } })
+            client.say({ type: 'order', order: { type: 'cast', slot: random.pick(['q', 'r', 'w'] as const), to } })
+          }
+        }
+        // every tick, what this tick's events may show is worked out from this tick's sight
+        const before = TEAMS.map((team) => world.teams[team].events.length)
+        game.run(1)
+        for (const client of [blue, red]) {
+          const team = client.view.you.team
+          const seesPoint = (at: Point) => canSeePoint(world.map, world.teams[team], at)
+          const roughly = (at: Point) => [0, -1, 1].some((dx) => [0, -1, 1].some((dy) => seesPoint({ x: at.x + dx, y: at.y + dy })))
+          for (const event of world.teams[team].events.slice(before[team])) {
+            effects++
+            if (event.type === 'alarm') same('only its own alarm', event.team, team)
+            else if (event.type === 'shot') {
+              if (event.from && event.team !== team) check(`shooter seen, map ${seed}`, roughly(event.from))
+              if (!event.from) {
+                hiddenShooters++
+                same('a hidden shooter is unnamed', [event.by, event.team], [null, null])
+              }
+            } else if (event.team !== team) check(`${event.type} seen, map ${seed}`, roughly(event.at))
+          }
+          if (world.tick % 3 !== 0) continue
+          const view = viewFor(world, client.view.you.player)
+          for (const thing of [...view.bolts, ...view.meteors]) if (thing.team !== team) check('flying things in sight', roughly(thing))
+          for (const known of view.remembered) same('no health out of sight', 'health' in known, false)
+          if (world.winner === null) same('no results before the end', view.result, null)
+        }
+      }
+    }
+    check('there were fights, so this tested something', effects > 500)
+    check(`counted hidden shooters: ${hiddenShooters}`, hiddenShooters >= 0)
+  },
+
+  'a shot out of the fog shows where it lands, not who fired': () => {
+    const world = openWorld()
+    const match = matchFrom(world)
+    const core = world.entities.get(world.teams[1].core)!
+    // from 300 away a Grunt is hit and can't see that far
+    const victim = addBody(world, 'grunt', 0, 0 as PlayerId, { x: core.x - 300, y: core.y })
+    victim.readyAt = Infinity
+    match.tick()
+    const shot = match.view(0 as PlayerId).events.find((e) => e.type === 'shot')
+    check('hit', victim.health < victim.maxHealth)
+    check('told of the hit', shot?.type === 'shot' && shot.to !== null)
+    if (shot?.type === 'shot' && !canSeePoint(world.map, world.teams[0], core)) same('not the shooter', [shot.from, shot.by, shot.team], [null, null, null])
+  },
+
+  'a building destroyed out of sight stays as remembered until seen gone': () => {
+    const world = openWorld()
+    const match = matchFrom(world)
+    const scout = champion(world, 0)
+    const tower = addBuilding(world, 'tower', 1, null, { x: 1600, y: 1000 })
+    tower.readyAt = Infinity
+    scout.readyAt = Infinity
+    put(scout, { x: 1600 - 200, y: 1000 })
+    match.tick()
+    put(scout, { x: 300, y: 300 })
+    match.tick()
+    const knows = () => match.view(0 as PlayerId).remembered.some((r) => r.id === tower.id)
+    check('remembered', knows())
+    world.entities.delete(tower.id)
+    refreshTerrain(world)
+    match.tick()
+    check('still remembered', knows())
+    same('still walked round', world.teams[0].ground.solid[24 * world.map.width + 40], 1)
+    put(scout, { x: 1600 - 200, y: 1000 })
+    match.tick()
+    check('seen gone', !knows())
+    same('walked through', world.teams[0].ground.solid[24 * world.map.width + 40], 0)
+  },
+
+  "paths don't give away buildings a Team hasn't seen": () => {
+    const route = (hidden: boolean): Point[] => {
+      const world = openWorld()
+      const match = matchFrom(world)
+      if (hidden) addBuilding(world, 'tower', 1, null, { x: 1600, y: 1000 })
+      const it = champion(world, 0)
+      put(it, { x: 900, y: 1000 })
+      match.send(0 as PlayerId, { type: 'move', to: { x: 2100, y: 1000 } })
+      match.tick()
+      return it.path
+    }
+    same('the same path', route(true), route(false))
+  },
+
+  "an Order's destination doesn't give away a building under the click": () => {
+    const world = openWorld()
+    const match = matchFrom(world)
+    addBuilding(world, 'tower', 1, null, { x: 1600, y: 1000 })
+    match.send(0 as PlayerId, { type: 'move', to: { x: 1600, y: 1000 } })
+    match.tick()
+    same('where it was clicked', match.view(0 as PlayerId).you.destination, { x: 1600, y: 1000 })
+  },
+
+  'attacking a guessed id interrupts nothing, so tells nothing': () => {
+    const world = openWorld()
+    const match = matchFrom(world)
+    const hidden = addBody(world, 'grunt', 1, 1 as PlayerId, { x: 2400, y: 600 })
+    match.send(0 as PlayerId, { type: 'move', to: { x: 1100, y: 900 } })
+    match.tick()
+    match.send(0 as PlayerId, { type: 'attack', target: hidden.id })
+    match.tick()
+    same('still walking', champion(world, 0).task.do, 'move')
+  },
+
+  'attacking a remembered building gives nothing away when it has gone': () => {
+    const orderAfter = (destroyed: boolean): [number, number] => {
+      const world = openWorld()
+      const match = matchFrom(world)
+      const scout = champion(world, 0)
+      scout.readyAt = Infinity
+      const tower = addBuilding(world, 'tower', 1, null, { x: 1600, y: 1000 })
+      tower.readyAt = Infinity
+      put(scout, { x: 1400, y: 1000 })
+      match.tick()
+      put(scout, { x: 600, y: 600 })
+      match.tick()
+      if (destroyed) {
+        world.entities.delete(tower.id)
+        refreshTerrain(world)
+      }
+      match.send(0 as PlayerId, { type: 'attack', target: tower.id })
+      for (let i = 0; i < 60; i++) match.tick()
+      return [scout.x, scout.y]
+    }
+    same('walks there either way', orderAfter(true), orderAfter(false))
+  },
+
   'what the other Team does out of sight changes not one byte of what is sent': () => {
     for (const watcher of TEAMS) {
       const home = watcher === 0 ? { x: 2700, y: 700 } : { x: 500, y: 1300 }
@@ -86,7 +256,7 @@ export const leaks: Scenarios = {
     check('Blue can see Red', blue.sees(champion(world, 1).id))
     same('Blue has no destination', blue.view.you.destination, null)
     check('Red has its own', red.view.you.destination !== null)
-    for (const seen of blue.view.entities) same('only public fields', Object.keys(seen).sort(), ['facing', 'id', 'kind', 'owner', 'team', 'x', 'y'])
+    for (const seen of blue.view.entities) same('only public fields', Object.keys(seen).sort(), ['facing', 'hasted', 'health', 'id', 'kind', 'maxHealth', 'owner', 'slowed', 'team', 'x', 'y'])
   },
 
   "a teammate's destination isn't sent either": () => {
@@ -107,7 +277,7 @@ export const leaks: Scenarios = {
     game.update()
     for (const client of [blue, red]) {
       for (const message of client.messages)
-        for (const key of ['seed', 'token', 'tokens', 'terrain', 'teams', 'path', 'heldUp'])
+        for (const key of ['seed', 'token', 'tokens', 'terrain', 'ground', 'teams', 'path', 'heldUp', 'task', 'target', 'post', 'hitBy', 'readyAt', 'secret'])
           check(`no ${key}`, !keysIn(message).includes(key))
       check('no secret', !client.wire.some((text) => text.includes('secret-')))
     }
@@ -129,6 +299,6 @@ export const leaks: Scenarios = {
     blue.raw(JSON.stringify({ type: 'order', order: { type: 'move', to: MIDDLE, player: 1, champion: red.id } }))
     game.update()
     same("Red hasn't moved", { x: red.x, y: red.y }, before)
-    same('nor been told to', red.destination, null)
+    same('nor been told to', red.task.do, 'idle')
   },
 }

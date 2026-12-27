@@ -1,3 +1,4 @@
+// What the generator makes. Only it reads this: everything else takes sizes from the GameMap it's given.
 // The shape of every map. Written for the first Team: everything is turned around for the second, so it's always fair.
 // Positions and sizes are in tiles.
 
@@ -66,4 +67,3 @@ export const MAP = {
 } as const
 
 export type CampKind = (typeof MAP.camps)[number]
-export const WORLD = { width: MAP.width * MAP.tile, height: MAP.height * MAP.tile }

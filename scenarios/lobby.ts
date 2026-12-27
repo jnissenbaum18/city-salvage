@@ -132,7 +132,7 @@ export const lobby: Scenarios = {
     blue.leave()
     game.update()
     same('told', red.view.players[0]?.connected, false)
-    check('stopped', [...world.entities.values()].every((e) => e.kind !== 'champion' || e.destination === null))
+    check('stopped', [...world.entities.values()].every((e) => e.shape !== 'body' || e.destination === null))
   },
 
   'the same person in a second window replaces the first': () => {
@@ -229,6 +229,30 @@ export const lobby: Scenarios = {
     check('still host at 59 seconds', red.state.lobby?.host !== red.state.you)
     game.run(1 * TICKS_PER_SECOND + 1)
     same('host passed at 60', red.state.lobby?.host, red.state.you)
+  },
+
+  'only the host turns on the Combat test': () => {
+    const game = startServer()
+    const a = game.connect('A', 0)
+    const b = game.connect('B', 1)
+    b.say({ type: 'setTest', test: 'dash' })
+    same('refused', a.state.lobby?.test, 'off')
+    a.say({ type: 'setTest', test: 'dash' })
+    same('on', b.state.lobby?.test, 'dash')
+  },
+
+  'Play again starts straight into another match, once one is over': () => {
+    const game = startServer()
+    const { blue, red, world } = game.duel()
+    blue.say({ type: 'start' })
+    same('not during a match', game.worlds.length, 1)
+    world.winner = 0
+    game.update()
+    red.say({ type: 'start' })
+    same('host only', game.worlds.length, 1)
+    blue.say({ type: 'start' })
+    same('another', game.worlds.length, 2)
+    same('a fresh one', [blue.view.result, red.view.result], [null, null])
   },
 
   'rooms are separate': () => {

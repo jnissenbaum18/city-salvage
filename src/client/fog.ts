@@ -1,17 +1,17 @@
 // Fog of war as the server sees it: one pixel a tile, stretched so the edges are soft.
 
-import { MAP } from '../sim/content/map.ts'
+import type { Grid } from '../sim/map/shape.ts'
 import type { View } from '../sim/view.ts'
 
 const NEVER_SEEN = 208
 const SEEN_BEFORE = 118
 
-export function createFog() {
+export function createFog(map: Grid) {
   const canvas = document.createElement('canvas')
-  canvas.width = MAP.width
-  canvas.height = MAP.height
+  canvas.width = map.width
+  canvas.height = map.height
   const g = canvas.getContext('2d')!
-  const image = g.createImageData(MAP.width, MAP.height)
+  const image = g.createImageData(map.width, map.height)
   let visible: number[] | null = null
   let explored: number[] | null = null
 

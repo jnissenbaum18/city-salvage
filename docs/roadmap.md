@@ -26,14 +26,15 @@ Each phase is one branch, and ends with James's review.
 
 | # | Phase | What gets built | Done when | State |
 |---|---|---|---|---|
-| 0 | **Cleanup** | Remove the old game, rewrite the docs | An agent opening the repo describes the new game | In review |
-| 1 | **Skeleton** | Server, lobby, map, Champion movement, team vision | Two browsers move Champions, and opposite teams can't see each other through fog | In review |
-| 2 | **Combat** | Attacks, abilities, Grunts, Towers, monsters, Core, siege time (Units and Towers placed by scenarios until phase 3) | A match can be won and lost | |
+| 0 | **Cleanup** | Remove the old game, rewrite the docs | An agent opening the repo describes the new game | Built |
+| 1 | **Skeleton** | Server, lobby, map, Champion movement, team vision | Two browsers move Champions, and opposite teams can't see each other through fog | Built |
+| 2 | **Combat** | Attacks, abilities, Grunts, Towers, monsters, Core, siege time (Units and Towers placed by scenarios until phase 3) | A match can be won and lost | In review |
 | 3 | **Economy and basic refining** | Gold, building, Builders, Barracks, population, Walls, levels, the XP rule, the talent system. Basic refining: Quarry, Lumber Camp and its forest rule, Masonry, Sawmill, Belts, Ports, Storage, production rewards | You can grow from one Champion to an army, stone and planks flow from node to Core, a cut belt stops them, delivery pays nothing, and every XP source that exists so far has a scenario (the rest get theirs as they arrive) | |
 | 4 | **Basic AI** | An opponent written against team views that builds, trains, scouts, defends, attacks and runs a stone and a plank line, with its Lumber Camps beside forests | **First playable PvE, with all three Branches worth testing. Peter and James playtest before phase 5** | |
 | 5 | **Advanced factory** | Splitters, Underpasses, Fletcher, Archer Towers, Steelworks, wreckage, repair, and the AI's use of them | Arrow and steel lines deliver, lines can split and cross, wreckage can be repaired | |
 | 6 | **Full content** | All seven army Units, every talent, gear and the Forge, the big monster, contested nodes | Everything in the prototype exists | |
 | 7 | **Full PvE** | AI roles and teammates, difficulty, balance runs, UI polish | A scored playtest is at least as good as one of the prototype (score that by phase 4), which is then retired | |
+| Then | **Smoothing** | The bugs and rough edges listed in the handoff, then balance | James is happy with how it plays | |
 | Later | **PvP, team requests, hosting and security** | | Planned separately | |
 
 ## Deferred

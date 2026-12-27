@@ -29,7 +29,7 @@ const TYPES: Record<string, string> = {
   '.map': 'application/json',
 }
 
-const game = createServer((players) => createMatch(randomInt(2 ** 31), players, () => randomInt(1, 2_000_000_000)))
+const game = createServer((players, test) => createMatch(randomInt(2 ** 31), players, () => randomInt(1, 2_000_000_000), test))
 
 const http = createHttpServer((request, response) => {
   // not new URL(): it throws on some requests, such as //
