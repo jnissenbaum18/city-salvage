@@ -1,12 +1,38 @@
-# City Salvage: notes for coding agents
+# Hero, Army, Factory: notes for coding agents
 
-Start with [README.md](README.md), [HANDOFF.md](HANDOFF.md) (every design decision) and [GLOSSARY.md](GLOSSARY.md) (the game's terms; use them). Run `npm run scenarios` after any change to the simulation.
+This repo (still named `city-salvage`) is being rewritten as **Hero, Army, Factory**, a top-down team strategy game. It used to be the Truck game, a co-op FPS + RTS. That game is parked in git tags: don't build from it.
+
+Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roadmap.md](docs/roadmap.md) (the current phase) and [GLOSSARY.md](GLOSSARY.md) (the game's terms; use them) before changing anything.
+
+## When sources disagree
+
+1. [HANDOFF.md](HANDOFF.md), [docs/adr/](docs/adr/) as updated, and the "Agreed change" sections at the end of the [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md).
+2. [James's progress note of 23 Dec](docs/ideas/2026-12-23-james-progress-for-peter.md).
+3. The behavior of `prototypes/hero-army-factory-2.html`, except the known bugs and differences listed in HANDOFF.md.
+4. The rest of the spec, then the other notes in `docs/ideas/`.
+
+## Rules that always hold
+
+- **Rewards come when something is finished,** through the building that made it. Moving items never earns gold or XP.
+- **Items never record an owner.** Don't add producer or player fields to items.
+- **One split, for XP and kill gold:** the earner keeps half, and the other half is divided evenly across the team, earner included. HANDOFF.md lists the only exceptions.
+- **AI obeys fog of war.** It gets its team's view and sends the orders a person could.
+- **No "player team".** Nothing may assume team 0 is the human or the only team with vision.
+- **The server is authoritative** and sends each team only what it may know (ADR 0001, ADR 0002).
+- **Provisional numbers are data,** in content files, never written into rules.
+
+## Working
+
+- One roadmap phase at a time, on its own branch. Stop for James's review at the end of each.
+- Port behavior from the prototype. Don't copy its code wholesale.
+- The prototypes are references. Change one only when James asks.
+- Every rule gets a named scenario. There is no `src/` or test suite until phase 1 creates them.
 
 ## Agent skills
 
 ### Issue tracker
 
-Issues, specs and wayfinder maps live in GitHub Issues on jnissenbaum18/city-salvage, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues, specs and wayfinder maps live in GitHub Issues on jnissenbaum18/city-salvage, via the `gh` CLI. See `docs/agents/issue-tracker.md`. Tickets from before 22 Dec 2026 describe the Truck game: check before building from one.
 
 ### Triage labels
 

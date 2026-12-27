@@ -1,309 +1,167 @@
-# City Salvage
+# Hero, Army, Factory
 
-A co-op game in which a team of one to five players enters an enemy-held city, gathers Salvage and Rocket Parts, and escapes by launching a Rocket built on their Truck. One player at a time, the Operator, can leave the first-person fight to command the team from the Truck's Cab.
+A top-down team strategy game in which two teams of one to five players each share a base, grow Champions, armies and factories, and try to destroy the other team's Core.
 
 ## Language
 
-### Players and roles
+### Players and teams
 
-**Operator**:
-The one player who commands the team from the Truck's Cab: from the passenger seat in Scanner Mode, or from the driver's seat in Drive Mode when the passenger seat is empty.
-_Avoid_: Commander, Truck player, RTS player
+**Player**:
+A person or AI with their own gold, level, talents, Units and Champion.
+_Avoid_: Operator, seat
 
-**Driver**:
-The player in the driver's seat. They are also the Operator unless someone is in the passenger seat.
-_Avoid_: Pilot, chauffeur
+**Team**:
+One to five Players sharing a Core, base, stone, planks, steel, team level and vision.
+_Avoid_: Crew, side, Party
 
-**Cab**:
-The front section of the Truck, with a driver's seat and a passenger seat. Players in the Cab can't be hurt.
-_Avoid_: Cockpit, command seat
+**Champion**:
+A Player's single character, with four abilities. It respawns at the Core.
+_Avoid_: Hero (that's the Branch), avatar
 
-**Ground Player**:
-A player not in the Cab, fighting in first person. A Ground Player in the back of the Truck can still be hurt.
-_Avoid_: FPS player, soldier
+**View**:
+Everything a Team is allowed to know at one moment. People and AI get the same kind.
+_Avoid_: Snapshot, state
 
-**Downed**:
-On the ground at zero health, unable to do anything, bleeding out until a teammate revives you or you die. Ground Players and the Stranded both go Downed.
-_Avoid_: Knocked, incapacitated, DBNO
+**Fog of war**:
+What hides the parts of the map that nothing of the Team's can see.
+_Avoid_: Scanner, Mapped, Observed
 
-**Revive**:
-To get a Downed teammate back up by staying beside them for a few seconds.
-_Avoid_: Res, pick up, heal
+### Progression
 
-**Corpse**:
-What a dead Ground Player or Stranded leaves behind, holding their belongings until someone takes them.
-_Avoid_: Body, death drop
+**Branch**:
+One of the three talent trees: Hero, Army or Engineer. A Player can mix them.
+_Avoid_: Class, role, Suit
 
-**Field Map**:
-The top-down map a Ground Player can open, showing the team's Mapped and Observed knowledge, Pings, Silhouettes and the Truck, with no command controls.
-_Avoid_: Minimap, radar
+**Step**:
+One row of a Branch, holding a choice of two talents or a single talent. Steps are bought in order.
+_Avoid_: Tier, node (that's on the map)
 
-**Ping**:
-A marker any player places for the team, on the Field Map or Scanner, or at whatever they are looking at. One placed on something that moves follows it while it is Observed.
-_Avoid_: Flare, callout
+**Talent**:
+What a point buys at a Step.
+_Avoid_: Research, perk
 
-**Silhouette**:
-An outline on a Ground Player's heads-up display, shown through walls, marking an entity that another friendly entity currently Observes: red for enemies, green for friendly entities.
-_Avoid_: Enemy Silhouette, wallhack, enemy marker
+**Level**:
+A Player's own progress. Each level gives one point.
+_Avoid_: Rank, veterancy
 
-### The Truck
+**Team level**:
+The whole Team's progress, from all its Players' XP.
+_Avoid_: Core upgrade
 
-**Truck**:
-The team's mobile home base, on which the Rocket is built. Its destruction means Defeat.
-_Avoid_: Vehicle, base
-
-**Drive Mode**:
-The Driver's mode for driving the Truck from a third-person camera behind it.
-_Avoid_: Third-person mode
-
-**Scanner Mode**:
-The Operator's mode for issuing commands to Units and the Truck through the Scanner.
-_Avoid_: RTS mode, command mode
-
-**Scanner**:
-The real-time, futuristic 3D radar representation of the city, showing only what the team has Mapped and currently Observes.
-_Avoid_: Radar, minimap, hologram
-
-**Module**:
-A square component built into the Truck's Module Slots, such as a Fabricator, Cargo Hold or Turret Mount, with its own health. Players use a Module by walking up to it. Modules can be deconstructed and rebuilt to reconfigure the Truck.
-_Avoid_: Part, attachment, room
-
-**Module Slot**:
-One cell of the Truck's three-dimensional grid of space. Each Module fills a box of Module Slots sized to it.
-_Avoid_: Socket, bay
-
-**Truck Expansion**:
-An upgrade that enlarges the Truck to hold more Module Slots, during which the Truck can't move. Expansions eventually make the Truck big enough to walk inside.
-_Avoid_: Truck upgrade, level-up
-
-**Fabricator**:
-The Module where Fabrication happens.
-_Avoid_: 3D printer, factory
-
-**Fabrication**:
-Turning Salvage into Units, turrets, guns, Upgrades and other items at the Fabricator.
-_Avoid_: Building, crafting
-
-**Construction**:
-Building and deconstructing Modules, and Truck Expansion. It happens on the Truck itself and needs no Fabricator.
-_Avoid_: Fabrication, assembly
-
-**Queue**:
-One of the Operator's three ordered lists of work: Fabrication, Construction and Research. Each does one Job at a time, alongside the others.
-_Avoid_: Build list, production line
-
-**Job**:
-One piece of work in a Queue, paid for when it is added and refunded if cancelled.
-_Avoid_: Order, task
-
-**Lock**:
-A mark a player puts on a Job they queued, so that no later Operator can cancel it.
-_Avoid_: Pin, reserve
-
-**Cargo Hold**:
-A Module that stores items, opened by walking up to it. The Large Cargo Hold is a bigger one.
-_Avoid_: Chest, storage, locker
-
-**Turret Mount**:
-A Module that holds one Auto Turret or Manned Turret.
-_Avoid_: Build slot, hardpoint
-
-**Manned Turret**:
-A turret on a Turret Mount that a Ground Player controls.
-_Avoid_: Gunner seat, mounted gun
-
-**Build Request**:
-A Ground Player's request that the Operator start a particular Fabrication or Research.
-_Avoid_: Order, vote
-
-**Truck Inventory**:
-Everything in the Built-in Hold and all working Cargo Holds together. Ground Players can take from it.
-_Avoid_: Locker, stash
-
-**Built-in Hold**:
-The small store that is part of the Truck itself and lasts as long as the Truck does.
-_Avoid_: Basic cargo hold, trunk
-
-**Auto Turret**:
-An automatic gun on a Turret Mount. Like a Manned Turret, it feeds itself turret ammo from the Truck Inventory.
-_Avoid_: Sentry, mounted gun
-
-**Research**:
-Spending Salvage at the Truck to unlock new technology or boost the whole team. Its steps form the tech tree's three branches: Armory, Engineering and Robotics.
-_Avoid_: Tech, upgrading
-
-**Standing Order**:
-What the Truck does by itself while nobody is in the Cab: Hold, Gather or Patrol. Set by the Operator.
-_Avoid_: Autopilot, AI Operator, auto mode
-
-**Resupply Pack**:
-A Fabricated item that restocks a Ground Player.
-_Avoid_: Ammo crate, supply drop
-
-**Repair Kit**:
-A Fabricated item a Ground Player uses up to repair the Truck or one Module.
-_Avoid_: Toolkit, wrench
-
-### Gear
+**Earner**:
+The Player who gets the kept half of an XP reward: a producing building's owner, or whoever made the kill.
+_Avoid_: Item owner, producer tag
 
 **Gear**:
-Guns. Each one is its own thing and keeps its Upgrades when it changes hands.
-_Avoid_: Equipment, loadout
+A Champion's weapon and armor levels.
+_Avoid_: Items, loadout
 
-**Suit**:
-The advanced space suit every Ground Player always wears. It isn't an item and is never lost, but its Upgrades stay on the Corpse when its wearer dies.
-_Avoid_: Armor, exosuit, spacesuit
+**Trophy**:
+A Team-wide damage bonus for killing the big monster with a Champion nearby.
+_Avoid_: Buff (that's the short boost from the same kill)
 
-**Upgrade**:
-A part fitted to a gun, such as a scope or silencer, or to a Suit, such as plating or servos.
-_Avoid_: Attachment, mod, Module
-
-**Upgrade Slot**:
-A place on a piece of Gear that takes one Upgrade of the matching type.
-_Avoid_: Module Slot, socket
-
-### Units
+### Army
 
 **Unit**:
-Any friendly machine commanded from the Truck; either a Drone or a Robot. A Crew of the Stranded has a few left over from its own Truck, which it can repair but not replace.
-_Avoid_: Bot, minion
+Anything a Player trains at a Barracks: Builders and the seven army Units.
+_Avoid_: Robot, Drone, minion
 
-**Drone**:
-A flying Unit.
-_Avoid_: Scout
+**Army Unit**:
+A Grunt, Giant, Archer, Outrider, Shieldbearer, Healer or Catapult.
+_Avoid_: Troop, bot
 
-**Repair Drone**:
-A Drone that spends Salvage to repair the Truck.
-_Avoid_: Medic, mechanic
+**Builder**:
+A Unit that builds and repairs by itself for the whole Team, and can't fight.
+_Avoid_: Worker, Engineer (that's the Branch)
 
-**Combat Drone**:
-A Drone that fights enemies.
-_Avoid_: Attack drone, gunship
+**Population**:
+How much army and how many Builders a Player has room for.
+_Avoid_: Supply, Unit cap
+
+**Rally point**:
+Where a Player's new army Units go and fight what they meet.
+_Avoid_: Waypoint
+
+### Base and factory
+
+**Core**:
+A Team's main building. Losing it loses the match. No Player owns it.
+_Avoid_: Truck, nexus, headquarters
+
+**Storage**:
+A building that takes stone, planks and steel, and extends where the Team may build.
+_Avoid_: Cargo Hold, drop-off
+
+**Item**:
+One piece of rock, wood, stone, plank, arrow or steel on the move or in a building. It has a type and a place, and never an owner.
+_Avoid_: Salvage, package
+
+**Extractor**:
+A Quarry or Lumber Camp: makes raw items from a node.
+_Avoid_: Miner, Robot
+
+**Gold Mine**:
+A building on a gold vein that pays gold each cycle, with no items or belts.
+_Avoid_: Extractor
+
+**Refinery**:
+A Masonry, Sawmill, Fletcher or Steelworks: turns items into another item, and rewards its owner when it finishes.
+_Avoid_: Fabricator, machine
+
+**Cycle**:
+One completed piece of a building's work. Production rewards are given at the end of one.
+_Avoid_: Delivery, tick
+
+**Belt**:
+A tile that moves one item along. It never earns anything.
+_Avoid_: Conveyor, pipe
+
+**Splitter**:
+A tile that shares items evenly between the belts leading away from it.
+_Avoid_: Junction
+
+**Underpass**:
+A tile where two belt lines cross without mixing.
+_Avoid_: Bridge, tunnel
+
+**Port**:
+A factory building's fixed input or output tile.
+_Avoid_: Socket, slot
+
+**Tower**:
+The free-firing defense. It doesn't include the Archer Tower: name both when a rule covers both.
+_Avoid_: Turret
+
+**Archer Tower**:
+A stronger defense that fires only while it holds arrows.
+_Avoid_: Turret
+
+**Forge**:
+The building that lets the whole Team buy better Gear.
+_Avoid_: Fabricator
 
 **Wreckage**:
-Metal objects in the city, which only Robots can break down into Salvage.
-_Avoid_: Scrap, debris, metal parts
+What a destroyed building leaves, which can be repaired or removed.
+_Avoid_: Salvage, Corpse
 
-**Falling Wreckage**:
-A piece of a spaceship that comes down at a random time and place during a match. It becomes Wreckage where it lands, with loot scattered around it.
-_Avoid_: Meteor, supply drop, crash
+### Map and match
 
-**Robot**:
-A ground Unit that breaks down Wreckage and carries the Salvage back to the Truck, and can also carry Rocket Parts. The team starts with five.
-_Avoid_: Worker, gatherer, collector, harvester
+**Node**:
+A gold vein, rock patch or forest.
+_Avoid_: Loot, resource point
 
-**Hauler**:
-A slower, tougher Robot that carries three times as much.
-_Avoid_: Heavy Robot, truck
+**Contested node**:
+A Node near the middle that either Team may build beside.
+_Avoid_: Objective
 
-**Gunship**:
-A heavy Combat Drone.
-_Avoid_: Heavy drone, bomber
+**Camp**:
+A group of neutral monsters that comes back after it is cleared.
+_Avoid_: Crash Site, lair
 
-### The Stranded
+**Big monster**:
+The neutral monster in the middle that both Teams want.
+_Avoid_: Boss (except in code)
 
-**Stranded**:
-The enemy: crews who landed before the team and lost their Truck. Built like Ground Players, with the same Suits and guns, all on one side.
-_Avoid_: Enemy faction, raiders, bandits, NPCs
-
-**Crew**:
-One group of the Stranded, living at its Crash Site. Its members share what they see.
-_Avoid_: Squad, faction, gang
-
-**Crash Site**:
-Where a Crew lost its Truck, now its camp. Fixed places on the map.
-_Avoid_: Camp, base, spawn point
-
-**Stash**:
-The pile of Salvage a Crew keeps at its Crash Site, which the team can raid.
-_Avoid_: Cache, hoard
-
-**Provoked**:
-A Crew that fights the team on sight, because the team came too close or hurt it. Otherwise a Crew is calm and keeps to itself.
-_Avoid_: Aggro, alerted, hostile
-
-**Sentry**:
-A small turret a Stranded Engineer builds in the field.
-_Avoid_: Enemy turret, Auto Turret
-
-**Barricade**:
-Cover a Stranded Engineer builds in the field. It stops bullets until it's shot down.
-_Avoid_: Wall, cover
-
-**Shout**:
-Something one of the Stranded calls out, such as "reloading" or "man down", so players nearby can hear what they're doing.
-_Avoid_: Callout, voice line, bark
-
-### Knowledge of the city
-
-**Vision Radius**:
-The area around a friendly entity in which it can see, limited by sight lines so that buildings block it.
-_Avoid_: Sensor range, detection range
-
-**Observed**:
-Currently inside at least one friendly entity's Vision Radius and sight lines, indoors and outdoors alike. Observed surfaces appear brighter on the Scanner than surfaces that are only Mapped. Enemies, friendly entities and interactable objects appear on the Scanner only while Observed.
-_Avoid_: Visible, live
-
-**Mapped**:
-Any surface (building exterior, building interior or terrain) that a friendly entity has seen at any point. Mapped surfaces stay on the Scanner permanently, drawn darker than Observed ones.
-_Avoid_: Explored, discovered
-
-### Before the match
-
-**Party**:
-One to five players gathered through the same link.
-_Avoid_: Lobby, squad, room
-
-**Ready**:
-A player's signal that they want to start. A Party enters the Match Queue when every member is Ready.
-_Avoid_: Vote, accept
-
-**Match Queue**:
-Where Ready Parties wait to be combined into a team of up to five. A Party can choose to play without strangers.
-_Avoid_: Queue (that means the Operator's), matchmaking lobby
-
-### The match
-
-**Salvage**:
-The resources gathered from the city, spent on Fabrication, Research and the Rocket. It comes in two kinds: Metal Ingots and Rare Metals.
-_Avoid_: Loot, scrap
-
-**Metal Ingots**:
-The common kind of Salvage.
-_Avoid_: Metal, iron
-
-**Rare Metals**:
-The scarcer kind of Salvage, used to gate more advanced items.
-_Avoid_: Rares, crystals
-
-**Rocket**:
-The vehicle the team builds on the Truck from Salvage and parts looted in the city, defends while it is built, and boards to escape.
-_Avoid_: Shuttle, escape ship
-
-**Launch Pad**:
-A Module that, once Deployed, turns the Truck into the immobile base on which the Rocket is built.
-_Avoid_: Platform, base platform
-
-**Deploy**:
-To set up the Launch Pad, converting the Truck into the Rocket's construction hub. The Truck can't move afterwards.
-_Avoid_: Unpack, anchor
-
-**Rocket Hull**:
-The Rocket's shell, built on the Deployed Launch Pad.
-_Avoid_: Rocket exterior, frame
-
-**Rocket Part**:
-A rare item, such as a flight computer or engine part, that must be found in the city, brought back to the Truck by a player or Robot, and installed in the Rocket Hull. It isn't Salvage.
-_Avoid_: Component, artifact, quest item
-
-**Launch Countdown**:
-The three minutes between installing the last Rocket Part and the Rocket's liftoff, during which the team defends it. It is aborted if nobody is aboard when it ends.
-_Avoid_: Launch timer, hold-out
-
-**Extraction**:
-The team's escape from the city: the Rocket lifts off with at least one player aboard. Players left behind die.
-_Avoid_: Evac, exfil, Extraction Point, Salvage Quota
-
-**Defeat**:
-The end of the match for the whole team, caused by the Truck's destruction.
-_Avoid_: Wipe, game over
+**Siege time**:
+From 12:00, when buildings weaken every minute so that matches end.
+_Avoid_: Deadline, sudden death
