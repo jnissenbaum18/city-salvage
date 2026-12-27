@@ -31,6 +31,7 @@ npm run scenarios   # plays every rule, including the PvP guard
 
 - [HANDOFF.md](HANDOFF.md): where to start, what's decided, what's open, known bugs.
 - [Progress for Peter, 26 Dec](docs/ideas/2026-12-26-james-progress-for-peter.md): what changed, and what needs deciding.
+- [Peter's reply, 26 Dec](docs/ideas/2026-12-26-peter-reply-to-james.md): the answers, and a question for James.
 - [James's git steps](docs/james-git-sync.md): moving work between this repo and a Claude workspace.
 - [docs/roadmap.md](docs/roadmap.md): the rewrite, phase by phase.
 - [GLOSSARY.md](GLOSSARY.md): the game's terms.

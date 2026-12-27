@@ -13,11 +13,11 @@ Paste one block at a time. Keep to one Terminal window for each part, because la
 
 ## A. Copy FROM your repo, to start a session
 
-**A1. Go to your repo and the branch to work from** (the newest `phase-*` branch).
+**A1. Go to your repo and the branch to work from** (`main`, or a newer `phase-*` branch that hasn't merged yet).
 
 ```sh
 cd ~/path/to/City_Salvage
-git switch phase-2-combat
+git switch main
 git fetch origin --tags
 git status -sb
 ```

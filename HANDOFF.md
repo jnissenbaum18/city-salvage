@@ -4,11 +4,12 @@
 
 **Phases 0, 1 and 2 are built. Phase 3 hasn't started, and waits for James to say so.** Keep this section current at the end of every session.
 
-1. **Be on the right branch: `phase-2-combat`,** or a newer `phase-*` branch if there is one. `main` still holds the Truck game until the PRs merge, and its docs describe the wrong game.
+1. **Start from `main`,** or a newer `phase-*` branch if there is one. Phases 0 to 2 were merged into it on 26 Dec, and Peter's reply is only there.
 2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (147, about 45 seconds). Needs Node 22.18 or later.
 3. **Ask James the questions in [Ask James first](#ask-james-first)** before building phase 3.
 4. **Getting work to and from James's repo:** follow [docs/james-git-sync.md](docs/james-git-sync.md). Don't invent another way.
 5. **What Peter was told:** [progress for Peter, 26 Dec](docs/ideas/2026-12-26-james-progress-for-peter.md).
+6. **Peter has replied. Tell James first:** [Peter's reply, 26 Dec](docs/ideas/2026-12-26-peter-reply-to-james.md). Peter agrees with A to E, and asks for two-computer play in phase 4.
 
 ### Done
 
@@ -18,7 +19,7 @@
 | 1. Skeleton | `phase-1-skeleton`, on top of it | Server, lobby, fair seeded maps, movement, fog of war, reconnecting, a Menu with edge scrolling | Yes, with changes, all made |
 | 2. Combat | `phase-2-combat`, on top of that | Five structural fixes, then attacks, abilities, Grunts, Towers, monsters, respawns, Siege time, win, lose and draw | **Not yet** |
 
-None of it is known to be merged into `main`. James pushes and opens the PRs, so check the remote branches in what you were sent.
+All three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pushes and opens the PRs, so check the remote branches in what you were sent.
 
 ### Still to do
 
@@ -34,7 +35,7 @@ None of it is known to be merged into `main`. James pushes and opens the PRs, so
 
 ### Phase 3 checklist
 
-Branch `phase-3-economy` from `phase-2-combat`. The [roadmap](docs/roadmap.md) has the exit test.
+Branch `phase-3-economy` from `main`. The [roadmap](docs/roadmap.md) has the exit test.
 
 - [ ] Gold: starting, passive, Gold Mines (owner in full, half to each teammate), gifts with their 20% tax (not the rounding bug).
 - [ ] XP, levels and team levels. One split function for XP and kill gold, paid in `die()` in `src/sim/systems/combat.ts`.
@@ -55,8 +56,8 @@ Branch `phase-3-economy` from `phase-2-combat`. The [roadmap](docs/roadmap.md) h
 | 2 | **Paying on production pays chains twice or more.** A plank made into arrows pays 3.2 gold where it paid 1.6, and a steel pays 4.8 where it paid 1.6. Claude didn't point this out when recommending the rule | Phase 3 to know, phase 5 to build | Decide whether that's wanted. If not, pay only at the first refinery |
 | 3 | Should Gold Mine gold use the one split, or keep owner in full and half to each teammate? | Phase 3 | Keep it until balance |
 | 4 | Confirm [Claude's readings](#claudes-readings-not-confirmed-by-james) | Phase 3 | |
-| 5 | How do James and Peter playtest phase 4 from two computers? The server is local only and the host script wasn't ported | Phase 4 | Port `tools/host.ts` from `truck-game-final` in phase 4 |
-| 6 | Has Peter replied to the 26 Dec note? Peter's agreement is still needed where it changes their XP proposal | Before merging | |
+| 5 | How do James and Peter playtest phase 4 from two computers? The server is local only and the host script wasn't ported | Phase 4 | Port `tools/host.ts` from `truck-game-final` in phase 4. **Peter asks for this too** |
+| 6 | **Answered:** Peter replied on 26 Dec and agrees with A to E, including the change to their XP proposal ([reply](docs/ideas/2026-12-26-peter-reply-to-james.md)) | | |
 
 ### Claude's readings, not confirmed by James
 
@@ -128,9 +129,9 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 |---|---|---|
 | Park the Truck game and build Hero, Army, Factory | Peter and James, 22 Dec | Yes |
 | The earner keeps half of mining and kill XP | Peter proposed 24 Dec, James agreed 26 Dec | Their proposal |
-| All XP and gold from fighting comes on the kill, never for hits, as in MOBAs | James, 26 Dec | No. It replaces their "damage XP stays personal" |
-| Kill gold is split exactly like XP | James, 26 Dec | No |
-| That split is the general rule for XP, including destroying buildings | James, 26 Dec | No |
+| All XP and gold from fighting comes on the kill, never for hits, as in MOBAs | James, 26 Dec | Yes, agreed 26 Dec. It replaces their "damage XP stays personal" |
+| Kill gold is split exactly like XP | James, 26 Dec | Yes, agreed 26 Dec |
+| That split is the general rule for XP, including destroying buildings | James, 26 Dec | Yes, agreed 26 Dec |
 | A building hit in the last 10 seconds can't be removed with `X`, or replaced by a Splitter or Underpass, so kills can't be denied | James, 26 Dec. Replacing is Claude's addition: the same exploit by another key | No |
 | Production pays when it finishes, never on delivery. Items have no owner | James, 26 Dec | No |
 | AI obeys fog of war | James, 26 Dec | No |
@@ -138,8 +139,8 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | A Lumber Camp goes next to a forest, never on it | James, 26 Dec | The rule is in the 23 Dec note |
 | No other building goes on a forest. Belts, Splitters and Underpasses may | Claude's default, not confirmed | No |
 | Basic refining is built in phase 3, so the phase 4 playtest can test the Engineer | James, 26 Dec | No |
-| PvE first, on a design that allows PvP without a rewrite | James, 26 Dec | No |
-| Remove the Truck game from the tree and keep it in tags | James, 26 Dec | No |
+| PvE first, on a design that allows PvP without a rewrite | James, 26 Dec | Yes, agreed 26 Dec |
+| Remove the Truck game from the tree and keep it in tags | James, 26 Dec | Yes, agreed 26 Dec |
 | Security waits while testing is only between James and Peter | James, 26 Dec | No |
 
 ### XP

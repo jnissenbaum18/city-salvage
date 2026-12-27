@@ -13,6 +13,8 @@
 
 ## What needs your decision
 
+> **Answered, 26 Dec 2026:** Peter agrees with A to E. See [Peter's reply](2026-12-26-peter-reply-to-james.md). The questions from 23 Dec are still open.
+
 ### New since 23 Dec
 
 | # | Question | Why it's yours too |
