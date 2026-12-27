@@ -1,6 +1,14 @@
 # Hero, Army, Factory: handoff
 
-**Where things stand (26 Dec 2026):** phase 0 of the [roadmap](docs/roadmap.md), the cleanup, is done and waiting for James's review. Phase 1 hasn't started. Keep this file current after each phase.
+**Where things stand (26 Dec 2026):** phases 0 (cleanup) and 1 (skeleton) of the [roadmap](docs/roadmap.md) are built and waiting for James's review. Phase 1 is on `phase-1-skeleton`, on top of `hero-army-factory-refactory`. Phase 2 hasn't started. Keep this file current after each phase.
+
+## What phase 1 built
+
+- **Where to read:** `src/sim/match.ts` (the rules' interface), `src/sim/view.ts` (what a Player may know), `src/server/server.ts` (rooms and reconnecting), `scenarios/` (the rules as names).
+- **Placeholders until their phase:** AI seats stand still and someone who leaves has their Champion wait (phase 4). Camps are places on the map with no monsters, and Champions have no health (phase 2).
+- **Not ported yet:** the host script (`npm run host`), which waits for hosting to be planned.
+- **James, 26 Dec:** edge scrolling is an option in the Menu, off by default. Someone who drops out has 60 seconds to come back before losing host (and in the lobby their seat and name). Late arrivals waiting for the next match, as in the spec, stays for now.
+- **Claude's choices, for James to check:** the mouse isn't captured, so two Teams fit on one screen. Edge scrolling waits 120 ms at an edge, so crossing to the other half doesn't scroll. Closing a tab and opening the same link again is the same person coming back. The server only listens on this computer unless told otherwise. A building is seen when any tile of it is.
 
 The game as designed is described by the [progress note of 23 Dec](docs/ideas/2026-12-23-james-progress-for-peter.md) on top of the [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md). This file records what has changed since, and wins where they differ.
 
@@ -79,6 +87,7 @@ Question 2, the XP system, is settled above.
 James decided on 26 Dec not to balance either of these yet. Don't tune for them until James asks. Numbers are from 32 AI 5v5s on the prototype.
 
 - **Sides.** Blue won 22, against 18 when both teams used the same AI rules. The teammate-only AI rules may explain some of it. It isn't proven, and other asymmetries (who acts first, team-0-only vision) haven't been measured.
+- **Crowds.** In the rewrite, pushes are worked out in Player order, so mirrored crowds drift apart. It favored neither side in tests.
 - **Match length.** With XP on the kill the median was 17.1 minutes and the longest 38.5, against a 15 to 20 minute target. With gold on the kill as well, one match hadn't ended after 40.
 
 ## Next, not in the PvE rewrite
@@ -117,5 +126,5 @@ James decided on 26 Dec not to balance either of these yet. Don't tune for them 
 ## Known issues, for later
 
 - `prototypes/hero-online.mjs` exits on a request for `//`, because `new URL` throws. A malformed lobby `set` message from the host also throws, in `Lobby.change`.
-- The Truck game's server, which phase 1 ports from, does the same, and also exits on a WebSocket message over 64 KB, because its sockets have no `error` handler. Don't port either.
+- The Truck game's server had the same crash, and another on a WebSocket message over 64 KB. The rewrite's server has neither.
 - Online play and the desktop build both use the original demo, not version 2.

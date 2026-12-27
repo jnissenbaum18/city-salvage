@@ -8,7 +8,7 @@ A top-down team strategy game in which two teams of one to five players each sha
 
 **Player**:
 A person or AI with their own gold, level, talents, Units and Champion.
-_Avoid_: Operator, seat
+_Avoid_: Operator, Seat (that's the place in the Lobby)
 
 **Team**:
 One to five Players sharing a Core, base, stone, planks, steel, team level and vision.
@@ -19,12 +19,30 @@ A Player's single character, with four abilities. It respawns at the Core.
 _Avoid_: Hero (that's the Branch), avatar
 
 **View**:
-Everything a Team is allowed to know at one moment. People and AI get the same kind.
+Everything a Player is allowed to know at one moment: what their Team knows, plus their own Orders. People and AI get the same kind.
 _Avoid_: Snapshot, state
 
 **Fog of war**:
 What hides the parts of the map that nothing of the Team's can see.
 _Avoid_: Scanner, Mapped, Observed
+
+### Before a match
+
+**Room**:
+Where people with the same link gather, and where their match is played.
+_Avoid_: Party, channel
+
+**Lobby**:
+A Room between matches, where the Host sets up both Teams.
+_Avoid_: Match Queue
+
+**Host**:
+The person who may change seats and start or end the match. It passes on when they leave.
+_Avoid_: Server, owner
+
+**Seat**:
+One of a Team's five places in the Lobby: open, AI or closed. A Seat becomes a Player when the match starts.
+_Avoid_: Slot
 
 ### Progression
 
