@@ -34,6 +34,7 @@ Each phase is one branch, and ends with James's review.
 | 5 | **Advanced factory** | Splitters, Underpasses, Fletcher, Archer Towers, Steelworks, wreckage, repair, and the AI's use of them | Arrow and steel lines deliver, lines can split and cross, wreckage can be repaired | |
 | 6 | **Full content** | All seven army Units, every talent, gear and the Forge, the big monster, contested nodes | Everything in the prototype exists | |
 | 7 | **Full PvE** | AI roles and teammates, difficulty, balance runs, UI polish | A scored playtest is at least as good as one of the prototype (score that by phase 4), which is then retired | |
+| Then | **Smoothing** | The bugs and rough edges listed in the handoff, then balance | James is happy with how it plays | |
 | Later | **PvP, team requests, hosting and security** | | Planned separately | |
 
 ## Deferred

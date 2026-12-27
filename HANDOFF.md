@@ -108,6 +108,28 @@ James decided on 26 Dec not to balance either of these yet. Don't tune for them 
 - **Sides.** Blue won 22, against 18 when both teams used the same AI rules. The teammate-only AI rules may explain some of it. It isn't proven, and other asymmetries (who acts first, team-0-only vision) haven't been measured.
 - **Match length.** With XP on the kill the median was 17.1 minutes and the longest 38.5, against a 15 to 20 minute target. With gold on the kill as well, one match hadn't ended after 40.
 
+## For the smoothing pass, after the refactor
+
+James decided on 26 Dec not to fix every bug during the refactor. Test each phase lightly (type-check, scenarios, one browser pass), fix what stops it being playtested, and list the rest here. Don't fix these until the smoothing pass, unless one gets in the way.
+
+From the review of phase 2, each reproduced by the reviewer and none fixed:
+
+| # | Bug | Where |
+|---|---|---|
+| 1 | A Dash and a Slam in the same tick depend on Player order, so one Team can be favored | `abilities.ts`, `match.ts` |
+| 2 | Many overlapping group Orders in one tick can take 90 to 220 ms of a 33 ms tick | `orders.ts`, `movement.ts` |
+| 3 | Play again drops anyone who is reconnecting at that moment, despite the 60 seconds | `end()` in `server.ts` |
+| 4 | Units resuming different moves in the same tick share one path search, and can take a long detour | `shared` keys in `behavior.ts` |
+| 5 | A Champion under attack can silence "Core under attack" | `soundAlarm` in `combat.ts` |
+| 6 | A teammate's Champion under attack is announced as yours | `hud.ts` |
+| 7 | A monster's maximum health shows when its Camp was cleared, through fog | `monsters.ts` |
+| 8 | "No enemy in sight" counts only Champions | `showPanels` in `main.ts` |
+| 9 | Dash doesn't cancel a move, as it does in the prototype | `abilities.ts` |
+| 10 | Between teammates, the first listed wins a tied last hit | `landHits` in `combat.ts` |
+| 11 | Right-click on the minimap doesn't cancel aiming, or attack the Core | `controls.ts` |
+| 12 | A visible Core's shots can look like shots from the fog | `witnessed` in `view.ts` |
+| 13 | Small: spawn overlaps in the Combat test, health shown as 131/130, War cry's radius 8 pixels wide, an ability on cooldown still asks where, unaimed casts turn the Champion to the map's corner, Esc doesn't clear selection, no control groups, Space does nothing while down | Various |
+
 ## Next, not in the PvE rewrite
 
 - **Team requests** (Peter, 23 Dec): see the [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md#next-idea-team-requests-not-built-23-dec-2026). Peter plays James's version before it's built.

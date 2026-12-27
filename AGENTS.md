@@ -23,6 +23,7 @@ Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roa
 
 ## Working
 
+- Keep testing light until the refactor is finished: type-check, scenarios and one browser pass. List small bugs in HANDOFF.md for the smoothing pass instead of fixing them.
 - One roadmap phase at a time, on its own branch. Stop for James's review at the end of each.
 - Port behavior from the prototype. Don't copy its code wholesale.
 - The prototypes are references. Change one only when James asks.
