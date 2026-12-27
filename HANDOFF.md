@@ -58,7 +58,7 @@ Branch `phase-3-economy` from `main`. The [roadmap](docs/roadmap.md) has the exi
 | 4 | Confirm [Claude's readings](#claudes-readings-not-confirmed-by-james) | Phase 3 | |
 | 5 | How do James and Peter playtest phase 4 from two computers? The server is local only and the host script wasn't ported | Phase 4 | Port `tools/host.ts` from `truck-game-final` in phase 4. **Peter asks for this too** |
 | 6 | **Answered:** Peter replied on 26 Dec and agrees with A to E, including the change to their XP proposal ([reply](docs/ideas/2026-12-26-peter-reply-to-james.md)) | | |
-| 7 | **Peter's new rule, 27 Dec:** every upgrade gives the thing a whole new design, and the more something costs, the more impressive it looks. Does James agree? ([spec](docs/ideas/2026-12-22-hero-army-factory-spec.md#proposed-rule-every-upgrade-shows-27-dec-2026)) | Phase 3 | Yes. Give each upgrade its look when it's built, with simple shapes until there's real art |
+| 7 | **Peter's new rule, 27 Dec:** every upgrade changes how the thing looks, enough to make clear what the upgrade was. Upgraded buildings keep their footprint and get a more intricate outside, as between ages in Age of Empires 2 but less extreme. The more something costs, the more impressive it looks. Does James agree? ([spec](docs/ideas/2026-12-22-hero-army-factory-spec.md#proposed-rule-every-upgrade-shows-27-dec-2026)) | Phase 3 | Yes. Give each upgrade its look when it's built, with simple shapes until there's real art |
 
 ### Claude's readings, not confirmed by James
 

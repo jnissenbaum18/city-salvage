@@ -227,32 +227,34 @@ Peter wants quick ways for each player to show what they're making and for teamm
 **The rule (Peter)**
 
 1. Every upgrade in the game has visual feedback.
-2. The upgraded thing gets a **whole new design**, not just a small added part, so it's very clear that it has been upgraded.
+2. The change is **big enough that it's clear what the upgrade was**. It can be an added part or a whole new design, whichever suits the upgrade, but never a small detail that's easy to miss. It should look really cool and unique.
 3. **The more something costs, the more impressive it looks:** cooler, more intricate, more expensive. This covers upgrades and anything you build or train.
+4. **An upgraded building keeps its shape and footprint, and its outside changes:** it looks different and more intricate. The model is Age of Empires 2, where going from the Dark Age to the Feudal Age changes how every building looks but not its footprint. Ours is less extreme: the style stays the same, because the game doesn't change ages, but the building clearly looks upgraded.
 
 **When you see it (new)**
 
 - **On buying it:** a short effect on whatever got better.
-- **Afterwards:** the new design stays, and is easy to tell from the old one at the normal camera distance.
+- **Afterwards:** the new look stays, and is easy to tell from the old one at the normal camera distance.
 - **In use:** if the upgrade changes what something does, the action looks different too.
 
 **Examples (new)**
 
 | What | What you'd see |
 |---|---|
-| Champion weapons and armor | A different weapon and a different suit of armor at each level, the last one the most ornate |
-| Abilities | A new effect when upgraded, not the old one made bigger |
-| Army upgrades | The Units they affect change to a new design |
-| Buildings and Belts | The upgraded version is a different building or Belt, not the old one with a part added |
-| Core | A new design as the team levels up |
+| Champion weapons and armor | A new weapon or suit of armor at each level, the last one the most ornate |
+| Abilities | A clearly different effect when upgraded |
+| Army upgrades | The Units they affect gain something obvious that fits the upgrade, such as a big shield for tougher Units |
+| Buildings | Same shape and footprint, with richer walls, roof and trim |
+| Belts | Faster belts look different and visibly move faster |
+| Core | Same footprint, grander as the team levels up |
 | Cheap against expensive | A Grunt is plain and a Giant is elaborate. A Wall is plain and a Steelworks is intricate |
 
 **Limits, so fights stay readable (new)**
 
 - Team colors never change.
-- A thing keeps its rough size and outline, so an upgraded Archer still reads as an Archer.
-- A small bonus with nothing of its own to redesign, such as a few percent more income, shows on the building or Champion it helps.
-- Fog still applies: an enemy's new design shows once your team sees it. A remembered building keeps its last seen look.
+- Units and Champions keep their rough size and outline too, so an upgraded Archer still reads as an Archer.
+- A small bonus with nothing of its own to change, such as a few percent more income, shows on the building or Champion it helps.
+- Fog still applies: an enemy's new look shows once your team sees it. A remembered building keeps its last seen look.
 
 ## Agreed change: XP split (26 Dec 2026)
 
