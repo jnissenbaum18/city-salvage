@@ -220,6 +220,40 @@ Peter wants quick ways for each player to show what they're making and for teamm
 
 **Decided against:** the Hero player setting a plan for the whole team (Peter, 23 Dec). Hero players use the same requests as everyone, and teammates choose whether to follow.
 
+## Proposed rule: every upgrade shows (27 Dec 2026)
+
+**Status: Peter's rule, waiting for James to agree. Not built.** Best agreed before phase 3, when building and talents arrive, so each one can be made with its look from the start. Details marked **(new)** are Claude's proposals.
+
+**The rule (Peter)**
+
+1. Every upgrade in the game has visual feedback.
+2. The upgraded thing gets a **whole new design**, not just a small added part, so it's very clear that it has been upgraded.
+3. **The more something costs, the more impressive it looks:** cooler, more intricate, more expensive. This covers upgrades and anything you build or train.
+
+**When you see it (new)**
+
+- **On buying it:** a short effect on whatever got better.
+- **Afterwards:** the new design stays, and is easy to tell from the old one at the normal camera distance.
+- **In use:** if the upgrade changes what something does, the action looks different too.
+
+**Examples (new)**
+
+| What | What you'd see |
+|---|---|
+| Champion weapons and armor | A different weapon and a different suit of armor at each level, the last one the most ornate |
+| Abilities | A new effect when upgraded, not the old one made bigger |
+| Army upgrades | The Units they affect change to a new design |
+| Buildings and Belts | The upgraded version is a different building or Belt, not the old one with a part added |
+| Core | A new design as the team levels up |
+| Cheap against expensive | A Grunt is plain and a Giant is elaborate. A Wall is plain and a Steelworks is intricate |
+
+**Limits, so fights stay readable (new)**
+
+- Team colors never change.
+- A thing keeps its rough size and outline, so an upgraded Archer still reads as an Archer.
+- A small bonus with nothing of its own to redesign, such as a few percent more income, shows on the building or Champion it helps.
+- Fog still applies: an enemy's new design shows once your team sees it. A remembered building keeps its last seen look.
+
 ## Agreed change: XP split (26 Dec 2026)
 
 **Status: agreed, built in `hero-army-factory-2.html` on 26 Dec.** Peter proposed this on 24 Dec 2026 and James agreed on 26 Dec. XP is only partly shared, so good players get ahead and their team still benefits. The original demo doesn't use it.

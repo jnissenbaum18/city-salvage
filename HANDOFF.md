@@ -25,7 +25,7 @@ All three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pushes an
 
 | Phase | What | Blocked on |
 |---|---|---|
-| **3. Economy and basic refining (next)** | See the checklist below | Questions 1 to 4 below |
+| **3. Economy and basic refining (next)** | See the checklist below | Questions 1 to 4 and 7 below |
 | 4. Basic AI | An opponent that plays from a View. **First playable PvE, then a playtest with Peter** | Difficulty (Open). **Two-computer hosting, which isn't on the roadmap before "Later"** |
 | 5. Advanced factory | Splitters, Underpasses, Fletcher, Archer Towers, Steelworks, wreckage, repair | What `R` does (Open) |
 | 6. Full content | Seven army Units, every talent, gear and Forge, big monster, contested nodes | Talent budget (Peter) |
@@ -58,6 +58,7 @@ Branch `phase-3-economy` from `main`. The [roadmap](docs/roadmap.md) has the exi
 | 4 | Confirm [Claude's readings](#claudes-readings-not-confirmed-by-james) | Phase 3 | |
 | 5 | How do James and Peter playtest phase 4 from two computers? The server is local only and the host script wasn't ported | Phase 4 | Port `tools/host.ts` from `truck-game-final` in phase 4. **Peter asks for this too** |
 | 6 | **Answered:** Peter replied on 26 Dec and agrees with A to E, including the change to their XP proposal ([reply](docs/ideas/2026-12-26-peter-reply-to-james.md)) | | |
+| 7 | **Peter's new rule, 27 Dec:** every upgrade gives the thing a whole new design, and the more something costs, the more impressive it looks. Does James agree? ([spec](docs/ideas/2026-12-22-hero-army-factory-spec.md#proposed-rule-every-upgrade-shows-27-dec-2026)) | Phase 3 | Yes. Give each upgrade its look when it's built, with simple shapes until there's real art |
 
 ### Claude's readings, not confirmed by James
 
