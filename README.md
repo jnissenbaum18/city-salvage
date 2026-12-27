@@ -29,7 +29,9 @@ npm run scenarios   # plays every rule, including the PvP guard
 
 ## Read first
 
-- [HANDOFF.md](HANDOFF.md): what's decided, what's open, known bugs.
+- [HANDOFF.md](HANDOFF.md): where to start, what's decided, what's open, known bugs.
+- [Progress for Peter, 26 Dec](docs/ideas/2026-12-26-james-progress-for-peter.md): what changed, and what needs deciding.
+- [James's git steps](docs/james-git-sync.md): moving work between this repo and a Claude workspace.
 - [docs/roadmap.md](docs/roadmap.md): the rewrite, phase by phase.
 - [GLOSSARY.md](GLOSSARY.md): the game's terms.
 - [Progress note, 23 Dec](docs/ideas/2026-12-23-james-progress-for-peter.md) and [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md): how the prototype got here.

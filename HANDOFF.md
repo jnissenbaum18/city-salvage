@@ -1,6 +1,99 @@
 # Hero, Army, Factory: handoff
 
-**Where things stand (26 Dec 2026):** phases 0 (cleanup), 1 (skeleton) and 2 (combat) of the [roadmap](docs/roadmap.md) are built. Phase 2 is waiting for James's review on `phase-2-combat`, on top of `phase-1-skeleton`, on top of `hero-army-factory-refactory`. Phase 3 hasn't started. Keep this file current after each phase.
+## Start here (session of 26 Dec 2026 ended)
+
+**Phases 0, 1 and 2 are built. Phase 3 hasn't started, and waits for James to say so.** Keep this section current at the end of every session.
+
+1. **Be on the right branch: `phase-2-combat`,** or a newer `phase-*` branch if there is one. `main` still holds the Truck game until the PRs merge, and its docs describe the wrong game.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (147, about 45 seconds). Needs Node 22.18 or later.
+3. **Ask James the questions in [Ask James first](#ask-james-first)** before building phase 3.
+4. **Getting work to and from James's repo:** follow [docs/james-git-sync.md](docs/james-git-sync.md). Don't invent another way.
+5. **What Peter was told:** [progress for Peter, 26 Dec](docs/ideas/2026-12-26-james-progress-for-peter.md).
+
+### Done
+
+| Phase | Branch | What exists | Reviewed by James? |
+|---|---|---|---|
+| 0. Cleanup | `hero-army-factory-refactory` (off main, with Peter's prototype branch merged in) | Truck game removed and kept in three tags. New docs. James's prototype has the 26 Dec rules: the split, pay on kill, pay on production, the removal lock | Went on to phase 1 |
+| 1. Skeleton | `phase-1-skeleton`, on top of it | Server, lobby, fair seeded maps, movement, fog of war, reconnecting, a Menu with edge scrolling | Yes, with changes, all made |
+| 2. Combat | `phase-2-combat`, on top of that | Five structural fixes, then attacks, abilities, Grunts, Towers, monsters, respawns, Siege time, win, lose and draw | **Not yet** |
+
+None of it is known to be merged into `main`. James pushes and opens the PRs, so check the remote branches in what you were sent.
+
+### Still to do
+
+| Phase | What | Blocked on |
+|---|---|---|
+| **3. Economy and basic refining (next)** | See the checklist below | Questions 1 to 4 below |
+| 4. Basic AI | An opponent that plays from a View. **First playable PvE, then a playtest with Peter** | Difficulty (Open). **Two-computer hosting, which isn't on the roadmap before "Later"** |
+| 5. Advanced factory | Splitters, Underpasses, Fletcher, Archer Towers, Steelworks, wreckage, repair | What `R` does (Open) |
+| 6. Full content | Seven army Units, every talent, gear and Forge, big monster, contested nodes | Talent budget (Peter) |
+| 7. Full PvE | AI roles, teammates, difficulty, UI polish | Question 7 (Peter) |
+| Then. Smoothing | The bug list below, then balance | |
+| Later | PvP, team requests, hosting, security | |
+
+### Phase 3 checklist
+
+Branch `phase-3-economy` from `phase-2-combat`. The [roadmap](docs/roadmap.md) has the exit test.
+
+- [ ] Gold: starting, passive, Gold Mines (owner in full, half to each teammate), gifts with their 20% tax (not the rounding bug).
+- [ ] XP, levels and team levels. One split function for XP and kill gold, paid in `die()` in `src/sim/systems/combat.ts`.
+- [ ] Talent system, with the talents whose effects exist by then. E and R then come from talents.
+- [ ] Placement: build area, fog-safe preview, the forest rule for players, the contested-node rule.
+- [ ] Builders, construction, Barracks and training, rally points, Houses and population, Walls.
+- [ ] `X` removal, with the 10-second lock after a hit, including replacing.
+- [ ] Basic refining: Quarry, Lumber Camp, Masonry, Sawmill, Belts, Ports, Storage, production rewards. Items have no owner.
+- [ ] Scenarios for each rule and every XP source so far. Extend the PvP guard to gold, items, building progress and training.
+- [ ] Client: build and army menus, placement, talent tree, top bar.
+- [ ] One browser pass, then host it for James and stop for review.
+
+### Ask James first
+
+| # | Question | Needed by | Claude's suggestion |
+|---|---|---|---|
+| 1 | **Production can still be farmed** by destroying what it makes. With storage full, removing the output belt each time took a Quarry from 30 to 1,420 XP in 5 minutes, and a Masonry from 5 to 205 gold. Claude had told James this couldn't happen | Phase 3 | A building doesn't start a cycle while the Team's storage for what its line makes is full |
+| 2 | **Paying on production pays chains twice or more.** A plank made into arrows pays 3.2 gold where it paid 1.6, and a steel pays 4.8 where it paid 1.6. Claude didn't point this out when recommending the rule | Phase 3 to know, phase 5 to build | Decide whether that's wanted. If not, pay only at the first refinery |
+| 3 | Should Gold Mine gold use the one split, or keep owner in full and half to each teammate? | Phase 3 | Keep it until balance |
+| 4 | Confirm [Claude's readings](#claudes-readings-not-confirmed-by-james) | Phase 3 | |
+| 5 | How do James and Peter playtest phase 4 from two computers? The server is local only and the host script wasn't ported | Phase 4 | Port `tools/host.ts` from `truck-game-final` in phase 4 |
+| 6 | Has Peter replied to the 26 Dec note? Peter's agreement is still needed where it changes their XP proposal | Before merging | |
+
+### Claude's readings, not confirmed by James
+
+These are in the code or rules, and James didn't address them one by one.
+
+- A kill is worth what hits and kill paid together before (1.8 times the value in XP, 0.42 in gold), so pay wasn't cut.
+- Refineries give gold and no XP. "XP is rewarded when produced" was read as being about timing.
+- A Core's kill is divided evenly. The big monster's bonus goes to everyone in full. Fletcher XP stays personal (as in James's 23 Dec note).
+- No building but Belts, Splitters and Underpasses goes on a forest.
+- Difficulty comes from income and timing.
+- The removal lock also covers replacing a belt with a Splitter or Underpass.
+- The client is Canvas 2D (in the plan James approved). GitHub issue #10, on the engine, may still be open.
+- Phase 2's simultaneous hits, tie rules and the Combat test.
+- No mouse capture, and the 120 ms wait before edge scrolling.
+
+### How James works
+
+- **James decides the rules.** Offer a recommendation, label anything assumed, and never record a default as James's decision.
+- **Keep testing light** until the refactor is finished: type-check, scenarios, one browser pass. No long reviews, stress runs or mutation runs. List small bugs for smoothing.
+- **Don't balance** until asked.
+- **Host it to review, don't send a bundle at each step.** In the workspace run `npm run build`, then `PORT=8091 node src/server/main.ts` in the background, and open `http://localhost:8091/both` in the desktop browser. Don't send input to the screen James is using: test on another display or headless.
+- **Bundle only when asked,** or at the end of a session. Never push.
+- **Commands for James are pasted into zsh on a Mac:** short lines, no `#` comments, one block a step.
+- **Stop at the end of each phase** for James's review, and say plainly what wasn't tested.
+
+### Not verified
+
+- macOS, Windows, Safari, Firefox, and play between two computers.
+- A normal match (not the Combat test) played to a win.
+- The last camera fix (no empty space past the map's edge), by hand or browser test.
+- In phase 2's browser tests: clicking an enemy on the main map, zoom, middle-drag, Siege time.
+- GitHub issues and wayfinder maps: none could be read in the session. #2, #4, #10, #12 and #18 are mentioned in the old notes and may be out of date.
+- The checks run on the prototype's rule changes (payout, XP, gold, lock) were throwaway scripts and aren't in the repo. Phase 3's scenarios replace them.
+
+---
+
+The game as designed is described by the [progress note of 23 Dec](docs/ideas/2026-12-23-james-progress-for-peter.md) on top of the [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md). This file records what has changed since, and wins where they differ.
 
 ## What phase 1 built
 
@@ -9,8 +102,6 @@
 - **Not ported yet:** the host script (`npm run host`), which waits for hosting to be planned.
 - **James, 26 Dec:** edge scrolling is an option in the Menu, off by default. Someone who drops out has 60 seconds to come back before losing host (and in the lobby their seat and name). Late arrivals waiting for the next match, as in the spec, stays for now.
 - **Claude's choices, for James to check:** the mouse isn't captured, so two Teams fit on one screen. Edge scrolling waits 120 ms at an edge, so crossing to the other half doesn't scroll. Closing a tab and opening the same link again is the same person coming back. The server only listens on this computer unless told otherwise. A building is seen when any tile of it is.
-
-The game as designed is described by the [progress note of 23 Dec](docs/ideas/2026-12-23-james-progress-for-peter.md) on top of the [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md). This file records what has changed since, and wins where they differ.
 
 ## What phase 2 built
 
@@ -23,9 +114,9 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 
 | Prototype | Rewrite | Why |
 |---|---|---|
-| Whoever is listed first strikes first | Hits land together. Two can kill each other, and two Cores at once is a draw | Neither Team is favored |
+| Whoever is listed first strikes first | Hits land together. Two can kill each other, and two Cores at once is a draw | Neither Team is favored (bug 1 below is an exception) |
 | Blue's ties go one way for both Teams | Ties are broken as each Team faces, positions snap to a fine symmetrical grid, and pushes don't depend on list order | A mirrored battle stays mirrored to the last bit |
-| Equal last hits on a monster go to Blue | They take turns | The last hit now gets the kill's half |
+| Equal last hits on a monster go to Blue | The Teams take turns (between teammates, bug 10 below) | The last hit now gets the kill's half |
 | Cooldowns of 0.8, 0.9 and 1 second take a tick longer, from float rounding | They take what they say | It was a bug. Those fights end up to 4% sooner |
 | Paths know every building | A Team paths round the buildings it knows | A walk can't give away what's in the fog |
 | Shots from the fog show their source | Only where they land | Fog of war |
@@ -40,11 +131,12 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | All XP and gold from fighting comes on the kill, never for hits, as in MOBAs | James, 26 Dec | No. It replaces their "damage XP stays personal" |
 | Kill gold is split exactly like XP | James, 26 Dec | No |
 | That split is the general rule for XP, including destroying buildings | James, 26 Dec | No |
-| A building hit in the last 10 seconds can't be removed with `X`, or replaced by a Splitter or Underpass, so kills can't be denied | James, 26 Dec (replacing is the same exploit by another key) | No |
+| A building hit in the last 10 seconds can't be removed with `X`, or replaced by a Splitter or Underpass, so kills can't be denied | James, 26 Dec. Replacing is Claude's addition: the same exploit by another key | No |
 | Production pays when it finishes, never on delivery. Items have no owner | James, 26 Dec | No |
-| AI obeys fog of war. Difficulty comes from income and timing | James, 26 Dec | No |
+| AI obeys fog of war | James, 26 Dec | No |
+| Difficulty comes from income and timing | Claude's default, not confirmed | No |
 | A Lumber Camp goes next to a forest, never on it | James, 26 Dec | The rule is in the 23 Dec note |
-| No other building goes on a forest. Belts, Splitters and Underpasses may | Claude's default, accepted by James 26 Dec | No |
+| No other building goes on a forest. Belts, Splitters and Underpasses may | Claude's default, not confirmed | No |
 | Basic refining is built in phase 3, so the phase 4 playtest can test the Engineer | James, 26 Dec | No |
 | PvE first, on a design that allows PvP without a rewrite | James, 26 Dec | No |
 | Remove the Truck game from the tree and keep it in tags | James, 26 Dec | No |
@@ -68,7 +160,7 @@ A kill pays 1.8 times the victim's value in XP and 0.42 times in gold. Hits pay 
 
 ### Production rewards
 
-Anything earned from making something is awarded when it's finished, through the building that made it. Belts and deliveries earn nothing. An item is only a type and a place. The numbers are in the [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md#agreed-change-production-rewards-26-dec-2026).
+Anything earned from making something is awarded when it's finished, through the building that made it. Belts and deliveries earn nothing. **It can still be farmed, and pays chains more than once: questions 1 and 2 in [Ask James first](#ask-james-first).** An item is only a type and a place. The numbers are in the [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md#agreed-change-production-rewards-26-dec-2026).
 
 ### Fog of war
 
@@ -110,7 +202,7 @@ James decided on 26 Dec not to balance either of these yet. Don't tune for them 
 
 ## For the smoothing pass, after the refactor
 
-James decided on 26 Dec not to fix every bug during the refactor. Test each phase lightly (type-check, scenarios, one browser pass), fix what stops it being playtested, and list the rest here. Don't fix these until the smoothing pass, unless one gets in the way.
+James decided on 26 Dec not to fix every bug during the refactor, and to smooth it afterwards. So (Claude's way of doing that) test each phase lightly with type-check, scenarios and one browser pass, fix what stops it being playtested, and list the rest here. Don't fix these until the smoothing pass, unless one gets in the way.
 
 From the review of phase 2, each reproduced by the reviewer and none fixed:
 

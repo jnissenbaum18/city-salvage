@@ -2,6 +2,8 @@
 
 This repo (still named `city-salvage`) is being rewritten as **Hero, Army, Factory**, a top-down team strategy game. It used to be the Truck game, a co-op FPS + RTS. That game is parked in git tags: don't build from it.
 
+**A new session starts at [HANDOFF.md, "Start here"](HANDOFF.md#start-here-session-of-26-dec-2026-ended):** the branch to be on, what's done, what's next, what to ask James. To move work between a workspace and James's repo, follow [docs/james-git-sync.md](docs/james-git-sync.md).
+
 Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roadmap.md](docs/roadmap.md) (the current phase) and [GLOSSARY.md](GLOSSARY.md) (the game's terms; use them) before changing anything.
 
 ## When sources disagree

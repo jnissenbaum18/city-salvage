@@ -259,6 +259,7 @@ Peter wants quick ways for each player to show what they're making and for teamm
 | Any belt, Splitter or Underpass, and any arrival at a Storage, Core or Archer Tower | **None** | **None** |
 
 - Items never record who made them. The building already knows its owner.
-- A backed-up building stops when its output is full, so it stops earning.
-- No recipe may turn an item back into one of its own ingredients, so nothing can be earned by going in a loop.
+- A backed-up building stops when its output is full, so it stops earning. **Known hole, open (26 Dec):** destroying the output keeps it earning, even with storage full.
+- **Known effect, open (26 Dec):** each refinery in a chain pays, so a steel pays 4.8 gold in all where it used to pay 1.6.
+- No recipe may turn an item back into one of its own ingredients, so no item can be earned on twice by going in a loop.
 - The rule is about when rewards are given. It adds no new ones: refineries other than the Fletcher still give no XP, so one resource can't pay twice.
