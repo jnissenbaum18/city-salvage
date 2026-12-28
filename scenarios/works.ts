@@ -1,8 +1,9 @@
 // The advanced factory: Splitters, Underpasses, arrows, steel, Wreckage and repair.
 
+import { TUNING } from '../src/sim/content/tuning.ts'
 import { itemsIn } from '../src/sim/systems/inventory.ts'
 import { addBody, type Building } from '../src/sim/world.ts'
-import { check, near, same, type Scenarios } from './harness.ts'
+import { check, near, person, same, type Scenarios } from './harness.ts'
 import { BLUE, yard, type Yard } from './yard.ts'
 
 const wreckIt = (it: Yard, building: Building): void => {
@@ -132,6 +133,38 @@ export const works: Scenarios = {
       same('a site', it.at(it.spot(1, 1))?.kind, 'tower')
       same('cleared', it.world.wrecks.size, 0)
     }
+  },
+
+  'removal gives back no more than half of what was last paid, a repair included': () => {
+    const it = yard([person(0), person(0, 'Ada'), person(1)])
+    it.learn(1, 'thrifty', 'masterBuilder', 'salvageCrews')
+    wreckIt(it, it.stand('barracks', it.spot(1, 1)))
+    const before = it.player(1).gold
+    const [wreck] = it.world.wrecks.keys()
+    it.ask({ type: 'repair', targets: [wreck!] }, 1)
+    near('Ada pays 15', before - it.player(1).gold, 15 - TUNING.income.passive / 30, 1e-6)
+    const barracks = it.at(it.spot(1, 1))!
+    barracks.built = 1
+    barracks.hitAt = -Infinity
+    it.match.tick()
+    const owner = it.player().gold
+    it.ask({ type: 'remove', target: barracks.id })
+    near('its owner gets 7.5, not 55', it.player().gold - owner, 7.5 + TUNING.income.passive / 30, 1e-6)
+  },
+
+  'and the goods of a repair likewise': () => {
+    const it = yard()
+    it.learn(0, 'salvageCrews')
+    wreckIt(it, it.stand('house', it.spot(1, 1)))
+    const [wreck] = it.world.wrecks.keys()
+    it.ask({ type: 'repair', targets: [wreck!] })
+    const house = it.at(it.spot(1, 1))!
+    house.built = 1
+    house.hitAt = -Infinity
+    it.match.tick()
+    const before = it.world.teams[0].goods.planks
+    it.ask({ type: 'remove', target: house.id })
+    same('half of the 3 planks paid', it.world.teams[0].goods.planks - before, 1.5)
   },
 
   'repair keeps the talent gates': () => {

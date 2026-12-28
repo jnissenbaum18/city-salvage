@@ -38,6 +38,13 @@ export function gearPrice(gear: GearKind, level: number): Price | null {
   return priced(gear === 'weapon' ? { gold: price.gold * next, stone: goods } : { gold: price.gold * next, planks: goods })
 }
 
+/** The less of two prices, in each thing. */
+export function lesserPrice(a: Price, b: Price): Price {
+  const less = { gold: Math.min(a.gold, b.gold) } as Price
+  for (const good of GOODS) less[good] = Math.min(a[good], b[good])
+  return less
+}
+
 export const repairShare = (picks: Picks): number => (picks.includes('salvageCrews') ? TUNING.building.salvage : TUNING.building.repair)
 
 /** What putting Wreckage right costs. */

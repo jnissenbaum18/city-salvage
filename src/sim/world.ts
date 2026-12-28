@@ -13,7 +13,7 @@ import { standingSpot } from './map/paths.ts'
 import { areaCentre, createTerrain, tileCount, worldSize, type Terrain } from './map/terrain.ts'
 import type { GameMap } from './map/types.ts'
 import { createRandom } from './random.ts'
-import type { GearKind, Price } from './shared/prices.ts'
+import { priced, type GearKind, type Price } from './shared/prices.ts'
 import { areaOf, indexOf, onGrid, tilesOf, type Dir } from './shared/tiles.ts'
 import { isBuilt, lookOf, maxHealthOf, refreshHealth } from './systems/stats.ts'
 
@@ -109,6 +109,8 @@ export type Building = OnMap & {
   built: number
   /** Who paid for it and how much, while it's a site. */
   spent: { by: PlayerId; price: Price } | null
+  /** What was last paid for it, to build or to repair it. It outlasts `spent`. */
+  paid: Price
   /** Seconds into the cycle being worked on, or null. */
   work: number | null
   /** Waiting in its output buffer. */
@@ -453,6 +455,7 @@ export function addBuilding(world: World, kind: BuildingKind, team: TeamId, owne
     ...fresh(world, at, buildingOf(kind).health),
     built: site ? 0 : 1,
     spent: site ?? null,
+    paid: site?.price ?? priced(buildingOf(kind).cost ?? { gold: 0 }),
     work: null,
     ready: 0,
     stock: {},

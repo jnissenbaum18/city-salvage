@@ -8,7 +8,7 @@ import { standingSpot } from '../map/paths.ts'
 import { canStand } from '../map/terrain.ts'
 import { whyNotPlace, type Site } from '../shared/placement.ts'
 import { whyLocked } from '../shared/talents.ts'
-import { priceOf, repairPrice, repairShare } from '../shared/prices.ts'
+import { lesserPrice, priceOf, repairPrice, repairShare } from '../shared/prices.ts'
 import { layBelts, type LineWorld } from '../shared/routes.ts'
 import { centreOf, indexOf, onGrid, tilesOf, type Dir, type Tile } from '../shared/tiles.ts'
 import {
@@ -146,7 +146,8 @@ export function remove(world: World, player: Player, id: EntityId): string | nul
   stow(player, itemsIn(building))
   for (const job of building.jobs) refund(world, player, job.spent)
   if (!isBuilt(building) && building.spent) refund(world, world.players.get(building.spent.by) ?? player, building.spent.price)
-  else refund(world, player, priceOf(player.picks, building.kind), RULES.removeRefund)
+  // by what was last paid as well, or a cheap repair then a removal would turn Wreckage into gold
+  else refund(world, player, lesserPrice(priceOf(player.picks, building.kind), building.paid), RULES.removeRefund)
   removeBuilding(world, building)
   return null
 }
