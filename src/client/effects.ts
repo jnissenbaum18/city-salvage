@@ -29,8 +29,8 @@ export function createEffects() {
     /** On buying an upgrade, a burst on whatever got better. */
     noticeUpgrades(view: View | null, now: number): void {
       const next = new Map<EntityId, string>()
-      for (const { id, x, y, tier, marks } of view?.entities ?? []) {
-        const look = `${tier} ${marks}`
+      for (const { id, x, y, tier, marks, gear } of view?.entities ?? []) {
+        const look = `${tier} ${marks} ${gear?.weapon} ${gear?.armor}`
         const before = looks.get(id)
         if (before !== undefined && before !== look) upgraded.push({ at: { x, y }, since: now })
         next.set(id, look)
@@ -94,6 +94,13 @@ function drawOne(g: CanvasRenderingContext2D, event: Event, part: number): void 
         g.fillStyle = from ? '#fff0c8' : '#ffb36b'
         g.fillRect(to.x - 3, to.y * SLANT - 17, 6 * (1 - part) + 2, 6 * (1 - part) + 2)
       }
+      return
+    }
+    case 'healed': {
+      g.fillStyle = `rgba(125,255,170,${1 - part})`
+      const y = event.at.y * SLANT - 26 - part * 22
+      g.fillRect(event.at.x - 2, y - 6, 4, 12)
+      g.fillRect(event.at.x - 6, y - 2, 12, 4)
       return
     }
     case 'fell':

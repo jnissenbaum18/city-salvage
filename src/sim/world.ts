@@ -1,6 +1,6 @@
 // All the state of one match, as plain data. Anything a Team owns lives on that Team.
 
-import { TEAMS, type Area, type EntityId, type PlayerId, type Point, type Side, type TeamId } from './basics.ts'
+import { TEAMS, ticks, type Area, type EntityId, type PlayerId, type Point, type Side, type TeamId } from './basics.ts'
 import { STARTING_ABILITIES, type AbilityKind, type Loadout, type Slot } from './content/abilities.ts'
 import { COMBAT_TEST, type CombatTest } from './content/combat-test.ts'
 import { type Counts, type Good, type Item } from './content/items.ts'
@@ -13,7 +13,7 @@ import { standingSpot } from './map/paths.ts'
 import { areaCentre, createTerrain, tileCount, worldSize, type Terrain } from './map/terrain.ts'
 import type { GameMap } from './map/types.ts'
 import { createRandom } from './random.ts'
-import type { Price } from './shared/prices.ts'
+import type { GearKind, Price } from './shared/prices.ts'
 import { areaOf, indexOf, onGrid, tilesOf, type Dir } from './shared/tiles.ts'
 import { isBuilt, lookOf, maxHealthOf, refreshHealth } from './systems/stats.ts'
 
@@ -155,6 +155,7 @@ export type Player = {
   /** To spend on talents. */
   points: number
   picks: TalentId[]
+  gear: Record<GearKind, number>
   /** It outlives the Champion. */
   inventory: Counts
   /** Where their new Army Units go. */
@@ -181,6 +182,9 @@ export type Team = {
   /** All its Players' XP, for the Team level. */
   xp: number
   goods: Record<Good, number>
+  trophies: number
+  /** Until this tick it hits harder, for the big monster. */
+  buffUntil: number
   /** 1 if it faces right, -1 if left. What one Team does one way, the other does turned round. */
   forward: number
   /** By tile: 1 where the Team can see now. */
@@ -231,12 +235,16 @@ export type Happening =
   | { type: 'fell'; at: Point; kind: Kind; team: Side }
   | { type: 'cast'; ability: AbilityKind; at: Point; team: TeamId }
   | { type: 'landed'; at: Point; team: TeamId }
+  | { type: 'healed'; at: Point; team: TeamId }
   | { type: 'alarm'; at: Point; kind: Kind; team: TeamId; owner: PlayerId | null }
 
 /** What a Team saw of them. */
 export type Witnessed =
   | { type: 'shot'; from: Point | null; to: Point | null; by: Kind | null; team: Side }
   | Exclude<Happening, { type: 'shot' }>
+
+/** The big monster. Both Teams are always told when it comes and who last killed it. */
+export type BigMonster = { id: EntityId | null; backAt: number; fallen: number; lastKilledBy: TeamId | null }
 
 export type CampState = { at: Point; kind: CampKind; forward: number; monsters: EntityId[]; backAt: number | null }
 
@@ -255,6 +263,9 @@ export type World = {
   lying: Map<number, Item[]>
   wrecks: Map<EntityId, Wreck>
   camps: CampState[]
+  bigMonster: BigMonster
+  /** Healing decided this tick. It lands as the hits do. */
+  heals: { to: EntityId; amount: number }[]
   bolts: Bolt[]
   meteors: Meteor[]
   hits: Hit[]
@@ -292,6 +303,8 @@ export function createWorld(
       coreTimes: (1 + TUNING.coreForEachTeammate * Math.max(0, size - 1)) * (test === 'off' ? 1 : COMBAT_TEST.coreHealth),
       size,
       xp: 0,
+      trophies: 0,
+      buffUntil: 0,
       goods: { stone: TUNING.start.stone * more, planks: TUNING.start.planks * more, steel: 0 },
       forward: areaCentre(map, area).x < middle ? 1 : -1,
       visible: new Uint8Array(tileCount(map)),
@@ -309,7 +322,9 @@ export function createWorld(
     standing: new Array<Building | null>(tileCount(map)).fill(null),
     lying: new Map(),
     wrecks: new Map(),
-    camps: [], bolts: [], meteors: [], hits: [], happened: [],
+    camps: [], heals: [],
+    bigMonster: { id: null, backAt: ticks(TUNING.bigMonster.first), fallen: 0, lastKilledBy: null },
+    bolts: [], meteors: [], hits: [], happened: [],
     winner: null, secret,
   }
 
@@ -336,6 +351,7 @@ export function createWorld(
       gold: TUNING.start.gold,
       points: 1,
       picks: [],
+      gear: { weapon: 0, armor: 0 },
       inventory: {},
       champion: 0 as EntityId,
       rally: fromCore(world, team, TUNING.rally.ahead, TUNING.rally.aside[place]!),

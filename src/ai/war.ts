@@ -67,6 +67,23 @@ export function commandArmy(look: Look): void {
   }
   const reinforces = outing.length > 0 && !threat && strength >= Math.min(wave, most)
 
+  const big = rules.bigMonster
+  const middle = { x: (known.map.width * known.map.tile) / 2, y: (known.map.height * known.map.tile) / 2 }
+  const hunts =
+    known.view.bigMonster.here && !threat && !outing.length && known.champion !== null &&
+    known.champion.health > known.champion.maxHealth * big.healthy &&
+    strength >= big.base + big.each * known.view.bigMonster.fallen
+  if (hunts && !joins) {
+    if (!war) team.war = { id: ++team.wars, until: seconds + rules.warLasts, at: middle }
+    if (team.war) mind.joined = team.war.id
+    for (const unit of resting) mind.out.add(unit.id)
+    mind.sent = strength
+    mind.monster = true
+    send({ type: 'attackMove', to: middle, units: resting.map((unit) => unit.id) })
+    return
+  }
+  if (!known.view.bigMonster.here) mind.monster = false
+
   if (starts || joins || reinforces) {
     if (starts) {
       if (!war) team.war = { id: ++team.wars, until: seconds + rules.warLasts, at: enemyCore(look) }
@@ -76,7 +93,8 @@ export function commandArmy(look: Look): void {
     for (const unit of resting) mind.out.add(unit.id)
     mind.sent = [...outing, ...resting].reduce((sum, unit) => sum + populationOf(unit), 0)
     mind.nextAttack = seconds + rules.between * pace
-    const target = attackTarget(look, resting[0]!)
+    mind.monster = mind.monster || (joins && war.at.x === middle.x && known.view.bigMonster.here)
+    const target = mind.monster ? middle : attackTarget(look, resting[0]!)
     send({ type: 'attackMove', to: { x: target.x - atlas.forward * rules.shortBy, y: target.y }, units: resting.map((unit) => unit.id) })
     return
   }
@@ -89,7 +107,7 @@ export function commandArmy(look: Look): void {
   }
   const stopped = outing.filter(look.idle)
   if (!stopped.length) return
-  const target = attackTarget(look, outing[0]!)
+  const target = mind.monster ? middle : attackTarget(look, outing[0]!)
   const close = { x: target.x - atlas.forward * rules.shortBy, y: target.y }
   send({ type: 'attackMove', to: close, units: stopped.map((unit) => unit.id) })
 }

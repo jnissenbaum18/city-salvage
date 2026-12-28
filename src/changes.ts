@@ -13,6 +13,7 @@ export type Changes = {
   wrecks?: View['wrecks']
   players?: View['players']
   teamLevels?: View['teamLevels']
+  bigMonster?: View['bigMonster']
   remembered?: View['remembered']
   bolts?: View['bolts']
   meteors?: View['meteors']
@@ -39,6 +40,7 @@ export function changesBetween(before: View, after: View): Changes {
   if (!alike(before.wrecks, after.wrecks)) changes.wrecks = after.wrecks
   if (!alike(before.lying, after.lying)) changes.lying = after.lying
   if (!alike(before.players, after.players)) changes.players = after.players
+  if (!alike(before.bigMonster, after.bigMonster)) changes.bigMonster = after.bigMonster
   if (!alike(before.teamLevels, after.teamLevels)) changes.teamLevels = after.teamLevels
   if (!alike(before.remembered, after.remembered)) changes.remembered = after.remembered
   if (!alike(before.bolts, after.bolts)) changes.bolts = after.bolts
@@ -80,6 +82,7 @@ export function applyChanges(before: View, changes: Changes): View {
     test: before.test,
     you: changes.you ? { ...before.you, ...changes.you } : before.you,
     base: changes.base ? { ...before.base, ...changes.base } : before.base,
+    bigMonster: changes.bigMonster ?? before.bigMonster,
     players: changes.players ?? before.players,
     teamLevels: changes.teamLevels ?? before.teamLevels,
     entities: [...entities.values()].sort((a, b) => a.id - b.id),

@@ -50,6 +50,7 @@ export function maxHealthOf(world: World, thing: Entity): number {
   if (role === 'champion' && owner) {
     let health = stats.health * (1 + GROWTH.championHealth * (owner.level - 1))
     if (owner.picks.includes('brawler')) health *= GROWTH.brawlerHealth
+    health *= 1 + TUNING.gear.eachLevel * owner.gear.armor
     return health
   }
   let health = stats.health * (1 + GROWTH.armyHealth * extraTeamLevels)
@@ -70,18 +71,25 @@ export function refreshHealth(world: World, entities: Iterable<Entity> = world.e
 
 export function damageOf(world: World, thing: Entity): number {
   const damage = kindOf(thing.kind).attack?.damage ?? 0
-  if (thing.team === null) return damage * (1 + world.tick / ticks(TUNING.monsters.growOver))
+  if (thing.team === null) {
+    if (thing.id === world.bigMonster.id) return damage * (1 + TUNING.bigMonster.growDamage * world.bigMonster.fallen)
+    return damage * (1 + world.tick / ticks(TUNING.monsters.growOver))
+  }
+  const team = world.teams[thing.team]
   const owner = ownerOf(world, thing)
-  const fromTeam = 1 + GROWTH.teamDamage * (teamLevelOf(world.teams[thing.team]) - 1)
+  const fromTeam = 1 + GROWTH.teamDamage * (teamLevelOf(team) - 1)
+  const { trophy, buff } = TUNING.bigMonster
+  const fromTrophies = 1 + trophy.damage * team.trophies
+  const fromWins = fromTrophies * (team.buffUntil > world.tick ? buff.times : 1)
   if (thing.shape === 'building') {
     const strong = isTower(thing.kind) && owner?.picks.includes('strongWalls') ? GROWTH.strongWallsDamage : 1
-    return (damage * fromTeam * strong) / Math.sqrt(siegeStrength(world))
+    return (damage * fromTeam * strong * fromTrophies) / Math.sqrt(siegeStrength(world))
   }
   if (bodyOf(thing.kind).role === 'champion' && owner) {
     const sharp = owner.picks.includes('sharpshooter') ? GROWTH.sharpshooterDamage : 1
-    return damage * (1 + GROWTH.championDamage * (owner.level - 1)) * sharp
+    return damage * (1 + GROWTH.championDamage * (owner.level - 1)) * sharp * (1 + TUNING.gear.eachLevel * owner.gear.weapon) * fromWins
   }
-  return damage * fromTeam * (picked(world, thing, 'elite') ? GROWTH.elite : 1)
+  return damage * fromTeam * (picked(world, thing, 'elite') ? GROWTH.elite : 1) * fromWins
 }
 
 export function reachOf(world: World, thing: Entity): number {

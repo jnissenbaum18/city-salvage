@@ -11,7 +11,7 @@ import { tickChampions, tickRaiders } from './systems/champions.ts'
 import { landHits } from './systems/combat.ts'
 import { tickEconomy } from './systems/economy.ts'
 import { tickFactory } from './systems/factory.ts'
-import { fillCamp, tickCamps, tickMonsters } from './systems/monsters.ts'
+import { fillCamp, tickBigMonster, tickCamps, tickMonsters } from './systems/monsters.ts'
 import { setOff, tickMovement } from './systems/movement.ts'
 import { tickTowers } from './systems/towers.ts'
 import { tickVision } from './systems/vision.ts'
@@ -66,6 +66,7 @@ export function matchFrom(world: World): Match {
       if (world.winner !== null) return
       world.tick++
       tickCamps(world)
+      tickBigMonster(world)
       tickChampions(world)
       tickRaiders(world)
       // the Teams take turns at going first, for when both want one tile, and every Dash is before every other ability

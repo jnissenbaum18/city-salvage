@@ -44,6 +44,8 @@ export type Mind = {
   /** A place to go so that it can build there. */
   visit: Point | null
   out: Set<EntityId>
+  /** Out for the big monster. */
+  monster: boolean
   sent: number
   waves: number
   nextAttack: number
@@ -62,6 +64,7 @@ export function createMind(id: PlayerId, map: GameMap, random: Random, lean: Bra
     saving: null,
     visit: null,
     out: new Set(),
+    monster: false,
     sent: 0,
     waves: 0,
     nextAttack: AI.army.firstAttack * pace,

@@ -13,6 +13,7 @@ import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { worldSize, type Grid } from './map/shape.ts'
+import type { GearKind } from './shared/prices.ts'
 import type { Dir } from './shared/tiles.ts'
 import { toNextLevel } from './systems/rewards.ts'
 import { isBuilt, lookOf, populationRoom, populationUsed, roomFor, teamLevelOf } from './systems/stats.ts'
@@ -36,6 +37,8 @@ export type Seen = {
   /** How it looks: shared/looks.ts. */
   tier: number
   marks: number
+  /** Champions only. */
+  gear?: Record<GearKind, number>
   /** Buildings only. */
   dir?: Dir
   /** 0 to 1. */
@@ -102,11 +105,14 @@ export type View = {
     populationRoom: number
     rally: Point
     destination: Point | null
+    gear: Record<GearKind, number>
     abilities: Loadout
     ready: Record<Slot, number>
   }
   /** Your Team's own. */
-  base: Record<Good, number> & { room: number; xp: number; nextTeamLevel: number | null }
+  base: Record<Good, number> & { room: number; xp: number; nextTeamLevel: number | null; trophies: number; buffUntil: number }
+  /** Public: when it's due or that it's here, and who killed the last. */
+  bigMonster: { here: boolean; backAt: number; fallen: number; lastKilledBy: TeamId | null }
   players: PublicPlayer[]
   /** Both Teams' levels are public. Their XP isn't. */
   teamLevels: Record<TeamId, number>
@@ -192,6 +198,7 @@ export function viewFor(world: World, id: PlayerId): View {
       populationRoom: populationRoom(world, player),
       rally: rounded(player.rally),
       destination: going ? rounded(going) : null,
+      gear: { ...player.gear },
       abilities: { ...player.abilities },
       ready: { ...player.ready },
     },
@@ -202,6 +209,14 @@ export function viewFor(world: World, id: PlayerId): View {
       room: Math.floor(roomFor(world, team)),
       xp: Math.floor(team.xp),
       nextTeamLevel: nextTeam === undefined ? null : nextTeam * team.size,
+      trophies: team.trophies,
+      buffUntil: team.buffUntil > world.tick ? team.buffUntil : 0,
+    },
+    bigMonster: {
+      here: world.bigMonster.id !== null,
+      backAt: world.bigMonster.backAt,
+      fallen: world.bigMonster.fallen,
+      lastKilledBy: world.bigMonster.lastKilledBy,
     },
     players: [...world.players.values()].map((p) => ({
       id: p.id, name: p.name, team: p.team, ai: p.ai, connected: p.connected, level: p.level, picks: [...p.picks], respawnAt: p.respawnAt,
@@ -245,7 +260,11 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
     hasted: body !== null && (body.cryUntil > world.tick || body.rageUntil > world.tick),
     ...lookOf(world, entity, levels),
   }
-  if (entity.shape === 'body') return seen
+  if (entity.shape === 'body') {
+    const player = owner === null || bodyOf(entity.kind).role !== 'champion' ? null : world.players.get(owner)
+    if (player) seen.gear = { ...player.gear }
+    return seen
+  }
   seen.dir = entity.dir
   seen.built = Math.floor(entity.built * 20) / 20
   if (entity.kind === 'underpass') {

@@ -3,12 +3,12 @@
 //   the earner keeps half, and the other half is divided evenly over the Team, earner included
 //   with no earner, as when a Core kills, all of it is divided evenly
 
-import type { PlayerId, TeamId } from '../basics.ts'
-import { kindOf } from '../content/kinds.ts'
+import { distance, ticks, type PlayerId, type Point, type TeamId } from '../basics.ts'
+import { buildingOf, kindOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
-import { championOf, type Entity, type Hit, type World } from '../world.ts'
+import { championOf, type Entity, type Hit, type Player, type World } from '../world.ts'
 import { tellPlayer } from './notices.ts'
-import { picked, refreshHealth, teamLevelOf } from './stats.ts'
+import { picked, refreshHealth, roomFor, teamLevelOf } from './stats.ts'
 
 export { teamLevelOf }
 
@@ -32,22 +32,30 @@ export function giveXp(world: World, team: TeamId, earner: PlayerId | null, amou
     const player = world.players.get(id)!
     player.xp += share
     world.teams[team].xp += share
-    const level = player.level
-    for (let needed = toNextLevel(player.level); needed !== null && player.xp >= needed; needed = toNextLevel(player.level)) {
-      player.xp -= needed
-      player.level++
-      player.points++
-    }
-    if (player.level === level) continue
-    const champion = championOf(world, id)
-    if (champion) {
-      const more = champion.maxHealth
-      refreshHealth(world, [champion])
-      // a Level adds to health, and doesn't only stretch it
-      champion.health = Math.min(champion.maxHealth, (champion.health / champion.maxHealth) * more + champion.maxHealth - more)
-    }
-    tellPlayer(world, id, `Level ${player.level}: ${player.points} point${player.points > 1 ? 's' : ''} to spend (Tab)`, false)
+    levelUp(world, player)
   }
+  teamLevelUp(world, team, before)
+}
+
+function levelUp(world: World, player: Player): void {
+  const level = player.level
+  for (let needed = toNextLevel(player.level); needed !== null && player.xp >= needed; needed = toNextLevel(player.level)) {
+    player.xp -= needed
+    player.level++
+    player.points++
+  }
+  if (player.level === level) return
+  const champion = championOf(world, player.id)
+  if (champion) {
+    const was = champion.maxHealth
+    refreshHealth(world, [champion])
+    // a Level adds to health, and doesn't only stretch it
+    champion.health = Math.min(champion.maxHealth, (champion.health / champion.maxHealth) * was + champion.maxHealth - was)
+  }
+  tellPlayer(world, player.id, `Level ${player.level}: ${player.points} point${player.points > 1 ? 's' : ''} to spend (Tab)`, false)
+}
+
+function teamLevelUp(world: World, team: TeamId, before: number): void {
   const now = teamLevelOf(world.teams[team])
   if (now === before) return
   refreshHealth(world, [...world.entities.values()].filter((thing) => thing.team === team))
@@ -74,6 +82,51 @@ export function rewardMined(world: World, owner: PlayerId): void {
     player.stats.mined += got
   }
   giveXp(world, miner.team, owner, rules.xp)
+}
+
+/** Gets it all, and so does everyone else on the Team: for the big monster's bonus. */
+function giveWhole(world: World, id: PlayerId, amount: number): void {
+  const player = world.players.get(id)!
+  player.xp += amount
+  world.teams[player.team].xp += amount
+  levelUp(world, player)
+}
+
+/** What killing the big monster wins, as well as the kill. */
+export function rewardBigMonster(world: World, team: TeamId, at: Point): void {
+  const rules = TUNING.bigMonster
+  const { fallen } = world.bigMonster
+  const winners = world.teams[team]
+  const before = teamLevelOf(winners)
+  let trophies = 0
+  for (const player of world.players.values()) {
+    if (player.team !== team) continue
+    player.gold += rules.gold.base + rules.gold.each * fallen
+    giveWhole(world, player.id, rules.xp.base + rules.xp.each * fallen)
+    const champion = championOf(world, player.id)
+    if (champion && distance(champion, at) < rules.trophy.within) trophies = Math.max(trophies, player.picks.includes('hunter') ? 2 : 1)
+  }
+  const room = roomFor(world, winners)
+  const share = rules.goods * (1 + TUNING.goodsForEachTeammate * Math.max(0, winners.size - 1))
+  for (const good of ['stone', 'planks'] as const) winners.goods[good] = Math.max(winners.goods[good], Math.min(room, winners.goods[good] + share))
+  winners.buffUntil = world.tick + ticks(rules.buff.seconds)
+  const held = Math.min(rules.trophy.most, winners.trophies + trophies)
+  const won = held > winners.trophies
+  winners.trophies = held
+  teamLevelUp(world, team, before)
+  for (const player of world.players.values())
+    if (player.team === team && won) tellPlayer(world, player.id, `Trophy ${held}: your Team hits ${Math.round(rules.trophy.damage * 100 * held)}% harder for the rest of the match`, false)
+}
+
+/** Army Units that destroy a building bring goods home. */
+export function rewardLoot(world: World, victim: Entity, killer: Hit): void {
+  if (victim.shape !== 'building' || killer.team === null || killer.player === null) return
+  const { flat, ownPass, cost } = buildingOf(victim.kind)
+  const by = kindOf(killer.byKind)
+  if (flat || ownPass || !cost || by.shape !== 'body' || by.role !== 'army') return
+  const team = world.teams[killer.team]
+  const room = roomFor(world, team)
+  for (const good of ['stone', 'planks'] as const) team.goods[good] = Math.max(team.goods[good], Math.min(room, team.goods[good] + TUNING.loot))
 }
 
 /** Each Team's XP a Player as a tick's deaths begin, so that the order they're paid in decides nothing. */

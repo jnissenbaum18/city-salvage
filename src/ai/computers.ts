@@ -11,7 +11,7 @@ import { createRandom } from '../sim/random.ts'
 import { knownFrom } from '../sim/shared/known.ts'
 import { stepsIn } from '../sim/shared/talents.ts'
 import { atlasOf } from './atlas.ts'
-import { buildBase, buyTalents, trainUnits } from './base.ts'
+import { buildBase, buyBetterGear, buyTalents, trainUnits } from './base.ts'
 import { createMind, createTeamMind, lookAround, type Mind, type TeamMind } from './mind.ts'
 import { AI, DIFFICULTY } from './tuning.ts'
 import { commandArmy, commandChampion } from './war.ts'
@@ -102,6 +102,7 @@ export function withComputers(
     const look = lookAround(mind, known, atlas, (order) => match.send(id, order))
     buyTalents(look)
     const saving = buildBase(look)
+    buyBetterGear(look, saving)
     trainUnits(look, saving)
     commandArmy(look)
     commandChampion(look)

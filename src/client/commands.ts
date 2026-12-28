@@ -2,10 +2,9 @@
 
 import type { BodyKind, BuildingKind } from '../sim/content/kinds.ts'
 import { bodyOf, buildingOf } from '../sim/content/kinds.ts'
-import { talentOf } from '../sim/content/talents.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { priceOf, whyShort, type Price } from '../sim/shared/prices.ts'
-import { whyLocked } from '../sim/shared/talents.ts'
+import { whyLocked, whyUntrainable } from '../sim/shared/talents.ts'
 
 export type MenuName = 'build' | 'army'
 
@@ -29,10 +28,17 @@ export const BUILD_KEYS: readonly Key<BuildingKind>[] = [
   { kind: 'underpass', key: 'p', only: true },
   { kind: 'steelworks', key: 'd', only: true },
   { kind: 'storage', key: 'o' },
+  { kind: 'forge', key: 'i' },
 ]
 
 export const TRAIN_KEYS: readonly Key<BodyKind>[] = [
   { kind: 'grunt', key: 'z' },
+  { kind: 'giant', key: 'b', only: true },
+  { kind: 'archer', key: 'b', only: true },
+  { kind: 'outrider', key: 'o', only: true },
+  { kind: 'shieldbearer', key: 's', only: true },
+  { kind: 'healer', key: 'h', only: true },
+  { kind: 'catapult', key: 'c', only: true },
   { kind: 'builder', key: 'd', only: true },
 ]
 
@@ -54,12 +60,11 @@ export function offersFor(known: Known): Offer[] {
   }
   const barracks = known.buildings.some((it) => it.kind === 'barracks' && it.owner === view.you.player && it.built)
   for (const { kind, key, only } of TRAIN_KEYS) {
-    const { role, name, population = 0 } = bodyOf(kind)
+    const { name, population = 0 } = bodyOf(kind)
     const price = priceOf(picks, kind)
-    const engineer = picks.some((id) => talentOf(id).branch === 'engineer')
     offers.push({
       menu: 'army', kind, key, only: only === true, name, price,
-      locked: role === 'builder' && !engineer ? 'Needs the first Engineer talent (Tab)' : null,
+      locked: whyUntrainable(picks, kind),
       short: !barracks
         ? 'You need a finished Barracks first'
         : whyShort(view.you.gold, view.base, price) ??

@@ -14,8 +14,6 @@ export type Talent = {
   id: TalentId
   name: string
   about: string
-  /** It can't be bought until the phase that builds what it gives. */
-  soon?: true
 }
 
 export type Step = { points: number; options: readonly Talent[] }
@@ -52,20 +50,20 @@ export const TREE: Readonly<Record<Branch, readonly Step[]>> = {
       { id: 'looters', name: 'Looters', about: 'Your Units earn 50% more gold from fighting' },
     ] },
     { points: 1, options: [
-      { id: 'giants', name: 'Giants', about: 'A new Unit. Slow and strong, breaks Towers. Weak to Archers', soon: true },
-      { id: 'archers', name: 'Archers', about: 'A new Unit. Beats Giants and Champions from far. Weak to Grunts', soon: true },
+      { id: 'giants', name: 'Giants', about: 'A new Unit. Slow and strong, breaks Towers. Weak to Archers' },
+      { id: 'archers', name: 'Archers', about: 'A new Unit. Beats Giants and Champions from far. Weak to Grunts' },
     ] },
     { points: 1, options: [
-      { id: 'outriders', name: 'Outriders', about: 'A new Unit. Fast riders that hunt Belts, factories and Builders. Weak to Towers', soon: true },
-      { id: 'shieldbearers', name: 'Shieldbearers', about: 'A new Unit. Shrugs off arrows. Weak to Giants and crowds', soon: true },
+      { id: 'outriders', name: 'Outriders', about: 'A new Unit. Fast riders that hunt Belts, factories and Builders. Weak to Towers' },
+      { id: 'shieldbearers', name: 'Shieldbearers', about: 'A new Unit. Shrugs off arrows. Weak to Giants and crowds' },
     ] },
     { points: 2, options: [
       { id: 'horde', name: 'Horde', about: '+12 population' },
       { id: 'elite', name: 'Elite', about: '+30% Unit health and damage' },
     ] },
     { points: 2, options: [
-      { id: 'healers', name: 'Healers', about: "A new Unit. Heals Units and Champions nearby. Can't fight", soon: true },
-      { id: 'catapults', name: 'Catapults', about: 'A new Unit. Shells buildings from beyond Tower range. Weak up close', soon: true },
+      { id: 'healers', name: 'Healers', about: "A new Unit. Heals Units and Champions nearby. Can't fight" },
+      { id: 'catapults', name: 'Catapults', about: 'A new Unit. Shells buildings from beyond Tower range. Weak up close' },
     ] },
     { points: 3, options: [
       { id: 'massTraining', name: 'Mass training', about: 'Every Barracks trains two at once' },

@@ -284,7 +284,19 @@ export function drawWreck(g: G, kind: BuildingKind, color: string, x: number, ba
   }
 }
 
-const PAINTERS: Record<BuildingKind, Painter> = { core, tower, goldMine, barracks, house, wall, belt, quarry, lumberCamp, masonry, sawmill, storage, splitter, underpass, fletcher, archerTower, steelworks }
+function forge(g: G, { color }: Look, _has: Has, time: number): void {
+  block(g, 0, 0, 30, 28, 18, '#6d6a72')
+  roof(g, 0, -18, 32, 27, 12, color)
+  block(g, 18, -22, 6, 6, 26, '#4a4750')
+  smoke(g, true, time, 18, -56)
+  g.fillStyle = '#ff8a3c'
+  g.fillRect(-20, 2, 15, 12)
+  g.fillStyle = GOLD
+  g.fillRect(-17, 7, 9, 7)
+  block(g, 8, 16, 7, 4, 6, IRON)
+}
+
+const PAINTERS: Record<BuildingKind, Painter> = { core, tower, goldMine, barracks, house, wall, belt, quarry, lumberCamp, masonry, sawmill, storage, splitter, underpass, fletcher, archerTower, steelworks, forge }
 
 /** What shows on every kind: talents that cover all buildings, and the Team's level. */
 function trimmings(g: G, picture: BuildingPicture, half: number, has: Has, time: number): void {

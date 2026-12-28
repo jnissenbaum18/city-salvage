@@ -11,7 +11,7 @@ import { championOf, leaveWreck, removeBuilding, type Entity, type Hit, type Wor
 import { championFell } from './champions.ts'
 import { gapTo, SAME } from './geometry.ts'
 import { spill } from './inventory.ts'
-import { rewardKill, standingsOf } from './rewards.ts'
+import { rewardBigMonster, rewardKill, rewardLoot, standingsOf } from './rewards.ts'
 import { damageOf, frosts, picked, reachOf, siegeMinutes, siegeStrength, splashOf } from './stats.ts'
 
 export { damageOf }
@@ -113,6 +113,12 @@ function windSaves(world: World, victim: Entity): boolean {
 }
 
 export function landHits(world: World): void {
+  for (const { to, amount } of world.heals) {
+    const hurt = world.entities.get(to)
+    if (hurt) hurt.health = Math.min(hurt.maxHealth, hurt.health + amount)
+  }
+  world.heals = []
+  const middle = (world.map.width * world.map.tile) / 2
   const byVictim = new Map<EntityId, Hit[]>()
   for (const hit of world.hits) {
     const list = byVictim.get(hit.victim)
@@ -126,8 +132,14 @@ export function landHits(world: World): void {
     const victim = world.entities.get(id)
     if (!victim) continue
     // The biggest hit lands first. Equal ones take turns, so neither Team always gets the last hit on a monster.
-    const firstTeam = (world.tick + id) % 2
-    hits.sort((a, b) => (Math.abs(a.amount - b.amount) > SAME ? b.amount - a.amount : Number(b.team === firstTeam) - Number(a.team === firstTeam)))
+    const half = victim.shape === 'body' ? victim.post.x : victim.x
+    const firstTeam = (world.tick + Number(half > middle)) % 2
+    // and between teammates their places take turns
+    const rank = ({ player }: Hit): number => (player === null ? 0 : (world.players.get(player)!.place + world.tick) % TUNING.maxTeamSize)
+    hits.sort((a, b) =>
+      Math.abs(a.amount - b.amount) > SAME
+        ? b.amount - a.amount
+        : Number(b.team === firstTeam) - Number(a.team === firstTeam) || rank(a) - rank(b))
     for (const hit of hits) {
       if (victim.shape === 'body' && victim.shieldUntil > world.tick) break
       victim.health -= damageTaken(world, victim, hit)
@@ -175,6 +187,15 @@ function fall(world: World, victim: Entity): void {
 
 function settleUp(world: World, victim: Entity, killer: Hit, standings: ReturnType<typeof standingsOf>): void {
   rewardKill(world, victim, killer, standings)
+  rewardLoot(world, victim, killer)
+  const big = world.bigMonster
+  if (victim.id === big.id) {
+    if (killer.team !== null) rewardBigMonster(world, killer.team, victim)
+    big.id = null
+    big.fallen++
+    big.backAt = world.tick + ticks(TUNING.bigMonster.back)
+    big.lastKilledBy = killer.team
+  }
   if (killer.player !== null) world.players.get(killer.player)!.stats.kills++
   if (victim.owner === null) return
   const owner = world.players.get(victim.owner)!

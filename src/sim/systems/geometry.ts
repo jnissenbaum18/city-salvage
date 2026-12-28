@@ -24,7 +24,10 @@ const evenly = (value: number): number => (Math.sign(value) * Math.round(Math.ab
 
 /** From a point to the edge of a thing. */
 export function gapTo(grid: Grid, from: Point, thing: Entity): number {
-  if (thing.shape === 'body') return distance(from, thing) - bodyOf(thing.kind).radius
+  if (thing.shape === 'body') {
+    const { radius, girth = radius } = bodyOf(thing.kind)
+    return distance(from, thing) - girth
+  }
   const half = (buildingOf(thing.kind).size * grid.tile) / 2
   return Math.hypot(Math.max(0, Math.abs(from.x - thing.x) - half), Math.max(0, Math.abs(from.y - thing.y) - half))
 }

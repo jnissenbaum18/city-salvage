@@ -4,10 +4,11 @@ import { distance, ticks, type Point } from '../sim/basics.ts'
 import { GOODS, type Item } from '../sim/content/items.ts'
 import { BUILDING_KINDS, bodyOf, buildingOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import { BRANCHES, TREE, type Branch, type Talent } from '../sim/content/talents.ts'
+import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre } from '../sim/map/shape.ts'
 import { whyNotPlace } from '../sim/shared/placement.ts'
-import { priceOf, repairPrice, whyShort, type Price } from '../sim/shared/prices.ts'
-import { stepsIn, whyLocked, whyNotBuy } from '../sim/shared/talents.ts'
+import { GEAR, gearPrice, priceOf, repairPrice, whyShort, type Price } from '../sim/shared/prices.ts'
+import { stepsIn, whyLocked, whyNotBuy, whyUntrainable } from '../sim/shared/talents.ts'
 import { centreOf, indexOf, tilesOf, type Tile } from '../sim/shared/tiles.ts'
 import { factoryGround, fromHome, nodesByDistance, openSpot } from './atlas.ts'
 import { ordersFor, planDigger, planJoin, planTapped, type Works } from './lines.ts'
@@ -29,8 +30,7 @@ export function buyTalents({ mind, known, send, enemies }: Look): void {
     if (!branch) return
     const step = TREE[branch][stepsIn(bought, branch)]!
     if (step.points > points) return
-    const open = step.options.filter((talent) => !talent.soon)
-    const talent = choose(open, known.view.players.filter((p) => p.team !== known.view.you.team).flatMap((p) => p.picks), enemies.length, mind.random.next())
+    const talent = choose(step.options, known.view.players.filter((p) => p.team !== known.view.you.team).flatMap((p) => p.picks), enemies.length, mind.random.next())
     send({ type: 'talent', talent: talent.id })
     bought.push(talent.id)
     points -= step.points
@@ -223,6 +223,10 @@ function nextWish(look: Look): Wish | null {
       const spot = single('archerTower', fromHome(atlas, 210, place % 2 ? -120 : 120))
       if (spot) return spot
     }
+    if (count('forge') === 0 && !whyShort(you.gold, view.base, priceOf(me.picks, 'forge'))) {
+      const spot = single('forge', fromHome(atlas, -260, 120))
+      if (spot) return spot
+    }
     const stores = atlas.ours.filter((it) => it.kind === 'core' || it.kind === 'storage')
     for (const kind of ['fletcher', 'steelworks'] as const) {
       if (count(kind) || whyLocked(me.picks, kind) || whyShort(you.gold, view.base, priceOf(me.picks, kind))) continue
@@ -250,10 +254,35 @@ function nextWish(look: Look): Wish | null {
   return null
 }
 
-const WANTED: readonly BodyKind[] = ['grunt']
+/** What it would train, best first, with no more of each than this share of its army. */
+const WANTED: readonly { kind: BodyKind; share: number; least: number }[] = [
+  { kind: 'catapult', share: 0.1, least: 1 },
+  { kind: 'healer', share: 0.14, least: 0 },
+  { kind: 'shieldbearer', share: 0.25, least: 1 },
+  { kind: 'outrider', share: 0.25, least: 1 },
+  { kind: 'giant', share: 1, least: 99 },
+  { kind: 'archer', share: 0.6, least: 1 },
+  { kind: 'grunt', share: 1, least: 99 },
+]
+
+/** A Hero buys Gear, and anyone spends steel. */
+export function buyBetterGear({ mind, known, atlas, send }: Look, saving: Price | null): void {
+  if (saving) return
+  const { you, base } = known.view
+  const forge = atlas.ours.some((it) => it.kind === 'forge' && it.built)
+  for (const gear of GEAR) {
+    const level = you.gear[gear]
+    const price = gearPrice(gear, level)
+    if (!price || (mind.lean !== 'hero' && !price.steel)) continue
+    if (level >= TUNING.gear.withoutForge && !forge) continue
+    if (whyShort(you.gold, base, price)) continue
+    send({ type: 'gear', gear })
+    return
+  }
+}
 
 /** Trains with what isn't being saved. */
-export function trainUnits({ known, seconds, send }: Look, saving: Price | null): void {
+export function trainUnits({ known, seconds, send, army }: Look, saving: Price | null): void {
   const { you, base } = known.view
   const barracks = known.buildings.filter((it) => it.kind === 'barracks' && it.owner === you.player && it.built)
   if (barracks.length === 0) return
@@ -261,7 +290,8 @@ export function trainUnits({ known, seconds, send }: Look, saving: Price | null)
   if (queued >= AI.army.queued * barracks.length) return
   const room = you.populationRoom - you.population
   const minimum = Math.min(you.populationRoom * 0.8, AI.army.minimum + (seconds / 60) * AI.army.minimumEachMinute)
-  for (const kind of WANTED) {
+  for (const { kind, share, least } of WANTED) {
+    if (whyUntrainable(known.me.picks, kind) || army.filter((unit) => unit.kind === kind).length >= army.length * share + least) continue
     if ((bodyOf(kind).population ?? 0) > room) continue
     const price = priceOf(known.me.picks, kind)
     if (whyShort(you.gold, base, price)) continue

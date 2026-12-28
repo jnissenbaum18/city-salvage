@@ -197,6 +197,41 @@ export const TUNING = {
     secondWind: { health: 0.25, shield: 3 },
   },
 
+  bigMonster: {
+    first: 180,
+    back: 180,
+    warning: 30,
+    /** Each that has fallen makes the next this much stronger. */
+    growHealth: 1.4,
+    growDamage: 0.25,
+    /** For each Player past the first in the bigger Team. */
+    forEachTeammate: 0.7,
+    leash: 260,
+    notice: 150,
+    gold: { base: 80, each: 20 },
+    xp: { base: 450, each: 125 },
+    goods: 40,
+    buff: { seconds: 75, times: 1.2 },
+    trophy: { within: 500, damage: 0.06, most: 4 },
+  },
+  gear: {
+    /** Weapon or armor, each level. */
+    eachLevel: 0.15,
+    price: { gold: 90, goods: 20 },
+    /** The last takes steel. */
+    best: { level: 4, gold: 240, steel: 12 },
+    /** Up to here needs no Forge. */
+    withoutForge: 1,
+  },
+  loot: 8,
+  healer: { below: 0.97, walksFor: 300, closeBy: 0.7 },
+  kite: { unless: 0.15, meleeReach: 100, within: 120, step: 30 },
+  /** What a Unit with a taste adds to the distance of what it doesn't care for. */
+  prefers: {
+    raiding: { easyPrey: 0, building: 10, tower: 450, wall: 900, other: 220 },
+    buildings: { building: 0, small: 700, other: 320 },
+  },
+
   /** A Team hears that it's under attack no more often than this. */
   alarmEvery: 12,
 }

@@ -7,6 +7,7 @@ import type { EntityId, PlayerId, Point, TeamId } from './sim/basics.ts'
 import { SLOTS, type Slot } from './sim/content/abilities.ts'
 import { BUILDABLE, TRAINABLE, type BodyKind, type BuildingKind } from './sim/content/kinds.ts'
 import { BRANCHES, TALENT_IDS, type Branch, type TalentId } from './sim/content/talents.ts'
+import { GEAR, type GearKind } from './sim/shared/prices.ts'
 import { DIRS, type Dir, type Tile } from './sim/shared/tiles.ts'
 import type { CombatTest } from './sim/content/combat-test.ts'
 import { TUNING } from './sim/content/tuning.ts'
@@ -77,6 +78,7 @@ const order = tagged<Order>({
   untrain: { from: id, index: whole(0, TUNING.training.queue) },
   rally: { to: point, at: maybe(id) },
   talent: { talent: oneOf<TalentId>(...TALENT_IDS) },
+  gear: { gear: oneOf<GearKind>(...GEAR) },
   gift: { player: whole(0, 2 * TUNING.maxTeamSize - 1) as Check<PlayerId>, gold: whole(1, 1e5) },
   work: { target: id },
   handIn: { target: id },

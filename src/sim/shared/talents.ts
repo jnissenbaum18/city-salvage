@@ -1,6 +1,6 @@
 // What a Player's picks allow. The server and the browser ask the same questions here.
 
-import { kindOf, type BuildingKind } from '../content/kinds.ts'
+import { kindOf, type BodyKind, type BuildingKind } from '../content/kinds.ts'
 import { BRANCH_NAMES, talentOf, type Branch, type TalentId } from '../content/talents.ts'
 
 export type Picks = readonly TalentId[]
@@ -14,8 +14,16 @@ export function whyNotBuy(picks: Picks, points: number, id: TalentId): string | 
   const done = stepsIn(picks, branch)
   if (step < done) return picks.includes(id) ? 'Already bought' : 'You chose the other one in this match'
   if (step > done) return `Buy the row above it in ${BRANCH_NAMES[branch]} first`
-  if (talent.soon) return `${talent.name} isn't built yet`
   if (points < needed) return `${talent.name} needs ${needed} point${needed > 1 ? 's' : ''}`
+  return null
+}
+
+/** Why this kind of Unit can't be trained, or null. */
+export function whyUntrainable(picks: Picks, kind: BodyKind): string | null {
+  const stats = kindOf(kind)
+  if (stats.shape !== 'body') return null
+  if (stats.role === 'builder' && stepsIn(picks, 'engineer') === 0) return 'Builders need the first Engineer talent (Tab)'
+  if (stats.needs && !picks.includes(stats.needs)) return `${stats.name}s need the ${talentOf(stats.needs).talent.name} talent (Tab)`
   return null
 }
 

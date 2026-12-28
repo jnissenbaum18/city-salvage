@@ -7,10 +7,11 @@ import { bodyOf, type BodyKind, type BuildingKind } from './content/kinds.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { standingSpot } from './map/paths.ts'
+import type { GearKind } from './shared/prices.ts'
 import type { Dir, Tile } from './shared/tiles.ts'
 import { cast } from './systems/abilities.ts'
 import { build, buildLine, clearWreck, needsWork, remove, repair } from './systems/building.ts'
-import { buyTalent, gift, setRally, train, untrain } from './systems/economy.ts'
+import { buyGear, buyTalent, gift, setRally, train, untrain } from './systems/economy.ts'
 import { snap, wins } from './systems/geometry.ts'
 import { halt, setOff, type Trip } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
@@ -36,6 +37,7 @@ export type Order =
   /** Without `at`, for all their Barracks. */
   | { type: 'rally'; to: Point; at?: EntityId }
   | { type: 'talent'; talent: TalentId }
+  | { type: 'gear'; gear: GearKind }
   | { type: 'gift'; player: PlayerId; gold: number }
   /** For their Champion. */
   | { type: 'work'; target: EntityId }
@@ -116,6 +118,7 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
     case 'untrain': return untrain(world, player, order.from, order.index)
     case 'rally': return setRally(world, player, order.to, order.at)
     case 'talent': return buyTalent(world, player, order.talent)
+    case 'gear': return buyGear(world, player, order.gear)
     case 'gift': return gift(world, player, order.player, order.gold)
     case 'work':
     case 'handIn': {

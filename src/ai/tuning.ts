@@ -68,6 +68,8 @@ export const AI = {
     shortBy: 70,
     forgetAfter: 60,
     lateCore: 600,
+    /** Population it wants for the big monster, and for each one that has fallen. */
+    bigMonster: { base: 8, each: 4, healthy: 0.6 },
   },
   champion: {
     lowHealth: 0.32,

@@ -131,13 +131,14 @@ export function drawMatch(g: G, scene: Scene): void {
       paintBuilding(g, scene, entity, at, time)
       continue
     }
-    if (stats.attack && stats.role !== 'monster') weapon(g, at, entity.facing, stats.role === 'champion')
-    drawBody(g, entity.kind as BodyKind, ownerLook(view, entity.team, entity.owner), entity.tier, entity.marks, at.x, at.y * SLANT)
+    if (stats.attack && stats.role !== 'monster' && !entity.gear?.weapon) weapon(g, at, entity.facing, stats.role === 'champion')
+    drawBody(g, entity.kind as BodyKind, ownerLook(view, entity.team, entity.owner), entity.tier, entity.marks, at.x, at.y * SLANT, entity.gear)
   }
 
   drawFlying(g, scene)
   scene.effects.draw(g, now)
   for (const { entity, at } of [...flat, ...tall]) drawAbove(g, entity, at, scene)
+  drawBigMonsterDue(g, scene)
   drawRally(g, scene)
   drawAim(g, scene)
 
@@ -296,6 +297,15 @@ function drawRally(g: G, { known, selection, mode }: Scene): void {
   label(g, 'Rally', at.x, at.y * SLANT + 14, '#c9ffdc', 11)
 }
 
+function drawBigMonsterDue(g: G, { known, now }: Scene): void {
+  const { here, backAt } = known.view.bigMonster
+  const left = (backAt - known.view.tick) / TICKS_PER_SECOND
+  if (here || left > TUNING.bigMonster.warning) return
+  const { width, height } = worldSize(known.map)
+  ring(g, { x: width / 2, y: height / 2 }, 90 + Math.sin(now / 200) * 8, '#d6a2ff')
+  label(g, `Big monster in ${Math.max(0, Math.ceil(left))}`, width / 2, (height / 2) * SLANT, '#e3c0ff', 15)
+}
+
 function drawArea(g: G, { known }: Scene, kind: BuildingKind): void {
   g.beginPath()
   for (const { x, y, radius } of buildArea(known.site(), kind)) {
@@ -390,6 +400,14 @@ export function drawMinimap(g: G, scene: Scene): void {
     if (thing.id === view.you.champion) g.fillStyle = '#fff'
     const size = stats.role === 'champion' ? 6 : 3
     g.fillRect(thing.x * scale - size / 2, thing.y * scale - size / 2, size, size)
+  }
+  const { here, backAt } = view.bigMonster
+  if (here || (backAt - view.tick) / TICKS_PER_SECOND <= TUNING.bigMonster.warning) {
+    g.strokeStyle = '#e3c0ff'
+    g.lineWidth = 2
+    g.beginPath()
+    g.arc(width / 2, height / 2, 5 + ((scene.now / 120) % 7), 0, Math.PI * 2)
+    g.stroke()
   }
   const from = toWorld(camera, { x: 0, y: 0 })
   const to = toWorld(camera, { x: camera.width, y: camera.height })

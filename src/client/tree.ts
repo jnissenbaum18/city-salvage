@@ -1,6 +1,9 @@
 // The talent tree: a column for each Branch, and the match runs on behind it.
 
 import { BRANCHES, BRANCH_NAMES, TREE, type Branch, type TalentId } from '../sim/content/talents.ts'
+import { TUNING } from '../sim/content/tuning.ts'
+import { GEAR, gearPrice, whyShort, type GearKind } from '../sim/shared/prices.ts'
+import { priceText } from './commands.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { stepsIn, whyNotBuy } from '../sim/shared/talents.ts'
 import { button, createPanel, el, type Child } from './dom.ts'
@@ -14,7 +17,7 @@ export function talentByNumber(known: Known, choice: number): TalentId | null {
   return step?.options[(choice - 1) % 2]?.id ?? null
 }
 
-export function createTree(box: HTMLElement, buy: (id: TalentId) => void, close: () => void) {
+export function createTree(box: HTMLElement, buy: (id: TalentId) => void, buyGear: (gear: GearKind) => void, close: () => void) {
   const show = createPanel(box)
 
   function column(known: Known, branch: Branch): HTMLElement {
@@ -26,8 +29,8 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, close:
       const boxes: Child[] = options.map((talent, option) => {
         const mine = picks.includes(talent.id)
         const why = whyNotBuy(picks, known.view.you.points, talent.id)
-        const state = mine ? 'got' : step < done ? 'gone' : !why ? 'can' : step === done && !talent.soon ? 'next' : 'far'
-        const number = step === done && !talent.soon ? el('kbd', '', String(BRANCHES.indexOf(branch) * 2 + option + 1)) : null
+        const state = mine ? 'got' : step < done ? 'gone' : !why ? 'can' : step === done ? 'next' : 'far'
+        const number = step === done ? el('kbd', '', String(BRANCHES.indexOf(branch) * 2 + option + 1)) : null
         const made = button(`talent ${state}`, () => buy(talent.id), el('b', '', mine ? `✓ ${talent.name}` : talent.name), number, el('small', '', talent.about))
         made.dataset['talent'] = talent.id
         made.title = mine ? 'Bought' : (why ?? 'Click to buy')
@@ -39,17 +42,40 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, close:
     return el('section', 'branch', title, ...rows)
   }
 
+  function gearRow(known: Known): HTMLElement {
+    const { view } = known
+    const forge = known.buildings.some((it) => it.kind === 'forge' && it.team === view.you.team && it.built)
+    const choices = GEAR.map((gear) => {
+      const name = gear === 'weapon' ? 'Weapon' : 'Armor'
+      const level = view.you.gear[gear]
+      const price = gearPrice(gear, level)
+      if (!price) return el('span', 'talent got', el('b', '', `${name}: best`))
+      const why = level >= TUNING.gear.withoutForge && !forge ? 'Needs a Forge, an Engineer building' : whyShort(view.you.gold, view.base, price)
+      const gains = `+${Math.round(TUNING.gear.eachLevel * 100)}% ${gear === 'weapon' ? 'damage' : 'health'}`
+      const made = button(`talent ${why ? 'far' : 'can'}`, () => buyGear(gear), el('b', '', `${name} level ${level + 1}: ${gains}`), el('small', '', why ? `${priceText(price)}. ${why}` : priceText(price)))
+      made.dataset['gear'] = gear
+      return made
+    })
+    return el('div', 'gear', el('h3', '', 'Champion Gear'), el('div', 'pair', ...choices))
+  }
+
   return (known: Known | null, open: boolean): void => {
     box.hidden = !open || !known
     if (!open || !known) return
     const { points } = known.view.you
-    show([points, known.me.picks], () => [
+    const { you, base } = known.view
+    const forge = known.buildings.some((it) => it.kind === 'forge' && it.built && it.team === you.team)
+    show([points, known.me.picks, you.gear, forge, GEAR.map((gear) => {
+      const price = gearPrice(gear, you.gear[gear])
+      return price && whyShort(you.gold, base, price)
+    })], () => [
       el(
         'header', '',
         el('h2', '', `${points} point${points === 1 ? '' : 's'} to spend`),
         el('span', 'note', 'Buy a row to unlock the next. The match keeps running.'),
         button('', close, 'Close ', el('kbd', '', 'Tab')),
       ),
+      gearRow(known),
       el('div', 'branches', ...BRANCHES.map((branch) => column(known, branch))),
     ])
   }

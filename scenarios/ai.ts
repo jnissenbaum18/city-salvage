@@ -4,6 +4,7 @@ import { TEAMS, ticks, type PlayerId, type TeamId } from '../src/sim/basics.ts'
 import { levelFor, withComputers } from '../src/ai/computers.ts'
 import { DIFFICULTY } from '../src/ai/tuning.ts'
 import { setUpPlayers, startMatch } from '../src/server/matches.ts'
+import { TUNING } from '../src/sim/content/tuning.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
 import { matchFrom, type Match } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
@@ -89,7 +90,8 @@ export const ai: Scenarios = {
   'computer players favor neither Team: alike, they play a mirrored match': () => {
     const setup = [bot(0), bot(0), bot(1), bot(1)]
     const world = createWorld(2, setup)
-    play(world, setup, 2, true).run(240)
+    // until the big monster, which can only go for one side at a time
+    play(world, setup, 2, true).run(TUNING.bigMonster.first - 1)
     const { width, height } = worldSize(world.map)
     const where = (team: TeamId): string[] =>
       [...world.entities.values()]

@@ -259,7 +259,7 @@ export const leaks: Scenarios = {
     const shared = ['facing', 'hasted', 'health', 'id', 'kind', 'marks', 'maxHealth', 'owner', 'slowed', 'team', 'tier', 'x', 'y']
     for (const seen of blue.view.entities) {
       const building = kindOf(seen.kind).shape === 'building'
-      const more = !building ? [] : seen.team === blue.view.you.team ? ['built', 'dir', 'inside'] : ['built', 'dir']
+      const more = !building ? (seen.kind === 'champion' ? ['gear'] : []) : seen.team === blue.view.you.team ? ['built', 'dir', 'inside'] : ['built', 'dir']
       same('only public fields', Object.keys(seen).sort(), [...shared, ...more].sort())
     }
   },

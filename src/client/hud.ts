@@ -51,6 +51,8 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
   const healthBar = find('health-fill')
   const healthText = find('health-text')
   const carrying = find('carrying')
+  const bigMonster = find('big-monster')
+  const boost = find('boost')
   const clock = find('clock')
   const modeLine = find('mode')
   const notes = find('notes')
@@ -66,6 +68,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
   const showTree = createTree(
     find('tree'),
     (talent) => send({ type: 'talent', talent }),
+    (gear) => send({ type: 'gear', gear }),
     () => {
       controls.toggleTree(false)
       changed()
@@ -128,6 +131,15 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     }
     for (const team of [0, 1] as const)
       if (team !== view.you.team && view.teamLevels[team] > before.teamLevels[team]) say(`The other Team reached level ${view.teamLevels[team]}`, true)
+    const monster = view.bigMonster
+    const was = before.bigMonster
+    const warnAt = monster.backAt - TUNING.bigMonster.warning * TICKS_PER_SECOND
+    if (!monster.here && before.tick < warnAt && view.tick >= warnAt) say('A big monster comes to the middle in 30 seconds')
+    if (monster.here && !was.here) say('The big monster is here: gold, XP, goods and a damage boost for whoever kills it', true)
+    if (monster.fallen > was.fallen && monster.lastKilledBy !== null) {
+      if (monster.lastKilledBy === view.you.team) say('Big monster down! Gold, XP, goods, and 20% more damage for 75 seconds')
+      else say('The other Team killed the big monster: they hit 20% harder for 75 seconds', true)
+    }
     const siege = TUNING.siege.from * TICKS_PER_SECOND
     if (before.tick < siege && view.tick >= siege)
       say('Siege time: every minute, buildings get weaker and Champions do less to Army Units', true)
@@ -309,6 +321,12 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       clock.textContent = `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 
       const { champion } = known
+      const monster = view.bigMonster
+      const due = Math.max(0, inSeconds(monster.backAt - view.tick))
+      bigMonster.textContent = monster.here ? 'Monster: here now' : `Monster: ${Math.floor(due / 60)}:${String(due % 60).padStart(2, '0')}`
+      const { trophy, buff } = TUNING.bigMonster
+      const times = (1 + trophy.damage * view.base.trophies) * (view.base.buffUntil ? buff.times : 1)
+      boost.textContent = times > 1 ? `+${Math.round((times - 1) * 100)}% damage` : ''
       const back = known.me.respawnAt
       healthBar.style.width = champion ? `${(champion.health / champion.maxHealth) * 100}%` : '0'
       healthText.textContent = champion

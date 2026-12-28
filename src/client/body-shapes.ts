@@ -11,14 +11,19 @@ const SKIN = '#f0c9a0'
 const IRON = '#d5dae3'
 const GOLD = '#ffd23f'
 const ICE = '#aeeaff'
+const ARMOR = ['', '#8a6a44', '#9aa3b2', '#d5dae3', '#9fb3c8']
+const WEAPON = ['', '#a9a69c', '#d5dae3', '#fff1b8', '#9fb3c8']
+
+export type Gear = { weapon: number; armor: number }
+const NO_GEAR: Gear = { weapon: 0, armor: 0 }
 
 type Has = (id: TalentId) => boolean
-type Painter = (g: G, look: Look, has: Has, tier: number) => void
+type Painter = (g: G, look: Look, has: Has, tier: number, gear: Gear) => void
 
 /** A Champion's Level shows in five grades, the last the most ornate. */
 const gradeOf = (level: number): number => (level >= 14 ? 4 : level >= 10 ? 3 : level >= 7 ? 2 : level >= 4 ? 1 : 0)
 
-function champion(g: G, { color, dark }: Look, has: Has, tier: number): void {
+function champion(g: G, { color, dark }: Look, has: Has, tier: number, gear: Gear): void {
   const grade = gradeOf(tier)
   if (has('warden')) {
     g.fillStyle = dark
@@ -54,6 +59,7 @@ function champion(g: G, { color, dark }: Look, has: Has, tier: number): void {
   const top = -42 - grade * 2
   polygon(g, [[-7, -33], [-7, top], [-3, -37], [0, top - 2], [3, -37], [7, top], [7, -33]])
   if (grade >= 4) for (const x of [-7, 0, 7]) dot(g, x, top - 2, 2.5, '#ff5ca8')
+  drawGear(g, gear)
   if (has('rage')) {
     g.fillStyle = '#e8362b'
     for (const side of [-1, 1]) polygon(g, [[side * 6, -34], [side * 19, -46], [side * 8, -28]])
@@ -75,6 +81,19 @@ function champion(g: G, { color, dark }: Look, has: Has, tier: number): void {
     g.ellipse(0, -51, 12, 4, 0, 0, Math.PI * 2)
     g.stroke()
   }
+}
+
+/** A new suit and weapon at each level, the last the most ornate. */
+function drawGear(g: G, { weapon, armor }: Gear): void {
+  if (armor >= 1) block(g, 0, -3, 11, 2, armor >= 2 ? 14 : 7, ARMOR[armor]!)
+  if (armor >= 2) for (const side of [-1, 1]) dot(g, side * 12, -20, 3 + armor, ARMOR[armor]!)
+  if (armor >= 3) stroke(g, [[-7, -27], [0, -22], [7, -27]], 3, GOLD)
+  if (armor >= 4) for (const side of [-1, 1]) stroke(g, [[side * 12, -24], [side * 19, -36]], 3.5, GOLD)
+  if (weapon === 0) return
+  const long = 18 + weapon * 6
+  stroke(g, [[14, -8], [14, -8 - long]], 2 + weapon, WEAPON[weapon]!)
+  stroke(g, [[10, -13], [18, -13]], 2.5, weapon >= 3 ? GOLD : '#5b4630')
+  if (weapon >= 4) dot(g, 14, -10 - long, 4.5, '#7fe3ff')
 }
 
 /** What every Army Unit shows, round whatever shape it has. */
@@ -133,7 +152,8 @@ function builder(g: G, { color, dark }: Look, has: Has): void {
 
 function monster(kind: BodyKind): Painter {
   return (g, { color, dark }) => {
-    const { radius } = bodyOf(kind)
+    const stats = bodyOf(kind)
+    const radius = stats.girth ?? stats.radius
     drum(g, 0, 0, radius, radius, color, dark)
     dot(g, 0, -radius * 1.5, radius * 0.85, color)
     for (const side of [-1, 1]) {
@@ -144,15 +164,102 @@ function monster(kind: BodyKind): Painter {
   }
 }
 
-const PAINTERS: Record<BodyKind, Painter> = { champion, grunt, builder, beast: monster('beast'), brute: monster('brute') }
+function giant(g: G, look: Look, has: Has, tier: number): void {
+  drum(g, 0, 0, 16, 26, look.color, look.dark)
+  for (const side of [-1, 1]) dot(g, side * 18, -15, 7, look.dark)
+  dot(g, 0, -35, 10, '#d9b48c')
+  for (const side of [-1, 1]) dot(g, side * 4, -36, 1.8, '#23262e')
+  block(g, 0, -10, 15, 3, 4, '#5b4630')
+  stroke(g, [[-14, -40], [-4, -45], [4, -45], [14, -40]], 3, '#8d8f96')
+  g.save()
+  g.scale(1.7, 1.7)
+  armyUpgrades(g, look, has, tier)
+  g.restore()
+}
 
-const STAMP = { width: 80, height: 110, foot: 90, detail: 2 }
+function archer(g: G, look: Look, has: Has, tier: number): void {
+  g.fillStyle = look.color
+  polygon(g, [[-5, -14], [5, -14], [7.5, 2], [-7.5, 2]])
+  dot(g, 0, -19, 5.2, SKIN)
+  g.fillStyle = look.dark
+  polygon(g, [[-6, -19], [0, -30], [6, -19]])
+  g.strokeStyle = '#7a4c22'
+  g.lineWidth = 2.6
+  g.beginPath()
+  g.arc(6, -12, 10, -1.3, 1.3)
+  g.stroke()
+  stroke(g, [[9, -22], [9, -2]], 1, '#fff')
+  armyUpgrades(g, look, has, tier)
+}
+
+function outrider(g: G, look: Look, has: Has, tier: number): void {
+  for (const x of [-10, -5, 7, 12]) stroke(g, [[x, 4], [x, -8]], 2.5, '#4a3320')
+  block(g, 1, -6, 14, 5, 8, '#6b4a2c')
+  dot(g, 17, -18, 5, '#7a5634')
+  drum(g, -2, -14, 5.5, 11, look.color, look.dark)
+  dot(g, -2, -30, 4.8, SKIN)
+  g.fillStyle = look.dark
+  g.beginPath()
+  g.arc(-2, -31, 5, Math.PI, 0)
+  g.fill()
+  g.save()
+  g.translate(-2, -11)
+  armyUpgrades(g, look, has, tier)
+  g.restore()
+}
+
+function shieldbearer(g: G, look: Look, has: Has, tier: number): void {
+  drum(g, 0, 0, 9.5, 17, look.color, look.dark)
+  dot(g, 0, -23, 5.8, SKIN)
+  g.fillStyle = look.dark
+  g.beginPath()
+  g.arc(0, -24, 6, Math.PI, 0)
+  g.fill()
+  g.fillStyle = look.color
+  g.beginPath()
+  g.roundRect(-17, -24, 13, 24, 3)
+  g.fill()
+  g.strokeStyle = IRON
+  g.lineWidth = 2.5
+  g.stroke()
+  armyUpgrades(g, look, has, tier)
+}
+
+function healer(g: G, look: Look, has: Has, tier: number): void {
+  drum(g, 0, 0, 6.8, 14, '#e6e2d5')
+  block(g, 0, -7, 6.5, 2, 3, look.color)
+  dot(g, 0, -19, 5, SKIN)
+  stroke(g, [[9, 0], [9, -26]], 2, '#8a6a44')
+  g.fillStyle = '#5cc98a'
+  g.fillRect(7.5, -34, 3, 9)
+  g.fillRect(4.5, -31, 9, 3)
+  armyUpgrades(g, look, has, tier)
+}
+
+function catapult(g: G, look: Look, has: Has, tier: number): void {
+  for (const x of [-13, 13]) for (const y of [-6, 5]) dot(g, x, y - 4, 5.5, '#4a3320')
+  block(g, 0, -5, 17, 10, 7, '#8a6a44')
+  drum(g, 0, -12, 4.5, 6, look.color, look.dark)
+  stroke(g, [[12, -14], [-14, -34]], 3.5, '#5b4630')
+  dot(g, -15, -37, 4.5, '#8d8f96')
+  g.save()
+  g.translate(4, -8)
+  armyUpgrades(g, look, has, tier)
+  g.restore()
+}
+
+const PAINTERS: Record<BodyKind, Painter> = {
+  champion, grunt, builder, giant, archer, outrider, shieldbearer, healer, catapult,
+  beast: monster('beast'), brute: monster('brute'), bigMonster: monster('bigMonster'),
+}
+
+const STAMP = { width: 100, height: 150, foot: 120, detail: 2 }
 const stamps = new Map<string, HTMLCanvasElement>()
 
 /** Painted once for each look, and stamped: a big fight is hundreds a frame. */
-export function drawBody(g: G, kind: BodyKind, look: Look, tier: number, marks: number, x: number, base: number): void {
+export function drawBody(g: G, kind: BodyKind, look: Look, tier: number, marks: number, x: number, base: number, gear: Gear = NO_GEAR): void {
   const shown = bodyOf(kind).role === 'champion' ? gradeOf(tier) : tier
-  const key = `${kind} ${look.color} ${shown} ${marks}`
+  const key = `${kind} ${look.color} ${shown} ${marks} ${gear.weapon} ${gear.armor}`
   let stamp = stamps.get(key)
   if (!stamp) {
     stamp = document.createElement('canvas')
@@ -161,7 +268,7 @@ export function drawBody(g: G, kind: BodyKind, look: Look, tier: number, marks: 
     const s = stamp.getContext('2d')!
     s.scale(STAMP.detail, STAMP.detail)
     s.translate(STAMP.width / 2, STAMP.foot)
-    PAINTERS[kind](s, look, (id) => hasMark(kind, marks, id), tier)
+    PAINTERS[kind](s, look, (id) => hasMark(kind, marks, id), tier, gear)
     stamps.set(key, stamp)
   }
   g.drawImage(stamp, x - STAMP.width / 2, base - STAMP.foot, STAMP.width, STAMP.height)

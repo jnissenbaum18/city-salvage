@@ -39,6 +39,15 @@ export type BodyStats = Common & {
   /** No wider than a tile, so that every tile centre is safe to stand on. */
   radius: number
   population?: number
+  /** Trained only with this talent. */
+  needs?: TalentId
+  heal?: { amount: number; cooldown: number; reach: number }
+  /** It steps back between shots from what's slower and hits up close. */
+  kites?: true
+  /** What it goes for first, when it chooses. */
+  prefers?: 'raiding' | 'buildings'
+  /** How big it is to hit, where that's more than it takes up. */
+  girth?: number
 }
 
 /** What a building makes, each cycle. */
@@ -78,13 +87,56 @@ export type BuildingStats = Common & {
 export const BODIES = {
   champion: {
     shape: 'body', role: 'champion', name: 'Champion', health: 620, speed: 128, radius: 13, sight: 330, value: 150,
-    attack: { damage: 24, cooldown: 0.8, reach: 125, againstBuildings: 0.7 },
+    attack: { damage: 24, cooldown: 0.8, reach: 125, againstBuildings: 0.7, against: { catapult: 1.5 } },
   },
   grunt: {
     shape: 'body', role: 'army', name: 'Grunt', health: 105, speed: 92, radius: 9, sight: 230, value: 35,
     population: 1, cost: { gold: 35 }, time: 7,
     about: 'Cheap and quick. Towers and Slam beat a crowd of them.',
-    attack: { damage: 8, cooldown: 0.9, reach: 64.5, againstBuildings: 0.6 },
+    attack: { damage: 8, cooldown: 0.9, reach: 64.5, againstBuildings: 0.6, against: { archer: 1.35, shieldbearer: 1.3, catapult: 1.3 } },
+  },
+  giant: {
+    shape: 'body', role: 'army', name: 'Giant', health: 760, speed: 66, radius: 18, sight: 230, value: 190,
+    population: 4, cost: { gold: 120, stone: 15, planks: 15 }, time: 18, needs: 'giants',
+    about: 'Slow and strong. Beats Towers and buildings, and Towers barely hurt it. Archers beat it.',
+    attack: { damage: 42, cooldown: 1.5, reach: 49, splash: 34, againstBuildings: 1.6, against: { shieldbearer: 1.6 } },
+  },
+  archer: {
+    shape: 'body', role: 'army', name: 'Archer', health: 95, speed: 88, radius: 9, sight: 260, value: 55,
+    population: 1, cost: { gold: 45, planks: 3 }, time: 9, needs: 'archers', kites: true,
+    about: 'Shoots from far and steps back from the slow. Beats Giants and Champions. Grunts that reach it beat it.',
+    attack: { damage: 13, cooldown: 1.2, reach: 189.5, against: { giant: 2, champion: 1.4, shieldbearer: 0.33 } },
+  },
+  outrider: {
+    shape: 'body', role: 'army', name: 'Outrider', health: 170, speed: 152, radius: 10, sight: 280, value: 70,
+    population: 2, cost: { gold: 75 }, time: 10, needs: 'outriders', prefers: 'raiding',
+    about: 'Fast, and goes for Belts, factories and Builders first. Towers and Shieldbearers stop it.',
+    attack: { damage: 14, cooldown: 0.9, reach: 45, against: { catapult: 2, healer: 1.5, builder: 1.5, archer: 1.2 } },
+  },
+  shieldbearer: {
+    shape: 'body', role: 'army', name: 'Shieldbearer', health: 430, speed: 88, radius: 12, sight: 230, value: 80,
+    population: 2, cost: { gold: 80 }, time: 11, needs: 'shieldbearers',
+    about: 'Takes a third of the damage from arrows. Giants and crowds of Grunts beat it.',
+    attack: { damage: 11, cooldown: 1.1, reach: 44, against: { outrider: 1.6, archer: 1.5 } },
+  },
+  healer: {
+    shape: 'body', role: 'army', name: 'Healer', health: 100, speed: 90, radius: 9, sight: 260, value: 65,
+    population: 1, cost: { gold: 70 }, time: 11, needs: 'healers',
+    about: "Heals the most hurt Unit or Champion nearby. It can't fight, so keep it behind your army.",
+    heal: { amount: 16, cooldown: 1, reach: 150 },
+  },
+  catapult: {
+    shape: 'body', role: 'army', name: 'Catapult', health: 280, speed: 58, radius: 16, sight: 430, value: 170,
+    population: 3, cost: { gold: 170 }, time: 16, needs: 'catapults', prefers: 'buildings',
+    about: 'Shells buildings from further than any Tower reaches. Weak against Units, and helpless up close.',
+    attack: {
+      damage: 62, cooldown: 3.4, reach: 348, splash: 40, againstBuildings: 2,
+      against: { grunt: 0.35, archer: 0.35, outrider: 0.25, healer: 0.35, shieldbearer: 0.3, giant: 0.45, champion: 0.35, builder: 0.35, beast: 0.4, brute: 0.4, bigMonster: 0.4 },
+    },
+  },
+  bigMonster: {
+    shape: 'body', role: 'monster', name: 'Big monster', health: 2300, speed: 58, radius: 19, girth: 32, sight: 230, value: 150,
+    attack: { damage: 48, cooldown: 1.5, reach: 76, splash: 70 },
   },
   builder: {
     shape: 'body', role: 'builder', name: 'Builder', health: 90, speed: 100, radius: 8, sight: 200, value: 30,
@@ -111,7 +163,7 @@ export const BUILDINGS = {
     shape: 'building', name: 'Tower', health: 620, size: 2, sight: 280, priority: 60, value: 110,
     cost: { gold: 90, stone: 20 }, time: 9,
     about: 'Its shots burst, so it beats crowds of Grunts.',
-    attack: { damage: 20, cooldown: 0.8, reach: 263, splash: 30, against: { champion: 0.85 } },
+    attack: { damage: 20, cooldown: 0.8, reach: 263, splash: 30, against: { champion: 0.85, giant: 0.55, shieldbearer: 0.6, outrider: 1.5 } },
   },
   goldMine: {
     shape: 'building', name: 'Gold Mine', health: 420, size: 2, sight: 170, priority: 260, value: 100,
@@ -186,7 +238,7 @@ export const BUILDINGS = {
     cost: { gold: 100, stone: 10, planks: 15 }, time: 10, needs: 'engineer', shoots: 'arrow',
     takes: { items: ['arrow'], each: 24 },
     about: 'Shoots far and hard, but only with arrows: one a shot. A Belt brings them to its green arrow.',
-    attack: { damage: 34, cooldown: 1, reach: 328 },
+    attack: { damage: 34, cooldown: 1, reach: 328, against: { shieldbearer: 0.33, outrider: 1.3 } },
   },
   steelworks: {
     shape: 'building', name: 'Steelworks', health: 420, size: 2, sight: 170, priority: 260, value: 130,
@@ -194,6 +246,11 @@ export const BUILDINGS = {
     takes: { items: ['stone', 'planks'], each: 4 },
     makes: { item: 'steel', amount: 1, seconds: 3, from: { stone: 1, planks: 1 }, holds: 3 },
     about: 'Turns a stone and a plank into steel. Either green arrow takes either. 5 XP an item.',
+  },
+  forge: {
+    shape: 'building', name: 'Forge', health: 420, size: 2, sight: 170, priority: 260, value: 130,
+    cost: { gold: 110, stone: 25, planks: 25 }, time: 10, needs: 'engineer',
+    about: 'Lets everyone on the Team buy level 2 and 3 weapons and armor, and level 4 with steel.',
   },
   storage: {
     shape: 'building', name: 'Storage', health: 420, size: 2, sight: 260, priority: 260, value: 50,
