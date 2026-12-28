@@ -309,7 +309,7 @@ export function planTapped(atlas: Atlas, kind: BuildingKind, dests: readonly Kno
   }
   const works = planMachine(atlas, kind, starts, dests, new Set(taps.map((tap) => indexOf(map, tap))))
   if (!works) return null
-  return { pieces: [...taps.map((first): Piece => ({ kind: 'splitter', first, dir: 0 })), ...works.pieces], ways: works.ways }
+  return { pieces: [...taps.map((first): Piece => ({ kind: 'splitter', first, dir: atlas.dirs[0]! })), ...works.pieces], ways: works.ways }
 }
 
 /** The flat pieces an item passes from a maker's output, following every branch. */

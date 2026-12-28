@@ -1,6 +1,6 @@
 // Computer players: a View in, Orders out, and nothing else.
 
-import { TEAMS, ticks, type PlayerId, type TeamId } from '../src/sim/basics.ts'
+import { TEAMS, ticks, type EntityId, type PlayerId, type TeamId } from '../src/sim/basics.ts'
 import { levelFor, playsRoles, withComputers } from '../src/ai/computers.ts'
 import { DIFFICULTY } from '../src/ai/tuning.ts'
 import { setUpPlayers, startMatch } from '../src/server/matches.ts'
@@ -8,7 +8,7 @@ import { TUNING } from '../src/sim/content/tuning.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
 import { matchFrom, type Match } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
-import { surveyOf, tilesOf } from '../src/sim/shared/tiles.ts'
+import { hasPorts, surveyOf, tilesOf } from '../src/sim/shared/tiles.ts'
 import { addBuilding, createWorld, footprint, type Entity, type World } from '../src/sim/world.ts'
 import { check, person, same, startServer, type Scenarios } from './harness.ts'
 
@@ -104,6 +104,57 @@ export const ai: Scenarios = {
         .sort()
     same('mirrored', where(0), where(1))
     check('something happened', world.entities.size > 40)
+  },
+
+  'and build their bases mirrored: everything with Ports faces as its Team does': () => {
+    // long enough for an Archer Tower
+    const setup = [bot(0), bot(0), bot(0), bot(1), bot(1), bot(1)]
+    const world = createWorld(2, setup)
+    world.bigMonster.backAt = Infinity
+    play(world, setup, 2, true).run(280)
+    const { width, height } = worldSize(world.map)
+    const built = (team: TeamId): string[] =>
+      [...world.entities.values()].flatMap((e) => {
+        if (e.team !== team || e.shape !== 'building' || !(hasPorts(e.kind) || e.kind === 'belt')) return []
+        const x = team === 0 ? e.x : width - e.x
+        const y = team === 0 ? e.y : height - e.y
+        return [`${e.kind} ${x.toFixed(2)} ${y.toFixed(2)} ${team === 0 ? e.dir : (e.dir + 2) % 4}`]
+      }).sort()
+    check('an Archer Tower, so this tested something', built(0).some((line) => line.startsWith('archerTower')))
+    same('mirrored', built(1), built(0))
+  },
+
+  'and repair Wreckage in the same order as each faces, whatever the ids': () => {
+    for (const blueFirst of [true, false]) {
+      const setup = [bot(0), bot(1)]
+      const world = createWorld(3, setup)
+      world.camps = []
+      const { width } = worldSize(world.map)
+      const ahead: Record<TeamId, EntityId[]> = { 0: [], 1: [] }
+      let next = 1
+      for (const team of TEAMS) {
+        const core = world.entities.get(world.teams[team].core)!
+        const { forward } = world.teams[team]
+        world.players.get(team as number as PlayerId)!.gold = 999
+        const spots = [160, 240].map((out) => ({ x: core.x + forward * out, y: core.y }))
+        // ids count up from opposite ends, which is what random ids can do
+        if ((team === 0) !== blueFirst) spots.reverse()
+        for (const { x, y } of spots) {
+          const id = next++ as EntityId
+          world.wrecks.set(id, { id, kind: 'house', team, owner: team as number as PlayerId, x, y, dir: 0 })
+        }
+        ahead[team] = [...world.wrecks.values()].filter((it) => it.team === team)
+          .sort((a, b) => (team === 0 ? a.x - b.x : (width - a.x) - (width - b.x))).map((it) => it.id)
+      }
+      const { sent, run } = play(world, setup, 3, true)
+      run(4)
+      const first = TEAMS.map((team) => {
+        for (const { player, order } of sent) if (player === (team as number) && order.type === 'repair') return ahead[team].indexOf(order.targets[0]!)
+        return 'none'
+      })
+      check('repaired', first[0] !== 'none')
+      same('the same one', first[1], first[0])
+    }
   },
 
   'a match between computer players ends': () => {

@@ -35,7 +35,7 @@ function asFaced(view: View, map: GameMap): View {
   const core = map.cores.find((it) => it.team === view.you.team)!
   const forward = core.x < map.width / 2 ? 1 : -1
   const order = (a: Point, b: Point): number => (a.x - b.x) * forward || (a.y - b.y) * forward
-  return { ...view, entities: [...view.entities].sort(order), remembered: [...view.remembered].sort(order) }
+  return { ...view, entities: [...view.entities].sort(order), remembered: [...view.remembered].sort(order), wrecks: [...view.wrecks].sort(order) }
 }
 
 /** A match in which computer players play the AI seats, and for anyone who has dropped out until they're back. */

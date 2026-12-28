@@ -114,7 +114,7 @@ export function buildBase(look: Look): Price | null {
   mind.team.keptClear ??= factoryGround(atlas)
   const wish = nextWish(look)
   if (!wish) return null
-  const works: Works = wish.is === 'works' ? wish.works : { pieces: [{ kind: wish.kind, first: wish.first, dir: 0 }], ways: [] }
+  const works: Works = wish.is === 'works' ? wish.works : { pieces: [{ kind: wish.kind, first: wish.first, dir: atlas.dirs[0]! }], ways: [] }
   const price = worksPrice(works, me.picks)
   if (whyShort(you.gold, base, price)) {
     mind.saving = price
