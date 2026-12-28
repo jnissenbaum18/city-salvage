@@ -1,6 +1,9 @@
 // Plays every scenario and says which went as expected. Run with: npm run scenarios
 // npm run scenarios -- Vision   runs just the groups with that in their name.
 
+import { building } from './building.ts'
+import { economy } from './economy.ts'
+import { factory } from './factory.ts'
 import { boundaries } from './boundaries.ts'
 import { client } from './client.ts'
 import { combat } from './combat.ts'
@@ -16,7 +19,7 @@ import { vision } from './vision.ts'
 const only = process.argv[2]
 let passed = 0
 let failed = 0
-for (const [group, scenarios] of Object.entries({ Lobby: lobby, Map: map, Movement: movement, Vision: vision, Combat: combat, Rewards: rewards, Fairness: fairness, 'PvP guard': leaks, Network: network, Client: client, Boundaries: boundaries })) {
+for (const [group, scenarios] of Object.entries({ Lobby: lobby, Map: map, Movement: movement, Vision: vision, Combat: combat, Rewards: rewards, Economy: economy, Building: building, Factory: factory, Fairness: fairness, 'PvP guard': leaks, Network: network, Client: client, Boundaries: boundaries })) {
   if (only && !group.includes(only)) continue
   console.log(`\n${group}`)
   for (const [name, play] of Object.entries(scenarios)) {

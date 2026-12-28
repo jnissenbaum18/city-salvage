@@ -1,0 +1,247 @@
+// Building, removing, and who does the work.
+
+import { distance, TICK, TICKS_PER_SECOND, ticks, type EntityId, type Point } from '../basics.ts'
+import { countOf } from '../content/items.ts'
+import { BUILDABLE, bodyOf, buildingOf, type BuildingKind } from '../content/kinds.ts'
+import { TUNING } from '../content/tuning.ts'
+import { standingSpot } from '../map/paths.ts'
+import { canStand } from '../map/terrain.ts'
+import { whyNotPlace, type Site } from '../shared/placement.ts'
+import { priceOf } from '../shared/prices.ts'
+import { layBelts, type LineWorld } from '../shared/routes.ts'
+import { centreOf, indexOf, onGrid, type Dir, type Tile } from '../shared/tiles.ts'
+import {
+  addBuilding, championOf, footingFor, footprint, isSolid, refreshTerrain, removeBuilding,
+  type Body, type Building, type Player, type World,
+} from '../world.ts'
+import { refund, tryPay } from './economy.ts'
+import { gapTo, SAME, snap, wins } from './geometry.ts'
+import { itemsIn, spaceIn, stow } from './inventory.ts'
+import { halt } from './movement.ts'
+import { isBuilt, picked, teamLevelOf } from './stats.ts'
+
+const RULES = TUNING.building
+
+export function siteFor(world: World, player: Player): Site {
+  const team = world.teams[player.team]
+  const storages: Point[] = []
+  for (const thing of world.entities.values())
+    if (thing.team === team.id && thing.kind === 'storage' && thing.shape === 'building' && isBuilt(thing)) storages.push(thing)
+  return {
+    map: world.map,
+    team: team.id,
+    player: player.id,
+    picks: player.picks,
+    teamLevel: teamLevelOf(team),
+    core: world.entities.get(team.core) ?? null,
+    storages,
+    champion: championOf(world, player.id),
+    canSee: (tile) => team.visible[tile] === 1,
+    standingOn: (tile) => world.standing[tile] ?? null,
+  }
+}
+
+/** A line is routed round only what the Team knows. */
+function lineWorldFor(world: World, player: Player): LineWorld {
+  const team = world.teams[player.team]
+  return {
+    map: world.map,
+    team: team.id,
+    standingOn(tile) {
+      const thing = world.standing[tile]
+      if (!thing || (thing.team !== team.id && team.visible[tile] !== 1)) return null
+      return { kind: thing.kind, team: thing.team, first: footprint(world.map, thing), dir: thing.dir }
+    },
+  }
+}
+
+/** Seconds until it may be removed or replaced. */
+export function lockedFor(world: World, building: Building): number {
+  const left = building.hitAt + ticks(RULES.hitLock) - world.tick
+  return left > 0 ? Math.ceil(left / TICKS_PER_SECOND) : 0
+}
+
+function whyLockedByHit(world: World, building: Building): string | null {
+  const wait = lockedFor(world, building)
+  return wait ? `Under attack: the ${buildingOf(building.kind).name} can't be removed for ${wait}s` : null
+}
+
+function whyNoSpace(player: Player, building: Building): string | null {
+  const count = countOf(itemsIn(building))
+  if (count === 0 || count <= spaceIn(player)) return null // empty ones can always go
+  return `The ${count} item${count > 1 ? 's' : ''} in the ${buildingOf(building.kind).name} won't fit in your inventory`
+}
+
+/** Puts one down, or turns or replaces what's there. */
+function putDown(world: World, player: Player, site: Site, kind: BuildingKind, first: Tile, dir: Dir): { why: string } | { placed: Building | null } {
+  const why = whyNotPlace(site, kind, first)
+  if (why) return { why }
+  const old = world.standing[indexOf(world.map, first)] ?? null
+  if (old && old.kind === kind) {
+    old.dir = dir
+    return { placed: null }
+  }
+  if (old) {
+    const kept = whyLockedByHit(world, old) ?? whyNoSpace(player, old)
+    if (kept) return { why: kept }
+  }
+  const price = priceOf(player.picks, kind)
+  const short = tryPay(world, player, price)
+  if (short) return { why: short }
+  if (old) {
+    stow(player, itemsIn(old))
+    removeBuilding(world, old)
+  }
+  const at = centreOf(world.map, kind, first)
+  return { placed: addBuilding(world, kind, player.team, player.id, at, { dir, site: { by: player.id, price } }) }
+}
+
+export function build(world: World, player: Player, kind: BuildingKind, first: Tile, dir: Dir): string | null {
+  if (!BUILDABLE.includes(kind)) return "That can't be built"
+  const done = putDown(world, player, siteFor(world, player), kind, first, dir)
+  if ('why' in done) return done.why
+  if (done.placed) sendToWork(world, player, done.placed)
+  return null
+}
+
+export function buildLine(world: World, player: Player, kind: BuildingKind, dragged: readonly Tile[], turn: Dir | null): string | null {
+  if (!BUILDABLE.includes(kind) || !buildingOf(kind).line) return "That isn't laid in lines"
+  if (!dragged.every((tile) => onGrid(world.map, tile))) return 'Off the map'
+  const lines = lineWorldFor(world, player)
+  const laid = kind === 'belt'
+    ? layBelts(lines, dragged, turn)
+    : dragged.filter((tile) => !lines.standingOn(indexOf(world.map, tile))).map((tile) => ({ ...tile, dir: 0 as Dir }))
+  const site = siteFor(world, player)
+  let why: string | null = null
+  let first: Building | null = null
+  for (const piece of laid) {
+    const done = putDown(world, player, site, kind, piece, piece.dir)
+    if ('why' in done) why = done.why
+    else first ??= done.placed
+  }
+  if (first) sendToWork(world, player, first)
+  return why
+}
+
+/** With no Builders, the Champion does it. */
+function sendToWork(world: World, player: Player, building: Building): void {
+  for (const thing of world.entities.values()) if (thing.team === player.team && thing.kind === 'builder') return
+  const champion = championOf(world, player.id)
+  if (!champion || champion.task.do === 'work') return
+  halt(champion)
+  champion.target = null
+  champion.task = { do: 'work', target: building.id }
+}
+
+export function remove(world: World, player: Player, id: EntityId): string | null {
+  const building = world.entities.get(id)
+  if (building?.shape !== 'building' || building.team !== player.team || building.id === world.teams[player.team].core) return null
+  if (building.owner !== player.id) {
+    const owner = building.owner === null ? null : world.players.get(building.owner)
+    return owner ? `That belongs to ${owner.name}` : "That can't be removed"
+  }
+  const why = whyLockedByHit(world, building) ?? whyNoSpace(player, building)
+  if (why) return why
+  stow(player, itemsIn(building))
+  for (const job of building.jobs) refund(world, player, job.spent)
+  if (!isBuilt(building) && building.spent) refund(world, world.players.get(building.spent.by) ?? player, building.spent.price)
+  else refund(world, player, priceOf(player.picks, building.kind), RULES.removeRefund)
+  removeBuilding(world, building)
+  return null
+}
+
+export const needsWork = (building: Building): boolean => !isBuilt(building) || building.health < building.maxHealth - SAME
+
+export function workReach(body: Body): number {
+  return bodyOf(body.kind).role === 'builder' ? RULES.builderReach : RULES.champReach
+}
+
+export const canWorkOn = (world: World, body: Body, building: Building): boolean => gapTo(world.map, body, building) <= workReach(body)
+
+/** One tick of one worker's work. */
+export function workOn(body: Body, building: Building): void {
+  body.facing = Math.atan2(building.y - body.y, building.x - body.x)
+  if (isBuilt(building)) {
+    building.health = Math.min(building.maxHealth, building.health + RULES.repairPerSecond * TICK)
+    return
+  }
+  const part = TICK / (buildingOf(building.kind).time ?? 1)
+  building.built += part
+  building.health = Math.min(building.maxHealth, building.health + building.maxHealth * RULES.siteGains * part)
+  if (building.built >= 1 - SAME) building.built = 1
+}
+
+/** Sites that were finished this tick, once everyone has decided from where things stood. */
+export function finishSites(world: World): void {
+  const finished: Building[] = []
+  for (const thing of world.entities.values()) {
+    if (thing.shape !== 'building' || !thing.spent || !isBuilt(thing)) continue
+    thing.spent = null
+    if (isSolid(thing)) finished.push(thing)
+  }
+  if (finished.length === 0) return
+  refreshTerrain(world)
+  for (const building of finished) moveOut(world, building)
+}
+
+/** Whoever stood on a site steps off as it's finished. */
+function moveOut(world: World, building: Building): void {
+  const reach = (buildingOf(building.kind).size * world.map.tile) / 2 + world.map.tile
+  for (const thing of world.entities.values()) {
+    if (thing.shape !== 'body' || Math.abs(thing.x - building.x) > reach || Math.abs(thing.y - building.y) > reach) continue
+    const { radius } = bodyOf(thing.kind)
+    const footing = footingFor(world, thing)
+    if (canStand(footing, thing, radius)) continue
+    const toward = thing.team === null ? thing.post : world.entities.get(world.teams[thing.team].core)!
+    const spot = standingSpot(footing, thing, radius, toward)
+    snap(world.map, spot)
+    thing.x = spot.x
+    thing.y = spot.y
+    halt(thing)
+  }
+}
+
+/** The nearest site, of those allowed. */
+export function nearestSite(world: World, body: Body, allowed: (site: Building) => boolean): Building | null {
+  let best: Building | null = null
+  let bestAway = Infinity
+  const { forward } = world.teams[body.team!]
+  for (const thing of world.entities.values()) {
+    if (thing.shape !== 'building' || thing.team !== body.team || !allowed(thing)) continue
+    const away = distance(body, thing)
+    if (away > bestAway + SAME || (best && away >= bestAway - SAME && !wins(thing, best, forward))) continue
+    best = thing
+    bestAway = away
+  }
+  return best
+}
+
+/** A Builder's next job: its owner's sites, then any nobody has, then any, then what's damaged. */
+export function findJob(world: World, builder: Body): Building | null {
+  const taken = new Set<EntityId>()
+  for (const thing of world.entities.values())
+    if (thing.shape === 'body' && thing !== builder && thing.team === builder.team && thing.job !== null) taken.add(thing.job)
+  const site = (it: Building): boolean => !isBuilt(it)
+  const hurt = (it: Building): boolean =>
+    isBuilt(it) && it.health < it.maxHealth * RULES.repairBelow && world.tick - it.hitAt > ticks(RULES.repairAfterHit)
+  return (
+    nearestSite(world, builder, (it) => site(it) && it.owner === builder.owner && !taken.has(it.id)) ??
+    nearestSite(world, builder, (it) => site(it) && !taken.has(it.id)) ??
+    nearestSite(world, builder, site) ??
+    nearestSite(world, builder, hurt)
+  )
+}
+
+/** Master builder's buildings mend themselves, and so does the Core if the whole Team has it. */
+export function tickSelfRepair(world: World): void {
+  const { share, after } = RULES.selfRepair
+  for (const thing of world.entities.values()) {
+    if (thing.shape !== 'building' || thing.health >= thing.maxHealth || !isBuilt(thing) || world.tick - thing.hitAt <= ticks(after)) continue
+    const mends = thing.owner !== null
+      ? picked(world, thing, 'masterBuilder')
+      : thing.id === world.teams[thing.team].core &&
+        [...world.players.values()].every((player) => player.team !== thing.team || player.picks.includes('masterBuilder'))
+    if (mends) thing.health = Math.min(thing.maxHealth, thing.health + thing.maxHealth * share * TICK)
+  }
+}
+

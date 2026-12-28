@@ -3,14 +3,19 @@
 
 import type { EntityId, PlayerId, Point, TeamId } from './basics.ts'
 import type { Slot } from './content/abilities.ts'
-import { bodyOf } from './content/kinds.ts'
+import { bodyOf, type BodyKind, type BuildingKind } from './content/kinds.ts'
+import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { standingSpot } from './map/paths.ts'
+import type { Dir, Tile } from './shared/tiles.ts'
 import { cast } from './systems/abilities.ts'
+import { build, buildLine, needsWork, remove } from './systems/building.ts'
+import { buyTalent, gift, setRally, train, untrain } from './systems/economy.ts'
 import { snap } from './systems/geometry.ts'
 import { halt, setOff, type Trip } from './systems/movement.ts'
+import { tellPlayer } from './systems/notices.ts'
 import { canSee } from './systems/vision.ts'
-import { championOf, type Body, type World } from './world.ts'
+import { championOf, type Body, type Player, type World } from './world.ts'
 
 export type Order =
   | { type: 'move'; to: Point; units?: EntityId[] }
@@ -18,11 +23,39 @@ export type Order =
   | { type: 'attack'; target: EntityId; units?: EntityId[] }
   | { type: 'stop'; units?: EntityId[] }
   | { type: 'cast'; slot: Slot; to: Point }
+  /** `first` is the first tile of its footprint. */
+  | { type: 'build'; kind: BuildingKind; first: Tile; dir: Dir }
+  /** A drag. `turn` is the last Belt's way, if it was turned by hand. */
+  | { type: 'line'; kind: BuildingKind; path: Tile[]; turn: Dir | null }
+  | { type: 'remove'; target: EntityId }
+  | { type: 'train'; kind: BodyKind; at?: EntityId }
+  | { type: 'untrain'; from: EntityId; index: number }
+  /** Without `at`, for all their Barracks. */
+  | { type: 'rally'; to: Point; at?: EntityId }
+  | { type: 'talent'; talent: TalentId }
+  | { type: 'gift'; player: PlayerId; gold: number }
+  /** For their Champion. */
+  | { type: 'work'; target: EntityId }
+  | { type: 'handIn'; target: EntityId }
+  | { type: 'pickUp'; to: Point }
 
-/** Orders with the same key replace each other within a tick. */
-export function orderKey(order: Order): string {
-  if (order.type === 'cast') return `cast ${order.slot}`
-  return order.units ? [...order.units].sort((a, b) => a - b).join() : 'champion'
+/** Orders with the same key replace each other within a tick. Null never replaces. */
+export function orderKey(order: Order): string | null {
+  switch (order.type) {
+    case 'cast':
+      return `cast ${order.slot}`
+    case 'move':
+    case 'attackMove':
+    case 'attack':
+    case 'stop':
+      return order.units ? [...order.units].sort((a, b) => a - b).join() : 'champion'
+    case 'work':
+    case 'handIn':
+    case 'pickUp':
+      return 'champion'
+    default:
+      return null
+  }
 }
 
 export function applyOrder(world: World, from: PlayerId, order: Order): void {
@@ -32,7 +65,13 @@ export function applyOrder(world: World, from: PlayerId, order: Order): void {
     cast(world, player, order.slot, order.to)
     return
   }
-  const bodies = whoFor(world, from, order.units)
+  if (order.type !== 'move' && order.type !== 'attackMove' && order.type !== 'attack' && order.type !== 'stop') {
+    const why = doOther(world, player, order)
+    if (why) tellPlayer(world, from, why)
+    return
+  }
+  let bodies = whoFor(world, from, order.units)
+  if (order.type === 'attack' || order.type === 'attackMove') bodies = bodies.filter((body) => bodyOf(body.kind).role !== 'builder')
   if (bodies.length === 0) return
 
   switch (order.type) {
@@ -60,6 +99,39 @@ export function applyOrder(world: World, from: PlayerId, order: Order): void {
   }
 }
 
+type OtherOrder = Exclude<Order, { type: 'move' | 'attackMove' | 'attack' | 'stop' | 'cast' }>
+
+/** Returns why it didn't happen, or null. */
+function doOther(world: World, player: Player, order: OtherOrder): string | null {
+  switch (order.type) {
+    case 'build': return build(world, player, order.kind, order.first, order.dir)
+    case 'line': return buildLine(world, player, order.kind, order.path, order.turn)
+    case 'remove': return remove(world, player, order.target)
+    case 'train': return train(world, player, order.kind, order.at)
+    case 'untrain': return untrain(world, player, order.from, order.index)
+    case 'rally': return setRally(world, player, order.to, order.at)
+    case 'talent': return buyTalent(world, player, order.talent)
+    case 'gift': return gift(world, player, order.player, order.gold)
+    case 'work':
+    case 'handIn': {
+      const champion = championOf(world, player.id)
+      const building = world.entities.get(order.target)
+      if (!champion || building?.shape !== 'building' || building.team !== player.team) return null
+      if (order.type === 'work' && !needsWork(building)) return null
+      tell(champion, { do: order.type, target: building.id })
+      champion.searchAt = 0
+      return null
+    }
+    case 'pickUp': {
+      const champion = championOf(world, player.id)
+      if (!champion) return null
+      tell(champion, { do: 'pickUp', to: order.to })
+      champion.searchAt = 0
+      return null
+    }
+  }
+}
+
 /** Only ever the sender's own: an Order can't move someone else's. */
 function whoFor(world: World, from: PlayerId, units: EntityId[] | undefined): Body[] {
   if (!units) {
@@ -78,6 +150,7 @@ function tell(body: Body, task: Body['task']): void {
   halt(body)
   body.task = task
   body.target = null
+  body.job = null
   body.chasing = null
   body.lookAt = 0
 }

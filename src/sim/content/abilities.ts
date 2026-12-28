@@ -1,6 +1,8 @@
 // A Champion's abilities. Q and W come with every Champion. E and R are bought as talents, from phase 3:
 // until then only the Combat test gives them. `power` multiplies the Champion's own damage.
 
+import type { TalentId } from './talents.ts'
+
 export type Slot = 'q' | 'w' | 'e' | 'r'
 export const SLOTS: readonly Slot[] = ['q', 'w', 'e', 'r']
 
@@ -43,3 +45,13 @@ export type AbilityKind = keyof typeof ABILITIES
 export type Loadout = Record<Slot, AbilityKind | null>
 
 export const STARTING_ABILITIES: Loadout = { q: 'bolt', w: 'slam', e: null, r: null }
+
+/** What a Champion has, by its talents. */
+export function abilitiesFor(picks: readonly TalentId[]): Loadout {
+  const loadout = { ...STARTING_ABILITIES }
+  if (picks.includes('dash')) loadout.e = 'dash'
+  if (picks.includes('warCry')) loadout.e = 'warCry'
+  if (picks.includes('meteor')) loadout.r = 'meteor'
+  if (picks.includes('rage')) loadout.r = 'rage'
+  return loadout
+}

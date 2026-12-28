@@ -9,7 +9,7 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const path = (file: string): string => relative(ROOT, file).split(sep).join('/')
 
 /** The parts of the rules a browser may run: numbers, and sums over a map it was given. */
-const CLIENT_MAY_RUN = [/^src\/sim\/basics\.ts$/, /^src\/sim\/content\/(?!map\.ts$)/, /^src\/sim\/map\/shape\.ts$/]
+const CLIENT_MAY_RUN = [/^src\/sim\/basics\.ts$/, /^src\/sim\/content\/(?!map\.ts$)/, /^src\/sim\/map\/shape\.ts$/, /^src\/sim\/shared\//]
 /** And whose types it may use: what it's sent, and what it sends. */
 const CLIENT_MAY_NAME = [...CLIENT_MAY_RUN, /^src\/sim\/(view|orders)\.ts$/, /^src\/sim\/map\/types\.ts$/]
 

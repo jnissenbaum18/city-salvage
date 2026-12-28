@@ -5,8 +5,8 @@ import { ABILITIES, type Slot } from '../content/abilities.ts'
 import { bodyOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { canStand } from '../map/terrain.ts'
-import { championOf, type Body, type Entity, type Player, type World } from '../world.ts'
-import { damageOf } from './combat.ts'
+import { championOf, footingFor, type Body, type Entity, type Player, type World } from '../world.ts'
+import { damageOf, isFlat } from './combat.ts'
 import { gapTo, snap } from './geometry.ts'
 import { halt } from './movement.ts'
 
@@ -30,24 +30,33 @@ export function cast(world: World, player: Player, slot: Slot, to: Point): void 
   switch (ability) {
     case 'bolt': {
       const { speed, travel, power } = ABILITIES.bolt
-      world.bolts.push({
-        ...here, team,
-        dx: Math.cos(angle) * speed,
-        dy: Math.sin(angle) * speed,
-        left: travel,
-        damage: damage * power,
-        player: player.id,
-        by: champion.id,
-        hit: new Set(),
-      })
+      const fan = TUNING.growth.tripleBoltFan
+      // a fan shares who it has hit, so nobody takes two of it
+      const hit = new Set<Entity['id']>()
+      for (const aside of player.picks.includes('tripleBolt') ? [-fan, 0, fan] : [0]) {
+        world.bolts.push({
+          ...here, team,
+          dx: Math.cos(angle + aside) * speed,
+          dy: Math.sin(angle + aside) * speed,
+          left: travel,
+          damage: damage * power,
+          player: player.id,
+          by: champion.id,
+          hit,
+        })
+      }
       break
     }
     case 'slam': {
       const { radius, power, slowFor } = ABILITIES.slam
+      const { earthquakeRadius, earthquakeStun } = TUNING.growth
+      const quake = player.picks.includes('earthquake')
       for (const other of world.entities.values()) {
-        if (other.team === team || gapTo(world.map, here, other) >= radius) continue
+        if (other.team === team || gapTo(world.map, here, other) >= (quake ? earthquakeRadius : radius)) continue
         hitByAbility(world, other, damage * power, team, player, champion.id)
-        if (other.shape === 'body') other.slowUntil = world.tick + ticks(slowFor)
+        if (other.shape !== 'body') continue
+        other.slowUntil = world.tick + ticks(slowFor)
+        if (quake) other.stunUntil = world.tick + ticks(earthquakeStun)
       }
       break
     }
@@ -85,7 +94,7 @@ function jump(world: World, champion: Body, along: (length: number) => Point, fu
   const { radius } = bodyOf(champion.kind)
   for (let length = furthest; length > 10; length -= DASH_STEP) {
     const to = along(length)
-    if (!canStand(world.terrain, to, radius)) continue
+    if (!canStand(footingFor(world, champion), to, radius)) continue
     snap(world.map, to)
     champion.x = to.x
     champion.y = to.y
@@ -115,7 +124,7 @@ export function tickFlying(world: World): void {
     bolt.left -= step
     snap(world.map, bolt)
     for (const other of world.entities.values()) {
-      if (other.team === bolt.team || bolt.hit.has(other.id) || gapTo(world.map, bolt, other) >= width) continue
+      if (other.team === bolt.team || isFlat(other) || bolt.hit.has(other.id) || gapTo(world.map, bolt, other) >= width) continue
       bolt.hit.add(other.id)
       hitByAbility(world, other, bolt.damage, bolt.team, world.players.get(bolt.player)!, bolt.by)
     }

@@ -4,6 +4,11 @@
 //   attack-move  walks there, fighting what it meets
 //   attack       that one thing, for as long as its Team can see it, or remembers it if it's a building
 //   idle         fights what comes near, then goes back to where it was left
+//   work         a Champion building or repairing, then its owner's next site
+//   hand in      a Champion carrying its inventory into a building
+//   pick up      a Champion picking up what lies on the ground
+//
+// Builders don't fight: they find themselves work.
 //
 // A Team only ever acts on what it can see.
 
@@ -11,10 +16,13 @@ import { distance, ticks, type Point, type TeamId } from '../basics.ts'
 import { bodyOf, buildingOf, type BuildingKind } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import type { GameMap } from '../map/types.ts'
-import type { Body, Entity, World } from '../world.ts'
+import type { Body, Building, Entity, World } from '../world.ts'
+import { canWorkOn, findJob, nearestSite, needsWork, workOn } from './building.ts'
 import { inReach, isEnemy, strike } from './combat.ts'
 import { gapTo, SAME, wins } from './geometry.ts'
+import { handIn, pickUp } from './inventory.ts'
 import { halt, type Trip } from './movement.ts'
+import { isBuilt, reachOf } from './stats.ts'
 import { canSee } from './vision.ts'
 
 const FIGHT = TUNING.fight
@@ -27,7 +35,16 @@ export function tickBehavior(world: World): Trip[] {
 }
 
 function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
+  if (body.stunUntil > world.tick) return
   const { task } = body
+  if (task.do === 'work' || task.do === 'handIn' || task.do === 'pickUp') {
+    doErrand(world, body, team, task, trips)
+    return
+  }
+  if (bodyOf(body.kind).role === 'builder' && task.do !== 'move') {
+    actBuilder(world, body, team, trips)
+    return
+  }
   if (task.do === 'move') {
     if (body.errand !== 'task') trips.push({ body, to: task.to, errand: 'task', shared: 'move' })
     else if (!body.destination) settle(body)
@@ -90,6 +107,96 @@ function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
   }
 }
 
+/** Walks toward somewhere, and looks again only now and then if it can't get there. */
+function goTo(world: World, body: Body, to: Point, errand: 'task' | 'job', shared: string, trips: Trip[]): void {
+  if (world.tick < body.searchAt || (body.errand === errand && body.destination)) return
+  body.searchAt = world.tick + ticks(FIGHT.retry)
+  trips.push({ body, to, errand, shared })
+}
+
+type Errands = Extract<Body['task'], { do: 'work' | 'handIn' | 'pickUp' }>
+
+function doErrand(world: World, body: Body, team: TeamId, task: Errands, trips: Trip[]): void {
+  const owner = world.players.get(body.owner!)!
+  if (task.do === 'pickUp') {
+    if (distance(body, task.to) <= TUNING.inventory.reach / 2 || (body.errand === 'task' && !body.destination)) {
+      pickUp(world, owner, body)
+      settle(body)
+    } else {
+      goTo(world, body, task.to, 'task', `pick${body.id}`, trips)
+    }
+    return
+  }
+  const found = world.entities.get(task.target)
+  let building: Building | null = found?.shape === 'building' && found.team === team ? found : null
+  if (task.do === 'work' && (!building || !needsWork(building))) {
+    building = nearestSite(world, body, (site) => !isBuilt(site) && site.owner === body.owner)
+    if (building) {
+      task.target = building.id
+      halt(body)
+      body.searchAt = 0
+    }
+  }
+  if (!building) {
+    settle(body)
+    return
+  }
+  if (canWorkOn(world, body, building)) {
+    if (body.destination) halt(body)
+    if (task.do === 'work') workOn(body, building)
+    else {
+      handIn(world, owner, building)
+      settle(body)
+    }
+    return
+  }
+  goTo(world, body, besideBuilding(world.map, body, building), 'task', `to${task.target}`, trips)
+}
+
+function actBuilder(world: World, body: Body, team: TeamId, trips: Trip[]): void {
+  const found = body.job === null ? undefined : world.entities.get(body.job)
+  let job = found?.shape === 'building' && needsWork(found) ? found : null
+  if (!job) {
+    body.job = null
+    if (world.tick >= body.lookAt) {
+      body.lookAt = world.tick + ticks(FIGHT.lookEvery)
+      job = findJob(world, body)
+      if (job) {
+        body.job = job.id
+        body.searchAt = 0
+        halt(body)
+      }
+    }
+  }
+  if (job) {
+    if (!canWorkOn(world, body, job)) {
+      goTo(world, body, besideBuilding(world.map, body, job), 'job', `job${body.id}`, trips)
+      return
+    }
+    if (body.destination) halt(body)
+    workOn(body, job)
+    return
+  }
+  const core = world.entities.get(world.teams[team].core)
+  if (core?.shape === 'building' && distance(body, core) > TUNING.building.builderHome)
+    goTo(world, body, besideBuilding(world.map, body, core), 'job', `job${body.id}`, trips)
+}
+
+/** The nearest of the other Team's buildings that it could hit from here. */
+function blockerNear(world: World, body: Body, team: TeamId): Building | null {
+  let best: Building | null = null
+  let bestGap = Infinity
+  for (const other of world.entities.values()) {
+    if (other.shape !== 'building' || other.team === team || buildingOf(other.kind).flat || !isBuilt(other)) continue
+    const gap = gapTo(world.map, body, other)
+    if (gap > bestGap + SAME || !inReach(world, body, other) || !canSee(world.map, world.teams[team], other)) continue
+    if (best && gap >= bestGap - SAME && !wins(other, best, world.teams[team].forward)) continue
+    best = other
+    bestGap = gap
+  }
+  return best
+}
+
 /** It's done what it was told. */
 function settle(body: Body, post: Point = body): void {
   body.task = { do: 'idle' }
@@ -104,6 +211,14 @@ export function fight(world: World, body: Body, target: Entity, trips: Trip[]): 
     body.chasing = null
     strike(world, body, target)
     return
+  }
+  if (body.team !== null && body.errand === 'chase' && !body.destination) {
+    // no way to it: break what's in the way
+    const blocker = blockerNear(world, body, body.team)
+    if (blocker) {
+      strike(world, body, blocker)
+      return
+    }
   }
   if (body.errand === 'chase' && body.chasing) {
     const moved = distance(body.chasing, target)
@@ -131,7 +246,7 @@ function lookForFight(world: World, body: Body, team: TeamId): Entity | null {
   if (!attack) return null
   const idle = body.task.do === 'idle'
   const champion = role === 'champion'
-  const within = champion && idle ? attack.reach + FIGHT.championNotice : FIGHT.notice
+  const within = champion && idle ? reachOf(world, body) + FIGHT.championNotice : FIGHT.notice
   const widest = within + world.map.tile * 4
   const known = world.teams[team]
 

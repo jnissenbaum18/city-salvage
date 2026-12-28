@@ -7,7 +7,17 @@
 //   splash    others this near the target take part of the hit
 //   against   damage times this, by the kind being hit
 //   size      a building's, in tiles
+//   flat      a building that's walked over, and that splash and flying things pass
 //   value     what killing it is worth, before the rewards' multipliers
+//   cost      what it takes to build or train, before talents
+//   time      seconds to build or train
+//   priority  added to the distance when bodies choose what to hit, so that higher is hit later
+
+import type { Counts, Item } from './items.ts'
+import type { NodeKind } from './map.ts'
+import type { TalentId } from './talents.ts'
+
+export type Cost = { gold: number; stone?: number; planks?: number; steel?: number }
 
 export type Attack = {
   damage: number
@@ -19,23 +29,48 @@ export type Attack = {
   against?: Readonly<Record<string, number>>
 }
 
-type Common = { name: string; health: number; sight: number; value: number; attack?: Attack }
+type Common = { name: string; health: number; sight: number; value: number; attack?: Attack; cost?: Cost; time?: number; about?: string }
 
 /** Something that walks. */
 export type BodyStats = Common & {
   shape: 'body'
-  role: 'champion' | 'army' | 'monster'
+  role: 'champion' | 'army' | 'builder' | 'monster'
   speed: number
   /** No wider than a tile, so that every tile centre is safe to stand on. */
   radius: number
+  population?: number
+}
+
+/** What a building makes, each cycle. */
+export type Recipe = {
+  item: Item
+  amount: number
+  seconds: number
+  /** Used up as a cycle starts. */
+  from: Counts
+  /** What its output buffer holds. It stops when the next cycle wouldn't fit. */
+  holds: number
 }
 
 /** Something that stands on whole tiles. */
 export type BuildingStats = Common & {
   shape: 'building'
   size: number
-  /** Added to the distance when bodies choose what to hit, so that higher is hit later. */
   priority: number
+  flat?: true
+  /** Its own Team walks through it. */
+  ownPass?: true
+  /** Placed by dragging. */
+  line?: true
+  /** Goes only on this node, with all of itself. */
+  on?: NodeKind
+  /** Goes beside this node, and not on it. */
+  beside?: NodeKind
+  /** Needs a talent, or any first step of the Engineer. */
+  needs?: TalentId | 'engineer'
+  makes?: Recipe
+  /** What it takes in at its Ports, and how many of each it holds. */
+  takes?: { items: readonly Item[]; each: number }
 }
 
 export const BODIES = {
@@ -45,7 +80,14 @@ export const BODIES = {
   },
   grunt: {
     shape: 'body', role: 'army', name: 'Grunt', health: 105, speed: 92, radius: 9, sight: 230, value: 35,
+    population: 1, cost: { gold: 35 }, time: 7,
+    about: 'Cheap and quick. Towers and Slam beat a crowd of them.',
     attack: { damage: 8, cooldown: 0.9, reach: 64.5, againstBuildings: 0.6 },
+  },
+  builder: {
+    shape: 'body', role: 'builder', name: 'Builder', health: 90, speed: 100, radius: 8, sight: 200, value: 30,
+    population: 1, cost: { gold: 40 }, time: 9,
+    about: "Builds and repairs by itself, for the whole Team. It can't fight, so keep it away from fights.",
   },
   beast: {
     shape: 'body', role: 'monster', name: 'Beast', health: 120, speed: 95, radius: 10, sight: 150, value: 44,
@@ -60,11 +102,70 @@ export const BODIES = {
 export const BUILDINGS = {
   core: {
     shape: 'building', name: 'Core', health: 3200, size: 4, sight: 420, priority: 60, value: 0,
+    about: 'Lose this and you lose the match. Belts can end here.',
     attack: { damage: 34, cooldown: 0.8, reach: 306 },
   },
   tower: {
     shape: 'building', name: 'Tower', health: 620, size: 2, sight: 280, priority: 60, value: 110,
+    cost: { gold: 90, stone: 20 }, time: 9,
+    about: 'Its shots burst, so it beats crowds of Grunts.',
     attack: { damage: 20, cooldown: 0.8, reach: 263, splash: 30, against: { champion: 0.85 } },
+  },
+  goldMine: {
+    shape: 'building', name: 'Gold Mine', health: 420, size: 2, sight: 170, priority: 260, value: 100,
+    cost: { gold: 100 }, time: 8, on: 'gold',
+    about: 'Goes on a gold vein and needs no belts. Every 5 seconds: 5 gold for you, half that for each teammate, and 10 XP shared by the split.',
+  },
+  barracks: {
+    shape: 'building', name: 'Barracks', health: 800, size: 3, sight: 170, priority: 260, value: 110,
+    cost: { gold: 110 }, time: 10,
+    about: 'Trains your Units. More Barracks train more at once.',
+  },
+  house: {
+    shape: 'building', name: 'House', health: 320, size: 2, sight: 170, priority: 260, value: 50,
+    cost: { gold: 45, planks: 12 }, time: 6,
+    about: 'Room for 4 more population, and 2 for each teammate.',
+  },
+  wall: {
+    shape: 'building', name: 'Wall', health: 300, size: 1, sight: 170, priority: 900, value: 5,
+    cost: { gold: 4, stone: 2 }, time: 1, line: true, ownPass: true,
+    about: 'Drag to place a line. Your own Team walks through, and enemies have to break it.',
+  },
+  belt: {
+    shape: 'building', name: 'Belt', health: 50, size: 1, sight: 70, priority: 900, value: 1,
+    cost: { gold: 1 }, time: 0.25, line: true, flat: true,
+    about: 'Drag from one building to another. It carries items by itself. R turns it while placing.',
+  },
+  quarry: {
+    shape: 'building', name: 'Quarry', health: 320, size: 2, sight: 170, priority: 260, value: 55,
+    cost: { gold: 55 }, time: 6, on: 'rock', needs: 'engineer',
+    makes: { item: 'rock', amount: 1, seconds: 2.1, from: {}, holds: 3 },
+    about: 'Goes on rock and digs it up. A Belt at its orange arrow carries it to a Masonry. 5 XP an item.',
+  },
+  lumberCamp: {
+    shape: 'building', name: 'Lumber Camp', health: 320, size: 2, sight: 170, priority: 260, value: 55,
+    cost: { gold: 55 }, time: 6, beside: 'forest', needs: 'engineer',
+    makes: { item: 'wood', amount: 1, seconds: 2.1, from: {}, holds: 3 },
+    about: 'Goes next to a forest and cuts logs. A Belt at its orange arrow carries them to a Sawmill. 5 XP an item.',
+  },
+  masonry: {
+    shape: 'building', name: 'Masonry', health: 360, size: 2, sight: 170, priority: 260, value: 65,
+    cost: { gold: 65 }, time: 7, needs: 'engineer',
+    takes: { items: ['rock'], each: 4 },
+    makes: { item: 'stone', amount: 1, seconds: 1.6, from: { rock: 1 }, holds: 3 },
+    about: 'Turns rock into stone. Belt in at the green arrow, out at the orange one. 5 XP an item.',
+  },
+  sawmill: {
+    shape: 'building', name: 'Sawmill', health: 360, size: 2, sight: 170, priority: 260, value: 65,
+    cost: { gold: 65 }, time: 7, needs: 'engineer',
+    takes: { items: ['wood'], each: 4 },
+    makes: { item: 'planks', amount: 1, seconds: 1.6, from: { wood: 1 }, holds: 3 },
+    about: 'Turns logs into planks. Belt in at the green arrow, out at the orange one. 5 XP an item.',
+  },
+  storage: {
+    shape: 'building', name: 'Storage', health: 420, size: 2, sight: 260, priority: 260, value: 50,
+    cost: { gold: 50, planks: 8 }, time: 6, needs: 'engineer',
+    about: 'Belts can end here. It holds 150 more of each good, and lets your Team build around it.',
   },
 } as const satisfies Record<string, BuildingStats>
 
@@ -74,6 +175,15 @@ export type Kind = BodyKind | BuildingKind
 
 const KINDS: Record<Kind, BodyStats | BuildingStats> = { ...BODIES, ...BUILDINGS }
 
-export const kindOf = (kind: Kind): BodyStats | BuildingStats => KINDS[kind]
+export const BODY_KINDS = Object.keys(BODIES) as BodyKind[]
+export const BUILDING_KINDS = Object.keys(BUILDINGS) as BuildingKind[]
+/** What a Player may ask a Builder for. */
+export const BUILDABLE = BUILDING_KINDS.filter((kind) => kindOf(kind).cost !== undefined)
+/** What a Barracks trains. */
+export const TRAINABLE = BODY_KINDS.filter((kind) => kindOf(kind).cost !== undefined)
+
+export function kindOf(kind: Kind): BodyStats | BuildingStats {
+  return KINDS[kind]
+}
 export const bodyOf = (kind: BodyKind): BodyStats => BODIES[kind]
 export const buildingOf = (kind: BuildingKind): BuildingStats => BUILDINGS[kind]

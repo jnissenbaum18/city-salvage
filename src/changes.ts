@@ -6,7 +6,10 @@ import type { Seen, View } from './sim/view.ts'
 
 export type Changes = {
   tick: number
-  you?: View['you']
+  /** Only the fields of it that changed. */
+  you?: Partial<View['you']>
+  base?: Partial<View['base']>
+  lying?: View['lying']
   players?: View['players']
   teamLevels?: View['teamLevels']
   remembered?: View['remembered']
@@ -15,6 +18,7 @@ export type Changes = {
   result?: View['result']
   /** Not what changed, but what was witnessed since the last update. */
   events?: View['events']
+  told?: View['told']
   /** A new entity in full, or only the fields of a known one that changed. */
   entities?: ({ id: EntityId } & Partial<Seen>)[]
   gone?: EntityId[]
@@ -27,7 +31,11 @@ export type Changes = {
 
 export function changesBetween(before: View, after: View): Changes {
   const changes: Changes = { tick: after.tick }
-  if (!alike(before.you, after.you)) changes.you = after.you
+  const you = changedIn(before.you, after.you)
+  if (you) changes.you = you
+  const base = changedIn(before.base, after.base)
+  if (base) changes.base = base
+  if (!alike(before.lying, after.lying)) changes.lying = after.lying
   if (!alike(before.players, after.players)) changes.players = after.players
   if (!alike(before.teamLevels, after.teamLevels)) changes.teamLevels = after.teamLevels
   if (!alike(before.remembered, after.remembered)) changes.remembered = after.remembered
@@ -35,6 +43,7 @@ export function changesBetween(before: View, after: View): Changes {
   if (!alike(before.meteors, after.meteors)) changes.meteors = after.meteors
   if (!alike(before.result, after.result)) changes.result = after.result
   if (after.events.length) changes.events = after.events
+  if (after.told.length) changes.told = after.told
 
   const known = new Map(before.entities.map((e) => [e.id, e]))
   const updated: ({ id: EntityId } & Partial<Seen>)[] = []
@@ -45,8 +54,8 @@ export function changesBetween(before: View, after: View): Changes {
       updated.push(entity)
       continue
     }
-    const fields = (Object.keys(entity) as (keyof Seen)[]).filter((key) => entity[key] !== old[key])
-    if (fields.length) updated.push({ id: entity.id, ...Object.fromEntries(fields.map((key) => [key, entity[key]])) })
+    const fields = changedIn(old, entity)
+    if (fields) updated.push({ ...fields, id: entity.id })
   }
   if (updated.length) changes.entities = updated
   if (known.size) changes.gone = [...known.keys()]
@@ -67,14 +76,17 @@ export function applyChanges(before: View, changes: Changes): View {
   return {
     tick: changes.tick,
     test: before.test,
-    you: changes.you ?? before.you,
+    you: changes.you ? { ...before.you, ...changes.you } : before.you,
+    base: changes.base ? { ...before.base, ...changes.base } : before.base,
     players: changes.players ?? before.players,
     teamLevels: changes.teamLevels ?? before.teamLevels,
     entities: [...entities.values()].sort((a, b) => a.id - b.id),
     remembered: changes.remembered ?? before.remembered,
+    lying: changes.lying ?? before.lying,
     bolts: changes.bolts ?? before.bolts,
     meteors: changes.meteors ?? before.meteors,
     events: changes.events ?? [],
+    told: changes.told ?? [],
     result: changes.result ?? before.result,
     visible: edited(before.visible, changes.shown, changes.hidden),
     explored: edited(before.explored, changes.explored),
@@ -82,6 +94,19 @@ export function applyChanges(before: View, changes: Changes): View {
 }
 
 const alike = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
+
+/** The fields that differ, or null if none do. Both have the same fields. */
+function changedIn<T extends object>(before: T, after: T): Partial<T> | null {
+  let changed: Partial<T> | null = null
+  for (const key of Object.keys(after) as (keyof T)[]) {
+    const was = before[key]
+    const now = after[key]
+    if (was === now || (typeof now === 'object' && alike(was, now))) continue
+    changed ??= {}
+    changed[key] = now
+  }
+  return changed
+}
 
 /** What's in `list` and not in `from`. */
 function missingFrom(from: number[], list: number[]): number[] {

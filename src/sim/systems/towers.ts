@@ -6,11 +6,12 @@ import { TUNING } from '../content/tuning.ts'
 import type { Body, World } from '../world.ts'
 import { inReach, strike } from './combat.ts'
 import { gapTo, SAME, wins } from './geometry.ts'
+import { isBuilt } from './stats.ts'
 import { canSee } from './vision.ts'
 
 export function tickTowers(world: World): void {
   for (const tower of world.entities.values()) {
-    if (tower.shape !== 'building' || tower.readyAt > world.tick || !buildingOf(tower.kind).attack) continue
+    if (tower.shape !== 'building' || tower.readyAt > world.tick || !buildingOf(tower.kind).attack || !isBuilt(tower)) continue
     const team = world.teams[tower.team]
 
     // sticks to who it's shooting

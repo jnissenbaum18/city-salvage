@@ -1,0 +1,114 @@
+// Inventories, and what lies on the ground. Factorio's rules, with one of James's:
+//
+//   a removed building's items go to whoever removed it, and if they don't fit it can't be removed
+//   a destroyed building's land on the ground
+//   there's no dropping, and dying keeps everything, or removal would farm XP without end
+
+import { distance } from '../basics.ts'
+import { countOf, isGood, ITEMS, type Counts, type Item } from '../content/items.ts'
+import { buildingOf } from '../content/kinds.ts'
+import { TUNING } from '../content/tuning.ts'
+import { tileCentre } from '../map/terrain.ts'
+import { indexOf, onGrid, tilesOf } from '../shared/tiles.ts'
+import { footprint, type Body, type Building, type Player, type World } from '../world.ts'
+import { SAME, wins } from './geometry.ts'
+import { tellPlayer } from './notices.ts'
+import { isBuilt, roomFor } from './stats.ts'
+
+export const spaceIn = (player: Player): number => TUNING.inventory.holds - countOf(player.inventory)
+
+/** Everything in a building, what's being worked on included. */
+export function itemsIn(building: Building): Counts {
+  const found: Counts = { ...building.stock }
+  const add = (item: Item, count: number): void => {
+    if (count) found[item] = (found[item] ?? 0) + count
+  }
+  const { makes } = buildingOf(building.kind)
+  if (makes) {
+    add(makes.item, building.ready)
+    if (building.work !== null) for (const item of ITEMS) add(item, makes.from[item] ?? 0)
+  }
+  if (building.carried) add(building.carried.item, 1)
+  return found
+}
+
+export function stow(player: Player, items: Counts): void {
+  for (const item of ITEMS) {
+    const count = items[item]
+    if (count) player.inventory[item] = (player.inventory[item] ?? 0) + count
+  }
+}
+
+/** What a destroyed building held, spread over where it stood. */
+export function spill(world: World, building: Building): void {
+  const items = itemsIn(building)
+  if (countOf(items) === 0) return
+  const tiles = tilesOf(footprint(world.map, building)).filter((tile) => onGrid(world.map, tile))
+  let next = 0
+  for (const item of ITEMS) {
+    for (let i = 0; i < (items[item] ?? 0); i++) {
+      const index = indexOf(world.map, tiles[next++ % tiles.length]!)
+      const pile = world.lying.get(index)
+      if (pile) pile.push(item)
+      else world.lying.set(index, [item])
+    }
+  }
+}
+
+/** Takes the first thing lying on a tile. */
+export function takeLying(world: World, tile: number): Item | null {
+  const pile = world.lying.get(tile)
+  const item = pile?.shift() ?? null
+  if (pile?.length === 0) world.lying.delete(tile)
+  return item
+}
+
+/** A Champion picks up what's in reach, nearest first, until full. */
+export function pickUp(world: World, player: Player, champion: Body): void {
+  const { forward } = world.teams[player.team]
+  const near: { tile: number; x: number; y: number; away: number }[] = []
+  for (const tile of world.lying.keys()) {
+    const at = tileCentre(world.map, tile)
+    const away = distance(champion, at)
+    if (away <= TUNING.inventory.reach) near.push({ tile, ...at, away })
+  }
+  near.sort((a, b) => (Math.abs(a.away - b.away) > SAME ? a.away - b.away : wins(a, b, forward) ? -1 : 1))
+  let space = spaceIn(player)
+  if (space === 0) {
+    tellPlayer(world, player.id, 'Your inventory is full')
+    return
+  }
+  for (const { tile } of near) {
+    while (space > 0) {
+      const item = takeLying(world, tile)
+      if (!item) break
+      player.inventory[item] = (player.inventory[item] ?? 0) + 1
+      space--
+    }
+  }
+}
+
+/** A Champion empties what it can into a building: goods into Core and Storage, the rest where it's used. */
+export function handIn(world: World, player: Player, building: Building): void {
+  if (building.team !== player.team || !isBuilt(building)) return
+  const team = world.teams[player.team]
+  const stores = building.kind === 'core' || building.kind === 'storage'
+  const { takes } = buildingOf(building.kind)
+  const room = stores ? roomFor(world, team) : 0
+  let moved = 0
+  for (const item of ITEMS) {
+    const have = player.inventory[item] ?? 0
+    if (!have) continue
+    let space = 0
+    if (stores && isGood(item)) space = Math.floor(room - team.goods[item])
+    else if (takes?.items.includes(item)) space = takes.each - (building.stock[item] ?? 0)
+    const count = Math.min(have, space)
+    if (count <= 0) continue
+    if (stores && isGood(item)) team.goods[item] += count
+    else building.stock[item] = (building.stock[item] ?? 0) + count
+    if (count === have) delete player.inventory[item]
+    else player.inventory[item] = have - count
+    moved += count
+  }
+  if (!moved) tellPlayer(world, player.id, `The ${buildingOf(building.kind).name} has no use or room for what you carry`)
+}

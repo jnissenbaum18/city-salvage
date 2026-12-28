@@ -116,6 +116,84 @@ export const TUNING = {
     teamLevels: [4000, 10500, 19500],
   },
 
+  /** Where a talent's new Builders appear. */
+  spawnBuilders: { ahead: 110, aside: -30 },
+  /** Where new Army Units go, until told: this far ahead of the Core, and aside by place in the Team. */
+  rally: { ahead: 230, aside: [-60, -130, 10, -200, 80] },
+  start: { gold: 260, stone: 40, planks: 40 },
+  income: {
+    /** Gold a second, just for being there. */
+    passive: 0.9,
+    mine: { seconds: 5, gold: 5, xp: 10, teammates: 0.5, deepMines: 1.8 },
+    /** A kill pays this times the victim's value. */
+    killTimesValue: 0.42,
+    /** A Team this far behind in XP a Player earns this much more gold from fighting. */
+    behind: { margin: 1.15, times: 1.33 },
+    looters: 1.5,
+    giftTax: 0.2,
+  },
+  /** For each Player after the first, starting goods and storage room grow by this share. */
+  goodsForEachTeammate: 0.5,
+  room: { base: 150, eachStorage: 150 },
+  /** An inventory holds this many items in all. A removed building's have to fit. */
+  inventory: { holds: 20, reach: 100 },
+  population: { start: 8, eachTeamLevel: 3, house: 4, houseForTeammates: 0.5, horde: 12 },
+  prices: { thrifty: 0.75, masterBuilder: 0.7, drill: 0.8 },
+
+  building: {
+    /** By Team level. */
+    aroundCore: [440, 520, 600, 680],
+    aroundStorage: 250,
+    aroundContested: 230,
+    forward: 260,
+    forwardKinds: ['tower', 'wall', 'barracks'],
+    /** A site starts at this share of its health, and gains this much as it goes up. */
+    siteHealth: 0.15,
+    siteGains: 0.85,
+    siteSight: 90,
+    champReach: 60,
+    builderReach: 46,
+    repairPerSecond: 32,
+    repairBelow: 0.95,
+    repairAfterHit: 3,
+    /** A building hit this recently can't be removed or replaced, so that kills can't be denied. */
+    hitLock: 10,
+    removeRefund: 0.5,
+    builderHome: 190,
+    selfRepair: { share: 0.02, after: 4 },
+  },
+  factory: { beltTilesPerSecond: 3.2, quickPieces: 2, fastWorks: 1.6 },
+  training: { drill: 1.3, exit: 78, levySeconds: 30, bigCrew: 3, thrifty: 1, masterBuilder: 2, queue: 30 },
+
+  growth: {
+    championHealth: 0.08,
+    championDamage: 0.07,
+    brawlerHealth: 1.2,
+    brawlerSplash: 55,
+    sharpshooterDamage: 1.1,
+    sharpshooterReach: 85,
+    dashSpeed: 1.1,
+    armyHealth: 0.25,
+    teamDamage: 0.1,
+    teamBuildingHealth: 0.1,
+    elite: 1.3,
+    raidersSpeed: 1.3,
+    raidersHeal: 0.03,
+    raidersHealAfter: 4,
+    strongWallsHealth: 1.5,
+    strongWallsDamage: 1.6,
+    strongWallsReach: 40,
+    frostSplash: 75,
+    frostSlow: 1.5,
+    earthquakeRadius: 205,
+    earthquakeStun: 1,
+    tripleBoltFan: 0.24,
+    wardenRadius: 300,
+    wardenCut: 0.85,
+    hunterDamage: 1.3,
+    secondWind: { health: 0.25, shield: 3 },
+  },
+
   /** A Team hears that it's under attack no more often than this. */
   alarmEvery: 12,
 }

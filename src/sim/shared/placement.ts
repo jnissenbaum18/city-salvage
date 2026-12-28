@@ -1,0 +1,90 @@
+// Whether something may be built somewhere, asked of what one Team knows.
+//
+// Building needs sight of every tile. Then what the Team knows of those tiles is the truth, so the
+// browser's preview and the server's answer are the same, and a refusal can't give away what's in the fog.
+
+import { distance, type Area, type Point, type PlayerId, type TeamId } from '../basics.ts'
+import { buildingOf, type BuildingKind } from '../content/kinds.ts'
+import { TUNING } from '../content/tuning.ts'
+import { areaCentre } from '../map/shape.ts'
+import type { GameMap } from '../map/types.ts'
+import { whyLocked, type Picks } from './talents.ts'
+import { centreOf, indexOf, onGrid, surveyOf, tilesOf, type Tile } from './tiles.ts'
+
+export type Standing = { kind: BuildingKind; team: TeamId; owner: PlayerId | null }
+
+/** What one Player knows that matters for building. */
+export type Site = {
+  map: GameMap
+  team: TeamId
+  player: PlayerId
+  picks: Picks
+  teamLevel: number
+  core: Point | null
+  /** Its Team's finished Storages. */
+  storages: readonly Point[]
+  champion: Point | null
+  canSee(tile: number): boolean
+  standingOn(tile: number): Standing | null
+}
+
+export type Circle = Point & { radius: number }
+
+/** Where this Player may build this kind of thing. */
+export function buildArea(site: Site, kind: BuildingKind): Circle[] {
+  const { map, core, storages, champion, picks } = site
+  const rules = TUNING.building
+  const circles: Circle[] = []
+  if (core) circles.push({ x: core.x, y: core.y, radius: rules.aroundCore[site.teamLevel - 1]! })
+  for (const { x, y } of storages) circles.push({ x, y, radius: rules.aroundStorage })
+  for (const node of map.nodes) if (node.contested) circles.push({ ...areaCentre(map, node), radius: rules.aroundContested })
+  if (champion && picks.includes('forwardBase') && (rules.forwardKinds as readonly BuildingKind[]).includes(kind))
+    circles.push({ x: champion.x, y: champion.y, radius: rules.forward })
+  return circles
+}
+
+/** The things already standing that `kind` may take the place of. */
+export function mayReplace(site: Site, kind: BuildingKind, old: Standing): boolean {
+  if (old.team !== site.team || old.owner !== site.player || old.kind !== 'belt') return false
+  const stats = buildingOf(kind)
+  return stats.flat === true // a Belt turns, and the other flat pieces take its place
+}
+
+function besideNode(map: GameMap, area: Area, kind: string): boolean {
+  const { node } = surveyOf(map)
+  const around = { x: area.x - 1, y: area.y - 1, w: area.w + 2, h: area.h + 2 }
+  return tilesOf(around).some((tile) => onGrid(map, tile) && node[indexOf(map, tile)] === kind)
+}
+
+/** Why not, or null. `first` is the first tile of its footprint. */
+export function whyNotPlace(site: Site, kind: BuildingKind, first: Tile): string | null {
+  const locked = whyLocked(site.picks, kind)
+  if (locked) return locked
+  const { map } = site
+  const { size, name, on, beside } = buildingOf(kind)
+  const area = { x: first.x, y: first.y, w: size, h: size }
+  const tiles = tilesOf(area)
+  if (!tiles.every((tile) => onGrid(map, tile))) return 'Off the map'
+
+  const at = centreOf(map, kind, first)
+  if (!buildArea(site, kind).some((circle) => distance(circle, at) <= circle.radius))
+    return 'Too far from your base. Storage lets your Team build further out'
+
+  const survey = surveyOf(map)
+  for (const tile of tiles) {
+    const index = indexOf(map, tile)
+    if (survey.rock[index]) return 'Rocks are in the way'
+    const node = survey.node[index]
+    if (on) {
+      if (node !== on) return on === 'gold' ? `A ${name} goes on a gold vein` : `A ${name} goes on rock`
+    } else if (node) {
+      if (node === 'forest') return 'Nothing can be built on a forest'
+      return node === 'gold' ? 'Only a Gold Mine goes on a gold vein' : 'Only a Quarry goes on rock'
+    }
+    if (!site.canSee(index)) return "Your Team can't see there"
+    const old = site.standingOn(index)
+    if (old && !mayReplace(site, kind, old)) return `The ${buildingOf(old.kind).name} is in the way`
+  }
+  if (beside && !besideNode(map, area, beside)) return `A ${name} goes next to a ${beside}`
+  return null
+}

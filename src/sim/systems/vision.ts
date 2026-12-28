@@ -5,8 +5,9 @@ import { TEAMS, type Point } from '../basics.ts'
 import { buildingOf, type BuildingKind, type Kind } from '../content/kinds.ts'
 import type { Grid } from '../map/shape.ts'
 import { inMap, tileIndex } from '../map/terrain.ts'
-import { refreshGround, remember, sightOf, type Team, type World } from '../world.ts'
+import { refreshGround, remember, type Team, type World } from '../world.ts'
 import { reroute } from './movement.ts'
+import { isBuilt, lookOf, sightOf } from './stats.ts'
 
 export function tickVision(world: World): void {
   for (const team of TEAMS) world.teams[team].visible.fill(0)
@@ -65,10 +66,16 @@ function updateMemory(world: World, team: Team): void {
   let learned = false
   let changed = false
   for (const entity of world.entities.values()) {
-    if (entity.shape !== 'building' || entity.team === team.id || team.remembered.has(entity.id)) continue
+    if (entity.shape !== 'building' || entity.team === team.id) continue
+    const known = team.remembered.get(entity.id)
     if (!canSee(world.map, team, entity)) continue
-    remember(team, entity)
-    learned = changed = true
+    const built = isBuilt(entity)
+    if (known) {
+      const { tier, marks } = lookOf(world, entity)
+      if (known.dir === entity.dir && known.built === built && known.tier === tier && known.marks === marks) continue
+    }
+    remember(world, team, entity)
+    if (!known || known.built !== built) learned = changed = true
   }
   for (const seen of team.remembered.values()) {
     if (world.entities.has(seen.id) || !canSee(world.map, team, seen)) continue

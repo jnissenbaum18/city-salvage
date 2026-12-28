@@ -59,6 +59,7 @@ export function tickMonsters(world: World, trips: Trip[]): void {
 }
 
 function guard(world: World, monster: Body, forward: number, trips: Trip[]): void {
+  if (monster.stunUntil > world.tick) return
   const away = distance(monster, monster.post)
   const heal = (share: number): void => {
     monster.health = Math.min(monster.maxHealth, monster.health + monster.maxHealth * share * TICK)

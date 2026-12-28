@@ -256,7 +256,12 @@ export const leaks: Scenarios = {
     check('Blue can see Red', blue.sees(champion(world, 1).id))
     same('Blue has no destination', blue.view.you.destination, null)
     check('Red has its own', red.view.you.destination !== null)
-    for (const seen of blue.view.entities) same('only public fields', Object.keys(seen).sort(), ['facing', 'hasted', 'health', 'id', 'kind', 'maxHealth', 'owner', 'slowed', 'team', 'x', 'y'])
+    const shared = ['facing', 'hasted', 'health', 'id', 'kind', 'marks', 'maxHealth', 'owner', 'slowed', 'team', 'tier', 'x', 'y']
+    for (const seen of blue.view.entities) {
+      const building = kindOf(seen.kind).shape === 'building'
+      const more = !building ? [] : seen.team === blue.view.you.team ? ['built', 'dir', 'inside'] : ['built', 'dir']
+      same('only public fields', Object.keys(seen).sort(), [...shared, ...more].sort())
+    }
   },
 
   "a teammate's destination isn't sent either": () => {
@@ -281,6 +286,57 @@ export const leaks: Scenarios = {
           check(`no ${key}`, !keysIn(message).includes(key))
       check('no secret', !client.wire.some((text) => text.includes('secret-')))
     }
+  },
+
+  "the other Team's gold, goods, inventory, XP and points are never sent": () => {
+    const wires = [false, true].map((rich) => {
+      const game = startServer()
+      const { red, world } = game.duel()
+      if (rich) {
+        const blue = world.players.get(0 as PlayerId)!
+        Object.assign(blue, { gold: 4321, points: 7, inventory: { rock: 9 }, rally: { x: 999, y: 999 } })
+        world.teams[0].goods.stone = 77
+        world.teams[0].xp = 123
+        blue.xp = 123
+        blue.told.push({ text: 'only for Blue', bad: false })
+      }
+      for (let i = 0; i < 5; i++) game.update()
+      return red.wire
+    })
+    same('not one byte', wires[1], wires[0])
+  },
+
+  'building progress, items and training out of sight change not one byte': () => {
+    const wires = [false, true].map((busy) => {
+      const game = startServer()
+      const { red, world } = game.duel()
+      const core = world.entities.get(world.teams[0].core)!
+      const blue = 0 as PlayerId
+      if (busy) {
+        const site = addBuilding(world, 'house', 0, blue, { x: core.x - 160, y: core.y }, { site: { by: blue, price: { gold: 45, stone: 0, planks: 12, steel: 0 } } })
+        site.built = 0.4
+        const belt = addBuilding(world, 'belt', 0, blue, { x: core.x - 220, y: core.y + 20 })
+        belt.carried = { item: 'rock', since: 0 }
+        const barracks = addBuilding(world, 'barracks', 0, blue, { x: core.x + 20, y: core.y + 180 })
+        barracks.jobs.push({ kind: 'grunt', left: 6, spent: { gold: 35, stone: 0, planks: 0, steel: 0 } })
+        world.lying.set(Math.floor(core.y / MAP.tile) * MAP.width + 1, ['stone'])
+      }
+      for (let i = 0; i < 30; i++) game.update()
+      return red.wire
+    })
+    same('not one byte', wires[1], wires[0])
+  },
+
+  "what's inside an enemy building in sight is not sent": () => {
+    const world = openWorld()
+    const match = matchFrom(world)
+    const masonry = addBuilding(world, 'masonry', 1, 1 as PlayerId, { x: 1600, y: 1000 })
+    masonry.stock.rock = 2
+    put(champion(world, 0), { x: 1400, y: 1000 })
+    match.tick()
+    const seen = match.view(0 as PlayerId).entities.find((e) => e.id === masonry.id)
+    check('seen', seen !== undefined)
+    same('no inside', seen?.inside, undefined)
   },
 
   'someone waiting outside the match is sent nothing from it': () => {
