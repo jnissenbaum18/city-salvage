@@ -10,6 +10,7 @@ import { TUNING } from '../content/tuning.ts'
 import { refreshTerrain, type Entity, type Hit, type World } from '../world.ts'
 import { championFell } from './champions.ts'
 import { gapTo, SAME } from './geometry.ts'
+import { rewardKill } from './rewards.ts'
 
 export const seconds = (world: World): number => world.tick / TICKS_PER_SECOND
 export const minutesOfSiege = (world: World): number => Math.max(0, seconds(world) - TUNING.siege.from) / 60
@@ -122,9 +123,10 @@ function soundAlarm(world: World, victim: Entity): void {
   world.happened.push({ type: 'alarm', at: { x: victim.x, y: victim.y }, kind: victim.kind, team: victim.team })
 }
 
-// Phase 3 pays the kill here: XP and gold, by the one split (HANDOFF.md, "XP").
+// A kill pays here. Its gold comes with the rest of phase 3's economy, by the same split.
 function die(world: World, victim: Entity, killer: Hit): void {
   world.entities.delete(victim.id)
+  rewardKill(world, victim, killer)
   world.happened.push({ type: 'fell', at: { x: victim.x, y: victim.y }, kind: victim.kind, team: victim.team })
   if (killer.player !== null) world.players.get(killer.player)!.stats.kills++
   if (victim.owner === null) return

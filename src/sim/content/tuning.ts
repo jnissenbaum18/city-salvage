@@ -105,6 +105,17 @@ export const TUNING = {
     tough: 0.5,
   },
 
+  xp: {
+    /** For each item a building makes, at every step of a chain. 5 keeps stone, plank and arrow chains paying what they did at 10 a raw item. */
+    eachItem: 5,
+    /** A kill pays this times the victim's value. */
+    killTimesValue: 1.8,
+    /** From a Level to the next: base, plus each times the Level. */
+    level: { base: 450, each: 420, most: 14 },
+    /** A Team's total for Team levels 2, 3 and 4, times its size. */
+    teamLevels: [4000, 10500, 19500],
+  },
+
   /** A Team hears that it's under attack no more often than this. */
   alarmEvery: 12,
 }

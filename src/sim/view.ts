@@ -4,6 +4,7 @@ import { TEAMS, type EntityId, type PlayerId, type Point, type Side, type TeamId
 import type { Loadout, Slot } from './content/abilities.ts'
 import type { CombatTest } from './content/combat-test.ts'
 import type { BuildingKind, Kind } from './content/kinds.ts'
+import { teamLevelOf, toNextLevel } from './systems/rewards.ts'
 import { canSee, canSeePoint } from './systems/vision.ts'
 import { championOf, type Entity, type Happening, type Team, type Witnessed, type World } from './world.ts'
 
@@ -29,6 +30,7 @@ export type PublicPlayer = {
   team: TeamId
   ai: boolean
   connected: boolean
+  level: number
   respawnAt: number | null
 }
 
@@ -48,11 +50,16 @@ export type View = {
     player: PlayerId
     team: TeamId
     champion: EntityId
+    /** Whole numbers, and only ever your own. */
+    xp: number
+    nextLevel: number | null
     destination: Point | null
     abilities: Loadout
     ready: Record<Slot, number>
   }
   players: PublicPlayer[]
+  /** Both Teams' levels are public. Their XP isn't. */
+  teamLevels: Record<TeamId, number>
   /** Your Team's own, and whatever else it can see right now. In id order. */
   entities: Seen[]
   remembered: KnownBuilding[]
@@ -95,13 +102,16 @@ export function viewFor(world: World, id: PlayerId): View {
       player: id,
       team: team.id,
       champion: player.champion,
+      xp: Math.floor(player.xp),
+      nextLevel: toNextLevel(player.level),
       destination: going ? rounded(going) : null,
       abilities: { ...player.abilities },
       ready: { ...player.ready },
     },
     players: [...world.players.values()].map((p) => ({
-      id: p.id, name: p.name, team: p.team, ai: p.ai, connected: p.connected, respawnAt: p.respawnAt,
+      id: p.id, name: p.name, team: p.team, ai: p.ai, connected: p.connected, level: p.level, respawnAt: p.respawnAt,
     })),
+    teamLevels: { 0: teamLevelOf(world.teams[0]), 1: teamLevelOf(world.teams[1]) },
     entities,
     remembered,
     bolts: world.bolts

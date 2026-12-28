@@ -8,6 +8,7 @@ export type Changes = {
   tick: number
   you?: View['you']
   players?: View['players']
+  teamLevels?: View['teamLevels']
   remembered?: View['remembered']
   bolts?: View['bolts']
   meteors?: View['meteors']
@@ -28,6 +29,7 @@ export function changesBetween(before: View, after: View): Changes {
   const changes: Changes = { tick: after.tick }
   if (!alike(before.you, after.you)) changes.you = after.you
   if (!alike(before.players, after.players)) changes.players = after.players
+  if (!alike(before.teamLevels, after.teamLevels)) changes.teamLevels = after.teamLevels
   if (!alike(before.remembered, after.remembered)) changes.remembered = after.remembered
   if (!alike(before.bolts, after.bolts)) changes.bolts = after.bolts
   if (!alike(before.meteors, after.meteors)) changes.meteors = after.meteors
@@ -67,6 +69,7 @@ export function applyChanges(before: View, changes: Changes): View {
     test: before.test,
     you: changes.you ?? before.you,
     players: changes.players ?? before.players,
+    teamLevels: changes.teamLevels ?? before.teamLevels,
     entities: [...entities.values()].sort((a, b) => a.id - b.id),
     remembered: changes.remembered ?? before.remembered,
     bolts: changes.bolts ?? before.bolts,

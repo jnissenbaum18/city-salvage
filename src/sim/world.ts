@@ -83,6 +83,9 @@ export type Player = {
   champion: EntityId
   /** Their place in their Team. */
   place: number
+  level: number
+  /** Toward the next Level. Fractions are kept. */
+  xp: number
   /** The tick their Champion comes back, while it's down. */
   respawnAt: number | null
   abilities: Loadout
@@ -95,6 +98,8 @@ export type Team = {
   id: TeamId
   core: EntityId
   size: number
+  /** All its Players' XP, for the Team level. */
+  xp: number
   /** 1 if it faces right, -1 if left. What one Team does one way, the other does turned round. */
   forward: number
   /** By tile: 1 where the Team can see now. */
@@ -196,6 +201,7 @@ export function createWorld(
       id,
       core: 0 as EntityId,
       size,
+      xp: 0,
       forward: areaCentre(map, area).x < middle ? 1 : -1,
       visible: new Uint8Array(tileCount(map)),
       explored: new Uint8Array(tileCount(map)),
@@ -230,6 +236,8 @@ export function createWorld(
     const place = places[team]++
     const player: Player = {
       id, name, team, ai, connected: !ai, place,
+      level: 1,
+      xp: 0,
       champion: 0 as EntityId,
       respawnAt: null,
       abilities: test === 'off' ? { ...STARTING_ABILITIES } : { ...COMBAT_TEST.abilities[test] },

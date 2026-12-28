@@ -32,6 +32,7 @@ const miniG = minimap.getContext('2d', { alpha: false })!
 const MINIMAP_EVERY_MS = 100
 const lobbyBox = find('lobby')
 const status = find('status')
+const levels = find('levels')
 const sight = find('sight')
 const problem = find('problem')
 const endButton = find<HTMLButtonElement>('end')
@@ -118,6 +119,9 @@ function showPanels(): void {
   if (!view) return
   status.textContent = `${TEAM_LOOK[view.you.team].name} team`
   status.style.color = TEAM_LOOK[view.you.team].color
+  const level = view.players.find((p) => p.id === view.you.player)?.level ?? 1
+  const { xp, nextLevel } = view.you
+  levels.textContent = `Level ${level} · ${nextLevel === null ? 'highest' : `${xp}/${nextLevel} XP`} · Team level ${view.teamLevels[view.you.team]}`
   const enemies = view.entities.filter((e) => bodyRole(e.kind) === 'champion' && e.team !== view.you.team).length
   sight.textContent = enemies ? `Enemy Champion in sight: ${enemies}` : 'No enemy in sight'
   sight.classList.toggle('spotted', enemies > 0)
