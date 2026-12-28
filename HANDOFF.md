@@ -5,7 +5,7 @@
 **The rebuild is built: phases 3 to 7 and basic multiplayer, each on its own branch, stacked on the last. None of it is reviewed, balanced or playtested by people.** Keep this section current at the end of every session.
 
 1. **Start from `playtest-fixes`,** the newest (James's playtest of 27 and 28 Dec, on top of `phase-8-multiplayer`), or from `main` once it's merged.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (287, two to three minutes). Needs Node 22.18 or later.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (297, three to four minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`. From two computers: `npm run host`, which prints the links.
 4. **Next: James reviews and plays it with Peter.** Then [what's left](#still-to-do). Don't balance until James asks.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
@@ -44,7 +44,8 @@ The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pus
 - AI never builds Walls or Underpasses, and doesn't use contested rock or forest.
 - AI reaches steel only if it gets deep into the Engineer Branch, which most matches don't give points for.
 - The end screen leaves out the prototype's Team totals (monsters, looting) and its share of Orders by Branch. There's no screen shake.
-- There's no security: anyone with a link can join either Team.
+- There's no security: anyone with a link can join either Team. One connection can't stall the server with Orders or a flood (28 Dec), but nothing limits how many connections or rooms someone opens.
+- Small side biases left, not the AI's: placing starts facing east for both Teams' people, a line's last Belt breaks a tie east first, and mixed items spill from the top left.
 
 ### What phase 3 built
 
@@ -58,6 +59,7 @@ The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pus
 - **Where to read:** `src/ai/` (`computers` is the way in, then `base`, `lines`, `war`), `src/server/matches.ts`, `tools/host.ts`, `scenarios/ai.ts`.
 - **AI gets a View and sends Orders.** A scenario fails if it imports anything more, and another if what it can't see changes an Order.
 - **Fairness fixes in the rules, found by mirrored AI matches:** formations no longer follow id order, and a View rounds pixels evenly for both Teams.
+- **Two AI side biases, fixed 28 Dec:** single buildings always faced east, and the first Wreckage to repair went by random id. Anything the AI picks "first" from a View must be ordered as its Team faces (`asFaced`, `atlas.dirs`). A short mirror doesn't show these: the first took 4 to 10 minutes to matter and the second 17.
 - **`npm run host`** serves the network and prints links, with a tunnel if `cloudflared` is installed. A link for a Team opens a seat on it.
 - **James, 27 Dec: get it playable, don't balance.** Don't spend testing time on AI batches until he asks.
 
@@ -115,6 +117,8 @@ It replaced "spill around the Champion when full", which farmed without limit. T
 - **Anyone playing can pause. Speed changes only with one person playing.**
 - **An exact tie for the big monster's attention is chance,** since it stands in the very middle.
 - **Upgrade looks are simple shapes,** and every one is Claude's design.
+- **Limits against a hostile browser (28 Dec, numbers in `TUNING.limits`):** a line goes one tile at a time, 4 lines a tick from a Player, and 240 messages at once from a connection, then 120 a second. Of overlapping moves in one tick, a Unit follows the last.
+- **The refund cap covers removal only.** Clearing Wreckage with Salvage crews still gives a quarter of the price. Nobody can repair first to raise that.
 
 ### The interface (James's playtest, 28 Dec)
 
@@ -193,6 +197,7 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | `R` turns while placing, and is otherwise the ultimate. James foresees problems and chose it to keep moving | James, 27 Dec | No |
 | Every upgrade shows | Peter proposed, James agreed 27 Dec | Their proposal |
 | A full inventory (20 items) blocks removing what has items in it | James, 27 Dec | No |
+| Removal never gives back more than half of what was last paid for that building, a repair included | Claude proposed, James agreed 28 Dec | No |
 | Two-computer play is in phase 4 | Peter asked, James agreed 27 Dec | His request |
 | Finish phases 3 to 7 in one go, then basic multiplayer | James, 27 Dec | No |
 | Follow Factorio's rules where possible | James, 27 Dec | No |
@@ -263,7 +268,7 @@ Question 2, the XP system, is settled above.
 
 ## Balance: left for future passes
 
-**The rewrite's AI, 27 Dec, for the balance pass:** with the seeds `npm run batch` uses, one side's computer players made much stronger choices (5v5: Blue 15 of 16). With their random seeds swapped it was Red 16 of 16, and with the same choices on both sides matches mirror exactly, so it's the bots' choices and not the rules. Not tuned, at James's word.
+**The rewrite's AI, for the balance pass:** on 27 Dec, with the seeds `npm run batch` uses, one side won most matches (5v5: Blue 15 of 16, and Red 16 of 16 with the bots' random seeds swapped). That was put down to the bots' random choices, on mirrored tests that were too short. On 28 Dec two real side biases in the AI turned up and were fixed, and eight mirrored matches (1v1 to 5v5, no big monster) then stayed identical for 25 minutes. **The batch hasn't been run since, so whether the imbalance is gone is unknown.** Not tuned, at James's word.
 
 James decided on 26 Dec not to balance either of these yet. Don't tune for them until James asks. Numbers are from 32 AI 5v5s on the prototype.
 
@@ -274,11 +279,10 @@ James decided on 26 Dec not to balance either of these yet. Don't tune for them 
 
 James decided on 26 Dec not to fix every bug during the refactor, and to smooth it afterwards. So (Claude's way of doing that) test each phase lightly with type-check, scenarios and one browser pass, fix what stops it being playtested, and list the rest here.
 
-Of the 13 found in phase 2's review, 1, 3, 5 to 12 were fixed while finishing the rebuild. What's left:
+Of the 13 found in phase 2's review, 1, 3, 5 to 12 were fixed while finishing the rebuild, and 2 on 28 Dec. What's left:
 
 | # | Bug | Where |
 |---|---|---|
-| 2 | Many overlapping group Orders in one tick can take 90 to 220 ms of a 33 ms tick | `orders.ts`, `movement.ts` |
 | 4 | Units resuming different moves in the same tick share one path search, and can take a long detour | `shared` keys in `behavior.ts` |
 | 13 | Small: spawn overlaps in the Combat test, health shown as 131/130, War cry's radius 8 pixels wide, an ability on cooldown still asks where, unaimed casts from a button turn the Champion to the map's corner, Space does nothing while down | Various |
 | 14 | Now and then one tick takes over 100 ms late in a 5v5. The server catches up | AI planning, or garbage collection |
