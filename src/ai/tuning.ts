@@ -12,8 +12,15 @@ export const DIFFICULTY = {
 
 export const AI = {
   thinkEvery: 0.4,
+  /**
+   * For someone who dropped out. A reload costs nothing, so it waits before it plays for them, and before it spends
+   * their points, which can't be taken back, as long as they have to come back.
+   */
+  takeover: { after: 10, talentsAfter: 60 },
   /** Looks for somewhere to put things no more often than this. */
   planEvery: 2,
+  /** A factory job with no way to do it isn't searched for again this soon: the search is the slowest thing it does. */
+  retryJob: 20,
   /** In what order it buys Steps. */
   leans: {
     alone: {
@@ -34,7 +41,7 @@ export const AI = {
     homeNodes: 12,
     /** How many places it tries for a machine, and how many that work it compares. */
     tries: 90,
-    compare: 14,
+    compare: 5,
     searchRound: 9,
     /** A building that stands alone looks this far round where it's wanted. */
     spotRound: 15,

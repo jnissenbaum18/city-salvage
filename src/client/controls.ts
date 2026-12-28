@@ -270,8 +270,11 @@ export function createControls({ known, camera, motion, selection, send, say }: 
         mode = null
         return
       }
-      send({ type: 'move', to, ...units(now) })
-      showMark(to)
+      const core = now.buildings.find((it) => it.kind === 'core' && it.team !== now.view.you.team)
+      const onCore = core !== undefined && Math.max(Math.abs(to.x - core.x), Math.abs(to.y - core.y)) <= buildingOf(core.kind).size * now.map.tile
+      if (onCore) send({ type: 'attack', target: core.id, ...units(now) })
+      else send({ type: 'move', to, ...units(now) })
+      showMark(to, onCore)
     },
     /** True if the click was for aiming, and so isn't for looking round the map. */
     minimapClick(to: Point): boolean {

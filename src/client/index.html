@@ -37,7 +37,7 @@
   #abilities .aiming { background: #ffd23f; color: #161d2b; opacity: 1; }
   kbd { font: 700 12px system-ui, sans-serif; }
   #keys { flex-basis: 100%; margin: 0; padding: 4px 9px; border-radius: 5px; background: rgba(22,29,43,.88); color: #c8d0dd; font-size: 12px; }
-  #messages { position: fixed; left: 50%; top: 92px; transform: translateX(-50%); flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+  #messages { position: fixed; left: 50%; top: calc(var(--top, 84px) + 8px); transform: translateX(-50%); flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
   #messages div div, #mode { padding: 4px 12px; border-radius: 5px; background: rgba(22,29,43,.92); margin-bottom: 3px; text-align: center; }
   #messages .bad { background: rgba(160,38,28,.94); }
   #mode { background: #ffd23f; color: #161d2b; font-weight: 700; }
@@ -76,7 +76,7 @@
   .amount.full b, #carrying.full, .warn { color: #ff9d8d; }
   #talents.points { background: #ffd23f; color: #161d2b; font-weight: 700; }
   #levels { font-size: 12px; }
-  .side { position: fixed; top: 88px; width: 220px; flex-direction: column; gap: 6px; pointer-events: none; }
+  .side { position: fixed; top: calc(var(--top, 80px) + 8px); width: 220px; flex-direction: column; gap: 6px; pointer-events: none; }
   .side.left { left: 8px; }
   .side.right { right: 8px; }
   .side .panel { padding: 5px 8px; border-radius: 5px; background: rgba(22,29,43,.86); font-size: 12px; pointer-events: auto; }

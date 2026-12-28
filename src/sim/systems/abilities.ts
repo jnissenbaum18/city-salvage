@@ -99,7 +99,9 @@ function jump(world: World, champion: Body, along: (length: number) => Point, fu
     champion.x = to.x
     champion.y = to.y
     halt(champion) // whatever it was doing carries on from here
-    if (champion.task.do === 'idle') {
+    // it cancels what it was doing, except an attack
+    if (champion.task.do !== 'attack') {
+      champion.task = { do: 'idle' }
       champion.post = to
       champion.target = null
     }

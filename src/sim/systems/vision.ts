@@ -5,7 +5,8 @@ import { TEAMS, type Point } from '../basics.ts'
 import { buildingOf, type BuildingKind, type Kind } from '../content/kinds.ts'
 import type { Grid } from '../map/shape.ts'
 import { inMap, tileIndex } from '../map/terrain.ts'
-import { refreshGround, remember, type Team, type World } from '../world.ts'
+import { indexOf, tilesOf } from '../shared/tiles.ts'
+import { footprint, refreshGround, remember, type Team, type World } from '../world.ts'
 import { reroute } from './movement.ts'
 import { isBuilt, lookOf, sightOf } from './stats.ts'
 
@@ -81,6 +82,15 @@ function updateMemory(world: World, team: Team): void {
     if (world.entities.has(seen.id) || !canSee(world.map, team, seen)) continue
     team.remembered.delete(seen.id)
     changed = true
+  }
+  // Wreckage is there for its Team until it sees what's been built on it, or what it's sent would tell it
+  for (const wreck of world.wrecks.values()) {
+    if (wreck.team !== team.id) continue
+    const covered = tilesOf(footprint(world.map, wreck)).some((tile) => {
+      const index = indexOf(world.map, tile)
+      return team.visible[index] === 1 && world.standing[index]
+    })
+    if (covered) world.wrecks.delete(wreck.id)
   }
   if (!changed) return
   refreshGround(world, team)

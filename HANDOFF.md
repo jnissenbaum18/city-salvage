@@ -2,15 +2,16 @@
 
 ## Start here
 
-**Phases 0 to 2 are built and approved. Phases 3 to 7 are built, each on its own branch, stacked. Basic multiplayer is next.** Keep this section current at the end of every session.
+**The rebuild is built: phases 3 to 7 and basic multiplayer, each on its own branch, stacked on the last. None of it is reviewed, balanced or playtested by people.** Keep this section current at the end of every session.
 
-1. **Start from the newest `phase-*` branch,** or from `main` once they're merged.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (282, about two minutes). Needs Node 22.18 or later.
-3. **Ask James what's open in [Ask James first](#ask-james-first).** Nothing there blocks the rebuild.
-4. **Getting work to and from James's repo:** follow [docs/james-git-sync.md](docs/james-git-sync.md). Don't invent another way.
-5. **What Peter was told last:** [feedback, 27 Dec](docs/feedback/2026-12-27-james-update-for-peter.md). Notes for Peter go in `docs/feedback/`.
-6. **James, 27 Dec: finish the rebuild, phases 3 to 7, without stopping for review between them. Then multiplayer must work at a basic level.** One branch a phase, stacked.
-7. **Waiting on Peter:** the flag on no gold for making items, and the seven questions of 23 Dec.
+1. **Start from `phase-8-multiplayer`,** the newest, or from `main` once the stack is merged.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (286, two to three minutes). Needs Node 22.18 or later.
+3. **Play:** `npm start`. From two computers: `npm run host`, which prints the links.
+4. **Next: James reviews and plays it with Peter.** Then [what's left](#still-to-do). Don't balance until James asks.
+5. **Ask James what's open in [Ask James first](#ask-james-first).**
+6. **Getting work to and from James's repo:** follow [docs/james-git-sync.md](docs/james-git-sync.md). Don't invent another way.
+7. **What Peter was told last:** [feedback, 27 Dec](docs/feedback/2026-12-27-james-update-for-peter.md). Notes for Peter go in `docs/feedback/`.
+8. **Waiting on Peter:** the flag on no gold for making items, and the seven questions of 23 Dec.
 
 ### Done
 
@@ -24,16 +25,26 @@
 | 5. Advanced factory | `phase-5-factory` | Splitters, Underpasses, arrows, Archer Towers, steel, Wreckage and repair, and AI that runs arrow and steel lines | **Not yet:** review waived |
 | 6. Full content | `phase-6-content` | Seven army Units, every talent, Gear and the Forge, the big monster and Trophies, looting | **Not yet:** review waived. Talent budget still waits for Peter |
 | 7. Full PvE | `phase-7-pve` | AI teammates' roles (a Lobby setting gives them to opponents too), pause, speed, sound, alarms on the minimap | **Not yet:** review waived. No balance runs or scored playtest, so the prototype isn't retired |
+| 8. Basic multiplayer | `phase-8-multiplayer` | Together against AI and against each other over a network, rejoining by reload or reopening, slow connections catch up | **Not yet:** review waived |
 
 The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pushes and opens the PRs, so check the remote branches in what you were sent.
 
 ### Still to do
 
-| Phase | What | Blocked on |
-|---|---|---|
-| Then. Smoothing | The bug list below, then balance | |
-| **Then. Basic multiplayer (next)** | People together against AI, and against each other, from two computers | The rebuild |
-| Later | Team requests, PvP polish, permanent hosting, security | |
+| What | Notes |
+|---|---|
+| **Review and a real playtest** | Two real computers, and a real tunnel, haven't been tried |
+| Smoothing | [The list below](#for-the-smoothing-pass-after-the-refactor) |
+| Balance | Waits for James. See [Balance](#balance-left-for-future-passes) |
+| Retire the prototype | After a scored playtest says the rewrite is at least as good |
+| Later | Team requests, PvP polish, permanent hosting, security |
+
+**Known gaps in what's built:**
+
+- AI never builds Walls or Underpasses, and doesn't use contested rock or forest.
+- AI reaches steel only if it gets deep into the Engineer Branch, which most matches don't give points for.
+- The end screen leaves out the prototype's Team totals (monsters, looting) and its share of Orders by Branch. There's no screen shake.
+- There's no security: anyone with a link can join either Team.
 
 ### What phase 3 built
 
@@ -50,12 +61,21 @@ The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pus
 - **`npm run host`** serves the network and prints links, with a tunnel if `cloudflared` is installed. A link for a Team opens a seat on it.
 - **James, 27 Dec: get it playable, don't balance.** Don't spend testing time on AI batches until he asks.
 
+### What phases 5 to 8 built
+
+- **Advanced factory:** `src/sim/systems/factory.ts`, `scenarios/works.ts`.
+- **Full content:** `src/sim/content/kinds.ts` and `talents.ts`, `scenarios/content.ts`.
+- **Teammates' roles:** `src/ai/war.ts`. AI beside people always plays them. The Lobby can give them to opponents.
+- **Multiplayer, tested 27 Dec:** Chromium and Firefox on one machine, over its network address through `npm run host`. A match each way finished, with a reload, a closed and reopened tab, and Play again. It also ran through an HTTPS proxy, standing in for a tunnel.
+- **Load, a late 5v5 with ten Views:** 2 ms a tick at the median and 11 at p99 (33 is the budget), and about 6 KB/s a person compressed.
+
 ### Ask James first
 
 | # | Question | Needed by | Claude's suggestion |
 |---|---|---|---|
 | 8 | Confirm [Claude's readings of 27 Dec](#claudes-readings-of-27-dec-not-confirmed-by-james) | Phase 3's placement and factory | Keep them |
-| 9 | Difficulty from income and timing? James didn't object on 27 Dec, after being told it could wait | Phase 4 | Decide then |
+| 9 | Difficulty from income and timing, now built: income is mines and passive gold only, as in the prototype | The playtest | Keep |
+| 10 | Confirm [Claude's calls while finishing the rebuild](#claudes-calls-while-finishing-the-rebuild-not-confirmed-by-james) | The review | Keep them |
 
 Answered on 27 Dec: 1 (a full inventory blocks removal, 20 items), 5 (yes to two-computer play in phase 4), 2 (every step pays XP, and none pays gold), 3 (Gold Mines stay as they are), 4 (the earlier readings are fine, except forests and Fletcher XP), 7 (every upgrade shows). Answered on 26 Dec: 6.
 
@@ -85,6 +105,17 @@ It replaced "spill around the Champion when full", which farmed without limit. T
 - **An inventory holds 20 items in all,** of any kinds, and right-click hands them in or picks them up.
 - **Turning a placed building has no key,** since `R` only turns while placing.
 
+### Claude's calls while finishing the rebuild, not confirmed by James
+
+- **A short drop-out costs nothing:** AI plays for someone after 10 seconds away, and spends their talent points only after 60.
+- **A link for a Team opens a seat on it.**
+- **Repair is a button or a right-click** with the Champion, and like building it needs sight of the place.
+- **Hand in and pick up are right-clicks,** with the Champion.
+- **AI beside people always earns what they do.** Difficulty applies to a Team with no people.
+- **Anyone playing can pause. Speed changes only with one person playing.**
+- **An exact tie for the big monster's attention is chance,** since it stands in the very middle.
+- **Upgrade looks are simple shapes,** and every one is Claude's design.
+
 ### How James works
 
 - **James decides the rules.** Offer a recommendation, label anything assumed, and never record a default as James's decision.
@@ -97,14 +128,15 @@ It replaced "spill around the Champion when full", which farmed without limit. T
 
 ### Not verified
 
-- macOS, Windows, Safari, Firefox, and play between two computers.
-- A normal match (not the Combat test) played to a win.
+- macOS, Windows, Safari, two real computers, and a real `cloudflared` tunnel.
+- A normal match won by a person. One was played to a loss in a browser, and AI matches finish.
 - The last camera fix (no empty space past the map's edge), by hand or browser test.
 - In phase 2's browser tests: clicking an enemy on the main map, zoom, middle-drag, Siege time.
 - GitHub issues and wayfinder maps: none could be read in the session. #2, #4, #10, #12 and #18 are mentioned in the old notes and may be out of date.
 - The checks run on the prototype's rule changes (payout, XP, gold, lock, and on 27 Dec free tiles, farming and AI batches) were throwaway scripts and aren't in the repo. Phase 3's scenarios replace them.
+- Whether any of it is fun, and every upgrade's look in a real match.
 - 27 Dec's prototype changes by hand. It loaded and ran in headless Firefox without errors, and headless Chromium was too slow to play it here, before and after the change.
-- Steel end to end in a match (the AI can't make it), and drawing or dragging Belts round nodes by mouse.
+- Steel, Gear, repair and the advanced factory by mouse. Their rules have scenarios.
 
 ---
 
@@ -113,8 +145,6 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 ## What phase 1 built
 
 - **Where to read:** `src/sim/match.ts` (the rules' interface), `src/sim/view.ts` (what a Player may know), `src/server/server.ts` (rooms and reconnecting), `scenarios/` (the rules as names).
-- **Placeholders until their phase:** AI seats and the Champion of someone who left only defend themselves (phase 4).
-- **Not ported yet:** the host script (`npm run host`), which waits for hosting to be planned.
 - **James, 26 Dec:** edge scrolling is an option in the Menu, off by default. Someone who drops out has 60 seconds to come back before losing host (and in the lobby their seat and name). Late arrivals waiting for the next match, as in the spec, stays for now.
 - **Claude's choices, for James to check:** the mouse isn't captured, so two Teams fit on one screen. Edge scrolling waits 120 ms at an edge, so crossing to the other half doesn't scroll. Closing a tab and opening the same link again is the same person coming back. The server only listens on this computer unless told otherwise. A building is seen when any tile of it is.
 
@@ -122,7 +152,6 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 
 - **In:** attacks, attack-move and attack Orders, the six base abilities, the starting Grunts, Towers, monsters and Camps that come back, Champions healing and respawning, Siege time, winning, losing and a draw.
 - **Where to read:** `src/sim/match.ts` (the order of a tick), `src/sim/systems/behavior.ts` (what a body does), `src/sim/systems/combat.ts` (hits), `src/sim/content/kinds.ts` (the numbers).
-- **Waiting for phase 3:** gold and talents (XP and Levels came on 27 Dec). `die()` in `combat.ts` is where a kill pays. E and R are talents, so a normal match has only Q and W. Nothing can be built, so a normal match has no Towers.
 - **The Combat test** is a Host's option in the Lobby, off by default: 30 more Grunts and a Tower a Team, all four abilities, and Cores at a quarter health. It's for playtesting before economy and AI, and isn't balance.
 
 ### How combat differs from the prototype, on purpose
@@ -234,25 +263,18 @@ James decided on 26 Dec not to balance either of these yet. Don't tune for them 
 
 ## For the smoothing pass, after the refactor
 
-James decided on 26 Dec not to fix every bug during the refactor, and to smooth it afterwards. So (Claude's way of doing that) test each phase lightly with type-check, scenarios and one browser pass, fix what stops it being playtested, and list the rest here. Don't fix these until the smoothing pass, unless one gets in the way.
+James decided on 26 Dec not to fix every bug during the refactor, and to smooth it afterwards. So (Claude's way of doing that) test each phase lightly with type-check, scenarios and one browser pass, fix what stops it being playtested, and list the rest here.
 
-From the review of phase 2, each reproduced by the reviewer and none fixed:
+Of the 13 found in phase 2's review, 1, 3, 5 to 12 were fixed while finishing the rebuild. What's left:
 
 | # | Bug | Where |
 |---|---|---|
-| 1 | A Dash and a Slam in the same tick depend on Player order, so one Team can be favored | `abilities.ts`, `match.ts` |
 | 2 | Many overlapping group Orders in one tick can take 90 to 220 ms of a 33 ms tick | `orders.ts`, `movement.ts` |
-| 3 | Play again drops anyone who is reconnecting at that moment, despite the 60 seconds | `end()` in `server.ts` |
 | 4 | Units resuming different moves in the same tick share one path search, and can take a long detour | `shared` keys in `behavior.ts` |
-| 5 | A Champion under attack can silence "Core under attack" | `soundAlarm` in `combat.ts` |
-| 6 | A teammate's Champion under attack is announced as yours | `hud.ts` |
-| 7 | A monster's maximum health shows when its Camp was cleared, through fog | `monsters.ts` |
-| 8 | "No enemy in sight" counts only Champions | `showPanels` in `main.ts` |
-| 9 | Dash doesn't cancel a move, as it does in the prototype | `abilities.ts` |
-| 10 | Between teammates, the first listed wins a tied last hit | `landHits` in `combat.ts` |
-| 11 | Right-click on the minimap doesn't cancel aiming, or attack the Core | `controls.ts` |
-| 12 | A visible Core's shots can look like shots from the fog | `witnessed` in `view.ts` |
-| 13 | Small: spawn overlaps in the Combat test, health shown as 131/130, War cry's radius 8 pixels wide, an ability on cooldown still asks where, unaimed casts turn the Champion to the map's corner, Esc doesn't clear selection, no control groups, Space does nothing while down | Various |
+| 13 | Small: spawn overlaps in the Combat test, health shown as 131/130, War cry's radius 8 pixels wide, an ability on cooldown still asks where, unaimed casts from a button turn the Champion to the map's corner, Space does nothing while down | Various |
+| 14 | Now and then one tick takes over 100 ms late in a 5v5. The server catches up | AI planning, or garbage collection |
+| 15 | Below about 1100 pixels wide the top bar takes two rows and the panels crowd a short window | `index.html` |
+| 16 | A dragged Belt line can take a staircase where an L would do | `shared/routes.ts` |
 
 ## Next, not in the PvE rewrite
 

@@ -9,7 +9,7 @@ import { areaCentre } from '../sim/map/shape.ts'
 import { whyNotPlace } from '../sim/shared/placement.ts'
 import { GEAR, gearPrice, priceOf, repairPrice, whyShort, type Price } from '../sim/shared/prices.ts'
 import { stepsIn, whyLocked, whyNotBuy, whyUntrainable } from '../sim/shared/talents.ts'
-import { centreOf, indexOf, tilesOf, type Tile } from '../sim/shared/tiles.ts'
+import { areaOf, centreOf, indexOf, tilesOf, type Tile } from '../sim/shared/tiles.ts'
 import { factoryGround, fromHome, nodesByDistance, openSpot } from './atlas.ts'
 import { ordersFor, planDigger, planJoin, planTapped, type Works } from './lines.ts'
 import type { Look } from './mind.ts'
@@ -100,7 +100,7 @@ export function buildBase(look: Look): Price | null {
   }
   if (view.tick < mind.planAt) return mind.saving
   if (mind.team.lead === you.player) {
-    const wreck = view.wrecks.find((it) => it.team === you.team && !whyLocked(me.picks, it.kind) && !whyShort(you.gold, base, repairPrice(me.picks, it.kind)))
+    const wreck = view.wrecks.find((it) => it.team === you.team && tilesOf(areaOf(known.map, it.kind, it)).every((tile) => known.canSee(indexOf(known.map, tile))) && !whyLocked(me.picks, it.kind) && !whyShort(you.gold, base, repairPrice(me.picks, it.kind)))
     if (wreck) {
       send({ type: 'repair', targets: [wreck.id] })
       mind.planAt = view.tick + ticks(AI.planEvery)
@@ -164,6 +164,12 @@ function nextWish(look: Look): Wish | null {
     const first = openSpot(atlas, kind, at, kept)
     return first ? { is: 'single', kind, first } : null
   }
+  const search = (job: string, plan: () => Works | null): Works | null => {
+    if (view.tick < (mind.retryAt.get(job) ?? 0)) return null
+    const works = plan()
+    if (!works) mind.retryAt.set(job, view.tick + ticks(AI.retryJob))
+    return works
+  }
   const home = AI.build.homeNodes * map.tile
   const mineOn = (node: { x: number; y: number }): Wish | null =>
     whyNotPlace(atlas.planning, 'goldMine', node) ? null : { is: 'single', kind: 'goldMine', first: { x: node.x, y: node.y } }
@@ -198,7 +204,7 @@ function nextWish(look: Look): Wish | null {
     if (wish) return wish
   }
   if (engineer) {
-    const joined = planJoin(atlas, refineryFor)
+    const joined = search('join', () => planJoin(atlas, refineryFor))
     if (joined) return { is: 'works', works: joined }
     for (const [digger, refinery, nodeKind] of [['quarry', 'masonry', 'rock'], ['lumberCamp', 'sawmill', 'forest']] as const) {
       if (count(digger) > 0) continue
@@ -206,7 +212,7 @@ function nextWish(look: Look): Wish | null {
       if (digger === 'lumberCamp' && count('tower') === 0 && view.base.stone >= 20) break
       const nodes = nodesByDistance(atlas, atlas.core, (node) => node.kind === nodeKind && distance(areaCentre(map, node), atlas.core) <= home * 1.4)
       for (const node of nodes) {
-        const works = planDigger(atlas, digger, node, refinery)
+        const works = search(`${digger} ${node.x} ${node.y}`, () => planDigger(atlas, digger, node, refinery))
         if (works) return { is: 'works', works }
       }
     }
@@ -231,7 +237,7 @@ function nextWish(look: Look): Wish | null {
     for (const kind of ['fletcher', 'steelworks'] as const) {
       if (count(kind) || whyLocked(me.picks, kind) || whyShort(you.gold, view.base, priceOf(me.picks, kind))) continue
       const dests = kind === 'fletcher' ? atlas.ours.filter((it) => it.kind === 'archerTower') : stores
-      const works = planTapped(atlas, kind, dests)
+      const works = search(kind, () => planTapped(atlas, kind, dests))
       if (works) return { is: 'works', works }
     }
   }

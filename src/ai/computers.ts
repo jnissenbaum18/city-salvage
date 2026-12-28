@@ -69,8 +69,12 @@ export function withComputers(
   }
 
   const minds = new Map<PlayerId, Mind>()
-  const away = new Set<PlayerId>()
-  const plays = (id: PlayerId): boolean => players[id]!.ai || away.has(id)
+  const away = new Map<PlayerId, number>()
+  const awayFor = (id: PlayerId): number => {
+    const since = away.get(id)
+    return since === undefined ? -1 : tick - since
+  }
+  const plays = (id: PlayerId): boolean => players[id]!.ai || awayFor(id) >= ticks(AI.takeover.after)
   const placeOf = (id: PlayerId): number => players.slice(0, id).filter((player) => player.team === players[id]!.team).length
   const every = ticks(AI.thinkEvery)
   let tick = 0
@@ -106,7 +110,7 @@ export function withComputers(
     const atlas = atlasOf(known)
     if (!atlas) return
     const look = lookAround(mind, known, atlas, (order) => match.send(id, order))
-    buyTalents(look)
+    if (players[id]!.ai || awayFor(id) >= ticks(AI.takeover.talentsAfter)) buyTalents(look)
     const saving = buildBase(look)
     buyBetterGear(look, saving)
     trainUnits(look, saving)
@@ -120,8 +124,8 @@ export function withComputers(
       if (connected) {
         away.delete(id)
         minds.delete(id)
-      } else if (players[id]) {
-        away.add(id)
+      } else if (players[id] && !away.has(id)) {
+        away.set(id, tick)
       }
       match.setConnected(id, connected)
     },

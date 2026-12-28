@@ -169,8 +169,11 @@ function soundAlarm(world: World, victim: Entity): void {
   if (victim.team === null || isFlat(victim)) return
   if (victim.shape === 'body' && bodyOf(victim.kind).role !== 'champion') return
   const team = world.teams[victim.team]
-  if (world.tick < team.alarmAt) return
-  team.alarmAt = world.tick + ticks(TUNING.alarmEvery)
+  // the Core's alarm is its own, so nothing else can silence it
+  const core = victim.id === team.core
+  if (world.tick < (core ? team.coreAlarmAt : team.alarmAt)) return
+  if (core) team.coreAlarmAt = world.tick + ticks(TUNING.alarmEvery)
+  else team.alarmAt = world.tick + ticks(TUNING.alarmEvery)
   world.happened.push({ type: 'alarm', at: { x: victim.x, y: victim.y }, kind: victim.kind, team: victim.team, owner: victim.owner })
 }
 

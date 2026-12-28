@@ -200,6 +200,7 @@ export type Team = {
   /** What it witnessed since the last update. */
   events: Witnessed[]
   alarmAt: number
+  coreAlarmAt: number
 }
 
 export type Bolt = {
@@ -314,6 +315,7 @@ export function createWorld(
       footing: terrain,
       events: [],
       alarmAt: 0,
+      coreAlarmAt: 0,
     }
   }
   const world: World = {
@@ -468,8 +470,9 @@ export function addBuilding(world: World, kind: BuildingKind, team: TeamId, owne
   building.health = building.maxHealth * (site ? TUNING.building.siteHealth : 1)
   const area = footprint(world.map, building)
   for (const tile of tilesOf(area)) if (onGrid(world.map, tile)) world.standing[indexOf(world.map, tile)] = building
-  // building over Wreckage clears it
+  // building over your own Team's Wreckage clears it. The other Team's only goes once they see (vision.ts)
   for (const wreck of world.wrecks.values()) {
+    if (wreck.team !== team) continue
     const under = footprint(world.map, wreck)
     if (under.x < area.x + area.w && area.x < under.x + under.w && under.y < area.y + area.h && area.y < under.y + under.h) world.wrecks.delete(wreck.id)
   }

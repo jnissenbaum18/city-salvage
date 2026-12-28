@@ -1,6 +1,6 @@
 // The PvP guard: people on both Teams, failing if either is sent something it can't see.
 
-import { TEAMS, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
+import { TEAMS, type EntityId, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
 import { MAP } from '../src/sim/content/map.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
 import { buildingOf, kindOf } from '../src/sim/content/kinds.ts'
@@ -337,6 +337,20 @@ export const leaks: Scenarios = {
     const seen = match.view(0 as PlayerId).entities.find((e) => e.id === masonry.id)
     check('seen', seen !== undefined)
     same('no inside', seen?.inside, undefined)
+  },
+
+  'building on Wreckage out of its Team\'s sight is not given away': () => {
+    const sent = [false, true].map((builtOver) => {
+      const world = openWorld()
+      const match = matchFrom(world)
+      const id = 12345 as EntityId
+      world.wrecks.set(id, { id, kind: 'house', team: 0, owner: 0 as PlayerId, x: 1600, y: 1000, dir: 0 })
+      if (builtOver) addBuilding(world, 'house', 1, 1 as PlayerId, { x: 1600, y: 1000 })
+      match.tick()
+      return [match.view(0 as PlayerId).wrecks.length, JSON.stringify(match.view(0 as PlayerId))]
+    })
+    same('still there', sent[1]?.[0], 1)
+    same('not one byte', sent[1]?.[1], sent[0]?.[1])
   },
 
   'someone waiting outside the match is sent nothing from it': () => {

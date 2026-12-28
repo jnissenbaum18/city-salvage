@@ -10,7 +10,7 @@ import { whyNotPlace, type Site } from '../shared/placement.ts'
 import { whyLocked } from '../shared/talents.ts'
 import { priceOf, repairPrice, repairShare } from '../shared/prices.ts'
 import { layBelts, type LineWorld } from '../shared/routes.ts'
-import { centreOf, indexOf, onGrid, type Dir, type Tile } from '../shared/tiles.ts'
+import { centreOf, indexOf, onGrid, tilesOf, type Dir, type Tile } from '../shared/tiles.ts'
 import {
   addBuilding, championOf, footingFor, footprint, isSolid, refreshTerrain, removeBuilding,
   type Body, type Building, type Player, type World,
@@ -161,6 +161,16 @@ export function repair(world: World, player: Player, targets: readonly EntityId[
     const locked = whyLocked(player.picks, wreck.kind)
     if (locked) {
       why = locked
+      continue
+    }
+    const tiles = tilesOf(footprint(world.map, wreck)).map((tile) => indexOf(world.map, tile))
+    // sight first, as with building, so that a refusal tells nothing
+    if (tiles.some((tile) => world.teams[player.team].visible[tile] !== 1)) {
+      why = "Your Team can't see there"
+      continue
+    }
+    if (tiles.some((tile) => world.standing[tile])) {
+      why = 'Something stands on that Wreckage'
       continue
     }
     const price = repairPrice(player.picks, wreck.kind)

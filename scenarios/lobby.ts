@@ -274,4 +274,26 @@ export const lobby: Scenarios = {
     game.run(181 * TICKS_PER_SECOND)
     same('dropped', game.connect('Blue', 0).state.view, null)
   },
+
+  'Play again keeps someone who dropped out a moment ago': () => {
+    const game = startServer()
+    const { blue, red, world } = game.duel()
+    world.winner = 0
+    game.update()
+    red.leave()
+    blue.say({ type: 'start' })
+    const back = game.connect('Red', 1)
+    game.update()
+    same('in the next match', back.view.you.team, 1)
+  },
+
+  'people on one Team play together against AI': () => {
+    const game = startServer()
+    const a = game.connect('A', 0)
+    const b = game.connect('B', 0)
+    a.say({ type: 'start' })
+    game.update()
+    same('one Team', [a.view.you.team, b.view.you.team], [0, 0])
+    same('against AI', a.view.players.filter((p) => p.team === 1).map((p) => p.ai), [true])
+  },
 }

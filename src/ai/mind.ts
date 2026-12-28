@@ -41,6 +41,8 @@ export type Mind = {
   /** The Steps still to buy. */
   steps: Branch[]
   planAt: number
+  /** By factory job: when it's worth searching for again. */
+  retryAt: Map<string, number>
   /** What it's saving for, since it last looked. */
   saving: Price | null
   /** A place to go so that it can build there. */
@@ -63,6 +65,7 @@ export function createMind(id: PlayerId, map: GameMap, random: Random, lean: Bra
     id, map, random, lean, pace, roles, team,
     steps: [],
     planAt: 0,
+    retryAt: new Map(),
     saving: null,
     visit: null,
     out: new Set(),

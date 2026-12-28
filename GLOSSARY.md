@@ -158,6 +158,10 @@ _Avoid_: Turret
 The building that lets the whole Team buy better Gear.
 _Avoid_: Fabricator
 
+**Inventory**:
+What a Player carries: up to 20 Items, from what they removed or picked up. It outlives their Champion.
+_Avoid_: Cargo, bag
+
 **Wreckage**:
 What a destroyed building leaves, which can be repaired or removed.
 _Avoid_: Salvage, Corpse

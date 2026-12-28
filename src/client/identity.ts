@@ -15,8 +15,8 @@ function remembered(store: Storage, key: string): string {
 
 export async function claimToken(room: string, team: string): Promise<string> {
   const key = `haf-person-${room}-${team}`
-  // only localhost and https have locks: elsewhere a tab can come back only by reloading
-  if (!navigator.locks) return remembered(sessionStorage, key)
+  // only localhost and https have locks
+  if (!navigator.locks) return claimWithoutLocks(key)
 
   const take = async (place: number): Promise<string> => {
     sessionStorage.setItem(`${key}-place`, String(place))
@@ -28,6 +28,35 @@ export async function claimToken(room: string, team: string): Promise<string> {
   for (let place = 0; place < PLACES; place++)
     if (await hold(`${key}-${place}`, { ifAvailable: true })) return take(place)
   return newToken()
+}
+
+/** How long tabs that are open have to say so. */
+const ANSWER_MS = 350
+
+type Said = { asks: true } | { place: number }
+
+/**
+ * Over plain http there are no locks, so a tab asks the others which places they hold. One that has closed can't
+ * answer, so its place is free again at once, however it closed.
+ */
+async function claimWithoutLocks(key: string): Promise<string> {
+  const channel = new BroadcastChannel(key)
+  const taken = new Set<number>()
+  let mine: number | null = null
+  channel.onmessage = (event: MessageEvent<Said>) => {
+    if ('place' in event.data) taken.add(event.data.place)
+    else if (mine !== null) channel.postMessage({ place: mine } satisfies Said)
+  }
+  channel.postMessage({ asks: true } satisfies Said)
+  await new Promise((resolve) => setTimeout(resolve, ANSWER_MS))
+
+  const last = sessionStorage.getItem(`${key}-place`)
+  if (last !== null && !taken.has(Number(last))) mine = Number(last)
+  for (let place = 0; mine === null && place < PLACES; place++) if (!taken.has(place)) mine = place
+  if (mine === null) return newToken()
+  channel.postMessage({ place: mine } satisfies Said)
+  sessionStorage.setItem(`${key}-place`, String(mine))
+  return remembered(localStorage, `${key}-${mine}`)
 }
 
 /** Holds the lock until the tab closes. False if it couldn't get it. */

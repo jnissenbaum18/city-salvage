@@ -28,6 +28,7 @@ Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roa
 
 ## Working
 
+- **Playable before balanced** (James, 27 Dec). Don't spend testing time on AI batches or balance until he asks.
 - Keep testing light until the refactor is finished: type-check, scenarios and one browser pass. List small bugs in HANDOFF.md for the smoothing pass instead of fixing them.
 - One roadmap phase at a time, on its own branch, stacked. James waived the review stop for phases 3 to 7 on 27 Dec: finish the rebuild, then basic multiplayer.
 - Notes and updates for Peter go in `docs/feedback/`.
@@ -38,6 +39,8 @@ Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roa
 - Map sizes come from the GameMap in hand. Only the generator reads `content/map.ts`.
 - `scenarios/boundaries.ts` enforces who may use what.
 - Hits are decided during a tick and land at its end. Never let the order things are listed in decide a fight, and break ties with `wins()`.
+- `src/ai/` gets Views and sends Orders, and nothing else.
+- `src/sim/shared/` is what the browser and server both work out. Don't write those rules twice.
 - `src/sim/` is rules only: no browser, Node or network. `src/sim/view.ts` is the only place that decides what a Player may know.
 
 ## Agent skills

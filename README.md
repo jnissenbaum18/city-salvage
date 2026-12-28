@@ -4,7 +4,7 @@ A top-down team strategy game in the browser: League of Legends meets Factorio. 
 
 *Working title. The repo is still called `city-salvage`, after the game it replaced.*
 
-**Status:** being rewritten from prototypes. Phases 0 to 2 of the [roadmap](docs/roadmap.md) are done and phase 3 has started: a lobby, a new fair map every match, fog of war, combat you can win or lose, and XP for kills. There's no economy or AI yet, so it isn't the whole game yet.
+**Status:** the rebuild is built, phases 3 to 7 of the [roadmap](docs/roadmap.md) and basic multiplayer. Play alone with or against AI, together against AI, or against each other. It isn't balanced or playtested yet.
 
 ## Run the rewrite
 
@@ -17,10 +17,19 @@ npm start
 
 - `http://localhost:8080/both` shows both Teams side by side, for checking fog of war. Press Start in Blue's half.
 - `http://localhost:8080/?room=test&team=blue` and `...&team=red` are the two Teams in separate windows. Any room name works.
-- Closing a tab and opening the same link again in that browser brings you back as the same person. You have 60 seconds before losing host, and in the lobby your seat. Tabs open at the same time are different people. Over plain http on another computer's address, only reloading brings you back.
+- Closing a tab and opening the same link again in that browser brings you back as the same person. You have 60 seconds before losing host, and in the lobby your seat. Tabs open at the same time are different people. That works over plain http on another computer's address too.
 - **Menu**, top right, has edge scrolling. It's off by default, and the browser remembers it.
 - To try fights, set **Combat test** in the lobby before pressing Start.
+- **F1** in a match shows how to play.
 - `PORT` changes the port. The server only takes connections from this computer unless started with `HOST=0.0.0.0`.
+
+### Play from two computers
+
+```sh
+npm run host
+```
+
+It prints a link to play with you and one to play against you. On the same network they work as they are. For anywhere else, install `cloudflared` first (`brew install cloudflared` on a Mac) and it prints public links too. There's no security yet, so only send them to people you'd play with.
 
 ```sh
 npm run check       # type-checks

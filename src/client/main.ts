@@ -198,6 +198,9 @@ function resize(): void {
   canvas.height = innerHeight
 }
 addEventListener('resize', resize)
+// the top bar wraps when narrow, and what hangs below it follows
+const topBar = find('top')
+new ResizeObserver(() => document.documentElement.style.setProperty('--top', `${topBar.offsetHeight}px`)).observe(topBar)
 resize()
 
 let last = performance.now()

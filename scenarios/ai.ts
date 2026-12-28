@@ -127,13 +127,26 @@ export const ai: Scenarios = {
     run(3)
     same('not while here', sent.length, 0)
     match.setConnected(0 as PlayerId, false)
-    run(10)
+    run(20)
     check('playing for them', sent.some(({ player }) => player === 0))
     check('and only for them', sent.every(({ player }) => player === 0))
     match.setConnected(0 as PlayerId, true)
     const before = sent.length
     run(5)
     same('hands back', sent.length, before)
+  },
+
+  'a short drop-out costs nothing: no Orders for 10 seconds, no talents for 60': () => {
+    const setup = [person(0), person(1)]
+    const world = createWorld(6, setup)
+    const { match, sent, run } = play(world, setup)
+    match.setConnected(0 as PlayerId, false)
+    run(9)
+    same('a reload', sent.length, 0)
+    run(45)
+    same('no talents yet', world.players.get(0 as PlayerId)!.picks, [])
+    run(12)
+    check('then it plays fully', world.players.get(0 as PlayerId)!.picks.length > 0)
   },
 
   'an AI seat plays in a real match': () => {

@@ -21,10 +21,10 @@ In 1v1 everyone runs a factory, so everyone loses about the same. **In 5v5 only 
 ## The short version
 
 - **James agrees to your rule that every upgrade shows.** Each gets its look when it's built, in simple shapes until there's real art.
-- **James approved phase 2, and phase 3 has started.**
+- **The rebuild is built:** every phase, 3 to 7, and basic multiplayer. You can play with James against AI, or against James, from two computers.
 - **Every item made now pays XP,** at every step of a chain, and each item pays less to make up for it.
 - **Nothing can be built on a forest.** Buildings only go on free tiles.
-- **The prototype you planned to play has changed.** Once James pushes `phase-3-economy`, play `prototypes/hero-army-factory-2.html` from that branch to test these rules.
+- **Play the rebuild rather than the prototype,** once James pushes: see [Try it](#try-it).
 
 ## XP from making things
 
@@ -73,7 +73,14 @@ With only the XP change, levels were 9.34 and 5.37, so 5 XP compensates as inten
 
 ## The rewrite
 
-The first piece of phase 3 is in: kills pay XP by the split, and Levels and Team levels show on screen. Gold, building, talents and factories come next. Levels don't make anything stronger yet.
+It has everything in the prototype (a few end-screen details aside), on a server that enforces fog of war:
+
+- all three Branches and every talent, the seven army Units, the whole factory up to steel, Gear, and the big monster
+- AI teammates and opponents that obey fog, with three difficulties
+- your rule: every upgrade shows, in simple shapes until there's real art
+- play together or against each other, and rejoin if you drop out
+
+**It isn't balanced, and nobody has played it properly yet.** James's call was to get it playable first. Expect lopsided matches, and say what felt wrong.
 
 ## Waiting on you
 
@@ -84,13 +91,15 @@ The first piece of phase 3 is in: kills pay XP by the split, and Levels and Team
 
 ## Try it
 
-Once James has pushed:
+Once James has pushed. James can host, and then all you need is the link. To run it yourself:
 
 ```sh
 git fetch origin
-git switch phase-3-economy
+git switch phase-8-multiplayer
 npm ci
-npm start
+npm run host
 ```
 
-For the fuller game, open `prototypes/hero-army-factory-2.html` in a browser. Online play still serves your original prototype, which is unchanged.
+Press F1 in a match for how to play.
+
+`prototypes/hero-army-factory-2.html` still opens in a browser for comparison. Your original prototype and its online server are unchanged.

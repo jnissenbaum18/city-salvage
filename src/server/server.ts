@@ -11,7 +11,12 @@ import type { View } from '../sim/view.ts'
 import type { MatchOptions, MatchPlayer } from './matches.ts'
 import { addMember, createLobby, pickHost, removeMember, seatWaiting, setSeat, setupMatch, sit } from './lobby.ts'
 
-export type Connection = { send(text: string): void; close(): void }
+export type Connection = {
+  send(text: string): void
+  close(): void
+  /** Whether what's been sent is still waiting to leave. Updates then wait, and the next has all that changed. */
+  behind?(): boolean
+}
 
 export type GameServer = {
   receive(from: Connection, text: string): void
@@ -165,7 +170,8 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
     room.lobby.playing = false
     room.lobby.paused = false
     room.lobby.speed = 1
-    for (const member of room.lobby.members.filter((m) => !m.connected)) forget(room, member.id)
+    // whoever dropped out a moment ago still has their 60 seconds
+    for (const member of room.lobby.members.filter((m) => !m.connected && !room.awaySince.has(m.id))) forget(room, member.id)
     seatWaiting(room.lobby)
     for (const client of room.clients.values()) client.sent = null
     tellRoom(room)
@@ -270,7 +276,7 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
     if (now % TICKS_PER_UPDATE !== 0) return
     for (const client of room.clients.values()) {
       const player = playerOf.get(client.id)
-      if (player === undefined || !client.sent) continue
+      if (player === undefined || !client.sent || client.connection.behind?.()) continue
       const view = match.view(player)
       if (view.result) room.playing.over = true
       send(client, { type: 'changes', changes: changesBetween(client.sent, view) })

@@ -44,8 +44,8 @@ It should end with `is okay`. It holds pushed branches, tags and this branch. It
 **B1. Set these two.** `F` is the file you downloaded. `W` is the branch Claude says to end up on.
 
 ```sh
-F=~/Downloads/city-salvage-2026-12-26.bundle
-W=phase-2-combat
+F=~/Downloads/city-salvage-2026-12-27.bundle
+W=phase-8-multiplayer
 ```
 
 **B2. Go to your repo and check it's clean.**
@@ -105,9 +105,12 @@ All or none again. Never add `--force`.
 
 **B7. Open the PRs, oldest branch first,** each with "Create a merge commit":
 
-1. `hero-army-factory-refactory` into `main`
-2. `phase-1-skeleton` into `main`, once 1 has merged
-3. `phase-2-combat` into `main`, once 2 has merged
+1. `phase-3-economy` into `main`
+2. `phase-4-ai` into `main`, once 1 has merged
+3. `phase-5-factory` into `main`, once 2 has merged
+4. `phase-6-content` into `main`, once 3 has merged
+5. `phase-7-pve` into `main`, once 4 has merged
+6. `phase-8-multiplayer` into `main`, once 5 has merged
 
 Later phases carry on the same way. Squashing would make the next branch in the stack conflict.
 
