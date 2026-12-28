@@ -1,4 +1,4 @@
-// The panels at the sides: the other Team's talents, your teammates, and what to do next.
+// Both Teams behind the Teams button, and the one next thing to do.
 
 import { TICKS_PER_SECOND, distance } from '../sim/basics.ts'
 import { countOf } from '../sim/content/items.ts'
@@ -39,10 +39,13 @@ function counter(players: readonly PublicPlayer[]): string | null {
   return 'Many Grunts: use Towers, Slam and Brawler'
 }
 
-export function createSides(foesBox: HTMLElement, matesBox: HTMLElement, todoBox: HTMLElement, send: (order: Order) => void) {
+export function createSides(foesBox: HTMLElement, matesBox: HTMLElement, todoBox: HTMLElement, dotsBox: HTMLElement, send: (order: Order) => void) {
   const showFoes = createPanel(foesBox)
   const showMates = createPanel(matesBox)
   const showTodo = createPanel(todoBox)
+  const showDots = createPanel(dotsBox)
+  let expanded = false
+  let lastKnown: Known | null = null
 
   function row(known: Known, player: PublicPlayer, more: Child = null): HTMLElement {
     const { view } = known
@@ -57,7 +60,8 @@ export function createSides(foesBox: HTMLElement, matesBox: HTMLElement, todoBox
     return made
   }
 
-  return (known: Known): void => {
+  const show = (known: Known): void => {
+    lastKnown = known
     const { view } = known
     const seconds = Math.floor(view.tick / TICKS_PER_SECOND)
     const foes = view.players.filter((player) => player.team !== view.you.team)
@@ -77,10 +81,28 @@ export function createSides(foesBox: HTMLElement, matesBox: HTMLElement, todoBox
         row(known, player, button(canGive ? 'give' : 'give off', () => send({ type: 'gift', player: player.id, gold: GIFT }), `Give ${GIFT}`))),
     ])
 
+    const everyone = [...mates, known.me]
+    showDots([everyone.map((p) => [p.id, p.respawnAt !== null]), downs.map(Boolean), foes.map((p) => p.id)], () =>
+      [...everyone, ...foes].map((player, i) => {
+        const made = el('i', `dot${player.respawnAt === null ? '' : ' down'}${i === everyone.length ? ' apart' : ''}`)
+        made.style.background = ownerLook(view, player.team, player.id).color
+        return made
+      }))
+
     const next = whatNext(known, seconds)
     todoBox.hidden = next.length === 0
-    showTodo(next, () => [el('h4', '', 'What to do next'), ...next.map(({ what, how, bad }) => el('div', bad ? 'tip bad' : 'tip', what, el('small', '', how)))])
+    const shown = expanded ? next : next.slice(0, 1)
+    showTodo([shown, expanded], () =>
+      shown.map(({ what, how, bad }) => {
+        const made = button(bad ? 'bad' : '', () => {
+          expanded = !expanded
+          if (lastKnown) show(lastKnown)
+        }, what, expanded ? el('small', '', how) : null)
+        made.title = expanded ? 'Show less' : how
+        return made
+      }))
   }
+  return show
 }
 
 type Tip = { what: string; how: string; bad?: boolean }

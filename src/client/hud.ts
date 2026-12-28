@@ -29,11 +29,11 @@ function modeText(mode: Mode): string {
     case 'attackMove': return 'Click where to attack. Right-click cancels'
     case 'cast': return 'Click where to aim. Right-click cancels'
     case 'rally': return 'Click where new Units should go'
-    case 'remove': return 'Click or drag over your buildings to remove them. Their items go to your inventory. Right-click stops'
+    case 'remove': return 'Click or drag to remove. Right-click stops'
     case 'place': {
       const { name, line, makes, takes } = buildingOf(mode.placing.kind)
-      if (line) return `Drag to lay ${name}s.${mode.placing.kind === 'belt' ? ' R turns it.' : ''} Right-click stops`
-      return `Click to place the ${name}.${makes || takes ? ' R turns it.' : ''} Shift places several. Right-click cancels`
+      if (line) return `Drag to lay ${name}s${mode.placing.kind === 'belt' ? ' · R turns' : ''} · Right-click stops`
+      return `Click to place the ${name}${makes || takes ? ' · R turns' : ''} · Shift: several · Right-click cancels`
     }
   }
 }
@@ -62,8 +62,23 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
   const hostOnly = find('over-host')
   const wait = find('over-wait')
   const showStores = createPanel(find('stores'))
-  const showSelected = createPanel(find('selected'))
+  const selectedBox = find('selected')
+  const offersBox = find('offers')
+  const showSelected = createPanel(selectedBox)
   const showCommands = createPanel(find('commands'))
+  const showOffers = createPanel(offersBox)
+  const monsterDue = bigMonster.querySelector('b')!
+  const offerLine = el('div')
+  offerLine.id = 'offer-about'
+  const POINT_AT_ONE = 'Point at one to see what it does'
+  let offerAbout = POINT_AT_ONE
+  let offersFrom: string | null = null
+  offersBox.addEventListener('mouseover', (event) => {
+    const text = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-about]')?.dataset['about'] : undefined
+    if (text === undefined) return
+    offerAbout = text
+    offerLine.textContent = text
+  })
   const talents = find('talents')
   const showTree = createTree(
     find('tree'),
@@ -74,7 +89,8 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       changed()
     },
   )
-  const showSides = createSides(find('foes'), find('mates'), find('todo'), send)
+  const showTalentsButton = createPanel(talents)
+  const showSides = createSides(find('foes'), find('mates'), find('todo'), find('team-dots'), send)
   talents.onmousedown = (event) => {
     event.preventDefault()
     controls.toggleTree()
@@ -104,7 +120,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
   let shownResult: View['result'] = null
 
   const say = (text: string, bad = false): void => {
-    said = [...said.filter((line) => line.text !== text), { text, bad, at: performance.now() }].slice(-3)
+    said = [...said.filter((line) => line.text !== text), { text, bad, at: performance.now() }].slice(-2)
   }
 
   /** Everything here is either public or this Team's own. */
@@ -174,12 +190,19 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     const { you, base } = view
     const goods = GOODS.filter((good) => good !== 'steel' || base.steel > 0 || me.picks.includes('steelworks'))
     const full = you.population >= you.populationRoom
-    showStores([you.gold, goods, base, you.population, you.populationRoom], () => [
-      el('span', 'amount', el('b', '', String(you.gold)), ' gold'),
-      ...goods.map((good) => el('span', base[good] >= base.room ? 'amount full' : 'amount', el('b', '', String(base[good])), `/${base.room} ${good}`)),
-      el('span', full ? 'amount full' : 'amount', el('b', '', `${you.population}/${you.populationRoom}`), ' pop'),
-    ])
-    talents.textContent = you.points ? `${you.points} point${you.points > 1 ? 's' : ''}! Tab` : 'Talents Tab'
+    showStores([you.gold, goods, base, you.population, you.populationRoom], () => {
+      const amount = (icon: string, title: string, value: string, room: string | null, over: boolean): HTMLElement => {
+        const made = el('span', over ? 'amount full' : 'amount', el('i', `icon ${icon}`), el('b', '', value), room ? el('span', 'room', room) : null)
+        made.title = title
+        return made
+      }
+      return [
+        amount('gold', 'Your gold', String(you.gold), null, false),
+        ...goods.map((good) => amount(good, `The Team's ${good}, and room for it`, String(base[good]), `/${base.room}`, base[good] >= base.room)),
+        amount('pop', 'Your population, and room for it', `${you.population}/${you.populationRoom}`, null, full),
+      ]
+    })
+    showTalentsButton([you.points], () => [you.points ? `${you.points} point${you.points > 1 ? 's' : ''} ` : 'Talents ', el('kbd', '', 'Tab')])
     talents.classList.toggle('points', you.points > 0)
   }
 
@@ -195,6 +218,11 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
 
   function selected({ view, me }: Known): void {
     const wrecks = view.wrecks.filter((wreck) => selection.has(wreck.id))
+    const chosen = view.entities.filter((entity) => selection.has(entity.id))
+    // your Champion is in the dock already
+    const nothingMore = wrecks.length === 0 && (chosen.length === 0 || (chosen.length === 1 && chosen[0]!.id === view.you.champion))
+    selectedBox.hidden = nothingMore || controls.menu() !== null
+    if (selectedBox.hidden) return
     if (wrecks.length) {
       const ours = wrecks.filter((wreck) => wreck.team === view.you.team)
       showSelected([wrecks, me.picks], (): Child[] => {
@@ -208,17 +236,14 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
           for (const good of GOODS) total[good] += part[good]
         }
         const targets = ours.map((wreck) => wreck.id)
-        lines.push(button('command repair', () => send({ type: 'repair', targets }), el('b', '', 'Repair'), el('small', '', priceText(total))))
-        lines.push(el('small', '', 'Or right-click it with your Champion. X clears it.'))
+        lines.push(button('repair', () => send({ type: 'repair', targets }), el('b', '', 'Repair '), priceText(total)))
         return lines
       })
       return
     }
-    const chosen = view.entities.filter((entity) => selection.has(entity.id))
     const tick = Math.floor(view.tick / TICKS_PER_SECOND)
     const locked = chosen.some((entity) => entity.inside?.lockedUntil)
     showSelected([chosen.map((e) => [e.id, e.health, e.maxHealth, e.built, e.inside]), view.you.player, locked ? tick : 0], (): Child[] => {
-      if (chosen.length === 0) return [el('small', '', 'Nothing selected: Orders go to your Champion')]
       if (chosen.length > 1) {
         const counts = new Map<string, number>()
         for (const { kind } of chosen) counts.set(kindOf(kind).name, (counts.get(kindOf(kind).name) ?? 0) + 1)
@@ -229,7 +254,9 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       const owner = view.players.find((player) => player.id === entity.owner)
       const mine = entity.owner === view.you.player
       const whose = mine || !owner ? (entity.team !== null && entity.team !== view.you.team ? 'Enemy ' : '') : `${owner.name}'s `
-      const lines: Child[] = [el('h4', '', `${whose}${stats.name}`)]
+      const heading = el('h4', '', `${whose}${stats.name}`)
+      heading.title = stats.about ?? ''
+      const lines: Child[] = [heading]
       lines.push(el('small', '', entity.team === null ? `Health ${entity.health}%` : `Health ${entity.health} / ${entity.maxHealth}`))
       if (entity.built !== undefined && entity.built < 1) {
         lines.push(el('small', '', `Being built: ${Math.round(entity.built * 100)}%. Right-click it with your Champion to help`))
@@ -242,8 +269,6 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
         const queue = jobs.slice(0, 8).map((job, index) =>
           button('job', () => send({ type: 'untrain', from: entity.id, index }), `${bodyOf(job.kind).name}${index === 0 ? ` ${job.left}s` : ''} ✕`))
         lines.push(el('div', 'jobs', ...queue, jobs.length > 8 ? el('small', '', `+${jobs.length - 8}`) : null))
-      } else if (stats.about && entity.team === view.you.team) {
-        lines.push(el('small', 'about', stats.about))
       }
       const until = entity.inside?.lockedUntil
       if (until && mine) lines.push(el('small', 'warn', `Under attack: can't be removed for ${inSeconds(until - view.tick)}s`))
@@ -255,34 +280,44 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     const menu = controls.menu()
     const mode = controls.mode()
     const offers = offersFor(known).filter((offer) => offer.menu === menu && !offer.locked)
-    const placing = mode?.aim === 'place' ? mode.placing.kind : null
-    showCommands([menu, mode?.aim, placing, offers], () => {
-      const command = (key: string, name: string, on: boolean, act: () => void): HTMLElement =>
-        button(on ? 'command on' : 'command', () => {
+    showCommands([menu, mode?.aim], () => {
+      const command = (key: string, short: string, full: string, on: boolean, act: () => void): HTMLElement => {
+        const made = button(on ? 'command on' : 'command', () => {
           act()
           changed()
-        }, el('kbd', '', key.toUpperCase()), el('b', '', name))
-      const offered = (offer: Offer): HTMLElement => {
-        const made = button(`command offer${placing === offer.kind ? ' on' : ''}${offer.short ? ' off' : ''}`, (event) => {
-          if (offer.menu === 'build') controls.startPlace(offer.kind)
-          else controls.train(offer.kind, event.shiftKey)
-          changed()
-        }, el('kbd', '', offer.key.toUpperCase()), el('b', '', offer.name), el('small', '', priceText(offer.price)))
-        made.title = [kindOf(offer.kind).about, offer.short].filter(Boolean).join('\n')
-        made.dataset['kind'] = offer.kind
+        }, el('kbd', '', key.toUpperCase()), el('b', '', short))
+        made.title = `${full} (${key.toUpperCase()})`
         return made
       }
       return [
-        el(
-          'div', 'row',
-          command('b', 'Build', menu === 'build', () => controls.toggleMenu('build')),
-          command('v', 'Army', menu === 'army', () => controls.toggleMenu('army')),
-          command('a', 'Attack-move', mode?.aim === 'attackMove', () => controls.startAttackMove()),
-          command('y', 'Rally point', mode?.aim === 'rally', () => controls.startRally()),
-          command('x', 'Remove', mode?.aim === 'remove', () => controls.startRemove()),
-        ),
-        menu ? el('div', 'row', ...offers.map(offered)) : null,
+        command('b', 'Build', 'Build', menu === 'build', () => controls.toggleMenu('build')),
+        command('v', 'Army', 'Train Units', menu === 'army', () => controls.toggleMenu('army')),
+        command('a', 'Attack', 'Attack-move', mode?.aim === 'attackMove', () => controls.startAttackMove()),
+        command('y', 'Rally', 'Rally point for new Units', mode?.aim === 'rally', () => controls.startRally()),
+        command('x', 'Remove', 'Remove your buildings', mode?.aim === 'remove', () => controls.startRemove()),
       ]
+    })
+    offersBox.hidden = menu === null
+    if (offersFrom !== menu) {
+      offersFrom = menu
+      offerAbout = POINT_AT_ONE
+    }
+    offerLine.textContent = offerAbout
+    showOffers([menu, offers], () => {
+      const offered = (offer: Offer): HTMLElement => {
+        const price = el('span', 'price')
+        for (const part of ['gold', ...GOODS] as const) if (offer.price[part]) price.append(el('i', `icon ${part}`), String(offer.price[part]))
+        const made = button(`offer${offer.short ? ' off' : ''}`, (event) => {
+          if (offer.menu === 'build') controls.startPlace(offer.kind)
+          else controls.train(offer.kind, event.shiftKey)
+          changed()
+        }, el('kbd', '', offer.key.toUpperCase()), el('span', '', offer.name), price)
+        const about = kindOf(offer.kind).about ?? ''
+        made.dataset['about'] = `${about} ${priceText(offer.price)}.${offer.short ? ` ${offer.short}.` : ''}`.trim()
+        made.dataset['kind'] = offer.kind
+        return made
+      }
+      return menu ? [offerLine, ...offers.map(offered)] : []
     })
   }
 
@@ -323,17 +358,19 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       const { champion } = known
       const monster = view.bigMonster
       const due = Math.max(0, inSeconds(monster.backAt - view.tick))
-      bigMonster.textContent = monster.here ? 'Monster: here now' : `Monster: ${Math.floor(due / 60)}:${String(due % 60).padStart(2, '0')}`
+      monsterDue.textContent = monster.here ? 'here' : `${Math.floor(due / 60)}:${String(due % 60).padStart(2, '0')}`
+      bigMonster.title = monster.here ? 'The big monster is in the middle now' : 'Until the big monster comes'
       const { trophy, buff } = TUNING.bigMonster
       const times = (1 + trophy.damage * view.base.trophies) * (view.base.buffUntil ? buff.times : 1)
-      boost.textContent = times > 1 ? `+${Math.round((times - 1) * 100)}% damage` : ''
+      boost.textContent = times > 1 ? `+${Math.round((times - 1) * 100)}%` : ''
+      boost.title = 'More damage, from Trophies and the big monster'
       const back = known.me.respawnAt
       healthBar.style.width = champion ? `${(champion.health / champion.maxHealth) * 100}%` : '0'
       healthText.textContent = champion
-        ? `Champion ${champion.health} / ${champion.maxHealth}`
-        : `Champion back in ${back === null ? 0 : Math.max(0, inSeconds(back - view.tick))}s`
+        ? `${champion.health} / ${champion.maxHealth}`
+        : `Back in ${back === null ? 0 : Math.max(0, inSeconds(back - view.tick))}s`
       const { inventory } = view.you
-      carrying.textContent = `Carrying ${countOf(inventory)}/${TUNING.inventory.holds}`
+      carrying.replaceChildren(el('span', 'word', 'Carrying '), `${countOf(inventory)}/${TUNING.inventory.holds}`)
       carrying.title = listed(inventory) || 'Items from what you remove or pick up'
       carrying.classList.toggle('full', countOf(inventory) >= TUNING.inventory.holds)
 
@@ -341,8 +378,8 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
         const { button: made, name, note } = buttons[slot]
         const ability = view.you.abilities[slot]
         const left = view.you.ready[slot] - view.tick
-        name.textContent = ability ? ABILITIES[ability].name : 'Locked'
-        note.textContent = !ability ? 'Hero' : left > 0 ? `${inSeconds(left)}s` : 'Ready'
+        name.textContent = ability ? ABILITIES[ability].name : '–'
+        note.textContent = ability && left > 0 ? String(inSeconds(left)) : ''
         made.classList.toggle('off', !ability || left > 0 || !champion)
         made.title = ability ? `${ABILITIES[ability].about}. Every ${ABILITIES[ability].cooldown}s.` : 'A Hero talent gives it (Tab)'
       }
@@ -356,6 +393,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     /** Every frame: what changes between Views. */
     tick(now: number): void {
       const mode = controls.mode()
+      document.body.classList.toggle('placing', mode?.aim === 'place' || mode?.aim === 'remove')
       const text = modeText(mode)
       if (modeLine.textContent !== text) modeLine.textContent = text
       for (const slot of SLOTS) buttons[slot].button.classList.toggle('aiming', mode?.aim === 'cast' && mode.slot === slot)

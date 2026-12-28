@@ -4,8 +4,8 @@
 
 **The rebuild is built: phases 3 to 7 and basic multiplayer, each on its own branch, stacked on the last. None of it is reviewed, balanced or playtested by people.** Keep this section current at the end of every session.
 
-1. **Start from `phase-8-multiplayer`,** the newest, or from `main` once the stack is merged.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (286, two to three minutes). Needs Node 22.18 or later.
+1. **Start from `playtest-fixes`,** the newest (James's playtest of 27 and 28 Dec, on top of `phase-8-multiplayer`), or from `main` once it's merged.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (287, two to three minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`. From two computers: `npm run host`, which prints the links.
 4. **Next: James reviews and plays it with Peter.** Then [what's left](#still-to-do). Don't balance until James asks.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
@@ -115,6 +115,15 @@ It replaced "spill around the Champion when full", which farmed without limit. T
 - **Anyone playing can pause. Speed changes only with one person playing.**
 - **An exact tie for the big monster's attention is chance,** since it stands in the very middle.
 - **Upgrade looks are simple shapes,** and every one is Claude's design.
+
+### The interface (James's playtest, 28 Dec)
+
+James found it intrusive and left the how to Claude. **The map comes first: judge any new panel at 1030x458,** which is what James played at.
+
+- One 30 pixel bar at the top and one 34 pixel dock at the bottom. Neither wraps: on narrow screens the least needed parts drop out.
+- Anything else shows only when it's wanted: Teams behind its button, one hint line, the selection card only for what isn't simply your Champion, End match in the Menu.
+- Choosing a building closes the Build menu, and placing or removing hides everything but the top bar.
+- At 1030x458 the map is about 87% of the screen, 74% with Build open and 93% while placing.
 
 ### How James works
 
@@ -273,7 +282,6 @@ Of the 13 found in phase 2's review, 1, 3, 5 to 12 were fixed while finishing th
 | 4 | Units resuming different moves in the same tick share one path search, and can take a long detour | `shared` keys in `behavior.ts` |
 | 13 | Small: spawn overlaps in the Combat test, health shown as 131/130, War cry's radius 8 pixels wide, an ability on cooldown still asks where, unaimed casts from a button turn the Champion to the map's corner, Space does nothing while down | Various |
 | 14 | Now and then one tick takes over 100 ms late in a 5v5. The server catches up | AI planning, or garbage collection |
-| 15 | Below about 1100 pixels wide the top bar takes two rows and the panels crowd a short window | `index.html` |
 | 16 | A dragged Belt line can take a staircase where an L would do | `shared/routes.ts` |
 
 ## Next, not in the PvE rewrite

@@ -14,7 +14,9 @@ import { listen } from './input.ts'
 import { paintLand } from './land.ts'
 import { createLobbyScreen } from './lobby-screen.ts'
 import { bodyRole, TEAM_LOOK } from './look.ts'
+import { el } from './dom.ts'
 import { createMenu } from './menu.ts'
+import { createPopover } from './popover.ts'
 import { createMotion } from './motion.ts'
 import { createSelection } from './selection.ts'
 import { createSettings } from './settings.ts'
@@ -40,6 +42,11 @@ const levels = find('levels')
 const sight = find('sight')
 const problem = find('problem')
 const endButton = find<HTMLButtonElement>('end')
+const levelText = el('b')
+const xpFill = el('i')
+const teamLevelText = el('span', 'amount team-level')
+levels.append(levelText, el('span', 'xp', xpFill), teamLevelText)
+const teams = createPopover(find<HTMLButtonElement>('teams-button'), find('teams'))
 const help = find('help')
 const helpButton = find<HTMLButtonElement>('help-button')
 const helpClose = find<HTMLButtonElement>('help-close')
@@ -135,23 +142,32 @@ function showPanels(): void {
   const { view, lobby, you } = state
   document.body.classList.toggle('playing', view !== null)
   const host = lobby?.host === you
-  endButton.hidden = !host || view?.result != null
+  endButton.hidden = !host || !view || view.result !== null
   hud.update(known, host)
-  if (!view) controls.reset()
+  if (!view) {
+    controls.reset()
+    teams.close()
+    document.body.classList.remove('placing')
+  }
   const paused = view !== null && lobby?.paused === true
   pausedNote.hidden = !paused
   if (!view) return
-  pauseButton.textContent = paused ? 'Resume' : 'Pause'
+  pauseButton.textContent = paused ? '▶' : '❚❚'
   speedButton.textContent = `${lobby?.speed ?? 1}×`
   speedButton.hidden = view.players.filter((player) => !player.ai).length > 1
-  status.textContent = `${TEAM_LOOK[view.you.team].name} team`
+  status.textContent = TEAM_LOOK[view.you.team].name
   status.style.color = TEAM_LOOK[view.you.team].color
   const level = view.players.find((p) => p.id === view.you.player)?.level ?? 1
   const { xp, nextLevel } = view.you
-  levels.textContent = `Level ${level} · ${nextLevel === null ? 'highest' : `${xp}/${nextLevel} XP`} · Team level ${view.teamLevels[view.you.team]}`
+  const teamLevel = view.teamLevels[view.you.team]
+  levelText.textContent = `Lv ${level}`
+  xpFill.style.width = `${nextLevel === null ? 100 : (xp / nextLevel) * 100}%`
+  teamLevelText.textContent = `Team ${teamLevel}`
+  levels.title = `Level ${level}: ${nextLevel === null ? 'the highest' : `${xp} of ${nextLevel} XP to the next`}. Team level ${teamLevel}`
   const enemies = view.entities.filter((e) => e.team !== null && e.team !== view.you.team && bodyRole(e.kind) !== null).length
-  sight.textContent = enemies ? `Enemy in sight: ${enemies}` : 'No enemy in sight'
-  sight.classList.toggle('spotted', enemies > 0)
+  sight.hidden = enemies === 0
+  sight.textContent = `! ${enemies}`
+  sight.title = `Enemies in sight: ${enemies}`
 }
 
 function centreOnChampion(): void {
@@ -160,7 +176,8 @@ function centreOnChampion(): void {
 }
 
 const settings = createSettings()
-const menu = createMenu(find<HTMLButtonElement>('menu-button'), find('menu'), find<HTMLInputElement>('edge-scrolling'), find<HTMLInputElement>('sound'), settings)
+const menu = createMenu(find<HTMLButtonElement>('menu-button'), find('menu'), find<HTMLInputElement>('edge-scrolling'), find<HTMLInputElement>('sound'), find<HTMLInputElement>('hints'), settings)
+settings.watch(({ hints }) => { find('todo').style.display = hints ? '' : 'none' })
 const sound = createSound(settings)
 const pauseButton = find<HTMLButtonElement>('pause')
 const speedButton = find<HTMLButtonElement>('speed')
@@ -188,7 +205,10 @@ const input = listen(canvas, minimap, camera, {
 })
 helpButton.onclick = () => { help.hidden = !help.hidden }
 helpClose.onclick = () => { help.hidden = true }
-endButton.onclick = () => send({ type: 'end' })
+endButton.onclick = () => {
+  send({ type: 'end' })
+  endButton.blur()
+}
 
 function resize(): void {
   camera.width = innerWidth
@@ -198,9 +218,6 @@ function resize(): void {
   canvas.height = innerHeight
 }
 addEventListener('resize', resize)
-// the top bar wraps when narrow, and what hangs below it follows
-const topBar = find('top')
-new ResizeObserver(() => document.documentElement.style.setProperty('--top', `${topBar.offsetHeight}px`)).observe(topBar)
 resize()
 
 let last = performance.now()

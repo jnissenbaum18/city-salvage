@@ -55,7 +55,7 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     })
     teams.append(column)
   }
-  const testing = element('label', 'Combat test ', 'testing')
+  const testing = element('label', 'Combat test ', 'option')
   const pickTest = element('select')
   pickTest.id = 'combat-test'
   for (const [value, label] of Object.entries(TESTS)) {
@@ -64,27 +64,36 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     pickTest.append(option)
   }
   pickTest.onchange = () => send({ type: 'setTest', test: pickTest.value as CombatTest })
-  testing.append(pickTest, element('small', `For trying fights: ${COMBAT_TEST.grunts} Grunts and a Tower a Team, all four abilities, and Cores at ${COMBAT_TEST.coreHealth * 100}% health.`))
-  const level = element('label', 'Difficulty ', 'testing')
+  testing.append(pickTest)
+  testing.title = `For trying fights: ${COMBAT_TEST.grunts} Grunts and a Tower a Team, all four abilities, and Cores at ${COMBAT_TEST.coreHealth * 100}% health.`
+  const level = element('label', 'Difficulty ', 'option')
   const pickLevel = element('select')
   pickLevel.id = 'difficulty'
   for (const value of DIFFICULTIES) {
-    const option = element('option', DIFFICULTY_LABELS[value])
+    const option = element('option', DIFFICULTY_LABELS[value].split(':')[0])
+    option.title = DIFFICULTY_LABELS[value]
     option.value = value
     pickLevel.append(option)
   }
   pickLevel.onchange = () => send({ type: 'setDifficulty', difficulty: pickLevel.value as Difficulty })
-  level.append(pickLevel, element('small', 'Open seats nobody takes are played by AI. Difficulty is for a Team with no people: AI beside people earns what they do.'))
-  const rolesBox = element('label', '', 'testing')
+  level.append(pickLevel)
+  level.title = 'For a Team with no people. AI beside people earns what they do.'
+  const about = element('p', '', 'lobby-note')
+  const rolesBox = element('label', '', 'option')
   const pickRoles = element('input')
   pickRoles.type = 'checkbox'
   pickRoles.id = 'roles'
   pickRoles.onchange = () => send({ type: 'setRoles', roles: pickRoles.checked })
-  rolesBox.append(pickRoles, " AI opponents play teammates' roles", element('small', 'An Engineer stays home to build while the others hunt and attack. AI beside people always does.'))
-  const invite = element('p', '', 'note invite')
+  rolesBox.append(pickRoles, 'AI opponents play roles')
+  rolesBox.title = 'An Engineer stays home to build while the others hunt and attack. AI beside people always does.'
+  const invite = element('p', '', 'lobby-note invite')
   invite.id = 'invite'
-  for (const part of [teams, waiting, level, rolesBox, invite, testing, start, end]) part.hidden = true
-  into.replaceChildren(message, teams, waiting, level, rolesBox, invite, testing, start, end)
+  for (const part of [teams, waiting, level, rolesBox, invite, testing, about, start, end]) part.hidden = true
+  const startRow = element('div', '', 'start-row')
+  startRow.append(message, start, end)
+  const options = element('div', '', 'options')
+  options.append(level, testing, rolesBox)
+  into.replaceChildren(startRow, teams, waiting, options, about, invite)
 
   return ({ lobby, you }) => {
     if (!lobby) return
@@ -93,6 +102,8 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     testing.hidden = lobby.playing
     pickTest.disabled = !host
     level.hidden = lobby.playing
+    about.hidden = lobby.playing
+    about.textContent = `${DIFFICULTY_LABELS[lobby.difficulty]}. Seats nobody takes are played by AI.`
     pickLevel.disabled = !host
     pickLevel.value = lobby.difficulty
     rolesBox.hidden = lobby.playing

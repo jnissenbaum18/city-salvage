@@ -2,7 +2,7 @@
 
 import type { SettingsStore } from './settings.ts'
 
-export function createMenu(button: HTMLButtonElement, panel: HTMLElement, edges: HTMLInputElement, sound: HTMLInputElement, settings: SettingsStore) {
+export function createMenu(button: HTMLButtonElement, panel: HTMLElement, edges: HTMLInputElement, sound: HTMLInputElement, hints: HTMLInputElement, settings: SettingsStore) {
   const show = (open: boolean): void => {
     if (panel.hidden !== open) return
     panel.hidden = !open
@@ -14,9 +14,11 @@ export function createMenu(button: HTMLButtonElement, panel: HTMLElement, edges:
   button.onclick = () => show(panel.hidden)
   edges.onchange = () => settings.set({ edgeScrolling: edges.checked })
   sound.onchange = () => settings.set({ sound: sound.checked })
-  settings.watch(({ edgeScrolling, sound: on }) => {
+  hints.onchange = () => settings.set({ hints: hints.checked })
+  settings.watch(({ edgeScrolling, sound: on, hints: shown }) => {
     edges.checked = edgeScrolling
     sound.checked = on
+    hints.checked = shown
   })
 
   addEventListener('keydown', (event) => { if (event.key === 'Escape') show(false) })

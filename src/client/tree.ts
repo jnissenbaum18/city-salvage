@@ -19,6 +19,18 @@ export function talentByNumber(known: Known, choice: number): TalentId | null {
 
 export function createTree(box: HTMLElement, buy: (id: TalentId) => void, buyGear: (gear: GearKind) => void, close: () => void) {
   const show = createPanel(box)
+  /** What's pointed at, kept through rebuilding. */
+  let about = ''
+  const aboutLine = el('div')
+  aboutLine.id = 'talent-about'
+  const tell = (target: EventTarget | null): void => {
+    const text = target instanceof Element ? target.closest<HTMLElement>('[data-about]')?.dataset['about'] : undefined
+    if (text === undefined) return
+    about = text
+    aboutLine.textContent = about
+  }
+  box.addEventListener('mouseover', (event) => tell(event.target))
+  box.addEventListener('focusin', (event) => tell(event.target))
 
   function column(known: Known, branch: Branch): HTMLElement {
     const { picks } = known.me
@@ -34,15 +46,17 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, buyGea
         const made = button(`talent ${state}`, () => buy(talent.id), el('b', '', mine ? `✓ ${talent.name}` : talent.name), number, el('small', '', talent.about))
         made.dataset['talent'] = talent.id
         made.title = mine ? 'Bought' : (why ?? 'Click to buy')
+        made.dataset['about'] = `${talent.name}: ${talent.about}.${!mine && why ? ` ${why}.` : ''}`
         return made
       })
-      const cost = el('span', `cost${step < done ? ' got' : ''}`, `${points} point${points > 1 ? 's' : ''}`)
+      const cost = el('span', `cost${step < done ? ' got' : ''}`, String(points))
+      cost.title = `Costs ${points} point${points > 1 ? 's' : ''}`
       return el('div', 'step', cost, el('div', options.length > 1 ? 'pair' : 'pair one', ...boxes))
     })
     return el('section', 'branch', title, ...rows)
   }
 
-  function gearRow(known: Known): HTMLElement {
+  function gearButtons(known: Known): HTMLElement[] {
     const { view } = known
     const forge = known.buildings.some((it) => it.kind === 'forge' && it.team === view.you.team && it.built)
     const choices = GEAR.map((gear) => {
@@ -52,16 +66,22 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, buyGea
       if (!price) return el('span', 'talent got', el('b', '', `${name}: best`))
       const why = level >= TUNING.gear.withoutForge && !forge ? 'Needs a Forge, an Engineer building' : whyShort(view.you.gold, view.base, price)
       const gains = `+${Math.round(TUNING.gear.eachLevel * 100)}% ${gear === 'weapon' ? 'damage' : 'health'}`
-      const made = button(`talent ${why ? 'far' : 'can'}`, () => buyGear(gear), el('b', '', `${name} level ${level + 1}: ${gains}`), el('small', '', why ? `${priceText(price)}. ${why}` : priceText(price)))
+      const made = button(`talent ${why ? 'far' : 'can'}`, () => buyGear(gear), el('b', '', `${name} ${level + 1}`))
+      made.dataset['about'] = `${name} level ${level + 1}: ${gains}, for ${priceText(price)}.${why ? ` ${why}.` : ''}`
       made.dataset['gear'] = gear
+      made.title = made.dataset['about'] ?? ''
       return made
     })
-    return el('div', 'gear', el('h3', '', 'Champion Gear'), el('div', 'pair', ...choices))
+    return choices
   }
 
   return (known: Known | null, open: boolean): void => {
     box.hidden = !open || !known
-    if (!open || !known) return
+    if (!open || !known) {
+      about = ''
+      return
+    }
+    aboutLine.textContent = about || "Point at a talent to see what it does. The numbers on the left are points, and a row unlocks the next."
     const { points } = known.view.you
     const { you, base } = known.view
     const forge = known.buildings.some((it) => it.kind === 'forge' && it.built && it.team === you.team)
@@ -72,10 +92,10 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, buyGea
       el(
         'header', '',
         el('h2', '', `${points} point${points === 1 ? '' : 's'} to spend`),
-        el('span', 'note', 'Buy a row to unlock the next. The match keeps running.'),
+        ...gearButtons(known),
         button('', close, 'Close ', el('kbd', '', 'Tab')),
       ),
-      gearRow(known),
+      aboutLine,
       el('div', 'branches', ...BRANCHES.map((branch) => column(known, branch))),
     ])
   }

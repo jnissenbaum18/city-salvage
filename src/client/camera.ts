@@ -22,7 +22,7 @@ export const insideMap = (c: Camera, { x, y }: Point): Point => ({
 })
 
 /** How far past the map's edge the screen may go, so the edge isn't under the panels. */
-const PAST_EDGE = 230
+const PAST_EDGE = 170
 
 /** The centre that keeps the screen on the map, given half of what it shows. */
 function kept(wanted: number, half: number, size: number, past: number): number {
