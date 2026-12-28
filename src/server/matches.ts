@@ -8,7 +8,7 @@ import { createMatch, type Match } from '../sim/match.ts'
 import type { PlayerSetup, Secret } from '../sim/world.ts'
 
 export type MatchPlayer = PlayerSetup & { lean?: Branch | null }
-export type MatchOptions = { test: CombatTest; difficulty: Difficulty }
+export type MatchOptions = { test: CombatTest; difficulty: Difficulty; roles: boolean }
 
 export function setUpPlayers(players: readonly MatchPlayer[], difficulty: Difficulty): MatchPlayer[] {
   return players.map((player) =>
@@ -18,5 +18,5 @@ export function setUpPlayers(players: readonly MatchPlayer[], difficulty: Diffic
 /** `aiSeed` is apart from the map's, which a map can give away. */
 export function startMatch(seed: number, aiSeed: number, players: readonly MatchPlayer[], options: MatchOptions, secret?: Secret): Match {
   const setup = setUpPlayers(players, options.difficulty)
-  return withComputers(createMatch(seed, setup, secret, options.test), setup, options.difficulty, aiSeed)
+  return withComputers(createMatch(seed, setup, secret, options.test), setup, options.difficulty, aiSeed, false, options.roles)
 }

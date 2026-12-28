@@ -14,7 +14,7 @@ import { TUNING } from './sim/content/tuning.ts'
 import type { GameMap } from './sim/map/types.ts'
 import type { Order } from './sim/orders.ts'
 import type { View } from './sim/view.ts'
-import type { LobbyState, SeatKind } from './lobby-state.ts'
+import { SPEEDS, type LobbyState, type SeatKind, type Speed } from './lobby-state.ts'
 
 export type ToServer =
   /** The browser keeps the token, to come back as the same person. */
@@ -28,6 +28,12 @@ export type ToServer =
   | { type: 'setTest'; test: CombatTest }
   /** Host only. */
   | { type: 'setDifficulty'; difficulty: Difficulty }
+  /** Host only. */
+  | { type: 'setRoles'; roles: boolean }
+  /** Anyone playing. */
+  | { type: 'pause'; paused: boolean }
+  /** Only with one person playing. */
+  | { type: 'speed'; speed: Speed }
   /** Host only. For when AI plays that seat. */
   | { type: 'setLean'; team: TeamId; seat: number; lean: Branch | null }
   /** Host only. After a match is over, it starts the next. */
@@ -93,6 +99,9 @@ const toServer: Check<ToServer> = tagged<ToServer>({
   setTest: { test: oneOf<CombatTest>('off', 'dash', 'warCry') },
   setDifficulty: { difficulty: oneOf<Difficulty>(...DIFFICULTIES) },
   setLean: { team, seat, lean: orNull(oneOf<Branch>(...BRANCHES)) },
+  setRoles: { roles: oneOf<boolean>(true, false) },
+  pause: { paused: oneOf<boolean>(true, false) },
+  speed: { speed: oneOf<Speed>(...SPEEDS) },
   start: {},
   end: {},
   order: { order },

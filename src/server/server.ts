@@ -35,7 +35,8 @@ type Room = {
   /** Tokens are secret and say who someone is. Ids are shown to everyone. */
   tokens: Map<string, number>
   clients: Map<number, Client>
-  playing: { match: Match; playerOf: Map<number, PlayerId>; over: boolean } | null
+  /** `due` is the ticks owed, which a speed can make a fraction. */
+  playing: { match: Match; playerOf: Map<number, PlayerId>; over: boolean; due: number } | null
   emptySince: number | null
   /** When each person out of touch dropped out, until it's been too long. */
   awaySince: Map<number, number>
@@ -145,11 +146,11 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
       send(by, { type: 'notice', text: setup.problem })
       return
     }
-    const { test, difficulty } = room.lobby
-    const match = startMatch(setup.players.map(({ member: _member, ...player }) => player), { test, difficulty })
+    const { test, difficulty, roles } = room.lobby
+    const match = startMatch(setup.players.map(({ member: _member, ...player }) => player), { test, difficulty, roles })
     const playerOf = new Map<number, PlayerId>()
     setup.players.forEach(({ member }, index) => { if (member !== null) playerOf.set(member, index as PlayerId) })
-    room.playing = { match, playerOf, over: false }
+    room.playing = { match, playerOf, over: false, due: 0 }
     for (const [id, player] of playerOf) if (!room.clients.has(id)) match.setConnected(player, false)
     room.lobby.playing = true
     tellRoom(room)
@@ -162,6 +163,8 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
   function end(room: Room): void {
     room.playing = null
     room.lobby.playing = false
+    room.lobby.paused = false
+    room.lobby.speed = 1
     for (const member of room.lobby.members.filter((m) => !m.connected)) forget(room, member.id)
     seatWaiting(room.lobby)
     for (const client of room.clients.values()) client.sent = null
@@ -174,12 +177,30 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
     if (message.type === 'order') {
       const player = playing?.playerOf.get(id)
       if (!playing || player === undefined) return
+      if (lobby.paused) {
+        send(client, { type: 'notice', text: 'The match is paused. P carries on' })
+        return
+      }
       const { order } = message
       if ('to' in order && !onMap(playing.match.map, order.to)) return
       playing.match.send(player, order)
       return
     }
     const host = lobby.host === id
+    if (message.type === 'pause' || message.type === 'speed') {
+      if (!playing || !playing.playerOf.has(id) || playing.over) return
+      if (message.type === 'pause') {
+        lobby.paused = message.paused
+      } else {
+        if (playing.playerOf.size > 1) {
+          send(client, { type: 'notice', text: 'Speed can only change when one person is playing' })
+          return
+        }
+        lobby.speed = message.speed
+      }
+      tellRoom(room)
+      return
+    }
     if (message.type === 'end') {
       if (host && playing) end(room)
       return
@@ -204,6 +225,10 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
         break
       case 'setDifficulty':
         if (host) lobby.difficulty = message.difficulty
+        else problem = 'Only the host can change that'
+        break
+      case 'setRoles':
+        if (host) lobby.roles = message.roles
         else problem = 'Only the host can change that'
         break
       case 'setLean':
@@ -235,7 +260,13 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
     }
     if (!room.playing) return
     const { match, playerOf } = room.playing
-    match.tick()
+    // with nobody here to press P again, a pause would never end
+    if (room.lobby.paused && room.clients.size > 0) return
+    room.playing.due += room.lobby.speed
+    while (room.playing.due >= 1) {
+      room.playing.due--
+      match.tick()
+    }
     if (now % TICKS_PER_UPDATE !== 0) return
     for (const client of room.clients.values()) {
       const player = playerOf.get(client.id)

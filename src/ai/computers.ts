@@ -20,6 +20,11 @@ export type { Difficulty }
 
 export type ComputerSetup = { team: TeamId; ai: boolean; lean?: Branch | null }
 
+/** Computer players beside people always play roles. The setting gives roles to a Team without any (Peter's question 7 of 23 Dec). */
+export function playsRoles(players: readonly ComputerSetup[], team: TeamId, everyTeam: boolean): boolean {
+  return everyTeam || players.some((player) => player.team === team && !player.ai)
+}
+
 /** Difficulty is for a Team with no people. With people on both, every computer player is even. */
 export function levelFor(players: readonly ComputerSetup[], team: TeamId, difficulty: Difficulty): Difficulty {
   return players.some((player) => player.team === team && !player.ai) ? 'normal' : difficulty
@@ -41,6 +46,7 @@ export function withComputers(
   seed: number,
   /** For fairness checks: both Teams' computer players make the same choices, so a mirrored match stays one. */
   alike = false,
+  rolesForEveryTeam = false,
 ): Match {
   const teamMinds: Record<TeamId, TeamMind> = { 0: createTeamMind(), 1: createTeamMind() }
   const leans = new Map<PlayerId, Branch>()
@@ -86,7 +92,7 @@ export function withComputers(
       const lean = leans.get(id) ?? BRANCHES.reduce((best, branch) => (stepsIn(known.me.picks, branch) > stepsIn(known.me.picks, best) ? branch : best))
       const team = players[id]!.team
       const pace = DIFFICULTY[levelFor(players, team, difficulty)].pace
-      mind = createMind(id, match.map, random, lean, pace, teamMinds[team])
+      mind = createMind(id, match.map, random, lean, pace, playsRoles(players, team, rolesForEveryTeam), teamMinds[team])
       const alone = players.filter((player) => player.team === team).length === 1
       mind.steps = [...AI.leans[alone ? 'alone' : 'inTeam'][lean]]
       minds.set(id, mind)

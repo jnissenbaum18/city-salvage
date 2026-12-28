@@ -18,7 +18,10 @@ import { createMenu } from './menu.ts'
 import { createMotion } from './motion.ts'
 import { createSelection } from './selection.ts'
 import { createSettings } from './settings.ts'
+import { createSound } from './sound.ts'
 import { createState, receive } from './state.ts'
+import { SPEEDS } from '../lobby-state.ts'
+import { toScreen } from './camera.ts'
 
 const find = <T extends HTMLElement>(id: string): T => {
   const found = document.getElementById(id)
@@ -109,6 +112,11 @@ function connect(): void {
       selection.update(state.view)
       effects.add(state.view?.events ?? [], viewAt)
       effects.noticeUpgrades(state.view, viewAt)
+      effects.noticeAlarms(state.view?.events ?? [], viewAt)
+      sound(state.view, (at) => {
+        const screen = toScreen(camera, at)
+        return screen.x >= 0 && screen.y >= 0 && screen.x <= camera.width && screen.y <= camera.height
+      })
     }
     problem.textContent = state.refused ?? state.notice ?? ''
     if (message.type === 'joined' || message.type === 'lobby') updateLobby(state)
@@ -130,7 +138,12 @@ function showPanels(): void {
   endButton.hidden = !host || view?.result != null
   hud.update(known, host)
   if (!view) controls.reset()
+  const paused = view !== null && lobby?.paused === true
+  pausedNote.hidden = !paused
   if (!view) return
+  pauseButton.textContent = paused ? 'Resume' : 'Pause'
+  speedButton.textContent = `${lobby?.speed ?? 1}×`
+  speedButton.hidden = view.players.filter((player) => !player.ai).length > 1
   status.textContent = `${TEAM_LOOK[view.you.team].name} team`
   status.style.color = TEAM_LOOK[view.you.team].color
   const level = view.players.find((p) => p.id === view.you.player)?.level ?? 1
@@ -147,13 +160,28 @@ function centreOnChampion(): void {
 }
 
 const settings = createSettings()
-const menu = createMenu(find<HTMLButtonElement>('menu-button'), find('menu'), find<HTMLInputElement>('edge-scrolling'), settings)
+const menu = createMenu(find<HTMLButtonElement>('menu-button'), find('menu'), find<HTMLInputElement>('edge-scrolling'), find<HTMLInputElement>('sound'), settings)
+const sound = createSound(settings)
+const pauseButton = find<HTMLButtonElement>('pause')
+const speedButton = find<HTMLButtonElement>('speed')
+const pausedNote = find('paused')
+const togglePause = (): void => send({ type: 'pause', paused: !state.lobby?.paused })
+pauseButton.onclick = () => {
+  togglePause()
+  pauseButton.blur()
+}
+speedButton.onclick = () => {
+  const next = (SPEEDS.indexOf(state.lobby?.speed ?? 1) + 1) % SPEEDS.length
+  send({ type: 'speed', speed: SPEEDS[next]! })
+  speedButton.blur()
+}
 
 const input = listen(canvas, minimap, camera, {
   controls,
   centre: centreOnChampion,
   playing: () => state.view !== null,
   mayEdgeScroll: () => settings.get().edgeScrolling && !menu.isOpen() && !controls.treeOpen(),
+  togglePause,
   toggleHelp: () => { help.hidden = !help.hidden },
   buy: (choice) => { if (known) hud.buy(known, choice) },
   changed: () => hud.refresh(known),

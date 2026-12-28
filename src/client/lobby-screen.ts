@@ -75,10 +75,16 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
   }
   pickLevel.onchange = () => send({ type: 'setDifficulty', difficulty: pickLevel.value as Difficulty })
   level.append(pickLevel, element('small', 'Open seats nobody takes are played by AI. Difficulty is for a Team with no people: AI beside people earns what they do.'))
+  const rolesBox = element('label', '', 'testing')
+  const pickRoles = element('input')
+  pickRoles.type = 'checkbox'
+  pickRoles.id = 'roles'
+  pickRoles.onchange = () => send({ type: 'setRoles', roles: pickRoles.checked })
+  rolesBox.append(pickRoles, " AI opponents play teammates' roles", element('small', 'An Engineer stays home to build while the others hunt and attack. AI beside people always does.'))
   const invite = element('p', '', 'note invite')
   invite.id = 'invite'
-  for (const part of [teams, waiting, level, invite, testing, start, end]) part.hidden = true
-  into.replaceChildren(message, teams, waiting, level, invite, testing, start, end)
+  for (const part of [teams, waiting, level, rolesBox, invite, testing, start, end]) part.hidden = true
+  into.replaceChildren(message, teams, waiting, level, rolesBox, invite, testing, start, end)
 
   return ({ lobby, you }) => {
     if (!lobby) return
@@ -89,6 +95,9 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     level.hidden = lobby.playing
     pickLevel.disabled = !host
     pickLevel.value = lobby.difficulty
+    rolesBox.hidden = lobby.playing
+    pickRoles.disabled = !host
+    pickRoles.checked = lobby.roles
     invite.hidden = lobby.playing || !host
     if (!invite.hidden && !invite.textContent) {
       const link = new URL(location.pathname, location.origin)

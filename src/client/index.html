@@ -127,6 +127,7 @@
   .gear .pair { max-width: 620px; }
   .gear h3 { margin: 6px 0 4px; font-size: 13px; }
   #boost { color: #ffd23f; }
+  #paused { position: fixed; z-index: 2; left: 50%; top: 40%; transform: translateX(-50%); padding: 12px 22px; border-radius: 8px; background: rgba(22,29,43,.94); font-size: 18px; font-weight: 700; }
   #help-keys { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; }
   #help-keys dt { font-weight: 700; }
   #help-keys dd { margin: 0; }
@@ -143,6 +144,8 @@
   <b id="clock"></b>
   <span id="big-monster" class="amount"></span>
   <span id="boost" class="amount"></span>
+  <button id="pause" title="Pause for everyone (P)">Pause</button>
+  <button id="speed" title="Game speed, when you play alone">1×</button>
   <button id="help-button" title="Help (F1)">?</button>
   <button id="end">End match</button>
 </header>
@@ -176,12 +179,14 @@
     <dt>Ctrl+4 to 9</dt><dd>save a group</dd>
     <dt>A / S</dt><dd>attack-move, stop</dd>
     <dt>Y / X</dt><dd>Rally point, remove</dd>
+    <dt>P</dt><dd>pause for everyone</dd>
     <dt>Space / F</dt><dd>find or follow your Champion</dd>
     <dt>Wheel, arrows, middle-drag</dt><dd>zoom and scroll</dd>
   </dl>
   <button id="help-close">Close</button>
 </div>
 <div id="messages" class="in-match"><span id="mode"></span><div id="notes" role="status"></div></div>
+<div id="paused" hidden>Paused. Anyone playing can carry on with P.</div>
 <div id="over" hidden>
   <div class="box">
     <h1 id="over-title"></h1>
@@ -193,7 +198,7 @@
 <main id="before">
   <div class="box">
     <h1>Hero, Army, Factory</h1>
-    <p class="note">The rewrite, phase 4: build, refine, fight, and play with or against AI or each other.</p>
+    <p class="note">Build, refine, fight, and play with or against AI or each other.</p>
     <div id="lobby"></div>
   </div>
 </main>
@@ -201,6 +206,7 @@
 <aside id="menu" hidden>
   <h2>Settings</h2>
   <label><input id="edge-scrolling" type="checkbox"> Edge scrolling</label>
+  <label><input id="sound" type="checkbox"> Sound</label>
   <p class="note">Rest the mouse at a window edge to scroll. F follows your Champion again.</p>
 </aside>
 <div id="problem" role="status"></div>

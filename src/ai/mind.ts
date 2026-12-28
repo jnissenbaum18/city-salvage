@@ -35,6 +35,8 @@ export type Mind = {
   lean: Branch
   /** Attacks come this many times as slowly. */
   pace: number
+  /** It plays a teammate's role, by its lean. */
+  roles: boolean
   team: TeamMind
   /** The Steps still to buy. */
   steps: Branch[]
@@ -56,9 +58,9 @@ export type Mind = {
   scoutAt: number
 }
 
-export function createMind(id: PlayerId, map: GameMap, random: Random, lean: Branch, pace: number, team: TeamMind): Mind {
+export function createMind(id: PlayerId, map: GameMap, random: Random, lean: Branch, pace: number, roles: boolean, team: TeamMind): Mind {
   return {
-    id, map, random, lean, pace, team,
+    id, map, random, lean, pace, roles, team,
     steps: [],
     planAt: 0,
     saving: null,
@@ -90,6 +92,14 @@ export type Look = {
   threatSize: number
   /** Hasn't moved since last look, and has nothing to hit. */
   idle(body: Seen): boolean
+}
+
+/** Whether it's the one that stays home and builds. */
+export function staysHome({ mind, known }: Pick<Look, 'mind' | 'known'>): boolean {
+  if (!mind.roles || mind.lean !== 'engineer') return false
+  const { you } = known.view
+  // somebody else has to be there to go out
+  return known.view.players.some((player) => player.team === you.team && player.id !== you.player)
 }
 
 export const populationOf = (seen: Seen): number => (kindOf(seen.kind).shape === 'body' ? (bodyOf(seen.kind as BodyKind).population ?? 0) : 0)

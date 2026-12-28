@@ -8,7 +8,7 @@ import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre, worldSize } from '../sim/map/shape.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
 import { fromHome } from './atlas.ts'
-import { populationOf, type Look } from './mind.ts'
+import { populationOf, staysHome, type Look } from './mind.ts'
 import { AI } from './tuning.ts'
 
 const SAME = 1e-6
@@ -36,8 +36,37 @@ function attackTarget(look: Look, from: Point): Point {
   return best ?? enemyCore(look)
 }
 
+/** What counts as a threat to this one: in their roles, a small raid is the Engineer's and the Towers'. */
+function threatFor(look: Look): Look['threat'] {
+  const { mind, known, threat, threatSize } = look
+  if (!threat || !mind.roles || mind.lean === 'engineer' || threatSize >= AI.army.smallRaid) return threat
+  return known.view.players.some((player) => player.team === known.view.you.team && player.id !== mind.id) ? null : threat
+}
+
+/** A teammate who's a person attacks by walking there. */
+function noticePersonsAttack(look: Look): void {
+  const { mind, known, atlas, seconds } = look
+  if (!mind.roles || (mind.team.war && mind.team.war.until > seconds - 60)) return
+  const { view, map } = known
+  const middle = (map.width * map.tile) / 2
+  for (const player of view.players) {
+    if (player.team !== view.you.team || player.ai) continue
+    let over = 0
+    for (const it of view.entities) {
+      if (it.owner !== player.id || kindOf(it.kind).shape !== 'body' || populationOf(it) === 0) continue
+      if ((it.x - middle) * atlas.forward > middle * 0.1) over++
+    }
+    if (over < AI.roles.joinsPerson) continue
+    mind.team.war = { id: ++mind.team.wars, until: seconds + AI.army.warLasts, at: enemyCore(look) }
+    return
+  }
+}
+
 export function commandArmy(look: Look): void {
-  const { mind, known, atlas, seconds, send, army, threat, threatSize } = look
+  const { mind, known, atlas, seconds, send, army, threatSize } = look
+  const threat = threatFor(look)
+  noticePersonsAttack(look)
+  const home = staysHome(look) && seconds < AI.roles.engineerHomeUntil
   const { team, pace } = mind
   const rules = AI.army
   for (const id of mind.out) if (!known.byId.has(id)) mind.out.delete(id)
@@ -53,16 +82,16 @@ export function commandArmy(look: Look): void {
 
   const strength = resting.reduce((sum, unit) => sum + populationOf(unit), 0)
   const war = team.war && team.war.until > seconds ? team.war : null
-  const joins = inTeam && !threat && war !== null && mind.joined !== war.id && resting.length > 0
+  const joins = inTeam && !threat && !home && war !== null && mind.joined !== war.id && resting.length > 0
   const wave = (rules.firstWave + rules.eachWave * mind.waves) * pace
   const most = Math.max(rules.firstWave * pace, known.view.you.populationRoom * 0.6)
 
   let starts = false
-  if (!outing.length && !threat && strength > 0 && seconds > mind.nextAttack) {
+  if (!outing.length && !threat && !home && strength > 0 && seconds > mind.nextAttack) {
     let seen = 0
     for (const { population } of team.lastSeen.values()) seen += population
     const overdue = seconds > mind.nextAttack + (inTeam ? 70 : 100) * pace
-    starts = strength >= Math.min(wave, most) && (strength >= seen * 0.8 || overdue)
+    starts = strength >= Math.min(wave, most) * (mind.roles ? AI.roles.push : 1) && (strength >= seen * 0.8 || overdue)
     starts ||= overdue && strength >= (inTeam ? 3 : 5)
   }
   const reinforces = outing.length > 0 && !threat && strength >= Math.min(wave, most)
@@ -70,7 +99,7 @@ export function commandArmy(look: Look): void {
   const big = rules.bigMonster
   const middle = { x: (known.map.width * known.map.tile) / 2, y: (known.map.height * known.map.tile) / 2 }
   const hunts =
-    known.view.bigMonster.here && !threat && !outing.length && known.champion !== null &&
+    known.view.bigMonster.here && !threat && !home && !outing.length && known.champion !== null &&
     known.champion.health > known.champion.maxHealth * big.healthy &&
     strength >= big.base + big.each * known.view.bigMonster.fallen
   if (hunts && !joins) {
@@ -98,7 +127,16 @@ export function commandArmy(look: Look): void {
     send({ type: 'attackMove', to: { x: target.x - atlas.forward * rules.shortBy, y: target.y }, units: resting.map((unit) => unit.id) })
     return
   }
-  if (!outing.length) return
+  if (!outing.length) {
+    // between attacks an army hunts
+    if (mind.roles && mind.lean === 'army' && inTeam && !threat && strength >= AI.roles.huntWith) {
+      const free = resting.filter(look.idle)
+      if (free.length < resting.length * 0.6) return
+      const camp = campToHunt(look, free[0]!, strength >= AI.roles.bruteWith)
+      if (camp) send({ type: 'attackMove', to: camp, units: free.map((unit) => unit.id) })
+    }
+    return
+  }
 
   if (outing.reduce((sum, unit) => sum + populationOf(unit), 0) < mind.sent * rules.retreatBelow) {
     send({ type: 'move', to: known.view.you.rally, units: outing.map((unit) => unit.id) })
@@ -113,7 +151,8 @@ export function commandArmy(look: Look): void {
 }
 
 export function commandChampion(look: Look): void {
-  const { mind, known, atlas, seconds, send, enemies, threat } = look
+  const { mind, known, atlas, seconds, send, enemies } = look
+  const threat = threatFor(look)
   const { champion, view, map } = known
   if (!champion) return
   const rules = AI.champion
@@ -159,28 +198,39 @@ export function commandChampion(look: Look): void {
       return { x: lead.x - 30 * forward, y: lead.y }
     }
     const world = worldSize(map)
-    if (seconds > mind.scoutAt) {
+    if (seconds > mind.scoutAt && !staysHome(look)) {
       // someone has to go and see
       if (distance(champion!, { x: world.width / 2, y: world.height / 2 }) < rules.nearby) mind.scoutAt = seconds + rules.scoutEvery
       else return { x: world.width / 2, y: world.height / 2 }
     }
-    let best: Point | null = null
-    let bestAway = Infinity
-    map.camps.forEach((camp, index) => {
-      const at = areaCentre(map, { x: camp.x, y: camp.y, w: 1, h: 1 })
-      if ((at.x - world.width * (forward > 0 ? 0.55 : 0.45)) * forward > 0) return
-      const monsters = view.entities.some((it) => it.team === null && distance(it, at) < TUNING.monsters.leash)
-      if (!monsters && known.canSee(camp.y * map.width + camp.x)) mind.team.camps.set(index, seconds + TUNING.monsters.campBack)
-      else if (monsters) mind.team.camps.delete(index)
-      if ((mind.team.camps.get(index) ?? 0) > seconds) return
-      if (camp.kind === 'brute' && known.me.level < rules.bruteFromLevel) return
-      const away = distance(at, champion!)
-      if (away > bestAway + SAME || (best && away >= bestAway - SAME && atlas.before(at, best) >= 0)) return
-      best = at
-      bestAway = away
-    })
-    return best ?? you.rally
+    return campToHunt(look, champion!, known.me.level >= rules.bruteFromLevel) ?? you.rally
   }
+}
+
+/** The nearest Camp on its side that may have monsters. */
+function campToHunt(look: Look, from: Point, brute: boolean): Point | null {
+  const { mind, known, atlas, seconds } = look
+  const { map, view } = known
+  const { forward } = atlas
+  const world = worldSize(map)
+  const home = staysHome(look)
+  let best: Point | null = null
+  let bestAway = Infinity
+  map.camps.forEach((camp, index) => {
+    const at = areaCentre(map, { x: camp.x, y: camp.y, w: 1, h: 1 })
+    if ((at.x - world.width * (forward > 0 ? 0.55 : 0.45)) * forward > 0) return
+    if (home && distance(at, atlas.core) >= AI.roles.engineerCamps) return
+    const monsters = view.entities.some((it) => it.team === null && distance(it, at) < TUNING.monsters.leash)
+    if (!monsters && known.canSee(camp.y * map.width + camp.x)) mind.team.camps.set(index, seconds + TUNING.monsters.campBack)
+    else if (monsters) mind.team.camps.delete(index)
+    if ((mind.team.camps.get(index) ?? 0) > seconds) return
+    if (camp.kind === 'brute' && !brute) return
+    const away = distance(at, from)
+    if (away > bestAway + SAME || (best && away >= bestAway - SAME && atlas.before(at, best) >= 0)) return
+    best = at
+    bestAway = away
+  })
+  return best
 }
 
 function castWell({ known, atlas, send, enemies }: Look, low: boolean): void {

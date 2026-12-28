@@ -13,6 +13,7 @@ type Hands = {
   playing(): boolean
   mayEdgeScroll(): boolean
   toggleHelp(): void
+  togglePause(): void
   /** A number with the tree open. */
   buy(choice: number): void
   changed(): void
@@ -166,6 +167,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     else if (code === 'KeyA') controls.startAttackMove()
     else if (code === 'KeyY') controls.startRally()
     else if (code === 'KeyX') controls.startRemove()
+    else if (code === 'KeyP') hands.togglePause()
     else return false
     return true
   }

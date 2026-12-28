@@ -409,6 +409,13 @@ export function drawMinimap(g: G, scene: Scene): void {
     g.arc(width / 2, height / 2, 5 + ((scene.now / 120) % 7), 0, Math.PI * 2)
     g.stroke()
   }
+  for (const { at } of scene.effects.alarms(scene.now)) {
+    g.strokeStyle = '#ff3b28'
+    g.lineWidth = 2
+    g.beginPath()
+    g.arc(at.x * scale, at.y * scale, 4 + ((scene.now / 110) % 8), 0, Math.PI * 2)
+    g.stroke()
+  }
   const from = toWorld(camera, { x: 0, y: 0 })
   const to = toWorld(camera, { x: camera.width, y: camera.height })
   g.strokeStyle = '#fff'

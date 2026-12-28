@@ -2,10 +2,10 @@
 
 ## Start here
 
-**Phases 0 to 2 are built and approved. Phases 3 to 6 are built, each on its own branch, stacked. Phase 7 is next.** Keep this section current at the end of every session.
+**Phases 0 to 2 are built and approved. Phases 3 to 7 are built, each on its own branch, stacked. Basic multiplayer is next.** Keep this section current at the end of every session.
 
 1. **Start from the newest `phase-*` branch,** or from `main` once they're merged.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (279, about two minutes). Needs Node 22.18 or later.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (282, about two minutes). Needs Node 22.18 or later.
 3. **Ask James what's open in [Ask James first](#ask-james-first).** Nothing there blocks the rebuild.
 4. **Getting work to and from James's repo:** follow [docs/james-git-sync.md](docs/james-git-sync.md). Don't invent another way.
 5. **What Peter was told last:** [feedback, 27 Dec](docs/feedback/2026-12-27-james-update-for-peter.md). Notes for Peter go in `docs/feedback/`.
@@ -23,6 +23,7 @@
 | 4. Basic AI | `phase-4-ai` | Computer players that play from a View, difficulty, takeover for someone who drops out, `npm run host` | **Not yet:** review waived |
 | 5. Advanced factory | `phase-5-factory` | Splitters, Underpasses, arrows, Archer Towers, steel, Wreckage and repair, and AI that runs arrow and steel lines | **Not yet:** review waived |
 | 6. Full content | `phase-6-content` | Seven army Units, every talent, Gear and the Forge, the big monster and Trophies, looting | **Not yet:** review waived. Talent budget still waits for Peter |
+| 7. Full PvE | `phase-7-pve` | AI teammates' roles (a Lobby setting gives them to opponents too), pause, speed, sound, alarms on the minimap | **Not yet:** review waived. No balance runs or scored playtest, so the prototype isn't retired |
 
 The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pushes and opens the PRs, so check the remote branches in what you were sent.
 
@@ -30,9 +31,8 @@ The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pus
 
 | Phase | What | Blocked on |
 |---|---|---|
-| **7. Full PvE (next)** | AI roles, teammates, difficulty, UI polish | Question 7 of 23 Dec (Peter) |
 | Then. Smoothing | The bug list below, then balance | |
-| **Then. Basic multiplayer** | People together against AI, and against each other, from two computers | The rebuild |
+| **Then. Basic multiplayer (next)** | People together against AI, and against each other, from two computers | The rebuild |
 | Later | Team requests, PvP polish, permanent hosting, security | |
 
 ### What phase 3 built

@@ -33,7 +33,7 @@ Each phase is one branch. **On 27 Dec James asked for phases 3 to 7 to be finish
 | 4 | **Basic AI** | An opponent written against team views that builds, trains, scouts, defends, attacks and runs a stone and a plank line, with its Lumber Camps beside forests. A host script for play from two computers | **First playable PvE, with all three Branches worth testing. Peter and James playtest before phase 5** (James, 27 Dec: the rebuild carries on first) | Built |
 | 5 | **Advanced factory** | Splitters, Underpasses, Fletcher, Archer Towers, Steelworks, wreckage, repair, and the AI's use of them | Arrow and steel lines deliver, lines can split and cross, wreckage can be repaired | Built |
 | 6 | **Full content** | All seven army Units, every talent, gear and the Forge, the big monster, contested nodes | Everything in the prototype exists | Built |
-| 7 | **Full PvE** | AI roles and teammates, difficulty, balance runs, UI polish | A scored playtest is at least as good as one of the prototype (score that by phase 4), which is then retired | |
+| 7 | **Full PvE** | AI roles and teammates, difficulty, balance runs, UI polish | A scored playtest is at least as good as one of the prototype (score that by phase 4), which is then retired | Built. The playtest and balance runs are still to do |
 | Then | **Smoothing** | The bugs and rough edges listed in the handoff, then balance | James is happy with how it plays | |
 | Then | **Basic multiplayer** | People together against AI, and people against people, from two computers | Two browsers on a network address finish a match each way, and can drop out and come back | |
 | Later | **PvP polish, team requests, permanent hosting and security** | | Planned separately | |

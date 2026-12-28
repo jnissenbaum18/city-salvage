@@ -17,6 +17,7 @@ function lifeOf(event: Event): number {
 
 export function createEffects() {
   let live: { event: Event; since: number; life: number }[] = []
+  let alarms: { at: Point; since: number }[] = []
   let upgraded: { at: Point; since: number }[] = []
   let looks = new Map<EntityId, string>()
 
@@ -24,7 +25,16 @@ export function createEffects() {
     clear(): void {
       live = []
       upgraded = []
+      alarms = []
       looks = new Map()
+    },
+    noticeAlarms(events: readonly Event[], now: number): void {
+      for (const event of events) if (event.type === 'alarm') alarms.push({ at: event.at, since: now })
+    },
+    /** Where it was under attack lately, for the minimap. */
+    alarms(now: number): readonly { at: Point }[] {
+      alarms = alarms.filter(({ since }) => now - since < ALARM_MS)
+      return alarms
     },
     /** On buying an upgrade, a burst on whatever got better. */
     noticeUpgrades(view: View | null, now: number): void {
@@ -51,6 +61,7 @@ export function createEffects() {
 
 /** What reaches further than this throws or shoots, so its hit is drawn flying. */
 const SHOOTS_FROM = 100
+const ALARM_MS = 8000
 const UPGRADE_MS = 900
 
 function sparkle(g: CanvasRenderingContext2D, at: Point, part: number): void {

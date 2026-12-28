@@ -13,7 +13,7 @@ import type { MatchPlayer } from './matches.ts'
 export function createLobby(): LobbyState {
   const seats = (): Seat[] =>
     Array.from({ length: TUNING.maxTeamSize }, (_, i) => ({ kind: i === 0 ? 'open' : 'closed', member: null, lean: null }))
-  return { host: null, members: [], seats: { 0: seats(), 1: seats() }, playing: false, test: 'off', difficulty: 'normal' }
+  return { host: null, members: [], seats: { 0: seats(), 1: seats() }, playing: false, test: 'off', difficulty: 'normal', roles: false, paused: false, speed: 1 }
 }
 
 export const seatOf = (lobby: LobbyState, id: number): { team: TeamId; seat: Seat } | null => {

@@ -1,7 +1,7 @@
 // Computer players: a View in, Orders out, and nothing else.
 
 import { TEAMS, ticks, type PlayerId, type TeamId } from '../src/sim/basics.ts'
-import { levelFor, withComputers } from '../src/ai/computers.ts'
+import { levelFor, playsRoles, withComputers } from '../src/ai/computers.ts'
 import { DIFFICULTY } from '../src/ai/tuning.ts'
 import { setUpPlayers, startMatch } from '../src/server/matches.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
@@ -137,10 +137,45 @@ export const ai: Scenarios = {
   },
 
   'an AI seat plays in a real match': () => {
-    const match = startMatch(8, 3, [{ name: 'You', team: 0, ai: false }, { name: 'AI', team: 1, ai: true, lean: 'army' }], { test: 'off', difficulty: 'normal' })
+    const match = startMatch(8, 3, [{ name: 'You', team: 0, ai: false }, { name: 'AI', team: 1, ai: true, lean: 'army' }], { test: 'off', difficulty: 'normal', roles: false })
     for (let i = 0; i < ticks(20); i++) match.tick()
     const red = match.view(0 as PlayerId).players.find((player) => player.ai)!
     check('bought a talent', red.picks.length > 0)
+  },
+
+  'AI beside people plays a role, and AI opponents only if the Lobby says so': () => {
+    const setup = [person(0), bot(0), bot(1)]
+    same('teammates', playsRoles(setup, 0, false), true)
+    same('opponents', playsRoles(setup, 1, false), false)
+    same('with the setting', playsRoles(setup, 1, true), true)
+  },
+
+  'anyone playing pauses and carries on': () => {
+    const game = startServer()
+    const { blue, red, world } = game.duel()
+    game.run(30)
+    red.say({ type: 'pause', paused: true })
+    const at = world.tick
+    game.run(60)
+    same('stopped', world.tick, at)
+    same('told', blue.state.lobby?.paused, true)
+    blue.say({ type: 'pause', paused: false })
+    game.run(30)
+    same('on again', world.tick, at + 30)
+  },
+
+  'one person can play faster, and two cannot': () => {
+    const game = startServer()
+    const alone = game.connect('Alone', 0)
+    alone.say({ type: 'start' })
+    alone.say({ type: 'speed', speed: 2 })
+    game.run(30)
+    same('twice', game.worlds[0]!.tick, 60)
+    const both = startServer()
+    const { blue, world } = both.duel()
+    blue.say({ type: 'speed', speed: 2 })
+    both.run(30)
+    same('as usual', world.tick, 30)
   },
 
   'the Host sets difficulty and what AI leans to, and nobody else does': () => {

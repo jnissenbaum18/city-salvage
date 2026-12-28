@@ -71,6 +71,17 @@ export const AI = {
     /** Population it wants for the big monster, and for each one that has fallen. */
     bigMonster: { base: 8, each: 4, healthy: 0.6 },
   },
+  /** For teammates, and for every Team if the Lobby says so. */
+  roles: {
+    engineerHomeUntil: 840,
+    engineerCamps: 600,
+    /** A push needs this much of its wave. */
+    push: 0.6,
+    huntWith: 4,
+    bruteWith: 10,
+    /** A teammate's attack is this many of their Units past the middle. */
+    joinsPerson: 5,
+  },
   champion: {
     lowHealth: 0.32,
     healedTo: 0.9,
