@@ -181,6 +181,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
         return
       }
       mode = { aim: 'place', placing: startPlacing(kind) }
+      menu = null // out of the way of the map it goes on
     },
     startRally(): void {
       if (playing()) mode = { aim: 'rally' }
