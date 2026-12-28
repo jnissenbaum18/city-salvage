@@ -29,6 +29,7 @@ export function itemsIn(building: Building): Counts {
     if (building.work !== null) for (const item of ITEMS) add(item, makes.from[item] ?? 0)
   }
   if (building.carried) add(building.carried.item, 1)
+  for (const carried of building.lanes) if (carried) add(carried.item, 1)
   return found
 }
 

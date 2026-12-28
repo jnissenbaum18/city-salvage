@@ -42,6 +42,8 @@ export type Seen = {
   built?: number
   /** Buildings that carry: what, and the tick it arrived. */
   carrying?: { item: Item; since: number } | null
+  /** An Underpass': what's crossing, and which way. */
+  crossing?: { item: Item; since: number; dir: Dir }[]
   /** Your own Team's buildings only. */
   inside?: Inside
 }
@@ -80,6 +82,9 @@ export type Result = {
   players: { id: PlayerId; kills: number; deaths: number; lost: number; trained: number; made: number; mined: number; fought: number }[]
 }
 
+/** Your Team's Wreckage, and any other in sight. */
+export type SeenWreck = { id: EntityId; kind: BuildingKind; team: TeamId; x: number; y: number; dir: Dir }
+
 export type View = {
   tick: number
   test: CombatTest
@@ -110,6 +115,7 @@ export type View = {
   remembered: KnownBuilding[]
   /** What lies on ground in sight, by tile. */
   lying: { tile: number; item: Item; count: number }[]
+  wrecks: SeenWreck[]
   bolts: { x: number; y: number; dx: number; dy: number; team: TeamId }[]
   meteors: { x: number; y: number; landsAt: number; team: TeamId }[]
   /** What your Team witnessed since the last update. */
@@ -158,6 +164,13 @@ export function viewFor(world: World, id: PlayerId): View {
   for (const [tile, pile] of world.lying) if (team.visible[tile]) lying.push({ tile, item: pile[0]!, count: pile.length })
   lying.sort((a, b) => a.tile - b.tile)
 
+  const wrecks: SeenWreck[] = []
+  for (const wreck of world.wrecks.values()) {
+    if (wreck.team !== team.id && !canSee(map, team, { ...wreck, shape: 'building' })) continue
+    wrecks.push({ id: wreck.id, kind: wreck.kind, team: wreck.team, ...rounded(wreck), dir: wreck.dir })
+  }
+  wrecks.sort((a, b) => a.id - b.id)
+
   const champion = championOf(world, id)
   const task = champion?.task
   const going = task?.do === 'move' || task?.do === 'attackMove' || task?.do === 'pickUp' ? task.to : null
@@ -197,6 +210,7 @@ export function viewFor(world: World, id: PlayerId): View {
     entities,
     remembered,
     lying,
+    wrecks,
     bolts: world.bolts
       .filter((bolt) => bolt.team === team.id || canSeePoint(map, team, bolt))
       .map((bolt) => ({ ...rounded(bolt), dx: Math.round(bolt.dx), dy: Math.round(bolt.dy), team: bolt.team })),
@@ -234,7 +248,12 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
   if (entity.shape === 'body') return seen
   seen.dir = entity.dir
   seen.built = Math.floor(entity.built * 20) / 20
-  if (buildingOf(entity.kind).flat) seen.carrying = entity.carried ? { ...entity.carried } : null
+  if (entity.kind === 'underpass') {
+    seen.crossing = []
+    for (const carried of entity.lanes) if (carried) seen.crossing.push({ item: carried.item, since: carried.since, dir: carried.dir })
+  } else if (buildingOf(entity.kind).flat) {
+    seen.carrying = entity.carried ? { item: entity.carried.item, since: entity.carried.since } : null
+  }
   if (entity.team === to.id) seen.inside = insideOf(world, entity, viewer)
   return seen
 }

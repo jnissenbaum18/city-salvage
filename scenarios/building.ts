@@ -187,7 +187,7 @@ export const building: Scenarios = {
     const it = yard()
     it.player().inventory = { rock: TUNING.inventory.holds }
     const belt = it.stand('belt', it.spot(1, 1))
-    belt.carried = { item: 'stone', since: 0 }
+    belt.carried = { item: 'stone', since: 0, dir: 0, from: null }
     check('refused', it.ask({ type: 'remove', target: belt.id }).length === 1)
     const house = it.stand('house', it.spot(3, 1))
     same('empty', it.ask({ type: 'remove', target: house.id }), [])

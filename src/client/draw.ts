@@ -13,7 +13,7 @@ import { priceOf } from '../sim/shared/prices.ts'
 import { centreOf, hasPorts, indexOf, onGrid, stepFrom, tileUnder, type Dir } from '../sim/shared/tiles.ts'
 import type { Seen } from '../sim/view.ts'
 import { drawBody } from './body-shapes.ts'
-import { drawBuilding, drawPorts, type BuildingPicture } from './building-shapes.ts'
+import { drawBuilding, drawPorts, drawWreck, type BuildingPicture } from './building-shapes.ts'
 import { toScreen, toWorld, type Camera } from './camera.ts'
 import { priceText } from './commands.ts'
 import type { Mark, Mode } from './controls.ts'
@@ -97,6 +97,11 @@ export function drawMatch(g: G, scene: Scene): void {
     g.globalAlpha = 1
   }
 
+  for (const wreck of view.wrecks) {
+    if (!onScreen(wreck)) continue
+    drawWreck(g, wreck.kind, sideLook(wreck.team).color, wreck.x, wreck.y * SLANT, map.tile, wreck.id)
+    if (selection.has(wreck.id)) square(g, wreck, (buildingOf(wreck.kind).size * map.tile) / 2, '#ffd23f')
+  }
   for (const { entity, at } of flat) paintBuilding(g, scene, entity, at, time)
   for (const { entity, at } of flat) drawCarried(g, scene, entity, at)
   drawLying(g, scene, onScreen)
@@ -196,14 +201,18 @@ function drawItem(g: G, item: Item, x: number, base: number): void {
 
 /** The View says when it arrived, and the browser moves it on from there. */
 function drawCarried(g: G, { known, now, viewAt }: Scene, entity: Seen, at: Point): void {
+  const { fastWorks, beltTilesPerSecond, quickPieces } = TUNING.factory
+  const fast = hasMark(entity.kind, entity.marks, 'fastWorks') ? fastWorks : 1
+  const quick = entity.kind === 'belt' ? 1 : quickPieces
+  const moving = (item: Item, since: number, dir: Dir | null): void => {
+    const age = (known.view.tick - since) * TICK + Math.min(0.15, (now - viewAt) / 1000)
+    const part = dir === null ? 0 : Math.min(1, age * beltTilesPerSecond * fast * quick) - 0.5
+    const ahead = stepFrom({ x: 0, y: 0 }, dir ?? 0)
+    drawItem(g, item, at.x + ahead.x * part * known.map.tile, (at.y + ahead.y * part * known.map.tile) * SLANT)
+  }
+  for (const { item, since, dir } of entity.crossing ?? []) moving(item, since, dir)
   const carried = entity.carrying
-  if (!carried) return
-  const { fastWorks, beltTilesPerSecond } = TUNING.factory
-  const times = hasMark(entity.kind, entity.marks, 'fastWorks') ? fastWorks : 1
-  const age = (known.view.tick - carried.since) * TICK + Math.min(0.15, (now - viewAt) / 1000)
-  const part = Math.min(1, age * beltTilesPerSecond * times) - 0.5
-  const ahead = stepFrom({ x: 0, y: 0 }, (entity.dir ?? 0) as Dir)
-  drawItem(g, carried.item, at.x + ahead.x * part * known.map.tile, (at.y + ahead.y * part * known.map.tile) * SLANT)
+  if (carried) moving(carried.item, carried.since, entity.kind === 'belt' ? (entity.dir ?? 0) : null)
 }
 
 function drawLying(g: G, { known }: Scene, onScreen: (at: Point) => boolean): void {
@@ -243,8 +252,9 @@ function drawAbove(g: G, entity: Seen, at: Point, { known, selection }: Scene): 
 }
 
 function whatsWrong(entity: Seen): string | null {
-  const { makes, takes } = buildingOf(entity.kind as BuildingKind)
+  const { makes, takes, shoots } = buildingOf(entity.kind as BuildingKind)
   const { inside } = entity
+  if (shoots && inside && !inside.stock[shoots]) return 'No arrows'
   if (!makes || !inside || inside.busy) return null
   if (inside.ready + makes.amount > makes.holds) return 'No Belt at its output, or it is full'
   return takes ? `Waiting for ${takes.items.join(' and ')}` : null

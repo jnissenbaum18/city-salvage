@@ -159,6 +159,9 @@ export const TUNING = {
     /** A building hit this recently can't be removed or replaced, so that kills can't be denied. */
     hitLock: 10,
     removeRefund: 0.5,
+    /** A repair costs this share of the price. With Salvage crews, and what clearing Wreckage then gives back: */
+    repair: 0.5,
+    salvage: 0.25,
     builderHome: 190,
     selfRepair: { share: 0.02, after: 4 },
   },

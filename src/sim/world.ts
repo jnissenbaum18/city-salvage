@@ -86,7 +86,14 @@ export type Body = OnMap & {
 }
 
 /** An item on a Belt or a piece like one, and the tick it arrived. */
-export type Carried = { item: Item; since: number }
+export type Carried = {
+  item: Item
+  since: number
+  /** Through an Underpass: the way it's going. */
+  dir: Dir
+  /** What handed it over, which a Splitter never gives it back to. */
+  from: EntityId | null
+}
 
 export type Job = { kind: BodyKind; left: number; spent: Price }
 
@@ -109,12 +116,21 @@ export type Building = OnMap & {
   /** Waiting to be worked on. */
   stock: Counts
   carried: Carried | null
+  /** An Underpass' two lanes. */
+  lanes: [Carried | null, Carried | null]
+  /** Where a Splitter looks first next. */
+  turn: number
+  /** It's Wreckage being repaired. */
+  repairing: boolean
   jobs: Job[]
   levyIn: number
   rally: Point | null
 }
 
 export type Entity = Body | Building
+
+/** What a destroyed building leaves. It's in nobody's way and can't be hit. */
+export type Wreck = { id: EntityId; kind: BuildingKind; team: TeamId; owner: PlayerId | null; x: number; y: number; dir: Dir }
 
 /** A building as last seen. */
 export type Remembered = { id: EntityId; shape: 'building'; kind: BuildingKind; team: TeamId; x: number; y: number; dir: Dir; built: boolean; tier: number; marks: number }
@@ -237,6 +253,7 @@ export type World = {
   standing: (Building | null)[]
   /** What lies on the ground, by tile. */
   lying: Map<number, Item[]>
+  wrecks: Map<EntityId, Wreck>
   camps: CampState[]
   bolts: Bolt[]
   meteors: Meteor[]
@@ -291,6 +308,7 @@ export function createWorld(
     players: new Map(), entities: new Map(),
     standing: new Array<Building | null>(tileCount(map)).fill(null),
     lying: new Map(),
+    wrecks: new Map(),
     camps: [], bolts: [], meteors: [], hits: [], happened: [],
     winner: null, secret,
   }
@@ -408,10 +426,10 @@ export function addBody(world: World, kind: BodyKind, team: Side, owner: PlayerI
   return body
 }
 
-export type Placing = { dir?: Dir; site?: { by: PlayerId; price: Price } }
+export type Placing = { dir?: Dir; site?: { by: PlayerId; price: Price }; repairing?: boolean }
 
 /** `at` is its centre. Finished, unless it's placed as a site. */
-export function addBuilding(world: World, kind: BuildingKind, team: TeamId, owner: PlayerId | null, at: Point, { dir = 0, site }: Placing = {}): Building {
+export function addBuilding(world: World, kind: BuildingKind, team: TeamId, owner: PlayerId | null, at: Point, { dir = 0, site, repairing = false }: Placing = {}): Building {
   const building: Building = {
     shape: 'building', kind, team, owner, dir,
     ...fresh(world, at, buildingOf(kind).health),
@@ -421,6 +439,9 @@ export function addBuilding(world: World, kind: BuildingKind, team: TeamId, owne
     ready: 0,
     stock: {},
     carried: null,
+    lanes: [null, null],
+    turn: 0,
+    repairing,
     jobs: [],
     levyIn: 0,
     rally: null,
@@ -429,7 +450,13 @@ export function addBuilding(world: World, kind: BuildingKind, team: TeamId, owne
   // before a Team has its Core, there's nothing to grow from
   if (world.teams[team].core) building.maxHealth = maxHealthOf(world, building)
   building.health = building.maxHealth * (site ? TUNING.building.siteHealth : 1)
-  for (const tile of tilesOf(footprint(world.map, building))) if (onGrid(world.map, tile)) world.standing[indexOf(world.map, tile)] = building
+  const area = footprint(world.map, building)
+  for (const tile of tilesOf(area)) if (onGrid(world.map, tile)) world.standing[indexOf(world.map, tile)] = building
+  // building over Wreckage clears it
+  for (const wreck of world.wrecks.values()) {
+    const under = footprint(world.map, wreck)
+    if (under.x < area.x + area.w && area.x < under.x + under.w && under.y < area.y + area.h && area.y < under.y + under.h) world.wrecks.delete(wreck.id)
+  }
   if (isSolid(building)) refreshTerrain(world)
   return building
 }
@@ -444,6 +471,14 @@ export function removeBuilding(world: World, building: Building): void {
   if (isSolid(building)) refreshTerrain(world)
 }
 
+/** What's left where a building stood. */
+export function leaveWreck(world: World, building: Building): void {
+  if (building.id === world.teams[building.team].core || !(isBuilt(building) || building.repairing)) return
+  const { kind, team, owner, x, y, dir } = building
+  const { id } = fresh(world, building, 0)
+  world.wrecks.set(id, { id, kind, team, owner, x, y, dir })
+}
+
 /** Whether it's in the way. Sites and flat things aren't. */
 export const isSolid = (building: Building): boolean => isBuilt(building) && !buildingOf(building.kind).flat
 
@@ -451,7 +486,7 @@ function fresh(world: World, at: Point, health: number): OnMap {
   let id: EntityId
   // scattered, so that they don't tell the other Team how many things have been made
   do id = world.secret() as EntityId
-  while (world.entities.has(id))
+  while (world.entities.has(id) || world.wrecks.has(id))
   return { id, x: at.x, y: at.y, health, maxHealth: health, readyAt: 0, target: null, hitAt: -Infinity, hitBy: null }
 }
 

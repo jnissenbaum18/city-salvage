@@ -81,7 +81,7 @@ export const TREE: Readonly<Record<Branch, readonly Step[]>> = {
       { id: 'thrifty', name: 'Thrifty', about: 'Unlocks factory buildings and Storage. 1 Builder, and buildings cost 25% less' },
     ] },
     { points: 1, options: [
-      { id: 'underpass', name: 'Underpass', about: 'Unlocks the Underpass, where two lines cross', soon: true },
+      { id: 'underpass', name: 'Underpass', about: 'Unlocks the Underpass, where two lines cross' },
     ] },
     { points: 1, options: [
       { id: 'fastWorks', name: 'Fast works', about: 'Belts and machines run 60% faster' },
@@ -92,14 +92,14 @@ export const TREE: Readonly<Record<Branch, readonly Step[]>> = {
       { id: 'frostTowers', name: 'Frost towers', about: 'Tower shots burst wider and slow everyone they hit' },
     ] },
     { points: 1, options: [
-      { id: 'salvageCrews', name: 'Salvage crews', about: 'Repairs cost a quarter instead of half, and clearing Wreckage gives back a quarter', soon: true },
+      { id: 'salvageCrews', name: 'Salvage crews', about: 'Repairs cost a quarter instead of half, and clearing Wreckage gives back a quarter' },
     ] },
     { points: 3, options: [
       { id: 'masterBuilder', name: 'Master builder', about: '2 more Builders, buildings 30% cheaper, and they repair themselves' },
       { id: 'forwardBase', name: 'Forward base', about: 'Build Towers, Walls and Barracks anywhere near your Champion' },
     ] },
     { points: 2, options: [
-      { id: 'steelworks', name: 'Steelworks', about: 'Unlocks the Steelworks: stone and planks make steel, for level 4 Gear', soon: true },
+      { id: 'steelworks', name: 'Steelworks', about: 'Unlocks the Steelworks: stone and planks make steel, for level 4 Gear' },
     ] },
   ],
 }

@@ -91,7 +91,7 @@ export const factory: Scenarios = {
     const it = yard()
     const belt = it.stand('belt', it.spot(1, 1))
     it.stand('storage', it.spot(2, 1))
-    belt.carried = { item: 'stone', since: 0 }
+    belt.carried = { item: 'stone', since: 0, dir: 0, from: null }
     it.run(2)
     same('arrived', belt.carried, null)
     same('no XP', totalXp(it), 0)

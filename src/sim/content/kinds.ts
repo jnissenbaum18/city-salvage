@@ -71,6 +71,8 @@ export type BuildingStats = Common & {
   makes?: Recipe
   /** What it takes in at its Ports, and how many of each it holds. */
   takes?: { items: readonly Item[]; each: number }
+  /** It fires only while it holds these, one a shot. */
+  shoots?: Item
 }
 
 export const BODIES = {
@@ -161,6 +163,37 @@ export const BUILDINGS = {
     takes: { items: ['wood'], each: 4 },
     makes: { item: 'planks', amount: 1, seconds: 1.6, from: { wood: 1 }, holds: 3 },
     about: 'Turns logs into planks. Belt in at the green arrow, out at the orange one. 5 XP an item.',
+  },
+  splitter: {
+    shape: 'building', name: 'Splitter', health: 60, size: 1, sight: 70, priority: 900, value: 2,
+    cost: { gold: 5 }, time: 0.5, flat: true, needs: 'engineer',
+    about: 'Shares items evenly between the Belts that lead away from it. It can take the place of one of your Belts.',
+  },
+  underpass: {
+    shape: 'building', name: 'Underpass', health: 70, size: 1, sight: 70, priority: 900, value: 4,
+    cost: { gold: 8 }, time: 0.5, flat: true, needs: 'underpass',
+    about: 'Put it on your Belt, or where two lines meet. Items go straight through, so two lines can cross.',
+  },
+  fletcher: {
+    shape: 'building', name: 'Fletcher', health: 340, size: 2, sight: 170, priority: 260, value: 75,
+    cost: { gold: 70, planks: 10 }, time: 7, needs: 'engineer',
+    takes: { items: ['planks'], each: 4 },
+    makes: { item: 'arrow', amount: 2, seconds: 1.8, from: { planks: 1 }, holds: 6 },
+    about: 'Turns a plank into 2 arrows. Belt in at the green arrow, out at the orange one. 5 XP an arrow.',
+  },
+  archerTower: {
+    shape: 'building', name: 'Archer Tower', health: 560, size: 2, sight: 320, priority: 60, value: 120,
+    cost: { gold: 100, stone: 10, planks: 15 }, time: 10, needs: 'engineer', shoots: 'arrow',
+    takes: { items: ['arrow'], each: 24 },
+    about: 'Shoots far and hard, but only with arrows: one a shot. A Belt brings them to its green arrow.',
+    attack: { damage: 34, cooldown: 1, reach: 328 },
+  },
+  steelworks: {
+    shape: 'building', name: 'Steelworks', health: 420, size: 2, sight: 170, priority: 260, value: 130,
+    cost: { gold: 130, stone: 20, planks: 20 }, time: 10, needs: 'steelworks',
+    takes: { items: ['stone', 'planks'], each: 4 },
+    makes: { item: 'steel', amount: 1, seconds: 3, from: { stone: 1, planks: 1 }, holds: 3 },
+    about: 'Turns a stone and a plank into steel. Either green arrow takes either. 5 XP an item.',
   },
   storage: {
     shape: 'building', name: 'Storage', health: 420, size: 2, sight: 260, priority: 260, value: 50,

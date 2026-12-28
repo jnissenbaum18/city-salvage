@@ -2,6 +2,7 @@
 
 import { ABILITIES } from '../sim/content/abilities.ts'
 import type { EntityId, Point } from '../sim/basics.ts'
+import { kindOf } from '../sim/content/kinds.ts'
 import type { View } from '../sim/view.ts'
 import { SLANT, sideLook } from './look.ts'
 
@@ -48,6 +49,8 @@ export function createEffects() {
   }
 }
 
+/** What reaches further than this throws or shoots, so its hit is drawn flying. */
+const SHOOTS_FROM = 100
 const UPGRADE_MS = 900
 
 function sparkle(g: CanvasRenderingContext2D, at: Point, part: number): void {
@@ -77,8 +80,8 @@ function drawOne(g: CanvasRenderingContext2D, event: Event, part: number): void 
     case 'shot': {
       const { from, to, by, team } = event
       const color = sideLook(team).color
-      if (from && to && (by === 'core' || by === 'tower' || by === 'champion')) {
-        const up = by === 'core' ? 84 : by === 'tower' ? 54 : 18
+      if (from && to && by && (kindOf(by).attack?.reach ?? 0) > SHOOTS_FROM) {
+        const up = by === 'core' ? 84 : kindOf(by).shape === 'building' ? 54 : 18
         const end = Math.min(1, part + 0.4)
         const at = (t: number): [number, number] => [from.x + (to.x - from.x) * t, (from.y + (to.y - from.y) * t) * SLANT - up * (1 - t) - 12 * t]
         g.strokeStyle = team === null ? color : '#eaf4ff'

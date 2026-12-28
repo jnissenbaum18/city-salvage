@@ -7,6 +7,7 @@ import { bodyOf, buildingOf, kindOf, type BuildingKind } from '../sim/content/ki
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
+import { repairPrice, type Price } from '../sim/shared/prices.ts'
 import type { Seen, View } from '../sim/view.ts'
 import { offersFor, priceText, type Offer } from './commands.ts'
 import type { Controls, Mode } from './controls.ts'
@@ -157,11 +158,11 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     table.replaceChildren(head, ...rows)
   }
 
-  function stores({ view }: Known): void {
+  function stores({ view, me }: Known): void {
     const { you, base } = view
-    const goods = GOODS.filter((good) => good !== 'steel' || base.steel > 0)
+    const goods = GOODS.filter((good) => good !== 'steel' || base.steel > 0 || me.picks.includes('steelworks'))
     const full = you.population >= you.populationRoom
-    showStores([you.gold, base, you.population, you.populationRoom], () => [
+    showStores([you.gold, goods, base, you.population, you.populationRoom], () => [
       el('span', 'amount', el('b', '', String(you.gold)), ' gold'),
       ...goods.map((good) => el('span', base[good] >= base.room ? 'amount full' : 'amount', el('b', '', String(base[good])), `/${base.room} ${good}`)),
       el('span', full ? 'amount full' : 'amount', el('b', '', `${you.population}/${you.populationRoom}`), ' pop'),
@@ -180,7 +181,27 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     return parts.length ? parts.join(' · ') : null
   }
 
-  function selected({ view }: Known): void {
+  function selected({ view, me }: Known): void {
+    const wrecks = view.wrecks.filter((wreck) => selection.has(wreck.id))
+    if (wrecks.length) {
+      const ours = wrecks.filter((wreck) => wreck.team === view.you.team)
+      showSelected([wrecks, me.picks], (): Child[] => {
+        const name = wrecks.length === 1 ? `Wreckage: ${buildingOf(wrecks[0]!.kind).name}` : `${wrecks.length} pieces of Wreckage`
+        const lines: Child[] = [el('h4', '', name)]
+        if (ours.length === 0) return lines
+        const total: Price = { gold: 0, stone: 0, planks: 0, steel: 0 }
+        for (const { kind } of ours) {
+          const part = repairPrice(me.picks, kind)
+          total.gold += part.gold
+          for (const good of GOODS) total[good] += part[good]
+        }
+        const targets = ours.map((wreck) => wreck.id)
+        lines.push(button('command repair', () => send({ type: 'repair', targets }), el('b', '', 'Repair'), el('small', '', priceText(total))))
+        lines.push(el('small', '', 'Or right-click it with your Champion. X clears it.'))
+        return lines
+      })
+      return
+    }
     const chosen = view.entities.filter((entity) => selection.has(entity.id))
     const tick = Math.floor(view.tick / TICKS_PER_SECOND)
     const locked = chosen.some((entity) => entity.inside?.lockedUntil)

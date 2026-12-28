@@ -4,7 +4,7 @@ import { TICK, TICKS_PER_SECOND } from '../basics.ts'
 import { isGood, ITEMS, type Item } from '../content/items.ts'
 import { buildingOf, type Recipe } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
-import { indexOf, onGrid, portsOf, sameTile, stepFrom, type Tile } from '../shared/tiles.ts'
+import { DIRS, hasTile, indexOf, onGrid, opposite, portsOf, sameTile, stepFrom, type Dir, type Tile } from '../shared/tiles.ts'
 import { footprint, type Building, type World } from '../world.ts'
 import { takeLying } from './inventory.ts'
 import { rewardMade } from './rewards.ts'
@@ -26,6 +26,8 @@ export function tickFactory(world: World): void {
   for (const building of world.entities.values()) {
     if (building.shape !== 'building' || !isBuilt(building)) continue
     if (building.kind === 'belt') tickBelt(world, building)
+    else if (building.kind === 'splitter') tickSplitter(world, building)
+    else if (building.kind === 'underpass') tickUnderpass(world, building)
     const { makes } = buildingOf(building.kind)
     if (makes) tickMaker(world, building, makes)
   }
@@ -36,12 +38,47 @@ function tickBelt(world: World, belt: Building): void {
   if (!belt.carried) {
     if (world.lying.size === 0) return
     const item = takeLying(world, indexOf(world.map, here))
-    if (item) belt.carried = { item, since: world.tick }
+    if (item) belt.carried = { item, since: world.tick, dir: belt.dir, from: null }
     return
   }
   if (world.tick - belt.carried.since < crossingTicks(haste(world, belt)) - ALMOST) return
   const next = buildingOn(world, stepFrom(here, belt.dir))
   if (next && receive(world, next, belt.carried.item, belt, here)) belt.carried = null
+}
+
+function tickSplitter(world: World, splitter: Building): void {
+  const { carried } = splitter
+  if (!carried) return
+  const { quickPieces } = TUNING.factory
+  if (world.tick - carried.since < crossingTicks(haste(world, splitter) * quickPieces) - ALMOST) return
+  const here = footprint(world.map, splitter)
+  // round as its Team faces, so that both Teams' Splitters share alike
+  const facing = world.teams[splitter.team].forward > 0 ? 0 : 2
+  for (const way of DIRS) {
+    const turn = (way + splitter.turn) % 4
+    const next = buildingOn(world, stepFrom(here, ((turn + facing) % 4) as Dir))
+    if (!next || next.id === carried.from || !receive(world, next, carried.item, splitter, here)) continue
+    splitter.carried = null
+    splitter.turn = turn + 1
+    return
+  }
+}
+
+function tickUnderpass(world: World, underpass: Building): void {
+  const here = footprint(world.map, underpass)
+  const crossing = crossingTicks(haste(world, underpass) * TUNING.factory.quickPieces)
+  underpass.lanes.forEach((carried, lane) => {
+    if (!carried || world.tick - carried.since < crossing - ALMOST) return
+    const next = buildingOn(world, stepFrom(here, carried.dir))
+    if (next && receive(world, next, carried.item, underpass, here)) underpass.lanes[lane] = null
+  })
+}
+
+/** The way something goes that comes into `to` from `from`. */
+function headingInto(world: World, to: Building, from: Building): Dir | null {
+  const here = footprint(world.map, to)
+  const source = footprint(world.map, from)
+  return DIRS.find((dir) => hasTile(source, stepFrom(here, opposite(dir)))) ?? null
 }
 
 /** Whether `to` took it. `from` is what handed it over, and `at` the tile it came off. */
@@ -50,7 +87,19 @@ export function receive(world: World, to: Building, item: Item, from: Building, 
   if (to.kind === 'belt') {
     if (to.carried) return false
     if (buildingOn(world, stepFrom(footprint(world.map, to), to.dir)) === from) return false // head on
-    to.carried = { item, since: world.tick }
+    to.carried = { item, since: world.tick, dir: to.dir, from: from.id }
+    return true
+  }
+  if (to.kind === 'splitter') {
+    if (to.carried) return false
+    to.carried = { item, since: world.tick, dir: to.dir, from: from.id }
+    return true
+  }
+  if (to.kind === 'underpass') {
+    // straight across, and each way has a lane of its own
+    const dir = headingInto(world, to, from)
+    if (dir === null || to.lanes[dir % 2]) return false
+    to.lanes[dir % 2] = { item, since: world.tick, dir, from: from.id }
     return true
   }
   if (to.kind === 'core' || to.kind === 'storage') {

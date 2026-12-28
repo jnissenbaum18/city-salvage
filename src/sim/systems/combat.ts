@@ -7,7 +7,7 @@ import { distance, TEAMS, ticks, TICKS_PER_SECOND, type EntityId } from '../basi
 import { ABILITIES } from '../content/abilities.ts'
 import { bodyOf, kindOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
-import { championOf, removeBuilding, type Entity, type Hit, type World } from '../world.ts'
+import { championOf, leaveWreck, removeBuilding, type Entity, type Hit, type World } from '../world.ts'
 import { championFell } from './champions.ts'
 import { gapTo, SAME } from './geometry.ts'
 import { spill } from './inventory.ts'
@@ -166,6 +166,7 @@ function fall(world: World, victim: Entity): void {
   if (victim.shape === 'building') {
     spill(world, victim)
     removeBuilding(world, victim)
+    leaveWreck(world, victim)
   } else {
     world.entities.delete(victim.id)
   }

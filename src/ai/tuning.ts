@@ -46,6 +46,9 @@ export const AI = {
     mostTowers: 5,
     towerEvery: 100,
     expandAfter: 240,
+    advanceAfter: 200,
+    /** A replaced Belt's items go in the inventory, so it empties that at the Core now and then. */
+    handInAt: 8,
     expandWith: 260,
     spare: 10,
   },

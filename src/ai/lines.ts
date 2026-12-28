@@ -32,24 +32,49 @@ export function ordersFor({ pieces, ways }: Works): Order[] {
 export type Trace = { reaches: KnownStanding } | { stops: Tile; belt: Tile | null }
 
 export function traceFrom(atlas: Atlas, start: Tile): Trace {
+  const team = atlas.known.view.you.team
   const seen = new Set<KnownStanding>()
-  let at = start
-  let belt: Tile | null = null
-  for (;;) {
-    const thing = standsAt(atlas, at)
-    if (!thing || thing.team !== atlas.known.view.you.team) return { stops: at, belt }
-    if (thing.kind === 'belt') {
+  const follow = (from: Tile, firstDir: Dir | null, firstBelt: Tile | null): Trace => {
+    let at = from
+    let dir = firstDir
+    let belt = firstBelt
+    for (;;) {
+      const thing = standsAt(atlas, at)
+      if (!thing || thing.team !== team) return { stops: at, belt }
+      if (thing.kind === 'underpass' && dir !== null) {
+        belt = at
+        at = stepFrom(at, dir)
+        continue
+      }
       if (seen.has(thing)) return { stops: at, belt }
-      seen.add(thing)
-      belt = at
-      at = stepFrom(at, thing.dir)
-      continue
+      if (thing.kind === 'belt') {
+        seen.add(thing)
+        belt = at
+        dir = thing.dir
+        at = stepFrom(at, thing.dir)
+        continue
+      }
+      if (thing.kind === 'splitter') {
+        seen.add(thing)
+        // its main line is straight on, if that's there
+        const ways = dir === null ? atlas.dirs : [dir, ...atlas.dirs]
+        for (const way of ways) {
+          const next = stepFrom(at, way)
+          const beside = standsAt(atlas, next)
+          if (!beside || beside.team !== team || seen.has(beside)) continue
+          if (beside.kind === 'belt' && sameTile(stepFrom(next, beside.dir), at)) continue
+          const found = follow(next, way, at)
+          if ('reaches' in found) return found
+        }
+        return { stops: at, belt }
+      }
+      // handed over only off a flat piece, and only at a Port
+      if (belt && (isStore(thing) || portsOf(thing.kind, thing.first, thing.dir).in.some((port) => sameTile(port, belt!))))
+        return { reaches: thing }
+      return { stops: at, belt }
     }
-    // handed over only off a Belt, and only at a Port
-    if (belt && (isStore(thing) || portsOf(thing.kind, thing.first, thing.dir).in.some((port) => sameTile(port, belt!))))
-      return { reaches: thing }
-    return { stops: at, belt }
   }
+  return follow(start, null, null)
 }
 
 export function outOf(thing: KnownStanding): Tile | null {
@@ -253,4 +278,56 @@ export function planJoin(atlas: Atlas, refineryFor: (item: Item) => BuildingKind
     }
   }
   return null
+}
+
+/** A machine fed by Splitters tapped into lines that carry what it takes. */
+export function planTapped(atlas: Atlas, kind: BuildingKind, dests: readonly KnownStanding[]): Works | null {
+  const { takes } = buildingOf(kind)
+  if (!takes || dests.length === 0) return null
+  const { map, view } = atlas.known
+  const taps: Tile[] = []
+  const starts: Tile[] = []
+  for (const item of takes.items) {
+    let found: { tap: Tile | null; start: Tile } | null = null
+    for (const maker of atlas.ours) {
+      if (found || buildingOf(maker.kind).makes?.item !== item) continue
+      for (const piece of lineAfter(atlas, maker)) {
+        // a Splitter that's there already needs no new one
+        const splits = piece.kind === 'splitter'
+        if (!splits && (piece.kind !== 'belt' || piece.owner !== view.you.player)) continue
+        const start = atlas.dirs
+          .map((dir) => stepFrom(piece.first, dir))
+          .find((next) => atlas.free(next) && !starts.some((it) => sameTile(it, next)))
+        if (!start) continue
+        found = { tap: splits ? null : piece.first, start }
+        break
+      }
+    }
+    if (!found) return null
+    if (found.tap) taps.push(found.tap)
+    starts.push(found.start)
+  }
+  const works = planMachine(atlas, kind, starts, dests, new Set(taps.map((tap) => indexOf(map, tap))))
+  if (!works) return null
+  return { pieces: [...taps.map((first): Piece => ({ kind: 'splitter', first, dir: 0 })), ...works.pieces], ways: works.ways }
+}
+
+/** The flat pieces an item passes from a maker's output, following every branch. */
+function lineAfter(atlas: Atlas, maker: KnownStanding): KnownStanding[] {
+  const { team } = atlas.known.view.you
+  const line: KnownStanding[] = []
+  const waiting: { at: Tile; dir: Dir | null }[] = [{ at: outOf(maker)!, dir: null }]
+  while (waiting.length && line.length < AI.build.tries) {
+    const { at, dir } = waiting.shift()!
+    const piece = standsAt(atlas, at)
+    if (!piece || piece.team !== team || !isFlat(piece) || line.includes(piece)) continue
+    line.push(piece)
+    if (piece.kind === 'belt') waiting.push({ at: stepFrom(at, piece.dir), dir: piece.dir })
+    else if (piece.kind === 'underpass') {
+      if (dir !== null) waiting.push({ at: stepFrom(at, dir), dir })
+    } else {
+      for (const way of atlas.dirs) waiting.push({ at: stepFrom(at, way), dir: way })
+    }
+  }
+  return line
 }

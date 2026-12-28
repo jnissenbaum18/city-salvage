@@ -7,7 +7,8 @@ import { TUNING } from '../content/tuning.ts'
 import { standingSpot } from '../map/paths.ts'
 import { canStand } from '../map/terrain.ts'
 import { whyNotPlace, type Site } from '../shared/placement.ts'
-import { priceOf } from '../shared/prices.ts'
+import { whyLocked } from '../shared/talents.ts'
+import { priceOf, repairPrice, repairShare } from '../shared/prices.ts'
 import { layBelts, type LineWorld } from '../shared/routes.ts'
 import { centreOf, indexOf, onGrid, type Dir, type Tile } from '../shared/tiles.ts'
 import {
@@ -150,6 +151,40 @@ export function remove(world: World, player: Player, id: EntityId): string | nul
   return null
 }
 
+/** Wreckage becomes a site again: the same owner and the same way round, for a share of the price. */
+export function repair(world: World, player: Player, targets: readonly EntityId[]): string | null {
+  let why: string | null = null
+  let first: Building | null = null
+  for (const id of new Set(targets)) {
+    const wreck = world.wrecks.get(id)
+    if (!wreck || wreck.team !== player.team) continue
+    const locked = whyLocked(player.picks, wreck.kind)
+    if (locked) {
+      why = locked
+      continue
+    }
+    const price = repairPrice(player.picks, wreck.kind)
+    const short = tryPay(world, player, price)
+    if (short) {
+      why = short
+      break
+    }
+    world.wrecks.delete(id)
+    const site = addBuilding(world, wreck.kind, wreck.team, wreck.owner, wreck, { dir: wreck.dir, site: { by: player.id, price }, repairing: true })
+    first ??= site
+  }
+  if (first) sendToWork(world, player, first)
+  return why
+}
+
+export function clearWreck(world: World, player: Player, id: EntityId): string | null {
+  const wreck = world.wrecks.get(id)
+  if (!wreck || wreck.team !== player.team) return null
+  world.wrecks.delete(id)
+  if (player.picks.includes('salvageCrews')) refund(world, player, priceOf(player.picks, wreck.kind), repairShare(player.picks))
+  return null
+}
+
 export const needsWork = (building: Building): boolean => !isBuilt(building) || building.health < building.maxHealth - SAME
 
 export function workReach(body: Body): number {
@@ -177,6 +212,7 @@ export function finishSites(world: World): void {
   for (const thing of world.entities.values()) {
     if (thing.shape !== 'building' || !thing.spent || !isBuilt(thing)) continue
     thing.spent = null
+    thing.repairing = false
     if (isSolid(thing)) finished.push(thing)
   }
   if (finished.length === 0) return

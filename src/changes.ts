@@ -10,6 +10,7 @@ export type Changes = {
   you?: Partial<View['you']>
   base?: Partial<View['base']>
   lying?: View['lying']
+  wrecks?: View['wrecks']
   players?: View['players']
   teamLevels?: View['teamLevels']
   remembered?: View['remembered']
@@ -35,6 +36,7 @@ export function changesBetween(before: View, after: View): Changes {
   if (you) changes.you = you
   const base = changedIn(before.base, after.base)
   if (base) changes.base = base
+  if (!alike(before.wrecks, after.wrecks)) changes.wrecks = after.wrecks
   if (!alike(before.lying, after.lying)) changes.lying = after.lying
   if (!alike(before.players, after.players)) changes.players = after.players
   if (!alike(before.teamLevels, after.teamLevels)) changes.teamLevels = after.teamLevels
@@ -83,6 +85,7 @@ export function applyChanges(before: View, changes: Changes): View {
     entities: [...entities.values()].sort((a, b) => a.id - b.id),
     remembered: changes.remembered ?? before.remembered,
     lying: changes.lying ?? before.lying,
+    wrecks: changes.wrecks ?? before.wrecks,
     bolts: changes.bolts ?? before.bolts,
     meteors: changes.meteors ?? before.meteors,
     events: changes.events ?? [],

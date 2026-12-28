@@ -23,6 +23,11 @@ export const BUILD_KEYS: readonly Key<BuildingKind>[] = [
   { kind: 'masonry', key: 'n' },
   { kind: 'lumberCamp', key: 'm' },
   { kind: 'sawmill', key: 'j' },
+  { kind: 'splitter', key: 'v', only: true },
+  { kind: 'fletcher', key: 'f', only: true },
+  { kind: 'archerTower', key: 's', only: true },
+  { kind: 'underpass', key: 'p', only: true },
+  { kind: 'steelworks', key: 'd', only: true },
   { kind: 'storage', key: 'o' },
 ]
 

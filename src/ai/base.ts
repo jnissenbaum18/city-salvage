@@ -6,11 +6,11 @@ import { BUILDING_KINDS, bodyOf, buildingOf, type BodyKind, type BuildingKind } 
 import { BRANCHES, TREE, type Branch, type Talent } from '../sim/content/talents.ts'
 import { areaCentre } from '../sim/map/shape.ts'
 import { whyNotPlace } from '../sim/shared/placement.ts'
-import { priceOf, whyShort, type Price } from '../sim/shared/prices.ts'
-import { stepsIn, whyNotBuy } from '../sim/shared/talents.ts'
+import { priceOf, repairPrice, whyShort, type Price } from '../sim/shared/prices.ts'
+import { stepsIn, whyLocked, whyNotBuy } from '../sim/shared/talents.ts'
 import { centreOf, indexOf, tilesOf, type Tile } from '../sim/shared/tiles.ts'
 import { factoryGround, fromHome, nodesByDistance, openSpot } from './atlas.ts'
-import { ordersFor, planDigger, planJoin, type Works } from './lines.ts'
+import { ordersFor, planDigger, planJoin, planTapped, type Works } from './lines.ts'
 import type { Look } from './mind.ts'
 import { AI } from './tuning.ts'
 
@@ -99,6 +99,14 @@ export function buildBase(look: Look): Price | null {
     return null
   }
   if (view.tick < mind.planAt) return mind.saving
+  if (mind.team.lead === you.player) {
+    const wreck = view.wrecks.find((it) => it.team === you.team && !whyLocked(me.picks, it.kind) && !whyShort(you.gold, base, repairPrice(me.picks, it.kind)))
+    if (wreck) {
+      send({ type: 'repair', targets: [wreck.id] })
+      mind.planAt = view.tick + ticks(AI.planEvery)
+      return repairPrice(me.picks, wreck.kind)
+    }
+  }
   mind.visit = null
   mind.saving = null
   mind.planAt = view.tick + ticks(AI.planEvery)
@@ -208,6 +216,20 @@ function nextWish(look: Look): Wish | null {
     const [ahead, aside] = TOWERS_AT[towers]!
     const wish = single('tower', fromHome(atlas, ahead, aside))
     if (wish) return wish
+  }
+  if (engineer && count('quarry') && count('lumberCamp') && seconds > AI.build.advanceAfter) {
+    // arrows from the plank line, then steel from both
+    if (count('archerTower') === 0 && !whyShort(you.gold, view.base, priceOf(me.picks, 'archerTower'))) {
+      const spot = single('archerTower', fromHome(atlas, 210, place % 2 ? -120 : 120))
+      if (spot) return spot
+    }
+    const stores = atlas.ours.filter((it) => it.kind === 'core' || it.kind === 'storage')
+    for (const kind of ['fletcher', 'steelworks'] as const) {
+      if (count(kind) || whyLocked(me.picks, kind) || whyShort(you.gold, view.base, priceOf(me.picks, kind))) continue
+      const dests = kind === 'fletcher' ? atlas.ours.filter((it) => it.kind === 'archerTower') : stores
+      const works = planTapped(atlas, kind, dests)
+      if (works) return { is: 'works', works }
+    }
   }
   if (seconds > AI.build.expandAfter && you.gold > AI.build.expandWith) {
     // a vein out of reach wants a Storage first, and then the middle's are worth fighting for

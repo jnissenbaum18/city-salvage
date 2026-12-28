@@ -210,7 +210,81 @@ function storage(g: G, { color }: Look): void {
   block(g, 12, -24, 10, 7, 7, '#e9b872')
 }
 
-const PAINTERS: Record<BuildingKind, Painter> = { core, tower, goldMine, barracks, house, wall, belt, quarry, lumberCamp, masonry, sawmill, storage }
+function splitter(g: G, { color }: Look): void {
+  block(g, 0, 0, 16, 16, 8, color)
+  for (let i = 0; i < 3; i++) {
+    const angle = -0.9 + i * 0.9
+    stroke(g, [[-8, -8], [-8 + Math.cos(angle) * 16, -8 + Math.sin(angle) * 11]], 2.5, '#fff')
+  }
+}
+
+function underpass(g: G, { color }: Look): void {
+  block(g, 0, 0, 18, 18, 3, '#4b5262')
+  g.fillStyle = '#9fb3c8'
+  g.fillRect(-16, -5, 32, 4)
+  g.fillRect(-2, -15, 4, 24)
+  g.strokeStyle = color
+  g.lineWidth = 2
+  g.strokeRect(-17, -15, 34, 26)
+}
+
+function fletcher(g: G, { color }: Look): void {
+  block(g, 0, 0, 30, 28, 16, '#9c7a52')
+  block(g, 0, -16, 26, 14, 6, color)
+  for (let i = 0; i < 4; i++) {
+    const x = -15 + i * 10
+    stroke(g, [[x, -14], [x, -42]], 2.5, '#e9d9b0')
+    g.fillStyle = '#d9534a'
+    polygon(g, [[x - 4, -38], [x, -48], [x + 4, -38]])
+  }
+}
+
+function archerTower(g: G, { color, dark }: Look, has: Has): void {
+  const strong = has('strongWalls')
+  drum(g, 0, 0, 25, 48, strong ? '#7f8796' : '#8a6a44')
+  for (const x of [-16, 0, 16]) stroke(g, [[x, 10], [x, -40]], 2, 'rgba(0,0,0,.25)')
+  drum(g, 0, -48, 30, 9, color, dark)
+  if (strong) for (let i = 0; i < 6; i++) block(g, -26 + i * 10.5, -56, 3.5, 4, 10, IRON)
+  g.strokeStyle = '#5b4630'
+  g.lineWidth = 3.5
+  g.beginPath()
+  g.arc(-4, -68, 15, -1.1, 1.1)
+  g.stroke()
+  stroke(g, [[3, -81], [-8, -68], [3, -55]], 1, '#fff')
+  dot(g, -12, -66, 7, dark)
+  if (!has('frostTowers')) return
+  g.fillStyle = '#aeeaff'
+  for (const x of [-26, 26]) polygon(g, [[x - 6, -56], [x, -86], [x + 6, -56], [x, -50]])
+}
+
+function steelworks(g: G, { color }: Look, _has: Has, time: number, { busy }: BuildingPicture): void {
+  block(g, 0, 0, 30, 28, 18, '#6e7685')
+  block(g, 0, -18, 26, 18, 8, color)
+  drum(g, 14, -28, 6, 26, '#4a4f5a')
+  drum(g, -14, -30, 4, 18, '#4a4f5a')
+  for (const x of [-24, 24]) stroke(g, [[x, 16], [x, -16]], 3, IRON)
+  g.fillStyle = busy ? '#ff9d5c' : '#3a3f4a'
+  g.fillRect(-18, 2, 16, 10)
+  smoke(g, busy, time, 14, -62)
+}
+
+/** Scorched ground and broken pieces, always the same for the same Wreckage. */
+export function drawWreck(g: G, kind: BuildingKind, color: string, x: number, base: number, tile: number, seed: number): void {
+  const { size } = buildingOf(kind)
+  const half = (size * tile) / 2 - 2
+  g.fillStyle = 'rgba(24,20,18,.62)'
+  g.fillRect(x - half, base - half * SLANT, half * 2, half * 2 * SLANT)
+  let state = seed
+  const next = (): number => ((state = (Math.imul(state, 1103515245) + 12345) | 0) >>> 8 & 1023) / 1023
+  const pieces = size === 1 ? 3 : size * 5
+  for (let i = 0; i < pieces; i++) {
+    g.fillStyle = ['#5a5248', '#3f3a34', '#6e6354', color][i % 4]!
+    const wide = 4 + next() * (size === 1 ? 5 : 11)
+    g.fillRect(x - half + next() * (half * 2 - wide), base + (next() * 2 - 1) * (half - 6) * SLANT - 3, wide, 3 + next() * 6)
+  }
+}
+
+const PAINTERS: Record<BuildingKind, Painter> = { core, tower, goldMine, barracks, house, wall, belt, quarry, lumberCamp, masonry, sawmill, storage, splitter, underpass, fletcher, archerTower, steelworks }
 
 /** What shows on every kind: talents that cover all buildings, and the Team's level. */
 function trimmings(g: G, picture: BuildingPicture, half: number, has: Has, time: number): void {

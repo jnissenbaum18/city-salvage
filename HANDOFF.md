@@ -2,10 +2,10 @@
 
 ## Start here
 
-**Phases 0 to 2 are built and approved. Phases 3 and 4 are built, on `phase-3-economy` and `phase-4-ai` on top of it. Phase 5 is next.** Keep this section current at the end of every session.
+**Phases 0 to 2 are built and approved. Phases 3 to 5 are built, each on its own branch, stacked. Phase 6 is next.** Keep this section current at the end of every session.
 
 1. **Start from the newest `phase-*` branch,** or from `main` once they're merged.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (249, about two minutes). Needs Node 22.18 or later.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (263, about two minutes). Needs Node 22.18 or later.
 3. **Ask James what's open in [Ask James first](#ask-james-first).** Nothing there blocks the rebuild.
 4. **Getting work to and from James's repo:** follow [docs/james-git-sync.md](docs/james-git-sync.md). Don't invent another way.
 5. **What Peter was told last:** [feedback, 27 Dec](docs/feedback/2026-12-27-james-update-for-peter.md). Notes for Peter go in `docs/feedback/`.
@@ -21,6 +21,7 @@
 | 2. Combat | `phase-2-combat`, on top of that | Five structural fixes, then attacks, abilities, Grunts, Towers, monsters, respawns, Siege time, win, lose and draw | Approved, 27 Dec |
 | 3. Economy and basic refining | `phase-3-economy` | Gold, XP and Levels, every talent whose effect exists, placement, Builders, training, Belts and basic refining, inventories, upgrade looks, the panels | **Not yet:** review waived until the rebuild is done |
 | 4. Basic AI | `phase-4-ai` | Computer players that play from a View, difficulty, takeover for someone who drops out, `npm run host` | **Not yet:** review waived |
+| 5. Advanced factory | `phase-5-factory` | Splitters, Underpasses, arrows, Archer Towers, steel, Wreckage and repair, and AI that runs arrow and steel lines | **Not yet:** review waived |
 
 The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pushes and opens the PRs, so check the remote branches in what you were sent.
 
@@ -28,8 +29,7 @@ The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pus
 
 | Phase | What | Blocked on |
 |---|---|---|
-| **5. Advanced factory (next)** | Splitters, Underpasses, Fletcher, Archer Towers, Steelworks, wreckage, repair | A control for repair, now that `R` isn't one |
-| 6. Full content | Seven army Units, every talent, gear and Forge, big monster, contested nodes | Talent budget (Peter) |
+| **6. Full content (next)** | Seven army Units, every talent, gear and Forge, big monster, contested nodes | Talent budget (Peter) |
 | 7. Full PvE | AI roles, teammates, difficulty, UI polish | Question 7 of 23 Dec (Peter) |
 | Then. Smoothing | The bug list below, then balance | |
 | **Then. Basic multiplayer** | People together against AI, and against each other, from two computers | The rebuild |
@@ -218,7 +218,7 @@ Question 2, the XP system, is settled above.
 
 ## Open
 
-- **How to repair wreckage.** `R` no longer does it. Decide by phase 5.
+- **How Wreckage is repaired, Claude's choice for James to check:** click it and press Repair, or right-click it with your Champion. `R` no longer does it.
 - **What difficulty's income setting covers.** In the prototype it's only mining and passive gold, though the lobby says all earnings. Decide by phase 4.
 - **Not yet reviewed:** repair details, talent numbers, passive gold and Healer strength, all flagged in the progress note.
 - **AI balance under fog.** The prototype's AI saw the whole map, so its match results won't carry over.

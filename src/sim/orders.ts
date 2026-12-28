@@ -9,7 +9,7 @@ import { TUNING } from './content/tuning.ts'
 import { standingSpot } from './map/paths.ts'
 import type { Dir, Tile } from './shared/tiles.ts'
 import { cast } from './systems/abilities.ts'
-import { build, buildLine, needsWork, remove } from './systems/building.ts'
+import { build, buildLine, clearWreck, needsWork, remove, repair } from './systems/building.ts'
 import { buyTalent, gift, setRally, train, untrain } from './systems/economy.ts'
 import { snap, wins } from './systems/geometry.ts'
 import { halt, setOff, type Trip } from './systems/movement.ts'
@@ -28,6 +28,9 @@ export type Order =
   /** A drag. `turn` is the last Belt's way, if it was turned by hand. */
   | { type: 'line'; kind: BuildingKind; path: Tile[]; turn: Dir | null }
   | { type: 'remove'; target: EntityId }
+  /** Wreckage, put right. */
+  | { type: 'repair'; targets: EntityId[] }
+  | { type: 'clearWreck'; target: EntityId }
   | { type: 'train'; kind: BodyKind; at?: EntityId }
   | { type: 'untrain'; from: EntityId; index: number }
   /** Without `at`, for all their Barracks. */
@@ -107,6 +110,8 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
     case 'build': return build(world, player, order.kind, order.first, order.dir)
     case 'line': return buildLine(world, player, order.kind, order.path, order.turn)
     case 'remove': return remove(world, player, order.target)
+    case 'repair': return repair(world, player, order.targets)
+    case 'clearWreck': return clearWreck(world, player, order.target)
     case 'train': return train(world, player, order.kind, order.at)
     case 'untrain': return untrain(world, player, order.from, order.index)
     case 'rally': return setRally(world, player, order.to, order.at)

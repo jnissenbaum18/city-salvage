@@ -111,7 +111,14 @@ export function createControls({ known, camera, motion, selection, send, say }: 
   function removeUnder(now: Known, pointer: Point): void {
     if (!removed) return
     const standing = standingUnder(now, pointer)
-    if (!standing || standing.owner !== now.view.you.player || removed.has(standing.id)) return
+    if (!standing) {
+      const wreck = under(now, pointer)
+      if (!wreck?.wreck || wreck.team !== now.view.you.team || removed.has(wreck.id)) return
+      removed.add(wreck.id)
+      send({ type: 'clearWreck', target: wreck.id })
+      return
+    }
+    if (standing.owner !== now.view.you.player || removed.has(standing.id)) return
     removed.add(standing.id)
     send({ type: 'remove', target: standing.id })
   }
@@ -241,6 +248,11 @@ export function createControls({ known, camera, motion, selection, send, say }: 
         showMark(to, true)
         return
       }
+      if (target?.wreck && target.team === view.you.team && (selected.length === 0 || selected.includes(view.you.champion))) {
+        send({ type: 'repair', targets: [target.id] })
+        showMark(to)
+        return
+      }
       const errand = selected.length === 0 || selected.includes(view.you.champion) ? championErrand(now, pointer) : null
       if (errand) {
         send(errand)
@@ -332,12 +344,16 @@ export function createControls({ known, camera, motion, selection, send, say }: 
         if (!add) selection.set([])
         return
       }
-      const mine = thing.owner === now.view.you.player
+      const mine = thing.wreck ? thing.team === now.view.you.team : thing.owner === now.view.you.player
       const clicked = performance.now()
+      if (thing.wreck && mine && lastClick.kind === `wreck ${thing.kind}` && clicked - lastClick.at < DOUBLE_CLICK_MS) {
+        selection.wrecksLike(now.view, thing.kind, camera)
+        return
+      }
       if (mine && lastClick.kind === thing.kind && clicked - lastClick.at < DOUBLE_CLICK_MS) selection.sameKind(now.view, thing.kind, camera)
       else if (add && mine) selection.toggle(thing.id)
       else selection.set([thing.id])
-      lastClick = { kind: thing.kind, at: clicked }
+      lastClick = { kind: thing.wreck ? `wreck ${thing.kind}` : thing.kind, at: clicked }
     },
     selectBox(from: Point, to: Point, add: boolean): void {
       const now = playing()

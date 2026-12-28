@@ -316,7 +316,7 @@ export const leaks: Scenarios = {
         const site = addBuilding(world, 'house', 0, blue, { x: core.x - 160, y: core.y }, { site: { by: blue, price: { gold: 45, stone: 0, planks: 12, steel: 0 } } })
         site.built = 0.4
         const belt = addBuilding(world, 'belt', 0, blue, { x: core.x - 220, y: core.y + 20 })
-        belt.carried = { item: 'rock', since: 0 }
+        belt.carried = { item: 'rock', since: 0, dir: 0, from: null }
         const barracks = addBuilding(world, 'barracks', 0, blue, { x: core.x + 20, y: core.y + 180 })
         barracks.jobs.push({ kind: 'grunt', left: 6, spent: { gold: 35, stone: 0, planks: 0, steel: 0 } })
         world.lying.set(Math.floor(core.y / MAP.tile) * MAP.width + 1, ['stone'])

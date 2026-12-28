@@ -25,6 +25,17 @@ export function priceOf(picks: Picks, kind: Kind): Price {
   return stats.role === 'army' && picks.includes('drill') ? { ...full, gold: Math.max(1, Math.round(full.gold * prices.drill)) } : full
 }
 
+export const repairShare = (picks: Picks): number => (picks.includes('salvageCrews') ? TUNING.building.salvage : TUNING.building.repair)
+
+/** What putting Wreckage right costs. */
+export function repairPrice(picks: Picks, kind: Kind): Price {
+  const share = repairShare(picks)
+  const price = priceOf(picks, kind)
+  const part = { gold: Math.ceil(price.gold * share) } as Price
+  for (const good of GOODS) part[good] = Math.ceil(price[good] * share)
+  return part
+}
+
 /** What's missing, in words, or null. */
 export function whyShort(gold: number, store: Readonly<Record<Good, number>>, price: Price): string | null {
   if (gold < price.gold) return `Not enough gold: ${price.gold} needed`

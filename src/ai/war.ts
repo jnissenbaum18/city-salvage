@@ -2,6 +2,7 @@
 
 import { distance, type Point } from '../sim/basics.ts'
 import { ABILITIES } from '../sim/content/abilities.ts'
+import { countOf, GOODS } from '../sim/content/items.ts'
 import { buildingOf, kindOf } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre, worldSize } from '../sim/map/shape.ts'
@@ -119,6 +120,10 @@ export function commandChampion(look: Look): void {
       if (look.idle(champion)) send({ type: 'work', target: site.id })
       return
     }
+  }
+  if (countOf(you.inventory) >= AI.build.handInAt && GOODS.some((good) => (you.inventory[good] ?? 0) > 0 && view.base[good] < view.base.room)) {
+    if (look.idle(champion)) send({ type: 'handIn', target: atlas.core.id })
+    return
   }
   if (mind.visit) {
     if (look.idle(champion) || distance(champion, mind.visit) > rules.nearby) send({ type: 'attackMove', to: mind.visit })

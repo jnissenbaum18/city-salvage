@@ -1,13 +1,13 @@
 // What's selected. Several can be picked only of your own Units. Anything in sight can be picked alone, to look at.
 
 import type { EntityId, PlayerId, Point, Side } from '../sim/basics.ts'
-import { kindOf, type Kind } from '../sim/content/kinds.ts'
+import { buildingOf, kindOf, type Kind } from '../sim/content/kinds.ts'
 import type { View } from '../sim/view.ts'
 import { toScreen, type Camera } from './camera.ts'
 import { bodyRole, heightOf, SLANT } from './look.ts'
 import type { Motion } from './motion.ts'
 
-export type Clicked = { id: EntityId; kind: Kind; team: Side; enemy: boolean; owner: PlayerId | null; seen: boolean; x: number; y: number }
+export type Clicked = { id: EntityId; wreck?: true; kind: Kind; team: Side; enemy: boolean; owner: PlayerId | null; seen: boolean; x: number; y: number }
 
 /** What's under the pointer: seen things first, then enemy buildings remembered out of sight. Flat ones come last. */
 export function thingAt(view: View, camera: Camera, motion: Motion, tile: number, pointer: Point, now: number): Clicked | null {
@@ -32,6 +32,14 @@ export function thingAt(view: View, camera: Camera, motion: Motion, tile: number
     consider(it.kind, motion.position(it, now), {
       id: it.id, kind: it.kind, team: it.team, owner: it.owner, seen: true, enemy: it.team !== view.you.team,
     })
+  }
+  if (!best) {
+    for (const it of view.wrecks) {
+      const screen = toScreen(camera, it)
+      const half = (buildingOf(it.kind).size * tile * camera.zoom) / 2
+      if (Math.abs(pointer.x - screen.x) > half || Math.abs(pointer.y - screen.y) > half * SLANT) continue
+      return { id: it.id, wreck: true, kind: it.kind, team: it.team, owner: null, seen: true, enemy: false, x: it.x, y: it.y }
+    }
   }
   for (const it of view.remembered) consider(it.kind, it, { id: it.id, kind: it.kind, team: it.team, owner: null, seen: false, enemy: true })
   return best
@@ -64,7 +72,7 @@ export function createSelection() {
         lastChampion = null
         return
       }
-      const present = new Set(view.entities.map((e) => e.id))
+      const present = new Set([...view.entities, ...view.wrecks].map((e) => e.id))
       for (const id of chosen) if (!present.has(id)) chosen.delete(id)
       const champion = view.you.champion
       if (champion === lastChampion || !present.has(champion)) return
@@ -100,6 +108,14 @@ export function createSelection() {
         return at.x >= 0 && at.y >= 0 && at.x <= camera.width && at.y <= camera.height
       })
       set(onScreen.map((e) => e.id))
+    },
+    wrecksLike(view: View, kind: Kind, camera: Camera): void {
+      const onScreen = view.wrecks.filter((wreck) => {
+        if (wreck.team !== view.you.team || wreck.kind !== kind) return false
+        const at = toScreen(camera, wreck)
+        return at.x >= 0 && at.y >= 0 && at.x <= camera.width && at.y <= camera.height
+      })
+      set(onScreen.map((wreck) => wreck.id))
     },
     box(view: View, camera: Camera, a: Point, b: Point, add: boolean): void {
       let found = ownBodies(view).filter((e) => {

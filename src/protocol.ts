@@ -71,6 +71,8 @@ const order = tagged<Order>({
   build: { kind: building, first: tile, dir },
   line: { kind: building, path: listOf(tile, LONGEST_LINE), turn: orNull(dir) },
   remove: { target: id },
+  repair: { targets: listOf(id, MOST_UNITS) },
+  clearWreck: { target: id },
   train: { kind: oneOf<BodyKind>(...TRAINABLE), at: maybe(id) },
   untrain: { from: id, index: whole(0, TUNING.training.queue) },
   rally: { to: point, at: maybe(id) },
