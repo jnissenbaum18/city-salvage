@@ -1,0 +1,142 @@
+// What a computer player remembers between looks, and what a Team's computer players share.
+
+import { TICK, distance, ticks, type EntityId, type PlayerId, type Point } from '../sim/basics.ts'
+import { kindOf, bodyOf, type BodyKind } from '../sim/content/kinds.ts'
+import { type Branch } from '../sim/content/talents.ts'
+import { TUNING } from '../sim/content/tuning.ts'
+import type { GameMap } from '../sim/map/types.ts'
+import type { Order } from '../sim/orders.ts'
+import type { Random } from '../sim/random.ts'
+import type { Known } from '../sim/shared/known.ts'
+import type { Price } from '../sim/shared/prices.ts'
+import type { Seen } from '../sim/view.ts'
+import type { Atlas } from './atlas.ts'
+import { AI } from './tuning.ts'
+
+/** All of it is what the Team could tell each other. */
+export type TeamMind = {
+  war: { id: number; until: number; at: Point } | null
+  wars: number
+  /** Enemy Army Units as last seen. */
+  lastSeen: Map<EntityId, { population: number; at: number }>
+  /** By Camp: when it's worth going to again. */
+  camps: Map<number, number>
+  keptClear: Set<number> | null
+  /** Who's doing the factory. */
+  lead: PlayerId | null
+}
+
+export const createTeamMind = (): TeamMind => ({ war: null, wars: 0, lastSeen: new Map(), camps: new Map(), keptClear: null, lead: null })
+
+export type Mind = {
+  id: PlayerId
+  map: GameMap
+  random: Random
+  lean: Branch
+  /** Attacks come this many times as slowly. */
+  pace: number
+  team: TeamMind
+  /** The Steps still to buy. */
+  steps: Branch[]
+  planAt: number
+  /** What it's saving for, since it last looked. */
+  saving: Price | null
+  /** A place to go so that it can build there. */
+  visit: Point | null
+  out: Set<EntityId>
+  sent: number
+  waves: number
+  nextAttack: number
+  joined: number
+  healing: boolean
+  /** Where each of its bodies was, last look. */
+  stood: Map<EntityId, Point>
+  scoutAt: number
+}
+
+export function createMind(id: PlayerId, map: GameMap, random: Random, lean: Branch, pace: number, team: TeamMind): Mind {
+  return {
+    id, map, random, lean, pace, team,
+    steps: [],
+    planAt: 0,
+    saving: null,
+    visit: null,
+    out: new Set(),
+    sent: 0,
+    waves: 0,
+    nextAttack: AI.army.firstAttack * pace,
+    joined: 0,
+    healing: false,
+    stood: new Map(),
+    scoutAt: AI.champion.scoutEvery,
+  }
+}
+
+/** One look: everything worked out from this View. */
+export type Look = {
+  mind: Mind
+  known: Known
+  atlas: Atlas
+  seconds: number
+  send(order: Order): void
+  mine: Seen[]
+  army: Seen[]
+  enemies: Seen[]
+  /** The nearest enemy to the Core among those close enough to be a threat. */
+  threat: Seen | null
+  threatSize: number
+  /** Hasn't moved since last look, and has nothing to hit. */
+  idle(body: Seen): boolean
+}
+
+export const populationOf = (seen: Seen): number => (kindOf(seen.kind).shape === 'body' ? (bodyOf(seen.kind as BodyKind).population ?? 0) : 0)
+
+export function lookAround(mind: Mind, known: Known, atlas: Atlas, send: (order: Order) => void): Look {
+  const { view } = known
+  const seconds = view.tick * TICK
+  const mine: Seen[] = []
+  const army: Seen[] = []
+  const enemies: Seen[] = []
+  for (const seen of view.entities) {
+    const stats = kindOf(seen.kind)
+    if (stats.shape !== 'body') continue
+    if (seen.team !== null && seen.team !== view.you.team) enemies.push(seen)
+    else if (seen.owner === view.you.player) {
+      mine.push(seen)
+      if (stats.role === 'army') army.push(seen)
+    }
+  }
+  for (const seen of enemies) {
+    const population = populationOf(seen)
+    if (population) mind.team.lastSeen.set(seen.id, { population, at: view.tick })
+  }
+  for (const [id, { at }] of mind.team.lastSeen) if (view.tick - at > ticks(AI.army.forgetAfter)) mind.team.lastSeen.delete(id)
+
+  const round = TUNING.building.aroundCore[view.teamLevels[view.you.team] - 1]! + AI.army.defendRound
+  let threat: Seen | null = null
+  let threatSize = 0
+  for (const seen of enemies) {
+    const away = distance(seen, atlas.core)
+    if (away >= round) continue
+    threatSize += seen.kind === 'champion' ? AI.army.smallRaid : populationOf(seen)
+    if (!threat) threat = seen
+    else {
+      const by = away - distance(threat, atlas.core)
+      if (by < 0 || (by === 0 && atlas.before(seen, threat) < 0)) threat = seen
+    }
+  }
+  const stood = mind.stood
+  const now = new Map<EntityId, Point>()
+  for (const body of mine) now.set(body.id, { x: body.x, y: body.y })
+  mind.stood = now
+
+  return {
+    mind, known, atlas, seconds, send, mine, army, enemies, threat, threatSize,
+    idle(body) {
+      const was = stood.get(body.id)
+      if (was && distance(was, body) > 3) return false
+      const reach = (kindOf(body.kind).attack?.reach ?? 0) + 20
+      return !enemies.some((enemy) => distance(enemy, body) < reach)
+    },
+  }
+}

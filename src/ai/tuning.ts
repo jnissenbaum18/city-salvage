@@ -1,0 +1,80 @@
+// The computer players' own numbers. None of it is a rule of the game.
+
+import type { Difficulty } from '../difficulty.ts'
+import type { Branch } from '../sim/content/talents.ts'
+
+/** Difficulty is income and timing. It never changes what a computer player may know. */
+export const DIFFICULTY = {
+  easy: { name: 'Easy', about: 'Earns 30% less from mines and passive gold, and attacks later', income: 0.7, pace: 1.35 },
+  normal: { name: 'Normal', about: 'The same income as you', income: 1, pace: 1 },
+  hard: { name: 'Hard', about: 'Earns 35% more from mines and passive gold, and attacks sooner', income: 1.35, pace: 0.85 },
+} as const satisfies Record<Difficulty, { name: string; about: string; income: number; pace: number }>
+
+export const AI = {
+  thinkEvery: 0.4,
+  /** Looks for somewhere to put things no more often than this. */
+  planEvery: 2,
+  /** In what order it buys Steps. */
+  leans: {
+    alone: {
+      hero: ['engineer', 'hero', 'hero', 'hero', 'army', 'hero', 'army', 'engineer', 'army'],
+      army: ['engineer', 'army', 'army', 'army', 'hero', 'army', 'army', 'hero', 'army', 'engineer', 'hero'],
+      engineer: ['engineer', 'engineer', 'engineer', 'army', 'engineer', 'engineer', 'engineer', 'engineer', 'hero', 'army'],
+    },
+    // in a Team each keeps more to its own Branch
+    inTeam: {
+      hero: ['hero', 'hero', 'army', 'hero', 'hero', 'army', 'army', 'hero', 'hero'],
+      army: ['army', 'army', 'army', 'hero', 'army', 'army', 'hero', 'army', 'army', 'hero'],
+      engineer: ['engineer', 'engineer', 'engineer', 'army', 'engineer', 'engineer', 'engineer', 'engineer', 'hero'],
+    },
+  } satisfies Record<string, Record<Branch, readonly Branch[]>>,
+
+  build: {
+    /** Further than this from the Core isn't home. In tiles. */
+    homeNodes: 12,
+    /** How many places it tries for a machine, and how many that work it compares. */
+    tries: 90,
+    compare: 14,
+    searchRound: 9,
+    /** A building that stands alone looks this far round where it's wanted. */
+    spotRound: 15,
+    searchTiles: 1600,
+    houseWhenRoom: 4,
+    houseUntil: 40,
+    barracksWith: 420,
+    mostBarracks: [4, 4, 3, 3, 2],
+    mostTowers: 5,
+    towerEvery: 100,
+    expandAfter: 240,
+    expandWith: 260,
+    spare: 10,
+  },
+  army: {
+    defendRound: 190,
+    smallRaid: 5,
+    firstWave: 8,
+    eachWave: 4,
+    firstAttack: 150,
+    between: 75,
+    warLasts: 25,
+    retreatBelow: 0.25,
+    minimum: 3,
+    minimumEachMinute: 1.3,
+    queued: 2,
+    /** Where it stops short of what it attacks. */
+    shortBy: 70,
+    forgetAfter: 60,
+    lateCore: 600,
+  },
+  champion: {
+    lowHealth: 0.32,
+    healedTo: 0.9,
+    nearby: 260,
+    homeWithin: 160,
+    bolt: 380,
+    slam: 120,
+    meteor: 450,
+    bruteFromLevel: 4,
+    scoutEvery: 100,
+  },
+} as const

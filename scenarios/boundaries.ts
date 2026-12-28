@@ -60,6 +60,22 @@ export const boundaries: Scenarios = {
     same('broken', broken(readers), [])
   },
 
+  'computer players use only what a person has: Views, Orders, and what is public': () => {
+    const MAY_RUN = [...CLIENT_MAY_RUN, /^src\/sim\/random\.ts$/]
+    const MAY_NAME = [...MAY_RUN, /^src\/sim\/(view|orders|match)\.ts$/, /^src\/sim\/map\/types\.ts$/]
+    const bad = allImports().filter((i) => within(i.from, 'ai') && !within(i.to, 'ai') && i.to !== 'src/difficulty.ts' && !(i.typeOnly ? MAY_NAME : MAY_RUN).some((rule) => rule.test(i.to)))
+    same('broken', broken(bad), [])
+  },
+
+  'what the browser shares with the rules never reaches into them': () => {
+    const bad = allImports().filter((i) => within(i.from, 'sim/shared') && !(i.typeOnly ? CLIENT_MAY_NAME : CLIENT_MAY_RUN).some((rule) => rule.test(i.to)))
+    same('broken', broken(bad), [])
+  },
+
+  'the browser never runs the computer players': () => {
+    same('broken', broken(allImports().filter((i) => within(i.from, 'client') && within(i.to, 'ai'))), [])
+  },
+
   'nothing in src uses a prototype': () => {
     same('broken', broken(allImports().filter((i) => i.to.startsWith('prototypes/'))), [])
   },

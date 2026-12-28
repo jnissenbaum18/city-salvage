@@ -1,0 +1,132 @@
+// The computer players in a match. They're given what a person is, a View, and send what a person can, Orders.
+
+import type { Difficulty } from '../difficulty.ts'
+import { TEAMS, ticks, type PlayerId, type Point, type TeamId } from '../sim/basics.ts'
+import { BRANCHES, type Branch } from '../sim/content/talents.ts'
+import { TUNING } from '../sim/content/tuning.ts'
+import type { GameMap } from '../sim/map/types.ts'
+import type { Match } from '../sim/match.ts'
+import type { View } from '../sim/view.ts'
+import { createRandom } from '../sim/random.ts'
+import { knownFrom } from '../sim/shared/known.ts'
+import { stepsIn } from '../sim/shared/talents.ts'
+import { atlasOf } from './atlas.ts'
+import { buildBase, buyTalents, trainUnits } from './base.ts'
+import { createMind, createTeamMind, lookAround, type Mind, type TeamMind } from './mind.ts'
+import { AI, DIFFICULTY } from './tuning.ts'
+import { commandArmy, commandChampion } from './war.ts'
+
+export type { Difficulty }
+
+export type ComputerSetup = { team: TeamId; ai: boolean; lean?: Branch | null }
+
+/** Difficulty is for a Team with no people. With people on both, every computer player is even. */
+export function levelFor(players: readonly ComputerSetup[], team: TeamId, difficulty: Difficulty): Difficulty {
+  return players.some((player) => player.team === team && !player.ai) ? 'normal' : difficulty
+}
+
+/** Ids are scattered, so everything is listed by where it is as the Team faces: both Teams then read a mirrored View alike. */
+function asFaced(view: View, map: GameMap): View {
+  const core = map.cores.find((it) => it.team === view.you.team)!
+  const forward = core.x < map.width / 2 ? 1 : -1
+  const order = (a: Point, b: Point): number => (a.x - b.x) * forward || (a.y - b.y) * forward
+  return { ...view, entities: [...view.entities].sort(order), remembered: [...view.remembered].sort(order) }
+}
+
+/** A match in which computer players play the AI seats, and for anyone who has dropped out until they're back. */
+export function withComputers(
+  match: Match,
+  players: readonly ComputerSetup[],
+  difficulty: Difficulty,
+  seed: number,
+  /** For fairness checks: both Teams' computer players make the same choices, so a mirrored match stays one. */
+  alike = false,
+): Match {
+  const teamMinds: Record<TeamId, TeamMind> = { 0: createTeamMind(), 1: createTeamMind() }
+  const leans = new Map<PlayerId, Branch>()
+  for (const team of TEAMS) {
+    const members = players.map((player, id) => ({ ...player, id: id as PlayerId })).filter((player) => player.team === team)
+    const bots = members.filter((player) => player.ai)
+    const random = createRandom((seed ^ 0x2c1b3c6d) + (alike ? 0 : team * 104729))
+    const taken = new Set<Branch>(bots.flatMap((bot) => (bot.lean ? [bot.lean] : [])))
+    for (const bot of bots) {
+      let lean = bot.lean ?? null
+      if (!lean) {
+        // chance, but first what the Team is missing, and a factory before anything
+        const missing = BRANCHES.filter((branch) => !taken.has(branch))
+        if (members.length === 1) lean = random.pick(BRANCHES)
+        else lean = missing.includes('engineer') ? 'engineer' : random.pick(missing.length ? missing : (['hero', 'army'] as const))
+        taken.add(lean)
+      }
+      leans.set(bot.id, lean)
+    }
+  }
+
+  const minds = new Map<PlayerId, Mind>()
+  const away = new Set<PlayerId>()
+  const plays = (id: PlayerId): boolean => players[id]!.ai || away.has(id)
+  const placeOf = (id: PlayerId): number => players.slice(0, id).filter((player) => player.team === players[id]!.team).length
+  const every = ticks(AI.thinkEvery)
+  let tick = 0
+
+  function leadOf(team: TeamId): PlayerId | null {
+    const ids = players.map((_, id) => id as PlayerId).filter((id) => players[id]!.team === team && plays(id))
+    return ids.find((id) => leans.get(id) === 'engineer') ?? ids[0] ?? null
+  }
+
+  function think(id: PlayerId): void {
+    const view = match.view(id)
+    if (view.result) return
+    const known = knownFrom(asFaced(view, match.map), match.map)
+    let mind = minds.get(id)
+    if (!mind) {
+      const place = placeOf(id)
+      const random = createRandom(seed + (alike ? place : id + TUNING.maxTeamSize) * 7919)
+      // someone who dropped out is played as they were playing
+      const lean = leans.get(id) ?? BRANCHES.reduce((best, branch) => (stepsIn(known.me.picks, branch) > stepsIn(known.me.picks, best) ? branch : best))
+      const team = players[id]!.team
+      const pace = DIFFICULTY[levelFor(players, team, difficulty)].pace
+      mind = createMind(id, match.map, random, lean, pace, teamMinds[team])
+      const alone = players.filter((player) => player.team === team).length === 1
+      mind.steps = [...AI.leans[alone ? 'alone' : 'inTeam'][lean]]
+      minds.set(id, mind)
+    }
+    mind.team.lead = leadOf(view.you.team)
+    // somebody has to run the factory
+    if (mind.team.lead === id && stepsIn(known.me.picks, 'engineer') === 0 && mind.steps[0] !== 'engineer') {
+      const engineered = view.players.some((player) => player.team === view.you.team && stepsIn(player.picks, 'engineer') > 0)
+      if (!engineered) mind.steps.unshift('engineer')
+    }
+    const atlas = atlasOf(known)
+    if (!atlas) return
+    const look = lookAround(mind, known, atlas, (order) => match.send(id, order))
+    buyTalents(look)
+    const saving = buildBase(look)
+    trainUnits(look, saving)
+    commandArmy(look)
+    commandChampion(look)
+  }
+
+  return {
+    ...match,
+    setConnected(id, connected) {
+      if (connected) {
+        away.delete(id)
+        minds.delete(id)
+      } else if (players[id]) {
+        away.add(id)
+      }
+      match.setConnected(id, connected)
+    },
+    tick() {
+      players.forEach((_, index) => {
+        const id = index as PlayerId
+        if (!plays(id)) return
+        // spread out, and the same place in both Teams thinks in the same tick
+        if ((tick + placeOf(id) * 2) % every === 0) think(id)
+      })
+      tick++
+      match.tick()
+    },
+  }
+}

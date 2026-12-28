@@ -1,11 +1,12 @@
 // Every message between a browser and the server. All JSON over one WebSocket, which arrives in order.
 
+import { DIFFICULTIES, type Difficulty } from './difficulty.ts'
 import type { Changes } from './changes.ts'
 import { listOf, maybe, number, object, oneOf, orNull, tagged, text, whole, type Check } from './checks.ts'
 import type { EntityId, PlayerId, Point, TeamId } from './sim/basics.ts'
 import { SLOTS, type Slot } from './sim/content/abilities.ts'
 import { BUILDABLE, TRAINABLE, type BodyKind, type BuildingKind } from './sim/content/kinds.ts'
-import { TALENT_IDS, type TalentId } from './sim/content/talents.ts'
+import { BRANCHES, TALENT_IDS, type Branch, type TalentId } from './sim/content/talents.ts'
 import { DIRS, type Dir, type Tile } from './sim/shared/tiles.ts'
 import type { CombatTest } from './sim/content/combat-test.ts'
 import { TUNING } from './sim/content/tuning.ts'
@@ -24,6 +25,10 @@ export type ToServer =
   | { type: 'setSeat'; team: TeamId; seat: number; kind: SeatKind }
   /** Host only. */
   | { type: 'setTest'; test: CombatTest }
+  /** Host only. */
+  | { type: 'setDifficulty'; difficulty: Difficulty }
+  /** Host only. For when AI plays that seat. */
+  | { type: 'setLean'; team: TeamId; seat: number; lean: Branch | null }
   /** Host only. After a match is over, it starts the next. */
   | { type: 'start' }
   /** Host only. */
@@ -82,6 +87,8 @@ const toServer: Check<ToServer> = tagged<ToServer>({
   sit: { team, seat },
   setSeat: { team, seat, kind: oneOf<SeatKind>('open', 'ai', 'closed') },
   setTest: { test: oneOf<CombatTest>('off', 'dash', 'warCry') },
+  setDifficulty: { difficulty: oneOf<Difficulty>(...DIFFICULTIES) },
+  setLean: { team, seat, lean: orNull(oneOf<Branch>(...BRANCHES)) },
   start: {},
   end: {},
   order: { order },

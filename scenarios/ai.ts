@@ -1,0 +1,162 @@
+// Computer players: a View in, Orders out, and nothing else.
+
+import { TEAMS, ticks, type PlayerId, type TeamId } from '../src/sim/basics.ts'
+import { levelFor, withComputers } from '../src/ai/computers.ts'
+import { DIFFICULTY } from '../src/ai/tuning.ts'
+import { setUpPlayers, startMatch } from '../src/server/matches.ts'
+import { worldSize } from '../src/sim/map/shape.ts'
+import { matchFrom, type Match } from '../src/sim/match.ts'
+import type { Order } from '../src/sim/orders.ts'
+import { surveyOf, tilesOf } from '../src/sim/shared/tiles.ts'
+import { addBuilding, createWorld, footprint, type Entity, type World } from '../src/sim/world.ts'
+import { check, person, same, startServer, type Scenarios } from './harness.ts'
+
+const bot = (team: TeamId) => ({ name: 'AI', team, ai: true })
+
+function play(world: World, setup = [bot(0), bot(1)], seed = 5, alike = false) {
+  const inner: Match = matchFrom(world)
+  const sent: { player: PlayerId; order: Order }[] = []
+  const recording: Match = {
+    ...inner,
+    send(player, order) {
+      sent.push({ player, order })
+      inner.send(player, order)
+    },
+  }
+  const match = withComputers(recording, setup, 'normal', seed, alike)
+  const run = (seconds: number): void => {
+    for (let i = 0; i < ticks(seconds) && world.winner === null; i++) {
+      match.tick()
+      if (world.tick % 3 === 0) match.updateSent()
+    }
+  }
+  return { match, sent, run }
+}
+
+const count = (world: World, team: TeamId, kind: Entity['kind']): number =>
+  [...world.entities.values()].filter((e) => e.team === team && e.kind === kind && (e.shape === 'body' || e.built >= 1)).length
+
+export const ai: Scenarios = {
+  'AI obeys fog of war: what it cannot see changes none of its Orders': () => {
+    const orders = (hidden: boolean): string => {
+      const world = createWorld(9, [bot(0), person(1)])
+      if (hidden) {
+        const core = world.entities.get(world.teams[1].core)!
+        for (let i = 0; i < 4; i++) addBuilding(world, 'tower', 1, 1 as PlayerId, { x: core.x + 200, y: core.y - 160 + i * 120 })
+        const red = world.players.get(1 as PlayerId)!
+        red.gold = 9999
+        world.teams[1].goods.stone = 140
+      }
+      const { sent, run } = play(world, [bot(0), person(1)])
+      run(40)
+      return JSON.stringify(sent)
+    }
+    same('the same Orders', orders(true), orders(false))
+  },
+
+  'it builds, runs a stone and a plank line, and trains, on several maps': () => {
+    for (let seed = 1; seed <= 4; seed++) {
+      const world = createWorld(seed, [bot(0), bot(1)])
+      play(world, undefined, seed).run(420)
+      for (const team of TEAMS) {
+        for (const kind of ['goldMine', 'barracks', 'quarry', 'masonry', 'lumberCamp', 'sawmill', 'tower'] as const)
+          check(`map ${seed}, Team ${team}: a ${kind}`, count(world, team, kind) > 0)
+        const player = world.players.get(team as number as PlayerId)!
+        check(`map ${seed}, Team ${team}: made items`, player.stats.made > 80)
+        check(`map ${seed}, Team ${team}: trained`, player.stats.trained > 8)
+      }
+    }
+  },
+
+  'it never builds on a forest, and its Lumber Camps are beside one': () => {
+    const world = createWorld(3, [bot(0), bot(1)])
+    play(world).run(300)
+    const { node } = surveyOf(world.map)
+    const { width } = world.map
+    let camps = 0
+    for (const thing of world.entities.values()) {
+      if (thing.shape !== 'building') continue
+      const area = footprint(world.map, thing)
+      for (const tile of tilesOf(area)) check(`${thing.kind} off the forest`, node[tile.y * width + tile.x] !== 'forest')
+      if (thing.kind !== 'lumberCamp') continue
+      camps++
+      const round = tilesOf({ x: area.x - 1, y: area.y - 1, w: area.w + 2, h: area.h + 2 })
+      check('beside a forest', round.some((tile) => node[tile.y * width + tile.x] === 'forest'))
+    }
+    check('there were Lumber Camps', camps > 0)
+  },
+
+  'computer players favor neither Team: alike, they play a mirrored match': () => {
+    const setup = [bot(0), bot(0), bot(1), bot(1)]
+    const world = createWorld(2, setup)
+    play(world, setup, 2, true).run(240)
+    const { width, height } = worldSize(world.map)
+    const where = (team: TeamId): string[] =>
+      [...world.entities.values()]
+        .filter((e) => e.team === team)
+        .map((e) => {
+          const x = team === 0 ? e.x : width - e.x
+          const y = team === 0 ? e.y : height - e.y
+          return `${e.kind} ${x.toFixed(3)} ${y.toFixed(3)}`
+        })
+        .sort()
+    same('mirrored', where(0), where(1))
+    check('something happened', world.entities.size > 40)
+  },
+
+  'a match between computer players ends': () => {
+    const world = createWorld(4, [bot(0), bot(1)])
+    play(world, undefined, 4).run(40 * 60)
+    check('a winner', world.winner !== null)
+  },
+
+  'difficulty is income and timing, for a Team with no people': () => {
+    same('against people', levelFor([person(0), bot(1)], 1, 'hard'), 'hard')
+    same('beside people', levelFor([person(0), bot(0), bot(1)], 0, 'hard'), 'normal')
+    same('people on both: even', [levelFor([person(0), bot(1), person(1)], 1, 'easy')], ['normal'])
+    const players = setUpPlayers([person(0), bot(0), bot(1)], 'hard')
+    same('incomes', players.map((player) => player.income ?? 1), [1, 1, DIFFICULTY.hard.income])
+  },
+
+  'AI takes over for someone who drops out, until they are back': () => {
+    const setup = [person(0), person(1)]
+    const world = createWorld(6, setup)
+    const { match, sent, run } = play(world, setup)
+    run(3)
+    same('not while here', sent.length, 0)
+    match.setConnected(0 as PlayerId, false)
+    run(10)
+    check('playing for them', sent.some(({ player }) => player === 0))
+    check('and only for them', sent.every(({ player }) => player === 0))
+    match.setConnected(0 as PlayerId, true)
+    const before = sent.length
+    run(5)
+    same('hands back', sent.length, before)
+  },
+
+  'an AI seat plays in a real match': () => {
+    const match = startMatch(8, 3, [{ name: 'You', team: 0, ai: false }, { name: 'AI', team: 1, ai: true, lean: 'army' }], { test: 'off', difficulty: 'normal' })
+    for (let i = 0; i < ticks(20); i++) match.tick()
+    const red = match.view(0 as PlayerId).players.find((player) => player.ai)!
+    check('bought a talent', red.picks.length > 0)
+  },
+
+  'the Host sets difficulty and what AI leans to, and nobody else does': () => {
+    const game = startServer()
+    const host = game.connect('Host', 0)
+    const guest = game.connect('Guest', 1)
+    guest.say({ type: 'setDifficulty', difficulty: 'hard' })
+    same('not a guest', host.state.lobby?.difficulty, 'normal')
+    host.say({ type: 'setDifficulty', difficulty: 'hard' })
+    host.say({ type: 'setLean', team: 1, seat: 2, lean: 'engineer' })
+    same('difficulty', guest.state.lobby?.difficulty, 'hard')
+    same('lean', guest.state.lobby?.seats[1][2]?.lean, 'engineer')
+  },
+
+  "a link for a Team opens a seat on it": () => {
+    const game = startServer()
+    game.connect('Host', 0)
+    const friend = game.connect('Friend', 0)
+    same('beside the Host', friend.state.lobby?.seats[0][1]?.member, friend.state.you)
+  },
+}

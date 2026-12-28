@@ -11,7 +11,7 @@ import type { Dir, Tile } from './shared/tiles.ts'
 import { cast } from './systems/abilities.ts'
 import { build, buildLine, needsWork, remove } from './systems/building.ts'
 import { buyTalent, gift, setRally, train, untrain } from './systems/economy.ts'
-import { snap } from './systems/geometry.ts'
+import { snap, wins } from './systems/geometry.ts'
 import { halt, setOff, type Trip } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
 import { canSee } from './systems/vision.ts'
@@ -158,7 +158,10 @@ function tell(body: Body, task: Body['task']): void {
 /** A group lands in rows round the place, facing its Team's way, so both Teams' groups stand the same. */
 function march(world: World, team: TeamId, bodies: Body[], to: Point, how: 'move' | 'attackMove'): void {
   const { forward, ground } = world.teams[team]
-  const sorted = [...bodies].sort((a, b) => bodyOf(a.kind).radius - bodyOf(b.kind).radius)
+  // by where they stand, and never by how they were listed: ids are scattered, so that would favor a Team at random
+  const sorted = [...bodies].sort(
+    (a, b) => bodyOf(a.kind).radius - bodyOf(b.kind).radius || (wins(a, b, forward) ? -1 : wins(b, a, forward) ? 1 : 0),
+  )
   const across = Math.ceil(Math.sqrt(sorted.length))
   const gap = TUNING.formation * forward
   const trips = sorted.map((body, i): Trip => {

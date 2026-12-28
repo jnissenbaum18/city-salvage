@@ -5,11 +5,10 @@ import { changesBetween } from '../changes.ts'
 import type { LobbyState } from '../lobby-state.ts'
 import { parseToServer, type ToClient, type ToServer } from '../protocol.ts'
 import { TICKS_PER_SECOND, type PlayerId, type Point } from '../sim/basics.ts'
-import type { CombatTest } from '../sim/content/combat-test.ts'
 import { worldSize, type Grid } from '../sim/map/shape.ts'
 import type { Match } from '../sim/match.ts'
 import type { View } from '../sim/view.ts'
-import type { PlayerSetup } from '../sim/world.ts'
+import type { MatchOptions, MatchPlayer } from './matches.ts'
 import { addMember, createLobby, pickHost, removeMember, seatWaiting, setSeat, setupMatch, sit } from './lobby.ts'
 
 export type Connection = { send(text: string): void; close(): void }
@@ -47,7 +46,7 @@ function onMap(map: Grid, { x, y }: Point): boolean {
   return x <= width && y <= height
 }
 
-export function createServer(startMatch: (players: PlayerSetup[], test: CombatTest) => Match): GameServer {
+export function createServer(startMatch: (players: MatchPlayer[], options: MatchOptions) => Match): GameServer {
   let now = 0
   let nextMember = 1
   const rooms = new Map<string, Room>()
@@ -146,7 +145,8 @@ export function createServer(startMatch: (players: PlayerSetup[], test: CombatTe
       send(by, { type: 'notice', text: setup.problem })
       return
     }
-    const match = startMatch(setup.players.map(({ name, team, ai }) => ({ name, team, ai })), room.lobby.test)
+    const { test, difficulty } = room.lobby
+    const match = startMatch(setup.players.map(({ member: _member, ...player }) => player), { test, difficulty })
     const playerOf = new Map<number, PlayerId>()
     setup.players.forEach(({ member }, index) => { if (member !== null) playerOf.set(member, index as PlayerId) })
     room.playing = { match, playerOf, over: false }
@@ -200,6 +200,14 @@ export function createServer(startMatch: (players: PlayerSetup[], test: CombatTe
         return
       case 'setTest':
         if (host) lobby.test = message.test
+        else problem = 'Only the host can change that'
+        break
+      case 'setDifficulty':
+        if (host) lobby.difficulty = message.difficulty
+        else problem = 'Only the host can change that'
+        break
+      case 'setLean':
+        if (host) lobby.seats[message.team][message.seat]!.lean = message.lean
         else problem = 'Only the host can change that'
         break
       case 'name': {

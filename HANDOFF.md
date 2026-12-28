@@ -2,10 +2,10 @@
 
 ## Start here
 
-**Phases 0 to 2 are built and approved. Phase 3 is built on `phase-3-economy`. Phase 4 is next.** Keep this section current at the end of every session.
+**Phases 0 to 2 are built and approved. Phases 3 and 4 are built, on `phase-3-economy` and `phase-4-ai` on top of it. Phase 5 is next.** Keep this section current at the end of every session.
 
-1. **Start from `phase-3-economy`,** or from `main` once it's merged.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (236, about a minute). Needs Node 22.18 or later.
+1. **Start from the newest `phase-*` branch,** or from `main` once they're merged.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (249, about two minutes). Needs Node 22.18 or later.
 3. **Ask James what's open in [Ask James first](#ask-james-first).** Nothing there blocks the rebuild.
 4. **Getting work to and from James's repo:** follow [docs/james-git-sync.md](docs/james-git-sync.md). Don't invent another way.
 5. **What Peter was told last:** [feedback, 27 Dec](docs/feedback/2026-12-27-james-update-for-peter.md). Notes for Peter go in `docs/feedback/`.
@@ -20,6 +20,7 @@
 | 1. Skeleton | `phase-1-skeleton`, on top of it | Server, lobby, fair seeded maps, movement, fog of war, reconnecting, a Menu with edge scrolling | Yes, with changes, all made |
 | 2. Combat | `phase-2-combat`, on top of that | Five structural fixes, then attacks, abilities, Grunts, Towers, monsters, respawns, Siege time, win, lose and draw | Approved, 27 Dec |
 | 3. Economy and basic refining | `phase-3-economy` | Gold, XP and Levels, every talent whose effect exists, placement, Builders, training, Belts and basic refining, inventories, upgrade looks, the panels | **Not yet:** review waived until the rebuild is done |
+| 4. Basic AI | `phase-4-ai` | Computer players that play from a View, difficulty, takeover for someone who drops out, `npm run host` | **Not yet:** review waived |
 
 The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pushes and opens the PRs, so check the remote branches in what you were sent.
 
@@ -27,8 +28,7 @@ The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pus
 
 | Phase | What | Blocked on |
 |---|---|---|
-| **4. Basic AI (next)** | An opponent that plays from a View. **First playable PvE, then a playtest with Peter** | Difficulty (Open). Two-computer play is in this phase |
-| 5. Advanced factory | Splitters, Underpasses, Fletcher, Archer Towers, Steelworks, wreckage, repair | A control for repair, now that `R` isn't one |
+| **5. Advanced factory (next)** | Splitters, Underpasses, Fletcher, Archer Towers, Steelworks, wreckage, repair | A control for repair, now that `R` isn't one |
 | 6. Full content | Seven army Units, every talent, gear and Forge, big monster, contested nodes | Talent budget (Peter) |
 | 7. Full PvE | AI roles, teammates, difficulty, UI polish | Question 7 of 23 Dec (Peter) |
 | Then. Smoothing | The bug list below, then balance | |
@@ -41,6 +41,14 @@ The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pus
 - **Exit test, played in a browser by mouse and keys:** talent, Gold Mine, Quarry to Masonry to Core by dragged Belts, Barracks, Grunts, and a cut Belt stopping the stone.
 - **Talents marked `soon`** wait for the phase that builds what they give.
 - **Fixed from the bug list on the way:** 1 (Dashes go first), 6, 7 (monsters' health is a percentage), 8 and 12.
+
+### What phase 4 built
+
+- **Where to read:** `src/ai/` (`computers` is the way in, then `base`, `lines`, `war`), `src/server/matches.ts`, `tools/host.ts`, `scenarios/ai.ts`.
+- **AI gets a View and sends Orders.** A scenario fails if it imports anything more, and another if what it can't see changes an Order.
+- **Fairness fixes in the rules, found by mirrored AI matches:** formations no longer follow id order, and a View rounds pixels evenly for both Teams.
+- **`npm run host`** serves the network and prints links, with a tunnel if `cloudflared` is installed. A link for a Team opens a seat on it.
+- **James, 27 Dec: get it playable, don't balance.** Don't spend testing time on AI batches until he asks.
 
 ### Ask James first
 
@@ -216,6 +224,8 @@ Question 2, the XP system, is settled above.
 - **AI balance under fog.** The prototype's AI saw the whole map, so its match results won't carry over.
 
 ## Balance: left for future passes
+
+**The rewrite's AI, 27 Dec, for the balance pass:** with the seeds `npm run batch` uses, one side's computer players made much stronger choices (5v5: Blue 15 of 16). With their random seeds swapped it was Red 16 of 16, and with the same choices on both sides matches mirror exactly, so it's the bots' choices and not the rules. Not tuned, at James's word.
 
 James decided on 26 Dec not to balance either of these yet. Don't tune for them until James asks. Numbers are from 32 AI 5v5s on the prototype.
 

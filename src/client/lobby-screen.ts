@@ -1,10 +1,12 @@
 // The lobby. Only what changed is replaced, so that typing and clicks are never cut off by someone else's update.
 // Built from elements, never from text, so a name can't become markup.
 
+import { DIFFICULTIES, DIFFICULTY_LABELS, type Difficulty } from '../difficulty.ts'
 import type { ToServer } from '../protocol.ts'
 import type { Member, SeatKind } from '../lobby-state.ts'
 import { TEAMS, type TeamId } from '../sim/basics.ts'
 import { COMBAT_TEST, type CombatTest } from '../sim/content/combat-test.ts'
+import { BRANCHES, BRANCH_NAMES, type Branch } from '../sim/content/talents.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { TEAM_LOOK } from './look.ts'
 import type { State } from './state.ts'
@@ -18,7 +20,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', class
 
 const KINDS: Record<SeatKind, string> = {
   open: 'Open for a person',
-  ai: 'AI (only defends itself until phase 4)',
+  ai: 'AI',
   closed: 'Closed',
 }
 
@@ -63,8 +65,20 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
   }
   pickTest.onchange = () => send({ type: 'setTest', test: pickTest.value as CombatTest })
   testing.append(pickTest, element('small', `For trying fights: ${COMBAT_TEST.grunts} Grunts and a Tower a Team, all four abilities, and Cores at ${COMBAT_TEST.coreHealth * 100}% health.`))
-  for (const part of [teams, waiting, testing, start, end]) part.hidden = true
-  into.replaceChildren(message, teams, waiting, testing, start, end)
+  const level = element('label', 'Difficulty ', 'testing')
+  const pickLevel = element('select')
+  pickLevel.id = 'difficulty'
+  for (const value of DIFFICULTIES) {
+    const option = element('option', DIFFICULTY_LABELS[value])
+    option.value = value
+    pickLevel.append(option)
+  }
+  pickLevel.onchange = () => send({ type: 'setDifficulty', difficulty: pickLevel.value as Difficulty })
+  level.append(pickLevel, element('small', 'Open seats nobody takes are played by AI. Difficulty is for a Team with no people: AI beside people earns what they do.'))
+  const invite = element('p', '', 'note invite')
+  invite.id = 'invite'
+  for (const part of [teams, waiting, level, invite, testing, start, end]) part.hidden = true
+  into.replaceChildren(message, teams, waiting, level, invite, testing, start, end)
 
   return ({ lobby, you }) => {
     if (!lobby) return
@@ -72,6 +86,17 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     teams.hidden = lobby.playing
     testing.hidden = lobby.playing
     pickTest.disabled = !host
+    level.hidden = lobby.playing
+    pickLevel.disabled = !host
+    pickLevel.value = lobby.difficulty
+    invite.hidden = lobby.playing || !host
+    if (!invite.hidden && !invite.textContent) {
+      const link = new URL(location.pathname, location.origin)
+      link.searchParams.set('room', new URLSearchParams(location.search).get('room') ?? 'main')
+      invite.textContent = ['localhost', '127.0.0.1'].includes(location.hostname)
+        ? 'To play from another computer, start the game with: npm run host. It prints the links to send.'
+        : `To invite someone, send ${link.href}&team=blue for Blue, or ${link.href}&team=red for Red.`
+    }
     pickTest.value = lobby.test
     start.hidden = lobby.playing || !host
     end.hidden = !lobby.playing || !host
@@ -86,7 +111,7 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     waiting.textContent = `Waiting for a seat: ${unseated.map((m) => (m.id === you ? `${m.name} (you)` : describe(m))).join(', ')}`
 
     for (const team of TEAMS) {
-      lobby.seats[team].forEach(({ kind, member }, seat) => {
+      lobby.seats[team].forEach(({ kind, member, lean }, seat) => {
         const row = rows[team][seat]!
         const person = lobby.members.find((m) => m.id === member)
         const mine = person !== undefined && person.id === you
@@ -95,12 +120,12 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
           ? 'mine'
           : person
             ? JSON.stringify([describe(person), person.id === lobby.host])
-            : JSON.stringify([kind, host])
+            : JSON.stringify([kind, host, lean])
         if (shows !== row.shown) {
           row.shown = shows
           if (mine) row.box.replaceChildren(...yourRow(person.name))
           else if (person) row.box.replaceChildren(element('b', describe(person)), element('small', person.id === lobby.host ? 'host' : 'joined'))
-          else row.box.replaceChildren(...emptyRow(team, seat, kind, host))
+          else row.box.replaceChildren(...emptyRow(team, seat, kind, lean, host))
         }
         if (mine) row.box.querySelector('small')!.textContent = host ? 'you, the host' : 'you'
       })
@@ -117,7 +142,7 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     return [name, element('small')]
   }
 
-  function emptyRow(team: TeamId, seat: number, kind: SeatKind, host: boolean): HTMLElement[] {
+  function emptyRow(team: TeamId, seat: number, kind: SeatKind, lean: Branch | null, host: boolean): HTMLElement[] {
     const made: HTMLElement[] = []
     if (host) {
       const select = element('select')
@@ -132,6 +157,19 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
       made.push(select)
     } else {
       made.push(element('small', KINDS[kind]))
+    }
+    if (host && kind !== 'closed') {
+      const leans = element('select', '', 'lean')
+      leans.setAttribute('aria-label', `What AI in ${TEAM_LOOK[team].name} seat ${seat + 1} leans to`)
+      leans.title = 'What AI leans to, if it plays here'
+      for (const branch of [null, ...BRANCHES]) {
+        const option = element('option', branch ? BRANCH_NAMES[branch] : 'Any Branch')
+        option.value = branch ?? ''
+        option.selected = branch === lean
+        leans.append(option)
+      }
+      leans.onchange = () => send({ type: 'setLean', team, seat, lean: (leans.value || null) as Branch | null })
+      made.push(leans)
     }
     if (kind === 'open') {
       const here = element('button', 'Sit here')

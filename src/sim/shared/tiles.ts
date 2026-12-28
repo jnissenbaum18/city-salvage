@@ -2,9 +2,8 @@
 
 import type { Area, Point } from '../basics.ts'
 import { buildingOf, type BuildingKind } from '../content/kinds.ts'
-import type { NodeKind } from '../content/map.ts'
 import type { Grid } from '../map/shape.ts'
-import type { GameMap } from '../map/types.ts'
+import type { GameMap, MapNode } from '../map/types.ts'
 
 /** A whole tile, by its column and row. */
 export type Tile = { x: number; y: number }
@@ -72,7 +71,7 @@ export const hasPorts = (kind: BuildingKind): boolean => {
 
 export type Survey = {
   /** What node each tile is part of. */
-  node: (NodeKind | null)[]
+  node: (MapNode['kind'] | null)[]
   /** 1 where there's rock nobody can use. */
   rock: Uint8Array
 }
@@ -82,7 +81,7 @@ const surveys = new WeakMap<GameMap, { rocks: Area[]; survey: Survey }>()
 export function surveyOf(map: GameMap): Survey {
   const known = surveys.get(map)
   if (known && known.rocks === map.rocks) return known.survey
-  const node = new Array<NodeKind | null>(map.width * map.height).fill(null)
+  const node = new Array<MapNode['kind'] | null>(map.width * map.height).fill(null)
   const rock = new Uint8Array(map.width * map.height)
   for (const area of map.nodes) for (const tile of tilesOf(area)) if (onGrid(map, tile)) node[indexOf(map, tile)] = area.kind
   for (const area of map.rocks) for (const tile of tilesOf(area)) if (onGrid(map, tile)) rock[indexOf(map, tile)] = 1

@@ -12,6 +12,7 @@ import type { Counts, Good, Item } from './content/items.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
+import { worldSize, type Grid } from './map/shape.ts'
 import type { Dir } from './shared/tiles.ts'
 import { toNextLevel } from './systems/rewards.ts'
 import { isBuilt, lookOf, populationRoom, populationUsed, roomFor, teamLevelOf } from './systems/stats.ts'
@@ -121,13 +122,23 @@ export type View = {
   explored: number[]
 }
 
-const rounded = ({ x, y }: Point): Point => ({ x: Math.round(x), y: Math.round(y) })
+/** To whole pixels, halves away from the middle: a plain round goes one way, and would favor a Team by a pixel. */
+function roundedOn(map: Grid): (at: Point) => Point {
+  const { width, height } = worldSize(map)
+  const x0 = width / 2
+  const y0 = height / 2
+  return ({ x, y }) => ({
+    x: x0 + Math.sign(x - x0) * Math.round(Math.abs(x - x0)),
+    y: y0 + Math.sign(y - y0) * Math.round(Math.abs(y - y0)),
+  })
+}
 
 export function viewFor(world: World, id: PlayerId): View {
   const player = world.players.get(id)
   if (!player) throw new Error(`No Player ${id} in this match`)
   const team = world.teams[player.team]
   const { map } = world
+  const rounded = roundedOn(world.map)
   const levels = { 0: teamLevelOf(world.teams[0]), 1: teamLevelOf(world.teams[1]) }
 
   const entities: Seen[] = []
@@ -206,6 +217,7 @@ export function viewFor(world: World, id: PlayerId): View {
 }
 
 function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels: Record<TeamId, number>): Seen {
+  const rounded = roundedOn(world.map)
   const { id, kind, team, owner } = entity
   const body = entity.shape === 'body' ? entity : null
   const monster = body !== null && bodyOf(body.kind).role === 'monster'
@@ -228,6 +240,7 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
 }
 
 function insideOf(world: World, building: Building, viewer: PlayerId): Inside {
+  const rounded = roundedOn(world.map)
   const until = building.hitAt + ticks(TUNING.building.hitLock)
   return {
     stock: { ...building.stock },
@@ -256,6 +269,7 @@ export function witness(world: World): void {
 }
 
 function witnessed(world: World, team: Team, happening: Happening): Witnessed | null {
+  const rounded = roundedOn(world.map)
   const sees = (at: Point, whose: Side): boolean => whose === team.id || canSeePoint(world.map, team, at)
   // a building is seen by any tile of it, and so are its shots
   const seesThing = (at: Point, kind: Kind, whose: Side): boolean =>

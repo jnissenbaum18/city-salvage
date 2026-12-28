@@ -6,8 +6,10 @@
   "scripts": {
     "check": "tsc -p tsconfig.sim.json && tsc -p tsconfig.json",
     "scenarios": "node scenarios/run.ts",
+    "batch": "node tools/batch.ts",
     "build": "esbuild src/client/main.ts --bundle --format=esm --target=es2022 --outfile=dist/client.js --sourcemap --log-level=warning",
-    "start": "npm run build && node src/server/main.ts"
+    "start": "npm run build && node src/server/main.ts",
+    "host": "node tools/host.ts"
   },
   "dependencies": {
     "ws": "^8.23.2"
