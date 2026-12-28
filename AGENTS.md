@@ -2,7 +2,7 @@
 
 This repo (still named `city-salvage`) is being rewritten as **Hero, Army, Factory**, a top-down team strategy game. It used to be the Truck game, a co-op FPS + RTS. That game is parked in git tags: don't build from it.
 
-**A new session starts at [HANDOFF.md, "Start here"](HANDOFF.md#start-here-session-of-26-dec-2026-ended):** the branch to be on, what's done, what's next, what to ask James. To move work between a workspace and James's repo, follow [docs/james-git-sync.md](docs/james-git-sync.md).
+**A new session starts at [HANDOFF.md, "Start here"](HANDOFF.md#start-here):** the branch to be on, what's done, what's next, what to ask James. To move work between a workspace and James's repo, follow [docs/james-git-sync.md](docs/james-git-sync.md).
 
 Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roadmap.md](docs/roadmap.md) (the current phase) and [GLOSSARY.md](GLOSSARY.md) (the game's terms; use them) before changing anything.
 
@@ -15,7 +15,9 @@ Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roa
 
 ## Rules that always hold
 
-- **Rewards come when something is finished,** through the building that made it. Moving items never earns gold or XP.
+- **Rewards come when something is finished,** through the building that made it. Every item made pays XP. Making items never pays gold, and moving them earns nothing.
+- **Follow Factorio's rules where possible** for items, belts and buildings.
+- **Build only on free tiles,** and never on a forest.
 - **Items never record an owner.** Don't add producer or player fields to items.
 - **One split, for XP and kill gold:** the earner keeps half, and the other half is divided evenly across the team, earner included. HANDOFF.md lists the only exceptions.
 - **AI obeys fog of war.** It gets its team's view and sends the orders a person could.
@@ -27,6 +29,7 @@ Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roa
 
 - Keep testing light until the refactor is finished: type-check, scenarios and one browser pass. List small bugs in HANDOFF.md for the smoothing pass instead of fixing them.
 - One roadmap phase at a time, on its own branch. Stop for James's review at the end of each.
+- Notes and updates for Peter go in `docs/feedback/`.
 - Port behavior from the prototype. Don't copy its code wholesale.
 - The prototypes are references. Change one only when James asks.
 - Every rule gets a named scenario. After any change, run `npm run check` and `npm run scenarios`. The PvP guard (`scenarios/leaks.ts`) and fairness (`scenarios/fairness.ts`) must always pass.

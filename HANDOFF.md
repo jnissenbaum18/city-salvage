@@ -1,15 +1,15 @@
 # Hero, Army, Factory: handoff
 
-## Start here (session of 26 Dec 2026 ended)
+## Start here
 
-**Phases 0, 1 and 2 are built. Phase 3 hasn't started, and waits for James to say so.** Keep this section current at the end of every session.
+**Phases 0 to 2 are built and approved. Phase 3 has started on `phase-3-economy`.** Keep this section current at the end of every session.
 
-1. **Start from `main`,** or a newer `phase-*` branch if there is one. Phases 0 to 2 were merged into it on 26 Dec, and Peter's reply is only there.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (147, about 45 seconds). Needs Node 22.18 or later.
-3. **Ask James the questions in [Ask James first](#ask-james-first)** before building phase 3.
+1. **Start from `phase-3-economy`,** or from `main` once it's merged.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (159, about 45 seconds). Needs Node 22.18 or later.
+3. **Ask James what's open in [Ask James first](#ask-james-first).** Question 1 blocks removal and inventories, and nothing else in phase 3.
 4. **Getting work to and from James's repo:** follow [docs/james-git-sync.md](docs/james-git-sync.md). Don't invent another way.
-5. **What Peter was told:** [progress for Peter, 26 Dec](docs/ideas/2026-12-26-james-progress-for-peter.md).
-6. **Peter has replied. Tell James first:** [Peter's reply, 26 Dec](docs/ideas/2026-12-26-peter-reply-to-james.md). Peter agrees with A to E, and asks for two-computer play in phase 4.
+5. **What Peter was told last:** [feedback, 27 Dec](docs/feedback/2026-12-27-james-update-for-peter.md). Notes for Peter go in `docs/feedback/`.
+6. **Waiting on Peter:** the flag on no gold for making items, and the seven questions of 23 Dec.
 
 ### Done
 
@@ -17,7 +17,7 @@
 |---|---|---|---|
 | 0. Cleanup | `hero-army-factory-refactory` (off main, with Peter's prototype branch merged in) | Truck game removed and kept in three tags. New docs. James's prototype has the 26 Dec rules: the split, pay on kill, pay on production, the removal lock | Went on to phase 1 |
 | 1. Skeleton | `phase-1-skeleton`, on top of it | Server, lobby, fair seeded maps, movement, fog of war, reconnecting, a Menu with edge scrolling | Yes, with changes, all made |
-| 2. Combat | `phase-2-combat`, on top of that | Five structural fixes, then attacks, abilities, Grunts, Towers, monsters, respawns, Siege time, win, lose and draw | **Not yet** |
+| 2. Combat | `phase-2-combat`, on top of that | Five structural fixes, then attacks, abilities, Grunts, Towers, monsters, respawns, Siege time, win, lose and draw | Approved, 27 Dec |
 
 All three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pushes and opens the PRs, so check the remote branches in what you were sent.
 
@@ -25,11 +25,11 @@ All three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pushes an
 
 | Phase | What | Blocked on |
 |---|---|---|
-| **3. Economy and basic refining (next)** | See the checklist below | Questions 1 to 4 and 7 below |
+| **3. Economy and basic refining (started)** | See the checklist below | Question 1, for removal only |
 | 4. Basic AI | An opponent that plays from a View. **First playable PvE, then a playtest with Peter** | Difficulty (Open). **Two-computer hosting, which isn't on the roadmap before "Later"** |
-| 5. Advanced factory | Splitters, Underpasses, Fletcher, Archer Towers, Steelworks, wreckage, repair | What `R` does (Open) |
+| 5. Advanced factory | Splitters, Underpasses, Fletcher, Archer Towers, Steelworks, wreckage, repair | A control for repair, now that `R` isn't one |
 | 6. Full content | Seven army Units, every talent, gear and Forge, big monster, contested nodes | Talent budget (Peter) |
-| 7. Full PvE | AI roles, teammates, difficulty, UI polish | Question 7 (Peter) |
+| 7. Full PvE | AI roles, teammates, difficulty, UI polish | Question 7 of 23 Dec (Peter) |
 | Then. Smoothing | The bug list below, then balance | |
 | Later | PvP, team requests, hosting, security | |
 
@@ -38,13 +38,18 @@ All three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pushes an
 Branch `phase-3-economy` from `main`. The [roadmap](docs/roadmap.md) has the exit test.
 
 - [ ] Gold: starting, passive, Gold Mines (owner in full, half to each teammate), gifts with their 20% tax (not the rounding bug).
-- [ ] XP, levels and team levels. One split function for XP and kill gold, paid in `die()` in `src/sim/systems/combat.ts`.
+- [x] XP, Levels and Team levels, by the one split (`src/sim/systems/rewards.ts`). Kills pay in `die()`.
+- [ ] What Levels and Team levels give: Champion health and damage, Units, Towers, build area, population, points.
+- [ ] Kill gold in `die()`, through `splitShares`. The big monster's exception comes in phase 6.
+- [ ] Walkability, before placement: Belts are walkable by all and Walls by their own Team. Today every building is solid to everyone (`refreshTerrain`, and `slide` in movement).
 - [ ] Talent system, with the talents whose effects exist by then. E and R then come from talents.
-- [ ] Placement: build area, fog-safe preview, the forest rule for players, the contested-node rule.
+- [ ] Placement: build area, fog-safe preview, free tiles only (no building on a forest, only a Gold Mine on a vein, only a Quarry on rock), the contested-node rule.
 - [ ] Builders, construction, Barracks and training, rally points, Houses and population, Walls.
-- [ ] `X` removal, with the 10-second lock after a hit, including replacing.
-- [ ] Basic refining: Quarry, Lumber Camp, Masonry, Sawmill, Belts, Ports, Storage, production rewards. Items have no owner.
+- [ ] `X` removal, with the 10-second lock after a hit, including replacing. Inventories and items on the ground wait for question 1.
+- [ ] Basic refining: Quarry, Lumber Camp, Masonry, Sawmill, Belts, Ports, Storage. Call `rewardMade` as items land in an output buffer, which every building that makes items has. No gold for items. Items have no owner.
 - [ ] Scenarios for each rule and every XP source so far. Extend the PvP guard to gold, items, building progress and training.
+- [ ] `R` turns while placing, and is otherwise the ultimate.
+- [ ] Every upgrade shows, built with the upgrade, in simple shapes for now.
 - [ ] Client: build and army menus, placement, talent tree, top bar.
 - [ ] One browser pass, then host it for James and stop for review.
 
@@ -52,27 +57,37 @@ Branch `phase-3-economy` from `main`. The [roadmap](docs/roadmap.md) has the exi
 
 | # | Question | Needed by | Claude's suggestion |
 |---|---|---|---|
-| 1 | **Production can still be farmed** by destroying what it makes. With storage full, removing the output belt each time took a Quarry from 30 to 1,420 XP in 5 minutes, and a Masonry from 5 to 205 gold. Claude had told James this couldn't happen | Phase 3 | A building doesn't start a cycle while the Team's storage for what its line makes is full |
-| 2 | **Paying on production pays chains twice or more.** A plank made into arrows pays 3.2 gold where it paid 1.6, and a steel pays 4.8 where it paid 1.6. Claude didn't point this out when recommending the rule | Phase 3 to know, phase 5 to build | Decide whether that's wanted. If not, pay only at the first refinery |
-| 3 | Should Gold Mine gold use the one split, or keep owner in full and half to each teammate? | Phase 3 | Keep it until balance |
-| 4 | Confirm [Claude's readings](#claudes-readings-not-confirmed-by-james) | Phase 3 | |
-| 5 | How do James and Peter playtest phase 4 from two computers? The server is local only and the host script wasn't ported | Phase 4 | Port `tools/host.ts` from `truck-game-final` in phase 4. **Peter asks for this too** |
-| 6 | **Answered:** Peter replied on 26 Dec and agrees with A to E, including the change to their XP proposal ([reply](docs/ideas/2026-12-26-peter-reply-to-james.md)) | | |
-| 7 | **Peter's new rule, 27 Dec:** every upgrade changes how the thing looks, enough to make clear what the upgrade was. Upgraded buildings keep their footprint and get a more intricate outside, as between ages in Age of Empires 2 but less extreme. The more something costs, the more impressive it looks. Does James agree? ([spec](docs/ideas/2026-12-22-hero-army-factory-spec.md#proposed-rule-every-upgrade-shows-27-dec-2026)) | Phase 3 | Yes. Give each upgrade its look when it's built, with simple shapes until there's real art |
+| 1 | **Factorio's removal rule doesn't stop XP farming by itself.** See [below](#question-1-removal-and-farming) | Removal, in phase 3 | With a full inventory, you can't remove something that has items in it |
+| 5 | How do James and Peter playtest phase 4 from two computers? **Peter asks for this too** | Phase 4 | A small host script. `HOST=0.0.0.0 npm start` already served two browsers over a network address on one machine, and the client worked through an HTTPS proxy, so a `cloudflared` tunnel should need no game changes (not tried) |
+| 8 | Confirm [Claude's readings of 27 Dec](#claudes-readings-of-27-dec-not-confirmed-by-james) | Phase 3's placement and factory | Keep them |
+| 9 | Difficulty from income and timing? James didn't object on 27 Dec, after being told it could wait | Phase 4 | Decide then |
 
-### Claude's readings, not confirmed by James
+Answered on 27 Dec: 2 (every step pays XP, and none pays gold), 3 (Gold Mines stay as they are), 4 (the earlier readings are fine, except forests and Fletcher XP), 7 (every upgrade shows). Answered on 26 Dec: 6.
 
-These are in the code or rules, and James didn't address them one by one.
+### Question 1: removal and farming
 
-- A kill is worth what hits and kill paid together before (1.8 times the value in XP, 0.42 in gold), so pay wasn't cut.
-- Refineries give gold and no XP. "XP is rewarded when produced" was read as being about timing.
-- A Core's kill is divided evenly. The big monster's bonus goes to everyone in full. Fletcher XP stays personal (as in James's 23 Dec note).
-- No building but Belts, Splitters and Underpasses goes on a forest.
-- Difficulty comes from income and timing.
-- The removal lock also covers replacing a belt with a Splitter or Underpass.
-- The client is Canvas 2D (in the plan James approved). GitHub issue #10, on the engine, may still be open.
-- Phase 2's simultaneous hits, tie rules and the Combat test.
-- No mouse capture, and the 120 ms wait before edge scrolling.
+James, 27 Dec: follow Factorio where possible. A destroyed building's items, belts included, land on the ground. A removed building's items go into the remover's inventory, and around their Champion if it's full. James asked whether this fixes farming. **It doesn't:** each removal still frees an output slot, and the ground never fills.
+
+Tested on a copy of the prototype with the 27 Dec rewards, one player, an assumed 20-slot inventory. XP after 5 and 15 minutes:
+
+| What the player does | James's rule | Full inventory blocks removal |
+|---|--:|--:|
+| Remove a Quarry's output belt each time | 710, then 2,140 | 120, then 120 |
+| The same after a Quarry and Masonry | 1,415, then 4,275 | 285, then 285 |
+| Remove and rebuild the Quarry | 710, then 2,140 | 105, then 105 |
+| An honest line with room in storage | 1,415, then 4,275 | 1,415, then 4,275 |
+| An honest line with storage full | 115, then 115 | 115, then 115 |
+
+The suggestion changes only what happens when the inventory is full. Empty things can still be removed and destroyed buildings still spill. For it to hold, dying mustn't empty an inventory, and there can't be a plain drop key. Neither is decided, nor is the inventory's size.
+
+### Claude's readings of 27 Dec, not confirmed by James
+
+- **Arrows pay an item each,** so a Fletcher's cycle pays 10.
+- **A Gold Mine still gives 10 XP a cycle:** it makes no items, so it wasn't part of the reduction.
+- **"Reduce the numbers to compensate" meant item XP.** Kills and level costs are unchanged.
+- **Free tiles rule out every node,** so Belts don't cross rock patches or gold veins either.
+- **Replacing your own Belt with a Splitter or Underpass is still allowed,** though its tile isn't free, because James kept the lock on replacing.
+- **Turning a placed building has no key,** since `R` only turns while placing.
 
 ### How James works
 
@@ -91,7 +106,9 @@ These are in the code or rules, and James didn't address them one by one.
 - The last camera fix (no empty space past the map's edge), by hand or browser test.
 - In phase 2's browser tests: clicking an enemy on the main map, zoom, middle-drag, Siege time.
 - GitHub issues and wayfinder maps: none could be read in the session. #2, #4, #10, #12 and #18 are mentioned in the old notes and may be out of date.
-- The checks run on the prototype's rule changes (payout, XP, gold, lock) were throwaway scripts and aren't in the repo. Phase 3's scenarios replace them.
+- The checks run on the prototype's rule changes (payout, XP, gold, lock, and on 27 Dec free tiles, farming and AI batches) were throwaway scripts and aren't in the repo. Phase 3's scenarios replace them.
+- 27 Dec's prototype changes by hand. It loaded and ran in headless Firefox without errors, and headless Chromium was too slow to play it here, before and after the change.
+- Steel end to end in a match (the AI can't make it), and drawing or dragging Belts round nodes by mouse.
 
 ---
 
@@ -109,7 +126,7 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 
 - **In:** attacks, attack-move and attack Orders, the six base abilities, the starting Grunts, Towers, monsters and Camps that come back, Champions healing and respawning, Siege time, winning, losing and a draw.
 - **Where to read:** `src/sim/match.ts` (the order of a tick), `src/sim/systems/behavior.ts` (what a body does), `src/sim/systems/combat.ts` (hits), `src/sim/content/kinds.ts` (the numbers).
-- **Waiting for phase 3:** XP, gold, levels, team levels and talents. `die()` in `combat.ts` is where a kill will pay. E and R are talents, so a normal match has only Q and W. Nothing can be built, so a normal match has no Towers.
+- **Waiting for phase 3:** gold and talents (XP and Levels came on 27 Dec). `die()` in `combat.ts` is where a kill pays. E and R are talents, so a normal match has only Q and W. Nothing can be built, so a normal match has no Towers.
 - **The Combat test** is a Host's option in the Lobby, off by default: 30 more Grunts and a Tower a Team, all four abilities, and Cores at a quarter health. It's for playtesting before economy and AI, and isn't balance.
 
 ### How combat differs from the prototype, on purpose
@@ -135,10 +152,17 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | That split is the general rule for XP, including destroying buildings | James, 26 Dec | Yes, agreed 26 Dec |
 | A building hit in the last 10 seconds can't be removed with `X`, or replaced by a Splitter or Underpass, so kills can't be denied | James, 26 Dec. Replacing is Claude's addition: the same exploit by another key | No |
 | Production pays when it finishes, never on delivery. Items have no owner | James, 26 Dec | No |
+| Every item made pays XP at every step of a chain, by the split, Fletchers included, and less per item to compensate (5) | James, 27 Dec. The number is Claude's | No |
+| Making items pays no gold | James, 27 Dec | **No: flagged for them** |
+| Gold Mine gold stays owner in full, half to each teammate | James, 27 Dec | No |
+| Buildings only go on free tiles, and none on a forest | James, 27 Dec | No |
+| `R` turns while placing, and is otherwise the ultimate. James foresees problems and chose it to keep moving | James, 27 Dec | No |
+| Every upgrade shows | Peter proposed, James agreed 27 Dec | Their proposal |
+| Follow Factorio's rules where possible | James, 27 Dec | No |
+| The earlier readings: kill values, even Core kills, the big monster bonus in full, the lock on replacing, Canvas 2D, phase 2's combat calls, input | James, 27 Dec: "the rest is fine" | No |
 | AI obeys fog of war | James, 26 Dec | No |
 | Difficulty comes from income and timing | Claude's default, not confirmed | No |
 | A Lumber Camp goes next to a forest, never on it | James, 26 Dec | The rule is in the 23 Dec note |
-| No other building goes on a forest. Belts, Splitters and Underpasses may | Claude's default, not confirmed | No |
 | Basic refining is built in phase 3, so the phase 4 playtest can test the Engineer | James, 26 Dec | No |
 | PvE first, on a design that allows PvP without a rewrite | James, 26 Dec | Yes, agreed 26 Dec |
 | Remove the Truck game from the tree and keep it in tags | James, 26 Dec | Yes, agreed 26 Dec |
@@ -150,19 +174,24 @@ Whoever earns XP keeps half, and the other half is divided evenly across the tea
 
 | Source | Who is the earner | Split |
 |---|---|---|
-| Gold Mine, Quarry or Lumber Camp cycle | The building's owner | The rule |
+| Each item made, at any step of a chain: 5 | The owner of the building that made it | The rule |
+| Gold Mine cycle: 10 | The building's owner | The rule |
 | Killing a monster | The Champion's player, or the owner of the Unit, Tower or Archer Tower | The rule |
 | Killing a Unit or Champion | The Champion's player, or the owner of the Unit, Tower or Archer Tower | The rule |
 | Destroying a building | The same | The rule |
 | **Exception:** a kill by a team's own Core | The team, since nobody owns the Core | All of it divided evenly |
-| **Exception:** Fletcher cycle | The Fletcher's owner | Personal |
 | **Exception:** big monster bonus | Every player on the team | Each gets it in full, as well as the kill XP |
 
 A kill pays 1.8 times the victim's value in XP and 0.42 times in gold. Hits pay neither. Kill gold uses the same split as XP: the killer keeps half and the other half is divided evenly across the team, killer included, or all of it evenly for a Core kill. Looters and the behind bonus raise the amount before it's split. If nobody on a team lands the kill (a monster does), nothing is paid. An owner can't get out of a kill by removing the building: every hit, from anyone, locks removal and replacement of that building for 10 seconds.
 
 ### Production rewards
 
-Anything earned from making something is awarded when it's finished, through the building that made it. Belts and deliveries earn nothing. **It can still be farmed, and pays chains more than once: questions 1 and 2 in [Ask James first](#ask-james-first).** An item is only a type and a place. The numbers are in the [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md#agreed-change-production-rewards-26-dec-2026).
+- **Every item pays 5 XP as it lands in the output buffer of the building that made it,** wherever it is in a chain. The owner is the earner.
+- **Making items pays no gold.** Gold Mines make gold, not items, and pay as before.
+- **Belts and deliveries earn nothing.** An item is only a type and a place.
+- **It can still be farmed by removal:** [question 1](#question-1-removal-and-farming).
+
+Why 5: it used to be 10 a raw item, and a stone or plank is two items, so their totals stay at 10. Two arrows stay at 20. A steel goes from 20 to 25.
 
 ### Fog of war
 
@@ -190,7 +219,7 @@ Question 2, the XP system, is settled above.
 
 ## Open
 
-- **What `R` does with a factory building or wreckage selected.** It's both rotate or repair and the ultimate. Decide by phase 5.
+- **How to repair wreckage.** `R` no longer does it. Decide by phase 5.
 - **What difficulty's income setting covers.** In the prototype it's only mining and passive gold, though the lobby says all earnings. Decide by phase 4.
 - **Not yet reviewed:** repair details, talent numbers, passive gold and Healer strength, all flagged in the progress note.
 - **AI balance under fog.** The prototype's AI saw the whole map, so its match results won't carry over.
@@ -235,7 +264,9 @@ From the review of phase 2, each reproduced by the reviewer and none fixed:
 `prototypes/hero-army-factory-2.html` differs from the decisions above in these ways:
 
 - The AI sees the whole map. Only team 0 has vision at all.
-- Lumber Camps and other buildings can be placed on forests. The AI's building plan depends on it: with only the rule fixed it builds no Lumber Camps, so fix its placement too.
+- Removing or destroying a building destroys the items in it (question 1).
+- `R` still turns a selected building and repairs wreckage.
+- Most upgrades don't show.
 
 ## Known bugs: don't port these
 
@@ -244,7 +275,7 @@ From the review of phase 2, each reproduced by the reviewer and none fixed:
 | Strong walls' range bonus is given by Fast works | `rangeOf` tests Engineer step index 2, should be 3 |
 | Belt animation speeds up with Underpass instead of Fast works | `belt()` tests index 1, should be 2 |
 | Key 3 selects the team's or the enemy's Builders | `Sim.own(s, ME, 'builder')` passes a player where a team is expected. It should list the player's own |
-| `R` doesn't cast the ultimate while a factory building or wreckage is selected (see Open) | The keydown handler |
+| `R` doesn't cast the ultimate while a factory building or wreckage is selected (decided 27 Dec) | The keydown handler |
 | AI never plans Second wind or Levies, and rarely gets Warden or Hunter | `LEAN` and `LEAN_TEAM` are shorter than the Branches |
 | Difficulty's income multiplier reaches only mining and passive gold (see Open). Attack timing also changes with difficulty, as intended | `income`, `wave` |
 | The end screen credits delivered stone and planks to the last belt's owner | `goodIn`. It also drives the "Connect it with belts" hint |

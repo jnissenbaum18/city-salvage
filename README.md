@@ -4,7 +4,7 @@ A top-down team strategy game in the browser: League of Legends meets Factorio. 
 
 *Working title. The repo is still called `city-salvage`, after the game it replaced.*
 
-**Status:** being rewritten from prototypes. Phase 2 of the [roadmap](docs/roadmap.md) runs: a lobby, a new fair map every match, fog of war, and combat you can win or lose. There's no economy or AI yet, so it isn't the whole game yet.
+**Status:** being rewritten from prototypes. Phases 0 to 2 of the [roadmap](docs/roadmap.md) are done and phase 3 has started: a lobby, a new fair map every match, fog of war, combat you can win or lose, and XP for kills. There's no economy or AI yet, so it isn't the whole game yet.
 
 ## Run the rewrite
 
@@ -30,6 +30,7 @@ npm run scenarios   # plays every rule, including the PvP guard
 ## Read first
 
 - [HANDOFF.md](HANDOFF.md): where to start, what's decided, what's open, known bugs.
+- [Update for Peter, 27 Dec](docs/feedback/2026-12-27-james-update-for-peter.md): the newest, with a flag for them.
 - [Progress for Peter, 26 Dec](docs/ideas/2026-12-26-james-progress-for-peter.md): what changed, and what needs deciding.
 - [Peter's reply, 26 Dec](docs/ideas/2026-12-26-peter-reply-to-james.md): the answers, and a question for James.
 - [James's git steps](docs/james-git-sync.md): moving work between this repo and a Claude workspace.

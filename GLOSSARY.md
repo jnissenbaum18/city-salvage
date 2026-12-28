@@ -67,7 +67,7 @@ The whole Team's progress, from all its Players' XP.
 _Avoid_: Core upgrade
 
 **Earner**:
-The Player who gets the kept half of an XP reward: a producing building's owner, or whoever made the kill.
+The Player who gets the kept half of an XP reward: the owner of the building that made the item or gold, or whoever made the kill.
 _Avoid_: Item owner, producer tag
 
 **Gear**:
@@ -123,7 +123,7 @@ A building on a gold vein that pays gold each cycle, with no items or belts.
 _Avoid_: Extractor
 
 **Refinery**:
-A Masonry, Sawmill, Fletcher or Steelworks: turns items into another item, and rewards its owner when it finishes.
+A Masonry, Sawmill, Fletcher or Steelworks: turns items into another item. Each item it makes gives XP, and no gold.
 _Avoid_: Fabricator, machine
 
 **Cycle**:
