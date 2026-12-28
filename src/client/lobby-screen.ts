@@ -62,7 +62,7 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     pickTest.append(option)
   }
   pickTest.onchange = () => send({ type: 'setTest', test: pickTest.value as CombatTest })
-  testing.append(pickTest, element('small', `For trying fights before economy and AI: ${COMBAT_TEST.grunts} Grunts and a Tower a Team, all four abilities, and Cores at ${COMBAT_TEST.coreHealth * 100}% health.`))
+  testing.append(pickTest, element('small', `For trying fights: ${COMBAT_TEST.grunts} Grunts and a Tower a Team, all four abilities, and Cores at ${COMBAT_TEST.coreHealth * 100}% health.`))
   for (const part of [teams, waiting, testing, start, end]) part.hidden = true
   into.replaceChildren(message, teams, waiting, testing, start, end)
 

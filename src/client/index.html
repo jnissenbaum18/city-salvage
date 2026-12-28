@@ -27,7 +27,6 @@
   #minimap { width: 208px; height: 130px; border: 1px solid #3a475e; pointer-events: auto; cursor: crosshair; flex: none; }
   #panel { display: flex; gap: 6px 10px; flex-wrap: wrap; align-items: flex-end; min-width: 0; }
   #champion { width: 170px; padding: 6px 9px; border-radius: 5px; background: rgba(22,29,43,.92); }
-  #selected { display: block; color: #a9b4c6; font-size: 12px; line-height: 1.3; min-height: 16px; }
   .bar { height: 8px; margin: 4px 0; background: #0f1520; border-radius: 3px; overflow: hidden; }
   .bar div { height: 100%; background: #5cc98a; }
   #abilities { display: flex; gap: 5px; pointer-events: auto; }
@@ -43,7 +42,7 @@
   #messages .bad { background: rgba(160,38,28,.94); }
   #mode { background: #ffd23f; color: #161d2b; font-weight: 700; }
   #mode:empty { display: none; }
-  #over { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; padding: 12px; background: rgba(8,12,20,.72); }
+  #over { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; padding: 12px; background: rgba(8,12,20,.72); }
   #over[hidden], #over [hidden] { display: none; }
   #over table { border-collapse: collapse; margin: 12px 0; }
   #over td, #over th { padding: 3px 14px 3px 0; text-align: left; }
@@ -66,26 +65,112 @@
   #menu p { margin: 8px 0 0; }
   #problem { position: fixed; left: 50%; top: 56px; transform: translateX(-50%); padding: 6px 12px; border-radius: 5px; background: #a0261c; }
   #problem:empty { display: none; }
+  /* an id's display would beat [hidden] */
+  [hidden] { display: none !important; }
+  #stores { display: flex; gap: 4px 12px; flex-wrap: wrap; }
+  .amount { color: #a9b4c6; font-size: 12px; white-space: nowrap; }
+  .amount b { color: #eef1f6; font-size: 15px; }
+  .amount.full b, #carrying.full, .warn { color: #ff9d8d; }
+  #talents.points { background: #ffd23f; color: #161d2b; font-weight: 700; }
+  #levels { font-size: 12px; }
+  .side { position: fixed; top: 88px; width: 220px; flex-direction: column; gap: 6px; pointer-events: none; }
+  .side.left { left: 8px; }
+  .side.right { right: 8px; }
+  .side .panel { padding: 5px 8px; border-radius: 5px; background: rgba(22,29,43,.86); font-size: 12px; pointer-events: auto; }
+  h4 { margin: 0 0 3px; font-size: 12px; }
+  .who { display: flex; gap: 4px; align-items: center; min-height: 22px; }
+  .who b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who em { font-style: normal; }
+  .who small, .tip small, #selected small, .talent small, .command small { color: #a9b4c6; }
+  .who .give { padding: 0 4px; font-size: 11px; }
+  .swatch { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .side p { margin: 4px 0 0; }
+  .tip { padding-left: 7px; margin-top: 4px; border-left: 3px solid #ffd23f; }
+  .tip.bad { border-left-color: #e0604f; }
+  .tip small { display: block; }
+  .off { opacity: .5; }
+  #selected { width: 220px; max-height: 138px; overflow: auto; padding: 6px 9px; border-radius: 5px; background: rgba(22,29,43,.92); color: #eef1f6; pointer-events: auto; }
+  #selected small { display: block; }
+  #carrying { display: block; color: #a9b4c6; font-size: 12px; }
+  .jobs { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+  .job { padding: 1px 4px; font-size: 11px; }
+  #commands { flex-basis: 100%; display: flex; flex-direction: column-reverse; gap: 4px; }
+  #commands button { pointer-events: auto; }
+  .row { display: flex; flex-wrap: wrap; gap: 4px; }
+  .command { display: flex; flex-wrap: wrap; column-gap: 5px; align-items: baseline; padding: 3px 7px; font-size: 12px; line-height: 1.25; text-align: left; }
+  .command.offer { width: 122px; }
+  .command small { flex-basis: 100%; font-size: 11px; }
+  .command.on { background: #ffd23f; color: #161d2b; }
+  .command.on small { color: #4a3f1c; }
+  #tree, #help { position: fixed; z-index: 2; left: 50%; top: 56px; transform: translateX(-50%); width: min(960px, calc(100% - 16px)); max-height: calc(100% - 72px); overflow: auto; padding: 10px 14px; background: rgba(25,33,48,.98); border: 1px solid #3a475e; border-radius: 8px; }
+  #tree header { display: flex; gap: 4px 14px; align-items: center; flex-wrap: wrap; }
+  #tree header h2 { margin: 0; }
+  #tree header button { margin-left: auto; }
+  .branches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .branch h3 { margin: 8px 0 2px; font-size: 15px; }
+  .step { position: relative; padding-top: 17px; }
+  .step::before { content: ''; position: absolute; left: 50%; top: 0; height: 17px; border-left: 2px solid #3a475e; }
+  .cost { position: absolute; left: calc(50% + 6px); top: 1px; font-size: 11px; color: #a9b4c6; }
+  .cost.got { color: #5cc98a; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .pair.one { grid-template-columns: 1fr; }
+  .talent { padding: 4px 6px; text-align: left; font-size: 12px; line-height: 1.25; }
+  .talent small { display: block; font-size: 11px; }
+  .talent kbd { float: right; }
+  .talent.got { border-color: #5cc98a; background: #244a38; }
+  .talent.can { border-color: #ffd23f; }
+  .talent.gone { opacity: .35; }
+  .talent.far { opacity: .65; border-style: dashed; }
+  #help-keys { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; }
+  #help-keys dt { font-weight: 700; }
+  #help-keys dd { margin: 0; }
 </style>
 </head>
 <body>
 <canvas id="map"></canvas>
 <header id="top" class="in-match">
   <b id="status"></b>
+  <span id="stores"></span>
   <span id="levels"></span>
+  <button id="talents"></button>
   <span id="sight"></span>
   <b id="clock"></b>
-  <span class="note">Phase 3 in progress</span>
+  <button id="help-button" title="Help (F1)">?</button>
   <button id="end">End match</button>
 </header>
+<div class="side left in-match"><div id="foes" class="panel"></div><div id="mates" class="panel"></div></div>
+<div class="side right in-match"><div id="todo" class="panel"></div></div>
 <footer id="bottom" class="in-match">
   <canvas id="minimap" width="208" height="130"></canvas>
   <div id="panel">
-    <div id="champion"><span id="health-text"></span><div class="bar"><div id="health-fill"></div></div><span id="selected"></span></div>
+    <div id="champion" class="panel"><span id="health-text"></span><div class="bar"><div id="health-fill"></div></div><span id="carrying"></span></div>
     <div id="abilities"></div>
-    <p id="keys"><b>Right-click</b> move or attack · <b>Drag</b> select · <b>1</b> Champion <b>2</b> army · <b>A</b> attack-move · <b>S</b> stop · <b>Space</b> find Champion · <b>F</b> follow · <b>Arrows, minimap or middle-drag</b> scroll</p>
+    <div id="selected" class="panel"></div>
+    <div id="commands" class="panel"></div>
   </div>
 </footer>
+<div id="tree" class="panel" hidden></div>
+<div id="help" class="panel" hidden>
+  <h2>How to play</h2>
+  <p>Destroy the other Team's Core. Everyone has a Champion and spends points in three Branches: Hero, Army and Engineer. Each Level gives a point.</p>
+  <p><b>Earning.</b> Every item a building makes gives 5 XP, at every step of a chain, and no gold. A Gold Mine gives gold and 10 XP. Kills give gold and XP, and hits give nothing. The earner keeps half, and the other half is shared over the Team.</p>
+  <p><b>Factories.</b> Put a Quarry on rock, then drag Belts from it to a Masonry, and from there to your Core. A Lumber Camp beside a forest and a Sawmill do the same for planks. Green arrows are inputs and orange are outputs. Build only on free tiles your Team can see, and never on a forest.</p>
+  <p><b>Items.</b> What's in a building you remove goes into your inventory, which holds 20. If it doesn't fit, it can't be removed. Right-click your Core, a Storage or a machine to hand items in. What's in a destroyed building lands on the ground: right-click it to pick it up.</p>
+  <dl id="help-keys">
+    <dt>Right-click</dt><dd>move, attack, help build or repair, hand in, pick up</dd>
+    <dt>Q W E R</dt><dd>abilities, toward the mouse</dd>
+    <dt>R while placing</dt><dd>turns what you're placing</dd>
+    <dt>B / V</dt><dd>Build and Army menus. Their letters work while open</dd>
+    <dt>Tab</dt><dd>talents. 1 to 6 buys while it's open</dd>
+    <dt>1 / 2 / 3</dt><dd>Champion, army, Builders</dd>
+    <dt>Ctrl+4 to 9</dt><dd>save a group</dd>
+    <dt>A / S</dt><dd>attack-move, stop</dd>
+    <dt>Y / X</dt><dd>Rally point, remove</dd>
+    <dt>Space / F</dt><dd>find or follow your Champion</dd>
+    <dt>Wheel, arrows, middle-drag</dt><dd>zoom and scroll</dd>
+  </dl>
+  <button id="help-close">Close</button>
+</div>
 <div id="messages" class="in-match"><span id="mode"></span><div id="notes" role="status"></div></div>
 <div id="over" hidden>
   <div class="box">
@@ -98,7 +183,7 @@
 <main id="before">
   <div class="box">
     <h1>Hero, Army, Factory</h1>
-    <p class="note">The rewrite, phase 2: combat, monsters, and matches you can win or lose. No economy or AI yet, so AI seats only defend themselves.</p>
+    <p class="note">The rewrite, phase 3: economy, building and basic refining. AI seats only defend themselves until phase 4.</p>
     <div id="lobby"></div>
   </div>
 </main>

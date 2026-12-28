@@ -1,0 +1,94 @@
+// A View, arranged for asking about the map. The browser and the computer players both use it, and it knows nothing a View doesn't.
+
+import type { EntityId, PlayerId, Point, TeamId } from '../basics.ts'
+import { kindOf, type BuildingKind } from '../content/kinds.ts'
+import type { GameMap } from '../map/types.ts'
+import type { PublicPlayer, Seen, View } from '../view.ts'
+import type { Site } from './placement.ts'
+import type { LineWorld } from './routes.ts'
+import { areaOf, indexOf, onGrid, tilesOf, type Dir, type Tile } from './tiles.ts'
+
+export type KnownStanding = {
+  id: EntityId
+  kind: BuildingKind
+  team: TeamId
+  owner: PlayerId | null
+  x: number
+  y: number
+  first: Tile
+  dir: Dir
+  built: boolean
+  /** Null out of sight, where it's only remembered. */
+  seen: Seen | null
+}
+
+export type Known = {
+  view: View
+  map: GameMap
+  me: PublicPlayer
+  byId: ReadonlyMap<EntityId, Seen>
+  buildings: readonly KnownStanding[]
+  champion: Seen | null
+  canSee(tile: number): boolean
+  standingOn(tile: number): KnownStanding | null
+  site(): Site
+  lines(): LineWorld
+}
+
+export function knownFrom(view: View, map: GameMap): Known {
+  const visible = new Uint8Array(map.width * map.height)
+  for (const tile of view.visible) visible[tile] = 1
+  const byId = new Map<EntityId, Seen>()
+  const buildings: KnownStanding[] = []
+  const standing = new Map<number, KnownStanding>()
+
+  const addBuilding = (thing: Omit<KnownStanding, 'first'>): void => {
+    const area = areaOf(map, thing.kind, thing)
+    const known = { ...thing, first: { x: area.x, y: area.y } }
+    buildings.push(known)
+    for (const tile of tilesOf(area)) if (onGrid(map, tile)) standing.set(indexOf(map, tile), known)
+  }
+  for (const { id, kind, team, x, y, dir, built } of view.remembered) addBuilding({ id, kind, team, owner: null, x, y, dir, built, seen: null })
+  for (const seen of view.entities) {
+    byId.set(seen.id, seen)
+    if (kindOf(seen.kind).shape !== 'building') continue
+    const { id, kind, team, owner, x, y } = seen
+    addBuilding({ id, kind: kind as BuildingKind, team: team!, owner, x, y, dir: seen.dir ?? 0, built: (seen.built ?? 1) >= 1, seen })
+  }
+
+  const me = view.players.find((player) => player.id === view.you.player)!
+  const champion = byId.get(view.you.champion) ?? null
+  const standingOn = (tile: number): KnownStanding | null => standing.get(tile) ?? null
+  let site: Site | null = null
+
+  return {
+    view,
+    map,
+    me,
+    byId,
+    buildings,
+    champion,
+    canSee: (tile) => visible[tile] === 1,
+    standingOn,
+    site() {
+      if (site) return site
+      const own = buildings.filter((it) => it.team === view.you.team)
+      const core: Point | null = own.find((it) => it.kind === 'core') ?? null
+      site = {
+        map,
+        team: view.you.team,
+        player: view.you.player,
+        picks: me.picks,
+        teamLevel: view.teamLevels[view.you.team],
+        core,
+        storages: own.filter((it) => it.kind === 'storage' && it.built),
+        champion,
+        canSee: (tile) => visible[tile] === 1,
+        standingOn,
+      }
+      return site
+    },
+    lines: () => ({ map, team: view.you.team, standingOn }),
+  }
+}
+

@@ -1,28 +1,55 @@
-// The panels of a match: your Champion, abilities, what's selected, messages, and the end.
-// Buttons are made once, so that clicks are never cut off by an update.
+// The panels of a match: your Champion, abilities, what's selected, the commands, messages, and the end.
 
 import { TICKS_PER_SECOND } from '../sim/basics.ts'
 import { ABILITIES, SLOTS, type Slot } from '../sim/content/abilities.ts'
-import { kindOf } from '../sim/content/kinds.ts'
+import { countOf, GOODS, ITEMS, ITEM_NAMES, type Counts } from '../sim/content/items.ts'
+import { bodyOf, buildingOf, kindOf, type BuildingKind } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
-import type { View } from '../sim/view.ts'
-import type { Controls } from './controls.ts'
+import type { Order } from '../sim/orders.ts'
+import type { Known } from '../sim/shared/known.ts'
+import type { Seen, View } from '../sim/view.ts'
+import { offersFor, priceText, type Offer } from './commands.ts'
+import type { Controls, Mode } from './controls.ts'
+import { button, createPanel, el, find, type Child } from './dom.ts'
 import { TEAM_LOOK } from './look.ts'
 import type { Selection } from './selection.ts'
-
-const find = (id: string): HTMLElement => {
-  const found = document.getElementById(id)
-  if (!found) throw new Error(`No #${id}`)
-  return found
-}
+import { createSides } from './sides.ts'
+import { createTree, talentByNumber } from './tree.ts'
 
 const inSeconds = (ticks: number): number => Math.ceil(ticks / TICKS_PER_SECOND)
 const NOTE_MS = 4500
 
-export function createHud(controls: Controls, selection: Selection, again: () => void, lobby: () => void) {
+const listed = (counts: Counts): string =>
+  ITEMS.filter((item) => counts[item]).map((item) => `${counts[item]} ${ITEM_NAMES[item]}`).join(', ')
+
+function modeText(mode: Mode): string {
+  if (!mode) return ''
+  switch (mode.aim) {
+    case 'attackMove': return 'Click where to attack. Right-click cancels'
+    case 'cast': return 'Click where to aim. Right-click cancels'
+    case 'rally': return 'Click where new Units should go'
+    case 'remove': return 'Click or drag over your buildings to remove them. Their items go to your inventory. Right-click stops'
+    case 'place': {
+      const { name, line, makes, takes } = buildingOf(mode.placing.kind)
+      if (line) return `Drag to lay ${name}s.${mode.placing.kind === 'belt' ? ' R turns it.' : ''} Right-click stops`
+      return `Click to place the ${name}.${makes || takes ? ' R turns it.' : ''} Shift places several. Right-click cancels`
+    }
+  }
+}
+
+type Uses = {
+  controls: Controls
+  selection: Selection
+  send(order: Order): void
+  again(): void
+  lobby(): void
+  changed(): void
+}
+
+export function createHud({ controls, selection, send, again, lobby, changed }: Uses) {
   const healthBar = find('health-fill')
   const healthText = find('health-text')
-  const picked = find('selected')
+  const carrying = find('carrying')
   const clock = find('clock')
   const modeLine = find('mode')
   const notes = find('notes')
@@ -31,22 +58,39 @@ export function createHud(controls: Controls, selection: Selection, again: () =>
   const table = find('over-table')
   const hostOnly = find('over-host')
   const wait = find('over-wait')
+  const showStores = createPanel(find('stores'))
+  const showSelected = createPanel(find('selected'))
+  const showCommands = createPanel(find('commands'))
+  const talents = find('talents')
+  const showTree = createTree(
+    find('tree'),
+    (talent) => send({ type: 'talent', talent }),
+    () => {
+      controls.toggleTree(false)
+      changed()
+    },
+  )
+  const showSides = createSides(find('foes'), find('mates'), find('todo'), send)
+  talents.onmousedown = (event) => {
+    event.preventDefault()
+    controls.toggleTree()
+    changed()
+  }
 
   const buttons = {} as Record<Slot, { button: HTMLButtonElement; name: HTMLElement; note: HTMLElement }>
   for (const slot of SLOTS) {
-    const button = document.createElement('button')
-    button.id = `ability-${slot}`
-    const key = document.createElement('kbd')
-    key.textContent = slot.toUpperCase()
-    const name = document.createElement('b')
-    const note = document.createElement('small')
-    button.append(key, name, note)
-    button.onclick = () => {
+    const made = document.createElement('button')
+    made.id = `ability-${slot}`
+    const key = el('kbd', '', slot.toUpperCase())
+    const name = el('b')
+    const note = el('small')
+    made.append(key, name, note)
+    made.onclick = () => {
       controls.castButton(slot)
-      button.blur()
+      made.blur()
     }
-    find('abilities').append(button)
-    buttons[slot] = { button, name, note }
+    find('abilities').append(made)
+    buttons[slot] = { button: made, name, note }
   }
   find('again').onclick = again
   find('to-lobby').onclick = lobby
@@ -61,8 +105,12 @@ export function createHud(controls: Controls, selection: Selection, again: () =>
 
   /** Everything here is either public or this Team's own. */
   function tellNews(view: View): void {
-    for (const event of view.events)
-      if (event.type === 'alarm') say(`Your ${kindOf(event.kind).name} is under attack`, true)
+    for (const { text, bad } of view.told) say(text, bad)
+    for (const event of view.events) {
+      if (event.type !== 'alarm') continue
+      const mate = event.owner !== null && event.owner !== view.you.player ? view.players.find((p) => p.id === event.owner) : null
+      say(`${mate ? `${mate.name}'s` : 'Your'} ${kindOf(event.kind).name} is under attack`, true)
+    }
     if (!before || before.tick > view.tick) return
     for (const player of view.players) {
       const old = before.players.find((p) => p.id === player.id)
@@ -77,6 +125,8 @@ export function createHud(controls: Controls, selection: Selection, again: () =>
         say('Your Champion is back')
       }
     }
+    for (const team of [0, 1] as const)
+      if (team !== view.you.team && view.teamLevels[team] > before.teamLevels[team]) say(`The other Team reached level ${view.teamLevels[team]}`, true)
     const siege = TUNING.siege.from * TICKS_PER_SECOND
     if (before.tick < siege && view.tick >= siege)
       say('Siege time: every minute, buildings get weaker and Champions do less to Army Units', true)
@@ -94,35 +144,142 @@ export function createHud(controls: Controls, selection: Selection, again: () =>
     shownResult = view.result
     const { winner, players } = view.result
     title.textContent = winner === 'draw' ? 'A draw: both Cores fell at once' : winner === view.you.team ? 'You won!' : 'You lost'
-    const head = document.createElement('tr')
-    for (const text of ['Player', 'Kills', 'Champion deaths', 'Units lost']) {
-      const cell = document.createElement('th')
-      cell.textContent = text
-      head.append(cell)
-    }
+    const headings = ['Player', 'Level', 'Kills', 'Deaths', 'Lost', 'Trained', 'Items made', 'Gold mined', 'Gold from fighting']
+    const head = el('tr', '', ...headings.map((text) => el('th', '', text)))
     const rows = players.map((stats) => {
       const player = view.players.find((p) => p.id === stats.id)!
-      const row = document.createElement('tr')
-      for (const text of [`${player.name} (${TEAM_LOOK[player.team].name})`, stats.kills, stats.deaths, stats.lost]) {
-        const cell = document.createElement('td')
-        cell.textContent = String(text)
-        row.append(cell)
-      }
-      return row
+      const cells = [
+        `${player.name} (${TEAM_LOOK[player.team].name})`,
+        player.level, stats.kills, stats.deaths, stats.lost, stats.trained, stats.made, stats.mined, stats.fought,
+      ]
+      return el('tr', '', ...cells.map((value) => el('td', '', String(value))))
     })
     table.replaceChildren(head, ...rows)
   }
 
+  function stores({ view }: Known): void {
+    const { you, base } = view
+    const goods = GOODS.filter((good) => good !== 'steel' || base.steel > 0)
+    const full = you.population >= you.populationRoom
+    showStores([you.gold, base, you.population, you.populationRoom], () => [
+      el('span', 'amount', el('b', '', String(you.gold)), ' gold'),
+      ...goods.map((good) => el('span', base[good] >= base.room ? 'amount full' : 'amount', el('b', '', String(base[good])), `/${base.room} ${good}`)),
+      el('span', full ? 'amount full' : 'amount', el('b', '', `${you.population}/${you.populationRoom}`), ' pop'),
+    ])
+    talents.textContent = you.points ? `${you.points} point${you.points > 1 ? 's' : ''}! Tab` : 'Talents Tab'
+    talents.classList.toggle('points', you.points > 0)
+  }
+
+  function insideText(entity: Seen): string | null {
+    const { inside } = entity
+    if (!inside) return null
+    const { makes, takes } = buildingOf(entity.kind as BuildingKind)
+    const parts: string[] = []
+    if (takes) parts.push(`In: ${listed(inside.stock) || 'nothing'}`)
+    if (makes) parts.push(`Working: ${inside.busy ? 'yes' : 'no'}`, `Out: ${inside.ready}/${makes.holds}`)
+    return parts.length ? parts.join(' · ') : null
+  }
+
+  function selected({ view }: Known): void {
+    const chosen = view.entities.filter((entity) => selection.has(entity.id))
+    const tick = Math.floor(view.tick / TICKS_PER_SECOND)
+    const locked = chosen.some((entity) => entity.inside?.lockedUntil)
+    showSelected([chosen.map((e) => [e.id, e.health, e.maxHealth, e.built, e.inside]), view.you.player, locked ? tick : 0], (): Child[] => {
+      if (chosen.length === 0) return [el('small', '', 'Nothing selected: Orders go to your Champion')]
+      if (chosen.length > 1) {
+        const counts = new Map<string, number>()
+        for (const { kind } of chosen) counts.set(kindOf(kind).name, (counts.get(kindOf(kind).name) ?? 0) + 1)
+        return [el('h4', '', `${chosen.length} selected`), el('small', '', [...counts].map(([name, n]) => (n > 1 ? `${n} ${name}s` : name)).join(', '))]
+      }
+      const entity = chosen[0]!
+      const stats = kindOf(entity.kind)
+      const owner = view.players.find((player) => player.id === entity.owner)
+      const mine = entity.owner === view.you.player
+      const whose = mine || !owner ? (entity.team !== null && entity.team !== view.you.team ? 'Enemy ' : '') : `${owner.name}'s `
+      const lines: Child[] = [el('h4', '', `${whose}${stats.name}`)]
+      lines.push(el('small', '', entity.team === null ? `Health ${entity.health}%` : `Health ${entity.health} / ${entity.maxHealth}`))
+      if (entity.built !== undefined && entity.built < 1) {
+        lines.push(el('small', '', `Being built: ${Math.round(entity.built * 100)}%. Right-click it with your Champion to help`))
+        return lines
+      }
+      const inside = insideText(entity)
+      if (inside) lines.push(el('small', 'inside', inside))
+      const jobs = entity.inside?.jobs ?? []
+      if (entity.kind === 'barracks' && mine && jobs.length) {
+        const queue = jobs.slice(0, 8).map((job, index) =>
+          button('job', () => send({ type: 'untrain', from: entity.id, index }), `${bodyOf(job.kind).name}${index === 0 ? ` ${job.left}s` : ''} ✕`))
+        lines.push(el('div', 'jobs', ...queue, jobs.length > 8 ? el('small', '', `+${jobs.length - 8}`) : null))
+      } else if (stats.about && entity.team === view.you.team) {
+        lines.push(el('small', 'about', stats.about))
+      }
+      const until = entity.inside?.lockedUntil
+      if (until && mine) lines.push(el('small', 'warn', `Under attack: can't be removed for ${inSeconds(until - view.tick)}s`))
+      return lines
+    })
+  }
+
+  function commands(known: Known): void {
+    const menu = controls.menu()
+    const mode = controls.mode()
+    const offers = offersFor(known).filter((offer) => offer.menu === menu && !offer.locked)
+    const placing = mode?.aim === 'place' ? mode.placing.kind : null
+    showCommands([menu, mode?.aim, placing, offers], () => {
+      const command = (key: string, name: string, on: boolean, act: () => void): HTMLElement =>
+        button(on ? 'command on' : 'command', () => {
+          act()
+          changed()
+        }, el('kbd', '', key.toUpperCase()), el('b', '', name))
+      const offered = (offer: Offer): HTMLElement => {
+        const made = button(`command offer${placing === offer.kind ? ' on' : ''}${offer.short ? ' off' : ''}`, (event) => {
+          if (offer.menu === 'build') controls.startPlace(offer.kind)
+          else controls.train(offer.kind, event.shiftKey)
+          changed()
+        }, el('kbd', '', offer.key.toUpperCase()), el('b', '', offer.name), el('small', '', priceText(offer.price)))
+        made.title = [kindOf(offer.kind).about, offer.short].filter(Boolean).join('\n')
+        made.dataset['kind'] = offer.kind
+        return made
+      }
+      return [
+        el(
+          'div', 'row',
+          command('b', 'Build', menu === 'build', () => controls.toggleMenu('build')),
+          command('v', 'Army', menu === 'army', () => controls.toggleMenu('army')),
+          command('a', 'Attack-move', mode?.aim === 'attackMove', () => controls.startAttackMove()),
+          command('y', 'Rally point', mode?.aim === 'rally', () => controls.startRally()),
+          command('x', 'Remove', mode?.aim === 'remove', () => controls.startRemove()),
+        ),
+        menu ? el('div', 'row', ...offers.map(offered)) : null,
+      ]
+    })
+  }
+
   return {
     say,
+    /** Buys with a number while the tree is open. */
+    buy(known: Known, choice: number): void {
+      const talent = talentByNumber(known, choice)
+      if (talent) send({ type: 'talent', talent })
+    },
+    /** After a click or a key, which changes panels before any View does. */
+    refresh(known: Known | null): void {
+      if (!known) {
+        showTree(null, false)
+        return
+      }
+      commands(known)
+      selected(known)
+      showTree(known, controls.treeOpen())
+    },
     /** For each new View. */
-    update(view: View | null, host: boolean): void {
-      if (!view) {
+    update(known: Known | null, host: boolean): void {
+      if (!known) {
         over.hidden = true
         said = []
         before = null
+        showTree(null, false)
         return
       }
+      const { view } = known
       if (before !== view) tellNews(view)
       before = view
       showEnd(view, host)
@@ -130,39 +287,37 @@ export function createHud(controls: Controls, selection: Selection, again: () =>
       const total = Math.floor(view.tick / TICKS_PER_SECOND)
       clock.textContent = `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 
-      const champion = view.entities.find((e) => e.id === view.you.champion)
-      const back = view.players.find((p) => p.id === view.you.player)?.respawnAt ?? null
+      const { champion } = known
+      const back = known.me.respawnAt
       healthBar.style.width = champion ? `${(champion.health / champion.maxHealth) * 100}%` : '0'
       healthText.textContent = champion
         ? `Champion ${champion.health} / ${champion.maxHealth}`
         : `Champion back in ${back === null ? 0 : Math.max(0, inSeconds(back - view.tick))}s`
+      const { inventory } = view.you
+      carrying.textContent = `Carrying ${countOf(inventory)}/${TUNING.inventory.holds}`
+      carrying.title = listed(inventory) || 'Items from what you remove or pick up'
+      carrying.classList.toggle('full', countOf(inventory) >= TUNING.inventory.holds)
 
       for (const slot of SLOTS) {
-        const { button, name, note } = buttons[slot]
+        const { button: made, name, note } = buttons[slot]
         const ability = view.you.abilities[slot]
         const left = view.you.ready[slot] - view.tick
-        name.textContent = ability ? ABILITIES[ability].name : 'Talent'
-        note.textContent = !ability ? 'Phase 3' : left > 0 ? `${inSeconds(left)}s` : 'Ready'
-        button.classList.toggle('off', !ability || left > 0 || !champion)
-        button.title = ability
-          ? `${ABILITIES[ability].about}. Every ${ABILITIES[ability].cooldown}s.`
-          : 'A talent, from phase 3. The Combat test in the lobby gives it.'
+        name.textContent = ability ? ABILITIES[ability].name : 'Locked'
+        note.textContent = !ability ? 'Hero' : left > 0 ? `${inSeconds(left)}s` : 'Ready'
+        made.classList.toggle('off', !ability || left > 0 || !champion)
+        made.title = ability ? `${ABILITIES[ability].about}. Every ${ABILITIES[ability].cooldown}s.` : 'A Hero talent gives it (Tab)'
       }
 
-      const counts = new Map<string, number>()
-      for (const entity of view.entities) {
-        if (!selection.has(entity.id)) continue
-        const label = kindOf(entity.kind).name
-        counts.set(label, (counts.get(label) ?? 0) + 1)
-      }
-      picked.textContent = counts.size
-        ? [...counts].map(([label, n]) => (n > 1 ? `${n} ${label}s` : label)).join(', ')
-        : 'Nothing selected: Orders go to your Champion'
+      stores(known)
+      selected(known)
+      commands(known)
+      showSides(known)
+      showTree(known, controls.treeOpen() && !view.result)
     },
     /** Every frame: what changes between Views. */
     tick(now: number): void {
       const mode = controls.mode()
-      const text = !mode ? '' : mode.aim === 'attackMove' ? 'Click where to attack. Right-click cancels' : 'Click where to aim. Right-click cancels'
+      const text = modeText(mode)
       if (modeLine.textContent !== text) modeLine.textContent = text
       for (const slot of SLOTS) buttons[slot].button.classList.toggle('aiming', mode?.aim === 'cast' && mode.slot === slot)
 
@@ -170,12 +325,7 @@ export function createHud(controls: Controls, selection: Selection, again: () =>
       const lines = said.map((line) => line.text)
       if (notes.dataset['shown'] === lines.join('\n')) return
       notes.dataset['shown'] = lines.join('\n')
-      notes.replaceChildren(...said.map(({ text: words, bad }) => {
-        const line = document.createElement('div')
-        line.textContent = words
-        if (bad) line.className = 'bad'
-        return line
-      }))
+      notes.replaceChildren(...said.map(({ text: words, bad }) => el('div', bad ? 'bad' : '', words)))
     },
   }
 }

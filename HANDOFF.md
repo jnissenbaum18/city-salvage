@@ -2,10 +2,10 @@
 
 ## Start here
 
-**Phases 0 to 2 are built and approved. Phase 3 has started on `phase-3-economy`.** Keep this section current at the end of every session.
+**Phases 0 to 2 are built and approved. Phase 3 is built on `phase-3-economy`. Phase 4 is next.** Keep this section current at the end of every session.
 
 1. **Start from `phase-3-economy`,** or from `main` once it's merged.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (159, about 45 seconds). Needs Node 22.18 or later.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (236, about a minute). Needs Node 22.18 or later.
 3. **Ask James what's open in [Ask James first](#ask-james-first).** Nothing there blocks the rebuild.
 4. **Getting work to and from James's repo:** follow [docs/james-git-sync.md](docs/james-git-sync.md). Don't invent another way.
 5. **What Peter was told last:** [feedback, 27 Dec](docs/feedback/2026-12-27-james-update-for-peter.md). Notes for Peter go in `docs/feedback/`.
@@ -19,15 +19,15 @@
 | 0. Cleanup | `hero-army-factory-refactory` (off main, with Peter's prototype branch merged in) | Truck game removed and kept in three tags. New docs. James's prototype has the 26 Dec rules: the split, pay on kill, pay on production, the removal lock | Went on to phase 1 |
 | 1. Skeleton | `phase-1-skeleton`, on top of it | Server, lobby, fair seeded maps, movement, fog of war, reconnecting, a Menu with edge scrolling | Yes, with changes, all made |
 | 2. Combat | `phase-2-combat`, on top of that | Five structural fixes, then attacks, abilities, Grunts, Towers, monsters, respawns, Siege time, win, lose and draw | Approved, 27 Dec |
+| 3. Economy and basic refining | `phase-3-economy` | Gold, XP and Levels, every talent whose effect exists, placement, Builders, training, Belts and basic refining, inventories, upgrade looks, the panels | **Not yet:** review waived until the rebuild is done |
 
-All three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pushes and opens the PRs, so check the remote branches in what you were sent.
+The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pushes and opens the PRs, so check the remote branches in what you were sent.
 
 ### Still to do
 
 | Phase | What | Blocked on |
 |---|---|---|
-| **3. Economy and basic refining (started)** | See the checklist below | |
-| 4. Basic AI | An opponent that plays from a View. **First playable PvE, then a playtest with Peter** | Difficulty (Open). Two-computer play is in this phase |
+| **4. Basic AI (next)** | An opponent that plays from a View. **First playable PvE, then a playtest with Peter** | Difficulty (Open). Two-computer play is in this phase |
 | 5. Advanced factory | Splitters, Underpasses, Fletcher, Archer Towers, Steelworks, wreckage, repair | A control for repair, now that `R` isn't one |
 | 6. Full content | Seven army Units, every talent, gear and Forge, big monster, contested nodes | Talent budget (Peter) |
 | 7. Full PvE | AI roles, teammates, difficulty, UI polish | Question 7 of 23 Dec (Peter) |
@@ -35,25 +35,12 @@ All three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pushes an
 | **Then. Basic multiplayer** | People together against AI, and against each other, from two computers | The rebuild |
 | Later | Team requests, PvP polish, permanent hosting, security | |
 
-### Phase 3 checklist
+### What phase 3 built
 
-Branch `phase-3-economy` from `main`. The [roadmap](docs/roadmap.md) has the exit test.
-
-- [ ] Gold: starting, passive, Gold Mines (owner in full, half to each teammate), gifts with their 20% tax (not the rounding bug).
-- [x] XP, Levels and Team levels, by the one split (`src/sim/systems/rewards.ts`). Kills pay in `die()`.
-- [ ] What Levels and Team levels give: Champion health and damage, Units, Towers, build area, population, points.
-- [ ] Kill gold in `die()`, through `splitShares`. The big monster's exception comes in phase 6.
-- [ ] Walkability, before placement: Belts are walkable by all and Walls by their own Team. Today every building is solid to everyone (`refreshTerrain`, and `slide` in movement).
-- [ ] Talent system, with the talents whose effects exist by then. E and R then come from talents.
-- [ ] Placement: build area, fog-safe preview, free tiles only (no building on a forest, only a Gold Mine on a vein, only a Quarry on rock), the contested-node rule.
-- [ ] Builders, construction, Barracks and training, rally points, Houses and population, Walls.
-- [ ] `X` removal, with the 10-second lock after a hit, including replacing. Inventories of 20, items on the ground, and no removing what won't fit.
-- [ ] Basic refining: Quarry, Lumber Camp, Masonry, Sawmill, Belts, Ports, Storage. Call `rewardMade` as items land in an output buffer, which every building that makes items has. No gold for items. Items have no owner.
-- [ ] Scenarios for each rule and every XP source so far. Extend the PvP guard to gold, items, building progress and training.
-- [ ] `R` turns while placing, and is otherwise the ultimate.
-- [ ] Every upgrade shows, built with the upgrade, in simple shapes for now.
-- [ ] Client: build and army menus, placement, talent tree, top bar.
-- [ ] One browser pass, then host it for James and stop for review.
+- **Where to read:** `src/sim/shared/` (what the server and browser both work out: placement, Ports, routes, prices, looks, and what a Player knows), `src/sim/systems/` (`economy`, `building`, `factory`, `inventory`, `stats`, `rewards`), `scenarios/{economy,building,factory}.ts`.
+- **Exit test, played in a browser by mouse and keys:** talent, Gold Mine, Quarry to Masonry to Core by dragged Belts, Barracks, Grunts, and a cut Belt stopping the stone.
+- **Talents marked `soon`** wait for the phase that builds what they give.
+- **Fixed from the bug list on the way:** 1 (Dashes go first), 6, 7 (monsters' health is a percentage), 8 and 12.
 
 ### Ask James first
 
@@ -85,6 +72,9 @@ It replaced "spill around the Champion when full", which farmed without limit. T
 - **"Reduce the numbers to compensate" meant item XP.** Kills and level costs are unchanged.
 - **Free tiles rule out every node,** so Belts don't cross rock patches or gold veins either.
 - **Replacing your own Belt with a Splitter or Underpass is still allowed,** though its tile isn't free, because James kept the lock on replacing.
+- **Building needs sight of every tile.** It's what keeps placement from giving away the fog: the preview and the server then always agree.
+- **Monsters' splash spares buildings,** or it would be a way to empty your own Belts for XP.
+- **An inventory holds 20 items in all,** of any kinds, and right-click hands them in or picks them up.
 - **Turning a placed building has no key,** since `R` only turns while placing.
 
 ### How James works

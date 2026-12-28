@@ -2,6 +2,7 @@
 
 import type { ToClient, ToServer } from '../protocol.ts'
 import type { TeamId } from '../sim/basics.ts'
+import { knownFrom, type Known } from '../sim/shared/known.ts'
 import { createCamera, lookAt, useMap } from './camera.ts'
 import { createControls } from './controls.ts'
 import { drawMatch, drawMinimap, type Scene } from './draw.ts'
@@ -36,6 +37,9 @@ const levels = find('levels')
 const sight = find('sight')
 const problem = find('problem')
 const endButton = find<HTMLButtonElement>('end')
+const help = find('help')
+const helpButton = find<HTMLButtonElement>('help-button')
+const helpClose = find<HTMLButtonElement>('help-close')
 
 const params = new URLSearchParams(location.search)
 const room = params.get('room')?.trim().slice(0, 32) || 'main'
@@ -53,6 +57,7 @@ let fog: Fog | null = null
 let land: HTMLCanvasElement | null = null
 let viewAt = 0
 let socket: WebSocket | null = null
+let known: Known | null = null
 
 const send = (message: ToServer): void => {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
@@ -61,15 +66,21 @@ const updateLobby = createLobbyScreen(lobbyBox, send)
 const effects = createEffects()
 const selection = createSelection()
 const controls = createControls({
-  view: () => state.view,
-  tile: () => state.map?.tile ?? 1,
+  known: () => known,
   camera,
   motion,
   selection,
   send: (order) => send({ type: 'order', order }),
-  say: (text) => hud.say(text, true),
+  say: (text, bad = false) => hud.say(text, bad),
 })
-const hud = createHud(controls, selection, () => send({ type: 'start' }), () => send({ type: 'end' }))
+const hud = createHud({
+  controls,
+  selection,
+  send: (order) => send({ type: 'order', order }),
+  again: () => send({ type: 'start' }),
+  lobby: () => send({ type: 'end' }),
+  changed: () => hud.refresh(known),
+})
 
 function connect(): void {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/play`)
@@ -82,6 +93,7 @@ function connect(): void {
   ws.onmessage = (event) => {
     const message = JSON.parse(String(event.data)) as ToClient
     receive(state, message)
+    known = state.view && state.map ? knownFrom(state.view, state.map) : null
     if (message.type === 'match') {
       land = paintLand(message.map)
       fog = createFog(message.map)
@@ -89,13 +101,14 @@ function connect(): void {
       hud.update(null, false)
       selection.update(null)
       effects.clear()
-      controls.cancel()
+      controls.reset()
     }
     if (message.type === 'view' || message.type === 'changes') {
       viewAt = performance.now()
       motion.update(state.view, viewAt)
       selection.update(state.view)
       effects.add(state.view?.events ?? [], viewAt)
+      effects.noticeUpgrades(state.view, viewAt)
     }
     problem.textContent = state.refused ?? state.notice ?? ''
     if (message.type === 'joined' || message.type === 'lobby') updateLobby(state)
@@ -115,15 +128,16 @@ function showPanels(): void {
   document.body.classList.toggle('playing', view !== null)
   const host = lobby?.host === you
   endButton.hidden = !host || view?.result != null
-  hud.update(view, host)
+  hud.update(known, host)
+  if (!view) controls.reset()
   if (!view) return
   status.textContent = `${TEAM_LOOK[view.you.team].name} team`
   status.style.color = TEAM_LOOK[view.you.team].color
   const level = view.players.find((p) => p.id === view.you.player)?.level ?? 1
   const { xp, nextLevel } = view.you
   levels.textContent = `Level ${level} · ${nextLevel === null ? 'highest' : `${xp}/${nextLevel} XP`} · Team level ${view.teamLevels[view.you.team]}`
-  const enemies = view.entities.filter((e) => bodyRole(e.kind) === 'champion' && e.team !== view.you.team).length
-  sight.textContent = enemies ? `Enemy Champion in sight: ${enemies}` : 'No enemy in sight'
+  const enemies = view.entities.filter((e) => e.team !== null && e.team !== view.you.team && bodyRole(e.kind) !== null).length
+  sight.textContent = enemies ? `Enemy in sight: ${enemies}` : 'No enemy in sight'
   sight.classList.toggle('spotted', enemies > 0)
 }
 
@@ -139,8 +153,13 @@ const input = listen(canvas, minimap, camera, {
   controls,
   centre: centreOnChampion,
   playing: () => state.view !== null,
-  mayEdgeScroll: () => settings.get().edgeScrolling && !menu.isOpen(),
+  mayEdgeScroll: () => settings.get().edgeScrolling && !menu.isOpen() && !controls.treeOpen(),
+  toggleHelp: () => { help.hidden = !help.hidden },
+  buy: (choice) => { if (known) hud.buy(known, choice) },
+  changed: () => hud.refresh(known),
 })
+helpButton.onclick = () => { help.hidden = !help.hidden }
+helpClose.onclick = () => { help.hidden = true }
 endButton.onclick = () => send({ type: 'end' })
 
 function resize(): void {
@@ -160,13 +179,13 @@ function frame(now: number): void {
   const seconds = Math.min(0.1, (now - last) / 1000)
   last = now
   const { map, view } = state
-  if (!map || !view || !land || !fog) return
+  if (!map || !view || !land || !fog || !known) return
   input.scroll(seconds, now)
   hud.tick(now)
   if (camera.follow) centreOnChampion()
   fog.update(view)
   const scene: Scene = {
-    map, view, viewAt, land, fog, camera, motion, effects, selection, now,
+    known, viewAt, land, fog, camera, motion, effects, selection, now,
     mode: controls.mode(),
     mark: controls.mark(),
     box: input.box(),

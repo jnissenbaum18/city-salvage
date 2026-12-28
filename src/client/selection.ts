@@ -1,49 +1,51 @@
-// What's selected: only ever your own, and only what's still there.
+// What's selected. Several can be picked only of your own Units. Anything in sight can be picked alone, to look at.
 
-import type { EntityId, Point } from '../sim/basics.ts'
-import { kindOf, type BodyKind, type Kind } from '../sim/content/kinds.ts'
+import type { EntityId, PlayerId, Point, Side } from '../sim/basics.ts'
+import { kindOf, type Kind } from '../sim/content/kinds.ts'
 import type { View } from '../sim/view.ts'
 import { toScreen, type Camera } from './camera.ts'
-import { bodyRole, HEIGHT, SLANT } from './look.ts'
+import { bodyRole, heightOf, SLANT } from './look.ts'
 import type { Motion } from './motion.ts'
 
-export type Clicked = { id: EntityId; kind: Kind; enemy: boolean; mine: boolean }
+export type Clicked = { id: EntityId; kind: Kind; team: Side; enemy: boolean; owner: PlayerId | null; seen: boolean; x: number; y: number }
 
-/** What's under the pointer: seen things first, then enemy buildings remembered out of sight. */
+/** What's under the pointer: seen things first, then enemy buildings remembered out of sight. Flat ones come last. */
 export function thingAt(view: View, camera: Camera, motion: Motion, tile: number, pointer: Point, now: number): Clicked | null {
   let best: Clicked | null = null
   let bestAway = Infinity
-  const consider = (kind: Kind, at: Point, found: Clicked): void => {
+  const consider = (kind: Kind, at: Point, found: Omit<Clicked, 'x' | 'y'>): void => {
     const stats = kindOf(kind)
     const screen = toScreen(camera, at)
-    const height = HEIGHT[kind] * camera.zoom
+    const body = stats.shape === 'body'
+    const flat = stats.shape === 'building' && stats.flat === true
+    const height = (flat ? 0 : body ? heightOf(kind) : Math.min(70, heightOf(kind))) * camera.zoom
     const wide = (stats.shape === 'body' ? stats.radius + 6 : (stats.size * tile) / 2) * camera.zoom
     const deep = wide * SLANT
-    if (Math.abs(pointer.x - screen.x) > wide || pointer.y > screen.y + deep || pointer.y < screen.y - height - (stats.shape === 'body' ? 0 : deep)) return
+    if (Math.abs(pointer.x - screen.x) > wide || pointer.y > screen.y + deep || pointer.y < screen.y - height - (body ? 0 : deep)) return
     // a body in front of a building is the one meant
-    const away = Math.hypot(pointer.x - screen.x, pointer.y - (screen.y - height / 2)) + (stats.shape === 'body' ? 0 : 1000)
+    const away = Math.hypot(pointer.x - screen.x, pointer.y - (screen.y - height / 2)) + (body ? 0 : flat ? 2000 : 1000)
     if (away >= bestAway) return
-    best = found
+    best = { ...found, x: at.x, y: at.y }
     bestAway = away
   }
   for (const it of view.entities) {
     consider(it.kind, motion.position(it, now), {
-      id: it.id, kind: it.kind,
-      enemy: it.team !== view.you.team,
-      mine: it.owner === view.you.player && kindOf(it.kind).shape === 'body',
+      id: it.id, kind: it.kind, team: it.team, owner: it.owner, seen: true, enemy: it.team !== view.you.team,
     })
   }
-  for (const it of view.remembered) consider(it.kind, it, { id: it.id, kind: it.kind, enemy: true, mine: false })
+  for (const it of view.remembered) consider(it.kind, it, { id: it.id, kind: it.kind, team: it.team, owner: null, seen: false, enemy: true })
   return best
 }
 
 export function createSelection() {
   let chosen = new Set<EntityId>()
   let lastChampion: EntityId | null = null
+  const groups = new Map<number, EntityId[]>()
 
   const set = (ids: Iterable<EntityId>, add = false): void => {
     chosen = new Set(add ? [...chosen, ...ids] : ids)
   }
+  const ownBodies = (view: View) => view.entities.filter((e) => e.owner === view.you.player && kindOf(e.kind).shape === 'body')
 
   return {
     ids: (): EntityId[] => [...chosen],
@@ -52,41 +54,61 @@ export function createSelection() {
     toggle(id: EntityId): void {
       if (!chosen.delete(id)) chosen.add(id)
     },
-    /** A new View: forget what's gone, and pick up a Champion that has come back. */
+    /** The selected that take Orders: your own Units. */
+    units: (view: View): EntityId[] => ownBodies(view).filter((e) => chosen.has(e.id)).map((e) => e.id),
+    /** A new View: forget what's gone or out of sight, and pick up a Champion that has come back. */
     update(view: View | null): void {
       if (!view) {
         chosen.clear()
+        groups.clear()
         lastChampion = null
         return
       }
-      const mine = new Set(view.entities.filter((e) => e.owner === view.you.player).map((e) => e.id))
-      for (const id of chosen) if (!mine.has(id)) chosen.delete(id)
+      const present = new Set(view.entities.map((e) => e.id))
+      for (const id of chosen) if (!present.has(id)) chosen.delete(id)
       const champion = view.you.champion
-      if (champion === lastChampion || !mine.has(champion)) return
+      if (champion === lastChampion || !present.has(champion)) return
       lastChampion = champion
       if (chosen.size === 0) chosen.add(champion)
     },
     champion(view: View): void {
-      set(view.entities.filter((e) => e.id === view.you.champion).map((e) => e.id))
+      set(ownBodies(view).filter((e) => e.id === view.you.champion).map((e) => e.id))
     },
     army(view: View): void {
-      set(view.entities.filter((e) => e.owner === view.you.player && bodyRole(e.kind) === 'army').map((e) => e.id))
+      set(ownBodies(view).filter((e) => bodyRole(e.kind) === 'army').map((e) => e.id))
+    },
+    builders(view: View): void {
+      set(ownBodies(view).filter((e) => bodyRole(e.kind) === 'builder').map((e) => e.id))
+    },
+    saveGroup(view: View, group: number): boolean {
+      const ids = view.entities.filter((e) => chosen.has(e.id) && e.owner === view.you.player).map((e) => e.id)
+      if (ids.length === 0) return false
+      groups.set(group, ids)
+      return true
+    },
+    pickGroup(view: View, group: number): void {
+      const ids = groups.get(group)
+      if (!ids) return
+      const present = new Set(view.entities.map((e) => e.id))
+      const left = ids.filter((id) => present.has(id))
+      if (left.length) set(left)
     },
     sameKind(view: View, kind: Kind, camera: Camera): void {
       const onScreen = view.entities.filter((e) => {
-        if (e.owner !== view.you.player || e.kind !== (kind as BodyKind)) return false
+        if (e.owner !== view.you.player || e.kind !== kind) return false
         const at = toScreen(camera, e)
         return at.x >= 0 && at.y >= 0 && at.x <= camera.width && at.y <= camera.height
       })
       set(onScreen.map((e) => e.id))
     },
     box(view: View, camera: Camera, a: Point, b: Point, add: boolean): void {
-      const found = view.entities.filter((e) => {
-        if (e.owner !== view.you.player || kindOf(e.kind).shape !== 'body') return false
+      let found = ownBodies(view).filter((e) => {
         const at = toScreen(camera, e)
-        const top = at.y - HEIGHT[e.kind] * camera.zoom
+        const top = at.y - heightOf(e.kind) * camera.zoom
         return at.x >= Math.min(a.x, b.x) && at.x <= Math.max(a.x, b.x) && at.y >= Math.min(a.y, b.y) && top <= Math.max(a.y, b.y)
       })
+      // Builders are left to their work, unless they're all there is
+      if (found.some((e) => bodyRole(e.kind) !== 'builder')) found = found.filter((e) => bodyRole(e.kind) !== 'builder')
       set(found.map((e) => e.id), add)
     },
   }

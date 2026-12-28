@@ -1,6 +1,7 @@
 // Short-lived marks of what this Team witnessed. Nothing here is invented: it's all from the View's events.
 
 import { ABILITIES } from '../sim/content/abilities.ts'
+import type { EntityId, Point } from '../sim/basics.ts'
 import type { View } from '../sim/view.ts'
 import { SLANT, sideLook } from './look.ts'
 
@@ -15,10 +16,25 @@ function lifeOf(event: Event): number {
 
 export function createEffects() {
   let live: { event: Event; since: number; life: number }[] = []
+  let upgraded: { at: Point; since: number }[] = []
+  let looks = new Map<EntityId, string>()
 
   return {
     clear(): void {
       live = []
+      upgraded = []
+      looks = new Map()
+    },
+    /** On buying an upgrade, a burst on whatever got better. */
+    noticeUpgrades(view: View | null, now: number): void {
+      const next = new Map<EntityId, string>()
+      for (const { id, x, y, tier, marks } of view?.entities ?? []) {
+        const look = `${tier} ${marks}`
+        const before = looks.get(id)
+        if (before !== undefined && before !== look) upgraded.push({ at: { x, y }, since: now })
+        next.set(id, look)
+      }
+      looks = next
     },
     add(events: readonly Event[], now: number): void {
       for (const event of events) if (event.type !== 'alarm') live.push({ event, since: now, life: lifeOf(event) })
@@ -26,7 +42,26 @@ export function createEffects() {
     draw(g: CanvasRenderingContext2D, now: number): void {
       live = live.filter(({ since, life }) => now - since < life)
       for (const { event, since, life } of live) drawOne(g, event, (now - since) / life)
+      upgraded = upgraded.filter(({ since }) => now - since < UPGRADE_MS)
+      for (const { at, since } of upgraded) sparkle(g, at, (now - since) / UPGRADE_MS)
     },
+  }
+}
+
+const UPGRADE_MS = 900
+
+function sparkle(g: CanvasRenderingContext2D, at: Point, part: number): void {
+  g.strokeStyle = `rgba(255,226,122,${1 - part})`
+  g.lineWidth = 3
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2
+    const near = 12 + part * 30
+    const x = Math.cos(angle)
+    const y = Math.sin(angle) * SLANT
+    g.beginPath()
+    g.moveTo(at.x + x * near, at.y * SLANT - part * 30 + y * near)
+    g.lineTo(at.x + x * (near + 12), at.y * SLANT - part * 30 + y * (near + 12))
+    g.stroke()
   }
 }
 
