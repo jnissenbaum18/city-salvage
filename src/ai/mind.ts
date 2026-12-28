@@ -43,6 +43,10 @@ export type Mind = {
   planAt: number
   /** By factory job: when it's worth searching for again. */
   retryAt: Map<string, number>
+  /** By machine: where along its lines it looks for a way to feed it next. */
+  tapped: Map<string, number>
+  /** The rest of what it's building, still to be ordered. */
+  pending: Order[]
   /** What it's saving for, since it last looked. */
   saving: Price | null
   /** A place to go so that it can build there. */
@@ -66,6 +70,8 @@ export function createMind(id: PlayerId, map: GameMap, random: Random, lean: Bra
     steps: [],
     planAt: 0,
     retryAt: new Map(),
+    tapped: new Map(),
+    pending: [],
     saving: null,
     visit: null,
     out: new Set(),

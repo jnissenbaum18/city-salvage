@@ -13,7 +13,7 @@ export const COMBAT_TEST = {
   /** How far toward the enemy from the Core a Tower's centre stands. */
   towerAhead: 280,
   /** The first extra Grunt, and the space between them. */
-  gruntsFrom: { ahead: 120, aside: -92, across: 6, spacing: 24 },
+  gruntsFrom: { ahead: 120, aside: -190, across: 6, spacing: 24 },
   abilities: {
     dash: { q: 'bolt', w: 'slam', e: 'dash', r: 'meteor' },
     warCry: { q: 'bolt', w: 'slam', e: 'warCry', r: 'rage' },

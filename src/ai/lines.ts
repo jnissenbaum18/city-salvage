@@ -8,8 +8,8 @@ import type { MapNode } from '../sim/map/types.ts'
 import type { Order } from '../sim/orders.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
 import { whyNotPlace } from '../sim/shared/placement.ts'
-import { centreOf, indexOf, portsOf, sameTile, stepFrom, tilesOf, type Dir, type Tile } from '../sim/shared/tiles.ts'
-import { findWay, standsAt, type Atlas, type Way } from './atlas.ts'
+import { centreOf, DIRS, indexOf, portsOf, sameTile, stepFrom, tilesOf, type Dir, type Tile } from '../sim/shared/tiles.ts'
+import { effort, findWay, standsAt, type Atlas, type Way } from './atlas.ts'
 import { AI } from './tuning.ts'
 
 const SAME = 1e-6
@@ -22,11 +22,22 @@ const isStore = (thing: { kind: BuildingKind }): boolean => thing.kind === 'core
 const isFlat = (thing: { kind: BuildingKind }): boolean => buildingOf(thing.kind).flat === true
 
 export function ordersFor({ pieces, ways }: Works): Order[] {
-  return [
-    ...pieces.map(({ kind, first, dir }): Order => ({ type: 'build', kind, first, dir })),
-    ...ways.map(({ tiles, last }): Order => ({ type: 'line', kind: 'belt', path: tiles, turn: last })),
-  ]
+  const orders = pieces.map(({ kind, first, dir }): Order => ({ type: 'build', kind, first, dir }))
+  for (const { tiles, last, crosses } of ways) {
+    // a line between each Underpass and the next, the last Belt before one pointing into it
+    let from = 0
+    tiles.forEach((tile, i) => {
+      if (!crosses.includes(tile)) return
+      if (i > from) orders.push({ type: 'line', kind: 'belt', path: tiles.slice(from, i), turn: wayTo(tiles[i - 1]!, tile) })
+      orders.push({ type: 'build', kind: 'underpass', first: tile, dir: 0 })
+      from = i + 1
+    })
+    if (from < tiles.length) orders.push({ type: 'line', kind: 'belt', path: tiles.slice(from), turn: last })
+  }
+  return orders
 }
+
+const wayTo = (from: Tile, to: Tile): Dir => DIRS.find((dir) => sameTile(stepFrom(from, dir), to))!
 
 /** Where items from a tile end up. */
 export type Trace = { reaches: KnownStanding } | { stops: Tile; belt: Tile | null }
@@ -161,8 +172,9 @@ export function planMachine(
   let shortest = Infinity
   let tried = 0
   let worked = 0
+  const enough = effort.tiles + AI.build.mostEffort
   for (const { first } of spots) {
-    if (tried >= AI.build.tries || worked >= AI.build.compare) break
+    if (tried >= AI.build.tries || worked >= AI.build.compare || effort.tiles > enough) break
     if (whyNotPlace(planning, kind, first)) continue
     const footprint = tilesOf({ x: first.x, y: first.y, w: size, h: size }).map((tile) => indexOf(map, tile))
     // off other Ports, and off what's planned
@@ -254,6 +266,44 @@ export function planDigger(atlas: Atlas, kind: BuildingKind, node: MapNode, refi
   return null
 }
 
+/** Where a digger could go on a node, best first for getting what it digs to a place. */
+function diggerSpots(atlas: Atlas, kind: BuildingKind, node: MapNode, toward: Point): { piece: Piece; out: Tile }[] {
+  const { size } = buildingOf(kind)
+  const spots: { piece: Piece; out: Tile; away: number; at: Point }[] = []
+  for (let y = node.y; y <= node.y + node.h - size; y++) {
+    for (let x = node.x; x <= node.x + node.w - size; x++) {
+      const first = { x, y }
+      if (whyNotPlace(atlas.planning, kind, first) || coversPort(atlas, first, size)) continue
+      for (const dir of atlas.dirs) {
+        const out = portsOf(kind, first, dir).out!
+        if (!atlas.free(out)) continue
+        const at = atlas.centre(out)
+        spots.push({ piece: { kind, first, dir }, out, away: distance(at, toward), at })
+      }
+    }
+  }
+  spots.sort((a, b) => (Math.abs(a.away - b.away) > SAME ? a.away - b.away : atlas.before(a.at, b.at)))
+  return spots
+}
+
+/** A machine that needs two things dug up, with a digger for each and its line out: all of it at once. */
+export function planPair(atlas: Atlas, machine: BuildingKind, diggers: readonly [BuildingKind, BuildingKind], nodes: readonly [MapNode, MapNode], dests: readonly KnownStanding[]): Works | null {
+  const { map } = atlas.known
+  const [a, b] = [areaCentre(map, nodes[0]), areaCentre(map, nodes[1])]
+  // each on the side of its node that's nearer the Core, which is between them
+  const spots = [diggerSpots(atlas, diggers[0], nodes[0], atlas.core), diggerSpots(atlas, diggers[1], nodes[1], atlas.core)] as const
+  if (distance(a, b) < SAME) return null
+  for (const one of spots[0].slice(0, 2)) {
+    for (const other of spots[1].slice(0, 2)) {
+      const taken = new Set([...takenBy(atlas, one.piece), ...takenBy(atlas, other.piece)])
+      for (const { out } of [one, other]) taken.delete(indexOf(map, out))
+      const works = planMachine(atlas, machine, [one.out, other.out], dests, taken)
+      if (works) return { pieces: [one.piece, other.piece, ...works.pieces], ways: works.ways }
+    }
+  }
+  return null
+}
+
 /** The first thing of the Team's whose output leads nowhere, joined up. */
 export function planJoin(atlas: Atlas, refineryFor: (item: Item) => BuildingKind | null): Works | null {
   for (const thing of atlas.ours) {
@@ -280,34 +330,44 @@ export function planJoin(atlas: Atlas, refineryFor: (item: Item) => BuildingKind
   return null
 }
 
-/** A machine fed by Splitters tapped into lines that carry what it takes. */
-export function planTapped(atlas: Atlas, kind: BuildingKind, dests: readonly KnownStanding[]): Works | null {
+/**
+ * A machine fed by Splitters tapped into lines that carry what it takes. `part` is which of AI.build.taps places
+ * along the lines to try: near their start first, then further, since which works depends on what's in the way.
+ */
+export function planTapped(atlas: Atlas, kind: BuildingKind, dests: readonly KnownStanding[], part: number): Works | null {
   const { takes } = buildingOf(kind)
   if (!takes || dests.length === 0) return null
   const { map, view } = atlas.known
-  const taps: Tile[] = []
-  const starts: Tile[] = []
+  // for each thing it takes: everywhere a line of it could be tapped
+  const choices: { tap: Tile | null; start: Tile }[][] = []
   for (const item of takes.items) {
-    let found: { tap: Tile | null; start: Tile } | null = null
+    const found: { tap: Tile | null; start: Tile }[] = []
     for (const maker of atlas.ours) {
-      if (found || buildingOf(maker.kind).makes?.item !== item) continue
+      if (buildingOf(maker.kind).makes?.item !== item) continue
       for (const piece of lineAfter(atlas, maker)) {
         // a Splitter that's there already needs no new one
         const splits = piece.kind === 'splitter'
         if (!splits && (piece.kind !== 'belt' || piece.owner !== view.you.player)) continue
-        const start = atlas.dirs
-          .map((dir) => stepFrom(piece.first, dir))
-          .find((next) => atlas.free(next) && !starts.some((it) => sameTile(it, next)))
-        if (!start) continue
-        found = { tap: splits ? null : piece.first, start }
-        break
+        for (const dir of atlas.dirs) {
+          const start = stepFrom(piece.first, dir)
+          if (atlas.free(start)) found.push({ tap: splits ? null : piece.first, start })
+        }
       }
     }
-    if (!found) return null
-    if (found.tap) taps.push(found.tap)
-    starts.push(found.start)
+    if (found.length === 0) return null
+    choices.push(found)
   }
-  const works = planMachine(atlas, kind, starts, dests, new Set(taps.map((tap) => indexOf(map, tap))))
+  const picked: { tap: Tile | null; start: Tile }[] = []
+  for (const found of choices) {
+    const from = Math.floor((found.length * part) / AI.build.taps)
+    const open = (it: { tap: Tile | null; start: Tile }): boolean =>
+      !picked.some((other) => sameTile(other.start, it.start) || (other.tap && it.tap && sameTile(other.tap, it.tap)))
+    const choice = found.slice(from).find(open)
+    if (!choice) return null
+    picked.push(choice)
+  }
+  const taps = picked.flatMap(({ tap }) => (tap ? [tap] : []))
+  const works = planMachine(atlas, kind, picked.map(({ start }) => start), dests, new Set(taps.map((tap) => indexOf(map, tap))))
   if (!works) return null
   return { pieces: [...taps.map((first): Piece => ({ kind: 'splitter', first, dir: atlas.dirs[0]! })), ...works.pieces], ways: works.ways }
 }

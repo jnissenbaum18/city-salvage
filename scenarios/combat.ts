@@ -354,6 +354,16 @@ export const combat: Scenarios = {
     same('ready in 6 seconds', world.players.get(BLUE)!.ready.q, 1 + ticks(ABILITIES.bolt.cooldown))
   },
 
+  'an ability that goes nowhere does not turn its Champion': () => {
+    const { world, match } = field()
+    const it = champion(world, 0)
+    put(it, MIDDLE)
+    it.facing = 1
+    match.send(BLUE, { type: 'cast', slot: 'w', to: { x: 0, y: 0 } })
+    match.tick()
+    same('as it was', it.facing, 1)
+  },
+
   'E and R need talents, outside the Combat test': () => {
     const { world, match } = field()
     const it = champion(world, 0)

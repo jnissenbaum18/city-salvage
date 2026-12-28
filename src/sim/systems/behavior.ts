@@ -54,7 +54,7 @@ function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
     return
   }
   if (task.do === 'move') {
-    if (body.errand !== 'task') trips.push({ body, to: task.to, errand: 'task', shared: 'move' })
+    if (body.errand !== 'task') trips.push({ body, to: task.to, errand: 'task', shared: again(body, task) })
     else if (!body.destination) settle(body)
     return
   }
@@ -102,7 +102,7 @@ function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
 
   if (task.do === 'attackMove') {
     if (distance(body, task.to) <= FIGHT.attackMoveWithin) settle(body, task.to)
-    else if (body.errand !== 'task') trips.push({ body, to: task.to, errand: 'task', shared: 'attackMove' })
+    else if (body.errand !== 'task') trips.push({ body, to: task.to, errand: 'task', shared: again(body, task) })
     else if (!body.destination) settle(body)
     return
   }
@@ -114,6 +114,9 @@ function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
     trips.push({ body, to: body.post, errand: 'home', shared: `home${body.id}` })
   }
 }
+
+/** Setting off again: with whoever was sent there with it, and nobody going elsewhere. */
+const again = (body: Body, task: { march?: number }): string => (task.march === undefined ? `alone${body.id}` : `march${task.march}`)
 
 /** Walks toward somewhere, and looks again only now and then if it can't get there. */
 function goTo(world: World, body: Body, to: Point, errand: 'task' | 'job', shared: string, trips: Trip[]): void {
@@ -296,7 +299,7 @@ function actHealer(world: World, body: Body, team: TeamId, trips: Trip[]): void 
   if (body.errand === 'chase') halt(body)
   if (body.task.do === 'attackMove') {
     if (distance(body, body.task.to) <= FIGHT.attackMoveWithin) settle(body, body.task.to)
-    else if (body.errand !== 'task') trips.push({ body, to: body.task.to, errand: 'task', shared: 'attackMove' })
+    else if (body.errand !== 'task') trips.push({ body, to: body.task.to, errand: 'task', shared: again(body, body.task) })
     else if (!body.destination) settle(body)
     return
   }

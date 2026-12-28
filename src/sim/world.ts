@@ -3,7 +3,7 @@
 import { TEAMS, ticks, type Area, type EntityId, type PlayerId, type Point, type Side, type TeamId } from './basics.ts'
 import { STARTING_ABILITIES, type AbilityKind, type Loadout, type Slot } from './content/abilities.ts'
 import { COMBAT_TEST, type CombatTest } from './content/combat-test.ts'
-import { type Counts, type Good, type Item } from './content/items.ts'
+import { eachGood, type Counts, type Good, type Item } from './content/items.ts'
 import { bodyOf, buildingOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
 import type { CampKind } from './content/map.ts'
 import type { TalentId } from './content/talents.ts'
@@ -34,8 +34,9 @@ type OnMap = {
 /** What a body was told to do. Only its owner is ever told. */
 export type Task =
   | { do: 'idle' }
-  | { do: 'move'; to: Point }
-  | { do: 'attackMove'; to: Point }
+  | { do: 'move'; to: Point; march?: number }
+  /** `march` is who it was sent with: only they share a search when they set off again. */
+  | { do: 'attackMove'; to: Point; march?: number }
   | { do: 'attack'; target: EntityId }
   /** A Champion building or repairing. */
   | { do: 'work'; target: EntityId }
@@ -113,6 +114,8 @@ export type Building = OnMap & {
   paid: Price
   /** Seconds into the cycle being worked on, or null. */
   work: number | null
+  /** Cycles left in the coal it's burning. */
+  fuel: number
   /** Waiting in its output buffer. */
   ready: number
   /** Waiting to be worked on. */
@@ -274,6 +277,8 @@ export type World = {
   hits: Hit[]
   happened: Happening[]
   winner: TeamId | 'draw' | null
+  /** How many Orders to walk somewhere there have been, to tell them apart. */
+  marches: number
   /** For ids. The server's comes from a source nobody can predict, unrelated to the seed. */
   secret: Secret
 }
@@ -308,7 +313,7 @@ export function createWorld(
       xp: 0,
       trophies: 0,
       buffUntil: 0,
-      goods: { stone: TUNING.start.stone * more, planks: TUNING.start.planks * more, steel: 0 },
+      goods: eachGood((good) => TUNING.start.goods[good] * more),
       forward: areaCentre(map, area).x < middle ? 1 : -1,
       visible: new Uint8Array(tileCount(map)),
       explored: new Uint8Array(tileCount(map)),
@@ -329,7 +334,7 @@ export function createWorld(
     camps: [], heals: [],
     bigMonster: { id: null, backAt: ticks(TUNING.bigMonster.first), fallen: 0, lastKilledBy: null },
     bolts: [], meteors: [], hits: [], happened: [],
-    winner: null, secret,
+    winner: null, marches: 0, secret,
   }
 
   for (const id of TEAMS) {
@@ -457,6 +462,7 @@ export function addBuilding(world: World, kind: BuildingKind, team: TeamId, owne
     spent: site ?? null,
     paid: site?.price ?? priced(buildingOf(kind).cost ?? { gold: 0 }),
     work: null,
+    fuel: 0,
     ready: 0,
     stock: {},
     carried: null,

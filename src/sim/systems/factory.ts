@@ -124,11 +124,14 @@ function tickMaker(world: World, building: Building, recipe: Recipe): void {
   }
   if (building.work === null) {
     if (building.ready + recipe.amount > recipe.holds) return // backed up, so it stops earning
-    if (ITEMS.some((item) => (building.stock[item] ?? 0) < (recipe.from[item] ?? 0))) return
+    const lights = recipe.burns !== undefined && building.fuel === 0
+    const needed = (item: Item): number => (recipe.from[item] ?? 0) + (lights && item === 'coal' ? 1 : 0)
+    if (ITEMS.some((item) => (building.stock[item] ?? 0) < needed(item))) return
     for (const item of ITEMS) {
-      const used = recipe.from[item]
+      const used = needed(item)
       if (used) building.stock[item] = building.stock[item]! - used
     }
+    if (recipe.burns !== undefined) building.fuel = (lights ? recipe.burns : building.fuel) - 1
     building.work = 0
   }
   building.work += TICK * haste(world, building)

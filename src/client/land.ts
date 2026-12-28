@@ -7,6 +7,9 @@ import { SLANT } from './look.ts'
 
 const DETAIL = 0.75 // canvas pixels for each map pixel
 
+const PATCH: Record<MapNode['kind'], string> = { gold: '#b98f2a', rock: '#9a9688', forest: '#5f7a42', iron: '#8a5a44', coal: '#4c4e52' }
+const LUMP: Record<Exclude<MapNode['kind'], 'forest'>, string> = { gold: '#ffd23f', rock: '#aaa79d', iron: '#d8744a', coal: '#1d2027' }
+
 const scatter = (n: number): number => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
   return x - Math.floor(x)
@@ -48,7 +51,7 @@ export function paintLand(map: GameMap): HTMLCanvasElement {
       const seed = x * 7 + y * 131 + i * 17
       const px = (x + 0.15 + scatter(seed) * 0.7) * map.tile
       const py = (y + 0.2 + scatter(seed + 0.3) * 0.7) * map.tile
-      pieces.push({ y: py, paint: () => (node.kind === 'forest' ? paintTree(g, px, py, seed) : paintLump(g, px, py, node.kind === 'gold')) })
+      pieces.push({ y: py, paint: () => (node.kind === 'forest' ? paintTree(g, px, py, seed) : paintLump(g, px, py, LUMP[node.kind])) })
     }
   })
   pieces.sort((a, b) => a.y - b.y)
@@ -62,7 +65,7 @@ function eachTile(area: Area, visit: (x: number, y: number) => void): void {
 }
 
 function paintPatch(g: CanvasRenderingContext2D, node: MapNode, tile: number): void {
-  g.fillStyle = node.kind === 'gold' ? '#b98f2a' : node.kind === 'rock' ? '#9a9688' : '#5f7a42'
+  g.fillStyle = PATCH[node.kind]
   g.beginPath()
   g.roundRect(node.x * tile - 4, (node.y * tile - 4) * SLANT, node.w * tile + 8, (node.h * tile + 8) * SLANT, 16)
   g.fill()
@@ -108,8 +111,8 @@ function paintTree(g: CanvasRenderingContext2D, x: number, y: number, seed: numb
   }
 }
 
-function paintLump(g: CanvasRenderingContext2D, x: number, y: number, gold: boolean): void {
-  g.fillStyle = gold ? '#ffd23f' : '#aaa79d'
+function paintLump(g: CanvasRenderingContext2D, x: number, y: number, color: string): void {
+  g.fillStyle = color
   g.beginPath()
   g.ellipse(x, y * SLANT - 3, 7, 5.5, 0, 0, Math.PI * 2)
   g.fill()

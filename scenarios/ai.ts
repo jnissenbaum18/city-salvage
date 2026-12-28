@@ -107,11 +107,11 @@ export const ai: Scenarios = {
   },
 
   'and build their bases mirrored: everything with Ports faces as its Team does': () => {
-    // long enough for an Archer Tower
+    // long enough for an Archer Tower, and shells by a line that crosses another
     const setup = [bot(0), bot(0), bot(0), bot(1), bot(1), bot(1)]
-    const world = createWorld(2, setup)
+    const world = createWorld(6, setup)
     world.bigMonster.backAt = Infinity
-    play(world, setup, 2, true).run(280)
+    play(world, setup, 6, true).run(660)
     const { width, height } = worldSize(world.map)
     const built = (team: TeamId): string[] =>
       [...world.entities.values()].flatMap((e) => {
@@ -120,7 +120,7 @@ export const ai: Scenarios = {
         const y = team === 0 ? e.y : height - e.y
         return [`${e.kind} ${x.toFixed(2)} ${y.toFixed(2)} ${team === 0 ? e.dir : (e.dir + 2) % 4}`]
       }).sort()
-    check('an Archer Tower, so this tested something', built(0).some((line) => line.startsWith('archerTower')))
+    for (const kind of ['archerTower', 'smelter', 'underpass']) check(`${kind}, so this tested something`, built(0).some((line) => line.startsWith(kind)) || kind === 'underpass' && count(world, 0, 'underpass') > 0)
     same('mirrored', built(1), built(0))
   },
 
@@ -155,6 +155,21 @@ export const ai: Scenarios = {
       check('repaired', first[0] !== 'none')
       same('the same one', first[1], first[0])
     }
+  },
+
+  'it works metal: iron on most maps, and something made of it': () => {
+    let iron = 0
+    let further = 0
+    for (let seed = 2; seed <= 5; seed++) {
+      const world = createWorld(seed, [bot(0), bot(1)])
+      play(world, undefined, seed).run(780)
+      for (const team of TEAMS) {
+        if (count(world, team, 'smelter') && world.teams[team].goods.iron > 10) iron++
+        if ((['weaponsmith', 'shellworks', 'steelworks'] as const).some((kind) => count(world, team, kind))) further++
+      }
+    }
+    check(`iron for ${iron} of 8 Teams`, iron >= 6)
+    check(`more for ${further} of 8`, further >= 4)
   },
 
   'a match between computer players ends': () => {

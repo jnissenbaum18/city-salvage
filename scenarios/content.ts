@@ -3,7 +3,7 @@
 import { ticks, type PlayerId } from '../src/sim/basics.ts'
 import { BODIES, BODY_KINDS, bodyOf, type BodyKind } from '../src/sim/content/kinds.ts'
 import { TALENT_IDS } from '../src/sim/content/talents.ts'
-import { TUNING } from '../src/sim/content/tuning.ts'
+import { gearPrice } from '../src/sim/shared/prices.ts'
 import { rewardLoot } from '../src/sim/systems/rewards.ts'
 import { damageOf, maxHealthOf } from '../src/sim/systems/stats.ts'
 import { tickVision } from '../src/sim/systems/vision.ts'
@@ -158,7 +158,7 @@ export const content: Scenarios = {
     near('health', maxHealthOf(it.world, hero), 620 * 1.15, 1e-6)
   },
 
-  'Gear past level 1 needs a Forge, and level 4 takes steel': () => {
+  'Gear past level 1 needs a Forge and iron, and each level something further along a chain': () => {
     const it = yard()
     it.player().gold = 2000
     const { goods } = it.world.teams[0]
@@ -166,12 +166,15 @@ export const content: Scenarios = {
     same('the first', it.ask({ type: 'gear', gear: 'weapon' }), [])
     same('no Forge', it.ask({ type: 'gear', gear: 'weapon' }), ['Better Gear needs a Forge, an Engineer building'])
     it.stand('forge', it.spot(1, 1))
+    same('no iron', it.ask({ type: 'gear', gear: 'weapon' }), ['Not enough iron: 15 needed'])
+    goods.iron = 25
+    goods.weapons = 24
     same('second', it.ask({ type: 'gear', gear: 'weapon' }), [])
     same('third', it.ask({ type: 'gear', gear: 'weapon' }), [])
     same('no steel', it.ask({ type: 'gear', gear: 'weapon' }), ['Not enough steel: 12 needed'])
     goods.steel = 12
     same('fourth', it.ask({ type: 'gear', gear: 'weapon' }), [])
-    same('best', it.player().gear.weapon, TUNING.gear.best.level)
+    same('best', [it.player().gear.weapon, gearPrice('weapon', 4)], [4, null])
   },
 
   'Army Units that destroy a building loot it, and Champions do not': () => {

@@ -43,6 +43,8 @@ function attempt(random: Random): GameMap | null {
   for (const choices of MAP.homeGold) addNode('gold', atHome({ ...random.pick<Point>(choices), w: 2, h: 2 }))
   addNode(swap ? 'forest' : 'rock', atHome({ ...MAP.homeRock }))
   addNode(swap ? 'rock' : 'forest', atHome({ ...MAP.homeForest }))
+  addNode('iron', atHome({ ...MAP.homeIron }))
+  addNode('coal', atHome({ ...MAP.homeCoal }))
 
   for (const piece of random.pick<readonly (Area & { kind: NodeKind })[]>(MAP.contested)) {
     addNode(piece.kind, piece, true)

@@ -7,6 +7,7 @@ import { buildingOf, kindOf } from '../src/sim/content/kinds.ts'
 import { tileCentre, tileCount } from '../src/sim/map/terrain.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { matchFrom } from '../src/sim/match.ts'
+import { priced } from '../src/sim/shared/prices.ts'
 import { canSeePoint } from '../src/sim/systems/vision.ts'
 import { viewFor } from '../src/sim/view.ts'
 import { addBody, addBuilding, createWorld, refreshTerrain, type Entity, type World } from '../src/sim/world.ts'
@@ -313,12 +314,12 @@ export const leaks: Scenarios = {
       const core = world.entities.get(world.teams[0].core)!
       const blue = 0 as PlayerId
       if (busy) {
-        const site = addBuilding(world, 'house', 0, blue, { x: core.x - 160, y: core.y }, { site: { by: blue, price: { gold: 45, stone: 0, planks: 12, steel: 0 } } })
+        const site = addBuilding(world, 'house', 0, blue, { x: core.x - 160, y: core.y }, { site: { by: blue, price: priced({ gold: 45, planks: 12 }) } })
         site.built = 0.4
         const belt = addBuilding(world, 'belt', 0, blue, { x: core.x - 220, y: core.y + 20 })
         belt.carried = { item: 'rock', since: 0, dir: 0, from: null }
         const barracks = addBuilding(world, 'barracks', 0, blue, { x: core.x + 20, y: core.y + 180 })
-        barracks.jobs.push({ kind: 'grunt', left: 6, spent: { gold: 35, stone: 0, planks: 0, steel: 0 } })
+        barracks.jobs.push({ kind: 'grunt', left: 6, spent: priced({ gold: 35 }) })
         world.lying.set(Math.floor(core.y / MAP.tile) * MAP.width + 1, ['stone'])
       }
       for (let i = 0; i < 30; i++) game.update()

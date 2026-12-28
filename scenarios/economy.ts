@@ -19,11 +19,11 @@ const killed = (world: World, byKind: Hit['byKind'] = 'champion', player: Hit['p
 }
 
 export const economy: Scenarios = {
-  'everyone starts with 260 gold, and a Team with stone and planks by its size': () => {
+  'everyone starts with 260 gold, and a Team with stone, planks and a few made goods by its size': () => {
     const it = yard([person(0), person(0), person(0), person(1)])
     same('gold', it.player().gold, 260)
-    same('three', it.world.teams[0].goods, { stone: 80, planks: 80, steel: 0 })
-    same('one', it.world.teams[1].goods, { stone: 40, planks: 40, steel: 0 })
+    same('three', it.world.teams[0].goods, { stone: 80, planks: 80, iron: 0, steel: 0, weapons: 16, plates: 12, parts: 12 })
+    same('one', it.world.teams[1].goods, { stone: 40, planks: 40, iron: 0, steel: 0, weapons: 8, plates: 6, parts: 6 })
   },
 
   '0.9 gold a second, just for being there': () => {

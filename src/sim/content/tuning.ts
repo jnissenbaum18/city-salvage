@@ -120,7 +120,11 @@ export const TUNING = {
   spawnBuilders: { ahead: 110, aside: -30 },
   /** Where new Army Units go, until told: this far ahead of the Core, and aside by place in the Team. */
   rally: { ahead: 230, aside: [-60, -130, 10, -200, 80] },
-  start: { gold: 260, stone: 40, planks: 40 },
+  start: {
+    gold: 260,
+    /** A Team's, for one Player. The made ones are enough for a few better Units before there's a factory. */
+    goods: { stone: 40, planks: 40, iron: 0, steel: 0, weapons: 8, plates: 6, parts: 6 },
+  },
   income: {
     /** Gold a second, just for being there. */
     passive: 0.9,
@@ -217,16 +221,18 @@ export const TUNING = {
     notice: 150,
     gold: { base: 80, each: 20 },
     xp: { base: 450, each: 125 },
-    goods: 40,
+    goods: { stone: 40, planks: 40, weapons: 6, plates: 4, parts: 3 },
     buff: { seconds: 75, times: 1.2 },
     trophy: { within: 500, damage: 0.06, most: 4 },
   },
   gear: {
     /** Weapon or armor, each level. */
     eachLevel: 0.15,
-    price: { gold: 90, goods: 20 },
-    /** The last takes steel. */
-    best: { level: 4, gold: 240, steel: 12 },
+    /** By level. Each is made of what's further along a chain. */
+    prices: {
+      weapon: [{ gold: 90, stone: 20 }, { gold: 180, iron: 15 }, { gold: 240, iron: 10, weapons: 12 }, { gold: 280, steel: 12, weapons: 12 }],
+      armor: [{ gold: 90, planks: 20 }, { gold: 180, iron: 15 }, { gold: 240, iron: 10, plates: 12 }, { gold: 280, steel: 12, plates: 12 }],
+    },
     /** Up to here needs no Forge. */
     withoutForge: 1,
   },

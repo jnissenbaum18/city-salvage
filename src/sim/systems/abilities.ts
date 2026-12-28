@@ -1,6 +1,6 @@
 // A Champion's abilities, and what's still in the air from them.
 
-import { TICK, ticks, type Point, type TeamId } from '../basics.ts'
+import { distance, TICK, ticks, type Point, type TeamId } from '../basics.ts'
 import { ABILITIES, type Slot } from '../content/abilities.ts'
 import { bodyOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
@@ -66,14 +66,14 @@ export function cast(world: World, player: Player, slot: Slot, to: Point): void 
     case 'warCry': {
       const { radius, seconds } = ABILITIES.warCry
       for (const other of world.entities.values())
-        if (other.shape === 'body' && other.owner === player.id && gapTo(world.map, here, other) < radius)
+        if (other.shape === 'body' && other.owner === player.id && distance(here, other) < radius)
           other.cryUntil = world.tick + ticks(seconds)
       break
     }
     case 'meteor': {
-      const { distance, delay, power } = ABILITIES.meteor
+      const { distance: furthest, delay, power } = ABILITIES.meteor
       world.meteors.push({
-        ...along(Math.min(distance, away)),
+        ...along(Math.min(furthest, away)),
         landsAt: world.tick + ticks(delay),
         damage: damage * power,
         team,
@@ -85,7 +85,7 @@ export function cast(world: World, player: Player, slot: Slot, to: Point): void 
     case 'rage':
       champion.rageUntil = world.tick + ticks(ABILITIES.rage.seconds)
   }
-  champion.facing = angle
+  if (ABILITIES[ability].aimed) champion.facing = angle // the rest don't turn it
   player.ready[slot] = world.tick + ticks(ABILITIES[ability].cooldown)
   world.happened.push({ type: 'cast', ability, at: here, team })
 }

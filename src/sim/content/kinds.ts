@@ -13,11 +13,11 @@
 //   time      seconds to build or train
 //   priority  added to the distance when bodies choose what to hit, so that higher is hit later
 
-import type { Counts, Item } from './items.ts'
+import type { Counts, Good, Item } from './items.ts'
 import type { NodeKind } from './map.ts'
 import type { TalentId } from './talents.ts'
 
-export type Cost = { gold: number; stone?: number; planks?: number; steel?: number }
+export type Cost = { gold: number } & Partial<Record<Good, number>>
 
 export type Attack = {
   damage: number
@@ -57,6 +57,8 @@ export type Recipe = {
   seconds: number
   /** Used up as a cycle starts. */
   from: Counts
+  /** It burns coal as well: one lasts this many cycles. Without any it stops. */
+  burns?: number
   /** What its output buffer holds. It stops when the next cycle wouldn't fit. */
   holds: number
 }
@@ -97,7 +99,7 @@ export const BODIES = {
   },
   giant: {
     shape: 'body', role: 'army', name: 'Giant', health: 760, speed: 66, radius: 18, sight: 230, value: 190,
-    population: 4, cost: { gold: 120, stone: 15, planks: 15 }, time: 18, needs: 'giants',
+    population: 4, cost: { gold: 120, stone: 10, weapons: 3 }, time: 18, needs: 'giants',
     about: 'Slow and strong. Beats Towers and buildings, and Towers barely hurt it. Archers beat it.',
     attack: { damage: 42, cooldown: 1.5, reach: 49, splash: 34, againstBuildings: 1.6, against: { shieldbearer: 1.6 } },
   },
@@ -109,13 +111,13 @@ export const BODIES = {
   },
   outrider: {
     shape: 'body', role: 'army', name: 'Outrider', health: 170, speed: 152, radius: 10, sight: 280, value: 70,
-    population: 2, cost: { gold: 75 }, time: 10, needs: 'outriders', prefers: 'raiding',
+    population: 2, cost: { gold: 65, weapons: 2 }, time: 10, needs: 'outriders', prefers: 'raiding',
     about: 'Fast, and goes for Belts, factories and Builders first. Towers and Shieldbearers stop it.',
     attack: { damage: 14, cooldown: 0.9, reach: 45, against: { catapult: 2, healer: 1.5, builder: 1.5, archer: 1.2 } },
   },
   shieldbearer: {
     shape: 'body', role: 'army', name: 'Shieldbearer', health: 430, speed: 88, radius: 12, sight: 230, value: 80,
-    population: 2, cost: { gold: 80 }, time: 11, needs: 'shieldbearers',
+    population: 2, cost: { gold: 65, plates: 2 }, time: 11, needs: 'shieldbearers',
     about: 'Takes a third of the damage from arrows. Giants and crowds of Grunts beat it.',
     attack: { damage: 11, cooldown: 1.1, reach: 44, against: { outrider: 1.6, archer: 1.5 } },
   },
@@ -127,7 +129,7 @@ export const BODIES = {
   },
   catapult: {
     shape: 'body', role: 'army', name: 'Catapult', health: 280, speed: 58, radius: 16, sight: 430, value: 170,
-    population: 3, cost: { gold: 170 }, time: 16, needs: 'catapults', prefers: 'buildings',
+    population: 3, cost: { gold: 140, parts: 3 }, time: 16, needs: 'catapults', prefers: 'buildings',
     about: 'Shells buildings from further than any Tower reaches. Weak against Units, and helpless up close.',
     attack: {
       damage: 62, cooldown: 3.4, reach: 348, splash: 40, againstBuildings: 2,
@@ -240,17 +242,78 @@ export const BUILDINGS = {
     about: 'Shoots far and hard, but only with arrows: one a shot. A Belt brings them to its green arrow.',
     attack: { damage: 34, cooldown: 1, reach: 328, against: { shieldbearer: 0.33, outrider: 1.3 } },
   },
+  ironMine: {
+    shape: 'building', name: 'Iron Mine', health: 340, size: 2, sight: 170, priority: 260, value: 60,
+    cost: { gold: 60 }, time: 6, on: 'iron', needs: 'engineer',
+    makes: { item: 'ore', amount: 1, seconds: 2.1, from: {}, holds: 3 },
+    about: 'Goes on iron and digs up ore for a Smelter.',
+  },
+  coalPit: {
+    shape: 'building', name: 'Coal Pit', health: 340, size: 2, sight: 170, priority: 260, value: 60,
+    cost: { gold: 60 }, time: 6, on: 'coal', needs: 'engineer',
+    makes: { item: 'coal', amount: 1, seconds: 2.1, from: {}, holds: 3 },
+    about: 'Goes on coal. Every machine that works metal burns it, so split this line between them.',
+  },
+  smelter: {
+    shape: 'building', name: 'Smelter', health: 400, size: 2, sight: 170, priority: 260, value: 80,
+    cost: { gold: 80, stone: 10 }, time: 8, needs: 'engineer',
+    takes: { items: ['ore', 'coal'], each: 6 },
+    makes: { item: 'iron', amount: 1, seconds: 2, from: { ore: 1 }, burns: 2, holds: 3 },
+    about: 'The start of everything metal.',
+  },
   steelworks: {
     shape: 'building', name: 'Steelworks', health: 420, size: 2, sight: 170, priority: 260, value: 130,
     cost: { gold: 130, stone: 20, planks: 20 }, time: 10, needs: 'steelworks',
-    takes: { items: ['stone', 'planks'], each: 4 },
-    makes: { item: 'steel', amount: 1, seconds: 3, from: { stone: 1, planks: 1 }, holds: 3 },
-    about: 'Turns a stone and a plank into steel. Either green arrow takes either. 5 XP an item.',
+    takes: { items: ['iron', 'coal'], each: 6 },
+    makes: { item: 'steel', amount: 1, seconds: 3, from: { iron: 1, coal: 1 }, burns: 4, holds: 3 },
+    about: 'Its steel has coal in it as well as burning it.',
+  },
+  gearworks: {
+    shape: 'building', name: 'Gearworks', health: 400, size: 2, sight: 170, priority: 260, value: 90,
+    cost: { gold: 85, stone: 10 }, time: 8, needs: 'engineer',
+    takes: { items: ['iron', 'coal'], each: 6 },
+    makes: { item: 'gears', amount: 1, seconds: 2, from: { iron: 1 }, burns: 4, holds: 3 },
+    about: "Gears can't be stored: they go straight to a Siege Works.",
+  },
+  shellworks: {
+    shape: 'building', name: 'Shellworks', health: 400, size: 2, sight: 170, priority: 260, value: 95,
+    cost: { gold: 90, stone: 10 }, time: 8, needs: 'engineer',
+    takes: { items: ['iron', 'coal'], each: 6 },
+    makes: { item: 'shell', amount: 2, seconds: 2.6, from: { iron: 1, coal: 1 }, burns: 4, holds: 6 },
+    about: 'Shells go by Belt to a Cannon Tower.',
+  },
+  weaponsmith: {
+    shape: 'building', name: 'Weaponsmith', health: 560, size: 3, sight: 170, priority: 260, value: 120,
+    cost: { gold: 120, stone: 15, planks: 10 }, time: 10, needs: 'engineer',
+    takes: { items: ['iron', 'planks', 'coal'], each: 6 },
+    makes: { item: 'weapons', amount: 1, seconds: 2.6, from: { iron: 1, planks: 1 }, burns: 4, holds: 3 },
+    about: 'Weapons arm Giants and Outriders, and make level 3 weapons for Champions.',
+  },
+  armorer: {
+    shape: 'building', name: 'Armorer', health: 560, size: 3, sight: 170, priority: 260, value: 150,
+    cost: { gold: 150, stone: 20, planks: 15 }, time: 11, needs: 'steelworks',
+    takes: { items: ['steel', 'planks', 'coal'], each: 6 },
+    makes: { item: 'plates', amount: 2, seconds: 3.6, from: { steel: 1, planks: 1 }, burns: 4, holds: 4 },
+    about: 'Armor plates equip Shieldbearers, and make level 3 armor for Champions.',
+  },
+  siegeWorks: {
+    shape: 'building', name: 'Siege Works', health: 560, size: 3, sight: 170, priority: 260, value: 140,
+    cost: { gold: 140, stone: 20, planks: 15 }, time: 11, needs: 'engineer',
+    takes: { items: ['gears', 'planks', 'coal'], each: 6 },
+    makes: { item: 'parts', amount: 1, seconds: 3, from: { gears: 1, planks: 1 }, burns: 4, holds: 3 },
+    about: 'Siege parts build Catapults.',
+  },
+  cannonTower: {
+    shape: 'building', name: 'Cannon Tower', health: 760, size: 2, sight: 330, priority: 60, value: 160,
+    cost: { gold: 140, stone: 25, iron: 10 }, time: 12, needs: 'engineer', shoots: 'shell',
+    takes: { items: ['shell'], each: 16 },
+    about: 'Its shells burst and break Giants and crowds, but it needs them: one a shot. A Belt brings them to its green arrow.',
+    attack: { damage: 62, cooldown: 2, reach: 310, splash: 62, against: { giant: 1.4, outrider: 0.6, champion: 0.7 } },
   },
   forge: {
     shape: 'building', name: 'Forge', health: 420, size: 2, sight: 170, priority: 260, value: 130,
     cost: { gold: 110, stone: 25, planks: 25 }, time: 10, needs: 'engineer',
-    about: 'Lets everyone on the Team buy level 2 and 3 weapons and armor, and level 4 with steel.',
+    about: 'Lets everyone on the Team buy weapons and armor past level 1, with iron and what it becomes.',
   },
   storage: {
     shape: 'building', name: 'Storage', health: 420, size: 2, sight: 260, priority: 260, value: 50,

@@ -1,6 +1,6 @@
 // What things cost a Player, after talents.
 
-import { GOODS, type Good } from '../content/items.ts'
+import { eachGood, GOODS, ITEM_NAMES, type Good } from '../content/items.ts'
 import { kindOf, type Cost, type Kind } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import type { Picks } from './talents.ts'
@@ -10,7 +10,13 @@ export type GearKind = (typeof GEAR)[number]
 
 export type Price = { gold: number } & Record<Good, number>
 
-export const priced = ({ gold, stone = 0, planks = 0, steel = 0 }: Cost): Price => ({ gold, stone, planks, steel })
+export const priced = (cost: Cost): Price => ({ gold: cost.gold, ...eachGood((good) => cost[good] ?? 0) })
+
+/** Several at once. */
+export function addPrice(total: Price, price: Price, times = 1): void {
+  total.gold += price.gold * times
+  for (const good of GOODS) total[good] += price[good] * times
+}
 
 export function priceOf(picks: Picks, kind: Kind): Price {
   const stats = kindOf(kind)
@@ -30,12 +36,8 @@ export function priceOf(picks: Picks, kind: Kind): Price {
 
 /** The next level of a weapon or armor, or null at the best. */
 export function gearPrice(gear: GearKind, level: number): Price | null {
-  const next = level + 1
-  const { price, best } = TUNING.gear
-  if (next > best.level) return null
-  if (next === best.level) return priced({ gold: best.gold, steel: best.steel })
-  const goods = price.goods * next
-  return priced(gear === 'weapon' ? { gold: price.gold * next, stone: goods } : { gold: price.gold * next, planks: goods })
+  const cost = (TUNING.gear.prices[gear] as readonly Cost[])[level]
+  return cost ? priced(cost) : null
 }
 
 /** The less of two prices, in each thing. */
@@ -59,6 +61,6 @@ export function repairPrice(picks: Picks, kind: Kind): Price {
 /** What's missing, in words, or null. */
 export function whyShort(gold: number, store: Readonly<Record<Good, number>>, price: Price): string | null {
   if (gold < price.gold) return `Not enough gold: ${price.gold} needed`
-  for (const good of GOODS) if (store[good] < price[good]) return `Not enough ${good}: ${price[good]} needed`
+  for (const good of GOODS) if (store[good] < price[good]) return `Not enough ${ITEM_NAMES[good]}: ${price[good]} needed`
   return null
 }

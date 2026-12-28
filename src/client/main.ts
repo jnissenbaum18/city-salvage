@@ -175,6 +175,13 @@ function centreOnChampion(): void {
   if (champion) lookAt(camera, motion.position(champion, performance.now()))
 }
 
+/** Space. While your Champion is down, it's where it comes back. */
+function findChampion(): void {
+  const core = known?.buildings.find((it) => it.kind === 'core' && it.team === known?.view.you.team)
+  if (known?.champion) centreOnChampion()
+  else if (core) lookAt(camera, core)
+}
+
 const settings = createSettings()
 const menu = createMenu(find<HTMLButtonElement>('menu-button'), find('menu'), find<HTMLInputElement>('edge-scrolling'), find<HTMLInputElement>('sound'), find<HTMLInputElement>('hints'), settings)
 settings.watch(({ hints }) => { find('todo').style.display = hints ? '' : 'none' })
@@ -195,7 +202,7 @@ speedButton.onclick = () => {
 
 const input = listen(canvas, minimap, camera, {
   controls,
-  centre: centreOnChampion,
+  centre: findChampion,
   playing: () => state.view !== null,
   mayEdgeScroll: () => settings.get().edgeScrolling && !menu.isOpen() && !controls.treeOpen(),
   togglePause,

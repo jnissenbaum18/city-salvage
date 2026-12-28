@@ -10,7 +10,7 @@ import type { Known, KnownStanding } from '../sim/shared/known.ts'
 import { indexOf, onGrid, tileUnder } from '../sim/shared/tiles.ts'
 import { whyLocked } from '../sim/shared/talents.ts'
 import { insideMap, toWorld, type Camera } from './camera.ts'
-import { offersFor, type MenuName } from './commands.ts'
+import { MENU_KEYS, offersFor, type MenuName } from './commands.ts'
 import { bodyRole } from './look.ts'
 import type { Motion } from './motion.ts'
 import { extendDrag, preview, startPlacing, turnNow, turnPlacing, type Placing } from './placing.ts'
@@ -67,14 +67,21 @@ export function createControls({ known, camera, motion, selection, send, say }: 
   function cast(slot: Slot, to: Point): void {
     const now = playing()
     if (!now) return
-    const { view } = now
     mode = null
-    const ability = view.you.abilities[slot]
-    if (!ability) return say(`${slot.toUpperCase()} needs a Hero talent (Tab)`, true)
-    if (!now.champion) return say('Your Champion is down', true)
-    const wait = view.you.ready[slot] - view.tick
-    if (wait > 0) return say(`${ABILITIES[ability].name} is ready in ${Math.ceil(wait / TICKS_PER_SECOND)}s`, true)
+    if (notReady(now, slot)) return
     send({ type: 'cast', slot, to })
+  }
+
+  /** Why it can't be cast now, said, so that nobody is asked where to aim it. */
+  function notReady(now: Known, slot: Slot): boolean {
+    const { view } = now
+    const ability = view.you.abilities[slot]
+    const wait = view.you.ready[slot] - view.tick
+    if (!ability) say(`${slot.toUpperCase()} needs a Hero talent (Tab)`, true)
+    else if (!now.champion) say('Your Champion is down', true)
+    else if (wait > 0) say(`${ABILITIES[ability].name} is ready in ${Math.ceil(wait / TICKS_PER_SECOND)}s`, true)
+    else return false
+    return true
   }
 
   function attackMove(now: Known, to: Point): void {
@@ -214,14 +221,15 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       if (!now) return false
       const offers = offersFor(now).filter((offer) => offer.key === key)
       const inMenu = menu ? offers.find((offer) => offer.menu === menu && !offer.locked) : undefined
-      if (!inMenu && (key === 'b' || key === 'v')) {
-        controls.toggleMenu(key === 'b' ? 'build' : 'army')
+      const opens = MENU_KEYS[key]
+      if (!inMenu && opens) {
+        controls.toggleMenu(opens)
         return true
       }
       const offer = inMenu ?? offers.find((it) => !it.only)
       if (!offer) return false
-      if (offer.menu === 'build') controls.startPlace(offer.kind)
-      else controls.train(offer.kind, several)
+      if (offer.menu === 'army') controls.train(offer.kind, several)
+      else controls.startPlace(offer.kind)
       return true
     },
     rightClick(pointer: Point): void {
@@ -397,7 +405,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     /** From a key: at the pointer, at once. */
     castAt(slot: Slot, pointer: Point | null): void {
       const now = playing()
-      if (!now) return
+      if (!now || notReady(now, slot)) return
       const ability = now.view.you.abilities[slot]
       // with the pointer off the map, ask where
       if (ability && ABILITIES[ability].aimed && !pointer) mode = { aim: 'cast', slot }
@@ -406,7 +414,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     /** From its button: those that go somewhere ask where first. */
     castButton(slot: Slot): void {
       const now = playing()
-      if (!now) return
+      if (!now || notReady(now, slot)) return
       const ability = now.view.you.abilities[slot]
       if (ability && ABILITIES[ability].aimed) mode = { aim: 'cast', slot }
       else cast(slot, { x: 0, y: 0 })

@@ -200,6 +200,7 @@ function march(world: World, team: TeamId, bodies: Body[], to: Point, how: 'move
   )
   const across = Math.ceil(Math.sqrt(sorted.length))
   const gap = TUNING.formation * forward
+  const march = ++world.marches
   const trips = sorted.map((body, i): Trip => {
     const wanted = {
       x: sorted.length > 1 ? to.x + ((i % across) - (across - 1) / 2) * gap : to.x,
@@ -207,7 +208,7 @@ function march(world: World, team: TeamId, bodies: Body[], to: Point, how: 'move
     }
     snap(world.map, wanted)
     const spot = standingSpot(ground, wanted, bodyOf(body.kind).radius, body)
-    tell(body, { do: how, to: spot })
+    tell(body, { do: how, to: spot, march })
     return { body, to: spot, errand: 'task', shared: 'order' }
   })
   setOff(world, trips)

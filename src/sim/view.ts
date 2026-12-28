@@ -8,7 +8,7 @@
 import { TEAMS, ticks, type EntityId, type PlayerId, type Point, type Side, type TeamId } from './basics.ts'
 import type { Loadout, Slot } from './content/abilities.ts'
 import type { CombatTest } from './content/combat-test.ts'
-import type { Counts, Good, Item } from './content/items.ts'
+import { eachGood, type Counts, type Good, type Item } from './content/items.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
@@ -55,6 +55,8 @@ export type Seen = {
 export type Inside = {
   stock: Counts
   ready: number
+  /** Cycles left in the coal it's burning. */
+  fuel: number
   busy: boolean
   /** It can't be removed until this tick, or 0. */
   lockedUntil: number
@@ -203,9 +205,7 @@ export function viewFor(world: World, id: PlayerId): View {
       ready: { ...player.ready },
     },
     base: {
-      stone: Math.floor(team.goods.stone),
-      planks: Math.floor(team.goods.planks),
-      steel: Math.floor(team.goods.steel),
+      ...eachGood((good) => Math.floor(team.goods[good])),
       room: Math.floor(roomFor(world, team)),
       xp: Math.floor(team.xp),
       nextTeamLevel: nextTeam === undefined ? null : nextTeam * team.size,
@@ -255,7 +255,7 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
     ...rounded(entity),
     facing: body ? Math.round(body.facing * 10) / 10 : 0,
     health: monster ? Math.ceil((entity.health / entity.maxHealth) * 100) : Math.ceil(entity.health),
-    maxHealth: monster ? 100 : Math.round(entity.maxHealth),
+    maxHealth: monster ? 100 : Math.ceil(entity.maxHealth),
     slowed: body !== null && (body.slowUntil > world.tick || body.stunUntil > world.tick),
     hasted: body !== null && (body.cryUntil > world.tick || body.rageUntil > world.tick),
     ...lookOf(world, entity, levels),
@@ -283,6 +283,7 @@ function insideOf(world: World, building: Building, viewer: PlayerId): Inside {
   return {
     stock: { ...building.stock },
     ready: building.ready,
+    fuel: building.fuel,
     busy: building.work !== null && isBuilt(building),
     lockedUntil: until > world.tick ? until : 0,
     jobs: building.jobs.map(({ kind, left }) => ({ kind, left: Math.ceil(left) })),

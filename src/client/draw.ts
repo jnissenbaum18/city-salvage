@@ -2,14 +2,14 @@
 
 import { TICK, TICKS_PER_SECOND, type Point } from '../sim/basics.ts'
 import { ABILITIES } from '../sim/content/abilities.ts'
-import type { Item } from '../sim/content/items.ts'
+import { ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { buildingOf, kindOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre, worldSize } from '../sim/map/shape.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { hasMark } from '../sim/shared/looks.ts'
 import { buildArea } from '../sim/shared/placement.ts'
-import { priceOf } from '../sim/shared/prices.ts'
+import { addPrice, priced, priceOf } from '../sim/shared/prices.ts'
 import { centreOf, hasPorts, indexOf, onGrid, stepFrom, tileUnder, type Dir } from '../sim/shared/tiles.ts'
 import type { Seen } from '../sim/view.ts'
 import { drawBody } from './body-shapes.ts'
@@ -20,9 +20,9 @@ import type { Mark, Mode } from './controls.ts'
 import type { Effects } from './effects.ts'
 import type { Fog } from './fog.ts'
 import type { SelectionBox } from './input.ts'
-import { bodyRole, heightOf, ITEM_COLOR, ownerLook, SLANT, sideLook } from './look.ts'
+import { bodyRole, heightOf, ITEM_COLOR, NODE_COLOR, ownerLook, SLANT, sideLook } from './look.ts'
 import type { Motion } from './motion.ts'
-import { block, dot, flag, label, type G } from './paint.ts'
+import { block, dot, flag, label, polygon, stroke, type G } from './paint.ts'
 import { preview } from './placing.ts'
 import type { Selection } from './selection.ts'
 
@@ -194,10 +194,51 @@ function paintBuilding(g: G, { known }: Scene, entity: Seen, at: Point, time: nu
   g.globalAlpha = 1
 }
 
+/** Each has a shape of its own, so that a mixed line can be read without its colors. */
 function drawItem(g: G, item: Item, x: number, base: number): void {
   const color = ITEM_COLOR[item]
-  if (item === 'rock' || item === 'wood') dot(g, x, base - 7, 7.5, color)
-  else block(g, x, base - 2, 8, 7, 7, color)
+  switch (item) {
+    case 'rock': case 'wood': case 'ore':
+      dot(g, x, base - 7, 7.5, color)
+      if (item === 'ore') dot(g, x + 2, base - 9, 2.5, '#f0a070')
+      return
+    case 'coal':
+      g.fillStyle = color
+      polygon(g, [[x - 8, base - 4], [x - 4, base - 13], [x + 5, base - 13], [x + 8, base - 5], [x, base]])
+      dot(g, x + 1, base - 9, 2, '#6a7080')
+      return
+    case 'gears':
+      g.fillStyle = color
+      g.beginPath()
+      for (let i = 0; i < 16; i++) g.lineTo(x + Math.cos((i / 8) * Math.PI) * (i % 2 ? 9 : 6), base - 7 + Math.sin((i / 8) * Math.PI) * (i % 2 ? 9 : 6))
+      g.fill()
+      dot(g, x, base - 7, 2.5, '#3f444e')
+      return
+    case 'weapons':
+      stroke(g, [[x - 8, base], [x + 8, base - 15]], 3.5, color)
+      stroke(g, [[x - 6, base - 8], [x, base]], 3, '#7a4c22')
+      return
+    case 'plates':
+      g.fillStyle = color
+      polygon(g, [[x - 8, base - 15], [x + 8, base - 15], [x + 7, base - 5], [x, base], [x - 7, base - 5]])
+      return
+    case 'parts':
+      stroke(g, [[x - 8, base - 2], [x + 8, base - 13]], 5, color)
+      stroke(g, [[x - 8, base - 13], [x + 8, base - 2]], 5, color)
+      return
+    case 'arrow':
+      stroke(g, [[x - 8, base - 3], [x + 7, base - 11]], 2.5, color)
+      return
+    case 'shell':
+      dot(g, x, base - 7, 6.5, color)
+      dot(g, x - 2, base - 9, 2, '#9aa3b2')
+      return
+    case 'iron': case 'steel':
+      block(g, x, base - 2, 9, 5, 6, color)
+      return
+    default:
+      block(g, x, base - 2, 8, 7, 7, color)
+  }
 }
 
 /** The View says when it arrived, and the browser moves it on from there. */
@@ -255,10 +296,12 @@ function drawAbove(g: G, entity: Seen, at: Point, { known, selection }: Scene): 
 function whatsWrong(entity: Seen): string | null {
   const { makes, takes, shoots } = buildingOf(entity.kind as BuildingKind)
   const { inside } = entity
-  if (shoots && inside && !inside.stock[shoots]) return 'No arrows'
+  if (shoots && inside && !inside.stock[shoots]) return `No ${ITEM_NAMES[shoots]}`
   if (!makes || !inside || inside.busy) return null
   if (inside.ready + makes.amount > makes.holds) return 'No Belt at its output, or it is full'
-  return takes ? `Waiting for ${takes.items.join(' and ')}` : null
+  if (!takes) return null
+  const short = takes.items.filter((item) => (inside.stock[item] ?? 0) < (makes.from[item] ?? 0) + (item === 'coal' && makes.burns && inside.fuel === 0 ? 1 : 0))
+  return `Waiting for ${short.map((item) => ITEM_NAMES[item]).join(' and ')}`
 }
 
 function drawFlying(g: G, { known, viewAt, now }: Scene): void {
@@ -371,8 +414,8 @@ function drawGhost(g: G, { known, mode }: Scene, at: Point): void {
   const below = at.y * SLANT + 34
   if (bad) label(g, bad, at.x, below, '#ff9d8d', 13)
   else if (pieces.length > 1) {
-    const price = priceOf(me.picks, kind)
-    const all = { gold: price.gold * pieces.length, stone: price.stone * pieces.length, planks: price.planks * pieces.length, steel: 0 }
+    const all = priced({ gold: 0 })
+    addPrice(all, priceOf(me.picks, kind), pieces.length)
     label(g, `${pieces.length} × ${buildingOf(kind).name}: ${priceText(all)}`, at.x, below, '#fff', 13)
   }
 }
@@ -386,7 +429,7 @@ export function drawMinimap(g: G, scene: Scene): void {
   g.drawImage(land, 0, 0, width, height)
   g.drawImage(fog.canvas, 0, 0, width, height)
   for (const node of map.nodes) {
-    g.fillStyle = node.kind === 'gold' ? '#ffd23f' : node.kind === 'rock' ? '#c9c6bb' : '#2f6b2f'
+    g.fillStyle = NODE_COLOR[node.kind]
     g.fillRect(node.x * map.tile * scale, node.y * map.tile * scale, node.w * map.tile * scale, node.h * map.tile * scale)
   }
   for (const thing of [...view.remembered, ...view.entities]) {

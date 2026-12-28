@@ -7,9 +7,9 @@ import { bodyOf, buildingOf, kindOf, type BuildingKind } from '../sim/content/ki
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
-import { repairPrice, type Price } from '../sim/shared/prices.ts'
+import { addPrice, priced, repairPrice } from '../sim/shared/prices.ts'
 import type { Seen, View } from '../sim/view.ts'
-import { offersFor, priceText, type Offer } from './commands.ts'
+import { offersFor, priceText, recipeText, usedBy, type Offer } from './commands.ts'
 import type { Controls, Mode } from './controls.ts'
 import { button, createPanel, el, find, type Child } from './dom.ts'
 import { TEAM_LOOK } from './look.ts'
@@ -186,9 +186,10 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     table.replaceChildren(head, ...rows)
   }
 
-  function stores({ view, me }: Known): void {
+  function stores({ view }: Known): void {
     const { you, base } = view
-    const goods = GOODS.filter((good) => good !== 'steel' || base.steel > 0 || me.picks.includes('steelworks'))
+    // stone and planks always, and what's made of them once there's some
+    const goods = GOODS.filter((good) => good === 'stone' || good === 'planks' || base[good] > 0)
     const full = you.population >= you.populationRoom
     showStores([you.gold, goods, base, you.population, you.populationRoom], () => {
       const amount = (icon: string, title: string, value: string, room: string | null, over: boolean): HTMLElement => {
@@ -198,7 +199,10 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       }
       return [
         amount('gold', 'Your gold', String(you.gold), null, false),
-        ...goods.map((good) => amount(good, `The Team's ${good}, and room for it`, String(base[good]), `/${base.room}`, base[good] >= base.room)),
+        ...goods.map((good) => {
+          const basic = good === 'stone' || good === 'planks'
+          return amount(good, `The Team's ${ITEM_NAMES[good]}: ${base[good]}, with room for ${base.room}`, String(base[good]), basic ? `/${base.room}` : null, base[good] >= base.room)
+        }),
         amount('pop', 'Your population, and room for it', `${you.population}/${you.populationRoom}`, null, full),
       ]
     })
@@ -213,6 +217,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     const parts: string[] = []
     if (takes) parts.push(`In: ${listed(inside.stock) || 'nothing'}`)
     if (makes) parts.push(`Working: ${inside.busy ? 'yes' : 'no'}`, `Out: ${inside.ready}/${makes.holds}`)
+    if (makes?.burns) parts.push(`Fire: ${inside.fuel}/${makes.burns}`)
     return parts.length ? parts.join(' · ') : null
   }
 
@@ -229,12 +234,8 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
         const name = wrecks.length === 1 ? `Wreckage: ${buildingOf(wrecks[0]!.kind).name}` : `${wrecks.length} pieces of Wreckage`
         const lines: Child[] = [el('h4', '', name)]
         if (ours.length === 0) return lines
-        const total: Price = { gold: 0, stone: 0, planks: 0, steel: 0 }
-        for (const { kind } of ours) {
-          const part = repairPrice(me.picks, kind)
-          total.gold += part.gold
-          for (const good of GOODS) total[good] += part[good]
-        }
+        const total = priced({ gold: 0 })
+        for (const { kind } of ours) addPrice(total, repairPrice(me.picks, kind))
         const targets = ours.map((wreck) => wreck.id)
         lines.push(button('repair', () => send({ type: 'repair', targets }), el('b', '', 'Repair '), priceText(total)))
         return lines
@@ -263,6 +264,8 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
         return lines
       }
       const inside = insideText(entity)
+      const recipe = stats.shape === 'building' && entity.team === view.you.team ? recipeText(entity.kind as BuildingKind) : null
+      if (recipe) lines.push(el('small', 'recipe', recipe))
       if (inside) lines.push(el('small', 'inside', inside))
       const jobs = entity.inside?.jobs ?? []
       if (entity.kind === 'barracks' && mine && jobs.length) {
@@ -291,6 +294,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       }
       return [
         command('b', 'Build', 'Build', menu === 'build', () => controls.toggleMenu('build')),
+        command('d', 'Factory', 'Belts and machines', menu === 'factory', () => controls.toggleMenu('factory')),
         command('v', 'Army', 'Train Units', menu === 'army', () => controls.toggleMenu('army')),
         command('a', 'Attack', 'Attack-move', mode?.aim === 'attackMove', () => controls.startAttackMove()),
         command('y', 'Rally', 'Rally point for new Units', mode?.aim === 'rally', () => controls.startRally()),
@@ -308,12 +312,15 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
         const price = el('span', 'price')
         for (const part of ['gold', ...GOODS] as const) if (offer.price[part]) price.append(el('i', `icon ${part}`), String(offer.price[part]))
         const made = button(`offer${offer.short ? ' off' : ''}`, (event) => {
-          if (offer.menu === 'build') controls.startPlace(offer.kind)
-          else controls.train(offer.kind, event.shiftKey)
+          if (offer.menu === 'army') controls.train(offer.kind, event.shiftKey)
+          else controls.startPlace(offer.kind)
           changed()
         }, el('kbd', '', offer.key.toUpperCase()), el('span', '', offer.name), price)
-        const about = kindOf(offer.kind).about ?? ''
-        made.dataset['about'] = `${about} ${priceText(offer.price)}.${offer.short ? ` ${offer.short}.` : ''}`.trim()
+        const recipe = offer.menu === 'army' ? null : recipeText(offer.kind)
+        const item = offer.menu === 'army' ? undefined : buildingOf(offer.kind).makes?.item
+        const next = item ? usedBy(item) : []
+        const chain = recipe ? `${recipe}${next.length ? `, for: ${next.join(', ')}` : ''}. ` : ''
+        made.dataset['about'] = `${chain}${kindOf(offer.kind).about ?? ''} Costs ${priceText(offer.price)}.${offer.short ? ` ${offer.short}.` : ''}`.trim()
         made.dataset['kind'] = offer.kind
         return made
       }

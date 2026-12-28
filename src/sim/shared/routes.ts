@@ -26,35 +26,61 @@ export function takesFrom(thing: Standing, from: Tile): boolean {
   return portsOf(thing.kind, thing.first, thing.dir).in.some((port) => sameTile(port, from))
 }
 
-/** Free tiles from one to another, going round what's known. Both ends are allowed, whatever they are. */
+/**
+ * The shortest way over free tiles from one to another, going round what's known, and of those the one that turns
+ * least. Both ends are allowed, whatever they are.
+ */
 export function wayRound(world: LineWorld, from: Tile, to: Tile): Tile[] | null {
   const { map } = world
   const { node, rock } = surveyOf(map)
   const start = indexOf(map, from)
-  const goal = indexOf(map, to)
-  const before = new Map<number, number>([[start, -1]])
-  const queue: Tile[] = [from]
   // ties lean toward where it's going, so a turned line is the same line turned
   const first: Dir = Math.abs(to.x - from.x) >= Math.abs(to.y - from.y) ? (to.x >= from.x ? 0 : 2) : to.y >= from.y ? 1 : 3
-  for (let head = 0; head < queue.length && head < SEARCH; head++) {
+  const ways = DIRS.map((turn) => ((first + turn) % 4) as Dir)
+  // how far every tile is from the end, until the start is found
+  const far = new Map<number, number>([[indexOf(map, to), 0]])
+  const queue: Tile[] = [to]
+  for (let head = 0; head < queue.length && head < SEARCH && !far.has(start); head++) {
     const here = queue[head]!
-    const index = indexOf(map, here)
-    if (index === goal) {
-      const way: Tile[] = []
-      for (let at = index; at !== -1; at = before.get(at)!) way.push({ x: at % map.width, y: Math.floor(at / map.width) })
-      return way.reverse()
-    }
-    for (const turn of DIRS) {
-      const next = stepFrom(here, ((first + turn) % 4) as Dir)
-      if (!onGrid(map, next)) continue
-      const at = indexOf(map, next)
-      if (before.has(at)) continue
-      if (at !== goal && (rock[at] || node[at] || world.standingOn(at))) continue
-      before.set(at, index)
-      queue.push(next)
+    const next = far.get(indexOf(map, here))! + 1
+    for (const way of ways) {
+      const beside = stepFrom(here, way)
+      if (!onGrid(map, beside)) continue
+      const at = indexOf(map, beside)
+      if (far.has(at) || (at !== start && (rock[at] || node[at] || world.standingOn(at)))) continue
+      far.set(at, next)
+      queue.push(beside)
     }
   }
-  return null
+  let left = far.get(start)
+  if (left === undefined) return null
+  const closer = (tile: Tile, way: Dir, steps: number): boolean => {
+    const beside = stepFrom(tile, way)
+    return onGrid(map, beside) && far.get(indexOf(map, beside)) === steps - 1
+  }
+  /** How many tiles it could go on that way, always nearer. */
+  const run = (tile: Tile, way: Dir, steps: number): number => {
+    let length = 0
+    for (let at = tile; length < steps && closer(at, way, steps - length); length++) at = stepFrom(at, way)
+    return length
+  }
+  // straight on for as long as that's nearer, then the way with the longest run
+  const line: Tile[] = [from]
+  let at = from
+  while (left > 0) {
+    let best = ways[0]!
+    let longest = 0
+    for (const way of ways) {
+      const length = run(at, way, left)
+      if (length <= longest) continue
+      best = way
+      longest = length
+    }
+    if (longest === 0) return null
+    for (let i = 0; i < longest; i++) line.push((at = stepFrom(at, best)))
+    left -= longest
+  }
+  return line
 }
 
 /** A line dragged from or to a factory building really starts at its output and ends at its input. */

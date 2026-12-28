@@ -89,15 +89,15 @@ export const TREE: Readonly<Record<Branch, readonly Step[]>> = {
       { id: 'strongWalls', name: 'Strong walls', about: 'Towers do 60% more damage and shoot further. Towers and Walls have 50% more health' },
       { id: 'frostTowers', name: 'Frost towers', about: 'Tower shots burst wider and slow everyone they hit' },
     ] },
-    { points: 1, options: [
-      { id: 'salvageCrews', name: 'Salvage crews', about: 'Repairs cost a quarter instead of half, and clearing Wreckage gives back a quarter' },
+    { points: 2, options: [
+      { id: 'steelworks', name: 'Steelworks', about: 'Unlocks the Steelworks and the Armorer: steel for level 4 Gear, and armor plates' },
     ] },
     { points: 3, options: [
       { id: 'masterBuilder', name: 'Master builder', about: '2 more Builders, buildings 30% cheaper, and they repair themselves' },
       { id: 'forwardBase', name: 'Forward base', about: 'Build Towers, Walls and Barracks anywhere near your Champion' },
     ] },
-    { points: 2, options: [
-      { id: 'steelworks', name: 'Steelworks', about: 'Unlocks the Steelworks: stone and planks make steel, for level 4 Gear' },
+    { points: 1, options: [
+      { id: 'salvageCrews', name: 'Salvage crews', about: 'Repairs cost a quarter instead of half, and clearing Wreckage gives back a quarter' },
     ] },
   ],
 }

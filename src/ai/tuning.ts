@@ -42,6 +42,12 @@ export const AI = {
     /** How many places it tries for a machine, and how many that work it compares. */
     tries: 90,
     compare: 5,
+    /** Tiles one plan may look at before it makes do with what it has. */
+    mostEffort: 60_000,
+    /** How many places along the lines it tries tapping, one a look. */
+    taps: 4,
+    /** Orders it sends in one look: a tick takes only so many lines from anyone. */
+    ordersALook: { all: 12, lines: 4 },
     searchRound: 9,
     /** A building that stands alone looks this far round where it's wanted. */
     spotRound: 15,
@@ -54,6 +60,7 @@ export const AI = {
     towerEvery: 100,
     expandAfter: 240,
     advanceAfter: 200,
+    metalAfter: 240,
     /** A replaced Belt's items go in the inventory, so it empties that at the Core now and then. */
     handInAt: 8,
     expandWith: 260,

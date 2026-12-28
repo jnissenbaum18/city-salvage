@@ -39,6 +39,12 @@ export function atlasOf(known: Known): Atlas | null {
   const area: Circle[] = buildArea(planning, 'belt')
   const survey = surveyOf(map)
   const centre = (tile: Tile): Point => ({ x: (tile.x + 0.5) * map.tile, y: (tile.y + 0.5) * map.tile })
+  const freeTiles = new Uint8Array(map.width * map.height)
+  const isFree = (tile: Tile, index: number): boolean => {
+    if (survey.rock[index] || survey.node[index] || known.standingOn(index)) return false
+    const at = centre(tile)
+    return area.some((circle) => distance(circle, at) <= circle.radius)
+  }
   return {
     known,
     forward,
@@ -56,9 +62,9 @@ export function atlasOf(known: Known): Atlas | null {
     free(tile) {
       if (!onGrid(map, tile)) return false
       const index = indexOf(map, tile)
-      if (survey.rock[index] || survey.node[index] || known.standingOn(index)) return false
-      const at = centre(tile)
-      return area.some((circle) => distance(circle, at) <= circle.radius)
+      // asked of the same tiles by every search in a look, which are thousands
+      if (!freeTiles[index]) freeTiles[index] = isFree(tile, index) ? 1 : 2
+      return freeTiles[index] === 1
     },
   }
 }
@@ -106,12 +112,12 @@ export function openSpot(atlas: Atlas, kind: BuildingKind, near: Point, keptClea
   return null
 }
 
-/** The ground between the Core and its rock and forest, kept for lines. */
+/** The ground between the Core and what it digs up at home, kept for lines. */
 export function factoryGround(atlas: Atlas): Set<number> {
   const { known, core, centre } = atlas
   const { map } = known
   const kept = new Set<number>()
-  for (const kind of ['rock', 'forest'] as const) {
+  for (const kind of ['rock', 'forest', 'iron', 'coal'] as const) {
     const node = nodesByDistance(atlas, core, (it) => it.kind === kind && !it.contested)[0]
     if (!node) continue
     const to = areaCentre(map, node)
@@ -132,11 +138,31 @@ export function factoryGround(atlas: Atlas): Set<number> {
 export const standsAt = ({ known }: Atlas, tile: Tile): KnownStanding | null =>
   onGrid(known.map, tile) ? known.standingOn(indexOf(known.map, tile)) : null
 
-export type Way = { tiles: Tile[]; last: Dir }
+/** `crosses` are those of its tiles that go under a line that's there already. */
+export type Way = { tiles: Tile[]; last: Dir; crosses: Tile[] }
+
+/** Whether an Underpass could take the place of this Belt of its own, for something going `dir`: both have to go straight on. */
+function canCross(atlas: Atlas, tile: Tile, dir: Dir): boolean {
+  const { known } = atlas
+  const here = standsAt(atlas, tile)
+  if (here?.kind !== 'belt' || !here.built || here.owner !== known.view.you.player || here.dir % 2 === dir % 2) return false
+  const feeds = (from: KnownStanding | null, way: Dir): boolean => from?.kind === 'belt' && from.team === here.team && from.dir === way
+  const next = standsAt(atlas, stepFrom(tile, here.dir))
+  // what comes in from the side now would go straight across instead
+  if (feeds(standsAt(atlas, stepFrom(tile, dir, -1)), dir) || feeds(standsAt(atlas, stepFrom(tile, dir)), ((dir + 2) % 4) as Dir)) return false
+  return feeds(standsAt(atlas, stepFrom(tile, here.dir, -1)), here.dir) && next?.kind === 'belt' && next.team === here.team && next.dir !== (here.dir + 2) % 4
+}
+
+// kept between searches, with a new mark for each, since a look can make hundreds
+let came = new Int32Array(0)
+let marks = new Int32Array(0)
+let mark = 0
+/** Tiles looked at so far by every search. A count and not a clock, so that both Teams give up alike. */
+export const effort = { tiles: 0 }
 
 /**
- * The shortest Belts from `start` to anywhere an item would be handed on to what's wanted.
- * `into` says which way the last Belt points from a tile, or null if that tile doesn't lead there.
+ * The shortest Belts from `start` to anywhere an item would be handed on to what's wanted, under its own lines if it
+ * has Underpasses. `into` says which way the last Belt points from a tile, or null if that tile doesn't lead there.
  */
 export function findWay(atlas: Atlas, start: Tile, into: (tile: Tile) => Dir | null, taken: ReadonlySet<number>): Way | null {
   const { known, dirs } = atlas
@@ -147,25 +173,48 @@ export function findWay(atlas: Atlas, start: Tile, into: (tile: Tile) => Dir | n
     const here = standsAt(atlas, start)
     if (here?.kind !== 'belt' || here.owner !== known.view.you.player) return null
   }
-  const from = indexOf(map, start)
-  const came = new Map<number, number>([[from, -1]])
+  if (came.length !== map.width * map.height) {
+    came = new Int32Array(map.width * map.height)
+    marks = new Int32Array(map.width * map.height)
+  }
+  mark++
+  const reach = (tile: Tile, from: number): void => {
+    const at = indexOf(map, tile)
+    marks[at] = mark
+    came[at] = from
+  }
+  const crosses = known.me.picks.includes('underpass')
+  const fresh = (tile: Tile): boolean => {
+    if (!atlas.free(tile)) return false
+    const at = indexOf(map, tile)
+    return marks[at] !== mark && !taken.has(at)
+  }
+  reach(start, -1)
   const queue: Tile[] = [start]
   for (let head = 0; head < queue.length && head < AI.build.searchTiles; head++) {
     const here = queue[head]!
+    effort.tiles++
     const last = into(here)
     const index = indexOf(map, here)
     if (last !== null) {
       const tiles: Tile[] = []
-      for (let at = index; at !== -1; at = came.get(at)!) tiles.push({ x: at % map.width, y: Math.floor(at / map.width) })
-      return { tiles: tiles.reverse(), last }
+      for (let at = index; at !== -1; at = came[at]!) tiles.push({ x: at % map.width, y: Math.floor(at / map.width) })
+      tiles.reverse()
+      return { tiles, last, crosses: tiles.filter((tile, i) => i > 0 && !atlas.free(tile)) }
     }
     for (const dir of dirs) {
       const next = stepFrom(here, dir)
-      if (!atlas.free(next)) continue
-      const at = indexOf(map, next)
-      if (came.has(at) || taken.has(at)) continue
-      came.set(at, index)
-      queue.push(next)
+      if (fresh(next)) {
+        reach(next, index)
+        queue.push(next)
+        continue
+      }
+      if (!crosses || !onGrid(map, next) || marks[indexOf(map, next)] === mark || taken.has(indexOf(map, next)) || !canCross(atlas, next, dir)) continue
+      const beyond = stepFrom(next, dir)
+      if (!fresh(beyond)) continue
+      reach(next, index)
+      reach(beyond, indexOf(map, next))
+      queue.push(beyond)
     }
   }
   return null
