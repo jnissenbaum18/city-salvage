@@ -7,6 +7,7 @@
 ```
 src/
   sim/        rules only: no browser, network or drawing
+    shared/   what the server, browser and AI all work out: placement, routes, prices
     content/  Units, buildings, talents, tuning
     systems/  movement, combat, vision, economy, factory, XP, monsters
     view.ts   the only place that decides what a team may know
@@ -34,7 +35,7 @@ Each phase is one branch. **On 27 Dec James asked for phases 3 to 7 to be finish
 | 5 | **Advanced factory** | Splitters, Underpasses, Fletcher, Archer Towers, Steelworks, wreckage, repair, and the AI's use of them | Arrow and steel lines deliver, lines can split and cross, wreckage can be repaired | Built |
 | 6 | **Full content** | All seven army Units, every talent, gear and the Forge, the big monster, contested nodes | Everything in the prototype exists | Built |
 | 7 | **Full PvE** | AI roles and teammates, difficulty, balance runs, UI polish | A scored playtest is at least as good as one of the prototype (score that by phase 4), which is then retired | Built. The playtest and balance runs are still to do |
-| Then | **Smoothing** | The bugs and rough edges listed in the handoff, then balance | James is happy with how it plays | |
+| Then | **Smoothing** | The bugs and rough edges listed in the handoff, then balance | James is happy with how it plays | Started 28 Dec with the first playtest's fixes |
 | Then | **Basic multiplayer** | People together against AI, and people against people, from two computers | Two browsers on a network address finish a match each way, and can drop out and come back | Built |
 | Later | **PvP polish, team requests, permanent hosting and security** | | Planned separately | |
 

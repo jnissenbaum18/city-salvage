@@ -13,7 +13,7 @@ Paste one block at a time. Keep to one Terminal window for each part, because la
 
 ## A. Copy FROM your repo, to start a session
 
-**A1. Go to your repo and the branch to work from** (`main`, or a newer `phase-*` branch that hasn't merged yet).
+**A1. Go to your repo and the branch to work from** (`main`, or a newer branch that hasn't merged yet, such as `playtest-fixes`).
 
 ```sh
 cd ~/path/to/City_Salvage
@@ -41,11 +41,11 @@ It should end with `is okay`. It holds pushed branches, tags and this branch. It
 
 ## B. Copy INTO your repo, when a session ends
 
-**B1. Set these two.** `F` is the file you downloaded. `W` is the branch Claude says to end up on.
+**B1. Set these two.** `F` is the file you downloaded. `W` is the branch Claude says to end up on. The bundle of 28 Dec replaces the one of 27 Dec: it holds all of that one's commits, so it doesn't matter whether you used that.
 
 ```sh
-F=~/Downloads/city-salvage-2026-12-27.bundle
-W=phase-8-multiplayer
+F=~/Downloads/city-salvage-2026-12-28.bundle
+W=playtest-fixes
 ```
 
 **B2. Go to your repo and check it's clean.**
@@ -65,23 +65,23 @@ git bundle verify $F
 git bundle list-heads $F
 ```
 
-It should say `is okay`, and list the branches and hashes Claude gave you.
+It should say `is okay`, and list one branch, with the hash Claude gave you.
 
-**B4. Bring the branches in.**
+**B4. Bring the branch in.**
 
 ```sh
 git switch --detach
 git fetch --atomic $F 'refs/heads/*:refs/heads/*'
 ```
 
-This creates new branches and fast-forwards existing ones, all or none. The detach is only so that git may update the branch you were on. **If it says `rejected`, nothing changed:** see Problems.
+This creates the branch, or fast-forwards it if you have it. The detach is only so that git may update the branch you were on. **If it says `rejected`, nothing changed:** see Problems.
 
 **B5. Switch, and look.**
 
 ```sh
 git switch $W
 git rev-parse --short HEAD
-git log --oneline -15
+git log --oneline -5
 ```
 
 The hash should match the one Claude gave you for that branch. To try it:
@@ -93,26 +93,31 @@ npm start
 
 Open `http://localhost:8080/both`. Ctrl+C stops it.
 
-**B6. Push every branch that came in.**
+**B6. Push it.**
 
 ```sh
-H=$(git bundle list-heads $F)
-N=($(echo "$H" | sed -n 's#.*/heads/##p'))
-git push --atomic -u origin "${N[@]}"
+git push -u origin "$W"
 ```
 
-All or none again. Never add `--force`.
+Never add `--force`.
 
-**B7. Open the PRs, oldest branch first,** each with "Create a merge commit":
+**B7. Open one PR, into `main`.** This prints the link:
 
-1. `phase-3-economy` into `main`
-2. `phase-4-ai` into `main`, once 1 has merged
-3. `phase-5-factory` into `main`, once 2 has merged
-4. `phase-6-content` into `main`, once 3 has merged
-5. `phase-7-pve` into `main`, once 4 has merged
-6. `phase-8-multiplayer` into `main`, once 5 has merged
+```sh
+R=https://github.com/jnissenbaum18/city-salvage
+echo "$R/compare/main...${W}?expand=1"
+```
 
-Later phases carry on the same way. Squashing would make the next branch in the stack conflict.
+- Open it, and paste in the description Claude gave you (`city-salvage-2026-12-28-pr.md`).
+- Merge with **"Create a merge commit"**, not squash or rebase, so the hashes in the handoff stay true.
+- You don't need PRs for the `phase-*` branches: their commits are all in this one. Close any that are open, or let GitHub mark them merged when this merges.
+
+**B8. After it merges, update `main`.**
+
+```sh
+git switch main
+git pull --ff-only
+```
 
 ## Problems
 
@@ -124,6 +129,7 @@ Later phases carry on the same way. Squashing would make the next branch in the 
 | `Repository lacks these prerequisite commits` | The bundle is built on commits you don't have | Ask Claude for a full-history bundle |
 | `local changes would be overwritten` | The folder wasn't clean | Commit or stash, then repeat from B2 |
 | `nothing to commit` | Normal: the bundle already holds the commits | Carry on |
+| The PR says it has conflicts | `main` got other changes, or an earlier branch was squashed | Don't resolve it by hand. Send a new bundle (part A, from this branch) and ask Claude to merge `main` |
 | You don't want what came in, and haven't pushed | | `git switch main`, then for each branch `git branch -f NAME origin/NAME`, or `git branch -D NAME` if it was new |
 
 If the repo is in a Dropbox folder, let it finish syncing before and after, and don't run git on two computers at once. A clone outside Dropbox is safer.
@@ -141,11 +147,11 @@ git fetch /path/to/upload.bundle "$U"
 
 `github/*` is then what was on GitHub when James made the file. Check it for commits from Peter that the working branch lacks, and tell James before building.
 
-**Handing work back.** Commit on the phase branches with James's git name, then bundle every branch of the stack with its full history, from a checkout of the newest:
+**Handing work back.** Commit with James's git name. James wants one bundle and one PR, so bundle only the newest branch, which contains the others, with its full history:
 
 ```sh
-git bundle create out.bundle HEAD BRANCH_1 BRANCH_2
+git bundle create out.bundle HEAD BRANCH
 git bundle verify out.bundle
 ```
 
-Name the file by date, update part B1 to that name and branch, and give James each branch's short hash in chat (this file can't contain its own). Never push.
+Name the file by date, update parts B1 and B7 to match, write the PR description beside the bundle, and give James the branch's short hash in chat (this file can't contain its own). Rehearse part B in zsh on a clone first. Never push.

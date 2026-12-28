@@ -2,16 +2,17 @@
 
 ## Start here
 
-**The rebuild is built: phases 3 to 7 and basic multiplayer, each on its own branch, stacked on the last. None of it is reviewed, balanced or playtested by people.** Keep this section current at the end of every session.
+**The session of 27 and 28 Dec is over: James called it done for now. The rebuild is built (phases 3 to 7 and basic multiplayer), with fixes from James's first playtest, all in `playtest-fixes` for one PR.** It isn't code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
 1. **Start from `playtest-fixes`,** the newest (James's playtest of 27 and 28 Dec, on top of `phase-8-multiplayer`), or from `main` once it's merged.
 2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (297, three to four minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`. From two computers: `npm run host`, which prints the links.
-4. **Next: James reviews and plays it with Peter.** Then [what's left](#still-to-do). Don't balance until James asks.
+4. **Next: James merges it and plays a scored match with Peter on two computers.** Then [what's left](#still-to-do), with James choosing between smoothing and balance. Don't balance until James asks.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
 6. **Getting work to and from James's repo:** follow [docs/james-git-sync.md](docs/james-git-sync.md). Don't invent another way.
-7. **What Peter was told last:** [feedback, 27 Dec](docs/feedback/2026-12-27-james-update-for-peter.md). Notes for Peter go in `docs/feedback/`.
-8. **Waiting on Peter:** the flag on no gold for making items, and the seven questions of 23 Dec.
+7. **What Peter was told last:** [discussion, 28 Dec](docs/feedback/2026-12-28-james-discussion-for-peter.md), which has room for his answers. Look there and in `docs/feedback/` for a reply first. Notes for Peter go in that folder.
+8. **Waiting on Peter:** A (no gold for making items), B (the refund rule) and the seven questions of 23 Dec, all in that note.
+9. **What changed last:** [the changes of 27 and 28 Dec](#changes-of-27-and-28-dec).
 
 ### Done
 
@@ -26,6 +27,28 @@
 | 6. Full content | `phase-6-content` | Seven army Units, every talent, Gear and the Forge, the big monster and Trophies, looting | **Not yet:** review waived. Talent budget still waits for Peter |
 | 7. Full PvE | `phase-7-pve` | AI teammates' roles (a Lobby setting gives them to opponents too), pause, speed, sound, alarms on the minimap | **Not yet:** review waived. No balance runs or scored playtest, so the prototype isn't retired |
 | 8. Basic multiplayer | `phase-8-multiplayer` | Together against AI and against each other over a network, rejoining by reload or reopening, slow connections catch up | **Not yet:** review waived |
+| Playtest fixes | `playtest-fixes` | The Build menu closes on choosing, the compact interface, and three bug fixes | Interface approved. The three fixes were asked for, not yet played |
+
+### Changes of 27 and 28 Dec
+
+`main` was at `68cba01` when this began. `git log 68cba01..playtest-fixes` has all of it.
+
+| Commits | What | Where |
+|---|---|---|
+| `38c75c3` | The prototype: every item pays XP, none pays gold, free tiles only | `prototypes/hero-army-factory-2.html` |
+| `289d383`, `44f17ea` | James's decisions of 27 Dec, and the feedback folder | docs |
+| `6854f5c`, `3b25a0b`, `23d1a15` | Phase 3. `3b25a0b` is the one commit that doesn't type-check by itself: `23d1a15` completes it | `src/sim`, `src/client` |
+| `77bc3c4` | Phase 4: AI, difficulty, hosting | `src/ai`, `tools/host.ts` |
+| `de8b249` | Phase 5: the advanced factory | `src/sim/systems/factory.ts` |
+| `04e5a44` | Phase 6: full content | `src/sim/content` |
+| `39b8daa` | Phase 7: roles, pause, speed, sound | `src/ai/war.ts`, `src/client` |
+| `92c988f` | Basic multiplayer | `src/server`, `src/client/identity.ts` |
+| `cfd3340` | The Build menu closes once a building is chosen | `src/client/controls.ts` |
+| `a59ea62` | The compact interface | `src/client`, mostly `index.html` and `hud.ts` |
+| `4034c09` | Both Teams' AI plays alike | `src/ai` |
+| `33e3823` | The refund cap: a building remembers what was last `paid` | `world.ts`, `systems/building.ts` |
+| `642476a` | The three ways one connection could stall the server | `orders.ts`, `match.ts`, `server.ts`, `TUNING.limits` |
+| After it | Docs: the measured limits, this handoff, Peter's discussion note, one-PR git steps | docs |
 
 The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pushes and opens the PRs, so check the remote branches in what you were sent.
 
@@ -39,13 +62,15 @@ The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pus
 | Retire the prototype | After a scored playtest says the rewrite is at least as good |
 | Later | Team requests, PvP polish, permanent hosting, security |
 
-**Known gaps in what's built:**
+### Known gaps
+
+In what's built:
 
 - AI never builds Walls or Underpasses, and doesn't use contested rock or forest.
 - AI reaches steel only if it gets deep into the Engineer Branch, which most matches don't give points for.
 - The end screen leaves out the prototype's Team totals (monsters, looting) and its share of Orders by Branch. There's no screen shake.
-- There's no security: anyone with a link can join either Team. One connection's Orders or flood can't stall the server with an army of up to 200 (tested 28 Dec, 30 ms a tick at p99 of the 33). At 300 Units constant group moves reach 38 ms, several hostile Players together would add up, and nothing limits how many connections or rooms someone opens.
-- Small side biases left, not the AI's: placing starts facing east for both Teams' people, a line's last Belt breaks a tie east first, and mixed items spill from the top left.
+- There's no security: anyone with a link can join either Team. The three known ways one connection could stall the server are closed. Tested 28 Dec in an otherwise quiet match: with 200 Units the worst took 30 ms a tick at p99, of the 33. At 300 Units constant group moves reach 38 ms, several hostile Players together would add up, and nothing limits how many connections or rooms someone opens.
+- **Small side biases, which James said no to fixing on 28 Dec, ending the session. Don't fix them unless James asks:** placing starts facing east for both Teams' people, a line's last Belt breaks a tie east first, and mixed items spill from the top left.
 
 ### What phase 3 built
 
@@ -59,7 +84,7 @@ The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pus
 - **Where to read:** `src/ai/` (`computers` is the way in, then `base`, `lines`, `war`), `src/server/matches.ts`, `tools/host.ts`, `scenarios/ai.ts`.
 - **AI gets a View and sends Orders.** A scenario fails if it imports anything more, and another if what it can't see changes an Order.
 - **Fairness fixes in the rules, found by mirrored AI matches:** formations no longer follow id order, and a View rounds pixels evenly for both Teams.
-- **Two AI side biases, fixed 28 Dec:** single buildings always faced east, and the first Wreckage to repair went by random id. Anything the AI picks "first" from a View must be ordered as its Team faces (`asFaced`, `atlas.dirs`). A short mirror doesn't show these: the first took 4 to 10 minutes to matter and the second 17.
+- **Two AI side biases, fixed 28 Dec:** single buildings always faced east, and the first Wreckage to repair went by random id. Anything the AI picks "first" from a View must be ordered as its Team faces (`asFaced`, `atlas.dirs`). A short mirror doesn't show these: the first took 4 to 10 minutes to matter and the second 17 to 18.
 - **`npm run host`** serves the network and prints links, with a tunnel if `cloudflared` is installed. A link for a Team opens a seat on it.
 - **James, 27 Dec: get it playable, don't balance.** Don't spend testing time on AI batches until he asks.
 
@@ -134,7 +159,7 @@ James found it intrusive and left the how to Claude. **The map comes first: judg
 - **James decides the rules.** Offer a recommendation, label anything assumed, and never record a default as James's decision.
 - **Keep testing light** until the refactor is finished: type-check, scenarios, one browser pass. No long reviews, stress runs or mutation runs. List small bugs for smoothing.
 - **Don't balance** until asked.
-- **Host it to review, don't send a bundle at each step.** In the workspace run `npm run build`, then `PORT=8091 node src/server/main.ts` in the background, and open `http://localhost:8091/both` in the desktop browser. Don't send input to the screen James is using: test on another display or headless.
+- **Host it to review, don't send a bundle at each step.** In the workspace run `npm run build`, then `PORT=8091 node src/server/main.ts` in the background (rooms are in memory, so never restart it under a match: host a fix on another port), and open `http://localhost:8091/both` in the desktop browser. Don't send input to the screen James is using: test on another display or headless.
 - **Bundle only when asked,** or at the end of a session. Never push.
 - **Commands for James are pasted into zsh on a Mac:** short lines, no `#` comments, one block a step.
 - **Phases normally stop for James's review.** For phases 3 to 7 James waived that on 27 Dec. Still say plainly what wasn't tested.
@@ -148,6 +173,8 @@ James found it intrusive and left the how to Claude. **The map comes first: judg
 - GitHub issues and wayfinder maps: none could be read in the session. #2, #4, #10, #12 and #18 are mentioned in the old notes and may be out of date.
 - The checks run on the prototype's rule changes (payout, XP, gold, lock, and on 27 Dec free tiles, farming and AI batches) were throwaway scripts and aren't in the repo. Phase 3's scenarios replace them.
 - Whether any of it is fun, and every upgrade's look in a real match.
+- The three fixes of 28 Dec by a person. They have scenarios, and placing, dragging, training and removing were rerun in a headless browser.
+- The git steps on a Mac. They were rehearsed in zsh on Linux against stand-in repos.
 - 27 Dec's prototype changes by hand. It loaded and ran in headless Firefox without errors, and headless Chromium was too slow to play it here, before and after the change.
 - Steel, Gear, repair and the advanced factory by mouse. Their rules have scenarios.
 
@@ -181,6 +208,8 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 
 ## Decided
 
+"No" in the last column means he hasn't replied. The main ones of 27 and 28 Dec are in the notes in `docs/feedback/`.
+
 | Decision | Who | Has Peter seen it? |
 |---|---|---|
 | Park the Truck game and build Hero, Army, Factory | Peter and James, 22 Dec | Yes |
@@ -197,7 +226,7 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | `R` turns while placing, and is otherwise the ultimate. James foresees problems and chose it to keep moving | James, 27 Dec | No |
 | Every upgrade shows | Peter proposed, James agreed 27 Dec | Their proposal |
 | A full inventory (20 items) blocks removing what has items in it | James, 27 Dec | No |
-| Removal never gives back more than half of what was last paid for that building, a repair included | Claude proposed, James agreed 28 Dec | No |
+| Removal never gives back more than half of what was last paid for that building, a repair included | Claude proposed, James agreed 28 Dec | **No: asked, question B** |
 | Two-computer play is in phase 4 | Peter asked, James agreed 27 Dec | His request |
 | Finish phases 3 to 7 in one go, then basic multiplayer | James, 27 Dec | No |
 | Follow Factorio's rules where possible | James, 27 Dec | No |
@@ -262,7 +291,7 @@ Question 2, the XP system, is settled above.
 ## Open
 
 - **How Wreckage is repaired, Claude's choice for James to check:** click it and press Repair, or right-click it with your Champion. `R` no longer does it.
-- **What difficulty's income setting covers.** In the prototype it's only mining and passive gold, though the lobby says all earnings. Decide by phase 4.
+- **What difficulty's income setting covers.** Built as Gold Mines and passive gold only, and the lobby says so. James hasn't confirmed it ([question 9](#ask-james-first)).
 - **Not yet reviewed:** repair details, talent numbers, passive gold and Healer strength, all flagged in the progress note.
 - **AI balance under fog.** The prototype's AI saw the whole map, so its match results won't carry over.
 

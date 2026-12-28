@@ -163,7 +163,7 @@ What a Player carries: up to 20 Items, from what they removed or picked up. It o
 _Avoid_: Cargo, bag
 
 **Wreckage**:
-What a destroyed building leaves, which can be repaired or removed.
+What a destroyed building leaves, which can be repaired or cleared.
 _Avoid_: Salvage, Corpse
 
 ### Map and match
@@ -185,7 +185,7 @@ The neutral monster in the middle that both Teams want.
 _Avoid_: Boss (except in code)
 
 **Task**:
-What a body was last told to do: idle, move, attack-move or attack. Only its owner knows it.
+What a body was last told to do: idle, move, attack-move, attack, or for a Champion also work, hand in or pick up. Only its owner knows it.
 _Avoid_: Order (that's the message that sets one)
 
 **Combat test**:
