@@ -16,8 +16,8 @@ export const whole = (low: number, high: number): Check<number> => (v) =>
 export const text = (longest: number): Check<string> => (v) =>
   typeof v === 'string' && v.trim().length > 0 && v.length <= longest ? v : bad()
 
-export const oneOf = <T extends string | number>(...options: T[]): Check<T> => (v) =>
-  options.find((option) => option === v) ?? bad()
+export const oneOf = <T extends string | number | boolean>(...options: T[]): Check<T> => (v) =>
+  options.includes(v as T) ? (v as T) : bad()
 
 export const listOf = <T>(check: Check<T>, longest: number): Check<T[]> => (v) =>
   Array.isArray(v) && v.length <= longest ? v.map(check) : bad()

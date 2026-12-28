@@ -1,13 +1,13 @@
 // Bodies walking their paths, and not standing inside each other.
 
 import { distance, TICK, ticks, type Point } from '../basics.ts'
-import { ABILITIES } from '../content/abilities.ts'
 import { bodyOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { clearWalk, findPath, findPaths, standingSpot } from '../map/paths.ts'
 import { canStand } from '../map/terrain.ts'
-import { groundFor, type Body, type Errand, type World } from '../world.ts'
+import { footingFor, groundFor, type Body, type Errand, type World } from '../world.ts'
 import { snap } from './geometry.ts'
+import { speedOf } from './stats.ts'
 
 export type Trip = {
   body: Body
@@ -69,12 +69,7 @@ export function tickMovement(world: World): void {
   bodies.forEach((body, i) => noticeHeldUp(world, body, before[i]!))
 }
 
-export function speedOf(world: World, body: Body): number {
-  let speed = bodyOf(body.kind).speed
-  if (body.cryUntil > world.tick) speed *= ABILITIES.warCry.haste
-  if (body.slowUntil > world.tick) speed *= TUNING.fight.slowedSpeed
-  return speed
-}
+export { speedOf }
 
 function walk(world: World, body: Body): void {
   let left = speedOf(world, body) * TICK
@@ -98,8 +93,9 @@ function walk(world: World, body: Body): void {
 /** Moves there, or along whatever is in the way. */
 function slide(world: World, body: Body, to: Point): boolean {
   const { radius } = bodyOf(body.kind)
+  const footing = footingFor(world, body)
   for (const option of [to, { x: to.x, y: body.y }, { x: body.x, y: to.y }]) {
-    if (!canStand(world.terrain, option, radius)) continue
+    if (!canStand(footing, option, radius)) continue
     body.x = option.x
     body.y = option.y
     return true

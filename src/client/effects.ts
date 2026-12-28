@@ -1,6 +1,8 @@
 // Short-lived marks of what this Team witnessed. Nothing here is invented: it's all from the View's events.
 
 import { ABILITIES } from '../sim/content/abilities.ts'
+import type { EntityId, Point } from '../sim/basics.ts'
+import { kindOf } from '../sim/content/kinds.ts'
 import type { View } from '../sim/view.ts'
 import { SLANT, sideLook } from './look.ts'
 
@@ -15,10 +17,35 @@ function lifeOf(event: Event): number {
 
 export function createEffects() {
   let live: { event: Event; since: number; life: number }[] = []
+  let alarms: { at: Point; since: number }[] = []
+  let upgraded: { at: Point; since: number }[] = []
+  let looks = new Map<EntityId, string>()
 
   return {
     clear(): void {
       live = []
+      upgraded = []
+      alarms = []
+      looks = new Map()
+    },
+    noticeAlarms(events: readonly Event[], now: number): void {
+      for (const event of events) if (event.type === 'alarm') alarms.push({ at: event.at, since: now })
+    },
+    /** Where it was under attack lately, for the minimap. */
+    alarms(now: number): readonly { at: Point }[] {
+      alarms = alarms.filter(({ since }) => now - since < ALARM_MS)
+      return alarms
+    },
+    /** On buying an upgrade, a burst on whatever got better. */
+    noticeUpgrades(view: View | null, now: number): void {
+      const next = new Map<EntityId, string>()
+      for (const { id, x, y, tier, marks, gear } of view?.entities ?? []) {
+        const look = `${tier} ${marks} ${gear?.weapon} ${gear?.armor}`
+        const before = looks.get(id)
+        if (before !== undefined && before !== look) upgraded.push({ at: { x, y }, since: now })
+        next.set(id, look)
+      }
+      looks = next
     },
     add(events: readonly Event[], now: number): void {
       for (const event of events) if (event.type !== 'alarm') live.push({ event, since: now, life: lifeOf(event) })
@@ -26,7 +53,29 @@ export function createEffects() {
     draw(g: CanvasRenderingContext2D, now: number): void {
       live = live.filter(({ since, life }) => now - since < life)
       for (const { event, since, life } of live) drawOne(g, event, (now - since) / life)
+      upgraded = upgraded.filter(({ since }) => now - since < UPGRADE_MS)
+      for (const { at, since } of upgraded) sparkle(g, at, (now - since) / UPGRADE_MS)
     },
+  }
+}
+
+/** What reaches further than this throws or shoots, so its hit is drawn flying. */
+const SHOOTS_FROM = 100
+const ALARM_MS = 8000
+const UPGRADE_MS = 900
+
+function sparkle(g: CanvasRenderingContext2D, at: Point, part: number): void {
+  g.strokeStyle = `rgba(255,226,122,${1 - part})`
+  g.lineWidth = 3
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2
+    const near = 12 + part * 30
+    const x = Math.cos(angle)
+    const y = Math.sin(angle) * SLANT
+    g.beginPath()
+    g.moveTo(at.x + x * near, at.y * SLANT - part * 30 + y * near)
+    g.lineTo(at.x + x * (near + 12), at.y * SLANT - part * 30 + y * (near + 12))
+    g.stroke()
   }
 }
 
@@ -42,8 +91,8 @@ function drawOne(g: CanvasRenderingContext2D, event: Event, part: number): void 
     case 'shot': {
       const { from, to, by, team } = event
       const color = sideLook(team).color
-      if (from && to && (by === 'core' || by === 'tower' || by === 'champion')) {
-        const up = by === 'core' ? 84 : by === 'tower' ? 54 : 18
+      if (from && to && by && (kindOf(by).attack?.reach ?? 0) > SHOOTS_FROM) {
+        const up = by === 'core' ? 84 : kindOf(by).shape === 'building' ? 54 : 18
         const end = Math.min(1, part + 0.4)
         const at = (t: number): [number, number] => [from.x + (to.x - from.x) * t, (from.y + (to.y - from.y) * t) * SLANT - up * (1 - t) - 12 * t]
         g.strokeStyle = team === null ? color : '#eaf4ff'
@@ -56,6 +105,13 @@ function drawOne(g: CanvasRenderingContext2D, event: Event, part: number): void 
         g.fillStyle = from ? '#fff0c8' : '#ffb36b'
         g.fillRect(to.x - 3, to.y * SLANT - 17, 6 * (1 - part) + 2, 6 * (1 - part) + 2)
       }
+      return
+    }
+    case 'healed': {
+      g.fillStyle = `rgba(125,255,170,${1 - part})`
+      const y = event.at.y * SLANT - 26 - part * 22
+      g.fillRect(event.at.x - 2, y - 6, 4, 12)
+      g.fillRect(event.at.x - 6, y - 2, 12, 4)
       return
     }
     case 'fell':

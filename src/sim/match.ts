@@ -2,14 +2,19 @@
 
 import { TEAMS, type PlayerId } from './basics.ts'
 import type { CombatTest } from './content/combat-test.ts'
+import { TUNING } from './content/tuning.ts'
 import type { GameMap } from './map/types.ts'
-import { applyOrder, orderKey, type Order } from './orders.ts'
+import { applyOrder, orderKey, withoutOverruled, type Order } from './orders.ts'
 import { tickFlying } from './systems/abilities.ts'
 import { tickBehavior } from './systems/behavior.ts'
-import { tickChampions } from './systems/champions.ts'
+import { finishSites, tickSelfRepair } from './systems/building.ts'
+import { tickChampions, tickRaiders } from './systems/champions.ts'
 import { landHits } from './systems/combat.ts'
-import { fillCamp, tickCamps, tickMonsters } from './systems/monsters.ts'
+import { tickEconomy } from './systems/economy.ts'
+import { tickFactory } from './systems/factory.ts'
+import { fillCamp, tickBigMonster, tickCamps, tickMonsters } from './systems/monsters.ts'
 import { setOff, tickMovement } from './systems/movement.ts'
+import { tellPlayer } from './systems/notices.ts'
 import { tickTowers } from './systems/towers.ts'
 import { tickVision } from './systems/vision.ts'
 import { viewFor, witness, type View } from './view.ts'
@@ -45,8 +50,13 @@ export function matchFrom(world: World): Match {
       if (!world.players.has(player) || world.winner !== null) return
       let orders = waiting.get(player)
       if (!orders) waiting.set(player, (orders = new Map()))
-      const key = orderKey(order)
+      const key = orderKey(order) ?? `#${orders.size}`
       if (orders.size >= MOST_ORDERS_A_TICK && !orders.has(key)) return
+      // a line can take two searches, so there are fewer of those
+      if (order.type === 'line' && [...orders.values()].filter((it) => it.type === 'line').length >= TUNING.limits.linesATick) {
+        tellPlayer(world, player, 'Too many lines at once. Drag that one again')
+        return
+      }
       orders.delete(key) // so the latest also goes last
       orders.set(key, order)
     },
@@ -63,13 +73,26 @@ export function matchFrom(world: World): Match {
       if (world.winner !== null) return
       world.tick++
       tickCamps(world)
+      tickBigMonster(world)
       tickChampions(world)
-      // in Player order, whoever's Order arrived first
-      for (const player of world.players.keys()) {
-        const orders = waiting.get(player)
-        if (orders) for (const order of orders.values()) applyOrder(world, player, order)
+      tickRaiders(world)
+      // the Teams take turns at going first, for when both want one tile, and every Dash is before every other ability
+      const players = [...world.players.values()]
+      const queue: [PlayerId, Order][] = []
+      const given = new Map(players.map((player) => [player.id, withoutOverruled(world, player, [...(waiting.get(player.id)?.values() ?? [])])]))
+      for (const dashes of [true, false]) {
+        for (const first of [true, false]) {
+          for (const player of players) {
+            if ((player.team === world.tick % 2) !== first) continue
+            for (const order of given.get(player.id)!)
+              if ((order.type === 'cast' && player.abilities[order.slot] === 'dash') === dashes) queue.push([player.id, order])
+          }
+        }
       }
+      for (const [player, order] of queue) applyOrder(world, player, order)
       waiting.clear()
+      tickEconomy(world)
+      tickFactory(world)
 
       // everyone decides from where everything stood, then everyone moves, then every hit lands
       const trips = tickBehavior(world)
@@ -79,6 +102,8 @@ export function matchFrom(world: World): Match {
       tickMovement(world)
       tickFlying(world)
       landHits(world)
+      finishSites(world)
+      tickSelfRepair(world)
 
       tickVision(world) // last, so every View is of the finished tick
       witness(world)
@@ -86,6 +111,7 @@ export function matchFrom(world: World): Match {
     view: (player) => viewFor(world, player),
     updateSent() {
       for (const team of TEAMS) world.teams[team].events = []
+      for (const player of world.players.values()) player.told = []
     },
   }
 }

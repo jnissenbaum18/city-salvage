@@ -1,164 +1,418 @@
-// What clicks and keys mean, given what's selected and what's being aimed.
+// What clicks and keys mean, given what's selected and what's being aimed or placed.
 
-import type { Point } from '../sim/basics.ts'
+import { TICKS_PER_SECOND, type EntityId, type Point } from '../sim/basics.ts'
 import { ABILITIES, type Slot } from '../sim/content/abilities.ts'
+import { isGood, ITEMS } from '../sim/content/items.ts'
+import { buildingOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import type { Order } from '../sim/orders.ts'
-import type { View } from '../sim/view.ts'
+import { priceOf, whyShort } from '../sim/shared/prices.ts'
+import type { Known, KnownStanding } from '../sim/shared/known.ts'
+import { indexOf, onGrid, tileUnder } from '../sim/shared/tiles.ts'
+import { whyLocked } from '../sim/shared/talents.ts'
 import { insideMap, toWorld, type Camera } from './camera.ts'
+import { offersFor, type MenuName } from './commands.ts'
+import { bodyRole } from './look.ts'
 import type { Motion } from './motion.ts'
+import { extendDrag, preview, startPlacing, turnNow, turnPlacing, type Placing } from './placing.ts'
 import { thingAt, type Selection } from './selection.ts'
 
-export type Mode = { aim: 'attackMove' } | { aim: 'cast'; slot: Slot } | null
+export type Mode =
+  | { aim: 'attackMove' }
+  | { aim: 'cast'; slot: Slot }
+  | { aim: 'rally' }
+  | { aim: 'remove' }
+  | { aim: 'place'; placing: Placing }
+  | null
 export type Mark = { at: Point; since: number; attack: boolean }
 
 type Uses = {
-  view(): View | null
-  tile(): number
+  known(): Known | null
   camera: Camera
   motion: Motion
   selection: Selection
   send(order: Order): void
-  say(text: string): void
+  say(text: string, bad?: boolean): void
 }
 
 const DOUBLE_CLICK_MS = 350
+const SEVERAL = 5
 
-export function createControls({ view, tile, camera, motion, selection, send, say }: Uses) {
+export function createControls({ known, camera, motion, selection, send, say }: Uses) {
   let mode: Mode = null
+  let menu: MenuName | null = null
+  let treeOpen = false
   let mark: Mark | null = null
   let lastClick = { kind: '', at: 0 }
+  /** Asked for in this drag. */
+  let removed: Set<EntityId> | null = null
 
-  const playing = (): View | null => {
-    const now = view()
-    return now && !now.result ? now : null
+  const playing = (): Known | null => {
+    const now = known()
+    return now && !now.view.result ? now : null
   }
-  /** With nothing selected, an Order is for the Champion. */
-  const units = () => (selection.ids().length ? { units: selection.ids() } : {})
-  const showMark = (at: Point, attack: boolean): void => { mark = { at, since: performance.now(), attack } }
-  const under = (v: View, pointer: Point) => thingAt(v, camera, motion, tile(), pointer, performance.now())
+  /** With no Units selected, an Order is for the Champion. */
+  const units = (now: Known): { units?: EntityId[] } => {
+    const ids = selection.units(now.view)
+    return ids.length ? { units: ids } : {}
+  }
+  const showMark = (at: Point, attack = false): void => { mark = { at, since: performance.now(), attack } }
+  const under = (now: Known, pointer: Point) => thingAt(now.view, camera, motion, now.map.tile, pointer, performance.now())
   const place = (pointer: Point): Point => insideMap(camera, toWorld(camera, pointer))
 
-  function attackMove(to: Point): void {
-    send({ type: 'attackMove', to, ...units() })
+  function standingUnder(now: Known, pointer: Point): KnownStanding | null {
+    const tile = tileUnder(now.map, place(pointer))
+    return onGrid(now.map, tile) ? now.standingOn(indexOf(now.map, tile)) : null
+  }
+
+  function cast(slot: Slot, to: Point): void {
+    const now = playing()
+    if (!now) return
+    const { view } = now
+    mode = null
+    const ability = view.you.abilities[slot]
+    if (!ability) return say(`${slot.toUpperCase()} needs a Hero talent (Tab)`, true)
+    if (!now.champion) return say('Your Champion is down', true)
+    const wait = view.you.ready[slot] - view.tick
+    if (wait > 0) return say(`${ABILITIES[ability].name} is ready in ${Math.ceil(wait / TICKS_PER_SECOND)}s`, true)
+    send({ type: 'cast', slot, to })
+  }
+
+  function attackMove(now: Known, to: Point): void {
+    send({ type: 'attackMove', to, ...units(now) })
     showMark(to, true)
     mode = null
   }
 
-  function cast(slot: Slot, to: Point): void {
-    const v = playing()
-    if (!v) return
-    mode = null
-    const ability = v.you.abilities[slot]
-    if (!ability) return say(`${slot.toUpperCase()} is a talent, from phase 3. The Combat test in the lobby gives it`)
-    if (!v.entities.some((e) => e.id === v.you.champion)) return say('Your Champion is down')
-    const wait = v.you.ready[slot] - v.tick
-    if (wait > 0) return say(`${ABILITIES[ability].name} is ready in ${Math.ceil(wait / 30)}s`)
-    send({ type: 'cast', slot, to })
+  /** Whether a Champion can put any of what it carries in there. */
+  function takesCarried(now: Known, kind: BuildingKind): boolean {
+    const { inventory } = now.view.you
+    const stores = kind === 'core' || kind === 'storage'
+    const { takes } = buildingOf(kind)
+    return ITEMS.some((item) => (inventory[item] ?? 0) > 0 && ((stores && isGood(item)) || takes?.items.includes(item) === true))
   }
 
-  return {
+  /** What a right-click means for the Champion beyond walking, or null. */
+  function championErrand(now: Known, pointer: Point): Order | null {
+    const thing = under(now, pointer)
+    const standing = thing?.team === now.view.you.team ? now.buildings.find((it) => it.id === thing.id) : standingUnder(now, pointer)
+    if (standing?.seen && standing.team === now.view.you.team) {
+      const { health, maxHealth } = standing.seen
+      if (!standing.built) return { type: 'work', target: standing.id }
+      if (takesCarried(now, standing.kind)) return { type: 'handIn', target: standing.id }
+      if (health < maxHealth * 0.97) return { type: 'work', target: standing.id }
+    }
+    const to = place(pointer)
+    const at = tileUnder(now.map, to)
+    const lies = now.view.lying.some(({ tile }) => Math.abs((tile % now.map.width) - at.x) <= 1 && Math.abs(Math.floor(tile / now.map.width) - at.y) <= 1)
+    if (lies && standing?.kind !== 'belt') return { type: 'pickUp', to }
+    return null
+  }
+
+  function removeUnder(now: Known, pointer: Point): void {
+    if (!removed) return
+    const standing = standingUnder(now, pointer)
+    if (!standing) {
+      const wreck = under(now, pointer)
+      if (!wreck?.wreck || wreck.team !== now.view.you.team || removed.has(wreck.id)) return
+      removed.add(wreck.id)
+      send({ type: 'clearWreck', target: wreck.id })
+      return
+    }
+    if (standing.owner !== now.view.you.player || removed.has(standing.id)) return
+    removed.add(standing.id)
+    send({ type: 'remove', target: standing.id })
+  }
+
+  function putDown(now: Known, placing: Placing, at: Point, several: boolean): void {
+    const piece = preview(now, placing, at)[0]!
+    const why = piece.why ?? whyShort(now.view.you.gold, now.view.base, priceOf(now.me.picks, placing.kind))
+    if (why) return say(why, true)
+    send({ type: 'build', kind: placing.kind, first: { x: piece.x, y: piece.y }, dir: placing.dir })
+    if (several) return
+    mode = null
+    menu = null
+  }
+
+  function layLine(now: Known, placing: Placing): void {
+    const { path } = placing
+    if (!path) return
+    const pieces = preview(now, placing, { x: 0, y: 0 })
+    // what's sent is the drag: the server works out the same line from it
+    if (pieces.some((piece) => !piece.why)) send({ type: 'line', kind: placing.kind, path, turn: turnNow(placing) })
+    else if (pieces[0]?.why) say(pieces[0].why, true)
+    placing.path = null
+    placing.turnedInDrag = false
+  }
+
+  const controls = {
     mode: (): Mode => mode,
     mark: (): Mark | null => mark,
-    cancel(): void {
+    menu: (): MenuName | null => menu,
+    treeOpen: (): boolean => treeOpen,
+    toggleTree(open = !treeOpen): void {
+      treeOpen = open && playing() !== null
+    },
+    reset(): void {
       mode = null
+      menu = null
+      treeOpen = false
+      removed = null
+    },
+    /** Esc: the nearest thing open. */
+    cancel(): void {
+      if (treeOpen) treeOpen = false
+      else if (mode) {
+        mode = null
+        removed = null
+      } else if (menu) menu = null
+      else selection.set([])
+    },
+    toggleMenu(name: MenuName): void {
+      menu = menu === name ? null : name
+      if (mode?.aim === 'place') mode = null
+    },
+    startPlace(kind: BuildingKind): void {
+      const now = playing()
+      if (!now) return
+      const locked = whyLocked(now.me.picks, kind)
+      if (locked) return say(locked, true)
+      if (mode?.aim === 'place' && mode.placing.kind === kind) {
+        mode = null
+        return
+      }
+      mode = { aim: 'place', placing: startPlacing(kind) }
+      menu = null // out of the way of the map it goes on
+    },
+    startRally(): void {
+      if (playing()) mode = { aim: 'rally' }
+    },
+    startRemove(): void {
+      if (playing()) mode = { aim: 'remove' }
+    },
+    train(kind: BodyKind, several: boolean): void {
+      const now = playing()
+      if (!now) return
+      const offer = offersFor(now).find((it) => it.menu === 'army' && it.kind === kind)
+      const why = offer?.locked ?? offer?.short
+      if (why) return say(why, true)
+      const barracks = now.buildings.find((it) => selection.has(it.id) && it.kind === 'barracks' && it.owner === now.view.you.player)
+      for (let i = 0; i < (several ? SEVERAL : 1); i++) send(barracks ? { type: 'train', kind, at: barracks.id } : { type: 'train', kind })
+    },
+    untrain(from: EntityId, index: number): void {
+      if (playing()) send({ type: 'untrain', from, index })
+    },
+    /** R: turns what's being placed, and otherwise it's the ultimate. */
+    pressR(pointer: Point | null): void {
+      const now = playing()
+      if (!now) return
+      if (mode?.aim === 'place') turnPlacing(now, mode.placing, pointer && place(pointer))
+      else controls.castAt('r', pointer)
+    },
+    /** A letter of a menu. False if it isn't one. */
+    letter(key: string, several: boolean): boolean {
+      const now = playing()
+      if (!now) return false
+      const offers = offersFor(now).filter((offer) => offer.key === key)
+      const inMenu = menu ? offers.find((offer) => offer.menu === menu && !offer.locked) : undefined
+      if (!inMenu && (key === 'b' || key === 'v')) {
+        controls.toggleMenu(key === 'b' ? 'build' : 'army')
+        return true
+      }
+      const offer = inMenu ?? offers.find((it) => !it.only)
+      if (!offer) return false
+      if (offer.menu === 'build') controls.startPlace(offer.kind)
+      else controls.train(offer.kind, several)
+      return true
     },
     rightClick(pointer: Point): void {
-      const v = playing()
-      if (!v) return
+      const now = playing()
+      if (!now) return
+      if (mode) {
+        mode = null
+        removed = null
+        return
+      }
+      const { view } = now
+      const selected = selection.units(view)
+      const to = place(pointer)
+      if (selected.length === 0) {
+        const barracks = now.buildings.filter((it) => selection.has(it.id) && it.kind === 'barracks' && it.owner === view.you.player)
+        if (barracks.length) {
+          for (const it of barracks) send({ type: 'rally', to, at: it.id })
+          showMark(to)
+          return
+        }
+      }
+      const target = under(now, pointer)
+      if (target?.enemy) {
+        send({ type: 'attack', target: target.id, ...units(now) })
+        showMark(to, true)
+        return
+      }
+      if (target?.wreck && target.team === view.you.team && (selected.length === 0 || selected.includes(view.you.champion))) {
+        send({ type: 'repair', targets: [target.id] })
+        showMark(to)
+        return
+      }
+      const errand = selected.length === 0 || selected.includes(view.you.champion) ? championErrand(now, pointer) : null
+      if (errand) {
+        send(errand)
+        const others = selected.filter((id) => id !== view.you.champion)
+        if (others.length) send({ type: 'move', to, units: others })
+      } else {
+        send({ type: 'move', to, ...units(now) })
+      }
+      showMark(to)
+    },
+    minimapRightClick(to: Point): void {
+      const now = playing()
+      if (!now) return
       if (mode) {
         mode = null
         return
       }
-      const target = under(v, pointer)
-      const to = place(pointer)
-      if (target?.enemy) send({ type: 'attack', target: target.id, ...units() })
-      else send({ type: 'move', to, ...units() })
-      showMark(to, target?.enemy === true)
-    },
-    minimapRightClick(to: Point): void {
-      if (!playing()) return
-      send({ type: 'move', to, ...units() })
-      showMark(to, false)
+      const core = now.buildings.find((it) => it.kind === 'core' && it.team !== now.view.you.team)
+      const onCore = core !== undefined && Math.max(Math.abs(to.x - core.x), Math.abs(to.y - core.y)) <= buildingOf(core.kind).size * now.map.tile
+      if (onCore) send({ type: 'attack', target: core.id, ...units(now) })
+      else send({ type: 'move', to, ...units(now) })
+      showMark(to, onCore)
     },
     /** True if the click was for aiming, and so isn't for looking round the map. */
     minimapClick(to: Point): boolean {
-      if (!playing() || mode?.aim !== 'attackMove') return false
-      attackMove(to)
-      return true
-    },
-    /** True if the click was used up by aiming, and so doesn't start a selection. */
-    aimClick(pointer: Point): boolean {
-      const v = playing()
-      if (!v || !mode) return false
-      if (mode.aim === 'cast') {
-        cast(mode.slot, place(pointer))
+      const now = playing()
+      if (!now) return false
+      if (mode?.aim === 'attackMove') {
+        attackMove(now, to)
         return true
       }
-      const target = under(v, pointer)
-      if (target?.enemy) {
-        send({ type: 'attack', target: target.id, ...units() })
-        showMark(place(pointer), true)
-        mode = null
-      } else {
-        attackMove(place(pointer))
+      if (mode?.aim !== 'rally') return false
+      send({ type: 'rally', to })
+      mode = null
+      return true
+    },
+    /** True if the press was used up by aiming or placing, and so doesn't start a selection. */
+    press(pointer: Point, several: boolean): boolean {
+      const now = playing()
+      if (!now || !mode) return false
+      const to = place(pointer)
+      switch (mode.aim) {
+        case 'cast':
+          cast(mode.slot, to)
+          break
+        case 'rally':
+          send({ type: 'rally', to })
+          showMark(to)
+          if (!several) mode = null
+          break
+        case 'remove':
+          removed = new Set()
+          removeUnder(now, pointer)
+          break
+        case 'place': {
+          const { placing } = mode
+          if (!buildingOf(placing.kind).line) putDown(now, placing, to, several)
+          else {
+            placing.path = null
+            extendDrag(now, placing, to)
+          }
+          break
+        }
+        case 'attackMove': {
+          const target = under(now, pointer)
+          if (!target?.enemy) attackMove(now, to)
+          else {
+            send({ type: 'attack', target: target.id, ...units(now) })
+            showMark(to, true)
+            mode = null
+          }
+        }
       }
       return true
     },
+    drag(pointer: Point): void {
+      const now = playing()
+      if (!now) return
+      if (mode?.aim === 'remove') removeUnder(now, pointer)
+      else if (mode?.aim === 'place' && mode.placing.path) extendDrag(now, mode.placing, place(pointer))
+    },
+    release(): void {
+      removed = null
+      const now = playing()
+      if (now && mode?.aim === 'place' && mode.placing.path) layLine(now, mode.placing)
+    },
     selectAt(pointer: Point, add: boolean): void {
-      const v = playing()
-      if (!v) return
-      const thing = under(v, pointer)
-      if (!thing?.mine) {
+      const now = playing()
+      if (!now) return
+      const thing = under(now, pointer)
+      if (!thing?.seen) {
         if (!add) selection.set([])
         return
       }
-      const now = performance.now()
-      if (lastClick.kind === thing.kind && now - lastClick.at < DOUBLE_CLICK_MS) selection.sameKind(v, thing.kind, camera)
-      else if (add) selection.toggle(thing.id)
+      const mine = thing.wreck ? thing.team === now.view.you.team : thing.owner === now.view.you.player
+      const clicked = performance.now()
+      if (thing.wreck && mine && lastClick.kind === `wreck ${thing.kind}` && clicked - lastClick.at < DOUBLE_CLICK_MS) {
+        selection.wrecksLike(now.view, thing.kind, camera)
+        return
+      }
+      if (mine && lastClick.kind === thing.kind && clicked - lastClick.at < DOUBLE_CLICK_MS) selection.sameKind(now.view, thing.kind, camera)
+      else if (add && mine) selection.toggle(thing.id)
       else selection.set([thing.id])
-      lastClick = { kind: thing.kind, at: now }
+      lastClick = { kind: thing.wreck ? `wreck ${thing.kind}` : thing.kind, at: clicked }
     },
     selectBox(from: Point, to: Point, add: boolean): void {
-      const v = playing()
-      if (v) selection.box(v, camera, from, to, add)
+      const now = playing()
+      if (now) selection.box(now.view, camera, from, to, add)
     },
     selectChampion(): void {
-      const v = playing()
-      if (v) selection.champion(v)
+      const now = playing()
+      if (now) selection.champion(now.view)
     },
     selectArmy(): void {
-      const v = playing()
-      if (v) selection.army(v)
+      const now = playing()
+      if (now) selection.army(now.view)
+    },
+    selectBuilders(): void {
+      const now = playing()
+      if (now) selection.builders(now.view)
+    },
+    group(group: number, save: boolean): void {
+      const now = playing()
+      if (!now) return
+      if (!save) selection.pickGroup(now.view, group)
+      else if (selection.saveGroup(now.view, group)) say(`Saved as group ${group}`)
     },
     startAttackMove(): void {
-      const v = playing()
-      if (!v) return
-      if (selection.ids().length === 0) selection.army(v)
-      if (selection.ids().length) mode = { aim: 'attackMove' }
-      else say('You have no Units')
+      const now = playing()
+      if (!now) return
+      const fighters = selection.units(now.view).filter((id) => bodyRole(now.byId.get(id)!.kind) !== 'builder')
+      if (fighters.length === 0) selection.army(now.view)
+      if (selection.units(now.view).length) mode = { aim: 'attackMove' }
+      else say('You have no Units', true)
     },
     stop(): void {
-      if (playing()) send({ type: 'stop', ...units() })
+      const now = playing()
+      if (now) send({ type: 'stop', ...units(now) })
       mode = null
     },
     /** From a key: at the pointer, at once. */
     castAt(slot: Slot, pointer: Point | null): void {
-      const v = playing()
-      if (!v) return
-      const ability = v.you.abilities[slot]
+      const now = playing()
+      if (!now) return
+      const ability = now.view.you.abilities[slot]
       // with the pointer off the map, ask where
       if (ability && ABILITIES[ability].aimed && !pointer) mode = { aim: 'cast', slot }
       else cast(slot, pointer ? place(pointer) : { x: 0, y: 0 })
     },
     /** From its button: those that go somewhere ask where first. */
     castButton(slot: Slot): void {
-      const v = playing()
-      if (!v) return
-      const ability = v.you.abilities[slot]
+      const now = playing()
+      if (!now) return
+      const ability = now.view.you.abilities[slot]
       if (ability && ABILITIES[ability].aimed) mode = { aim: 'cast', slot }
       else cast(slot, { x: 0, y: 0 })
     },
   }
+  return controls
 }
 
 export type Controls = ReturnType<typeof createControls>

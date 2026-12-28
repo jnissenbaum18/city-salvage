@@ -30,7 +30,7 @@ It can't test teamwork, because one person plays alone.
 
 ## Leveling
 
-- One personal level. XP comes from fighting and production ([production rule](#agreed-change-production-rewards-26-dec-2026)). Each level gives one point. You start with one. **(new)**
+- One personal level. XP comes from fighting and production ([production rule](#agreed-change-production-rewards-26-dec-2026-changed-27-dec)). Each level gives one point. You start with one. **(new)**
 - Points go into any branch. Later upgrades cost more, so a match covers about one and a half branches.
 
 > The table below is the first version. Since 23 Dec every step is a choice between two: see [version 2](#version-2-23-dec-2026).
@@ -103,7 +103,7 @@ It uses the same buildings, Units, belts and costs as you. It builds from a fixe
 All of these are Claude's choices, made because test matches showed a problem or because the spec left a gap.
 
 - **Siege time:** from 12:00, buildings take 60% more damage for every minute that passes (40% in the first version), and hit less hard. Without it, some computer-against-computer matches never ended.
-- **Finished goods pay you:** otherwise the Engineer earned too little. This first paid on arrival at storage. Since 26 Dec it [pays on production](#agreed-change-production-rewards-26-dec-2026).
+- **Finished goods pay you:** otherwise the Engineer earned too little. This first paid on arrival at storage. Since 27 Dec it [pays XP on production, and no gold](#agreed-change-production-rewards-26-dec-2026-changed-27-dec).
 - **Population:** starts at 8. A House adds 4, a team level 3, the Army upgrade "Horde" 12.
 - **Upgrade numbers:** they are on the upgrade screen (`Tab`). The maximum level is 14. Weapons and armor have 3 levels each.
 - **The big monster's boost** is 20% more damage for 75 seconds.
@@ -220,9 +220,9 @@ Peter wants quick ways for each player to show what they're making and for teamm
 
 **Decided against:** the Hero player setting a plan for the whole team (Peter, 23 Dec). Hero players use the same requests as everyone, and teammates choose whether to follow.
 
-## Proposed rule: every upgrade shows (27 Dec 2026)
+## Agreed rule: every upgrade shows (27 Dec 2026)
 
-**Status: Peter's rule, waiting for James to agree. Not built.** Best agreed before phase 3, when building and talents arrive, so each one can be made with its look from the start. Details marked **(new)** are Claude's proposals.
+**Status: Peter's rule, agreed by James on 27 Dec. Not built.** Each upgrade gets its look when it's built, from phase 3 on. Details marked **(new)** are Claude's proposals.
 
 **The rule (Peter)**
 
@@ -280,22 +280,20 @@ Peter wants quick ways for each player to show what they're making and for teamm
 1. Do you agree with partly shared XP, and is half the right amount to keep? **James agreed to the proposal: the earner keeps half.**
 2. Mining pays all match long. Would this put the Engineer too far ahead? If so, mining could stay evenly split and only kills would change. **The proposal stands as written, so mining and kills both use the new split. Whether it puts the Engineer too far ahead is something to watch in playtests.**
 
-## Agreed change: production rewards (26 Dec 2026)
+## Agreed change: production rewards (26 Dec 2026, changed 27 Dec)
 
-**Status: decided by James, built in `hero-army-factory-2.html`. Peter hasn't seen it.** The original `hero-army-factory.html`, which online play uses, still pays on arrival.
+**Status: decided by James, built in `hero-army-factory-2.html`. No gold for making items is [flagged for Peter](../feedback/2026-12-27-james-update-for-peter.md).** The original `hero-army-factory.html`, which online play uses, still pays on arrival.
 
 **The rule:** anything earned from making something, gold or XP, is awarded when it's finished, through the building that made it. Moving items never earns anything.
 
-| When this finishes a cycle | Gold | XP |
+| When this finishes a cycle | Gold | XP, by the split |
 |---|---|---|
-| Gold Mine | 5 to its owner, half that to each teammate | 10, by the XP split |
-| Quarry, Lumber Camp | None | 10, by the XP split |
-| Masonry, Sawmill, Steelworks | 1.6 to its owner | None |
-| Fletcher (2 arrows a cycle) | 1.6 to its owner | 10 to its owner |
+| Gold Mine | 5 to its owner, half that to each teammate | 10 |
+| Quarry, Lumber Camp, Masonry, Sawmill, Steelworks (1 item) | None | 5 |
+| Fletcher (2 arrows) | None | 10 |
 | Any belt, Splitter or Underpass, and any arrival at a Storage, Core or Archer Tower | **None** | **None** |
 
 - Items never record who made them. The building already knows its owner.
-- A backed-up building stops when its output is full, so it stops earning. **Known hole, open (26 Dec):** destroying the output keeps it earning, even with storage full.
-- **Known effect, open (26 Dec):** each refinery in a chain pays, so a steel pays 4.8 gold in all where it used to pay 1.6.
+- Every step of a chain pays, the same for each item. 5 keeps stone, planks and arrows at their old totals, and a steel gives 25 where it gave 20.
+- A backed-up building stops when its output is full, so it stops earning. Removing what holds its output can't keep it earning, because the items have to fit in the remover's inventory ([handoff](../../HANDOFF.md#question-1-removal-and-farming)).
 - No recipe may turn an item back into one of its own ingredients, so no item can be earned on twice by going in a loop.
-- The rule is about when rewards are given. It adds no new ones: refineries other than the Fletcher still give no XP, so one resource can't pay twice.

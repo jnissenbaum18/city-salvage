@@ -12,11 +12,16 @@ type Hands = {
   centre(): void
   playing(): boolean
   mayEdgeScroll(): boolean
+  toggleHelp(): void
+  togglePause(): void
+  /** A number with the tree open. */
+  buy(choice: number): void
+  changed(): void
 }
 
 /** A left press becomes a box once it moves this far. */
 const BOX_AFTER = 6
-const CAST_KEYS: Record<string, Slot> = { KeyQ: 'q', KeyW: 'w', KeyE: 'e', KeyR: 'r' }
+const CAST_KEYS: Record<string, Slot> = { KeyQ: 'q', KeyW: 'w', KeyE: 'e' }
 
 export type SelectionBox = { from: Point; to: Point }
 
@@ -26,6 +31,8 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
   let pan: Point | null = null
   let press: { from: Point; to: Point; boxing: boolean } | null = null
   let scrubbing = false
+  /** The press that's placing or removing. */
+  let using = false
   // where the pointer rests, unless it's outside the window or on something to click
   let pointer: Point | null = null
   // where it is over the map, which is where keys aim
@@ -57,7 +64,11 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     // Ctrl-click is a Mac's right-click
     if (event.button === 2 || (event.button === 0 && event.ctrlKey)) controls.rightClick(at)
     else if (event.button === 1) pan = at
-    else if (event.button === 0 && !controls.aimClick(at)) press = { from: at, to: at, boxing: false }
+    else if (event.button === 0) {
+      if (controls.press(at, event.shiftKey)) using = true
+      else press = { from: at, to: at, boxing: false }
+    }
+    hands.changed()
   })
   minimap.addEventListener('mousedown', (event) => {
     event.preventDefault()
@@ -72,9 +83,10 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
   addEventListener('mousemove', (event) => {
     const over = event.target instanceof Element ? event.target : null
     const at = { x: event.clientX, y: event.clientY }
-    pointer = over?.closest('button, #menu, #minimap') ? null : at
+    pointer = over?.closest('button, #menu, #minimap, .panel') ? null : at
     aim = event.target === canvas ? at : null
     if (scrubbing) look(onMinimap(event))
+    if (using) controls.drag(at)
     if (press) {
       press.to = at
       press.boxing ||= Math.hypot(at.x - press.from.x, at.y - press.from.y) > BOX_AFTER
@@ -87,6 +99,10 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     pan = at
   })
   addEventListener('mouseup', (event) => {
+    if (using && event.button === 0) {
+      using = false
+      controls.release()
+    }
     if (press && event.button === 0) {
       if (press.boxing) controls.selectBox(press.from, { x: event.clientX, y: event.clientY }, event.shiftKey)
       else controls.selectAt(press.from, event.shiftKey)
@@ -94,6 +110,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     }
     pan = null
     scrubbing = false
+    hands.changed()
   })
   canvas.addEventListener('wheel', (event) => {
     event.preventDefault()
@@ -104,19 +121,57 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
   addEventListener('keydown', (event) => {
     if (!hands.playing() || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
     const key = event.key.toLowerCase()
-    if (key.startsWith('arrow')) held.add(key)
-    else if (key === ' ') hands.centre()
-    else if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
-    else if (key === 'escape') controls.cancel()
-    else if (event.code === 'KeyF') camera.follow = !camera.follow
-    else if (event.code === 'KeyS') controls.stop()
-    else if (event.code === 'KeyA') controls.startAttackMove()
-    else if (event.code === 'Digit1') controls.selectChampion()
-    else if (event.code === 'Digit2') controls.selectArmy()
-    else if (Object.hasOwn(CAST_KEYS, event.code)) controls.castAt(CAST_KEYS[event.code]!, aim)
-    else return
-    event.preventDefault()
+    if (key === 'tab' || key === 'f1') event.preventDefault()
+    if (key.startsWith('arrow')) {
+      held.add(key)
+      event.preventDefault()
+      return
+    }
+    if (key === ' ') {
+      hands.centre()
+      event.preventDefault()
+      return
+    }
+    if (event.repeat || event.altKey) return
+    const digit = /^Digit([1-9])$/.exec(event.code)
+    if (digit) {
+      event.preventDefault()
+      pressDigit(Number(digit[1]), event.ctrlKey || event.metaKey)
+    } else {
+      if (event.ctrlKey || event.metaKey) return
+      if (!pressKey(event.code, key, event.shiftKey)) return
+      event.preventDefault()
+    }
+    hands.changed()
   })
+
+  function pressDigit(digit: number, save: boolean): void {
+    if (!save && controls.treeOpen()) hands.buy(digit)
+    else if (digit >= 4) controls.group(digit, save)
+    else if (save) return
+    else if (digit === 1) controls.selectChampion()
+    else if (digit === 2) controls.selectArmy()
+    else controls.selectBuilders()
+  }
+
+  /** False if it isn't one of the game's. An open menu's letters come first. */
+  function pressKey(code: string, key: string, shift: boolean): boolean {
+    if (key === 'tab') controls.toggleTree()
+    else if (key === 'f1') hands.toggleHelp()
+    else if (key === 'escape') controls.cancel()
+    else if (code === 'KeyR') controls.pressR(aim)
+    else if (Object.hasOwn(CAST_KEYS, code)) controls.castAt(CAST_KEYS[code]!, aim)
+    else if (/^Key[A-Z]$/.test(code) && controls.letter(code.slice(3).toLowerCase(), shift)) return true
+    else if (code === 'KeyF') camera.follow = !camera.follow
+    else if (code === 'KeyS') controls.stop()
+    else if (code === 'KeyA') controls.startAttackMove()
+    else if (code === 'KeyY') controls.startRally()
+    else if (code === 'KeyX') controls.startRemove()
+    else if (code === 'KeyP') hands.togglePause()
+    else return false
+    return true
+  }
+
   addEventListener('keyup', (event) => held.delete(event.key.toLowerCase()))
   document.documentElement.addEventListener('mouseleave', () => {
     pointer = null
@@ -127,6 +182,8 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     held.clear()
     pan = null
     press = null
+    using = false
+    controls.release()
     scrubbing = false
   })
 
@@ -137,7 +194,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     scroll(seconds: number, now: number): void {
       let x = Number(held.has('arrowright')) - Number(held.has('arrowleft'))
       let y = Number(held.has('arrowdown')) - Number(held.has('arrowup'))
-      const push = pointer && !pan && !press && !scrubbing && hands.mayEdgeScroll() ? edgePush(pointer, camera.width, camera.height) : null
+      const push = pointer && !pan && !press && !using && !scrubbing && hands.mayEdgeScroll() ? edgePush(pointer, camera.width, camera.height) : null
       if (push && (push.x || push.y)) {
         atEdgeSince ??= now
         if (now - atEdgeSince >= EDGE_WAIT_MS) {

@@ -5,8 +5,10 @@ import { TEAMS, type Point } from '../basics.ts'
 import { buildingOf, type BuildingKind, type Kind } from '../content/kinds.ts'
 import type { Grid } from '../map/shape.ts'
 import { inMap, tileIndex } from '../map/terrain.ts'
-import { refreshGround, remember, sightOf, type Team, type World } from '../world.ts'
+import { indexOf, tilesOf } from '../shared/tiles.ts'
+import { footprint, refreshGround, remember, type Team, type World } from '../world.ts'
 import { reroute } from './movement.ts'
+import { isBuilt, lookOf, sightOf } from './stats.ts'
 
 export function tickVision(world: World): void {
   for (const team of TEAMS) world.teams[team].visible.fill(0)
@@ -65,15 +67,30 @@ function updateMemory(world: World, team: Team): void {
   let learned = false
   let changed = false
   for (const entity of world.entities.values()) {
-    if (entity.shape !== 'building' || entity.team === team.id || team.remembered.has(entity.id)) continue
+    if (entity.shape !== 'building' || entity.team === team.id) continue
+    const known = team.remembered.get(entity.id)
     if (!canSee(world.map, team, entity)) continue
-    remember(team, entity)
-    learned = changed = true
+    const built = isBuilt(entity)
+    if (known) {
+      const { tier, marks } = lookOf(world, entity)
+      if (known.dir === entity.dir && known.built === built && known.tier === tier && known.marks === marks) continue
+    }
+    remember(world, team, entity)
+    if (!known || known.built !== built) learned = changed = true
   }
   for (const seen of team.remembered.values()) {
     if (world.entities.has(seen.id) || !canSee(world.map, team, seen)) continue
     team.remembered.delete(seen.id)
     changed = true
+  }
+  // Wreckage is there for its Team until it sees what's been built on it, or what it's sent would tell it
+  for (const wreck of world.wrecks.values()) {
+    if (wreck.team !== team.id) continue
+    const covered = tilesOf(footprint(world.map, wreck)).some((tile) => {
+      const index = indexOf(world.map, tile)
+      return team.visible[index] === 1 && world.standing[index]
+    })
+    if (covered) world.wrecks.delete(wreck.id)
   }
   if (!changed) return
   refreshGround(world, team)

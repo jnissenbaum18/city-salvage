@@ -1,25 +1,34 @@
 // One frame of the match. It can only draw what's in the View, the public map, and your own clicks and selection.
 
-import { TICK, type Point } from '../sim/basics.ts'
+import { TICK, TICKS_PER_SECOND, type Point } from '../sim/basics.ts'
 import { ABILITIES } from '../sim/content/abilities.ts'
-import { kindOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
-import { worldSize } from '../sim/map/shape.ts'
-import type { GameMap } from '../sim/map/types.ts'
-import type { Seen, View } from '../sim/view.ts'
+import type { Item } from '../sim/content/items.ts'
+import { buildingOf, kindOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
+import { TUNING } from '../sim/content/tuning.ts'
+import { areaCentre, worldSize } from '../sim/map/shape.ts'
+import type { Known } from '../sim/shared/known.ts'
+import { hasMark } from '../sim/shared/looks.ts'
+import { buildArea } from '../sim/shared/placement.ts'
+import { priceOf } from '../sim/shared/prices.ts'
+import { centreOf, hasPorts, indexOf, onGrid, stepFrom, tileUnder, type Dir } from '../sim/shared/tiles.ts'
+import type { Seen } from '../sim/view.ts'
+import { drawBody } from './body-shapes.ts'
+import { drawBuilding, drawPorts, drawWreck, type BuildingPicture } from './building-shapes.ts'
 import { toScreen, toWorld, type Camera } from './camera.ts'
+import { priceText } from './commands.ts'
 import type { Mark, Mode } from './controls.ts'
 import type { Effects } from './effects.ts'
 import type { Fog } from './fog.ts'
 import type { SelectionBox } from './input.ts'
-import { bodyRole, HEIGHT, SLANT, sideLook } from './look.ts'
+import { bodyRole, heightOf, ITEM_COLOR, ownerLook, SLANT, sideLook } from './look.ts'
 import type { Motion } from './motion.ts'
+import { block, dot, flag, label, type G } from './paint.ts'
+import { preview } from './placing.ts'
 import type { Selection } from './selection.ts'
-import { drawBody, drawBuilding } from './shapes.ts'
 
 export type Scene = {
-  map: GameMap
-  view: View
-  /** When that View arrived, for what flies on between updates. */
+  known: Known
+  /** When its View arrived, for what flies on between updates. */
   viewAt: number
   land: HTMLCanvasElement
   fog: Fog
@@ -34,10 +43,13 @@ export type Scene = {
   now: number
 }
 
+type Placed = { entity: Seen; at: Point }
+
 const MARGIN = 120
 
-export function drawMatch(g: CanvasRenderingContext2D, scene: Scene): void {
-  const { map, view, land, fog, camera, motion, selection, mark, now } = scene
+export function drawMatch(g: G, scene: Scene): void {
+  const { known, land, fog, camera, motion, selection, mark, mode, now } = scene
+  const { map, view } = known
   const world = worldSize(map)
   g.setTransform(1, 0, 0, 1, 0, 0)
   g.fillStyle = '#131a24'
@@ -61,47 +73,73 @@ export function drawMatch(g: CanvasRenderingContext2D, scene: Scene): void {
 
   g.imageSmoothingEnabled = true
   g.drawImage(fog.canvas, 0, 0, world.width, world.height * SLANT)
+  if (mode?.aim === 'place') drawArea(g, scene, mode.placing.kind)
 
   const onScreen = ({ x, y }: Point): boolean =>
     x > from.x - MARGIN && x < to.x + MARGIN && y > from.y - MARGIN && y < to.y + MARGIN + 100
+  const time = now / 1000
 
-  const seen: { entity: Seen; at: Point }[] = []
+  const flat: Placed[] = []
+  const tall: Placed[] = []
   for (const entity of view.entities) {
-    const at = motion.position(entity, now)
-    if (onScreen(at)) seen.push({ entity, at })
+    const stats = kindOf(entity.kind)
+    const at = stats.shape === 'body' ? motion.position(entity, now) : entity
+    if (onScreen(at)) (stats.shape === 'building' && stats.flat ? flat : tall).push({ entity, at })
   }
-  seen.sort((a, b) => a.at.y - b.at.y)
+  tall.sort((a, b) => a.at.y - b.at.y)
 
   // out of sight, as last seen
-  for (const known of view.remembered) {
-    if (!onScreen(known)) continue
-    g.globalAlpha = 0.4
-    drawBuilding(g, known.kind, known.team, known.x, known.y * SLANT, map.tile)
+  for (const seen of view.remembered) {
+    if (!onScreen(seen)) continue
+    const { kind, dir, tier, marks, built } = seen
+    g.globalAlpha = built ? 0.4 : 0.22
+    drawBuilding(g, { kind, dir, tier, marks, busy: false, look: sideLook(seen.team) }, seen.x, seen.y * SLANT, map.tile, 0)
     g.globalAlpha = 1
   }
 
-  for (const { entity, at } of seen) {
+  for (const wreck of view.wrecks) {
+    if (!onScreen(wreck)) continue
+    drawWreck(g, wreck.kind, sideLook(wreck.team).color, wreck.x, wreck.y * SLANT, map.tile, wreck.id)
+    if (selection.has(wreck.id)) square(g, wreck, (buildingOf(wreck.kind).size * map.tile) / 2, '#ffd23f')
+  }
+  for (const { entity, at } of flat) paintBuilding(g, scene, entity, at, time)
+  for (const { entity, at } of flat) drawCarried(g, scene, entity, at)
+  drawLying(g, scene, onScreen)
+
+  const brightPorts = mode?.aim === 'place' && (mode.placing.kind === 'belt' || hasPorts(mode.placing.kind))
+  for (const { entity } of tall) {
     const stats = kindOf(entity.kind)
-    if (stats.shape !== 'body') continue
+    if (stats.shape !== 'building' || entity.team !== view.you.team || !hasPorts(entity.kind as BuildingKind)) continue
+    const standing = known.buildings.find((it) => it.id === entity.id)!
+    drawPorts(g, standing.kind, standing.first, standing.dir, map.tile, brightPorts || selection.has(entity.id) ? 1 : 0.55)
+  }
+
+  for (const { entity, at } of [...flat, ...tall]) {
+    const stats = kindOf(entity.kind)
+    if (stats.shape === 'building') {
+      if (selection.has(entity.id)) square(g, at, (stats.size * map.tile) / 2 + 3, '#6dff9c')
+      continue
+    }
     if (selection.has(entity.id)) ring(g, at, stats.radius + 5, '#6dff9c')
     if (stats.role === 'champion') ring(g, at, stats.radius + 8, entity.id === view.you.champion ? '#ffe27a' : sideLook(entity.team).color)
     if (entity.slowed) ring(g, at, stats.radius + 2, '#96dcff')
     if (entity.hasted) ring(g, at, stats.radius + 3, '#ff9d3c')
   }
-  for (const { entity, at } of seen) {
+  for (const { entity, at } of tall) {
     const stats = kindOf(entity.kind)
-    const base = at.y * SLANT
     if (stats.shape === 'building') {
-      drawBuilding(g, entity.kind as BuildingKind, entity.team, at.x, base, map.tile)
+      paintBuilding(g, scene, entity, at, time)
       continue
     }
-    if (stats.role !== 'monster') weapon(g, at, entity.facing, stats.role === 'champion')
-    drawBody(g, entity.kind as BodyKind, entity.team, at.x, base)
+    if (stats.attack && stats.role !== 'monster' && !entity.gear?.weapon) weapon(g, at, entity.facing, stats.role === 'champion')
+    drawBody(g, entity.kind as BodyKind, ownerLook(view, entity.team, entity.owner), entity.tier, entity.marks, at.x, at.y * SLANT, entity.gear)
   }
 
   drawFlying(g, scene)
   scene.effects.draw(g, now)
-  for (const { entity, at } of seen) drawAbove(g, entity, at, scene)
+  for (const { entity, at } of [...flat, ...tall]) drawAbove(g, entity, at, scene)
+  drawBigMonsterDue(g, scene)
+  drawRally(g, scene)
   drawAim(g, scene)
 
   const { box } = scene
@@ -116,7 +154,7 @@ export function drawMatch(g: CanvasRenderingContext2D, scene: Scene): void {
   g.strokeRect(x, y, Math.abs(box.to.x - box.from.x), Math.abs(box.to.y - box.from.y))
 }
 
-function ring(g: CanvasRenderingContext2D, at: Point, radius: number, color: string): void {
+function ring(g: G, at: Point, radius: number, color: string): void {
   g.strokeStyle = color
   g.lineWidth = 2.5
   g.beginPath()
@@ -124,7 +162,13 @@ function ring(g: CanvasRenderingContext2D, at: Point, radius: number, color: str
   g.stroke()
 }
 
-function weapon(g: CanvasRenderingContext2D, at: Point, facing: number, champion: boolean): void {
+function square(g: G, at: Point, half: number, color: string): void {
+  g.strokeStyle = color
+  g.lineWidth = 3
+  g.strokeRect(at.x - half, (at.y - half) * SLANT, half * 2, half * 2 * SLANT)
+}
+
+function weapon(g: G, at: Point, facing: number, champion: boolean): void {
   const up = champion ? 16 : 11
   const length = champion ? 24 : 17
   g.strokeStyle = '#d5dae3'
@@ -135,32 +179,90 @@ function weapon(g: CanvasRenderingContext2D, at: Point, facing: number, champion
   g.stroke()
 }
 
-/** Health bars, and Champions' names. */
-function drawAbove(g: CanvasRenderingContext2D, entity: Seen, at: Point, { view, selection }: Scene): void {
+function paintBuilding(g: G, { known }: Scene, entity: Seen, at: Point, time: number): void {
+  const built = entity.built ?? 1
+  const picture: BuildingPicture = {
+    kind: entity.kind as BuildingKind,
+    look: ownerLook(known.view, entity.team, entity.owner),
+    tier: entity.tier,
+    marks: entity.marks,
+    dir: entity.dir ?? 0,
+    busy: entity.inside?.busy === true,
+  }
+  if (built < 1) g.globalAlpha = 0.35 + built * 0.4
+  drawBuilding(g, picture, at.x, at.y * SLANT, known.map.tile, built < 1 ? 0 : time)
+  g.globalAlpha = 1
+}
+
+function drawItem(g: G, item: Item, x: number, base: number): void {
+  const color = ITEM_COLOR[item]
+  if (item === 'rock' || item === 'wood') dot(g, x, base - 7, 7.5, color)
+  else block(g, x, base - 2, 8, 7, 7, color)
+}
+
+/** The View says when it arrived, and the browser moves it on from there. */
+function drawCarried(g: G, { known, now, viewAt }: Scene, entity: Seen, at: Point): void {
+  const { fastWorks, beltTilesPerSecond, quickPieces } = TUNING.factory
+  const fast = hasMark(entity.kind, entity.marks, 'fastWorks') ? fastWorks : 1
+  const quick = entity.kind === 'belt' ? 1 : quickPieces
+  const moving = (item: Item, since: number, dir: Dir | null): void => {
+    const age = (known.view.tick - since) * TICK + Math.min(0.15, (now - viewAt) / 1000)
+    const part = dir === null ? 0 : Math.min(1, age * beltTilesPerSecond * fast * quick) - 0.5
+    const ahead = stepFrom({ x: 0, y: 0 }, dir ?? 0)
+    drawItem(g, item, at.x + ahead.x * part * known.map.tile, (at.y + ahead.y * part * known.map.tile) * SLANT)
+  }
+  for (const { item, since, dir } of entity.crossing ?? []) moving(item, since, dir)
+  const carried = entity.carrying
+  if (carried) moving(carried.item, carried.since, entity.kind === 'belt' ? (entity.dir ?? 0) : null)
+}
+
+function drawLying(g: G, { known }: Scene, onScreen: (at: Point) => boolean): void {
+  const { width, tile: size } = known.map
+  for (const { tile, item, count } of known.view.lying) {
+    const at = { x: ((tile % width) + 0.5) * size, y: (Math.floor(tile / width) + 0.5) * size }
+    if (!onScreen(at)) continue
+    for (let i = 0; i < Math.min(3, count); i++) drawItem(g, item, at.x + (i - 1) * 9, at.y * SLANT + (i % 2) * 5)
+    if (count > 1) label(g, String(count), at.x + 14, at.y * SLANT - 10, '#fff', 11)
+  }
+}
+
+/** Health bars, Champions' names and Levels, and what's wrong with your machines. */
+function drawAbove(g: G, entity: Seen, at: Point, { known, selection }: Scene): void {
+  const { view } = known
   const champion = bodyRole(entity.kind) === 'champion'
   const stats = kindOf(entity.kind)
-  const top = at.y * SLANT - HEIGHT[entity.kind] - 6
-  if (champion || entity.health < entity.maxHealth || selection.has(entity.id) || stats.shape === 'building') {
+  const top = at.y * SLANT - heightOf(entity.kind) - 6
+  const building = stats.shape === 'building'
+  const site = building && (entity.built ?? 1) < 1
+  if (champion || site || entity.kind === 'core' || entity.health < entity.maxHealth || selection.has(entity.id)) {
     const width = stats.shape === 'building' ? stats.size * 26 : champion ? 44 : stats.radius * 2.4
     g.fillStyle = 'rgba(10,14,22,.75)'
     g.fillRect(at.x - width / 2 - 1, top - 1, width + 2, 6)
-    g.fillStyle = entity.owner === view.you.player ? '#5fe08d' : entity.team === view.you.team ? '#7cc7ff' : entity.team === null ? '#c79bff' : '#ff6b5c'
-    g.fillRect(at.x - width / 2, top, (width * entity.health) / entity.maxHealth, 4)
+    g.fillStyle = site ? '#ffd23f' : entity.owner === view.you.player ? '#5fe08d' : entity.team === view.you.team ? '#7cc7ff' : entity.team === null ? '#c79bff' : '#ff6b5c'
+    g.fillRect(at.x - width / 2, top, (width * (site ? (entity.built ?? 0) : entity.health / entity.maxHealth)), 4)
+  }
+  if (building && !site && entity.owner === view.you.player) {
+    const wrong = whatsWrong(entity)
+    if (wrong) label(g, wrong, at.x, top - 6, '#ffcf6e', 11)
   }
   if (!champion) return
   const owner = view.players.find((p) => p.id === entity.owner)
   if (!owner) return
-  const label = owner.connected || owner.ai ? owner.name : `${owner.name} (away)`
-  g.font = '700 12px system-ui, sans-serif'
-  g.textAlign = 'center'
-  g.lineWidth = 3
-  g.strokeStyle = 'rgba(15,20,30,.9)'
-  g.strokeText(label, at.x, top - 5)
-  g.fillStyle = '#fff'
-  g.fillText(label, at.x, top - 5)
+  label(g, owner.connected || owner.ai ? owner.name : `${owner.name} (away)`, at.x, top - 5)
+  label(g, String(owner.level), at.x - 31, top + 6, '#ffe27a', 13)
 }
 
-function drawFlying(g: CanvasRenderingContext2D, { view, viewAt, now }: Scene): void {
+function whatsWrong(entity: Seen): string | null {
+  const { makes, takes, shoots } = buildingOf(entity.kind as BuildingKind)
+  const { inside } = entity
+  if (shoots && inside && !inside.stock[shoots]) return 'No arrows'
+  if (!makes || !inside || inside.busy) return null
+  if (inside.ready + makes.amount > makes.holds) return 'No Belt at its output, or it is full'
+  return takes ? `Waiting for ${takes.items.join(' and ')}` : null
+}
+
+function drawFlying(g: G, { known, viewAt, now }: Scene): void {
+  const { view } = known
   const since = Math.min(0.15, (now - viewAt) / 1000)
   for (const bolt of view.bolts) {
     const x = bolt.x + bolt.dx * since
@@ -182,29 +284,102 @@ function drawFlying(g: CanvasRenderingContext2D, { view, viewAt, now }: Scene): 
     g.beginPath()
     g.ellipse(meteor.x, meteor.y * SLANT, radius * (1 - left), radius * SLANT * (1 - left), 0, 0, Math.PI * 2)
     g.fill()
-    g.fillStyle = '#ff8a3c'
-    g.beginPath()
-    g.arc(meteor.x + left * 160, meteor.y * SLANT - left * 460, 22, 0, Math.PI * 2)
-    g.fill()
+    dot(g, meteor.x + left * 160, meteor.y * SLANT - left * 460, 22, '#ff8a3c')
   }
 }
 
-function drawAim(g: CanvasRenderingContext2D, { view, mode, camera, motion, pointer, now }: Scene): void {
+function drawRally(g: G, { known, selection, mode }: Scene): void {
+  const { view } = known
+  const mine = view.entities.filter((e) => e.owner === view.you.player && selection.has(e.id))
+  if (mode?.aim !== 'rally' && !mine.some((e) => bodyRole(e.kind) === 'army' || e.kind === 'barracks')) return
+  const at = mine.find((e) => e.inside?.rally)?.inside?.rally ?? view.you.rally
+  flag(g, at.x, at.y * SLANT, 36, '#6dff9c', 20)
+  label(g, 'Rally', at.x, at.y * SLANT + 14, '#c9ffdc', 11)
+}
+
+function drawBigMonsterDue(g: G, { known, now }: Scene): void {
+  const { here, backAt } = known.view.bigMonster
+  const left = (backAt - known.view.tick) / TICKS_PER_SECOND
+  if (here || left > TUNING.bigMonster.warning) return
+  const { width, height } = worldSize(known.map)
+  ring(g, { x: width / 2, y: height / 2 }, 90 + Math.sin(now / 200) * 8, '#d6a2ff')
+  label(g, `Big monster in ${Math.max(0, Math.ceil(left))}`, width / 2, (height / 2) * SLANT, '#e3c0ff', 15)
+}
+
+function drawArea(g: G, { known }: Scene, kind: BuildingKind): void {
+  g.beginPath()
+  for (const { x, y, radius } of buildArea(known.site(), kind)) {
+    g.moveTo(x + radius, y * SLANT)
+    g.ellipse(x, y * SLANT, radius, radius * SLANT, 0, 0, Math.PI * 2)
+  }
+  g.fillStyle = 'rgba(120,200,255,.12)'
+  g.strokeStyle = 'rgba(200,235,255,.7)'
+  g.lineWidth = 2
+  g.fill()
+  g.stroke()
+}
+
+function drawAim(g: G, scene: Scene): void {
+  const { known, mode, camera, motion, pointer, now } = scene
   if (!mode) return
-  if (mode.aim === 'attackMove') {
-    if (pointer) ring(g, toWorld(camera, pointer), 14, '#ffd23f')
+  const { view } = known
+  if (mode.aim === 'cast') {
+    const champion = known.champion
+    const kind = view.you.abilities[mode.slot]
+    if (!champion || !kind) return
+    const ability = ABILITIES[kind]
+    const reach = 'travel' in ability ? ability.travel : 'distance' in ability ? ability.distance : 0
+    ring(g, motion.position(champion, now), reach, 'rgba(255,255,255,.6)')
     return
   }
-  const champion = view.entities.find((e) => e.id === view.you.champion)
-  const kind = view.you.abilities[mode.slot]
-  if (!champion || !kind) return
-  const ability = ABILITIES[kind]
-  const reach = 'travel' in ability ? ability.travel : 'distance' in ability ? ability.distance : 0
-  ring(g, motion.position(champion, now), reach, 'rgba(255,255,255,.6)')
+  if (!pointer) return
+  const at = toWorld(camera, pointer)
+  if (mode.aim === 'attackMove' || mode.aim === 'rally') ring(g, at, 14, mode.aim === 'rally' ? '#6dff9c' : '#ffd23f')
+  else if (mode.aim === 'remove') drawRemoving(g, scene, at)
+  else drawGhost(g, scene, at)
 }
 
-export function drawMinimap(g: CanvasRenderingContext2D, scene: Scene): void {
-  const { map, view, land, fog, camera } = scene
+function drawRemoving(g: G, { known }: Scene, at: Point): void {
+  const tile = tileUnder(known.map, at)
+  const standing = onGrid(known.map, tile) ? known.standingOn(indexOf(known.map, tile)) : null
+  if (!standing?.seen || standing.owner !== known.view.you.player) return
+  const until = standing.seen.inside?.lockedUntil ?? 0
+  const half = (buildingOf(standing.kind).size * known.map.tile) / 2
+  square(g, standing, half, until ? '#9aa3b2' : '#ff6b5c')
+  if (until) label(g, `Under attack: ${Math.ceil((until - known.view.tick) / TICKS_PER_SECOND)}s`, standing.x, (standing.y + half) * SLANT + 16, '#ff9d8d', 13)
+}
+
+function drawGhost(g: G, { known, mode }: Scene, at: Point): void {
+  if (mode?.aim !== 'place') return
+  const { placing } = mode
+  const { map, view, me } = known
+  const { kind } = placing
+  const { size, line, attack } = buildingOf(kind)
+  const pieces = preview(known, placing, at)
+  let bad: string | null = null
+  for (const piece of pieces) {
+    const centre = centreOf(map, kind, piece)
+    g.globalAlpha = 0.65
+    drawBuilding(g, { kind, dir: piece.dir, tier: 1, marks: 0, busy: false, look: ownerLook(view, view.you.team, me.id) }, centre.x, centre.y * SLANT, map.tile, 0)
+    g.globalAlpha = 1
+    g.fillStyle = piece.why ? 'rgba(255,70,50,.45)' : 'rgba(110,255,160,.28)'
+    g.fillRect(piece.x * map.tile, piece.y * map.tile * SLANT, size * map.tile, size * map.tile * SLANT)
+    if (hasPorts(kind)) drawPorts(g, kind, piece, piece.dir, map.tile)
+    if (attack && !line) ring(g, areaCentre(map, { ...piece, w: size, h: size }), attack.reach, 'rgba(255,255,255,.5)')
+    bad ??= piece.why
+  }
+  const below = at.y * SLANT + 34
+  if (bad) label(g, bad, at.x, below, '#ff9d8d', 13)
+  else if (pieces.length > 1) {
+    const price = priceOf(me.picks, kind)
+    const all = { gold: price.gold * pieces.length, stone: price.stone * pieces.length, planks: price.planks * pieces.length, steel: 0 }
+    label(g, `${pieces.length} × ${buildingOf(kind).name}: ${priceText(all)}`, at.x, below, '#fff', 13)
+  }
+}
+
+export function drawMinimap(g: G, scene: Scene): void {
+  const { known, land, fog, camera } = scene
+  const { map, view } = known
   const { width, height } = g.canvas
   const scale = width / worldSize(map).width
   g.setTransform(1, 0, 0, 1, 0, 0)
@@ -225,6 +400,21 @@ export function drawMinimap(g: CanvasRenderingContext2D, scene: Scene): void {
     if (thing.id === view.you.champion) g.fillStyle = '#fff'
     const size = stats.role === 'champion' ? 6 : 3
     g.fillRect(thing.x * scale - size / 2, thing.y * scale - size / 2, size, size)
+  }
+  const { here, backAt } = view.bigMonster
+  if (here || (backAt - view.tick) / TICKS_PER_SECOND <= TUNING.bigMonster.warning) {
+    g.strokeStyle = '#e3c0ff'
+    g.lineWidth = 2
+    g.beginPath()
+    g.arc(width / 2, height / 2, 5 + ((scene.now / 120) % 7), 0, Math.PI * 2)
+    g.stroke()
+  }
+  for (const { at } of scene.effects.alarms(scene.now)) {
+    g.strokeStyle = '#ff3b28'
+    g.lineWidth = 2
+    g.beginPath()
+    g.arc(at.x * scale, at.y * scale, 4 + ((scene.now / 110) % 8), 0, Math.PI * 2)
+    g.stroke()
   }
   const from = toWorld(camera, { x: 0, y: 0 })
   const to = toWorld(camera, { x: camera.width, y: camera.height })

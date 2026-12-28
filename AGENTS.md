@@ -2,7 +2,7 @@
 
 This repo (still named `city-salvage`) is being rewritten as **Hero, Army, Factory**, a top-down team strategy game. It used to be the Truck game, a co-op FPS + RTS. That game is parked in git tags: don't build from it.
 
-**A new session starts at [HANDOFF.md, "Start here"](HANDOFF.md#start-here-session-of-26-dec-2026-ended):** the branch to be on, what's done, what's next, what to ask James. To move work between a workspace and James's repo, follow [docs/james-git-sync.md](docs/james-git-sync.md).
+**A new session starts at [HANDOFF.md, "Start here"](HANDOFF.md#start-here):** the branch to be on, what's done, what's next, what to ask James. To move work between a workspace and James's repo, follow [docs/james-git-sync.md](docs/james-git-sync.md).
 
 Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roadmap.md](docs/roadmap.md) (the current phase) and [GLOSSARY.md](GLOSSARY.md) (the game's terms; use them) before changing anything.
 
@@ -15,7 +15,11 @@ Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roa
 
 ## Rules that always hold
 
-- **Rewards come when something is finished,** through the building that made it. Moving items never earns gold or XP.
+- **Rewards come when something is finished,** through the building that made it. Every item made pays XP. Making items never pays gold, and moving them earns nothing.
+- **Follow Factorio's rules where possible** for items, belts and buildings.
+- **A removed building's items must fit in the remover's inventory (20),** or it can't be removed. A destroyed one's land on the ground.
+- **Removal never gives back more than half of what was last paid** for that building, a repair included.
+- **Build only on free tiles,** and never on a forest.
 - **Items never record an owner.** Don't add producer or player fields to items.
 - **One split, for XP and kill gold:** the earner keeps half, and the other half is divided evenly across the team, earner included. HANDOFF.md lists the only exceptions.
 - **AI obeys fog of war.** It gets its team's view and sends the orders a person could.
@@ -25,15 +29,20 @@ Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roa
 
 ## Working
 
+- **Playable before balanced** (James, 27 Dec). Don't spend testing time on AI batches or balance until he asks.
 - Keep testing light until the refactor is finished: type-check, scenarios and one browser pass. List small bugs in HANDOFF.md for the smoothing pass instead of fixing them.
-- One roadmap phase at a time, on its own branch. Stop for James's review at the end of each.
+- The roadmap's phases are built. New work goes on a branch off the newest (HANDOFF.md says which), and comes back as one bundle for one PR.
+- Notes and updates for Peter go in `docs/feedback/`.
 - Port behavior from the prototype. Don't copy its code wholesale.
 - The prototypes are references. Change one only when James asks.
 - Every rule gets a named scenario. After any change, run `npm run check` and `npm run scenarios`. The PvP guard (`scenarios/leaks.ts`) and fairness (`scenarios/fairness.ts`) must always pass.
 - A kind of Unit, monster or building is a line in `src/sim/content/kinds.ts`. Rules test its shape or role, not its name.
 - Map sizes come from the GameMap in hand. Only the generator reads `content/map.ts`.
 - `scenarios/boundaries.ts` enforces who may use what.
+- Anything picked "first" is ordered as its Team faces, never by id or from the east. Check side fairness with mirrored AI matches of 20 minutes or more: short ones missed real bugs.
 - Hits are decided during a tick and land at its end. Never let the order things are listed in decide a fight, and break ties with `wins()`.
+- `src/ai/` gets Views and sends Orders, and nothing else.
+- `src/sim/shared/` is what the browser and server both work out. Don't write those rules twice.
 - `src/sim/` is rules only: no browser, Node or network. `src/sim/view.ts` is the only place that decides what a Player may know.
 
 ## Agent skills

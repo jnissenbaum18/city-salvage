@@ -1,5 +1,7 @@
 # Hero, Army, Factory: progress update for Peter (James, 23 Dec 2026)
 
+> **Update, 27 Dec 2026:** the production XP and gold, Fletcher XP, `R` and forest rules below are out of date. See the [27 Dec update](../feedback/2026-12-27-james-update-for-peter.md).
+>
 > **Update, 26 Dec 2026:** this is now the base of the rewrite and wins over the older spec. [HANDOFF.md](../../HANDOFF.md) records what has changed since, including XP, production gold and forests.
 
 *Written by Claude for James, after a session building on the demo. Nothing here overrides the [spec](2026-12-22-hero-army-factory-spec.md) until you and James agree. The spec, the [one-page description](2026-12-22-hero-army-factory-one-page.md) and the [scorecard](../scorecard.md) haven't been updated to match.*
@@ -38,7 +40,7 @@ This is the change James most wants you to see. XP now comes from the building o
 - The 10 XP is split evenly across the team, and any leftover goes to the building's owner.
 - Items on belts don't belong to any player. The XP is tied to the building, not the item.
 - Masonries, Sawmills and delivery give no XP, so one resource can't pay twice.
-- *Update, 26 Dec 2026:* delivery gives no gold either. Refineries pay their owner when they finish an item: see the [production rule](2026-12-22-hero-army-factory-spec.md#agreed-change-production-rewards-26-dec-2026).
+- *Update, 26 Dec 2026:* delivery gives no gold either. Refineries pay their owner when they finish an item: see the [production rule](2026-12-22-hero-army-factory-spec.md#agreed-change-production-rewards-26-dec-2026-changed-27-dec).
 - A Lumber Camp with nowhere to send its logs stops after filling its 3-item buffer, so it can't farm XP.
 
 | Team size | Split of 10 XP |

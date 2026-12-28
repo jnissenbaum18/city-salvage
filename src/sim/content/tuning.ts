@@ -105,6 +105,140 @@ export const TUNING = {
     tough: 0.5,
   },
 
+  xp: {
+    /** For each item a building makes, at every step of a chain. 5 keeps stone, plank and arrow chains paying what they did at 10 a raw item. */
+    eachItem: 5,
+    /** A kill pays this times the victim's value. */
+    killTimesValue: 1.8,
+    /** From a Level to the next: base, plus each times the Level. */
+    level: { base: 450, each: 420, most: 14 },
+    /** A Team's total for Team levels 2, 3 and 4, times its size. */
+    teamLevels: [4000, 10500, 19500],
+  },
+
+  /** Where a talent's new Builders appear. */
+  spawnBuilders: { ahead: 110, aside: -30 },
+  /** Where new Army Units go, until told: this far ahead of the Core, and aside by place in the Team. */
+  rally: { ahead: 230, aside: [-60, -130, 10, -200, 80] },
+  start: { gold: 260, stone: 40, planks: 40 },
+  income: {
+    /** Gold a second, just for being there. */
+    passive: 0.9,
+    mine: { seconds: 5, gold: 5, xp: 10, teammates: 0.5, deepMines: 1.8 },
+    /** A kill pays this times the victim's value. */
+    killTimesValue: 0.42,
+    /** A Team this far behind in XP a Player earns this much more gold from fighting. */
+    behind: { margin: 1.15, times: 1.33 },
+    looters: 1.5,
+    giftTax: 0.2,
+  },
+  /** For each Player after the first, starting goods and storage room grow by this share. */
+  goodsForEachTeammate: 0.5,
+  room: { base: 150, eachStorage: 150 },
+  /** An inventory holds this many items in all. A removed building's have to fit. */
+  inventory: { holds: 20, reach: 100 },
+  /** Against a hostile browser, and well past what anyone playing reaches. */
+  limits: {
+    linesATick: 4,
+    /** From one connection: this many at once, then this many more a tick. */
+    messageBurst: 240,
+    messagesATick: 4,
+  },
+  population: { start: 8, eachTeamLevel: 3, house: 4, houseForTeammates: 0.5, horde: 12 },
+  prices: { thrifty: 0.75, masterBuilder: 0.7, drill: 0.8 },
+
+  building: {
+    /** By Team level. */
+    aroundCore: [440, 520, 600, 680],
+    aroundStorage: 250,
+    aroundContested: 230,
+    forward: 260,
+    forwardKinds: ['tower', 'wall', 'barracks'],
+    /** A site starts at this share of its health, and gains this much as it goes up. */
+    siteHealth: 0.15,
+    siteGains: 0.85,
+    siteSight: 90,
+    champReach: 60,
+    builderReach: 46,
+    repairPerSecond: 32,
+    repairBelow: 0.95,
+    repairAfterHit: 3,
+    /** A building hit this recently can't be removed or replaced, so that kills can't be denied. */
+    hitLock: 10,
+    removeRefund: 0.5,
+    /** A repair costs this share of the price. With Salvage crews, and what clearing Wreckage then gives back: */
+    repair: 0.5,
+    salvage: 0.25,
+    builderHome: 190,
+    selfRepair: { share: 0.02, after: 4 },
+  },
+  factory: { beltTilesPerSecond: 3.2, quickPieces: 2, fastWorks: 1.6 },
+  training: { drill: 1.3, exit: 78, levySeconds: 30, bigCrew: 3, thrifty: 1, masterBuilder: 2, queue: 30 },
+
+  growth: {
+    championHealth: 0.08,
+    championDamage: 0.07,
+    brawlerHealth: 1.2,
+    brawlerSplash: 55,
+    sharpshooterDamage: 1.1,
+    sharpshooterReach: 85,
+    dashSpeed: 1.1,
+    armyHealth: 0.25,
+    teamDamage: 0.1,
+    teamBuildingHealth: 0.1,
+    elite: 1.3,
+    raidersSpeed: 1.3,
+    raidersHeal: 0.03,
+    raidersHealAfter: 4,
+    strongWallsHealth: 1.5,
+    strongWallsDamage: 1.6,
+    strongWallsReach: 40,
+    frostSplash: 75,
+    frostSlow: 1.5,
+    earthquakeRadius: 205,
+    earthquakeStun: 1,
+    tripleBoltFan: 0.24,
+    wardenRadius: 300,
+    wardenCut: 0.85,
+    hunterDamage: 1.3,
+    secondWind: { health: 0.25, shield: 3 },
+  },
+
+  bigMonster: {
+    first: 180,
+    back: 180,
+    warning: 30,
+    /** Each that has fallen makes the next this much stronger. */
+    growHealth: 1.4,
+    growDamage: 0.25,
+    /** For each Player past the first in the bigger Team. */
+    forEachTeammate: 0.7,
+    leash: 260,
+    notice: 150,
+    gold: { base: 80, each: 20 },
+    xp: { base: 450, each: 125 },
+    goods: 40,
+    buff: { seconds: 75, times: 1.2 },
+    trophy: { within: 500, damage: 0.06, most: 4 },
+  },
+  gear: {
+    /** Weapon or armor, each level. */
+    eachLevel: 0.15,
+    price: { gold: 90, goods: 20 },
+    /** The last takes steel. */
+    best: { level: 4, gold: 240, steel: 12 },
+    /** Up to here needs no Forge. */
+    withoutForge: 1,
+  },
+  loot: 8,
+  healer: { below: 0.97, walksFor: 300, closeBy: 0.7 },
+  kite: { unless: 0.15, meleeReach: 100, within: 120, step: 30 },
+  /** What a Unit with a taste adds to the distance of what it doesn't care for. */
+  prefers: {
+    raiding: { easyPrey: 0, building: 10, tower: 450, wall: 900, other: 220 },
+    buildings: { building: 0, small: 700, other: 320 },
+  },
+
   /** A Team hears that it's under attack no more often than this. */
   alarmEvery: 12,
 }

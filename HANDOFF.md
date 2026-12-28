@@ -1,15 +1,18 @@
 # Hero, Army, Factory: handoff
 
-## Start here (session of 26 Dec 2026 ended)
+## Start here
 
-**Phases 0, 1 and 2 are built. Phase 3 hasn't started, and waits for James to say so.** Keep this section current at the end of every session.
+**The session of 27 and 28 Dec is over: James called it done for now. The rebuild is built (phases 3 to 7 and basic multiplayer), with fixes from James's first playtest, all in `playtest-fixes` for one PR.** It isn't code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
-1. **Start from `main`,** or a newer `phase-*` branch if there is one. Phases 0 to 2 were merged into it on 26 Dec, and Peter's reply is only there.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (147, about 45 seconds). Needs Node 22.18 or later.
-3. **Ask James the questions in [Ask James first](#ask-james-first)** before building phase 3.
-4. **Getting work to and from James's repo:** follow [docs/james-git-sync.md](docs/james-git-sync.md). Don't invent another way.
-5. **What Peter was told:** [progress for Peter, 26 Dec](docs/ideas/2026-12-26-james-progress-for-peter.md).
-6. **Peter has replied. Tell James first:** [Peter's reply, 26 Dec](docs/ideas/2026-12-26-peter-reply-to-james.md). Peter agrees with A to E, and asks for two-computer play in phase 4.
+1. **Start from `playtest-fixes`,** the newest (James's playtest of 27 and 28 Dec, on top of `phase-8-multiplayer`), or from `main` once it's merged.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (297, three to four minutes). Needs Node 22.18 or later.
+3. **Play:** `npm start`. From two computers: `npm run host`, which prints the links.
+4. **Next: James merges it and plays a scored match with Peter on two computers.** Then [what's left](#still-to-do), with James choosing between smoothing and balance. Don't balance until James asks.
+5. **Ask James what's open in [Ask James first](#ask-james-first).**
+6. **Getting work to and from James's repo:** follow [docs/james-git-sync.md](docs/james-git-sync.md). Don't invent another way.
+7. **What Peter was told last:** [discussion, 28 Dec](docs/feedback/2026-12-28-james-discussion-for-peter.md), which has room for his answers. Look there and in `docs/feedback/` for a reply first. Notes for Peter go in that folder.
+8. **Waiting on Peter:** A (no gold for making items), B (the refund rule) and the seven questions of 23 Dec, all in that note.
+9. **What changed last:** [the changes of 27 and 28 Dec](#changes-of-27-and-28-dec).
 
 ### Done
 
@@ -17,81 +20,163 @@
 |---|---|---|---|
 | 0. Cleanup | `hero-army-factory-refactory` (off main, with Peter's prototype branch merged in) | Truck game removed and kept in three tags. New docs. James's prototype has the 26 Dec rules: the split, pay on kill, pay on production, the removal lock | Went on to phase 1 |
 | 1. Skeleton | `phase-1-skeleton`, on top of it | Server, lobby, fair seeded maps, movement, fog of war, reconnecting, a Menu with edge scrolling | Yes, with changes, all made |
-| 2. Combat | `phase-2-combat`, on top of that | Five structural fixes, then attacks, abilities, Grunts, Towers, monsters, respawns, Siege time, win, lose and draw | **Not yet** |
+| 2. Combat | `phase-2-combat`, on top of that | Five structural fixes, then attacks, abilities, Grunts, Towers, monsters, respawns, Siege time, win, lose and draw | Approved, 27 Dec |
+| 3. Economy and basic refining | `phase-3-economy` | Gold, XP and Levels, every talent whose effect exists, placement, Builders, training, Belts and basic refining, inventories, upgrade looks, the panels | **Not yet:** review waived until the rebuild is done |
+| 4. Basic AI | `phase-4-ai` | Computer players that play from a View, difficulty, takeover for someone who drops out, `npm run host` | **Not yet:** review waived |
+| 5. Advanced factory | `phase-5-factory` | Splitters, Underpasses, arrows, Archer Towers, steel, Wreckage and repair, and AI that runs arrow and steel lines | **Not yet:** review waived |
+| 6. Full content | `phase-6-content` | Seven army Units, every talent, Gear and the Forge, the big monster and Trophies, looting | **Not yet:** review waived. Talent budget still waits for Peter |
+| 7. Full PvE | `phase-7-pve` | AI teammates' roles (a Lobby setting gives them to opponents too), pause, speed, sound, alarms on the minimap | **Not yet:** review waived. No balance runs or scored playtest, so the prototype isn't retired |
+| 8. Basic multiplayer | `phase-8-multiplayer` | Together against AI and against each other over a network, rejoining by reload or reopening, slow connections catch up | **Not yet:** review waived |
+| Playtest fixes | `playtest-fixes` | The Build menu closes on choosing, the compact interface, and three bug fixes | Interface approved. The three fixes were asked for, not yet played |
 
-All three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pushes and opens the PRs, so check the remote branches in what you were sent.
+### Changes of 27 and 28 Dec
+
+`main` was at `68cba01` when this began. `git log 68cba01..playtest-fixes` has all of it.
+
+| Commits | What | Where |
+|---|---|---|
+| `38c75c3` | The prototype: every item pays XP, none pays gold, free tiles only | `prototypes/hero-army-factory-2.html` |
+| `289d383`, `44f17ea` | James's decisions of 27 Dec, and the feedback folder | docs |
+| `6854f5c`, `3b25a0b`, `23d1a15` | Phase 3. `3b25a0b` is the one commit that doesn't type-check by itself: `23d1a15` completes it | `src/sim`, `src/client` |
+| `77bc3c4` | Phase 4: AI, difficulty, hosting | `src/ai`, `tools/host.ts` |
+| `de8b249` | Phase 5: the advanced factory | `src/sim/systems/factory.ts` |
+| `04e5a44` | Phase 6: full content | `src/sim/content` |
+| `39b8daa` | Phase 7: roles, pause, speed, sound | `src/ai/war.ts`, `src/client` |
+| `92c988f` | Basic multiplayer | `src/server`, `src/client/identity.ts` |
+| `cfd3340` | The Build menu closes once a building is chosen | `src/client/controls.ts` |
+| `a59ea62` | The compact interface | `src/client`, mostly `index.html` and `hud.ts` |
+| `4034c09` | Both Teams' AI plays alike | `src/ai` |
+| `33e3823` | The refund cap: a building remembers what was last `paid` | `world.ts`, `systems/building.ts` |
+| `642476a` | The three ways one connection could stall the server | `orders.ts`, `match.ts`, `server.ts`, `TUNING.limits` |
+| After it | Docs: the measured limits, this handoff, Peter's discussion note, one-PR git steps | docs |
+
+The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pushes and opens the PRs, so check the remote branches in what you were sent.
 
 ### Still to do
 
-| Phase | What | Blocked on |
-|---|---|---|
-| **3. Economy and basic refining (next)** | See the checklist below | Questions 1 to 4 and 7 below |
-| 4. Basic AI | An opponent that plays from a View. **First playable PvE, then a playtest with Peter** | Difficulty (Open). **Two-computer hosting, which isn't on the roadmap before "Later"** |
-| 5. Advanced factory | Splitters, Underpasses, Fletcher, Archer Towers, Steelworks, wreckage, repair | What `R` does (Open) |
-| 6. Full content | Seven army Units, every talent, gear and Forge, big monster, contested nodes | Talent budget (Peter) |
-| 7. Full PvE | AI roles, teammates, difficulty, UI polish | Question 7 (Peter) |
-| Then. Smoothing | The bug list below, then balance | |
-| Later | PvP, team requests, hosting, security | |
+| What | Notes |
+|---|---|
+| **Review and a real playtest** | Two real computers, and a real tunnel, haven't been tried |
+| Smoothing | [The list below](#for-the-smoothing-pass-after-the-refactor) |
+| Balance | Waits for James. See [Balance](#balance-left-for-future-passes) |
+| Retire the prototype | After a scored playtest says the rewrite is at least as good |
+| Later | Team requests, PvP polish, permanent hosting, security |
 
-### Phase 3 checklist
+### Known gaps
 
-Branch `phase-3-economy` from `main`. The [roadmap](docs/roadmap.md) has the exit test.
+In what's built:
 
-- [ ] Gold: starting, passive, Gold Mines (owner in full, half to each teammate), gifts with their 20% tax (not the rounding bug).
-- [ ] XP, levels and team levels. One split function for XP and kill gold, paid in `die()` in `src/sim/systems/combat.ts`.
-- [ ] Talent system, with the talents whose effects exist by then. E and R then come from talents.
-- [ ] Placement: build area, fog-safe preview, the forest rule for players, the contested-node rule.
-- [ ] Builders, construction, Barracks and training, rally points, Houses and population, Walls.
-- [ ] `X` removal, with the 10-second lock after a hit, including replacing.
-- [ ] Basic refining: Quarry, Lumber Camp, Masonry, Sawmill, Belts, Ports, Storage, production rewards. Items have no owner.
-- [ ] Scenarios for each rule and every XP source so far. Extend the PvP guard to gold, items, building progress and training.
-- [ ] Client: build and army menus, placement, talent tree, top bar.
-- [ ] One browser pass, then host it for James and stop for review.
+- AI never builds Walls or Underpasses, and doesn't use contested rock or forest.
+- AI reaches steel only if it gets deep into the Engineer Branch, which most matches don't give points for.
+- The end screen leaves out the prototype's Team totals (monsters, looting) and its share of Orders by Branch. There's no screen shake.
+- There's no security: anyone with a link can join either Team. The three known ways one connection could stall the server are closed. Tested 28 Dec in an otherwise quiet match: with 200 Units the worst took 30 ms a tick at p99, of the 33. At 300 Units constant group moves reach 38 ms, several hostile Players together would add up, and nothing limits how many connections or rooms someone opens.
+- **Small side biases, which James said no to fixing on 28 Dec, ending the session. Don't fix them unless James asks:** placing starts facing east for both Teams' people, a line's last Belt breaks a tie east first, and mixed items spill from the top left.
+
+### What phase 3 built
+
+- **Where to read:** `src/sim/shared/` (what the server and browser both work out: placement, Ports, routes, prices, looks, and what a Player knows), `src/sim/systems/` (`economy`, `building`, `factory`, `inventory`, `stats`, `rewards`), `scenarios/{economy,building,factory}.ts`.
+- **Exit test, played in a browser by mouse and keys:** talent, Gold Mine, Quarry to Masonry to Core by dragged Belts, Barracks, Grunts, and a cut Belt stopping the stone.
+- **Talents marked `soon`** wait for the phase that builds what they give.
+- **Fixed from the bug list on the way:** 1 (Dashes go first), 6, 7 (monsters' health is a percentage), 8 and 12.
+
+### What phase 4 built
+
+- **Where to read:** `src/ai/` (`computers` is the way in, then `base`, `lines`, `war`), `src/server/matches.ts`, `tools/host.ts`, `scenarios/ai.ts`.
+- **AI gets a View and sends Orders.** A scenario fails if it imports anything more, and another if what it can't see changes an Order.
+- **Fairness fixes in the rules, found by mirrored AI matches:** formations no longer follow id order, and a View rounds pixels evenly for both Teams.
+- **Two AI side biases, fixed 28 Dec:** single buildings always faced east, and the first Wreckage to repair went by random id. Anything the AI picks "first" from a View must be ordered as its Team faces (`asFaced`, `atlas.dirs`). A short mirror doesn't show these: the first took 4 to 10 minutes to matter and the second 17 to 18.
+- **`npm run host`** serves the network and prints links, with a tunnel if `cloudflared` is installed. A link for a Team opens a seat on it.
+- **James, 27 Dec: get it playable, don't balance.** Don't spend testing time on AI batches until he asks.
+
+### What phases 5 to 8 built
+
+- **Advanced factory:** `src/sim/systems/factory.ts`, `scenarios/works.ts`.
+- **Full content:** `src/sim/content/kinds.ts` and `talents.ts`, `scenarios/content.ts`.
+- **Teammates' roles:** `src/ai/war.ts`. AI beside people always plays them. The Lobby can give them to opponents.
+- **Multiplayer, tested 27 Dec:** Chromium and Firefox on one machine, over its network address through `npm run host`. A match each way finished, with a reload, a closed and reopened tab, and Play again. It also ran through an HTTPS proxy, standing in for a tunnel.
+- **Load, a late 5v5 with ten Views:** 2 ms a tick at the median and 11 at p99 (33 is the budget), and about 6 KB/s a person compressed.
 
 ### Ask James first
 
 | # | Question | Needed by | Claude's suggestion |
 |---|---|---|---|
-| 1 | **Production can still be farmed** by destroying what it makes. With storage full, removing the output belt each time took a Quarry from 30 to 1,420 XP in 5 minutes, and a Masonry from 5 to 205 gold. Claude had told James this couldn't happen | Phase 3 | A building doesn't start a cycle while the Team's storage for what its line makes is full |
-| 2 | **Paying on production pays chains twice or more.** A plank made into arrows pays 3.2 gold where it paid 1.6, and a steel pays 4.8 where it paid 1.6. Claude didn't point this out when recommending the rule | Phase 3 to know, phase 5 to build | Decide whether that's wanted. If not, pay only at the first refinery |
-| 3 | Should Gold Mine gold use the one split, or keep owner in full and half to each teammate? | Phase 3 | Keep it until balance |
-| 4 | Confirm [Claude's readings](#claudes-readings-not-confirmed-by-james) | Phase 3 | |
-| 5 | How do James and Peter playtest phase 4 from two computers? The server is local only and the host script wasn't ported | Phase 4 | Port `tools/host.ts` from `truck-game-final` in phase 4. **Peter asks for this too** |
-| 6 | **Answered:** Peter replied on 26 Dec and agrees with A to E, including the change to their XP proposal ([reply](docs/ideas/2026-12-26-peter-reply-to-james.md)) | | |
-| 7 | **Peter's new rule, 27 Dec:** every upgrade changes how the thing looks, enough to make clear what the upgrade was. Upgraded buildings keep their footprint and get a more intricate outside, as between ages in Age of Empires 2 but less extreme. The more something costs, the more impressive it looks. Does James agree? ([spec](docs/ideas/2026-12-22-hero-army-factory-spec.md#proposed-rule-every-upgrade-shows-27-dec-2026)) | Phase 3 | Yes. Give each upgrade its look when it's built, with simple shapes until there's real art |
+| 8 | Confirm [Claude's readings of 27 Dec](#claudes-readings-of-27-dec-not-confirmed-by-james) | Phase 3's placement and factory | Keep them |
+| 9 | Difficulty from income and timing, now built: income is mines and passive gold only, as in the prototype | The playtest | Keep |
+| 10 | Confirm [Claude's calls while finishing the rebuild](#claudes-calls-while-finishing-the-rebuild-not-confirmed-by-james) | The review | Keep them |
 
-### Claude's readings, not confirmed by James
+Answered on 27 Dec: 1 (a full inventory blocks removal, 20 items), 5 (yes to two-computer play in phase 4), 2 (every step pays XP, and none pays gold), 3 (Gold Mines stay as they are), 4 (the earlier readings are fine, except forests and Fletcher XP), 7 (every upgrade shows). Answered on 26 Dec: 6.
 
-These are in the code or rules, and James didn't address them one by one.
+### Question 1: removal and farming
 
-- A kill is worth what hits and kill paid together before (1.8 times the value in XP, 0.42 in gold), so pay wasn't cut.
-- Refineries give gold and no XP. "XP is rewarded when produced" was read as being about timing.
-- A Core's kill is divided evenly. The big monster's bonus goes to everyone in full. Fletcher XP stays personal (as in James's 23 Dec note).
-- No building but Belts, Splitters and Underpasses goes on a forest.
-- Difficulty comes from income and timing.
-- The removal lock also covers replacing a belt with a Splitter or Underpass.
-- The client is Canvas 2D (in the plan James approved). GitHub issue #10, on the engine, may still be open.
-- Phase 2's simultaneous hits, tie rules and the Combat test.
-- No mouse capture, and the 120 ms wait before edge scrolling.
+**Decided by James, 27 Dec.** A destroyed building's items, belts included, land on the ground. A removed building's items go into the remover's inventory, which holds 20. **If they don't fit, it can't be removed.** Empty things always can. So that this holds, an inventory survives its Champion's death and there's no drop key.
+
+It replaced "spill around the Champion when full", which farmed without limit. Tested on a copy of the prototype, XP after 5 and 15 minutes:
+
+| What the player does | James's rule | Full inventory blocks removal |
+|---|--:|--:|
+| Remove a Quarry's output belt each time | 710, then 2,140 | 120, then 120 |
+| The same after a Quarry and Masonry | 1,415, then 4,275 | 285, then 285 |
+| Remove and rebuild the Quarry | 710, then 2,140 | 105, then 105 |
+| An honest line with room in storage | 1,415, then 4,275 | 1,415, then 4,275 |
+| An honest line with storage full | 115, then 115 | 115, then 115 |
+
+### Claude's readings of 27 Dec, not confirmed by James
+
+- **Arrows pay an item each,** so a Fletcher's cycle pays 10.
+- **A Gold Mine still gives 10 XP a cycle:** it makes no items, so it wasn't part of the reduction.
+- **"Reduce the numbers to compensate" meant item XP.** Kills and level costs are unchanged.
+- **Free tiles rule out every node,** so Belts don't cross rock patches or gold veins either.
+- **Replacing your own Belt with a Splitter or Underpass is still allowed,** though its tile isn't free, because James kept the lock on replacing.
+- **Building needs sight of every tile.** It's what keeps placement from giving away the fog: the preview and the server then always agree.
+- **Monsters' splash spares buildings,** or it would be a way to empty your own Belts for XP.
+- **An inventory holds 20 items in all,** of any kinds, and right-click hands them in or picks them up.
+- **Turning a placed building has no key,** since `R` only turns while placing.
+
+### Claude's calls while finishing the rebuild, not confirmed by James
+
+- **A short drop-out costs nothing:** AI plays for someone after 10 seconds away, and spends their talent points only after 60.
+- **A link for a Team opens a seat on it.**
+- **Repair is a button or a right-click** with the Champion, and like building it needs sight of the place.
+- **Hand in and pick up are right-clicks,** with the Champion.
+- **AI beside people always earns what they do.** Difficulty applies to a Team with no people.
+- **Anyone playing can pause. Speed changes only with one person playing.**
+- **An exact tie for the big monster's attention is chance,** since it stands in the very middle.
+- **Upgrade looks are simple shapes,** and every one is Claude's design.
+- **Limits against a hostile browser (28 Dec, numbers in `TUNING.limits`):** a line goes one tile at a time, 4 lines a tick from a Player, and 240 messages at once from a connection, then 120 a second. Of overlapping moves in one tick, a Unit follows the last.
+- **The refund cap covers removal only.** Clearing Wreckage with Salvage crews still gives a quarter of the price. Nobody can repair first to raise that.
+
+### The interface (James's playtest, 28 Dec)
+
+James found it intrusive and left the how to Claude. **The map comes first: judge any new panel at 1030x458,** which is what James played at.
+
+- One 30 pixel bar at the top and one 34 pixel dock at the bottom. Neither wraps: on narrow screens the least needed parts drop out.
+- Anything else shows only when it's wanted: Teams behind its button, one hint line, the selection card only for what isn't simply your Champion, End match in the Menu.
+- Choosing a building closes the Build menu, and placing or removing hides everything but the top bar.
+- At 1030x458 the map is about 87% of the screen, 74% with Build open and 93% while placing.
 
 ### How James works
 
 - **James decides the rules.** Offer a recommendation, label anything assumed, and never record a default as James's decision.
 - **Keep testing light** until the refactor is finished: type-check, scenarios, one browser pass. No long reviews, stress runs or mutation runs. List small bugs for smoothing.
 - **Don't balance** until asked.
-- **Host it to review, don't send a bundle at each step.** In the workspace run `npm run build`, then `PORT=8091 node src/server/main.ts` in the background, and open `http://localhost:8091/both` in the desktop browser. Don't send input to the screen James is using: test on another display or headless.
+- **Host it to review, don't send a bundle at each step.** In the workspace run `npm run build`, then `PORT=8091 node src/server/main.ts` in the background (rooms are in memory, so never restart it under a match: host a fix on another port), and open `http://localhost:8091/both` in the desktop browser. Don't send input to the screen James is using: test on another display or headless.
 - **Bundle only when asked,** or at the end of a session. Never push.
 - **Commands for James are pasted into zsh on a Mac:** short lines, no `#` comments, one block a step.
-- **Stop at the end of each phase** for James's review, and say plainly what wasn't tested.
+- **Phases normally stop for James's review.** For phases 3 to 7 James waived that on 27 Dec. Still say plainly what wasn't tested.
 
 ### Not verified
 
-- macOS, Windows, Safari, Firefox, and play between two computers.
-- A normal match (not the Combat test) played to a win.
+- macOS, Windows, Safari, two real computers, and a real `cloudflared` tunnel.
+- A normal match won by a person. One was played to a loss in a browser, and AI matches finish.
 - The last camera fix (no empty space past the map's edge), by hand or browser test.
 - In phase 2's browser tests: clicking an enemy on the main map, zoom, middle-drag, Siege time.
 - GitHub issues and wayfinder maps: none could be read in the session. #2, #4, #10, #12 and #18 are mentioned in the old notes and may be out of date.
-- The checks run on the prototype's rule changes (payout, XP, gold, lock) were throwaway scripts and aren't in the repo. Phase 3's scenarios replace them.
+- The checks run on the prototype's rule changes (payout, XP, gold, lock, and on 27 Dec free tiles, farming and AI batches) were throwaway scripts and aren't in the repo. Phase 3's scenarios replace them.
+- Whether any of it is fun, and every upgrade's look in a real match.
+- The three fixes of 28 Dec by a person. They have scenarios, and placing, dragging, training and removing were rerun in a headless browser.
+- The git steps on a Mac. They were rehearsed in zsh on Linux against stand-in repos.
+- 27 Dec's prototype changes by hand. It loaded and ran in headless Firefox without errors, and headless Chromium was too slow to play it here, before and after the change.
+- Steel, Gear, repair and the advanced factory by mouse. Their rules have scenarios.
 
 ---
 
@@ -100,8 +185,6 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 ## What phase 1 built
 
 - **Where to read:** `src/sim/match.ts` (the rules' interface), `src/sim/view.ts` (what a Player may know), `src/server/server.ts` (rooms and reconnecting), `scenarios/` (the rules as names).
-- **Placeholders until their phase:** AI seats and the Champion of someone who left only defend themselves (phase 4).
-- **Not ported yet:** the host script (`npm run host`), which waits for hosting to be planned.
 - **James, 26 Dec:** edge scrolling is an option in the Menu, off by default. Someone who drops out has 60 seconds to come back before losing host (and in the lobby their seat and name). Late arrivals waiting for the next match, as in the spec, stays for now.
 - **Claude's choices, for James to check:** the mouse isn't captured, so two Teams fit on one screen. Edge scrolling waits 120 ms at an edge, so crossing to the other half doesn't scroll. Closing a tab and opening the same link again is the same person coming back. The server only listens on this computer unless told otherwise. A building is seen when any tile of it is.
 
@@ -109,7 +192,6 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 
 - **In:** attacks, attack-move and attack Orders, the six base abilities, the starting Grunts, Towers, monsters and Camps that come back, Champions healing and respawning, Siege time, winning, losing and a draw.
 - **Where to read:** `src/sim/match.ts` (the order of a tick), `src/sim/systems/behavior.ts` (what a body does), `src/sim/systems/combat.ts` (hits), `src/sim/content/kinds.ts` (the numbers).
-- **Waiting for phase 3:** XP, gold, levels, team levels and talents. `die()` in `combat.ts` is where a kill will pay. E and R are talents, so a normal match has only Q and W. Nothing can be built, so a normal match has no Towers.
 - **The Combat test** is a Host's option in the Lobby, off by default: 30 more Grunts and a Tower a Team, all four abilities, and Cores at a quarter health. It's for playtesting before economy and AI, and isn't balance.
 
 ### How combat differs from the prototype, on purpose
@@ -126,6 +208,8 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 
 ## Decided
 
+"No" in the last column means he hasn't replied. The main ones of 27 and 28 Dec are in the notes in `docs/feedback/`.
+
 | Decision | Who | Has Peter seen it? |
 |---|---|---|
 | Park the Truck game and build Hero, Army, Factory | Peter and James, 22 Dec | Yes |
@@ -135,10 +219,21 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | That split is the general rule for XP, including destroying buildings | James, 26 Dec | Yes, agreed 26 Dec |
 | A building hit in the last 10 seconds can't be removed with `X`, or replaced by a Splitter or Underpass, so kills can't be denied | James, 26 Dec. Replacing is Claude's addition: the same exploit by another key | No |
 | Production pays when it finishes, never on delivery. Items have no owner | James, 26 Dec | No |
+| Every item made pays XP at every step of a chain, by the split, Fletchers included, and less per item to compensate (5) | James, 27 Dec. The number is Claude's | No |
+| Making items pays no gold | James, 27 Dec | **No: flagged for him** |
+| Gold Mine gold stays owner in full, half to each teammate | James, 27 Dec | No |
+| Buildings only go on free tiles, and none on a forest | James, 27 Dec | No |
+| `R` turns while placing, and is otherwise the ultimate. James foresees problems and chose it to keep moving | James, 27 Dec | No |
+| Every upgrade shows | Peter proposed, James agreed 27 Dec | Their proposal |
+| A full inventory (20 items) blocks removing what has items in it | James, 27 Dec | No |
+| Removal never gives back more than half of what was last paid for that building, a repair included | Claude proposed, James agreed 28 Dec | **No: asked, question B** |
+| Two-computer play is in phase 4 | Peter asked, James agreed 27 Dec | His request |
+| Finish phases 3 to 7 in one go, then basic multiplayer | James, 27 Dec | No |
+| Follow Factorio's rules where possible | James, 27 Dec | No |
+| The earlier readings: kill values, even Core kills, the big monster bonus in full, the lock on replacing, Canvas 2D, phase 2's combat calls, input | James, 27 Dec: "the rest is fine" | No |
 | AI obeys fog of war | James, 26 Dec | No |
 | Difficulty comes from income and timing | Claude's default, not confirmed | No |
 | A Lumber Camp goes next to a forest, never on it | James, 26 Dec | The rule is in the 23 Dec note |
-| No other building goes on a forest. Belts, Splitters and Underpasses may | Claude's default, not confirmed | No |
 | Basic refining is built in phase 3, so the phase 4 playtest can test the Engineer | James, 26 Dec | No |
 | PvE first, on a design that allows PvP without a rewrite | James, 26 Dec | Yes, agreed 26 Dec |
 | Remove the Truck game from the tree and keep it in tags | James, 26 Dec | Yes, agreed 26 Dec |
@@ -150,19 +245,24 @@ Whoever earns XP keeps half, and the other half is divided evenly across the tea
 
 | Source | Who is the earner | Split |
 |---|---|---|
-| Gold Mine, Quarry or Lumber Camp cycle | The building's owner | The rule |
+| Each item made, at any step of a chain: 5 | The owner of the building that made it | The rule |
+| Gold Mine cycle: 10 | The building's owner | The rule |
 | Killing a monster | The Champion's player, or the owner of the Unit, Tower or Archer Tower | The rule |
 | Killing a Unit or Champion | The Champion's player, or the owner of the Unit, Tower or Archer Tower | The rule |
 | Destroying a building | The same | The rule |
 | **Exception:** a kill by a team's own Core | The team, since nobody owns the Core | All of it divided evenly |
-| **Exception:** Fletcher cycle | The Fletcher's owner | Personal |
 | **Exception:** big monster bonus | Every player on the team | Each gets it in full, as well as the kill XP |
 
 A kill pays 1.8 times the victim's value in XP and 0.42 times in gold. Hits pay neither. Kill gold uses the same split as XP: the killer keeps half and the other half is divided evenly across the team, killer included, or all of it evenly for a Core kill. Looters and the behind bonus raise the amount before it's split. If nobody on a team lands the kill (a monster does), nothing is paid. An owner can't get out of a kill by removing the building: every hit, from anyone, locks removal and replacement of that building for 10 seconds.
 
 ### Production rewards
 
-Anything earned from making something is awarded when it's finished, through the building that made it. Belts and deliveries earn nothing. **It can still be farmed, and pays chains more than once: questions 1 and 2 in [Ask James first](#ask-james-first).** An item is only a type and a place. The numbers are in the [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md#agreed-change-production-rewards-26-dec-2026).
+- **Every item pays 5 XP as it lands in the output buffer of the building that made it,** wherever it is in a chain. The owner is the earner.
+- **Making items pays no gold.** Gold Mines make gold, not items, and pay as before.
+- **Belts and deliveries earn nothing.** An item is only a type and a place.
+- **Farming by removal is stopped by the inventory:** [question 1](#question-1-removal-and-farming).
+
+Why 5: it used to be 10 a raw item, and a stone or plank is two items, so their totals stay at 10. Two arrows stay at 20. A steel goes from 20 to 25.
 
 ### Fog of war
 
@@ -190,12 +290,14 @@ Question 2, the XP system, is settled above.
 
 ## Open
 
-- **What `R` does with a factory building or wreckage selected.** It's both rotate or repair and the ultimate. Decide by phase 5.
-- **What difficulty's income setting covers.** In the prototype it's only mining and passive gold, though the lobby says all earnings. Decide by phase 4.
+- **How Wreckage is repaired, Claude's choice for James to check:** click it and press Repair, or right-click it with your Champion. `R` no longer does it.
+- **What difficulty's income setting covers.** Built as Gold Mines and passive gold only, and the lobby says so. James hasn't confirmed it ([question 9](#ask-james-first)).
 - **Not yet reviewed:** repair details, talent numbers, passive gold and Healer strength, all flagged in the progress note.
 - **AI balance under fog.** The prototype's AI saw the whole map, so its match results won't carry over.
 
 ## Balance: left for future passes
+
+**The rewrite's AI, for the balance pass:** on 27 Dec, with the seeds `npm run batch` uses, one side won most matches (5v5: Blue 15 of 16, and Red 16 of 16 with the bots' random seeds swapped). That was put down to the bots' random choices, on mirrored tests that were too short. On 28 Dec two real side biases in the AI turned up and were fixed, and eight mirrored matches (1v1 to 5v5, no big monster) then stayed identical for 25 minutes. **The batch hasn't been run since, so whether the imbalance is gone is unknown.** Not tuned, at James's word.
 
 James decided on 26 Dec not to balance either of these yet. Don't tune for them until James asks. Numbers are from 32 AI 5v5s on the prototype.
 
@@ -204,30 +306,21 @@ James decided on 26 Dec not to balance either of these yet. Don't tune for them 
 
 ## For the smoothing pass, after the refactor
 
-James decided on 26 Dec not to fix every bug during the refactor, and to smooth it afterwards. So (Claude's way of doing that) test each phase lightly with type-check, scenarios and one browser pass, fix what stops it being playtested, and list the rest here. Don't fix these until the smoothing pass, unless one gets in the way.
+James decided on 26 Dec not to fix every bug during the refactor, and to smooth it afterwards. So (Claude's way of doing that) test each phase lightly with type-check, scenarios and one browser pass, fix what stops it being playtested, and list the rest here.
 
-From the review of phase 2, each reproduced by the reviewer and none fixed:
+Of the 13 found in phase 2's review, 1, 3, 5 to 12 were fixed while finishing the rebuild, and 2 on 28 Dec. What's left:
 
 | # | Bug | Where |
 |---|---|---|
-| 1 | A Dash and a Slam in the same tick depend on Player order, so one Team can be favored | `abilities.ts`, `match.ts` |
-| 2 | Many overlapping group Orders in one tick can take 90 to 220 ms of a 33 ms tick | `orders.ts`, `movement.ts` |
-| 3 | Play again drops anyone who is reconnecting at that moment, despite the 60 seconds | `end()` in `server.ts` |
 | 4 | Units resuming different moves in the same tick share one path search, and can take a long detour | `shared` keys in `behavior.ts` |
-| 5 | A Champion under attack can silence "Core under attack" | `soundAlarm` in `combat.ts` |
-| 6 | A teammate's Champion under attack is announced as yours | `hud.ts` |
-| 7 | A monster's maximum health shows when its Camp was cleared, through fog | `monsters.ts` |
-| 8 | "No enemy in sight" counts only Champions | `showPanels` in `main.ts` |
-| 9 | Dash doesn't cancel a move, as it does in the prototype | `abilities.ts` |
-| 10 | Between teammates, the first listed wins a tied last hit | `landHits` in `combat.ts` |
-| 11 | Right-click on the minimap doesn't cancel aiming, or attack the Core | `controls.ts` |
-| 12 | A visible Core's shots can look like shots from the fog | `witnessed` in `view.ts` |
-| 13 | Small: spawn overlaps in the Combat test, health shown as 131/130, War cry's radius 8 pixels wide, an ability on cooldown still asks where, unaimed casts turn the Champion to the map's corner, Esc doesn't clear selection, no control groups, Space does nothing while down | Various |
+| 13 | Small: spawn overlaps in the Combat test, health shown as 131/130, War cry's radius 8 pixels wide, an ability on cooldown still asks where, unaimed casts from a button turn the Champion to the map's corner, Space does nothing while down | Various |
+| 14 | Now and then one tick takes over 100 ms late in a 5v5. The server catches up | AI planning, or garbage collection |
+| 16 | A dragged Belt line can take a staircase where an L would do | `shared/routes.ts` |
 
 ## Next, not in the PvE rewrite
 
 - **Team requests** (Peter, 23 Dec): see the [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md#next-idea-team-requests-not-built-23-dec-2026). Peter plays James's version before it's built.
-- **PvP**, hosting and security.
+- **PvP polish**, permanent hosting and security. Basic multiplayer comes straight after the rebuild.
 - **Units that need factory goods.**
 
 ## The prototype is not the spec here
@@ -235,7 +328,9 @@ From the review of phase 2, each reproduced by the reviewer and none fixed:
 `prototypes/hero-army-factory-2.html` differs from the decisions above in these ways:
 
 - The AI sees the whole map. Only team 0 has vision at all.
-- Lumber Camps and other buildings can be placed on forests. The AI's building plan depends on it: with only the rule fixed it builds no Lumber Camps, so fix its placement too.
+- Removing or destroying a building destroys the items in it (question 1).
+- `R` still turns a selected building and repairs wreckage.
+- Most upgrades don't show.
 
 ## Known bugs: don't port these
 
@@ -244,7 +339,7 @@ From the review of phase 2, each reproduced by the reviewer and none fixed:
 | Strong walls' range bonus is given by Fast works | `rangeOf` tests Engineer step index 2, should be 3 |
 | Belt animation speeds up with Underpass instead of Fast works | `belt()` tests index 1, should be 2 |
 | Key 3 selects the team's or the enemy's Builders | `Sim.own(s, ME, 'builder')` passes a player where a team is expected. It should list the player's own |
-| `R` doesn't cast the ultimate while a factory building or wreckage is selected (see Open) | The keydown handler |
+| `R` doesn't cast the ultimate while a factory building or wreckage is selected (decided 27 Dec) | The keydown handler |
 | AI never plans Second wind or Levies, and rarely gets Warden or Hunter | `LEAN` and `LEAN_TEAM` are shorter than the Branches |
 | Difficulty's income multiplier reaches only mining and passive gold (see Open). Attack timing also changes with difficulty, as intended | `income`, `wave` |
 | The end screen credits delivered stone and planks to the last belt's owner | `goodIn`. It also drives the "Connect it with belts" hint |

@@ -67,7 +67,7 @@ The whole Team's progress, from all its Players' XP.
 _Avoid_: Core upgrade
 
 **Earner**:
-The Player who gets the kept half of an XP reward: a producing building's owner, or whoever made the kill.
+The Player who gets the kept half of an XP reward: the owner of the building that made the item or gold, or whoever made the kill.
 _Avoid_: Item owner, producer tag
 
 **Gear**:
@@ -123,7 +123,7 @@ A building on a gold vein that pays gold each cycle, with no items or belts.
 _Avoid_: Extractor
 
 **Refinery**:
-A Masonry, Sawmill, Fletcher or Steelworks: turns items into another item, and rewards its owner when it finishes.
+A Masonry, Sawmill, Fletcher or Steelworks: turns items into another item. Each item it makes gives XP, and no gold.
 _Avoid_: Fabricator, machine
 
 **Cycle**:
@@ -158,8 +158,12 @@ _Avoid_: Turret
 The building that lets the whole Team buy better Gear.
 _Avoid_: Fabricator
 
+**Inventory**:
+What a Player carries: up to 20 Items, from what they removed or picked up. It outlives their Champion.
+_Avoid_: Cargo, bag
+
 **Wreckage**:
-What a destroyed building leaves, which can be repaired or removed.
+What a destroyed building leaves, which can be repaired or cleared.
 _Avoid_: Salvage, Corpse
 
 ### Map and match
@@ -181,7 +185,7 @@ The neutral monster in the middle that both Teams want.
 _Avoid_: Boss (except in code)
 
 **Task**:
-What a body was last told to do: idle, move, attack-move or attack. Only its owner knows it.
+What a body was last told to do: idle, move, attack-move, attack, or for a Champion also work, hand in or pick up. Only its owner knows it.
 _Avoid_: Order (that's the message that sets one)
 
 **Combat test**:

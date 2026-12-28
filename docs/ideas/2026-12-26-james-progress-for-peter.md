@@ -2,6 +2,8 @@
 
 *Written by Claude for James, after a session on the rules and the rewrite. It picks up from the [23 Dec update](2026-12-23-james-progress-for-peter.md) and your two spec additions of 23 and 24 Dec. [HANDOFF.md](../../HANDOFF.md) has the full detail.*
 
+> **Newer: [the 27 Dec update](../feedback/2026-12-27-james-update-for-peter.md).**
+
 ## The short version
 
 - **James agreed to your XP split:** the earner keeps half, and the other half is shared.

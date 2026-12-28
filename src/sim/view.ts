@@ -1,11 +1,24 @@
 // What a Player may know, and the only place that decides it (ADR 0002). Whatever isn't put in here never leaves the server.
+//
+//   public        Levels, Team levels, talents, Champion deaths
+//   by sight      whatever stands or moves, how built it is, what's on a Belt or the ground
+//   the Team's    its store of goods, and what's inside its buildings
+//   the Player's  gold, XP, inventory, population, Rally points, and where they're going
 
-import { TEAMS, type EntityId, type PlayerId, type Point, type Side, type TeamId } from './basics.ts'
+import { TEAMS, ticks, type EntityId, type PlayerId, type Point, type Side, type TeamId } from './basics.ts'
 import type { Loadout, Slot } from './content/abilities.ts'
 import type { CombatTest } from './content/combat-test.ts'
-import type { BuildingKind, Kind } from './content/kinds.ts'
+import type { Counts, Good, Item } from './content/items.ts'
+import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
+import type { TalentId } from './content/talents.ts'
+import { TUNING } from './content/tuning.ts'
+import { worldSize, type Grid } from './map/shape.ts'
+import type { GearKind } from './shared/prices.ts'
+import type { Dir } from './shared/tiles.ts'
+import { toNextLevel } from './systems/rewards.ts'
+import { isBuilt, lookOf, populationRoom, populationUsed, roomFor, teamLevelOf } from './systems/stats.ts'
 import { canSee, canSeePoint } from './systems/vision.ts'
-import { championOf, type Entity, type Happening, type Team, type Witnessed, type World } from './world.ts'
+import { championOf, type Building, type Entity, type Happening, type Team, type Told, type Witnessed, type World } from './world.ts'
 
 /** An entity as seen. No task, path, target or cooldown: nothing its owner alone should know. */
 export type Seen = {
@@ -16,10 +29,39 @@ export type Seen = {
   x: number
   y: number
   facing: number
+  /** Monsters' are out of 100, or they'd tell when their Camp was last cleared. */
   health: number
   maxHealth: number
   slowed: boolean
   hasted: boolean
+  /** How it looks: shared/looks.ts. */
+  tier: number
+  marks: number
+  /** Champions only. */
+  gear?: Record<GearKind, number>
+  /** Buildings only. */
+  dir?: Dir
+  /** 0 to 1. */
+  built?: number
+  /** Buildings that carry: what, and the tick it arrived. */
+  carrying?: { item: Item; since: number } | null
+  /** An Underpass': what's crossing, and which way. */
+  crossing?: { item: Item; since: number; dir: Dir }[]
+  /** Your own Team's buildings only. */
+  inside?: Inside
+}
+
+/** What's inside one of your Team's buildings. */
+export type Inside = {
+  stock: Counts
+  ready: number
+  busy: boolean
+  /** It can't be removed until this tick, or 0. */
+  lockedUntil: number
+  /** A Barracks' queue, first come first. */
+  jobs: { kind: BodyKind; left: number }[]
+  /** Only its owner is told. */
+  rally: Point | null
 }
 
 /** What both Teams are told about every Player. Champion deaths are announced, without saying where. */
@@ -29,17 +71,22 @@ export type PublicPlayer = {
   team: TeamId
   ai: boolean
   connected: boolean
+  level: number
+  picks: TalentId[]
   respawnAt: number | null
 }
 
 /** An enemy building out of sight, as last seen: no health. */
-export type KnownBuilding = { id: EntityId; kind: BuildingKind; team: TeamId; x: number; y: number }
+export type KnownBuilding = { id: EntityId; kind: BuildingKind; team: TeamId; x: number; y: number; dir: Dir; built: boolean; tier: number; marks: number }
 
 /** Only told once it's over, when nothing is left to hide. */
 export type Result = {
   winner: TeamId | 'draw'
-  players: { id: PlayerId; kills: number; deaths: number; lost: number }[]
+  players: { id: PlayerId; kills: number; deaths: number; lost: number; trained: number; made: number; mined: number; fought: number }[]
 }
+
+/** Your Team's Wreckage, and any other in sight. */
+export type SeenWreck = { id: EntityId; kind: BuildingKind; team: TeamId; x: number; y: number; dir: Dir }
 
 export type View = {
   tick: number
@@ -48,45 +95,92 @@ export type View = {
     player: PlayerId
     team: TeamId
     champion: EntityId
+    /** Whole numbers, and only ever your own. */
+    xp: number
+    nextLevel: number | null
+    gold: number
+    points: number
+    inventory: Counts
+    population: number
+    populationRoom: number
+    rally: Point
     destination: Point | null
+    gear: Record<GearKind, number>
     abilities: Loadout
     ready: Record<Slot, number>
   }
+  /** Your Team's own. */
+  base: Record<Good, number> & { room: number; xp: number; nextTeamLevel: number | null; trophies: number; buffUntil: number }
+  /** Public: when it's due or that it's here, and who killed the last. */
+  bigMonster: { here: boolean; backAt: number; fallen: number; lastKilledBy: TeamId | null }
   players: PublicPlayer[]
+  /** Both Teams' levels are public. Their XP isn't. */
+  teamLevels: Record<TeamId, number>
   /** Your Team's own, and whatever else it can see right now. In id order. */
   entities: Seen[]
   remembered: KnownBuilding[]
+  /** What lies on ground in sight, by tile. */
+  lying: { tile: number; item: Item; count: number }[]
+  wrecks: SeenWreck[]
   bolts: { x: number; y: number; dx: number; dy: number; team: TeamId }[]
   meteors: { x: number; y: number; landsAt: number; team: TeamId }[]
   /** What your Team witnessed since the last update. */
   events: Witnessed[]
+  /** Said to you alone since the last update. */
+  told: Told[]
   result: Result | null
   /** Tiles, in order. */
   visible: number[]
   explored: number[]
 }
 
-const rounded = ({ x, y }: Point): Point => ({ x: Math.round(x), y: Math.round(y) })
+/** To whole pixels, halves away from the middle: a plain round goes one way, and would favor a Team by a pixel. */
+function roundedOn(map: Grid): (at: Point) => Point {
+  const { width, height } = worldSize(map)
+  const x0 = width / 2
+  const y0 = height / 2
+  return ({ x, y }) => ({
+    x: x0 + Math.sign(x - x0) * Math.round(Math.abs(x - x0)),
+    y: y0 + Math.sign(y - y0) * Math.round(Math.abs(y - y0)),
+  })
+}
 
 export function viewFor(world: World, id: PlayerId): View {
   const player = world.players.get(id)
   if (!player) throw new Error(`No Player ${id} in this match`)
   const team = world.teams[player.team]
   const { map } = world
+  const rounded = roundedOn(world.map)
+  const levels = { 0: teamLevelOf(world.teams[0]), 1: teamLevelOf(world.teams[1]) }
 
   const entities: Seen[] = []
   for (const entity of world.entities.values())
-    if (entity.team === team.id || canSee(map, team, entity)) entities.push(asSeen(world, entity))
+    if (entity.team === team.id || canSee(map, team, entity)) entities.push(asSeen(world, entity, team, id, levels))
   entities.sort((a, b) => a.id - b.id)
 
   const remembered: KnownBuilding[] = []
-  for (const seen of team.remembered.values())
-    if (!canSee(map, team, seen)) remembered.push({ id: seen.id, kind: seen.kind, team: seen.team, ...rounded(seen) })
+  for (const seen of team.remembered.values()) {
+    if (canSee(map, team, seen)) continue
+    const { kind, dir, built, tier, marks } = seen
+    remembered.push({ id: seen.id, kind, team: seen.team, ...rounded(seen), dir, built, tier, marks })
+  }
   remembered.sort((a, b) => a.id - b.id)
+
+  const lying: View['lying'] = []
+  for (const [tile, pile] of world.lying) if (team.visible[tile]) lying.push({ tile, item: pile[0]!, count: pile.length })
+  lying.sort((a, b) => a.tile - b.tile)
+
+  const wrecks: SeenWreck[] = []
+  for (const wreck of world.wrecks.values()) {
+    if (wreck.team !== team.id && !canSee(map, team, { ...wreck, shape: 'building' })) continue
+    wrecks.push({ id: wreck.id, kind: wreck.kind, team: wreck.team, ...rounded(wreck), dir: wreck.dir })
+  }
+  wrecks.sort((a, b) => a.id - b.id)
 
   const champion = championOf(world, id)
   const task = champion?.task
-  const going = task?.do === 'move' || task?.do === 'attackMove' ? task.to : null
+  const going = task?.do === 'move' || task?.do === 'attackMove' || task?.do === 'pickUp' ? task.to : null
+  const nextTeam = TUNING.xp.teamLevels[levels[team.id] - 1]
 
   return {
     tick: world.tick,
@@ -95,15 +189,43 @@ export function viewFor(world: World, id: PlayerId): View {
       player: id,
       team: team.id,
       champion: player.champion,
+      xp: Math.floor(player.xp),
+      nextLevel: toNextLevel(player.level),
+      gold: Math.floor(player.gold),
+      points: player.points,
+      inventory: { ...player.inventory },
+      population: populationUsed(world, player),
+      populationRoom: populationRoom(world, player),
+      rally: rounded(player.rally),
       destination: going ? rounded(going) : null,
+      gear: { ...player.gear },
       abilities: { ...player.abilities },
       ready: { ...player.ready },
     },
+    base: {
+      stone: Math.floor(team.goods.stone),
+      planks: Math.floor(team.goods.planks),
+      steel: Math.floor(team.goods.steel),
+      room: Math.floor(roomFor(world, team)),
+      xp: Math.floor(team.xp),
+      nextTeamLevel: nextTeam === undefined ? null : nextTeam * team.size,
+      trophies: team.trophies,
+      buffUntil: team.buffUntil > world.tick ? team.buffUntil : 0,
+    },
+    bigMonster: {
+      here: world.bigMonster.id !== null,
+      backAt: world.bigMonster.backAt,
+      fallen: world.bigMonster.fallen,
+      lastKilledBy: world.bigMonster.lastKilledBy,
+    },
     players: [...world.players.values()].map((p) => ({
-      id: p.id, name: p.name, team: p.team, ai: p.ai, connected: p.connected, respawnAt: p.respawnAt,
+      id: p.id, name: p.name, team: p.team, ai: p.ai, connected: p.connected, level: p.level, picks: [...p.picks], respawnAt: p.respawnAt,
     })),
+    teamLevels: levels,
     entities,
     remembered,
+    lying,
+    wrecks,
     bolts: world.bolts
       .filter((bolt) => bolt.team === team.id || canSeePoint(map, team, bolt))
       .map((bolt) => ({ ...rounded(bolt), dx: Math.round(bolt.dx), dy: Math.round(bolt.dy), team: bolt.team })),
@@ -111,26 +233,60 @@ export function viewFor(world: World, id: PlayerId): View {
       .filter((meteor) => meteor.team === team.id || canSeePoint(map, team, meteor))
       .map((meteor) => ({ ...rounded(meteor), landsAt: meteor.landsAt, team: meteor.team })),
     events: [...team.events],
+    told: [...player.told],
     result: world.winner === null ? null : {
       winner: world.winner,
-      players: [...world.players.values()].map((p) => ({ id: p.id, ...p.stats })),
+      players: [...world.players.values()].map(({ id: of, stats }) => ({
+        id: of, ...stats, mined: Math.floor(stats.mined), fought: Math.floor(stats.fought),
+      })),
     },
     visible: tilesSet(team.visible),
     explored: tilesSet(team.explored),
   }
 }
 
-function asSeen(world: World, entity: Entity): Seen {
+function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels: Record<TeamId, number>): Seen {
+  const rounded = roundedOn(world.map)
   const { id, kind, team, owner } = entity
   const body = entity.shape === 'body' ? entity : null
-  return {
+  const monster = body !== null && bodyOf(body.kind).role === 'monster'
+  const seen: Seen = {
     id, kind, team, owner,
     ...rounded(entity),
     facing: body ? Math.round(body.facing * 10) / 10 : 0,
-    health: Math.ceil(entity.health),
-    maxHealth: Math.round(entity.maxHealth),
-    slowed: body !== null && body.slowUntil > world.tick,
+    health: monster ? Math.ceil((entity.health / entity.maxHealth) * 100) : Math.ceil(entity.health),
+    maxHealth: monster ? 100 : Math.round(entity.maxHealth),
+    slowed: body !== null && (body.slowUntil > world.tick || body.stunUntil > world.tick),
     hasted: body !== null && (body.cryUntil > world.tick || body.rageUntil > world.tick),
+    ...lookOf(world, entity, levels),
+  }
+  if (entity.shape === 'body') {
+    const player = owner === null || bodyOf(entity.kind).role !== 'champion' ? null : world.players.get(owner)
+    if (player) seen.gear = { ...player.gear }
+    return seen
+  }
+  seen.dir = entity.dir
+  seen.built = Math.floor(entity.built * 20) / 20
+  if (entity.kind === 'underpass') {
+    seen.crossing = []
+    for (const carried of entity.lanes) if (carried) seen.crossing.push({ item: carried.item, since: carried.since, dir: carried.dir })
+  } else if (buildingOf(entity.kind).flat) {
+    seen.carrying = entity.carried ? { item: entity.carried.item, since: entity.carried.since } : null
+  }
+  if (entity.team === to.id) seen.inside = insideOf(world, entity, viewer)
+  return seen
+}
+
+function insideOf(world: World, building: Building, viewer: PlayerId): Inside {
+  const rounded = roundedOn(world.map)
+  const until = building.hitAt + ticks(TUNING.building.hitLock)
+  return {
+    stock: { ...building.stock },
+    ready: building.ready,
+    busy: building.work !== null && isBuilt(building),
+    lockedUntil: until > world.tick ? until : 0,
+    jobs: building.jobs.map(({ kind, left }) => ({ kind, left: Math.ceil(left) })),
+    rally: building.owner === viewer && building.rally ? rounded(building.rally) : null,
   }
 }
 
@@ -151,13 +307,17 @@ export function witness(world: World): void {
 }
 
 function witnessed(world: World, team: Team, happening: Happening): Witnessed | null {
+  const rounded = roundedOn(world.map)
   const sees = (at: Point, whose: Side): boolean => whose === team.id || canSeePoint(world.map, team, at)
+  // a building is seen by any tile of it, and so are its shots
+  const seesThing = (at: Point, kind: Kind, whose: Side): boolean =>
+    whose === team.id || canSee(world.map, team, { ...at, kind, shape: kindOf(kind).shape })
   switch (happening.type) {
     case 'alarm':
       return happening.team === team.id ? { ...happening, at: rounded(happening.at) } : null
     case 'shot': {
-      const from = sees(happening.from, happening.team)
-      const to = sees(happening.to, happening.victimTeam)
+      const from = seesThing(happening.from, happening.fromKind, happening.team)
+      const to = seesThing(happening.to, happening.toKind, happening.victimTeam)
       if (!from && !to) return null
       // a shot out of the fog shows where it lands, and not who fired it or from where
       return {

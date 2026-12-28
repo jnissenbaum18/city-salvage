@@ -1,15 +1,20 @@
 // Every message between a browser and the server. All JSON over one WebSocket, which arrives in order.
 
+import { DIFFICULTIES, type Difficulty } from './difficulty.ts'
 import type { Changes } from './changes.ts'
 import { listOf, maybe, number, object, oneOf, orNull, tagged, text, whole, type Check } from './checks.ts'
-import type { EntityId, Point, TeamId } from './sim/basics.ts'
+import type { EntityId, PlayerId, Point, TeamId } from './sim/basics.ts'
 import { SLOTS, type Slot } from './sim/content/abilities.ts'
+import { BUILDABLE, TRAINABLE, type BodyKind, type BuildingKind } from './sim/content/kinds.ts'
+import { BRANCHES, TALENT_IDS, type Branch, type TalentId } from './sim/content/talents.ts'
+import { GEAR, type GearKind } from './sim/shared/prices.ts'
+import { DIRS, type Dir, type Tile } from './sim/shared/tiles.ts'
 import type { CombatTest } from './sim/content/combat-test.ts'
 import { TUNING } from './sim/content/tuning.ts'
 import type { GameMap } from './sim/map/types.ts'
 import type { Order } from './sim/orders.ts'
 import type { View } from './sim/view.ts'
-import type { LobbyState, SeatKind } from './lobby-state.ts'
+import { SPEEDS, type LobbyState, type SeatKind, type Speed } from './lobby-state.ts'
 
 export type ToServer =
   /** The browser keeps the token, to come back as the same person. */
@@ -21,6 +26,16 @@ export type ToServer =
   | { type: 'setSeat'; team: TeamId; seat: number; kind: SeatKind }
   /** Host only. */
   | { type: 'setTest'; test: CombatTest }
+  /** Host only. */
+  | { type: 'setDifficulty'; difficulty: Difficulty }
+  /** Host only. */
+  | { type: 'setRoles'; roles: boolean }
+  /** Anyone playing. */
+  | { type: 'pause'; paused: boolean }
+  /** Only with one person playing. */
+  | { type: 'speed'; speed: Speed }
+  /** Host only. For when AI plays that seat. */
+  | { type: 'setLean'; team: TeamId; seat: number; lean: Branch | null }
   /** Host only. After a match is over, it starts the next. */
   | { type: 'start' }
   /** Host only. */
@@ -42,18 +57,38 @@ export type ToClient =
 
 const FURTHEST = 1e6
 const MOST_UNITS = 300
+/** A drag across the whole map and back, about. */
+const LONGEST_LINE = 260
+const MOST_TILES = 1000
 const team = oneOf<TeamId>(0, 1)
 const seat = whole(0, TUNING.maxTeamSize - 1)
 // the server also checks it's on the map being played, whose size isn't known here
 const point = object<Point>({ x: number(0, FURTHEST), y: number(0, FURTHEST) })
 const id = whole(1, Number.MAX_SAFE_INTEGER) as Check<EntityId>
 const units = maybe(listOf(id, MOST_UNITS))
+const tile = object<Tile>({ x: whole(0, MOST_TILES), y: whole(0, MOST_TILES) })
+const dir = oneOf<Dir>(...DIRS)
+const building = oneOf<BuildingKind>(...BUILDABLE)
 const order = tagged<Order>({
   move: { to: point, units },
   attackMove: { to: point, units },
   attack: { target: id, units },
   stop: { units },
   cast: { slot: oneOf<Slot>(...SLOTS), to: point },
+  build: { kind: building, first: tile, dir },
+  line: { kind: building, path: listOf(tile, LONGEST_LINE), turn: orNull(dir) },
+  remove: { target: id },
+  repair: { targets: listOf(id, MOST_UNITS) },
+  clearWreck: { target: id },
+  train: { kind: oneOf<BodyKind>(...TRAINABLE), at: maybe(id) },
+  untrain: { from: id, index: whole(0, TUNING.training.queue) },
+  rally: { to: point, at: maybe(id) },
+  talent: { talent: oneOf<TalentId>(...TALENT_IDS) },
+  gear: { gear: oneOf<GearKind>(...GEAR) },
+  gift: { player: whole(0, 2 * TUNING.maxTeamSize - 1) as Check<PlayerId>, gold: whole(1, 1e5) },
+  work: { target: id },
+  handIn: { target: id },
+  pickUp: { to: point },
 })
 
 const toServer: Check<ToServer> = tagged<ToServer>({
@@ -62,6 +97,11 @@ const toServer: Check<ToServer> = tagged<ToServer>({
   sit: { team, seat },
   setSeat: { team, seat, kind: oneOf<SeatKind>('open', 'ai', 'closed') },
   setTest: { test: oneOf<CombatTest>('off', 'dash', 'warCry') },
+  setDifficulty: { difficulty: oneOf<Difficulty>(...DIFFICULTIES) },
+  setLean: { team, seat, lean: orNull(oneOf<Branch>(...BRANCHES)) },
+  setRoles: { roles: oneOf<boolean>(true, false) },
+  pause: { paused: oneOf<boolean>(true, false) },
+  speed: { speed: oneOf<Speed>(...SPEEDS) },
   start: {},
   end: {},
   order: { order },

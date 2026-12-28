@@ -5,14 +5,19 @@ import { changesBetween } from '../changes.ts'
 import type { LobbyState } from '../lobby-state.ts'
 import { parseToServer, type ToClient, type ToServer } from '../protocol.ts'
 import { TICKS_PER_SECOND, type PlayerId, type Point } from '../sim/basics.ts'
-import type { CombatTest } from '../sim/content/combat-test.ts'
+import { TUNING } from '../sim/content/tuning.ts'
 import { worldSize, type Grid } from '../sim/map/shape.ts'
 import type { Match } from '../sim/match.ts'
 import type { View } from '../sim/view.ts'
-import type { PlayerSetup } from '../sim/world.ts'
+import type { MatchOptions, MatchPlayer } from './matches.ts'
 import { addMember, createLobby, pickHost, removeMember, seatWaiting, setSeat, setupMatch, sit } from './lobby.ts'
 
-export type Connection = { send(text: string): void; close(): void }
+export type Connection = {
+  send(text: string): void
+  close(): void
+  /** Whether what's been sent is still waiting to leave. Updates then wait, and the next has all that changed. */
+  behind?(): boolean
+}
 
 export type GameServer = {
   receive(from: Connection, text: string): void
@@ -36,7 +41,8 @@ type Room = {
   /** Tokens are secret and say who someone is. Ids are shown to everyone. */
   tokens: Map<string, number>
   clients: Map<number, Client>
-  playing: { match: Match; playerOf: Map<number, PlayerId>; over: boolean } | null
+  /** `due` is the ticks owed, which a speed can make a fraction. */
+  playing: { match: Match; playerOf: Map<number, PlayerId>; over: boolean; due: number } | null
   emptySince: number | null
   /** When each person out of touch dropped out, until it's been too long. */
   awaySince: Map<number, number>
@@ -47,11 +53,25 @@ function onMap(map: Grid, { x, y }: Point): boolean {
   return x <= width && y <= height
 }
 
-export function createServer(startMatch: (players: PlayerSetup[], test: CombatTest) => Match): GameServer {
+export function createServer(startMatch: (players: MatchPlayer[], options: MatchOptions) => Match): GameServer {
   let now = 0
   let nextMember = 1
   const rooms = new Map<string, Room>()
   const clients = new Map<Connection, Client>()
+  /** What each connection may still say, as of a tick. */
+  const allowance = new Map<Connection, { left: number; at: number }>()
+
+  /** Counted before anything is read, as reading is most of what a flood costs. */
+  function mayListen(to: Connection): boolean {
+    const { messageBurst, messagesATick } = TUNING.limits
+    let may = allowance.get(to)
+    if (!may) allowance.set(to, (may = { left: messageBurst, at: now }))
+    may.left = Math.min(messageBurst, may.left + (now - may.at) * messagesATick)
+    may.at = now
+    if (may.left < 1) return false
+    may.left--
+    return true
+  }
 
   const send = (client: Client, message: ToClient) => client.connection.send(JSON.stringify(message))
   const tellRoom = (room: Room) => { for (const client of room.clients.values()) send(client, { type: 'lobby', lobby: room.lobby }) }
@@ -102,6 +122,7 @@ export function createServer(startMatch: (players: PlayerSetup[], test: CombatTe
   }
 
   function disconnected(connection: Connection): void {
+    allowance.delete(connection)
     const client = clients.get(connection)
     if (!client) return
     clients.delete(connection)
@@ -146,10 +167,11 @@ export function createServer(startMatch: (players: PlayerSetup[], test: CombatTe
       send(by, { type: 'notice', text: setup.problem })
       return
     }
-    const match = startMatch(setup.players.map(({ name, team, ai }) => ({ name, team, ai })), room.lobby.test)
+    const { test, difficulty, roles } = room.lobby
+    const match = startMatch(setup.players.map(({ member: _member, ...player }) => player), { test, difficulty, roles })
     const playerOf = new Map<number, PlayerId>()
     setup.players.forEach(({ member }, index) => { if (member !== null) playerOf.set(member, index as PlayerId) })
-    room.playing = { match, playerOf, over: false }
+    room.playing = { match, playerOf, over: false, due: 0 }
     for (const [id, player] of playerOf) if (!room.clients.has(id)) match.setConnected(player, false)
     room.lobby.playing = true
     tellRoom(room)
@@ -162,7 +184,10 @@ export function createServer(startMatch: (players: PlayerSetup[], test: CombatTe
   function end(room: Room): void {
     room.playing = null
     room.lobby.playing = false
-    for (const member of room.lobby.members.filter((m) => !m.connected)) forget(room, member.id)
+    room.lobby.paused = false
+    room.lobby.speed = 1
+    // whoever dropped out a moment ago still has their 60 seconds
+    for (const member of room.lobby.members.filter((m) => !m.connected && !room.awaySince.has(m.id))) forget(room, member.id)
     seatWaiting(room.lobby)
     for (const client of room.clients.values()) client.sent = null
     tellRoom(room)
@@ -174,12 +199,30 @@ export function createServer(startMatch: (players: PlayerSetup[], test: CombatTe
     if (message.type === 'order') {
       const player = playing?.playerOf.get(id)
       if (!playing || player === undefined) return
+      if (lobby.paused) {
+        send(client, { type: 'notice', text: 'The match is paused. P carries on' })
+        return
+      }
       const { order } = message
       if ('to' in order && !onMap(playing.match.map, order.to)) return
       playing.match.send(player, order)
       return
     }
     const host = lobby.host === id
+    if (message.type === 'pause' || message.type === 'speed') {
+      if (!playing || !playing.playerOf.has(id) || playing.over) return
+      if (message.type === 'pause') {
+        lobby.paused = message.paused
+      } else {
+        if (playing.playerOf.size > 1) {
+          send(client, { type: 'notice', text: 'Speed can only change when one person is playing' })
+          return
+        }
+        lobby.speed = message.speed
+      }
+      tellRoom(room)
+      return
+    }
     if (message.type === 'end') {
       if (host && playing) end(room)
       return
@@ -200,6 +243,18 @@ export function createServer(startMatch: (players: PlayerSetup[], test: CombatTe
         return
       case 'setTest':
         if (host) lobby.test = message.test
+        else problem = 'Only the host can change that'
+        break
+      case 'setDifficulty':
+        if (host) lobby.difficulty = message.difficulty
+        else problem = 'Only the host can change that'
+        break
+      case 'setRoles':
+        if (host) lobby.roles = message.roles
+        else problem = 'Only the host can change that'
+        break
+      case 'setLean':
+        if (host) lobby.seats[message.team][message.seat]!.lean = message.lean
         else problem = 'Only the host can change that'
         break
       case 'name': {
@@ -227,11 +282,17 @@ export function createServer(startMatch: (players: PlayerSetup[], test: CombatTe
     }
     if (!room.playing) return
     const { match, playerOf } = room.playing
-    match.tick()
+    // with nobody here to press P again, a pause would never end
+    if (room.lobby.paused && room.clients.size > 0) return
+    room.playing.due += room.lobby.speed
+    while (room.playing.due >= 1) {
+      room.playing.due--
+      match.tick()
+    }
     if (now % TICKS_PER_UPDATE !== 0) return
     for (const client of room.clients.values()) {
       const player = playerOf.get(client.id)
-      if (player === undefined || !client.sent) continue
+      if (player === undefined || !client.sent || client.connection.behind?.()) continue
       const view = match.view(player)
       if (view.result) room.playing.over = true
       send(client, { type: 'changes', changes: changesBetween(client.sent, view) })
@@ -242,6 +303,7 @@ export function createServer(startMatch: (players: PlayerSetup[], test: CombatTe
 
   return {
     receive(from, text) {
+      if (!mayListen(from)) return
       const message = parseToServer(text)
       if (!message) return
       const client = clients.get(from)

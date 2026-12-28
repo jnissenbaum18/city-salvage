@@ -8,11 +8,14 @@ import { extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WebSocketServer } from 'ws'
 import { TICKS_PER_SECOND } from '../sim/basics.ts'
-import { createMatch } from '../sim/match.ts'
+import { startMatch } from './matches.ts'
 import { createServer, type Connection } from './server.ts'
 
+const HEARTBEAT_MS = 15_000
+/** With this much waiting to leave, a connection skips updates until it catches up. */
+const BEHIND_BYTES = 256 * 1024
 const PORT = Number(process.env['PORT'] ?? 8080)
-// This computer only, until hosting and security are planned (HANDOFF.md). HOST=0.0.0.0 lets the local network in.
+// This computer only, until security is planned (HANDOFF.md). HOST=0.0.0.0 lets the network in, and npm run host does that.
 const HOST = process.env['HOST'] ?? '127.0.0.1'
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 
@@ -29,7 +32,8 @@ const TYPES: Record<string, string> = {
   '.map': 'application/json',
 }
 
-const game = createServer((players, test) => createMatch(randomInt(2 ** 31), players, () => randomInt(1, 2_000_000_000), test))
+const game = createServer((players, options) =>
+  startMatch(randomInt(2 ** 31), randomInt(2 ** 31), players, options, () => randomInt(1, 2_000_000_000)))
 
 const http = createHttpServer((request, response) => {
   // not new URL(): it throws on some requests, such as //
@@ -46,13 +50,23 @@ const http = createHttpServer((request, response) => {
 })
 
 // Every message is small. Anything bigger closes that one connection.
-const sockets = new WebSocketServer({ server: http, path: '/play', maxPayload: 16 * 1024 })
+const sockets = new WebSocketServer({ server: http, path: '/play', maxPayload: 16 * 1024, perMessageDeflate: { threshold: 512 } })
 sockets.on('error', (error) => { console.error('Server failed:', error.message); process.exit(1) })
 sockets.on('connection', (socket) => {
+  // tunnels close what's quiet, and a computer that drops off the network never says so
+  let answered = true
+  socket.on('pong', () => { answered = true })
+  const heartbeat = setInterval(() => {
+    if (!answered) return socket.terminate()
+    answered = false
+    socket.ping()
+  }, HEARTBEAT_MS)
+  socket.on('close', () => clearInterval(heartbeat))
   socket.on('error', (error) => console.error('Connection failed:', error.message)) // without this, one bad socket stops the server
   const connection: Connection = {
     send: (text) => { if (socket.readyState === socket.OPEN) socket.send(text) },
     close: () => socket.close(),
+    behind: () => socket.bufferedAmount > BEHIND_BYTES,
   }
   socket.on('message', (data) => {
     try {
@@ -78,5 +92,6 @@ setInterval(() => {
 
 http.listen(PORT, HOST, () => {
   console.log(`Hero, Army, Factory on http://localhost:${PORT}`)
+  console.log('To play from two computers: npm run host')
   console.log(`Both Teams side by side: http://localhost:${PORT}/both`)
 })

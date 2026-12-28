@@ -7,85 +7,250 @@
 <link rel="icon" href="data:,">
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #131a24; color: #eef1f6; font: 14px/1.4 system-ui, sans-serif; user-select: none; }
+  /* an id's display would beat [hidden] */
+  [hidden] { display: none !important; }
+  :root { --bar: 30px; --map-h: clamp(72px, 19vh, 160px); --dim: #a9b4c6; --ink: #161d2b; --gold: #ffd23f; --red: #ff9d8d; --panel: rgba(22,29,43,.86); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #131a24; color: #eef1f6; font: 12px/1.25 system-ui, sans-serif; user-select: none; }
   canvas { display: block; }
   #map { position: fixed; inset: 0; width: 100%; height: 100%; }
-  button, select, input { font: inherit; color: inherit; background: #2b3850; border: 1px solid #3a475e; border-radius: 5px; padding: 4px 8px; }
-  button { cursor: pointer; }
-  button.main { background: #ffd23f; color: #161d2b; font-weight: 700; padding: 9px 18px; font-size: 16px; }
+  button, select, input { font: inherit; color: inherit; background: #2b3850; border: 1px solid #3a475e; border-radius: 4px; padding: 2px 6px; }
+  button { cursor: pointer; white-space: nowrap; }
+  button:hover { border-color: #6b7f9f; }
+  kbd { font: 700 11px system-ui, sans-serif; }
   .in-match { display: none; }
   .playing .in-match { display: flex; }
   .playing #before { display: none; }
-  #top { position: fixed; left: 0; right: 0; top: 0; gap: 6px 14px; flex-wrap: wrap; align-items: center; padding: 8px 88px 8px 12px; background: rgba(22,29,43,.94); }
-  #sight { padding: 2px 9px; border-radius: 4px; background: #2b3850; }
-  #sight.spotted { background: #a0261c; font-weight: 700; }
-  .note { color: #a9b4c6; }
-  #lobby [hidden] { display: none; }
-  #end { margin-left: auto; }
-  #end[hidden] { display: none; }
-  #bottom { position: fixed; left: 8px; right: 8px; bottom: 8px; gap: 10px; align-items: flex-end; pointer-events: none; }
-  #minimap { width: 208px; height: 130px; border: 1px solid #3a475e; pointer-events: auto; cursor: crosshair; flex: none; }
-  #panel { display: flex; gap: 6px 10px; flex-wrap: wrap; align-items: flex-end; min-width: 0; }
-  #champion { width: 170px; padding: 6px 9px; border-radius: 5px; background: rgba(22,29,43,.92); }
-  #selected { display: block; color: #a9b4c6; font-size: 12px; line-height: 1.3; min-height: 16px; }
-  .bar { height: 8px; margin: 4px 0; background: #0f1520; border-radius: 3px; overflow: hidden; }
-  .bar div { height: 100%; background: #5cc98a; }
-  #abilities { display: flex; gap: 5px; pointer-events: auto; }
-  #abilities button { width: 74px; height: 58px; padding: 3px 6px; text-align: left; line-height: 1.2; }
-  #abilities b, #abilities small { display: block; font-size: 12px; white-space: nowrap; }
-  #abilities small { color: #a9b4c6; }
-  #abilities .off { opacity: .5; }
-  #abilities .aiming { background: #ffd23f; color: #161d2b; opacity: 1; }
-  kbd { font: 700 12px system-ui, sans-serif; }
-  #keys { flex-basis: 100%; margin: 0; padding: 4px 9px; border-radius: 5px; background: rgba(22,29,43,.88); color: #c8d0dd; font-size: 12px; }
-  #messages { position: fixed; left: 50%; top: 92px; transform: translateX(-50%); flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
-  #messages div div, #mode { padding: 4px 12px; border-radius: 5px; background: rgba(22,29,43,.92); margin-bottom: 3px; text-align: center; }
-  #messages .bad { background: rgba(160,38,28,.94); }
-  #mode { background: #ffd23f; color: #161d2b; font-weight: 700; }
+  .note { color: var(--dim); }
+  .off { opacity: .5; }
+  .warn { color: var(--red); }
+  h4 { margin: 0 0 2px; font-size: 12px; }
+
+  /* one thin bar, that never wraps */
+  #top { position: fixed; z-index: 1; left: 0; right: 0; top: 0; height: var(--bar); gap: 9px; align-items: center; padding: 0 58px 0 8px; background: var(--panel); white-space: nowrap; overflow: hidden; }
+  #top button { height: 22px; padding: 0 6px; flex: none; }
+  #stores, #levels { display: flex; align-items: center; gap: 9px; }
+  .amount { color: var(--dim); }
+  .amount b { color: #eef1f6; font-size: 13px; }
+  .amount.full b { color: var(--red); }
+  .icon { display: inline-block; width: 9px; height: 9px; margin-right: 4px; flex: none; }
+  .icon.gold { border-radius: 50%; background: var(--gold); }
+  .icon.stone { background: #dfe3ea; }
+  .icon.planks { height: 5px; width: 11px; margin-bottom: 2px; background: #e9b872; }
+  .icon.steel { background: #7fb0d8; transform: rotate(45deg) scale(.8); }
+  .icon.pop { border-radius: 5px 5px 0 0; height: 8px; background: #f0c9a0; }
+  .icon.monster { border-radius: 50%; background: #a77fdc; }
+  #levels { gap: 4px; }
+  .xp { width: 46px; height: 5px; background: #0f1520; border-radius: 3px; overflow: hidden; }
+  .xp i { display: block; height: 100%; background: var(--gold); }
+  #talents.points { background: var(--gold); color: var(--ink); font-weight: 700; }
+  #sight { padding: 2px 6px; border-radius: 4px; background: #a0261c; font-weight: 700; }
+  #boost { color: var(--gold); }
+  .spring { flex: 1; min-width: 0; }
+  #teams-button { display: flex; gap: 3px; align-items: center; }
+  #team-dots { display: flex; gap: 2px; align-items: center; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .dot.down { opacity: .25; }
+  .dot.apart { margin-left: 4px; }
+  #menu-button { position: fixed; z-index: 4; right: 4px; top: 4px; height: 22px; padding: 0 7px; }
+
+  /* who's playing, when asked */
+  #teams { position: fixed; z-index: 2; right: 4px; top: calc(var(--bar) + 3px); width: 270px; max-height: calc(100% - var(--bar) - 8px); overflow: auto; padding: 5px 8px; border-radius: 5px; background: rgba(22,29,43,.96); }
+  #teams > div + div { margin-top: 7px; }
+  .who { display: flex; gap: 5px; align-items: center; min-height: 20px; }
+  .who b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who em { font-style: normal; }
+  .who small, #selected small, .talent small, #todo small { color: var(--dim); }
+  .who .give { padding: 0 4px; font-size: 11px; }
+  .swatch { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  #teams p { margin: 3px 0 0; }
+
+  /* the one next thing to do */
+  #todo { position: fixed; left: 4px; top: calc(var(--bar) + 3px); flex-direction: column; align-items: flex-start; gap: 2px; max-width: 270px; }
+  #todo button { padding: 2px 7px; border: 0; border-left: 3px solid var(--gold); background: var(--panel); text-align: left; white-space: normal; }
+  #todo button.bad { border-left-color: #e0604f; }
+  #todo small { display: block; }
+
+  /* one thin row along the bottom */
+  #minimap { position: fixed; left: 4px; bottom: 4px; height: var(--map-h); width: calc(var(--map-h) * 1.6); border: 1px solid #3a475e; cursor: crosshair; }
+  #dock { position: fixed; left: calc(var(--map-h) * 1.6 + 10px); bottom: 4px; gap: 6px; align-items: stretch; height: 34px; }
+  #champion { width: 100px; padding: 2px 5px; border-radius: 4px; background: var(--panel); }
+  .bar { position: relative; height: 14px; margin-bottom: 2px; background: #0f1520; border-radius: 3px; overflow: hidden; }
+  #health-fill { height: 100%; background: #3f9a68; }
+  #health-text { position: absolute; inset: 0; text-align: center; font: 700 10px/14px system-ui, sans-serif; white-space: nowrap; }
+  #carrying { display: block; color: var(--dim); font-size: 10px; }
+  #carrying.full { color: var(--red); }
+  #abilities, #commands { display: flex; gap: 2px; }
+  #abilities button, .command { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 42px; padding: 0; line-height: 1.1; overflow: hidden; }
+  #abilities button { position: relative; }
+  #abilities b, .command b { max-width: 100%; font-size: 10px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+  #abilities small { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(15,21,32,.82); font-size: 14px; font-weight: 700; }
+  #abilities small:empty { display: none; }
+  #abilities .aiming, .command.on { background: var(--gold); color: var(--ink); opacity: 1; }
+  #offers { position: fixed; left: calc(var(--map-h) * 1.6 + 10px); bottom: 42px; max-width: min(690px, calc(100% - var(--map-h) * 1.6 - 14px)); flex-wrap: wrap; gap: 2px; }
+  .offer { display: flex; gap: 4px; align-items: center; height: 22px; padding: 0 5px; font-size: 11px; }
+  .offer.off { opacity: 1; color: #76839a; }
+  .price { display: flex; align-items: center; color: var(--dim); }
+  .price .icon { width: 7px; height: 7px; margin: 0 2px 0 3px; }
+  .price .icon.planks { height: 4px; }
+  #offer-about { flex-basis: 100%; min-height: 18px; padding: 2px 6px; border-radius: 4px; background: var(--panel); color: #d5dbe5; font-size: 11px; }
+
+  /* only for what isn't simply your Champion */
+  #selected { position: fixed; right: 4px; bottom: 42px; flex-direction: column; align-items: flex-start; max-width: 200px; max-height: 110px; overflow: auto; padding: 3px 7px; border-radius: 4px; background: var(--panel); }
+  #selected small { font-size: 11px; }
+  .jobs { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 2px; }
+  .job, .repair { padding: 1px 4px; font-size: 11px; }
+
+  /* placing and removing get the map */
+  .placing #dock, .placing #selected, .placing #todo, .placing #offers, .placing #teams, .placing #minimap { display: none; }
+
+  #messages { position: fixed; left: 50%; top: calc(var(--bar) + 3px); transform: translateX(-50%); flex-direction: column; align-items: center; gap: 2px; max-width: 46%; pointer-events: none; }
+  #notes div, #mode { padding: 2px 8px; border-radius: 4px; background: rgba(22,29,43,.8); margin-bottom: 2px; font-size: 11px; text-align: center; }
+  #notes .bad { background: rgba(160,38,28,.88); }
+  #mode { background: var(--gold); color: var(--ink); font-weight: 700; }
   #mode:empty { display: none; }
-  #over { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; padding: 12px; background: rgba(8,12,20,.72); }
-  #over[hidden], #over [hidden] { display: none; }
-  #over table { border-collapse: collapse; margin: 12px 0; }
-  #over td, #over th { padding: 3px 14px 3px 0; text-align: left; }
-  .testing { display: block; margin: 0 0 14px; }
-  .testing small { display: block; margin-top: 4px; color: #a9b4c6; }
-  #before { position: fixed; inset: 0; display: grid; place-items: center; padding: 14px; background: #131a24; overflow: auto; }
-  .box { width: min(780px, 100%); padding: 18px 22px; background: #1f293b; border: 1px solid #3a475e; border-radius: 10px; }
-  h1 { margin: 0 0 4px; font-size: 22px; }
-  h2 { margin: 10px 0 6px; font-size: 15px; }
-  .teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 0 18px; margin-bottom: 14px; }
-  .seat { display: flex; gap: 8px; align-items: center; height: 40px; margin-bottom: 4px; padding: 0 8px; background: #18202f; border-radius: 6px; }
-  .seat small { color: #a9b4c6; }
-  .seat input, .seat select { min-width: 0; flex: 0 1 210px; }
-  #menu-button { position: fixed; right: 10px; top: 6px; z-index: 4; }
-  #menu { position: fixed; right: 10px; top: 44px; z-index: 4; width: min(320px, calc(100% - 20px)); padding: 12px 14px; background: #1f293b; border: 1px solid #3a475e; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
-  #menu[hidden] { display: none; }
-  #menu h2 { margin-top: 0; }
-  #menu label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
-  #menu input { width: 17px; height: 17px; margin: 0; }
-  #menu p { margin: 8px 0 0; }
-  #problem { position: fixed; left: 50%; top: 56px; transform: translateX(-50%); padding: 6px 12px; border-radius: 5px; background: #a0261c; }
+
+  /* talents: the whole tree fits, and what one does shows as you point at it */
+  #tree, #help { position: fixed; z-index: 2; left: 50%; top: calc(var(--bar) + 3px); transform: translateX(-50%); width: min(860px, calc(100% - 8px)); max-height: calc(100% - var(--bar) - 7px); overflow: auto; padding: 5px 8px; background: rgba(25,33,48,.97); border: 1px solid #3a475e; border-radius: 6px; }
+  #tree header { display: flex; gap: 4px 6px; align-items: center; flex-wrap: wrap; }
+  #tree header h2 { margin: 0 auto 0 0; font-size: 13px; }
+  #talent-about { min-height: 32px; margin-top: 4px; padding: 2px 5px; border-radius: 3px; background: #141c29; color: #d5dbe5; }
+  .branches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .branch h3 { margin: 3px 0 2px; font-size: 13px; }
+  .step { display: flex; gap: 3px; align-items: center; margin-bottom: 3px; }
+  .cost { flex: none; width: 11px; color: var(--dim); text-align: center; }
+  .cost.got { color: #5cc98a; }
+  .pair { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px; }
+  .pair.one { grid-template-columns: minmax(0, 1fr); }
+  .talent { min-width: 0; min-height: 24px; padding: 2px 4px; text-align: left; font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+  .talent b { font-weight: 600; }
+  .talent small { display: none; white-space: normal; }
+  .talent kbd { float: right; color: var(--gold); }
+  .talent.got { border-color: #5cc98a; background: #244a38; }
+  .talent.can { border-color: var(--gold); }
+  .talent.gone { opacity: .35; }
+  .talent.far { opacity: .65; border-style: dashed; }
+  #help h2 { margin: 0 0 4px; font-size: 14px; }
+  #help p { margin: 0 0 5px; }
+  #help-keys { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 2px 10px; }
+  #help-keys dt { font-weight: 700; }
+  #help-keys dd { margin: 0; }
+  #help-close { float: right; }
+
+  #paused { position: fixed; z-index: 2; left: 50%; top: 40%; transform: translateX(-50%); padding: 8px 16px; border-radius: 6px; background: rgba(22,29,43,.94); font-size: 15px; font-weight: 700; pointer-events: none; }
+  #over { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; padding: 8px; overflow: auto; background: rgba(8,12,20,.72); }
+  #over table { border-collapse: collapse; margin: 8px 0; }
+  #over td, #over th { padding: 2px 9px 2px 0; text-align: left; }
+  #menu { position: fixed; right: 4px; top: calc(var(--bar) + 3px); z-index: 4; width: min(260px, calc(100% - 8px)); padding: 7px 10px; background: #1f293b; border: 1px solid #3a475e; border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
+  #menu h2 { margin: 0 0 4px; font-size: 13px; }
+  #menu label { display: flex; gap: 7px; align-items: center; min-height: 22px; cursor: pointer; }
+  #menu input { margin: 0; }
+  #menu p { margin: 5px 0; }
+  #problem { position: fixed; z-index: 3; left: 50%; top: calc(var(--bar) + 3px); transform: translateX(-50%); padding: 4px 10px; border-radius: 4px; background: #a0261c; }
   #problem:empty { display: none; }
+
+  /* the lobby, with Start always in reach */
+  #before { position: fixed; inset: 0; display: grid; place-items: safe center; padding: 30px 8px 8px; background: #131a24; overflow: auto; font-size: 13px; }
+  .box { width: min(780px, 100%); padding: 8px 14px; background: #1f293b; border: 1px solid #3a475e; border-radius: 8px; }
+  h1 { margin: 0; font-size: 18px; }
+  .start-row { position: sticky; top: -8px; z-index: 1; display: flex; gap: 8px; align-items: center; justify-content: flex-end; min-height: 34px; margin-top: -26px; padding-left: 205px; pointer-events: none; }
+  .start-row p { margin: 0; }
+  .start-row button { pointer-events: auto; }
+  button.main { background: var(--gold); color: var(--ink); font-weight: 700; padding: 5px 14px; }
+  .teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
+  .teams h2 { margin: 4px 0 3px; font-size: 13px; }
+  .seat { display: flex; gap: 5px; align-items: center; height: 28px; margin-bottom: 2px; padding: 0 5px; background: #18202f; border-radius: 4px; }
+  .seat small { color: var(--dim); white-space: nowrap; }
+  .seat input, .seat select { min-width: 0; flex: 0 1 145px; }
+  .seat .lean { flex: 0 0 106px; }
+  .options { display: flex; flex-wrap: wrap; gap: 5px 14px; align-items: center; margin-top: 6px; }
+  .option { display: flex; gap: 5px; align-items: center; }
+  .lobby-note { margin: 5px 0 0; color: var(--dim); font-size: 11px; }
+  .invite { user-select: text; overflow-wrap: anywhere; }
+
+  @media (min-height: 780px) and (min-width: 880px) {
+    .talent small { display: block; }
+    #talent-about { display: none; }
+  }
+  @media (max-width: 1120px) {
+    #team-dots { display: none; }
+    /* too narrow for the Team's name, so just its color */
+    #status { flex: none; width: 9px; height: 16px; border-radius: 2px; background: currentColor; font-size: 0; }
+  }
+  @media (max-width: 940px) {
+    #top { gap: 6px; }
+    #stores { gap: 6px; }
+    .room, .xp, #talents kbd { display: none; }
+  }
+  @media (max-width: 860px) {
+    #top { gap: 5px; }
+    #boost, .who em { display: none; }
+    #champion { width: 66px; }
+    #abilities button, .command { width: 25px; }
+    #abilities b, .command b, #carrying .word { display: none; }
+    #help-keys { grid-template-columns: auto 1fr; }
+  }
+  @media (max-width: 780px) {
+    .team-level, #big-monster { display: none; }
+  }
+  @media (max-width: 680px) {
+    #speed, #levels { display: none; }
+  }
 </style>
 </head>
 <body>
 <canvas id="map"></canvas>
 <header id="top" class="in-match">
   <b id="status"></b>
-  <span id="sight"></span>
+  <span id="stores"></span>
+  <span id="levels"></span>
+  <button id="talents"></button>
+  <b id="sight" hidden></b>
+  <span class="spring"></span>
+  <span id="boost"></span>
+  <span id="big-monster" class="amount"><i class="icon monster"></i><b></b></span>
   <b id="clock"></b>
-  <span class="note">Phase 2: combat. No economy or AI yet</span>
-  <button id="end">End match</button>
+  <button id="teams-button" title="Both Teams, and gifts" aria-expanded="false" aria-controls="teams"><span class="word">Teams</span><span id="team-dots"></span></button>
+  <button id="pause" title="Pause for everyone (P)">❚❚</button>
+  <button id="speed" title="Game speed, when you play alone">1×</button>
+  <button id="help-button" title="Help (F1)">?</button>
 </header>
-<footer id="bottom" class="in-match">
-  <canvas id="minimap" width="208" height="130"></canvas>
-  <div id="panel">
-    <div id="champion"><span id="health-text"></span><div class="bar"><div id="health-fill"></div></div><span id="selected"></span></div>
-    <div id="abilities"></div>
-    <p id="keys"><b>Right-click</b> move or attack · <b>Drag</b> select · <b>1</b> Champion <b>2</b> army · <b>A</b> attack-move · <b>S</b> stop · <b>Space</b> find Champion · <b>F</b> follow · <b>Arrows, minimap or middle-drag</b> scroll</p>
-  </div>
+<aside id="teams" class="panel" hidden><div id="foes"></div><div id="mates"></div></aside>
+<div id="todo" class="in-match"></div>
+<canvas id="minimap" class="in-match" width="208" height="130"></canvas>
+<div id="offers" class="in-match panel" hidden></div>
+<footer id="dock" class="in-match panel">
+  <div id="champion"><div class="bar"><div id="health-fill"></div><span id="health-text"></span></div><span id="carrying"></span></div>
+  <div id="abilities"></div>
+  <div id="commands"></div>
 </footer>
+<div id="selected" class="in-match panel" hidden></div>
+<div id="tree" class="panel" hidden></div>
+<div id="help" class="panel" hidden>
+  <button id="help-close">Close</button>
+  <h2>How to play</h2>
+  <p>Destroy the other Team's Core. Everyone has a Champion and spends points in three Branches: Hero, Army and Engineer. Each Level gives a point.</p>
+  <p><b>Earning.</b> Every item a building makes gives 5 XP, at every step of a chain, and no gold. A Gold Mine gives gold and 10 XP. Kills give gold and XP, and hits give nothing. The earner keeps half, and the other half is shared over the Team.</p>
+  <p><b>Factories.</b> Put a Quarry on rock, then drag Belts from it to a Masonry, and from there to your Core. A Lumber Camp beside a forest and a Sawmill do the same for planks. Green arrows are inputs and orange are outputs. Build only on free tiles your Team can see, and never on a forest.</p>
+  <p><b>Items.</b> What's in a building you remove goes into your inventory, which holds 20. If it doesn't fit, it can't be removed. Right-click your Core, a Storage or a machine to hand items in. What's in a destroyed building lands on the ground: right-click it to pick it up.</p>
+  <p><b>More factory.</b> A Splitter shares a line out. An Underpass lets two lines cross. A Fletcher makes arrows for Archer Towers, and a Steelworks makes steel from stone and planks. Destroyed buildings leave Wreckage: click it and press Repair, or right-click it with your Champion.</p>
+  <p><b>The big monster</b> comes to the middle at 3:00, and again 3 minutes after it dies. Whoever kills it gets gold, XP, goods and a damage boost, and a Trophy for good if a Champion is near. <b>Gear</b> is bought on the talent screen. Level 2 and up needs a Forge, and level 4 takes steel.</p>
+  <dl id="help-keys">
+    <dt>Right-click</dt><dd>move, attack, help build or repair, hand in, pick up</dd>
+    <dt>Q W E R</dt><dd>abilities, toward the mouse</dd>
+    <dt>R while placing</dt><dd>turns what you're placing</dd>
+    <dt>B / V</dt><dd>Build and Army menus. Their letters work while open</dd>
+    <dt>Tab</dt><dd>talents. 1 to 6 buys while it's open</dd>
+    <dt>1 / 2 / 3</dt><dd>Champion, army, Builders</dd>
+    <dt>Ctrl+4 to 9</dt><dd>save a group</dd>
+    <dt>A / S</dt><dd>attack-move, stop</dd>
+    <dt>Y / X</dt><dd>Rally point, remove</dd>
+    <dt>P</dt><dd>pause for everyone</dd>
+    <dt>Space / F</dt><dd>find or follow your Champion</dd>
+    <dt>Wheel, arrows, middle-drag</dt><dd>zoom and scroll</dd>
+  </dl>
+</div>
 <div id="messages" class="in-match"><span id="mode"></span><div id="notes" role="status"></div></div>
+<div id="paused" hidden>Paused. Anyone playing can carry on with P.</div>
 <div id="over" hidden>
   <div class="box">
     <h1 id="over-title"></h1>
@@ -97,7 +262,6 @@
 <main id="before">
   <div class="box">
     <h1>Hero, Army, Factory</h1>
-    <p class="note">The rewrite, phase 2: combat, monsters, and matches you can win or lose. No economy or AI yet, so AI seats only defend themselves.</p>
     <div id="lobby"></div>
   </div>
 </main>
@@ -105,7 +269,10 @@
 <aside id="menu" hidden>
   <h2>Settings</h2>
   <label><input id="edge-scrolling" type="checkbox"> Edge scrolling</label>
+  <label><input id="sound" type="checkbox"> Sound</label>
+  <label><input id="hints" type="checkbox"> What to do next</label>
   <p class="note">Rest the mouse at a window edge to scroll. F follows your Champion again.</p>
+  <button id="end" hidden>End match</button>
 </aside>
 <div id="problem" role="status"></div>
 <script type="module" src="/client.js"></script>

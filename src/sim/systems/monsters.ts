@@ -12,6 +12,7 @@ import { addBody, type Body, type CampState, type Entity, type World } from '../
 import { fight } from './behavior.ts'
 import { seconds } from './combat.ts'
 import { gapTo, SAME, wins } from './geometry.ts'
+import { middleOf } from './stats.ts'
 import { halt, type Trip } from './movement.ts'
 
 const RULES = TUNING.monsters
@@ -38,6 +39,17 @@ export function fillCamp(world: World, camp: CampState): void {
   camp.backAt = null
 }
 
+export function tickBigMonster(world: World): void {
+  const big = world.bigMonster
+  if (big.id !== null || world.tick < big.backAt) return
+  const rules = TUNING.bigMonster
+  const biggest = Math.max(world.teams[0].size, world.teams[1].size)
+  const health = bodyOf('bigMonster').health * rules.growHealth ** big.fallen * (1 + rules.forEachTeammate * Math.max(0, biggest - 1))
+  const middle = middleOf(world)
+  const at = standingSpot(world.terrain, middle, bodyOf('bigMonster').radius, middle)
+  big.id = addBody(world, 'bigMonster', null, null, at, health).id
+}
+
 export function tickCamps(world: World): void {
   for (const camp of world.camps) {
     if (camp.monsters.some((id) => world.entities.has(id))) continue
@@ -54,11 +66,14 @@ function occupied(world: World, camp: CampState): boolean {
 
 export function tickMonsters(world: World, trips: Trip[]): void {
   const middle = worldSize(world.map).width / 2
+  // the big monster stands in the very middle, so an exact tie there is chance that nobody can predict
+  const turn = world.bigMonster.id !== null && world.secret() % 2 ? 1 : -1
   for (const monster of world.entities.values())
-    if (monster.shape === 'body' && monster.team === null) guard(world, monster, monster.post.x < middle ? 1 : -1, trips)
+    if (monster.shape === 'body' && monster.team === null) guard(world, monster, monster.post.x < middle ? 1 : monster.post.x > middle ? -1 : turn, trips)
 }
 
 function guard(world: World, monster: Body, forward: number, trips: Trip[]): void {
+  if (monster.stunUntil > world.tick) return
   const away = distance(monster, monster.post)
   const heal = (share: number): void => {
     monster.health = Math.min(monster.maxHealth, monster.health + monster.maxHealth * share * TICK)
@@ -70,7 +85,9 @@ function guard(world: World, monster: Body, forward: number, trips: Trip[]): voi
     trips.push({ body: monster, to: monster.post, errand: 'home', shared: `home${monster.id}` })
   }
 
-  if (away > RULES.leash && !monster.retreating) {
+  const big = monster.id === world.bigMonster.id
+  const leash = big ? TUNING.bigMonster.leash : RULES.leash
+  if (away > leash && !monster.retreating) {
     monster.retreating = true
     monster.target = null
     monster.searchAt = 0
@@ -86,7 +103,7 @@ function guard(world: World, monster: Body, forward: number, trips: Trip[]): voi
   }
 
   let target = monster.target === null ? undefined : world.entities.get(monster.target)
-  if (target && distance(target, monster.post) > RULES.giveUp) target = undefined
+  if (target && distance(target, monster.post) > RULES.giveUp + leash - RULES.leash) target = undefined
   if (!target && world.tick >= monster.lookAt) {
     monster.lookAt = world.tick + ticks(TUNING.fight.lookEvery)
     target = notice(world, monster, forward) ?? undefined
@@ -111,22 +128,24 @@ function notice(world: World, monster: Body, forward: number): Entity | null {
     }
   }
   let best: Body | null = null
-  let bestGap: number = RULES.notice
+  const big = monster.id === world.bigMonster.id
+  const near: number = big ? TUNING.bigMonster.notice : RULES.notice
+  let bestGap = near
   for (const other of world.entities.values()) {
     if (other.shape !== 'body' || other.team === null) continue
     const gap = gapTo(world.map, monster, other)
-    if (gap > bestGap + SAME || gap >= RULES.notice) continue
+    if (gap > bestGap + SAME || gap >= near) continue
     if (best && gap >= bestGap - SAME && !wins(other, best, forward)) continue
     best = other
     bestGap = gap
   }
-  if (best) callPack(world, monster, best)
+  if (best && !big) callPack(world, monster, best)
   return best
 }
 
 function callPack(world: World, monster: Body, target: Entity): void {
   for (const other of world.entities.values()) {
-    if (other.shape !== 'body' || other.team !== null || other.target !== null || other === monster) continue
+    if (other.shape !== 'body' || other.team !== null || other.target !== null || other === monster || other.id === world.bigMonster.id) continue
     if (distance(other, monster) < RULES.packWithin) other.target = target.id
   }
 }

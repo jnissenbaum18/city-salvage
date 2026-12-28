@@ -3,20 +3,30 @@
 import { ticks } from '../basics.ts'
 import { buildingOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
-import type { Body, World } from '../world.ts'
+import type { Body, Entity, World } from '../world.ts'
 import { inReach, strike } from './combat.ts'
 import { gapTo, SAME, wins } from './geometry.ts'
+import { isBuilt } from './stats.ts'
 import { canSee } from './vision.ts'
 
 export function tickTowers(world: World): void {
   for (const tower of world.entities.values()) {
-    if (tower.shape !== 'building' || tower.readyAt > world.tick || !buildingOf(tower.kind).attack) continue
+    if (tower.shape !== 'building' || tower.readyAt > world.tick || !buildingOf(tower.kind).attack || !isBuilt(tower)) continue
     const team = world.teams[tower.team]
+    const { shoots } = buildingOf(tower.kind)
+    if (shoots && !tower.stock[shoots]) {
+      tower.target = null
+      continue
+    }
+    const fire = (victim: Entity): void => {
+      strike(world, tower, victim)
+      if (shoots) tower.stock[shoots] = tower.stock[shoots]! - 1
+    }
 
     // sticks to who it's shooting
     const current = tower.target === null ? undefined : world.entities.get(tower.target)
     if (current && inReach(world, tower, current) && canSee(world.map, team, current)) {
-      strike(world, tower, current)
+      fire(current)
       continue
     }
     let best: Body | null = null
@@ -31,6 +41,6 @@ export function tickTowers(world: World): void {
       bestGap = gap
     }
     tower.target = best?.id ?? null
-    if (best) strike(world, tower, best)
+    if (best) fire(best)
   }
 }

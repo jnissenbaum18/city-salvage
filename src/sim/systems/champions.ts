@@ -1,8 +1,10 @@
 // Champions healing, and coming back.
 
 import { distance, TICK, ticks, TICKS_PER_SECOND } from '../basics.ts'
+import { bodyOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { championOf, spawnChampion, type Player, type World } from '../world.ts'
+import { picked } from './stats.ts'
 
 export function tickChampions(world: World): void {
   const rules = TUNING.champion
@@ -19,6 +21,16 @@ export function tickChampions(world: World): void {
     if (distance(champion, core) < rules.homeWithin) share = sinceHit < rules.homeHitWithin ? rules.homeHitHeal : rules.homeHeal
     else if (sinceHit > rules.awayAfter) share = rules.awayHeal
     champion.health = Math.min(champion.maxHealth, champion.health + champion.maxHealth * share * TICK)
+  }
+}
+
+/** Raiders heal while they aren't fighting. */
+export function tickRaiders(world: World): void {
+  const { raidersHeal, raidersHealAfter } = TUNING.growth
+  for (const thing of world.entities.values()) {
+    if (thing.shape !== 'body' || thing.health >= thing.maxHealth || bodyOf(thing.kind).role !== 'army') continue
+    if (world.tick - Math.max(thing.hitAt, thing.struckAt) <= ticks(raidersHealAfter) || !picked(world, thing, 'raiders')) continue
+    thing.health = Math.min(thing.maxHealth, thing.health + thing.maxHealth * raidersHeal * TICK)
   }
 }
 

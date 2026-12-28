@@ -4,7 +4,7 @@ A top-down team strategy game in the browser: League of Legends meets Factorio. 
 
 *Working title. The repo is still called `city-salvage`, after the game it replaced.*
 
-**Status:** being rewritten from prototypes. Phase 2 of the [roadmap](docs/roadmap.md) runs: a lobby, a new fair map every match, fog of war, and combat you can win or lose. There's no economy or AI yet, so it isn't the whole game yet.
+**Status:** the rebuild is built, phases 3 to 7 of the [roadmap](docs/roadmap.md) and basic multiplayer. Play alone with or against AI, together against AI, or against each other. James has started playtesting it. It isn't balanced, and hasn't had a scored playtest.
 
 ## Run the rewrite
 
@@ -17,10 +17,19 @@ npm start
 
 - `http://localhost:8080/both` shows both Teams side by side, for checking fog of war. Press Start in Blue's half.
 - `http://localhost:8080/?room=test&team=blue` and `...&team=red` are the two Teams in separate windows. Any room name works.
-- Closing a tab and opening the same link again in that browser brings you back as the same person. You have 60 seconds before losing host, and in the lobby your seat. Tabs open at the same time are different people. Over plain http on another computer's address, only reloading brings you back.
+- Closing a tab and opening the same link again in that browser brings you back as the same person. You have 60 seconds before losing host, and in the lobby your seat. Tabs open at the same time are different people. That works over plain http on another computer's address too.
 - **Menu**, top right, has edge scrolling. It's off by default, and the browser remembers it.
 - To try fights, set **Combat test** in the lobby before pressing Start.
+- **F1** in a match shows how to play.
 - `PORT` changes the port. The server only takes connections from this computer unless started with `HOST=0.0.0.0`.
+
+### Play from two computers
+
+```sh
+npm run host
+```
+
+It prints a link to play with you and one to play against you. On the same network they work as they are. For anywhere else, install `cloudflared` first (`brew install cloudflared` on a Mac) and it prints public links too. There's no security yet, so only send them to people you'd play with.
 
 ```sh
 npm run check       # type-checks
@@ -30,6 +39,8 @@ npm run scenarios   # plays every rule, including the PvP guard
 ## Read first
 
 - [HANDOFF.md](HANDOFF.md): where to start, what's decided, what's open, known bugs.
+- [Discussion for Peter, 28 Dec](docs/feedback/2026-12-28-james-discussion-for-peter.md): the newest, with what changed and the questions for him.
+- [Update for Peter, 27 Dec](docs/feedback/2026-12-27-james-update-for-peter.md): the rules of 27 Dec, explained.
 - [Progress for Peter, 26 Dec](docs/ideas/2026-12-26-james-progress-for-peter.md): what changed, and what needs deciding.
 - [Peter's reply, 26 Dec](docs/ideas/2026-12-26-peter-reply-to-james.md): the answers, and a question for James.
 - [James's git steps](docs/james-git-sync.md): moving work between this repo and a Claude workspace.

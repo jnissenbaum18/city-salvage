@@ -8,12 +8,12 @@
 import type { LobbyState, Seat, SeatKind } from '../lobby-state.ts'
 import { TEAMS, type TeamId } from '../sim/basics.ts'
 import { TUNING } from '../sim/content/tuning.ts'
-import type { PlayerSetup } from '../sim/world.ts'
+import type { MatchPlayer } from './matches.ts'
 
 export function createLobby(): LobbyState {
   const seats = (): Seat[] =>
-    Array.from({ length: TUNING.maxTeamSize }, (_, i) => ({ kind: i === 0 ? 'open' : 'closed', member: null }))
-  return { host: null, members: [], seats: { 0: seats(), 1: seats() }, playing: false, test: 'off' }
+    Array.from({ length: TUNING.maxTeamSize }, (_, i) => ({ kind: i === 0 ? 'open' : 'closed', member: null, lean: null }))
+  return { host: null, members: [], seats: { 0: seats(), 1: seats() }, playing: false, test: 'off', difficulty: 'normal', roles: false, paused: false, speed: 1 }
 }
 
 export const seatOf = (lobby: LobbyState, id: number): { team: TeamId; seat: Seat } | null => {
@@ -28,7 +28,17 @@ export const seatOf = (lobby: LobbyState, id: number): { team: TeamId; seat: Sea
 export function addMember(lobby: LobbyState, id: number, name: string, prefer: TeamId | null): void {
   lobby.members.push({ id, name, connected: true })
   pickHost(lobby)
-  if (!lobby.playing) seatSomewhere(lobby, id, prefer)
+  if (lobby.playing) return
+  if (prefer !== null) openForInvited(lobby, prefer)
+  seatSomewhere(lobby, id, prefer)
+}
+
+/** A link for a Team is an invitation to it, so a closed seat opens if that Team has none free. */
+function openForInvited(lobby: LobbyState, team: TeamId): void {
+  const seats = lobby.seats[team]
+  if (seats.some((seat) => seat.kind === 'open' && seat.member === null)) return
+  const closed = seats.find((seat) => seat.kind === 'closed')
+  if (closed) closed.kind = 'open'
 }
 
 export function removeMember(lobby: LobbyState, id: number): void {
@@ -78,20 +88,22 @@ export function setSeat(lobby: LobbyState, team: TeamId, index: number, kind: Se
   return null
 }
 
-export type Setup = { players: (PlayerSetup & { member: number | null })[] } | { problem: string }
+export type Setup = { players: (MatchPlayer & { member: number | null })[] } | { problem: string }
+
+const AI_NAMES: Readonly<Record<TeamId, readonly string[]>> = { 0: ['Ada', 'Bo', 'Cleo', 'Dex', 'Eli'], 1: ['Fern', 'Gus', 'Hana', 'Ivo', 'Juno'] }
 
 export function setupMatch(lobby: LobbyState): Setup {
-  const players: (PlayerSetup & { member: number | null })[] = []
-  let computers = 0
+  const players: (MatchPlayer & { member: number | null })[] = []
   for (const team of TEAMS) {
     let size = 0
-    for (const { kind, member } of lobby.seats[team]) {
+    let computers = 0
+    for (const { kind, member, lean } of lobby.seats[team]) {
       if (kind === 'closed') continue
       size++
       const person = lobby.members.find((m) => m.id === member)
       players.push(person
         ? { name: person.name, team, ai: false, member: person.id }
-        : { name: `AI ${++computers}`, team, ai: true, member: null })
+        : { name: `${AI_NAMES[team][computers++]} (AI)`, team, ai: true, lean, member: null })
     }
     if (size === 0) return { problem: 'Both Teams need at least one open or AI seat' }
   }
