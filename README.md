@@ -38,6 +38,7 @@ npm run scenarios   # plays every rule, including the PvP guard
 
 ## Read first
 
+- [The game map](docs/game-map.html): everything in the game on one page, with pictures, as of 28 Dec. Open it in a browser.
 - [HANDOFF.md](HANDOFF.md): where to start, what's decided, what's open, known bugs.
 - [Heroes and longer chains, 28 Dec](docs/feedback/2026-12-28-heroes-and-chains.md): the newest, with the heroes, the recipes, and who decided what.
 - [Discussion for Peter, 28 Dec](docs/feedback/2026-12-28-james-discussion-for-peter.md): what the playtest changed, and the questions for Peter.
