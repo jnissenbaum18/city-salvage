@@ -44,7 +44,7 @@ The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pus
 - AI never builds Walls or Underpasses, and doesn't use contested rock or forest.
 - AI reaches steel only if it gets deep into the Engineer Branch, which most matches don't give points for.
 - The end screen leaves out the prototype's Team totals (monsters, looting) and its share of Orders by Branch. There's no screen shake.
-- There's no security: anyone with a link can join either Team. One connection can't stall the server with Orders or a flood (28 Dec), but nothing limits how many connections or rooms someone opens.
+- There's no security: anyone with a link can join either Team. One connection's Orders or flood can't stall the server with an army of up to 200 (tested 28 Dec, 30 ms a tick at p99 of the 33). At 300 Units constant group moves reach 38 ms, several hostile Players together would add up, and nothing limits how many connections or rooms someone opens.
 - Small side biases left, not the AI's: placing starts facing east for both Teams' people, a line's last Belt breaks a tie east first, and mixed items spill from the top left.
 
 ### What phase 3 built
