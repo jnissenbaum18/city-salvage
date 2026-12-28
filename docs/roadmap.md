@@ -22,7 +22,7 @@ scenarios/    every rule as a named, runnable test
 
 ## Phases
 
-Each phase is one branch, and ends with James's review.
+Each phase is one branch. **On 27 Dec James asked for phases 3 to 7 to be finished without stopping for review between them,** and for multiplayer to work at a basic level after that.
 
 | # | Phase | What gets built | Done when | State |
 |---|---|---|---|---|
@@ -30,12 +30,13 @@ Each phase is one branch, and ends with James's review.
 | 1 | **Skeleton** | Server, lobby, map, Champion movement, team vision | Two browsers move Champions, and opposite teams can't see each other through fog | Built |
 | 2 | **Combat** | Attacks, abilities, Grunts, Towers, monsters, Core, siege time (Units and Towers placed by scenarios until phase 3) | A match can be won and lost | Approved |
 | 3 | **Economy and basic refining** | Gold, building, Builders, Barracks, population, Walls, levels, the XP rule, the talent system. Basic refining: Quarry, Lumber Camp and the free-tile rule, Masonry, Sawmill, Belts, Ports, Storage, production rewards | You can grow from one Champion to an army, stone and planks flow from node to Core, a cut belt stops them, delivery pays nothing, and every XP source that exists so far has a scenario (the rest get theirs as they arrive) | Started |
-| 4 | **Basic AI** | An opponent written against team views that builds, trains, scouts, defends, attacks and runs a stone and a plank line, with its Lumber Camps beside forests | **First playable PvE, with all three Branches worth testing. Peter and James playtest before phase 5** | |
+| 4 | **Basic AI** | An opponent written against team views that builds, trains, scouts, defends, attacks and runs a stone and a plank line, with its Lumber Camps beside forests. A host script for play from two computers | **First playable PvE, with all three Branches worth testing. Peter and James playtest before phase 5** | |
 | 5 | **Advanced factory** | Splitters, Underpasses, Fletcher, Archer Towers, Steelworks, wreckage, repair, and the AI's use of them | Arrow and steel lines deliver, lines can split and cross, wreckage can be repaired | |
 | 6 | **Full content** | All seven army Units, every talent, gear and the Forge, the big monster, contested nodes | Everything in the prototype exists | |
 | 7 | **Full PvE** | AI roles and teammates, difficulty, balance runs, UI polish | A scored playtest is at least as good as one of the prototype (score that by phase 4), which is then retired | |
 | Then | **Smoothing** | The bugs and rough edges listed in the handoff, then balance | James is happy with how it plays | |
-| Later | **PvP, team requests, hosting and security** | | Planned separately | |
+| Then | **Basic multiplayer** | People together against AI, and people against people, from two computers | Two browsers on a network address finish a match each way, and can drop out and come back | |
+| Later | **PvP polish, team requests, permanent hosting and security** | | Planned separately | |
 
 ## Deferred
 

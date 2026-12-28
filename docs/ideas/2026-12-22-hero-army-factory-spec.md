@@ -295,5 +295,5 @@ Peter wants quick ways for each player to show what they're making and for teamm
 
 - Items never record who made them. The building already knows its owner.
 - Every step of a chain pays, the same for each item. 5 keeps stone, planks and arrows at their old totals, and a steel gives 25 where it gave 20.
-- A backed-up building stops when its output is full, so it stops earning. **Known hole, open:** removing what holds its output lets it keep earning ([handoff, question 1](../../HANDOFF.md#question-1-removal-and-farming)).
+- A backed-up building stops when its output is full, so it stops earning. Removing what holds its output can't keep it earning, because the items have to fit in the remover's inventory ([handoff](../../HANDOFF.md#question-1-removal-and-farming)).
 - No recipe may turn an item back into one of its own ingredients, so no item can be earned on twice by going in a loop.

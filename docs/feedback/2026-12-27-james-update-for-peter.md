@@ -50,11 +50,13 @@ Every item pays **5 XP** when it lands in the output of the building that made i
 | Upgrades | Most don't show | Every upgrade shows (your rule) | Not yet |
 | Items in a removed building | Destroyed | James wants Factorio's way: into your inventory. See below | Not yet |
 
-## Still being settled: items and removal
+## Items and removal
 
-James's direction is to follow Factorio where possible. Items from a destroyed building land on the ground, and items from a building you remove land in your inventory, or around your Champion if that's full.
+James's direction is to follow Factorio where possible:
 
-That saves the items but doesn't stop XP farming (remove a full belt, let the building make another, repeat), because the ground never fills. James is deciding how to close that.
+- A destroyed building's items land on the ground.
+- A building you remove puts its items in your inventory, which holds 20.
+- If they don't fit, you can't remove it. That's what stops XP farming (remove a full belt, let the building make another, repeat).
 
 ## What it did to AI matches
 
@@ -78,7 +80,7 @@ The first piece of phase 3 is in: kills pay XP by the split, and Levels and Team
 1. **The flag above:** is no gold for making items OK?
 2. **The seven questions from [23 Dec](../ideas/2026-12-23-james-progress-for-peter.md#decisions-for-peter)** (1 and 3 to 8), after you've played.
 
-Your question about two-computer play in phase 4 is still with James. It looks like a small job: see question 5 in the [handoff](../../HANDOFF.md#ask-james-first).
+**James says yes to your question: two-computer play is in phase 4.** James is also having the whole rebuild finished (phases 3 to 7), with basic multiplayer straight after, so that you get the rebuilt game and not another demo.
 
 ## Try it
 

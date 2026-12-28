@@ -6,10 +6,11 @@
 
 1. **Start from `phase-3-economy`,** or from `main` once it's merged.
 2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (159, about 45 seconds). Needs Node 22.18 or later.
-3. **Ask James what's open in [Ask James first](#ask-james-first).** Question 1 blocks removal and inventories, and nothing else in phase 3.
+3. **Ask James what's open in [Ask James first](#ask-james-first).** Nothing there blocks the rebuild.
 4. **Getting work to and from James's repo:** follow [docs/james-git-sync.md](docs/james-git-sync.md). Don't invent another way.
 5. **What Peter was told last:** [feedback, 27 Dec](docs/feedback/2026-12-27-james-update-for-peter.md). Notes for Peter go in `docs/feedback/`.
-6. **Waiting on Peter:** the flag on no gold for making items, and the seven questions of 23 Dec.
+6. **James, 27 Dec: finish the rebuild, phases 3 to 7, without stopping for review between them. Then multiplayer must work at a basic level.** One branch a phase, stacked.
+7. **Waiting on Peter:** the flag on no gold for making items, and the seven questions of 23 Dec.
 
 ### Done
 
@@ -25,13 +26,14 @@ All three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pushes an
 
 | Phase | What | Blocked on |
 |---|---|---|
-| **3. Economy and basic refining (started)** | See the checklist below | Question 1, for removal only |
-| 4. Basic AI | An opponent that plays from a View. **First playable PvE, then a playtest with Peter** | Difficulty (Open). **Two-computer hosting, which isn't on the roadmap before "Later"** |
+| **3. Economy and basic refining (started)** | See the checklist below | |
+| 4. Basic AI | An opponent that plays from a View. **First playable PvE, then a playtest with Peter** | Difficulty (Open). Two-computer play is in this phase |
 | 5. Advanced factory | Splitters, Underpasses, Fletcher, Archer Towers, Steelworks, wreckage, repair | A control for repair, now that `R` isn't one |
 | 6. Full content | Seven army Units, every talent, gear and Forge, big monster, contested nodes | Talent budget (Peter) |
 | 7. Full PvE | AI roles, teammates, difficulty, UI polish | Question 7 of 23 Dec (Peter) |
 | Then. Smoothing | The bug list below, then balance | |
-| Later | PvP, team requests, hosting, security | |
+| **Then. Basic multiplayer** | People together against AI, and against each other, from two computers | The rebuild |
+| Later | Team requests, PvP polish, permanent hosting, security | |
 
 ### Phase 3 checklist
 
@@ -45,7 +47,7 @@ Branch `phase-3-economy` from `main`. The [roadmap](docs/roadmap.md) has the exi
 - [ ] Talent system, with the talents whose effects exist by then. E and R then come from talents.
 - [ ] Placement: build area, fog-safe preview, free tiles only (no building on a forest, only a Gold Mine on a vein, only a Quarry on rock), the contested-node rule.
 - [ ] Builders, construction, Barracks and training, rally points, Houses and population, Walls.
-- [ ] `X` removal, with the 10-second lock after a hit, including replacing. Inventories and items on the ground wait for question 1.
+- [ ] `X` removal, with the 10-second lock after a hit, including replacing. Inventories of 20, items on the ground, and no removing what won't fit.
 - [ ] Basic refining: Quarry, Lumber Camp, Masonry, Sawmill, Belts, Ports, Storage. Call `rewardMade` as items land in an output buffer, which every building that makes items has. No gold for items. Items have no owner.
 - [ ] Scenarios for each rule and every XP source so far. Extend the PvP guard to gold, items, building progress and training.
 - [ ] `R` turns while placing, and is otherwise the ultimate.
@@ -57,18 +59,16 @@ Branch `phase-3-economy` from `main`. The [roadmap](docs/roadmap.md) has the exi
 
 | # | Question | Needed by | Claude's suggestion |
 |---|---|---|---|
-| 1 | **Factorio's removal rule doesn't stop XP farming by itself.** See [below](#question-1-removal-and-farming) | Removal, in phase 3 | With a full inventory, you can't remove something that has items in it |
-| 5 | How do James and Peter playtest phase 4 from two computers? **Peter asks for this too** | Phase 4 | A small host script. `HOST=0.0.0.0 npm start` already served two browsers over a network address on one machine, and the client worked through an HTTPS proxy, so a `cloudflared` tunnel should need no game changes (not tried) |
 | 8 | Confirm [Claude's readings of 27 Dec](#claudes-readings-of-27-dec-not-confirmed-by-james) | Phase 3's placement and factory | Keep them |
 | 9 | Difficulty from income and timing? James didn't object on 27 Dec, after being told it could wait | Phase 4 | Decide then |
 
-Answered on 27 Dec: 2 (every step pays XP, and none pays gold), 3 (Gold Mines stay as they are), 4 (the earlier readings are fine, except forests and Fletcher XP), 7 (every upgrade shows). Answered on 26 Dec: 6.
+Answered on 27 Dec: 1 (a full inventory blocks removal, 20 items), 5 (yes to two-computer play in phase 4), 2 (every step pays XP, and none pays gold), 3 (Gold Mines stay as they are), 4 (the earlier readings are fine, except forests and Fletcher XP), 7 (every upgrade shows). Answered on 26 Dec: 6.
 
 ### Question 1: removal and farming
 
-James, 27 Dec: follow Factorio where possible. A destroyed building's items, belts included, land on the ground. A removed building's items go into the remover's inventory, and around their Champion if it's full. James asked whether this fixes farming. **It doesn't:** each removal still frees an output slot, and the ground never fills.
+**Decided by James, 27 Dec.** A destroyed building's items, belts included, land on the ground. A removed building's items go into the remover's inventory, which holds 20. **If they don't fit, it can't be removed.** Empty things always can. So that this holds, an inventory survives its Champion's death and there's no drop key.
 
-Tested on a copy of the prototype with the 27 Dec rewards, one player, an assumed 20-slot inventory. XP after 5 and 15 minutes:
+It replaced "spill around the Champion when full", which farmed without limit. Tested on a copy of the prototype, XP after 5 and 15 minutes:
 
 | What the player does | James's rule | Full inventory blocks removal |
 |---|--:|--:|
@@ -77,8 +77,6 @@ Tested on a copy of the prototype with the 27 Dec rewards, one player, an assume
 | Remove and rebuild the Quarry | 710, then 2,140 | 105, then 105 |
 | An honest line with room in storage | 1,415, then 4,275 | 1,415, then 4,275 |
 | An honest line with storage full | 115, then 115 | 115, then 115 |
-
-The suggestion changes only what happens when the inventory is full. Empty things can still be removed and destroyed buildings still spill. For it to hold, dying mustn't empty an inventory, and there can't be a plain drop key. Neither is decided, nor is the inventory's size.
 
 ### Claude's readings of 27 Dec, not confirmed by James
 
@@ -97,7 +95,7 @@ The suggestion changes only what happens when the inventory is full. Empty thing
 - **Host it to review, don't send a bundle at each step.** In the workspace run `npm run build`, then `PORT=8091 node src/server/main.ts` in the background, and open `http://localhost:8091/both` in the desktop browser. Don't send input to the screen James is using: test on another display or headless.
 - **Bundle only when asked,** or at the end of a session. Never push.
 - **Commands for James are pasted into zsh on a Mac:** short lines, no `#` comments, one block a step.
-- **Stop at the end of each phase** for James's review, and say plainly what wasn't tested.
+- **Phases normally stop for James's review.** For phases 3 to 7 James waived that on 27 Dec. Still say plainly what wasn't tested.
 
 ### Not verified
 
@@ -153,11 +151,14 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | A building hit in the last 10 seconds can't be removed with `X`, or replaced by a Splitter or Underpass, so kills can't be denied | James, 26 Dec. Replacing is Claude's addition: the same exploit by another key | No |
 | Production pays when it finishes, never on delivery. Items have no owner | James, 26 Dec | No |
 | Every item made pays XP at every step of a chain, by the split, Fletchers included, and less per item to compensate (5) | James, 27 Dec. The number is Claude's | No |
-| Making items pays no gold | James, 27 Dec | **No: flagged for them** |
+| Making items pays no gold | James, 27 Dec | **No: flagged for him** |
 | Gold Mine gold stays owner in full, half to each teammate | James, 27 Dec | No |
 | Buildings only go on free tiles, and none on a forest | James, 27 Dec | No |
 | `R` turns while placing, and is otherwise the ultimate. James foresees problems and chose it to keep moving | James, 27 Dec | No |
 | Every upgrade shows | Peter proposed, James agreed 27 Dec | Their proposal |
+| A full inventory (20 items) blocks removing what has items in it | James, 27 Dec | No |
+| Two-computer play is in phase 4 | Peter asked, James agreed 27 Dec | His request |
+| Finish phases 3 to 7 in one go, then basic multiplayer | James, 27 Dec | No |
 | Follow Factorio's rules where possible | James, 27 Dec | No |
 | The earlier readings: kill values, even Core kills, the big monster bonus in full, the lock on replacing, Canvas 2D, phase 2's combat calls, input | James, 27 Dec: "the rest is fine" | No |
 | AI obeys fog of war | James, 26 Dec | No |
@@ -189,7 +190,7 @@ A kill pays 1.8 times the victim's value in XP and 0.42 times in gold. Hits pay 
 - **Every item pays 5 XP as it lands in the output buffer of the building that made it,** wherever it is in a chain. The owner is the earner.
 - **Making items pays no gold.** Gold Mines make gold, not items, and pay as before.
 - **Belts and deliveries earn nothing.** An item is only a type and a place.
-- **It can still be farmed by removal:** [question 1](#question-1-removal-and-farming).
+- **Farming by removal is stopped by the inventory:** [question 1](#question-1-removal-and-farming).
 
 Why 5: it used to be 10 a raw item, and a stone or plank is two items, so their totals stay at 10. Two arrows stay at 20. A steel goes from 20 to 25.
 
@@ -256,7 +257,7 @@ From the review of phase 2, each reproduced by the reviewer and none fixed:
 ## Next, not in the PvE rewrite
 
 - **Team requests** (Peter, 23 Dec): see the [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md#next-idea-team-requests-not-built-23-dec-2026). Peter plays James's version before it's built.
-- **PvP**, hosting and security.
+- **PvP polish**, permanent hosting and security. Basic multiplayer comes straight after the rebuild.
 - **Units that need factory goods.**
 
 ## The prototype is not the spec here

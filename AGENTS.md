@@ -17,6 +17,7 @@ Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roa
 
 - **Rewards come when something is finished,** through the building that made it. Every item made pays XP. Making items never pays gold, and moving them earns nothing.
 - **Follow Factorio's rules where possible** for items, belts and buildings.
+- **A removed building's items must fit in the remover's inventory (20),** or it can't be removed. A destroyed one's land on the ground.
 - **Build only on free tiles,** and never on a forest.
 - **Items never record an owner.** Don't add producer or player fields to items.
 - **One split, for XP and kill gold:** the earner keeps half, and the other half is divided evenly across the team, earner included. HANDOFF.md lists the only exceptions.
@@ -28,7 +29,7 @@ Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roa
 ## Working
 
 - Keep testing light until the refactor is finished: type-check, scenarios and one browser pass. List small bugs in HANDOFF.md for the smoothing pass instead of fixing them.
-- One roadmap phase at a time, on its own branch. Stop for James's review at the end of each.
+- One roadmap phase at a time, on its own branch, stacked. James waived the review stop for phases 3 to 7 on 27 Dec: finish the rebuild, then basic multiplayer.
 - Notes and updates for Peter go in `docs/feedback/`.
 - Port behavior from the prototype. Don't copy its code wholesale.
 - The prototypes are references. Change one only when James asks.
