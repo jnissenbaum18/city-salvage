@@ -4,6 +4,7 @@
 import { bodyOf, type BodyKind } from '../sim/content/kinds.ts'
 import type { TalentId } from '../sim/content/talents.ts'
 import { hasMark } from '../sim/shared/looks.ts'
+import { bulwark, longshot, mender, mortar, tinker, turret } from './hero-shapes.ts'
 import type { Look } from './look.ts'
 import { block, dot, drum, flag, polygon, shade, stroke, type G } from './paint.ts'
 
@@ -17,8 +18,8 @@ const WEAPON = ['', '#a9a69c', '#d5dae3', '#fff1b8', '#9fb3c8']
 export type Gear = { weapon: number; armor: number }
 const NO_GEAR: Gear = { weapon: 0, armor: 0 }
 
-type Has = (id: TalentId) => boolean
-type Painter = (g: G, look: Look, has: Has, tier: number, gear: Gear) => void
+export type Has = (id: TalentId) => boolean
+export type Painter = (g: G, look: Look, has: Has, tier: number, gear: Gear) => void
 
 /** A Champion's Level shows in five grades, the last the most ornate. */
 const gradeOf = (level: number): number => (level >= 14 ? 4 : level >= 10 ? 3 : level >= 7 ? 2 : level >= 4 ? 1 : 0)
@@ -248,8 +249,16 @@ function catapult(g: G, look: Look, has: Has, tier: number): void {
   g.restore()
 }
 
+/** A hero, in five grades by Level, with its Gear. */
+const hero = (paint: Painter): Painter => (g, look, has, tier, gear) => {
+  paint(g, look, has, gradeOf(tier), gear)
+  drawGear(g, gear)
+}
+
 const PAINTERS: Record<BodyKind, Painter> = {
-  champion, grunt, builder, giant, archer, outrider, shieldbearer, healer, catapult,
+  champion,
+  bulwark: hero(bulwark), longshot: hero(longshot), mender: hero(mender), tinker: hero(tinker), turret, mortar,
+  grunt, builder, giant, archer, outrider, shieldbearer, healer, catapult,
   beast: monster('beast'), brute: monster('brute'), bigMonster: monster('bigMonster'),
 }
 

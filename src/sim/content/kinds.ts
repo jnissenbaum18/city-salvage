@@ -34,7 +34,8 @@ type Common = { name: string; health: number; sight: number; value: number; atta
 /** Something that walks. */
 export type BodyStats = Common & {
   shape: 'body'
-  role: 'champion' | 'army' | 'builder' | 'monster'
+  /** A turret stands where a Champion put it until it wears out, and takes no Orders. */
+  role: 'champion' | 'army' | 'builder' | 'monster' | 'turret'
   speed: number
   /** No wider than a tile, so that every tile centre is safe to stand on. */
   radius: number
@@ -88,8 +89,34 @@ export type BuildingStats = Common & {
 
 export const BODIES = {
   champion: {
-    shape: 'body', role: 'champion', name: 'Champion', health: 620, speed: 128, radius: 13, sight: 330, value: 150,
+    shape: 'body', role: 'champion', name: 'Captain', health: 620, speed: 128, radius: 13, sight: 330, value: 150,
     attack: { damage: 24, cooldown: 0.8, reach: 125, againstBuildings: 0.7, against: { catapult: 1.5 } },
+  },
+  bulwark: {
+    shape: 'body', role: 'champion', name: 'Bulwark', health: 880, speed: 118, radius: 15, sight: 330, value: 150,
+    attack: { damage: 22, cooldown: 1, reach: 62, againstBuildings: 0.8, against: { catapult: 1.5 } },
+  },
+  longshot: {
+    shape: 'body', role: 'champion', name: 'Longshot', health: 450, speed: 126, radius: 12, sight: 350, value: 150,
+    attack: { damage: 29, cooldown: 1.1, reach: 215, againstBuildings: 0.6, against: { catapult: 1.5 } },
+  },
+  mender: {
+    shape: 'body', role: 'champion', name: 'Mender', health: 540, speed: 130, radius: 12, sight: 330, value: 150,
+    attack: { damage: 17, cooldown: 0.9, reach: 155, againstBuildings: 0.6, against: { catapult: 1.5 } },
+  },
+  tinker: {
+    shape: 'body', role: 'champion', name: 'Tinker', health: 560, speed: 124, radius: 13, sight: 330, value: 150,
+    attack: { damage: 20, cooldown: 0.9, reach: 125, againstBuildings: 0.9, against: { catapult: 1.5 } },
+  },
+  turret: {
+    shape: 'body', role: 'turret', name: 'Turret', health: 190, speed: 0, radius: 11, sight: 220, value: 10,
+    about: "A Tinker's. It wears out by itself.",
+    attack: { damage: 11, cooldown: 0.7, reach: 180, againstBuildings: 0.6 },
+  },
+  mortar: {
+    shape: 'body', role: 'turret', name: 'Mortar', health: 420, speed: 0, radius: 16, sight: 340, value: 30,
+    about: "A Tinker's. It outranges Towers, and wears out by itself.",
+    attack: { damage: 44, cooldown: 2, reach: 335, splash: 55, againstBuildings: 1.7, against: { champion: 0.7 } },
   },
   grunt: {
     shape: 'body', role: 'army', name: 'Grunt', health: 105, speed: 92, radius: 9, sight: 230, value: 35,
@@ -337,6 +364,11 @@ export const TRAINABLE = BODY_KINDS.filter((kind) => kindOf(kind).cost !== undef
 
 export function kindOf(kind: Kind): BodyStats | BuildingStats {
   return KINDS[kind]
+}
+/** What an attack does to this kind, times. Something good against Champions is good against every hero. */
+export function againstKind({ against }: Attack, kind: Kind): number {
+  const stats = kindOf(kind)
+  return against?.[kind] ?? (stats.shape === 'body' && stats.role === 'champion' ? against?.['champion'] : undefined) ?? 1
 }
 export const bodyOf = (kind: BodyKind): BodyStats => BODIES[kind]
 export const buildingOf = (kind: BuildingKind): BuildingStats => BUILDINGS[kind]

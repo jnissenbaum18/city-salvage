@@ -9,7 +9,7 @@ import type { Order } from '../sim/orders.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
 import { whyNotPlace } from '../sim/shared/placement.ts'
 import { centreOf, DIRS, indexOf, portsOf, sameTile, stepFrom, tilesOf, type Dir, type Tile } from '../sim/shared/tiles.ts'
-import { effort, findWay, standsAt, type Atlas, type Way } from './atlas.ts'
+import { effort, findWay, firstNear, standsAt, type Atlas, type Way } from './atlas.ts'
 import { AI } from './tuning.ts'
 
 const SAME = 1e-6
@@ -154,13 +154,12 @@ export function planMachine(
     x: (froms.reduce((sum, at) => sum + at.x, 0) / froms.length + to.x) / 2,
     y: (froms.reduce((sum, at) => sum + at.y, 0) / froms.length + to.y) / 2,
   }
-  const tileX = Math.round(middle.x / map.tile - size / 2)
-  const tileY = Math.round(middle.y / map.tile - size / 2)
+  const wanted = firstNear(atlas, middle, size)
   const spots: { first: Tile; at: Point; far: number }[] = []
   const round = AI.build.searchRound
   for (let dy = -round; dy <= round; dy++) {
     for (let dx = -round; dx <= round; dx++) {
-      const first = { x: tileX + dx, y: tileY + dy }
+      const first = { x: wanted.x + dx, y: wanted.y + dy }
       const at = centreOf(map, kind, first)
       spots.push({ first, at, far: froms.reduce((sum, from) => sum + distance(from, at), distance(at, to)) })
     }

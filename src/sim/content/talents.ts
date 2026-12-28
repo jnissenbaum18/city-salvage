@@ -1,4 +1,7 @@
 // The three Branches. Each Step is a choice of two Talents, or a single one, and Steps are bought in order.
+// Army and Engineer are the same for everyone. Each hero has a Hero Branch of its own, with the same costs.
+
+import type { HeroKind } from './heroes.ts'
 
 export const BRANCHES = ['hero', 'army', 'engineer'] as const
 export type Branch = (typeof BRANCHES)[number]
@@ -7,6 +10,10 @@ export const BRANCH_NAMES: Readonly<Record<Branch, string>> = { hero: 'Hero', ar
 
 export type TalentId =
   | 'brawler' | 'sharpshooter' | 'dash' | 'warCry' | 'earthquake' | 'tripleBolt' | 'meteor' | 'rage' | 'warden' | 'hunter' | 'secondWind'
+  | 'thickPlate' | 'heavyMace' | 'challenge' | 'hurlShield' | 'longCharge' | 'sharedPlate' | 'bastion' | 'avalanche' | 'spikes' | 'siegebreaker' | 'unbroken'
+  | 'longBarrel' | 'heavyRounds' | 'vault' | 'quickstep' | 'quickReload' | 'wideSnare' | 'barrage' | 'deadeye' | 'bigGame' | 'headhunter' | 'spotter'
+  | 'gentleHands' | 'thornStaff' | 'quicken' | 'lifeline' | 'deepMire' | 'echo' | 'sanctuary' | 'secondDawn' | 'fieldMedic' | 'swiftRecovery' | 'selfless'
+  | 'extraParts' | 'toughCasing' | 'overclock' | 'shockMine' | 'widePulse' | 'rapidTurrets' | 'mortar' | 'magneticStorm' | 'foreman' | 'fieldEngineer' | 'failSafe'
   | 'drill' | 'looters' | 'giants' | 'archers' | 'outriders' | 'shieldbearers' | 'horde' | 'elite' | 'healers' | 'catapults' | 'massTraining' | 'raiders' | 'levies'
   | 'bigCrew' | 'thrifty' | 'underpass' | 'fastWorks' | 'deepMines' | 'strongWalls' | 'frostTowers' | 'salvageCrews' | 'masterBuilder' | 'forwardBase' | 'steelworks'
 
@@ -18,8 +25,8 @@ export type Talent = {
 
 export type Step = { points: number; options: readonly Talent[] }
 
-export const TREE: Readonly<Record<Branch, readonly Step[]>> = {
-  hero: [
+export const HERO_TREES: Readonly<Record<HeroKind, readonly Step[]>> = {
+  champion: [
     { points: 1, options: [
       { id: 'brawler', name: 'Brawler', about: '+20% health, and your attacks hit everyone close to the target' },
       { id: 'sharpshooter', name: 'Sharpshooter', about: 'Attack from much further away, and +10% damage' },
@@ -44,6 +51,109 @@ export const TREE: Readonly<Record<Branch, readonly Step[]>> = {
       { id: 'secondWind', name: 'Second wind', about: 'Once a life, a killing blow leaves you at 25% health and shielded for 3 seconds' },
     ] },
   ],
+  bulwark: [
+    { points: 1, options: [
+      { id: 'thickPlate', name: 'Thick plate', about: '+20% health' },
+      { id: 'heavyMace', name: 'Heavy mace', about: 'Your attacks hit everyone close to the target' },
+    ] },
+    { points: 1, options: [
+      { id: 'challenge', name: 'Challenge', about: 'E: enemy Units and monsters nearby have to fight you for 3.5 seconds' },
+      { id: 'hurlShield', name: 'Hurl shield', about: 'E: your shield flies toward the mouse and stuns everyone it hits' },
+    ] },
+    { points: 2, options: [
+      { id: 'longCharge', name: 'Long charge', about: 'Q goes 60% further, and slows whoever it hits' },
+      { id: 'sharedPlate', name: 'Shared plate', about: "W's barriers are 60% stronger" },
+    ] },
+    { points: 3, options: [
+      { id: 'bastion', name: 'Bastion', about: 'R: a dome for 8 seconds. Friends inside it take half damage' },
+      { id: 'avalanche', name: 'Avalanche', about: 'R: everyone round you is hurt, thrown back and stunned' },
+    ] },
+    { points: 2, options: [
+      { id: 'spikes', name: 'Spikes', about: 'Whoever hits you from close by takes a quarter of it back' },
+      { id: 'siegebreaker', name: 'Siegebreaker', about: 'Your attacks do 60% more to buildings' },
+    ] },
+    { points: 2, options: [
+      { id: 'unbroken', name: 'Unbroken', about: 'Below 40% health, you take a quarter less damage' },
+    ] },
+  ],
+  longshot: [
+    { points: 1, options: [
+      { id: 'longBarrel', name: 'Long barrel', about: 'Attack from even further away' },
+      { id: 'heavyRounds', name: 'Heavy rounds', about: 'Your attacks slow whoever they hit' },
+    ] },
+    { points: 1, options: [
+      { id: 'vault', name: 'Vault', about: 'E: leap backward, away from the mouse' },
+      { id: 'quickstep', name: 'Quickstep', about: 'E: walk and shoot 35% faster for 4 seconds' },
+    ] },
+    { points: 2, options: [
+      { id: 'quickReload', name: 'Quick reload', about: 'Q is ready 40% sooner' },
+      { id: 'wideSnare', name: 'Wide snare', about: 'W holds everyone near it, and not only who steps on it' },
+    ] },
+    { points: 3, options: [
+      { id: 'barrage', name: 'Barrage', about: 'R: shots rain on a place for 3 seconds' },
+      { id: 'deadeye', name: 'Deadeye', about: 'R: one enormous shot that crosses a third of the map' },
+    ] },
+    { points: 2, options: [
+      { id: 'bigGame', name: 'Big game', about: '30% more damage to monsters, and your Trophies count double' },
+      { id: 'headhunter', name: 'Headhunter', about: '25% more damage to Champions' },
+    ] },
+    { points: 2, options: [
+      { id: 'spotter', name: 'Spotter', about: 'Your Champion sees 40% further' },
+    ] },
+  ],
+  mender: [
+    { points: 1, options: [
+      { id: 'gentleHands', name: 'Gentle hands', about: 'All your healing is 30% stronger' },
+      { id: 'thornStaff', name: 'Thorn staff', about: '+35% damage' },
+    ] },
+    { points: 1, options: [
+      { id: 'quicken', name: 'Quicken', about: 'E: you and friends nearby move and hit 35% faster for 5 seconds' },
+      { id: 'lifeline', name: 'Lifeline', about: 'E: the most hurt friend nearby gets back 35% of their health' },
+    ] },
+    { points: 2, options: [
+      { id: 'deepMire', name: 'Deep mire', about: 'W is much wider and lasts half as long again' },
+      { id: 'echo', name: 'Echo', about: 'Q sends three bolts in a fan' },
+    ] },
+    { points: 3, options: [
+      { id: 'sanctuary', name: 'Sanctuary', about: 'R: a circle that heals friends in it for 7 seconds' },
+      { id: 'secondDawn', name: 'Second dawn', about: 'R: every friend in a huge circle gets back 40% of their health' },
+    ] },
+    { points: 2, options: [
+      { id: 'fieldMedic', name: 'Field medic', about: 'Friends near you always heal, 1.5% of their health a second' },
+      { id: 'swiftRecovery', name: 'Swift recovery', about: "Your Team's Champions come back a fifth sooner" },
+    ] },
+    { points: 2, options: [
+      { id: 'selfless', name: 'Selfless', about: 'Healing others heals you by 40% of it' },
+    ] },
+  ],
+  tinker: [
+    { points: 1, options: [
+      { id: 'extraParts', name: 'Extra parts', about: 'You can have three turrets at once' },
+      { id: 'toughCasing', name: 'Tough casing', about: 'Turrets have 50% more health and last 10 seconds longer' },
+    ] },
+    { points: 1, options: [
+      { id: 'overclock', name: 'Overclock', about: 'E: machines, Barracks, Towers and turrets nearby work faster for 9 seconds' },
+      { id: 'shockMine', name: 'Shock mine', about: 'E: a hidden mine that bursts and slows' },
+    ] },
+    { points: 2, options: [
+      { id: 'widePulse', name: 'Wide pulse', about: 'W reaches much further and mends half as much again' },
+      { id: 'rapidTurrets', name: 'Rapid turrets', about: 'Turrets shoot 40% faster' },
+    ] },
+    { points: 3, options: [
+      { id: 'mortar', name: 'Mortar', about: 'R: a big turret that outranges Towers and breaks buildings' },
+      { id: 'magneticStorm', name: 'Magnetic storm', about: 'R: a storm that hurts and slows everyone in it' },
+    ] },
+    { points: 2, options: [
+      { id: 'foreman', name: 'Foreman', about: "Your Team's machines near you work 30% faster" },
+      { id: 'fieldEngineer', name: 'Field engineer', about: 'Your Champion builds and repairs three times as fast' },
+    ] },
+    { points: 2, options: [
+      { id: 'failSafe', name: 'Fail-safe', about: 'Turrets explode when they break or wear out' },
+    ] },
+  ],
+}
+
+const SHARED: Readonly<Record<Exclude<Branch, 'hero'>, readonly Step[]>> = {
   army: [
     { points: 1, options: [
       { id: 'drill', name: 'Drill', about: 'Units cost 20% less gold and train 30% faster' },
@@ -102,11 +212,19 @@ export const TREE: Readonly<Record<Branch, readonly Step[]>> = {
   ],
 }
 
-const FOUND = new Map<TalentId, { branch: Branch; step: number; talent: Talent; points: number }>()
-for (const branch of BRANCHES)
-  TREE[branch].forEach(({ points, options }, step) => {
-    for (const talent of options) FOUND.set(talent.id, { branch, step, talent, points })
+/** A Branch, as someone playing this hero has it. */
+export const stepsOf = (hero: HeroKind, branch: Branch): readonly Step[] => (branch === 'hero' ? HERO_TREES[hero] : SHARED[branch])
+
+type Found = { branch: Branch; step: number; talent: Talent; points: number; hero: HeroKind | null }
+const FOUND = new Map<TalentId, Found>()
+const find = (branch: Branch, steps: readonly Step[], hero: HeroKind | null): void =>
+  steps.forEach(({ points, options }, step) => {
+    for (const talent of options) FOUND.set(talent.id, { branch, step, talent, points, hero })
   })
+for (const [hero, steps] of Object.entries(HERO_TREES)) find('hero', steps, hero as HeroKind)
+find('army', SHARED.army, null)
+find('engineer', SHARED.engineer, null)
 
 export const TALENT_IDS = [...FOUND.keys()]
-export const talentOf = (id: TalentId) => FOUND.get(id)!
+/** `hero` is whose it is, if it isn't everyone's. */
+export const talentOf = (id: TalentId): Found => FOUND.get(id)!

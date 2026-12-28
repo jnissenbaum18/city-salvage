@@ -1,8 +1,6 @@
 // The Combat test: a lobby option for playtesting fights before there is an economy or AI. It's off unless the Host picks it.
 // None of this is balance, and none of it is in a normal match.
 
-import type { Loadout } from './abilities.ts'
-
 export type CombatTest = 'off' | 'dash' | 'warCry'
 
 export const COMBAT_TEST = {
@@ -14,8 +12,6 @@ export const COMBAT_TEST = {
   towerAhead: 280,
   /** The first extra Grunt, and the space between them. */
   gruntsFrom: { ahead: 120, aside: -190, across: 6, spacing: 24 },
-  abilities: {
-    dash: { q: 'bolt', w: 'slam', e: 'dash', r: 'meteor' },
-    warCry: { q: 'bolt', w: 'slam', e: 'warCry', r: 'rage' },
-  } satisfies Record<Exclude<CombatTest, 'off'>, Loadout>,
+  /** Which of a hero's two E and R everyone has. Named for the Captain's. */
+  choice: { dash: 0, warCry: 1 } satisfies Record<Exclude<CombatTest, 'off'>, 0 | 1>,
 } as const

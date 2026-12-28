@@ -105,7 +105,7 @@ export function rewardBigMonster(world: World, team: TeamId, at: Point): void {
     player.gold += rules.gold.base + rules.gold.each * fallen
     giveWhole(world, player.id, rules.xp.base + rules.xp.each * fallen)
     const champion = championOf(world, player.id)
-    if (champion && distance(champion, at) < rules.trophy.within) trophies = Math.max(trophies, player.picks.includes('hunter') ? 2 : 1)
+    if (champion && distance(champion, at) < rules.trophy.within) trophies = Math.max(trophies, player.picks.includes('hunter') || player.picks.includes('bigGame') ? 2 : 1)
   }
   const room = roomFor(world, winners)
   const times = 1 + TUNING.goodsForEachTeammate * Math.max(0, winners.size - 1)

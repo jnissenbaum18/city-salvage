@@ -40,6 +40,17 @@ export function tickBehavior(world: World): Trip[] {
 
 function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
   if (body.stunUntil > world.tick) return
+  if (bodyOf(body.kind).role === 'turret') {
+    actTurret(world, body, team)
+    return
+  }
+  if (body.tauntUntil > world.tick && body.tauntedBy !== null) {
+    const taunter = world.entities.get(body.tauntedBy)
+    if (taunter && canSee(world.map, world.teams[team], taunter)) {
+      fight(world, body, taunter, trips)
+      return
+    }
+  }
   const { task } = body
   if (task.do === 'work' || task.do === 'handIn' || task.do === 'pickUp') {
     doErrand(world, body, team, task, trips)
@@ -115,6 +126,19 @@ function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
   }
 }
 
+/** It stays where it is, and on whoever it's shooting. */
+function actTurret(world: World, body: Body, team: TeamId): void {
+  const mayHit = (it: Entity | null | undefined): it is Entity => it != null && inReach(world, body, it) && canSee(world.map, world.teams[team], it)
+  let target = body.target === null ? null : world.entities.get(body.target)
+  if (!mayHit(target)) {
+    if (world.tick < body.lookAt) return
+    body.lookAt = world.tick + ticks(FIGHT.lookEvery)
+    target = lookForFight(world, body, team)
+    body.target = mayHit(target) ? target.id : null
+  }
+  if (mayHit(target)) strike(world, body, target)
+}
+
 /** Setting off again: with whoever was sent there with it, and nobody going elsewhere. */
 const again = (body: Body, task: { march?: number }): string => (task.march === undefined ? `alone${body.id}` : `march${task.march}`)
 
@@ -154,7 +178,7 @@ function doErrand(world: World, body: Body, team: TeamId, task: Errands, trips: 
   }
   if (canWorkOn(world, body, building)) {
     if (body.destination) halt(body)
-    if (task.do === 'work') workOn(body, building)
+    if (task.do === 'work') workOn(world, body, building)
     else {
       handIn(world, owner, building)
       settle(body)
@@ -185,7 +209,7 @@ function actBuilder(world: World, body: Body, team: TeamId, trips: Trip[]): void
       return
     }
     if (body.destination) halt(body)
-    workOn(body, job)
+    workOn(world, body, job)
     return
   }
   const core = world.entities.get(world.teams[team].core)
@@ -264,7 +288,7 @@ function actHealer(world: World, body: Body, team: TeamId, trips: Trip[]): void 
   let far: Body | null = null
   let farGap: number = rules.walksFor
   for (const other of world.entities.values()) {
-    if (other.shape !== 'body' || other.team !== team || other === body || bodyOf(other.kind).role === 'builder') continue
+    if (other.shape !== 'body' || other.team !== team || other === body || bodyOf(other.kind).role === 'builder' || bodyOf(other.kind).role === 'turret') continue
     const share = other.health / other.maxHealth
     if (share >= rules.below) continue
     const gap = gapTo(world.map, body, other)
@@ -359,7 +383,7 @@ function lookForFight(world: World, body: Body, team: TeamId): Entity | null {
   if (!attack) return null
   const idle = body.task.do === 'idle'
   const champion = role === 'champion'
-  const within = champion && idle ? reachOf(world, body) + FIGHT.championNotice : prefers === 'buildings' ? reachOf(world, body) + 10 : FIGHT.notice
+  const within = role === 'turret' ? reachOf(world, body) : champion && idle ? reachOf(world, body) + FIGHT.championNotice : prefers === 'buildings' ? reachOf(world, body) + 10 : FIGHT.notice
   const widest = within + world.map.tile * 4
   const known = world.teams[team]
 

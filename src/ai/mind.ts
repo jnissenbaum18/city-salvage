@@ -1,6 +1,7 @@
 // What a computer player remembers between looks, and what a Team's computer players share.
 
 import { TICK, distance, ticks, type EntityId, type PlayerId, type Point } from '../sim/basics.ts'
+import { isHero } from '../sim/content/heroes.ts'
 import { kindOf, bodyOf, type BodyKind } from '../sim/content/kinds.ts'
 import { type Branch } from '../sim/content/talents.ts'
 import { TUNING } from '../sim/content/tuning.ts'
@@ -140,7 +141,7 @@ export function lookAround(mind: Mind, known: Known, atlas: Atlas, send: (order:
   for (const seen of enemies) {
     const away = distance(seen, atlas.core)
     if (away >= round) continue
-    threatSize += seen.kind === 'champion' ? AI.army.smallRaid : populationOf(seen)
+    threatSize += isHero(seen.kind) ? AI.army.smallRaid : populationOf(seen)
     if (!threat) threat = seen
     else {
       const by = away - distance(threat, atlas.core)

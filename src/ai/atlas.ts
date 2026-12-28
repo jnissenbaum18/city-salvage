@@ -84,12 +84,21 @@ export function nodesByDistance({ known, before }: Atlas, from: Point, wanted: (
     .map(({ node }) => node)
 }
 
+/** The first tile of something this size centred on a place. Halves go as its Team faces, or one Team would look a tile further. */
+export function firstNear({ known, forward }: Atlas, at: Point, size: number): Tile {
+  const { width, height, tile } = known.map
+  const [x, y] = [at.x / tile - size / 2, at.y / tile - size / 2]
+  return forward > 0
+    ? { x: Math.round(x), y: Math.round(y) }
+    : { x: width - size - Math.round(width - size - x), y: height - size - Math.round(height - size - y) }
+}
+
 /** Somewhere for a building near a place, with room to walk round it and off what the factory needs. */
 export function openSpot(atlas: Atlas, kind: BuildingKind, near: Point, keptClear: ReadonlySet<number>): Tile | null {
   const { known, planning, before } = atlas
   const { map } = known
   const { size } = buildingOf(kind)
-  const middle = { x: Math.round(near.x / map.tile - size / 2), y: Math.round(near.y / map.tile - size / 2) }
+  const middle = firstNear(atlas, near, size)
   const spots: { first: Tile; at: Point; away: number }[] = []
   for (let dy = -AI.build.spotRound; dy <= AI.build.spotRound; dy++) {
     for (let dx = -AI.build.spotRound; dx <= AI.build.spotRound; dx++) {

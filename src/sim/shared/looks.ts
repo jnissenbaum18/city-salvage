@@ -17,7 +17,8 @@ const BARRACKS: readonly TalentId[] = [
 
 function forBody(kind: BodyKind): readonly TalentId[] {
   const { role } = bodyOf(kind)
-  if (role === 'champion') return TALENT_IDS.filter((id) => talentOf(id).branch === 'hero')
+  if (role === 'champion') return TALENT_IDS.filter((id) => talentOf(id).hero === kind)
+  if (role === 'turret') return ['toughCasing', 'rapidTurrets', 'failSafe']
   return role === 'army' ? ARMY : role === 'builder' ? BUILDERS : []
 }
 

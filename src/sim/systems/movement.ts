@@ -103,6 +103,13 @@ function slide(world: World, body: Body, to: Point): boolean {
   return false
 }
 
+/** Which way `b` goes from exactly on top of `a`: each back the way its Team came, and a monster the other way. */
+function apart(world: World, a: Body, b: Body): number {
+  if (a.team !== null) return world.teams[a.team].forward
+  if (b.team !== null) return -world.teams[b.team].forward
+  return a.post.x * 2 < world.map.width * world.map.tile ? 1 : -1
+}
+
 /**
  * Overlapping bodies push each other apart, a little sideways too so that head-on walkers get past. The bigger
  * moves less. Every push is worked out before any is made, so the order bodies are listed in changes nothing.
@@ -124,7 +131,7 @@ function separate(world: World, bodies: Body[]): void {
       if (dy >= room || dy <= -room) continue
       const away = Math.hypot(dx, dy)
       if (away >= room) continue
-      const ux = away > 0.01 ? dx / away : a.team === null ? 1 : world.teams[a.team].forward
+      const ux = away > 0.01 ? dx / away : apart(world, a, b)
       const uy = away > 0.01 ? dy / away : 0
       const forA = (rb * rb) / (ra * ra + rb * rb)
       const x = (room - away) * (ux + uy * TUNING.pushSideways)
@@ -138,7 +145,7 @@ function separate(world: World, bodies: Body[]): void {
   bodies.forEach((body, i) => {
     const x = px[i]!
     const y = py[i]!
-    if (!x && !y) return
+    if ((!x && !y) || bodyOf(body.kind).speed === 0) return
     // in a crowd the pushes add up: never more than its own width in a tick
     const scale = Math.min(1, radii[i]! / Math.hypot(x, y))
     slide(world, body, { x: body.x + x * scale, y: body.y + y * scale })

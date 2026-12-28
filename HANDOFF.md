@@ -2,17 +2,15 @@
 
 ## Start here
 
-**The session of 27 and 28 Dec is over: James called it done for now. The rebuild is built (phases 3 to 7 and basic multiplayer), with fixes from James's first playtest, all in `playtest-fixes` for one PR.** It isn't code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
+**The rebuild and the first playtest's fixes are merged into `main` (PR 24, 28 Dec). On top of it, `heroes-and-chains` has four new heroes, iron and coal chains, and the smoothing list's bugs.** None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
-1. **Start from `playtest-fixes`,** the newest (James's playtest of 27 and 28 Dec, on top of `phase-8-multiplayer`), or from `main` once it's merged.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (297, three to four minutes). Needs Node 22.18 or later.
+1. **Start from `heroes-and-chains`,** or from `main` once it's merged.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (348, about five minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`. From two computers: `npm run host`, which prints the links.
-4. **Next: James merges it and plays a scored match with Peter on two computers.** Then [what's left](#still-to-do), with James choosing between smoothing and balance. Don't balance until James asks.
+4. **Next: James plays the heroes and the chains, and says what feels wrong.** A match with Peter hasn't happened yet. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
 6. **Getting work to and from James's repo:** follow [docs/james-git-sync.md](docs/james-git-sync.md). Don't invent another way.
-7. **What Peter was told last:** [discussion, 28 Dec](docs/feedback/2026-12-28-james-discussion-for-peter.md), which has room for his answers. Look there and in `docs/feedback/` for a reply first. Notes for Peter go in that folder.
-8. **Waiting on Peter:** A (no gold for making items), B (the refund rule) and the seven questions of 23 Dec, all in that note.
-9. **What changed last:** [the changes of 27 and 28 Dec](#changes-of-27-and-28-dec).
+7. **What was built last, and who decided what:** [heroes and chains, 28 Dec](docs/feedback/2026-12-28-heroes-and-chains.md). It has questions for Peter, and so does [the discussion before it](docs/feedback/2026-12-28-james-discussion-for-peter.md). Look in `docs/feedback/` for replies.
 
 ### Done
 
@@ -28,6 +26,18 @@
 | 7. Full PvE | `phase-7-pve` | AI teammates' roles (a Lobby setting gives them to opponents too), pause, speed, sound, alarms on the minimap | **Not yet:** review waived. No balance runs or scored playtest, so the prototype isn't retired |
 | 8. Basic multiplayer | `phase-8-multiplayer` | Together against AI and against each other over a network, rejoining by reload or reopening, slow connections catch up | **Not yet:** review waived |
 | Playtest fixes | `playtest-fixes` | The Build menu closes on choosing, the compact interface, and three bug fixes | Interface approved. The three fixes were asked for, not yet played |
+| Heroes and chains | `heroes-and-chains` | Five heroes, iron, coal and nine new buildings, AI that uses both, and bugs 4, 13 and 16, with 14 improved | **Not yet** |
+
+### What heroes and chains built
+
+- **Heroes:** `src/sim/content/heroes.ts` (who they are), `content/abilities.ts` (what they do), `content/talents.ts` (their Branches), `src/sim/systems/abilities.ts`, `systems/turrets.ts`, `src/client/hero-shapes.ts`, `scenarios/heroes.ts`. A new ability is usually only data: it's made of parts such as `harm`, `push` and `barrier`. The Captain's kind is still called `champion` in code.
+- **Fair by design:** everything that moves its own Champion happens first, then every ability on the ground is worked out from the same places, and pushes are added up before anyone moves.
+- **Traps** (`trigger`) are never sent to the other Team. The PvP guard checks it.
+- **Chains:** `content/items.ts`, `content/kinds.ts` (recipes, and `burns` for coal), `systems/factory.ts`, `scenarios/chains.ts`. Its scenarios check every recipe, so a new one is covered as it's added.
+- **AI:** `src/ai/heroes.ts` uses abilities by what they're for (`use`), not by name. It runs iron, and often shells, weapons or steel, and crosses its own lines with Underpasses. **It doesn't build Gearworks or Siege Works, and rarely an Armorer,** so its Catapults come from what its Team starts with and wins.
+- **Side biases found by mirrored AI matches and fixed:** two bodies on exactly the same point went apart eastward, and the AI's half tiles rounded one way. 18 mirrored matches with different heroes then stayed identical for 22 minutes (without the big monster).
+- **Bug 14,** the late ticks: the AI's route searches repeated work and did it all in one look. The worst tick in the same 1v1s went from 364 ms to about 50. In a batch of ten 3v3s, with every core busy, four still had one of 107 to 143 ms.
+- **Tested in a browser (headless Chromium, Linux):** picking a hero, every menu at 1030x458, a Tinker's four abilities, and an ore and coal line to iron by mouse and keys. The other heroes' abilities have scenarios, and haven't been played by hand.
 
 ### Changes of 27 and 28 Dec
 
@@ -66,8 +76,8 @@ The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pus
 
 In what's built:
 
-- AI never builds Walls or Underpasses, and doesn't use contested rock or forest.
-- AI reaches steel only if it gets deep into the Engineer Branch, which most matches don't give points for.
+- AI never builds Walls, Gearworks or Siege Works, and doesn't use contested rock or forest.
+- AI reaches steel and armor plates only if it gets five Steps into the Engineer Branch.
 - The end screen leaves out the prototype's Team totals (monsters, looting) and its share of Orders by Branch. There's no screen shake.
 - There's no security: anyone with a link can join either Team. The three known ways one connection could stall the server are closed. Tested 28 Dec in an otherwise quiet match: with 200 Units the worst took 30 ms a tick at p99, of the 33. At 300 Units constant group moves reach 38 ms, several hostile Players together would add up, and nothing limits how many connections or rooms someone opens.
 - **Small side biases, which James said no to fixing on 28 Dec, ending the session. Don't fix them unless James asks:** placing starts facing east for both Teams' people, a line's last Belt breaks a tie east first, and mixed items spill from the top left.
@@ -100,6 +110,8 @@ In what's built:
 
 | # | Question | Needed by | Claude's suggestion |
 |---|---|---|---|
+| 11 | Does each hero having its own kit and its own Hero Branch feel right? James was asked on 28 Dec and left it blank, so Claude's recommendation was built | More heroes | Keep |
+| 12 | Confirm the rest of [who decided what](docs/feedback/2026-12-28-heroes-and-chains.md#who-decided-what) for heroes and chains: starting goods, the Steelworks talent's new place, and two of one hero on a Team | The playtest | Keep |
 | 8 | Confirm [Claude's readings of 27 Dec](#claudes-readings-of-27-dec-not-confirmed-by-james) | Phase 3's placement and factory | Keep them |
 | 9 | Difficulty from income and timing, now built: income is mines and passive gold only, as in the prototype | The playtest | Keep |
 | 10 | Confirm [Claude's calls while finishing the rebuild](#claudes-calls-while-finishing-the-rebuild-not-confirmed-by-james) | The review | Keep them |
@@ -218,6 +230,7 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | Kill gold is split exactly like XP | James, 26 Dec | Yes, agreed 26 Dec |
 | That split is the general rule for XP, including destroying buildings | James, 26 Dec | Yes, agreed 26 Dec |
 | A building hit in the last 10 seconds can't be removed with `X`, or replaced by a Splitter or Underpass, so kills can't be denied | James, 26 Dec. Replacing is Claude's addition: the same exploit by another key | No |
+| Four new heroes, iron and coal chains, coal as fuel, and made goods for Units, Gear and defenses | James, 28 Dec, from Claude's proposals | No |
 | Production pays when it finishes, never on delivery. Items have no owner | James, 26 Dec | No |
 | Every item made pays XP at every step of a chain, by the split, Fletchers included, and less per item to compensate (5) | James, 27 Dec. The number is Claude's | No |
 | Making items pays no gold | James, 27 Dec | **No: flagged for him** |
@@ -282,7 +295,7 @@ These are the numbered questions in the progress note. Build James's version, an
 | 3 | Multiply other XP numbers by 5 | Yes (Claude's suggestion, not explicitly confirmed by James) |
 | 4 | Fixed inputs and outputs on every factory building | Yes |
 | 5 | Single talents in the tree | Yes. Underpass and Salvage crews can't be skipped on the way down |
-| 6 | Units need factory goods | Not yet: gold, as in the prototype |
+| 6 | Units need factory goods | **Since 28 Dec, yes** for Giants, Outriders, Shieldbearers and Catapults. James chose it, and Peter hasn't answered |
 | 7 | Enemy AI plays the teammates' roles | No. Make it a setting, so it's easy to flip |
 | 8 | Either team may build near contested nodes | Yes, within 230 pixels |
 
@@ -308,20 +321,16 @@ James decided on 26 Dec not to balance either of these yet. Don't tune for them 
 
 James decided on 26 Dec not to fix every bug during the refactor, and to smooth it afterwards. So (Claude's way of doing that) test each phase lightly with type-check, scenarios and one browser pass, fix what stops it being playtested, and list the rest here.
 
-Of the 13 found in phase 2's review, 1, 3, 5 to 12 were fixed while finishing the rebuild, and 2 on 28 Dec. What's left:
+Of the 13 found in phase 2's review, 1, 3, 5 to 12 were fixed while finishing the rebuild, and 2 on 28 Dec. 4, 13 and 16 were fixed with heroes and chains, and 14 is much better.
 
 | # | Bug | Where |
 |---|---|---|
-| 4 | Units resuming different moves in the same tick share one path search, and can take a long detour | `shared` keys in `behavior.ts` |
-| 13 | Small: spawn overlaps in the Combat test, health shown as 131/130, War cry's radius 8 pixels wide, an ability on cooldown still asks where, unaimed casts from a button turn the Champion to the map's corner, Space does nothing while down | Various |
-| 14 | Now and then one tick takes over 100 ms late in a 5v5. The server catches up | AI planning, or garbage collection |
-| 16 | A dragged Belt line can take a staircase where an L would do | `shared/routes.ts` |
+| 14 | Now and then one tick still takes over 100 ms in a team match. The server catches up | AI planning, or garbage collection |
 
 ## Next, not in the PvE rewrite
 
 - **Team requests** (Peter, 23 Dec): see the [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md#next-idea-team-requests-not-built-23-dec-2026). Peter plays James's version before it's built.
 - **PvP polish**, permanent hosting and security. Basic multiplayer comes straight after the rebuild.
-- **Units that need factory goods.**
 
 ## The prototype is not the spec here
 

@@ -2,6 +2,7 @@
 
 import { ticks, type PlayerId } from '../src/sim/basics.ts'
 import { BODIES, BODY_KINDS, bodyOf, type BodyKind } from '../src/sim/content/kinds.ts'
+import { HEROES } from '../src/sim/content/heroes.ts'
 import { TALENT_IDS } from '../src/sim/content/talents.ts'
 import { gearPrice } from '../src/sim/shared/prices.ts'
 import { rewardLoot } from '../src/sim/systems/rewards.ts'
@@ -27,9 +28,9 @@ function killBigMonster(it: Yard, team: 0 | 1 = 0): void {
 }
 
 export const content: Scenarios = {
-  'there are seven army Units, and every talent can be bought': () => {
+  'there are seven army Units, and a Hero Branch of 11 talents for each hero': () => {
     same('seven', BODY_KINDS.filter((kind) => bodyOf(kind).role === 'army').length, 7)
-    same('talents', TALENT_IDS.length, 35)
+    same('talents', TALENT_IDS.length, 24 + 11 * HEROES.length)
   },
 
   'each Unit past the Grunt needs its talent': () => {

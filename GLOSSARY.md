@@ -15,8 +15,24 @@ One to five Players sharing a Core, base, stone, planks, steel, team level and v
 _Avoid_: Crew, side, Party
 
 **Champion**:
-A Player's single character, with four abilities. It respawns at the Core.
-_Avoid_: Hero (that's the Branch), avatar
+A Player's single character in a match, with four abilities. It respawns at the Core.
+_Avoid_: avatar
+
+**Hero**:
+Who a Champion is: Captain, Bulwark, Longshot, Mender or Tinker. Picked in the Lobby, for the whole match. With a capital and "Branch", it's the talent tree, which each hero has its own of.
+_Avoid_: class, character
+
+**Barrier**:
+Damage taken before a body's own health is, for a few seconds.
+_Avoid_: Shield (that's Second wind's, which takes everything)
+
+**Trap**:
+A Snare or Shock mine. The other Team is never shown it.
+_Avoid_: Mine (that's the Gold Mine or Iron Mine)
+
+**Turret**:
+What a Tinker puts up: it stands where it is, takes no Orders, and wears out. A Mortar is one.
+_Avoid_: Tower (that's a building)
 
 **View**:
 Everything a Player is allowed to know at one moment: what their Team knows, plus their own Orders. People and AI get the same kind.
@@ -47,7 +63,7 @@ _Avoid_: Slot
 ### Progression
 
 **Branch**:
-One of the three talent trees: Hero, Army or Engineer. A Player can mix them.
+One of the three talent trees: Hero, Army or Engineer. A Player can mix them. Each hero has a Hero Branch of its own.
 _Avoid_: Class, role, Suit
 
 **Step**:
@@ -107,23 +123,27 @@ A Team's main building. Losing it loses the match. No Player owns it.
 _Avoid_: Truck, nexus, headquarters
 
 **Storage**:
-A building that takes stone, planks and steel, and extends where the Team may build.
+A building that takes every good, and extends where the Team may build.
 _Avoid_: Cargo Hold, drop-off
 
 **Item**:
-One piece of rock, wood, stone, plank, arrow or steel on the move or in a building. It has a type and a place, and never an owner.
+One piece of anything a Belt carries, on the move or in a building: rock, wood, ore, coal, or what's made of them. It has a type and a place, and never an owner.
 _Avoid_: Salvage, package
 
 **Extractor**:
-A Quarry or Lumber Camp: makes raw items from a node.
+A Quarry, Lumber Camp, Iron Mine or Coal Pit: makes raw items from a node.
 _Avoid_: Miner, Robot
+
+**Good**:
+An item that a Core and Storage keep: stone, planks, iron, steel, weapons, armor plates and siege parts. A **made good** is one past planks and stone.
+_Avoid_: Resource
 
 **Gold Mine**:
 A building on a gold vein that pays gold each cycle, with no items or belts.
 _Avoid_: Extractor
 
 **Refinery**:
-A Masonry, Sawmill, Fletcher or Steelworks: turns items into another item. Each item it makes gives XP, and no gold.
+Any building that turns items into another item, such as a Masonry, Smelter or Weaponsmith. Those that work metal burn coal as well. Each item it makes gives XP, and no gold.
 _Avoid_: Fabricator, machine
 
 **Cycle**:
@@ -154,6 +174,10 @@ _Avoid_: Turret
 A stronger defense that fires only while it holds arrows.
 _Avoid_: Turret
 
+**Cannon Tower**:
+The heaviest defense, which fires only while it holds shells. Its shots burst.
+_Avoid_: Turret, Mortar
+
 **Forge**:
 The building that lets the whole Team buy better Gear.
 _Avoid_: Fabricator
@@ -169,7 +193,7 @@ _Avoid_: Salvage, Corpse
 ### Map and match
 
 **Node**:
-A gold vein, rock patch or forest.
+A gold vein, rock patch, forest, iron patch or coal patch.
 _Avoid_: Loot, resource point
 
 **Contested node**:

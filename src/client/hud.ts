@@ -1,7 +1,7 @@
 // The panels of a match: your Champion, abilities, what's selected, the commands, messages, and the end.
 
 import { TICKS_PER_SECOND } from '../sim/basics.ts'
-import { ABILITIES, SLOTS, type Slot } from '../sim/content/abilities.ts'
+import { ABILITIES, isMade, madeFor, SLOTS, type Slot } from '../sim/content/abilities.ts'
 import { countOf, GOODS, ITEMS, ITEM_NAMES, type Counts } from '../sim/content/items.ts'
 import { bodyOf, buildingOf, kindOf, type BuildingKind } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
@@ -178,7 +178,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     const rows = players.map((stats) => {
       const player = view.players.find((p) => p.id === stats.id)!
       const cells = [
-        `${player.name} (${TEAM_LOOK[player.team].name})`,
+        `${player.name}, ${kindOf(player.hero).name} (${TEAM_LOOK[player.team].name})`,
         player.level, stats.kills, stats.deaths, stats.lost, stats.trained, stats.made, stats.mined, stats.fought,
       ]
       return el('tr', '', ...cells.map((value) => el('td', '', String(value))))
@@ -388,7 +388,8 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
         name.textContent = ability ? ABILITIES[ability].name : '–'
         note.textContent = ability && left > 0 ? String(inSeconds(left)) : ''
         made.classList.toggle('off', !ability || left > 0 || !champion)
-        made.title = ability ? `${ABILITIES[ability].about}. Every ${ABILITIES[ability].cooldown}s.` : 'A Hero talent gives it (Tab)'
+        const wait = ability && (isMade(ability) ? madeFor(ability, known.me.picks) : ABILITIES[ability]).cooldown
+        made.title = ability ? `${ABILITIES[ability].name}: ${ABILITIES[ability].about}. Every ${Math.round(wait! * 10) / 10}s.` : 'A Hero talent gives it (Tab)'
       }
 
       stores(known)

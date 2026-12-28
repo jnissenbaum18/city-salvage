@@ -177,7 +177,7 @@ function whoFor(world: World, from: PlayerId, units: EntityId[] | undefined): Bo
   const found: Body[] = []
   for (const id of new Set(units)) {
     const entity = world.entities.get(id)
-    if (entity?.shape === 'body' && entity.owner === from) found.push(entity)
+    if (entity?.shape === 'body' && entity.owner === from && bodyOf(entity.kind).role !== 'turret') found.push(entity)
   }
   return found
 }

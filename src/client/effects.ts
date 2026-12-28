@@ -1,7 +1,8 @@
 // Short-lived marks of what this Team witnessed. Nothing here is invented: it's all from the View's events.
 
-import { ABILITIES } from '../sim/content/abilities.ts'
+import { ABILITIES, isMade, MADE } from '../sim/content/abilities.ts'
 import type { EntityId, Point } from '../sim/basics.ts'
+import { isHero } from '../sim/content/heroes.ts'
 import { kindOf } from '../sim/content/kinds.ts'
 import type { View } from '../sim/view.ts'
 import { SLANT, sideLook } from './look.ts'
@@ -96,7 +97,7 @@ function drawOne(g: CanvasRenderingContext2D, event: Event, part: number): void 
         const end = Math.min(1, part + 0.4)
         const at = (t: number): [number, number] => [from.x + (to.x - from.x) * t, (from.y + (to.y - from.y) * t) * SLANT - up * (1 - t) - 12 * t]
         g.strokeStyle = team === null ? color : '#eaf4ff'
-        g.lineWidth = by === 'champion' ? 3 : 4.5
+        g.lineWidth = isHero(by) ? 3 : 4.5
         g.beginPath()
         g.moveTo(...at(part))
         g.lineTo(...at(end))
@@ -124,7 +125,21 @@ function drawOne(g: CanvasRenderingContext2D, event: Event, part: number): void 
       ring(g, event.at.x, event.at.y, ABILITIES.meteor.radius * (0.5 + part * 0.5))
       g.fill()
       return
+    case 'burst': {
+      const { ability, at, radius, team } = event
+      const made = isMade(ability) ? MADE[ability] : null
+      const helps = made && (made.heal || made.healShare || made.barrier || made.haste || made.mend || made.overclock)
+      g.strokeStyle = helps ? '#8dffb6' : sideLook(team).color
+      g.fillStyle = helps ? `rgba(141,255,182,${0.28 * (1 - part)})` : `rgba(255,190,110,${0.4 * (1 - part)})`
+      g.lineWidth = 6 * (1 - part) + 1
+      ring(g, at.x, at.y, Math.max(20, radius) * (0.5 + part * 0.5))
+      g.fill()
+      g.stroke()
+      return
+    }
     case 'cast': {
+      // the others burst where they are, which is drawn as that
+      if (isMade(event.ability)) return
       const ability = ABILITIES[event.ability]
       const radius = 'radius' in ability && event.ability !== 'meteor' ? ability.radius : 40
       g.strokeStyle = event.ability === 'warCry' || event.ability === 'rage' ? '#ff9d3c' : sideLook(event.team).color

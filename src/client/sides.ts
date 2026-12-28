@@ -55,7 +55,7 @@ export function createSides(foesBox: HTMLElement, matesBox: HTMLElement, todoBox
     const branch = top ? el('em', '', `${BRANCH_NAMES[top]} ${stepsIn(player.picks, top)}`) : null
     if (branch && top) branch.style.color = BRANCH_COLOR[top]
     const back = player.respawnAt === null ? null : Math.max(0, Math.ceil((player.respawnAt - view.tick) / TICKS_PER_SECOND))
-    const made = el('div', 'who', swatch, el('b', '', player.name), branch, el('small', '', back === null ? `level ${player.level}` : `back in ${back}s`), more)
+    const made = el('div', 'who', swatch, el('b', '', player.name), el('small', '', kindOf(player.hero).name), branch, el('small', '', back === null ? `level ${player.level}` : `back in ${back}s`), more)
     made.title = player.picks.map((id) => talentOf(id).talent.name).join(', ') || 'No talents yet'
     return made
   }

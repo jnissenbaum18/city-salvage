@@ -1,10 +1,10 @@
 # Hero, Army, Factory
 
-A top-down team strategy game in the browser: League of Legends meets Factorio. Two teams of one to five players each share a base and try to destroy the other team's Core. Everyone has a Champion and puts points into three Branches: Hero, Army and Engineer. The game is player versus AI first, with player versus player to follow.
+A top-down team strategy game in the browser: League of Legends meets Factorio. Two teams of one to five players each share a base and try to destroy the other team's Core. Everyone picks one of five heroes as their Champion, and puts points into three Branches: Hero, Army and Engineer. The game is player versus AI first, with player versus player to follow.
 
 *Working title. The repo is still called `city-salvage`, after the game it replaced.*
 
-**Status:** the rebuild is built, phases 3 to 7 of the [roadmap](docs/roadmap.md) and basic multiplayer. Play alone with or against AI, together against AI, or against each other. James has started playtesting it. It isn't balanced, and hasn't had a scored playtest.
+**Status:** the rebuild is built, phases 3 to 7 of the [roadmap](docs/roadmap.md) and basic multiplayer, and has five heroes and metal chains since. Play alone with or against AI, together against AI, or against each other. James has started playtesting it. It isn't balanced, and hasn't had a scored playtest.
 
 ## Run the rewrite
 
@@ -39,7 +39,8 @@ npm run scenarios   # plays every rule, including the PvP guard
 ## Read first
 
 - [HANDOFF.md](HANDOFF.md): where to start, what's decided, what's open, known bugs.
-- [Discussion for Peter, 28 Dec](docs/feedback/2026-12-28-james-discussion-for-peter.md): the newest, with what changed and the questions for him.
+- [Heroes and longer chains, 28 Dec](docs/feedback/2026-12-28-heroes-and-chains.md): the newest, with the heroes, the recipes, and who decided what.
+- [Discussion for Peter, 28 Dec](docs/feedback/2026-12-28-james-discussion-for-peter.md): what the playtest changed, and the questions for Peter.
 - [Update for Peter, 27 Dec](docs/feedback/2026-12-27-james-update-for-peter.md): the rules of 27 Dec, explained.
 - [Progress for Peter, 26 Dec](docs/ideas/2026-12-26-james-progress-for-peter.md): what changed, and what needs deciding.
 - [Peter's reply, 26 Dec](docs/ideas/2026-12-26-peter-reply-to-james.md): the answers, and a question for James.

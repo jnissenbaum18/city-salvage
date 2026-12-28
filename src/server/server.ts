@@ -257,6 +257,15 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
         if (host) lobby.seats[message.team][message.seat]!.lean = message.lean
         else problem = 'Only the host can change that'
         break
+      case 'setSeatHero':
+        if (host) lobby.seats[message.team][message.seat]!.hero = message.hero
+        else problem = 'Only the host can change that'
+        break
+      case 'hero': {
+        const member = lobby.members.find((m) => m.id === id)
+        if (member) member.hero = message.hero
+        break
+      }
       case 'name': {
         const member = lobby.members.find((m) => m.id === id)
         if (member) member.name = message.name.trim()

@@ -9,6 +9,8 @@ import { BUILDING_KINDS, type BuildingKind } from '../src/sim/content/kinds.ts'
 import { BRANCHES, type Branch } from '../src/sim/content/talents.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import { createWorld } from '../src/sim/world.ts'
+import { pickHeroes } from '../src/ai/heroes.ts'
+import { createRandom } from '../src/sim/random.ts'
 import { DIFFICULTY } from '../src/ai/tuning.ts'
 import { withComputers, type Difficulty } from '../src/ai/computers.ts'
 import { stepsIn } from '../src/sim/shared/talents.ts'
@@ -31,7 +33,8 @@ type Played = {
 }
 
 function play({ seed, size, difficulty }: Job): Played {
-  const setup = TEAMS.flatMap((team) => Array.from({ length: size }, () => ({ name: 'AI', team, ai: true, income: DIFFICULTY[difficulty].income })))
+  const asked = TEAMS.flatMap((team) => Array.from({ length: size }, () => ({ name: 'AI', team, ai: true, income: DIFFICULTY[difficulty].income })))
+  const setup = pickHeroes(asked, createRandom(seed))
   const world = createWorld(seed, setup)
   const match = withComputers(matchFrom(world), setup, difficulty, seed)
   const built: Partial<Record<BuildingKind, number>> = {}

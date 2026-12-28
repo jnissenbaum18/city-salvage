@@ -1,6 +1,7 @@
 // Neither Team is favored: mirrored Orders give a mirrored match, whoever is listed first.
 
 import type { PlayerId, Point, TeamId } from '../src/sim/basics.ts'
+import { HEROES, type HeroKind } from '../src/sim/content/heroes.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
@@ -20,8 +21,8 @@ function twins(world: World): (entity: Entity) => string | null {
   }
 }
 
-export function mirroredMatch(seed: number, size: number, test: 'off' | 'dash' | 'warCry', seconds: number): World {
-  const setup = [...Array.from({ length: size }, () => person(0)), ...Array.from({ length: size }, () => person(1))]
+export function mirroredMatch(seed: number, size: number, test: 'off' | 'dash' | 'warCry', seconds: number, heroes: readonly HeroKind[] = ['champion']): World {
+  const setup = ([0, 1] as const).flatMap((team) => Array.from({ length: size }, (_, i) => ({ ...person(team), hero: heroes[(seed + i) % heroes.length]! })))
   const world = createWorld(seed, setup, undefined, test)
   const match = matchFrom(world)
   const random = createRandom(seed + 400)
@@ -79,6 +80,15 @@ export const fairness: Scenarios = {
       fights += totals[0]!
     }
     check('they fought, so this tested something', fights > 20)
+  },
+
+  'and with every hero, using everything they have': () => {
+    let used = 0
+    for (let seed = 0; seed < 10; seed++) {
+      const world = mirroredMatch(seed, 3, seed % 2 ? 'warCry' : 'dash', 60, HEROES)
+      for (const player of world.players.values()) used += player.stats.kills
+    }
+    check('they fought, so this tested something', used > 50)
   },
 
   'and in a normal match': () => {

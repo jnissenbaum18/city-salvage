@@ -8,6 +8,7 @@ import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre, worldSize } from '../sim/map/shape.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
 import { fromHome } from './atlas.ts'
+import { isChampion, useAbilities } from './heroes.ts'
 import { populationOf, staysHome, type Look } from './mind.ts'
 import { AI } from './tuning.ts'
 
@@ -233,9 +234,14 @@ function campToHunt(look: Look, from: Point, brute: boolean): Point | null {
   return best
 }
 
-function castWell({ known, atlas, send, enemies }: Look, low: boolean): void {
+function castWell(look: Look, low: boolean): void {
+  const { known, atlas, send, enemies } = look
   const { champion, view } = known
   if (!champion) return
+  if (known.me.hero !== 'champion') {
+    useAbilities(look, low)
+    return
+  }
   const rules = AI.champion
   const { abilities, ready } = view.you
   const can = (slot: 'q' | 'w' | 'e' | 'r'): boolean => abilities[slot] !== null && ready[slot] <= view.tick
@@ -256,10 +262,10 @@ function castWell({ known, atlas, send, enemies }: Look, low: boolean): void {
   const quake = known.me.picks.includes('earthquake')
   const slams = quake ? TUNING.growth.earthquakeRadius - 15 : rules.slam
   const close = targets.filter((it) => distance(it, champion) < slams)
-  if (can('w') && (close.length >= 2 || close.some((it) => it.kind === 'champion' || it.team === null))) send({ type: 'cast', slot: 'w', to: at })
+  if (can('w') && (close.length >= 2 || close.some((it) => isChampion(it) || it.team === null))) send({ type: 'cast', slot: 'w', to: at })
   if (can('e') && abilities.e === 'warCry' && targets.filter((it) => distance(it, champion) < ABILITIES.warCry.radius).length > 2)
     send({ type: 'cast', slot: 'e', to: at })
   const worth = targets.filter((it) => it.team !== null)
-  if (can('r') && (worth.length > 4 || worth.some((it) => it.kind === 'champion')))
+  if (can('r') && (worth.length > 4 || worth.some(isChampion)))
     send({ type: 'cast', slot: 'r', to: at })
 }

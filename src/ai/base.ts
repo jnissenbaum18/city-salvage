@@ -3,12 +3,13 @@
 import { distance, ticks, type Point } from '../sim/basics.ts'
 import { GOODS, type Item } from '../sim/content/items.ts'
 import { BUILDING_KINDS, bodyOf, buildingOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
-import { BRANCHES, TREE, type Branch, type Talent } from '../sim/content/talents.ts'
+import type { HeroKind } from '../sim/content/heroes.ts'
+import { BRANCHES, stepsOf, type Branch, type Talent } from '../sim/content/talents.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre } from '../sim/map/shape.ts'
 import { whyNotPlace } from '../sim/shared/placement.ts'
 import { addPrice, GEAR, gearPrice, priced, priceOf, repairPrice, whyShort, type Price } from '../sim/shared/prices.ts'
-import { stepsIn, whyLocked, whyNotBuy, whyUntrainable } from '../sim/shared/talents.ts'
+import { stepsIn, whyLocked, whyNotBuy, whyUntrainable, type Picks } from '../sim/shared/talents.ts'
 import { areaOf, centreOf, indexOf, tilesOf, type Tile } from '../sim/shared/tiles.ts'
 import { factoryGround, fromHome, nodesByDistance, openSpot } from './atlas.ts'
 import { ordersFor, planDigger, planJoin, planPair, planTapped, type Works } from './lines.ts'
@@ -16,19 +17,19 @@ import type { Look } from './mind.ts'
 import { AI } from './tuning.ts'
 
 export function buyTalents({ mind, known, send, enemies }: Look): void {
-  const { picks } = known.me
+  const { picks, hero } = known.me
   let { points } = known.view.you
   const bought = [...picks]
   while (points > 0) {
     const planned = mind.steps.find((branch, i) => {
       const before = mind.steps.slice(0, i).filter((it) => it === branch).length
-      return before === stepsIn(bought, branch) && canBuyNext(bought, Infinity, branch)
+      return before === stepsIn(bought, branch) && canBuyNext(hero, bought, Infinity, branch)
     })
     let branch: Branch | undefined = planned
     // the plan done, or all it could want isn't built yet
-    branch ??= BRANCHES.find((it) => canBuyNext(bought, points, it))
+    branch ??= BRANCHES.find((it) => canBuyNext(hero, bought, points, it))
     if (!branch) return
-    const step = TREE[branch][stepsIn(bought, branch)]!
+    const step = stepsOf(hero, branch)[stepsIn(bought, branch)]!
     if (step.points > points) return
     const talent = choose(step.options, known.view.players.filter((p) => p.team !== known.view.you.team).flatMap((p) => p.picks), enemies.length, mind.random.next())
     send({ type: 'talent', talent: talent.id })
@@ -37,9 +38,9 @@ export function buyTalents({ mind, known, send, enemies }: Look): void {
   }
 }
 
-function canBuyNext(picks: Parameters<typeof whyNotBuy>[0], points: number, branch: Branch): boolean {
-  const step = TREE[branch][stepsIn(picks, branch)]
-  return step !== undefined && step.options.some((talent) => whyNotBuy(picks, points, talent.id) === null)
+function canBuyNext(hero: HeroKind, picks: Picks, points: number, branch: Branch): boolean {
+  const step = stepsOf(hero, branch)[stepsIn(picks, branch)]
+  return step !== undefined && step.options.some((talent) => whyNotBuy(hero, picks, points, talent.id) === null)
 }
 
 /** It answers what the other Team has, and otherwise it's chance. */

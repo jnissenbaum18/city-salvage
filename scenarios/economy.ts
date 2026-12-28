@@ -1,8 +1,8 @@
 // Gold, talents, what Levels give, gifts and training.
 
-import { abilitiesFor } from '../src/sim/content/abilities.ts'
+import { abilitiesFor, HEROES } from '../src/sim/content/heroes.ts'
 import { BODIES, BUILDINGS, TRAINABLE } from '../src/sim/content/kinds.ts'
-import { BRANCHES, TREE } from '../src/sim/content/talents.ts'
+import { BRANCHES, stepsOf } from '../src/sim/content/talents.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { priceOf } from '../src/sim/shared/prices.ts'
 import { giveXp, rewardKill, standingsOf } from '../src/sim/systems/rewards.ts'
@@ -115,8 +115,9 @@ export const economy: Scenarios = {
     same('two needed', it.ask({ type: 'talent', talent: 'earthquake' }), ['Earthquake needs 2 points'])
   },
 
-  'the Branches cost 11, 12 and 11 points': () => {
-    same('totals', BRANCHES.map((branch) => TREE[branch].reduce((sum, step) => sum + step.points, 0)), [11, 12, 11])
+  'the Branches cost 11, 12 and 11 points, whoever your hero is': () => {
+    for (const hero of HEROES)
+      same(hero, BRANCHES.map((branch) => stepsOf(hero, branch).reduce((sum, step) => sum + step.points, 0)), [11, 12, 11])
   },
 
   'E and R come from talents': () => {
@@ -124,7 +125,7 @@ export const economy: Scenarios = {
     it.player().points = 9
     for (const talent of ['brawler', 'warCry', 'tripleBolt', 'rage'] as const) it.ask({ type: 'talent', talent })
     same('E and R', [it.player().abilities.e, it.player().abilities.r], ['warCry', 'rage'])
-    same('none without', abilitiesFor([]).r, null)
+    same('none without', abilitiesFor('champion', []).r, null)
   },
 
   'the first Engineer talents bring Builders': () => {

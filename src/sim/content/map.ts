@@ -23,7 +23,7 @@ export const MAP = {
   ],
   homeRock: { x: 17, y: 38, w: 4, h: 3 },
   homeForest: { x: 16, y: 24, w: 4, h: 3 },
-  homeIron: { x: 11, y: 20, w: 4, h: 3 },
+  homeIron: { x: 11, y: 21, w: 4, h: 3 },
   /** Behind the Core, so that a raid has to come all the way in for it. */
   homeCoal: { x: 2, y: 31, w: 4, h: 4 },
 

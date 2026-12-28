@@ -12,7 +12,7 @@ import type { MatchPlayer } from './matches.ts'
 
 export function createLobby(): LobbyState {
   const seats = (): Seat[] =>
-    Array.from({ length: TUNING.maxTeamSize }, (_, i) => ({ kind: i === 0 ? 'open' : 'closed', member: null, lean: null }))
+    Array.from({ length: TUNING.maxTeamSize }, (_, i) => ({ kind: i === 0 ? 'open' : 'closed', member: null, lean: null, hero: null }))
   return { host: null, members: [], seats: { 0: seats(), 1: seats() }, playing: false, test: 'off', difficulty: 'normal', roles: false, paused: false, speed: 1 }
 }
 
@@ -26,7 +26,7 @@ export const seatOf = (lobby: LobbyState, id: number): { team: TeamId; seat: Sea
 
 /** `prefer` is the Team their link asked for. */
 export function addMember(lobby: LobbyState, id: number, name: string, prefer: TeamId | null): void {
-  lobby.members.push({ id, name, connected: true })
+  lobby.members.push({ id, name, connected: true, hero: 'champion' })
   pickHost(lobby)
   if (lobby.playing) return
   if (prefer !== null) openForInvited(lobby, prefer)
@@ -97,13 +97,13 @@ export function setupMatch(lobby: LobbyState): Setup {
   for (const team of TEAMS) {
     let size = 0
     let computers = 0
-    for (const { kind, member, lean } of lobby.seats[team]) {
+    for (const { kind, member, lean, hero } of lobby.seats[team]) {
       if (kind === 'closed') continue
       size++
       const person = lobby.members.find((m) => m.id === member)
       players.push(person
-        ? { name: person.name, team, ai: false, member: person.id }
-        : { name: `${AI_NAMES[team][computers++]} (AI)`, team, ai: true, lean, member: null })
+        ? { name: person.name, team, ai: false, hero: person.hero, member: person.id }
+        : { name: `${AI_NAMES[team][computers++]} (AI)`, team, ai: true, lean, hero, member: null })
     }
     if (size === 0) return { problem: 'Both Teams need at least one open or AI seat' }
   }

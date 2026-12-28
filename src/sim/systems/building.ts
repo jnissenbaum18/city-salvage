@@ -208,13 +208,14 @@ export function workReach(body: Body): number {
 export const canWorkOn = (world: World, body: Body, building: Building): boolean => gapTo(world.map, body, building) <= workReach(body)
 
 /** One tick of one worker's work. */
-export function workOn(body: Body, building: Building): void {
+export function workOn(world: World, body: Body, building: Building): void {
+  const times = bodyOf(body.kind).role === 'champion' && picked(world, body, 'fieldEngineer') ? TUNING.growth.fieldEngineer : 1
   body.facing = Math.atan2(building.y - body.y, building.x - body.x)
   if (isBuilt(building)) {
-    building.health = Math.min(building.maxHealth, building.health + RULES.repairPerSecond * TICK)
+    building.health = Math.min(building.maxHealth, building.health + RULES.repairPerSecond * TICK * times)
     return
   }
-  const part = TICK / (buildingOf(building.kind).time ?? 1)
+  const part = (TICK * times) / (buildingOf(building.kind).time ?? 1)
   building.built += part
   building.health = Math.min(building.maxHealth, building.health + building.maxHealth * RULES.siteGains * part)
   if (building.built >= 1 - SAME) building.built = 1

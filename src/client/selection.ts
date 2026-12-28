@@ -63,7 +63,7 @@ export function createSelection() {
       if (!chosen.delete(id)) chosen.add(id)
     },
     /** The selected that take Orders: your own Units. */
-    units: (view: View): EntityId[] => ownBodies(view).filter((e) => chosen.has(e.id)).map((e) => e.id),
+    units: (view: View): EntityId[] => ownBodies(view).filter((e) => chosen.has(e.id) && bodyRole(e.kind) !== 'turret').map((e) => e.id),
     /** A new View: forget what's gone or out of sight, and pick up a Champion that has come back. */
     update(view: View | null): void {
       if (!view) {
@@ -119,6 +119,7 @@ export function createSelection() {
     },
     box(view: View, camera: Camera, a: Point, b: Point, add: boolean): void {
       let found = ownBodies(view).filter((e) => {
+        if (bodyRole(e.kind) === 'turret') return false
         const at = toScreen(camera, e)
         const top = at.y - heightOf(e.kind) * camera.zoom
         return at.x >= Math.min(a.x, b.x) && at.x <= Math.max(a.x, b.x) && at.y >= Math.min(a.y, b.y) && top <= Math.max(a.y, b.y)

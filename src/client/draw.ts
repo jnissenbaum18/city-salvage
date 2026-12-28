@@ -1,7 +1,7 @@
 // One frame of the match. It can only draw what's in the View, the public map, and your own clicks and selection.
 
 import { TICK, TICKS_PER_SECOND, type Point } from '../sim/basics.ts'
-import { ABILITIES } from '../sim/content/abilities.ts'
+import { ABILITIES, furthestOf, isMade, MADE } from '../sim/content/abilities.ts'
 import { ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { buildingOf, kindOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
@@ -11,7 +11,7 @@ import { hasMark } from '../sim/shared/looks.ts'
 import { buildArea } from '../sim/shared/placement.ts'
 import { addPrice, priced, priceOf } from '../sim/shared/prices.ts'
 import { centreOf, hasPorts, indexOf, onGrid, stepFrom, tileUnder, type Dir } from '../sim/shared/tiles.ts'
-import type { Seen } from '../sim/view.ts'
+import type { Seen, View } from '../sim/view.ts'
 import { drawBody } from './body-shapes.ts'
 import { drawBuilding, drawPorts, drawWreck, type BuildingPicture } from './building-shapes.ts'
 import { toScreen, toWorld, type Camera } from './camera.ts'
@@ -105,6 +105,7 @@ export function drawMatch(g: G, scene: Scene): void {
   for (const { entity, at } of flat) paintBuilding(g, scene, entity, at, time)
   for (const { entity, at } of flat) drawCarried(g, scene, entity, at)
   drawLying(g, scene, onScreen)
+  for (const zone of view.zones) if (onScreen(zone)) drawZone(g, zone, view, now)
 
   const brightPorts = mode?.aim === 'place' && (mode.placing.kind === 'belt' || hasPorts(mode.placing.kind))
   for (const { entity } of tall) {
@@ -118,12 +119,14 @@ export function drawMatch(g: G, scene: Scene): void {
     const stats = kindOf(entity.kind)
     if (stats.shape === 'building') {
       if (selection.has(entity.id)) square(g, at, (stats.size * map.tile) / 2 + 3, '#6dff9c')
+      if (entity.hasted) square(g, at, (stats.size * map.tile) / 2, '#ff9d3c')
       continue
     }
     if (selection.has(entity.id)) ring(g, at, stats.radius + 5, '#6dff9c')
     if (stats.role === 'champion') ring(g, at, stats.radius + 8, entity.id === view.you.champion ? '#ffe27a' : sideLook(entity.team).color)
     if (entity.slowed) ring(g, at, stats.radius + 2, '#96dcff')
     if (entity.hasted) ring(g, at, stats.radius + 3, '#ff9d3c')
+    if (entity.barrier) ring(g, at, stats.radius + 6, '#bfe3ff')
   }
   for (const { entity, at } of tall) {
     const stats = kindOf(entity.kind)
@@ -152,6 +155,62 @@ export function drawMatch(g: G, scene: Scene): void {
   const y = Math.min(box.from.y, box.to.y)
   g.fillRect(x, y, Math.abs(box.to.x - box.from.x), Math.abs(box.to.y - box.from.y))
   g.strokeRect(x, y, Math.abs(box.to.x - box.from.x), Math.abs(box.to.y - box.from.y))
+}
+
+const FRIENDLY = ['#8dffb6', '#9fd0ff'] as const
+
+/** Something on the ground: what's coming, what's there, and your own Team's traps. */
+function drawZone(g: G, zone: View['zones'][number], view: View, now: number): void {
+  const ability = zone.ability
+  const made = isMade(ability) ? MADE[ability] : null
+  if (!made) return
+  const ours = zone.team === view.you.team
+  const y = zone.y * SLANT
+  if (made.trigger) {
+    const armed = view.tick >= zone.from
+    g.globalAlpha = armed ? 0.95 : 0.45
+    dot(g, zone.x, y - 2, 8, ability === 'snare' ? '#7a6248' : '#343840')
+    for (let i = 0; i < 6; i++) {
+      const angle = (i / 6) * Math.PI * 2
+      stroke(g, [[zone.x + Math.cos(angle) * 7, y - 2 + Math.sin(angle) * 5], [zone.x + Math.cos(angle) * 13, y - 5 + Math.sin(angle) * 9]], 2.5, '#d5dae3')
+    }
+    if (ability === 'shockMine') dot(g, zone.x, y - 4, 3, Math.floor(now / 400) % 2 ? '#ff5a4a' : '#7a2a24')
+    g.globalAlpha = 1
+    return
+  }
+  const helps = Boolean(made.heal || made.healShare || made.dome)
+  const color = helps ? (made.dome ? FRIENDLY[1] : FRIENDLY[0]) : ability === 'mire' ? '#6b4a2c' : ability === 'magneticStorm' ? '#9f8cff' : ours ? '#9fe0ff' : '#ff7a5c'
+  g.fillStyle = color
+  g.globalAlpha = view.tick < zone.from && !made.every ? 0.18 : ability === 'mire' ? 0.5 : 0.24
+  g.beginPath()
+  g.ellipse(zone.x, y, zone.radius, zone.radius * SLANT, 0, 0, Math.PI * 2)
+  g.fill()
+  g.globalAlpha = 1
+  ring(g, zone, zone.radius, ours ? color : '#ff6b5c')
+  if (made.dome) {
+    g.globalAlpha = 0.16
+    g.beginPath()
+    g.ellipse(zone.x, y, zone.radius, zone.radius * 0.9, 0, Math.PI, 0)
+    g.fill()
+    g.globalAlpha = 1
+  }
+  if (!made.every) return
+  // something going on in it, the same for everyone who sees it
+  for (let i = 0; i < 9; i++) {
+    const part = (now / 700 + i * 0.37) % 1
+    const angle = i * 2.4 + Math.floor(now / 700 + i * 0.37)
+    const out = zone.radius * (0.2 + ((i * 0.31) % 0.75))
+    const [x, at] = [zone.x + Math.cos(angle) * out, y + Math.sin(angle) * out * SLANT]
+    g.globalAlpha = 1 - part
+    if (helps) {
+      g.fillStyle = color
+      g.fillRect(x - 1.5, at - part * 34 - 5, 3, 10)
+      g.fillRect(x - 5, at - part * 34 - 1.5, 10, 3)
+    } else if (ability === 'magneticStorm') stroke(g, [[x, at], [x + 6, at - 12], [x - 3, at - 18], [x + 4, at - 34]], 2.5, '#cfc4ff')
+    else if (ability === 'mire') dot(g, x, at - part * 5, 3 + part * 5, '#8a6238')
+    else stroke(g, [[x + 14 * (1 - part), at - 130 * (1 - part)], [x + 14 * (1 - part) + 4, at - 130 * (1 - part) - 26]], 3, '#ffe0a0')
+  }
+  g.globalAlpha = 1
 }
 
 function ring(g: G, at: Point, radius: number, color: string): void {
@@ -275,12 +334,16 @@ function drawAbove(g: G, entity: Seen, at: Point, { known, selection }: Scene): 
   const top = at.y * SLANT - heightOf(entity.kind) - 6
   const building = stats.shape === 'building'
   const site = building && (entity.built ?? 1) < 1
-  if (champion || site || entity.kind === 'core' || entity.health < entity.maxHealth || selection.has(entity.id)) {
+  if (champion || site || entity.kind === 'core' || entity.health < entity.maxHealth || entity.barrier || selection.has(entity.id)) {
     const width = stats.shape === 'building' ? stats.size * 26 : champion ? 44 : stats.radius * 2.4
     g.fillStyle = 'rgba(10,14,22,.75)'
     g.fillRect(at.x - width / 2 - 1, top - 1, width + 2, 6)
     g.fillStyle = site ? '#ffd23f' : entity.owner === view.you.player ? '#5fe08d' : entity.team === view.you.team ? '#7cc7ff' : entity.team === null ? '#c79bff' : '#ff6b5c'
-    g.fillRect(at.x - width / 2, top, (width * (site ? (entity.built ?? 0) : entity.health / entity.maxHealth)), 4)
+    if (entity.barrier) {
+      g.fillRect(at.x - width / 2, top, (width * entity.health) / entity.maxHealth, 4)
+      g.fillStyle = '#e6f4ff'
+      g.fillRect(at.x - width / 2, top - 4, Math.min(width, (width * entity.barrier) / entity.maxHealth), 3)
+    } else g.fillRect(at.x - width / 2, top, (width * (site ? (entity.built ?? 0) : entity.health / entity.maxHealth)), 4)
   }
   if (building && !site && entity.owner === view.you.player) {
     const wrong = whatsWrong(entity)
@@ -310,8 +373,9 @@ function drawFlying(g: G, { known, viewAt, now }: Scene): void {
   for (const bolt of view.bolts) {
     const x = bolt.x + bolt.dx * since
     const y = bolt.y + bolt.dy * since
-    g.strokeStyle = bolt.team === view.you.team ? '#9fe0ff' : '#ff9a8a'
-    g.lineWidth = 7
+    const heals = isMade(bolt.ability) && MADE[bolt.ability].heal
+    g.strokeStyle = bolt.team !== view.you.team ? '#ff9a8a' : heals ? '#8dffb6' : '#9fe0ff'
+    g.lineWidth = bolt.width > 24 ? 12 : bolt.width < 16 ? 5 : 7
     g.lineCap = 'round'
     g.beginPath()
     g.moveTo(x, y * SLANT - 16)
@@ -370,9 +434,7 @@ function drawAim(g: G, scene: Scene): void {
     const champion = known.champion
     const kind = view.you.abilities[mode.slot]
     if (!champion || !kind) return
-    const ability = ABILITIES[kind]
-    const reach = 'travel' in ability ? ability.travel : 'distance' in ability ? ability.distance : 0
-    ring(g, motion.position(champion, now), reach, 'rgba(255,255,255,.6)')
+    ring(g, motion.position(champion, now), furthestOf(kind, known.me.picks), 'rgba(255,255,255,.6)')
     return
   }
   if (!pointer) return

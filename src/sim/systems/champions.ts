@@ -34,12 +34,25 @@ export function tickRaiders(world: World): void {
   }
 }
 
+/** A Mender's Field medic: friends near it always heal. One is as good as two. */
+export function tickMedics(world: World): void {
+  const { radius, heal } = TUNING.growth.fieldMedic
+  const medics = [...world.players.values()].filter((player) => player.picks.includes('fieldMedic')).flatMap((player) => championOf(world, player.id) ?? [])
+  if (medics.length === 0) return
+  for (const thing of world.entities.values()) {
+    if (thing.shape !== 'body' || thing.health >= thing.maxHealth || bodyOf(thing.kind).role === 'turret') continue
+    if (medics.some((medic) => medic.team === thing.team && distance(medic, thing) < radius))
+      thing.health = Math.min(thing.maxHealth, thing.health + thing.maxHealth * heal * TICK)
+  }
+}
+
 export function championFell(world: World, player: Player): void {
   const { respawn, lateDown } = TUNING.champion
   const now = world.tick / TICKS_PER_SECOND
   let down = Math.min(respawn.most, respawn.base + (respawn.eachMinute * now) / 60)
   const teamMatch = Object.values(world.teams).some((team) => team.size > 1)
   if (teamMatch) down += (lateDown * Math.max(0, now - TUNING.siege.from)) / 60
+  if ([...world.players.values()].some((mate) => mate.team === player.team && mate.picks.includes('swiftRecovery'))) down *= TUNING.growth.swiftRecovery
   player.respawnAt = world.tick + ticks(down)
   player.stats.deaths++
 }

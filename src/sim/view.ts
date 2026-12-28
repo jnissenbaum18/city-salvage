@@ -6,7 +6,8 @@
 //   the Player's  gold, XP, inventory, population, Rally points, and where they're going
 
 import { TEAMS, ticks, type EntityId, type PlayerId, type Point, type Side, type TeamId } from './basics.ts'
-import type { Loadout, Slot } from './content/abilities.ts'
+import { MADE, type AbilityKind, type Loadout, type Slot } from './content/abilities.ts'
+import type { HeroKind } from './content/heroes.ts'
 import type { CombatTest } from './content/combat-test.ts'
 import { eachGood, type Counts, type Good, type Item } from './content/items.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
@@ -34,6 +35,8 @@ export type Seen = {
   maxHealth: number
   slowed: boolean
   hasted: boolean
+  /** Damage its barrier still takes. */
+  barrier: number
   /** How it looks: shared/looks.ts. */
   tier: number
   marks: number
@@ -72,6 +75,7 @@ export type PublicPlayer = {
   name: string
   team: TeamId
   ai: boolean
+  hero: HeroKind
   connected: boolean
   level: number
   picks: TalentId[]
@@ -124,8 +128,10 @@ export type View = {
   /** What lies on ground in sight, by tile. */
   lying: { tile: number; item: Item; count: number }[]
   wrecks: SeenWreck[]
-  bolts: { x: number; y: number; dx: number; dy: number; team: TeamId }[]
+  bolts: { x: number; y: number; dx: number; dy: number; width: number; ability: AbilityKind; team: TeamId }[]
   meteors: { x: number; y: number; landsAt: number; team: TeamId }[]
+  /** Abilities on the ground: your Team's, and the other's in sight that don't hide. */
+  zones: { x: number; y: number; radius: number; ability: AbilityKind; from: number; until: number; team: TeamId }[]
   /** What your Team witnessed since the last update. */
   events: Witnessed[]
   /** Said to you alone since the last update. */
@@ -219,7 +225,7 @@ export function viewFor(world: World, id: PlayerId): View {
       lastKilledBy: world.bigMonster.lastKilledBy,
     },
     players: [...world.players.values()].map((p) => ({
-      id: p.id, name: p.name, team: p.team, ai: p.ai, connected: p.connected, level: p.level, picks: [...p.picks], respawnAt: p.respawnAt,
+      id: p.id, name: p.name, team: p.team, ai: p.ai, hero: p.hero, connected: p.connected, level: p.level, picks: [...p.picks], respawnAt: p.respawnAt,
     })),
     teamLevels: levels,
     entities,
@@ -228,10 +234,13 @@ export function viewFor(world: World, id: PlayerId): View {
     wrecks,
     bolts: world.bolts
       .filter((bolt) => bolt.team === team.id || canSeePoint(map, team, bolt))
-      .map((bolt) => ({ ...rounded(bolt), dx: Math.round(bolt.dx), dy: Math.round(bolt.dy), team: bolt.team })),
+      .map((bolt) => ({ ...rounded(bolt), dx: Math.round(bolt.dx), dy: Math.round(bolt.dy), width: bolt.width, ability: bolt.ability, team: bolt.team })),
     meteors: world.meteors
       .filter((meteor) => meteor.team === team.id || canSeePoint(map, team, meteor))
       .map((meteor) => ({ ...rounded(meteor), landsAt: meteor.landsAt, team: meteor.team })),
+    zones: world.zones
+      .filter((zone) => zone.team === team.id || (!MADE[zone.ability].trigger && canSeePoint(map, team, zone)))
+      .map((zone) => ({ ...rounded(zone), radius: zone.radius, ability: zone.ability, from: zone.nextAt, until: zone.endsAt, team: zone.team })),
     events: [...team.events],
     told: [...player.told],
     result: world.winner === null ? null : {
@@ -257,7 +266,8 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
     health: monster ? Math.ceil((entity.health / entity.maxHealth) * 100) : Math.ceil(entity.health),
     maxHealth: monster ? 100 : Math.ceil(entity.maxHealth),
     slowed: body !== null && (body.slowUntil > world.tick || body.stunUntil > world.tick),
-    hasted: body !== null && (body.cryUntil > world.tick || body.rageUntil > world.tick),
+    hasted: entity.shape === 'body' ? entity.cryUntil > world.tick || entity.rageUntil > world.tick : entity.overclockUntil > world.tick,
+    barrier: body !== null && body.barrierUntil > world.tick ? Math.ceil(body.barrier) : 0,
     ...lookOf(world, entity, levels),
   }
   if (entity.shape === 'body') {
