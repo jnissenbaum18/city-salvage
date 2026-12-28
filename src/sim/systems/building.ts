@@ -108,6 +108,9 @@ export function build(world: World, player: Player, kind: BuildingKind, first: T
 export function buildLine(world: World, player: Player, kind: BuildingKind, dragged: readonly Tile[], turn: Dir | null): string | null {
   if (!BUILDABLE.includes(kind) || !buildingOf(kind).line) return "That isn't laid in lines"
   if (!dragged.every((tile) => onGrid(world.map, tile))) return 'Off the map'
+  // as a drag is. With gaps, one line could ask for hundreds of searches
+  if (!dragged.every((tile, i) => i === 0 || Math.abs(tile.x - dragged[i - 1]!.x) + Math.abs(tile.y - dragged[i - 1]!.y) <= 1))
+    return 'A line goes one tile at a time'
   const lines = lineWorldFor(world, player)
   const laid = kind === 'belt'
     ? layBelts(lines, dragged, turn)

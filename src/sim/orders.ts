@@ -63,6 +63,34 @@ export function orderKey(order: Order): string | null {
   }
 }
 
+/**
+ * One tick's Orders from one Player, without what later ones overrule: each Unit walks only where the last
+ * Order to move it says, so overlapping groups can't ask for a search each.
+ */
+export function withoutOverruled(world: World, player: Player, orders: readonly Order[]): Order[] {
+  const claimed = new Set<EntityId>()
+  const kept: Order[] = []
+  for (let i = orders.length - 1; i >= 0; i--) {
+    const order = orders[i]!
+    if (order.type !== 'move' && order.type !== 'attackMove' && order.type !== 'stop') {
+      kept.push(order)
+      continue
+    }
+    const named = order.units ?? [player.champion]
+    const left = named.filter((id) => !claimed.has(id))
+    if (left.length === 0) continue
+    kept.push(left.length === named.length ? order : { ...order, units: left })
+    for (const id of left) {
+      const body = world.entities.get(id)
+      if (body?.shape !== 'body' || body.owner !== player.id) continue
+      // Builders don't attack-move, so an earlier move of theirs stands
+      if (order.type === 'attackMove' && bodyOf(body.kind).role === 'builder') continue
+      claimed.add(id)
+    }
+  }
+  return kept.reverse()
+}
+
 export function applyOrder(world: World, from: PlayerId, order: Order): void {
   const player = world.players.get(from)
   if (!player) return

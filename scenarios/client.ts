@@ -3,8 +3,11 @@ import { createControls } from '../src/client/controls.ts'
 import { createMotion } from '../src/client/motion.ts'
 import { createSelection } from '../src/client/selection.ts'
 import { EDGE_BAND, edgePush } from '../src/client/edges.ts'
+import { extendDrag, startPlacing } from '../src/client/placing.ts'
+import { parseToServer } from '../src/protocol.ts'
+import { createRandom } from '../src/sim/random.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
-import { same, type Scenarios } from './harness.ts'
+import { check, same, type Scenarios } from './harness.ts'
 import { BLUE, yard } from './yard.ts'
 
 export const client: Scenarios = {
@@ -15,6 +18,24 @@ export const client: Scenarios = {
     same('top', at(400, 0), { x: 0, y: -1 })
     same('bottom', at(400, 599), { x: 0, y: 1 })
     same('corner', at(799, 599), { x: 1, y: 1 })
+  },
+
+  'every drag the browser can make is a line the server takes': () => {
+    const it = yard()
+    const known = knownFrom(it.match.view(BLUE), it.world.map)
+    const random = createRandom(12)
+    const { width, height, tile } = it.world.map
+    for (let drag = 0; drag < 400; drag++) {
+      const placing = startPlacing(drag % 2 ? 'belt' : 'wall')
+      // jumps, turns back, crosses itself, and leaves the map, as a fast mouse does
+      for (let i = 0; i < random.whole(1, 12); i++)
+        extendDrag(known, placing, { x: random.whole(-90, width * tile + 90), y: random.whole(-90, height * tile + 90) })
+      const path = placing.path!
+      const said = it.ask({ type: 'line', kind: placing.kind, path, turn: null })
+      check(`drag ${drag} of ${path.length} tiles`, !said.includes('A line goes one tile at a time') && !said.includes('Off the map'))
+      const message = JSON.stringify({ type: 'order', order: { type: 'line', kind: placing.kind, path, turn: null } })
+      check(`drag ${drag} fits in a message`, parseToServer(message) !== null)
+    }
   },
 
   'choosing a building closes the Build menu, by click or by letter, and keeps placing': () => {

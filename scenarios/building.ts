@@ -193,6 +193,25 @@ export const building: Scenarios = {
     same('empty', it.ask({ type: 'remove', target: house.id }), [])
   },
 
+  'a line goes a tile at a time, so nobody can ask for hundreds of searches': () => {
+    for (const kind of ['belt', 'wall'] as const) {
+      const it = yard()
+      const gold = it.player().gold
+      const said = it.ask({ type: 'line', kind, path: [it.spot(1, 1), it.spot(4, 1)], turn: null })
+      same(`${kind}: told`, said, ['A line goes one tile at a time'])
+      near(`${kind}: nothing paid`, it.player().gold, gold + TUNING.income.passive / 30, 1e-6)
+    }
+  },
+
+  'a few lines a tick from one Player, and no more': () => {
+    const it = yard()
+    it.learn(0, 'bigCrew')
+    it.player().gold = 999
+    for (let i = 0; i < 8; i++) it.match.send(it.player().id, { type: 'line', kind: 'belt', path: [it.spot(1, i - 3)], turn: null })
+    it.match.tick()
+    same('laid', [...it.world.entities.values()].filter((e) => e.kind === 'belt').length, TUNING.limits.linesATick)
+  },
+
   'dragging over your own Belt turns it, for nothing': () => {
     const it = yard()
     const belt = it.stand('belt', it.spot(1, 1))

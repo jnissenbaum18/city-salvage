@@ -5,6 +5,7 @@ import { changesBetween } from '../changes.ts'
 import type { LobbyState } from '../lobby-state.ts'
 import { parseToServer, type ToClient, type ToServer } from '../protocol.ts'
 import { TICKS_PER_SECOND, type PlayerId, type Point } from '../sim/basics.ts'
+import { TUNING } from '../sim/content/tuning.ts'
 import { worldSize, type Grid } from '../sim/map/shape.ts'
 import type { Match } from '../sim/match.ts'
 import type { View } from '../sim/view.ts'
@@ -57,6 +58,20 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
   let nextMember = 1
   const rooms = new Map<string, Room>()
   const clients = new Map<Connection, Client>()
+  /** What each connection may still say, as of a tick. */
+  const allowance = new Map<Connection, { left: number; at: number }>()
+
+  /** Counted before anything is read, as reading is most of what a flood costs. */
+  function mayListen(to: Connection): boolean {
+    const { messageBurst, messagesATick } = TUNING.limits
+    let may = allowance.get(to)
+    if (!may) allowance.set(to, (may = { left: messageBurst, at: now }))
+    may.left = Math.min(messageBurst, may.left + (now - may.at) * messagesATick)
+    may.at = now
+    if (may.left < 1) return false
+    may.left--
+    return true
+  }
 
   const send = (client: Client, message: ToClient) => client.connection.send(JSON.stringify(message))
   const tellRoom = (room: Room) => { for (const client of room.clients.values()) send(client, { type: 'lobby', lobby: room.lobby }) }
@@ -107,6 +122,7 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
   }
 
   function disconnected(connection: Connection): void {
+    allowance.delete(connection)
     const client = clients.get(connection)
     if (!client) return
     clients.delete(connection)
@@ -287,6 +303,7 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
 
   return {
     receive(from, text) {
+      if (!mayListen(from)) return
       const message = parseToServer(text)
       if (!message) return
       const client = clients.get(from)

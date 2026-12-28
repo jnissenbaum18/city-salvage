@@ -137,6 +137,13 @@ export const TUNING = {
   room: { base: 150, eachStorage: 150 },
   /** An inventory holds this many items in all. A removed building's have to fit. */
   inventory: { holds: 20, reach: 100 },
+  /** Against a hostile browser, and well past what anyone playing reaches. */
+  limits: {
+    linesATick: 4,
+    /** From one connection: this many at once, then this many more a tick. */
+    messageBurst: 240,
+    messagesATick: 4,
+  },
   population: { start: 8, eachTeamLevel: 3, house: 4, houseForTeammates: 0.5, horde: 12 },
   prices: { thrifty: 0.75, masterBuilder: 0.7, drill: 0.8 },
 
