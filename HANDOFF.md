@@ -7,10 +7,10 @@
 1. **Start from `main`,** or from `heroes-and-chains` if it isn't merged yet.
 2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (377, about three minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`. From two computers: `npm run host`, which prints the links.
-4. **Next: James and Peter play it.** James has played it against AI, and a match with Peter hasn't happened yet. Ask what felt wrong. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
+4. **Next: the 3v3 demo, one Role each.** Peter and James played together over the internet on 29 Dec, had a great time, and agreed on this. **Read [the plan](docs/feedback/2026-12-29-3v3-demo-plan.md), then take a ticket from [the milestone](https://github.com/jnissenbaum18/city-salvage/milestone/1)** that's assigned to the person you work for and isn't blocked. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
 6. **Getting work to and from James's repo:** follow [docs/james-git-sync.md](docs/james-git-sync.md). Don't invent another way.
-7. **What was built last, and every question for Peter:** [the evening update, 28 Dec](docs/feedback/2026-12-28-evening-update-for-peter.md). **The big one is what a team does without an Engineer.** **Peter's first playtest, set out for a discussion with James, is in [the note of 29 Dec](docs/feedback/2026-12-29-peter-playtest-to-discuss.md)**: nothing in it is decided until its last table is filled in. Look in `docs/feedback/` for replies. Who decided what is in [siege and Walls](docs/feedback/2026-12-28-siege-and-walls.md) and [heroes and chains](docs/feedback/2026-12-28-heroes-and-chains.md).
+7. **What was built last, and every question for Peter:** [the evening update, 28 Dec](docs/feedback/2026-12-28-evening-update-for-peter.md). **The big one is what a team does without an Engineer.** **Peter's first playtest, set out for a discussion with James, is in [the note of 29 Dec](docs/feedback/2026-12-29-peter-playtest-to-discuss.md)**: what came of it is in its last table and in the 3v3 plan. Look in `docs/feedback/` for replies. Who decided what is in [siege and Walls](docs/feedback/2026-12-28-siege-and-walls.md) and [heroes and chains](docs/feedback/2026-12-28-heroes-and-chains.md).
 
 ### Done
 
@@ -262,6 +262,10 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 
 | Decision | Who | Has Peter seen it? |
 |---|---|---|
+| **3v3 with strict Roles:** one Hero, one Army and one Engineer player a Team, each doing only that. Not built yet, like the next three | Peter and James, 29 Dec | Yes |
+| Only the Hero player has a Champion. The Engineer trains workers at the Core | Peter and James, 29 Dec | Yes |
+| Only the Engineer builds, and can't build Towers. What defends a base instead is [open](https://github.com/jnissenbaum18/city-salvage/issues/42) | Peter and James, 29 Dec | Yes |
+| The Core trains one of each Unit at a time, and the Army player queues them all. Barracks add more at once, and need goods brought by Belt | Peter and James, 29 Dec | Yes |
 | Park the Truck game and build Hero, Army, Factory | Peter and James, 22 Dec | Yes |
 | The earner keeps half of mining and kill XP | Peter proposed 24 Dec, James agreed 26 Dec | Their proposal |
 | All XP and gold from fighting comes on the kill, never for hits, as in MOBAs | James, 26 Dec | Yes, agreed 26 Dec. It replaces their "damage XP stays personal" |
@@ -274,7 +278,7 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | Buildings show what's in them, and items are dragged in and out, as in Factorio. Anyone on the Team may, whoever owns the building | James, 28 Dec | No |
 | A better look on the same Canvas 2D, not high fidelity, with the old look in the Menu | James, 28 Dec | No |
 | Two teammates may pick the same hero, and each hero has its own kit and Branch | Claude's default, James agreed 28 Dec | No |
-| An Engineer is meant to be crucial. What a Team without one does is open | James, 28 Dec | **No: ask Peter** |
+| An Engineer is meant to be crucial. In the 3v3 every Team has one, so what a Team without one does only matters in today's mode | James, 28 Dec. The 3v3 is Peter and James, 29 Dec | Yes |
 | Four new heroes, iron and coal chains, coal as fuel, and made goods for Units, Gear and defenses | James, 28 Dec, from Claude's proposals | No |
 | Production pays when it finishes, never on delivery. Items have no owner | James, 26 Dec | No |
 | Every item made pays XP at every step of a chain, by the split, Fletchers included, and less per item to compensate (5) | James, 27 Dec. The number is Claude's | No |

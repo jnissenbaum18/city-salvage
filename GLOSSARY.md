@@ -22,6 +22,10 @@ _Avoid_: avatar
 Who a Champion is: Captain, Bulwark, Longshot, Mender or Tinker. Picked in the Lobby, for the whole match. With a capital and "Branch", it's the talent tree, which each hero has its own of.
 _Avoid_: class, character
 
+**Role**:
+The one part of the game a Player has in a 3v3 with strict Roles: Hero, Army or Engineer. Agreed 29 Dec 2026, not built yet. Only the Hero player has a Champion.
+_Avoid_: Class, Branch (that's a talent tree)
+
 **Barrier**:
 Damage taken before a body's own health is, for a few seconds.
 _Avoid_: Shield (that's Second wind's, which takes everything)

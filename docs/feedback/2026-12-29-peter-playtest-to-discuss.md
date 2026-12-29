@@ -107,16 +107,16 @@ Peter hasn't scored the match on the [scorecard](../scorecard.md) yet either.
 
 ## What we decided
 
-*Fill this in during the call.*
+*From Peter's notes on the session. The whole plan, with tickets: [the 3v3 demo](2026-12-29-3v3-demo-plan.md).*
 
 | | Decision |
 |---|---|
-| 1. Teaching the game | |
-| 2. Early conflict | |
-| 3. No Engineer | |
-| 4. Hero alone | |
-| 5. Unit upgrades | |
-| 6. Population limit | |
-| 7. Bigger teams | |
-| 8. Enemy score | |
-| **What gets built next** | |
+| 1. Teaching the game | Not in the notes |
+| 2. Early conflict | Try neutral waves that attack the base |
+| 3. No Engineer | Every Team in the 3v3 has one |
+| 4. Hero alone | Yes: the Hero is its own Role, and buys items at the Core |
+| 5. Unit upgrades | Not in the notes |
+| 6. Population limit | Not in the notes |
+| 7. Bigger teams | 3v3 is next, one Role each. Map size is judged in its playtest |
+| 8. Enemy score | Not in the notes |
+| **What gets built next** | **The 3v3 demo** |
