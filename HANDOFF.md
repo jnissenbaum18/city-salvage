@@ -10,7 +10,7 @@
 4. **Next: James and Peter play it.** James has played it against AI, and a match with Peter hasn't happened yet. Ask what felt wrong. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
 6. **Getting work to and from James's repo:** follow [docs/james-git-sync.md](docs/james-git-sync.md). Don't invent another way.
-7. **What was built last, and every question for Peter:** [the evening update, 28 Dec](docs/feedback/2026-12-28-evening-update-for-peter.md). **The big one is what a team does without an Engineer.** Look there and in `docs/feedback/` for replies. Who decided what is in [siege and Walls](docs/feedback/2026-12-28-siege-and-walls.md) and [heroes and chains](docs/feedback/2026-12-28-heroes-and-chains.md).
+7. **What was built last, and every question for Peter:** [the evening update, 28 Dec](docs/feedback/2026-12-28-evening-update-for-peter.md). **The big one is what a team does without an Engineer.** **Peter's first playtest, set out for a discussion with James, is in [the note of 29 Dec](docs/feedback/2026-12-29-peter-playtest-to-discuss.md)**: nothing in it is decided until its last table is filled in. Look in `docs/feedback/` for replies. Who decided what is in [siege and Walls](docs/feedback/2026-12-28-siege-and-walls.md) and [heroes and chains](docs/feedback/2026-12-28-heroes-and-chains.md).
 
 ### Done
 
@@ -373,6 +373,7 @@ Of the 13 found in phase 2's review, 1, 3, 5 to 12 were fixed while finishing th
 | # | Bug | Where |
 |---|---|---|
 | 14 | Now and then one tick still takes over 100 ms in a team match. The server catches up | AI planning, or garbage collection |
+| 17 | A Builder that's repairing ignores new building orders until the repair ends: up to 49 seconds in a test with the Core at half health (29 Dec) | `actBuilder` keeps its `job` until `needsWork` is false |
 
 ## Next, not in the PvE rewrite
 

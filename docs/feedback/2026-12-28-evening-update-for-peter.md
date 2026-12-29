@@ -49,7 +49,7 @@ Answer here or in a new file in this folder. The letters and the numbers 1 to 8 
 
 ### Peter's answers
 
-*Not answered yet.*
+*Not answered yet. Peter has played it once: [notes to discuss, 29 Dec](2026-12-29-peter-playtest-to-discuss.md).*
 
 ## What changed
 
