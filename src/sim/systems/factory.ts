@@ -1,8 +1,8 @@
 // Belts and the buildings they feed. An item is a type and a place, and moving it never pays.
 
 import { distance, TICK, TICKS_PER_SECOND } from '../basics.ts'
-import { isGood, ITEMS, type Item } from '../content/items.ts'
-import { buildingOf, type Recipe } from '../content/kinds.ts'
+import { FUELS, isGood, ITEMS, type Item } from '../content/items.ts'
+import { buildingOf, takesItem, type Recipe } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { DIRS, hasTile, indexOf, onGrid, opposite, portsOf, sameTile, stepFrom, type Dir, type Tile } from '../shared/tiles.ts'
 import { championOf, footprint, type Body, type Building, type World } from '../world.ts'
@@ -119,7 +119,7 @@ export function receive(world: World, to: Building, item: Item, from: Building, 
     return true
   }
   const { takes } = buildingOf(to.kind)
-  if (!takes?.items.includes(item) || (to.stock[item] ?? 0) >= takes.each) return false
+  if (!takes || !takesItem(to.kind, item) || (to.stock[item] ?? 0) >= takes.each) return false
   if (!portsOf(to.kind, footprint(world.map, to), to.dir).in.some((port) => sameTile(port, at))) return false
   to.stock[item] = (to.stock[item] ?? 0) + 1
   return true
@@ -134,13 +134,16 @@ function tickMaker(world: World, building: Building, recipe: Recipe, times: numb
   if (building.work === null) {
     if (building.ready + recipe.amount > recipe.holds) return // backed up, so it stops earning
     const lights = recipe.burns !== undefined && building.fuel === 0
-    const needed = (item: Item): number => (recipe.from[item] ?? 0) + (lights && item === 'coal' ? 1 : 0)
+    // a fuel that's an ingredient as well only burns if there's one to spare
+    const fuel = lights ? FUELS.find(({ item }) => (building.stock[item] ?? 0) > (recipe.from[item] ?? 0)) : undefined
+    if (lights && !fuel) return
+    const needed = (item: Item): number => (recipe.from[item] ?? 0) + (fuel?.item === item ? 1 : 0)
     if (ITEMS.some((item) => (building.stock[item] ?? 0) < needed(item))) return
     for (const item of ITEMS) {
       const used = needed(item)
       if (used) building.stock[item] = building.stock[item]! - used
     }
-    if (recipe.burns !== undefined) building.fuel = (lights ? recipe.burns : building.fuel) - 1
+    if (recipe.burns !== undefined) building.fuel = (fuel ? recipe.burns * fuel.worth : building.fuel) - 1
     building.work = 0
   }
   building.work += TICK * times

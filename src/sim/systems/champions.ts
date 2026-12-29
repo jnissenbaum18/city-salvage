@@ -47,11 +47,9 @@ export function tickMedics(world: World): void {
 }
 
 export function championFell(world: World, player: Player): void {
-  const { respawn, lateDown } = TUNING.champion
+  const { respawn } = TUNING.champion
   const now = world.tick / TICKS_PER_SECOND
   let down = Math.min(respawn.most, respawn.base + (respawn.eachMinute * now) / 60)
-  const teamMatch = Object.values(world.teams).some((team) => team.size > 1)
-  if (teamMatch) down += (lateDown * Math.max(0, now - TUNING.siege.from)) / 60
   if ([...world.players.values()].some((mate) => mate.team === player.team && mate.picks.includes('swiftRecovery'))) down *= TUNING.growth.swiftRecovery
   player.respawnAt = world.tick + ticks(down)
   player.stats.deaths++

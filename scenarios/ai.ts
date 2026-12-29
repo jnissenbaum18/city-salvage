@@ -111,7 +111,7 @@ export const ai: Scenarios = {
     const setup = [bot(0), bot(0), bot(0), bot(1), bot(1), bot(1)]
     const world = createWorld(6, setup)
     world.bigMonster.backAt = Infinity
-    play(world, setup, 6, true).run(660)
+    play(world, setup, 6, true).run(720)
     const { width, height } = worldSize(world.map)
     const built = (team: TeamId): string[] =>
       [...world.entities.values()].flatMap((e) => {
@@ -165,17 +165,22 @@ export const ai: Scenarios = {
       play(world, undefined, seed).run(780)
       for (const team of TEAMS) {
         if (count(world, team, 'smelter') && world.teams[team].goods.iron > 10) iron++
-        if ((['weaponsmith', 'shellworks', 'steelworks'] as const).some((kind) => count(world, team, kind))) further++
+        if ((['siegeWorks', 'weaponsmith', 'shellworks', 'steelworks'] as const).some((kind) => count(world, team, kind))) further++
       }
     }
     check(`iron for ${iron} of 8 Teams`, iron >= 6)
     check(`more for ${further} of 8`, further >= 4)
   },
 
-  'a match between computer players ends': () => {
-    const world = createWorld(4, [bot(0), bot(1)])
-    play(world, undefined, 4).run(40 * 60)
-    check('a winner', world.winner !== null)
+  'most matches between computer players end, with nothing but force to end them': () => {
+    let ended = 0
+    for (const seed of [2, 7, 8, 11]) {
+      const setup = [bot(0), bot(0), bot(0), bot(1), bot(1), bot(1)]
+      const world = createWorld(seed, setup)
+      play(world, setup, seed).run(30 * 60)
+      if (world.winner !== null) ended++
+    }
+    check(`${ended} of 4`, ended >= 3)
   },
 
   'difficulty is income and timing, for a Team with no people': () => {

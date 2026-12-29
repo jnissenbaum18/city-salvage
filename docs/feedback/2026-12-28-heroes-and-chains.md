@@ -1,5 +1,7 @@
 # Heroes and longer chains (28 Dec 2026)
 
+> **Newer: [breaking bases and Walls you carry](2026-12-28-siege-and-walls.md).** Logs burn too, and there's a Trebuchet.
+
 *Written by Claude for James and Peter. It follows the [discussion of 28 Dec](2026-12-28-james-discussion-for-peter.md).*
 
 James's two biggest complaints were that every Champion was the same, and that the factory had too little to build. Both are addressed on the branch `heroes-and-chains`. Nothing here is balanced, and nobody has played it in a real match.

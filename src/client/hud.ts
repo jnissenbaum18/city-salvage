@@ -3,15 +3,16 @@
 import { TICKS_PER_SECOND } from '../sim/basics.ts'
 import { ABILITIES, isMade, madeFor, SLOTS, type Slot } from '../sim/content/abilities.ts'
 import { countOf, GOODS, ITEMS, ITEM_NAMES, type Counts } from '../sim/content/items.ts'
-import { bodyOf, buildingOf, kindOf, type BuildingKind } from '../sim/content/kinds.ts'
+import { bodyOf, buildingOf, CARRIED, kindOf, placedBy, type BuildingKind } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
-import { addPrice, priced, repairPrice } from '../sim/shared/prices.ts'
+import { addPrice, priced, priceOf, repairPrice, whyShort } from '../sim/shared/prices.ts'
 import type { Seen, View } from '../sim/view.ts'
-import { offersFor, priceText, recipeText, usedBy, type Offer } from './commands.ts'
+import { offersFor, priceText, recipeText, usedBy, WALL_KEY, type Offer } from './commands.ts'
 import type { Controls, Mode } from './controls.ts'
 import { button, createPanel, el, find, type Child } from './dom.ts'
+import { itemPicture } from './item-shapes.ts'
 import { TEAM_LOOK } from './look.ts'
 import type { Selection } from './selection.ts'
 import { createSides } from './sides.ts'
@@ -29,9 +30,11 @@ function modeText(mode: Mode): string {
     case 'attackMove': return 'Click where to attack. Right-click cancels'
     case 'cast': return 'Click where to aim. Right-click cancels'
     case 'rally': return 'Click where new Units should go'
+    case 'put': return `Click a building that uses ${ITEM_NAMES[mode.item]}. They're marked green. Right-click puts it back`
     case 'remove': return 'Click or drag to remove. Right-click stops'
     case 'place': {
-      const { name, line, makes, takes } = buildingOf(mode.placing.kind)
+      const { name, line, makes, takes, item } = buildingOf(mode.placing.kind)
+      if (item) return `Drag near your Champion to set ${name}s down · Right-click stops`
       if (line) return `Drag to lay ${name}s${mode.placing.kind === 'belt' ? ' · R turns' : ''} · Right-click stops`
       return `Click to place the ${name}${makes || takes ? ' · R turns' : ''} · Shift: several · Right-click cancels`
     }
@@ -51,6 +54,11 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
   const healthBar = find('health-fill')
   const healthText = find('health-text')
   const carrying = find('carrying')
+  find('champion').onmousedown = (event) => {
+    event.preventDefault()
+    controls.toggleMenu('items')
+    changed()
+  }
   const bigMonster = find('big-monster')
   const boost = find('boost')
   const clock = find('clock')
@@ -153,12 +161,9 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     if (!monster.here && before.tick < warnAt && view.tick >= warnAt) say('A big monster comes to the middle in 30 seconds')
     if (monster.here && !was.here) say('The big monster is here: gold, XP, goods and a damage boost for whoever kills it', true)
     if (monster.fallen > was.fallen && monster.lastKilledBy !== null) {
-      if (monster.lastKilledBy === view.you.team) say('Big monster down! Gold, XP, goods, and 20% more damage for 75 seconds')
-      else say('The other Team killed the big monster: they hit 20% harder for 75 seconds', true)
+      if (monster.lastKilledBy === view.you.team) say('Big monster down! Gold, XP, goods, and 20% more damage for 75 seconds. For 60 of them, 30% more again to buildings')
+      else say('The other Team killed the big monster: they hit harder for 75 seconds, and buildings most of all', true)
     }
-    const siege = TUNING.siege.from * TICKS_PER_SECOND
-    if (before.tick < siege && view.tick >= siege)
-      say('Siege time: every minute, buildings get weaker and Champions do less to Army Units', true)
   }
 
   function showEnd(view: View, host: boolean): void {
@@ -279,6 +284,41 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     })
   }
 
+  /** What's carried: click to take it in hand. And what can be made to carry. */
+  function showItems({ view, me }: Known): void {
+    const { inventory, gold } = view.you
+    showOffers(['items', inventory, CARRIED.map((kind) => whyShort(gold, view.base, priceOf(me.picks, kind)))], () => {
+      const slots = ITEMS.filter((item) => inventory[item]).map((item) => {
+        const picture = el('img')
+        picture.src = itemPicture(item)
+        picture.alt = ''
+        const made = button('slot', () => {
+          controls.takeInHand(item)
+          changed()
+        }, picture, el('b', '', String(inventory[item])), el('span', '', ITEM_NAMES[item]))
+        made.dataset['item'] = item
+        const kind = placedBy(item)
+        made.dataset['about'] = kind
+          ? `${buildingOf(kind).name}s: click, then drag on the map near your Champion to set them down (${WALL_KEY.toUpperCase()}). Remove one to take it up again.`
+          : `${ITEM_NAMES[item]}: click, then click a building that uses it. Your Champion carries it there.`
+        return made
+      })
+      const makers = CARRIED.flatMap((kind) => [1, 10].map((count) => {
+        const { name, about } = buildingOf(kind)
+        const price = priceOf(me.picks, kind)
+        const short = whyShort(gold, view.base, price)
+        const all = priced({ gold: 0 })
+        addPrice(all, price, count)
+        const made = button(`offer make${short ? ' off' : ''}`, () => controls.make(kind, count), `Make ${count === 1 ? `a ${name}` : `${count} ${name}s`} `, el('span', 'price', priceText(all)))
+        made.dataset['about'] = `${about}${short ? ` ${short}.` : ''}`
+        return made
+      }))
+      const carried = countOf(inventory)
+      offerLine.textContent = offerAbout === POINT_AT_ONE && carried === 0 ? 'You carry nothing. Items come from what you remove or pick up, and Walls are made here' : offerAbout
+      return [offerLine, ...slots, el('span', 'room-left', `${carried}/${TUNING.inventory.holds}`), ...makers]
+    })
+  }
+
   function commands(known: Known): void {
     const menu = controls.menu()
     const mode = controls.mode()
@@ -296,6 +336,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
         command('b', 'Build', 'Build', menu === 'build', () => controls.toggleMenu('build')),
         command('d', 'Factory', 'Belts and machines', menu === 'factory', () => controls.toggleMenu('factory')),
         command('v', 'Army', 'Train Units', menu === 'army', () => controls.toggleMenu('army')),
+        command('i', 'Items', 'What you carry, and Walls', menu === 'items', () => controls.toggleMenu('items')),
         command('a', 'Attack', 'Attack-move', mode?.aim === 'attackMove', () => controls.startAttackMove()),
         command('y', 'Rally', 'Rally point for new Units', mode?.aim === 'rally', () => controls.startRally()),
         command('x', 'Remove', 'Remove your buildings', mode?.aim === 'remove', () => controls.startRemove()),
@@ -307,6 +348,10 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       offerAbout = POINT_AT_ONE
     }
     offerLine.textContent = offerAbout
+    if (menu === 'items') {
+      showItems(known)
+      return
+    }
     showOffers([menu, offers], () => {
       const offered = (offer: Offer): HTMLElement => {
         const price = el('span', 'price')
@@ -367,10 +412,13 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       const due = Math.max(0, inSeconds(monster.backAt - view.tick))
       monsterDue.textContent = monster.here ? 'here' : `${Math.floor(due / 60)}:${String(due % 60).padStart(2, '0')}`
       bigMonster.title = monster.here ? 'The big monster is in the middle now' : 'Until the big monster comes'
-      const { trophy, buff } = TUNING.bigMonster
+      const { trophy, buff, breaking } = TUNING.bigMonster
       const times = (1 + trophy.damage * view.base.trophies) * (view.base.buffUntil ? buff.times : 1)
-      boost.textContent = times > 1 ? `+${Math.round((times - 1) * 100)}%` : ''
-      boost.title = 'More damage, from Trophies and the big monster'
+      const broken = view.base.breakingUntil ? times * breaking.times : 0
+      boost.textContent = times > 1 ? `+${Math.round((times - 1) * 100)}%${broken ? `, buildings +${Math.round((broken - 1) * 100)}%` : ''}` : ''
+      boost.title = broken
+        ? `More damage, from Trophies and the big monster. Against buildings for ${inSeconds(view.base.breakingUntil - view.tick)}s more`
+        : 'More damage, from Trophies and the big monster'
       const back = known.me.respawnAt
       healthBar.style.width = champion ? `${(champion.health / champion.maxHealth) * 100}%` : '0'
       healthText.textContent = champion
@@ -378,7 +426,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
         : `Back in ${back === null ? 0 : Math.max(0, inSeconds(back - view.tick))}s`
       const { inventory } = view.you
       carrying.replaceChildren(el('span', 'word', 'Carrying '), `${countOf(inventory)}/${TUNING.inventory.holds}`)
-      carrying.title = listed(inventory) || 'Items from what you remove or pick up'
+      carrying.title = `${listed(inventory) || 'Nothing carried'}. Click to see it (I)`
       carrying.classList.toggle('full', countOf(inventory) >= TUNING.inventory.holds)
 
       for (const slot of SLOTS) {

@@ -108,10 +108,10 @@ export function cast(world: World, player: Player, slot: Slot, to: Point): void 
   world.happened.push({ type: 'cast', ability, at: here, team })
 }
 
-/** Beside any turret that's there already: they don't move apart by themselves. */
+/** Beside any of its Team's turrets: they don't move apart by themselves. The other Team's don't count, or whoever is first decides. */
 function clearSpot(world: World, champion: Body, at: Point, radius: number, angle: number): Point {
   const { footing } = world.teams[champion.team!]
-  const turrets = [...world.entities.values()].filter((it): it is Body => it.shape === 'body' && isTurret(it))
+  const turrets = [...world.entities.values()].filter((it): it is Body => it.shape === 'body' && it.team === champion.team && isTurret(it))
   for (const out of [0, 1, 2]) {
     for (let turn = 0; turn < (out ? 8 : 1); turn++) {
       const way = angle + (turn / 8) * Math.PI * 2

@@ -2,15 +2,15 @@
 
 ## Start here
 
-**The rebuild and the first playtest's fixes are merged into `main` (PR 24, 28 Dec). On top of it, `heroes-and-chains` has four new heroes, iron and coal chains, and the smoothing list's bugs.** None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
+**The rebuild and the first playtest's fixes are merged into `main` (PR 24, 28 Dec). On top of it, `heroes-and-chains` has four new heroes, iron and coal chains, the smoothing list's bugs, and then siege engines, Walls you carry and no Siege time.** None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
 1. **Start from `heroes-and-chains`,** or from `main` once it's merged.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (348, about five minutes). Needs Node 22.18 or later.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (367, about six minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`. From two computers: `npm run host`, which prints the links.
 4. **Next: James plays the heroes and the chains, and says what feels wrong.** A match with Peter hasn't happened yet. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
 6. **Getting work to and from James's repo:** follow [docs/james-git-sync.md](docs/james-git-sync.md). Don't invent another way.
-7. **What was built last, and who decided what:** [heroes and chains, 28 Dec](docs/feedback/2026-12-28-heroes-and-chains.md). It has questions for Peter, and so does [the discussion before it](docs/feedback/2026-12-28-james-discussion-for-peter.md). Look in `docs/feedback/` for replies.
+7. **What was built last, and who decided what:** [siege and Walls, 28 Dec](docs/feedback/2026-12-28-siege-and-walls.md), on top of [heroes and chains](docs/feedback/2026-12-28-heroes-and-chains.md). **James wants Peter asked what a team does without an Engineer.** There are more questions for Peter in both, and in [the discussion before it](docs/feedback/2026-12-28-james-discussion-for-peter.md). Look in `docs/feedback/` for replies.
 
 ### Done
 
@@ -28,13 +28,24 @@
 | Playtest fixes | `playtest-fixes` | The Build menu closes on choosing, the compact interface, and three bug fixes | Interface approved. The three fixes were asked for, not yet played |
 | Heroes and chains | `heroes-and-chains` | Five heroes, iron, coal and nine new buildings, AI that uses both, and bugs 4, 13 and 16, with 14 improved | **Not yet** |
 
+### What siege and Walls built
+
+- **Walls:** a building with an `item` (`content/kinds.ts`) is made by `make` (`systems/inventory.ts`), set down and taken up by `systems/building.ts`, and placed round its Champion (`shared/placement.ts`). `scenarios/carried.ts`. Another carried thing is mostly a line of data.
+- **The inventory panel:** `showItems` in `client/hud.ts`, `takeInHand` in `client/controls.ts`, `client/item-shapes.ts`.
+- **Fuel:** `FUELS` in `content/items.ts`. Any input of a machine that burns takes either.
+- **Trebuchet:** `only: 'buildings'` is what keeps it from aiming at Units.
+- **Siege time is gone,** with its three effects. Older notes and the prototypes still describe it.
+- **AI at war** (`src/ai/war.ts`): siege engines stay home until a base is attacked, set the pace, and go home when their escort falls. Armies go round the big monster, which used to kill most of them, and a failed hunt makes the AI wary. It puts its Smelter further out so that its iron can be tapped, and builds a Siege Works and sometimes its Gearworks. It builds fewer Weaponsmiths and Shellworks than before, and never Walls.
+- **6 of 32 AI matches didn't end in 45 minutes.** Not tuned further, at James's word on balance.
+- **The game map:** `npm run game-map` makes `docs/game-map/<date>.html` from the game's own files. The words are in `tools/game-map/page.ts`: read them again after a rule changes.
+
 ### What heroes and chains built
 
 - **Heroes:** `src/sim/content/heroes.ts` (who they are), `content/abilities.ts` (what they do), `content/talents.ts` (their Branches), `src/sim/systems/abilities.ts`, `systems/turrets.ts`, `src/client/hero-shapes.ts`, `scenarios/heroes.ts`. A new ability is usually only data: it's made of parts such as `harm`, `push` and `barrier`. The Captain's kind is still called `champion` in code.
 - **Fair by design:** everything that moves its own Champion happens first, then every ability on the ground is worked out from the same places, and pushes are added up before anyone moves.
 - **Traps** (`trigger`) are never sent to the other Team. The PvP guard checks it.
 - **Chains:** `content/items.ts`, `content/kinds.ts` (recipes, and `burns` for coal), `systems/factory.ts`, `scenarios/chains.ts`. Its scenarios check every recipe, so a new one is covered as it's added.
-- **AI:** `src/ai/heroes.ts` uses abilities by what they're for (`use`), not by name. It runs iron, and often shells, weapons or steel, and crosses its own lines with Underpasses. **It doesn't build Gearworks or Siege Works, and rarely an Armorer,** so its Catapults come from what its Team starts with and wins.
+- **AI:** `src/ai/heroes.ts` uses abilities by what they're for (`use`), not by name. It runs iron, and often shells, weapons or steel, and crosses its own lines with Underpasses. It rarely builds an Armorer.
 - **Side biases found by mirrored AI matches and fixed:** two bodies on exactly the same point went apart eastward, and the AI's half tiles rounded one way. 18 mirrored matches with different heroes then stayed identical for 22 minutes (without the big monster).
 - **Bug 14,** the late ticks: the AI's route searches repeated work and did it all in one look. The worst tick in the same 1v1s went from 364 ms to about 50. In a batch of ten 3v3s, with every core busy, four still had one of 107 to 143 ms.
 - **Tested in a browser (headless Chromium, Linux):** picking a hero, every menu at 1030x458, a Tinker's four abilities, and an ore and coal line to iron by mouse and keys. The other heroes' abilities have scenarios, and haven't been played by hand.
@@ -76,7 +87,7 @@ The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pus
 
 In what's built:
 
-- AI never builds Walls, Gearworks or Siege Works, and doesn't use contested rock or forest.
+- AI never builds Walls, often lacks the Gearworks its Siege Works needs, and doesn't use contested rock or forest.
 - AI reaches steel and armor plates only if it gets five Steps into the Engineer Branch.
 - The end screen leaves out the prototype's Team totals (monsters, looting) and its share of Orders by Branch. There's no screen shake.
 - There's no security: anyone with a link can join either Team. The three known ways one connection could stall the server are closed. Tested 28 Dec in an otherwise quiet match: with 200 Units the worst took 30 ms a tick at p99, of the 33. At 300 Units constant group moves reach 38 ms, several hostile Players together would add up, and nothing limits how many connections or rooms someone opens.
@@ -110,13 +121,12 @@ In what's built:
 
 | # | Question | Needed by | Claude's suggestion |
 |---|---|---|---|
-| 11 | Does each hero having its own kit and its own Hero Branch feel right? James was asked on 28 Dec and left it blank, so Claude's recommendation was built | More heroes | Keep |
-| 12 | Confirm the rest of [who decided what](docs/feedback/2026-12-28-heroes-and-chains.md#who-decided-what) for heroes and chains: starting goods, the Steelworks talent's new place, and two of one hero on a Team | The playtest | Keep |
+| 13 | Confirm [Claude's calls on siege and Walls](docs/feedback/2026-12-28-siege-and-walls.md#claudes-calls-for-james-to-check) | The playtest | Keep |
 | 8 | Confirm [Claude's readings of 27 Dec](#claudes-readings-of-27-dec-not-confirmed-by-james) | Phase 3's placement and factory | Keep them |
 | 9 | Difficulty from income and timing, now built: income is mines and passive gold only, as in the prototype | The playtest | Keep |
 | 10 | Confirm [Claude's calls while finishing the rebuild](#claudes-calls-while-finishing-the-rebuild-not-confirmed-by-james) | The review | Keep them |
 
-Answered on 27 Dec: 1 (a full inventory blocks removal, 20 items), 5 (yes to two-computer play in phase 4), 2 (every step pays XP, and none pays gold), 3 (Gold Mines stay as they are), 4 (the earlier readings are fine, except forests and Fletcher XP), 7 (every upgrade shows). Answered on 26 Dec: 6.
+Answered on 28 Dec: 11 (own kits and Branches) and 12 (two of one hero, and Steelworks' place), with coal used twice in steel and shells: "the rest is good for now". Answered on 27 Dec: 1 (a full inventory blocks removal, 20 items), 5 (yes to two-computer play in phase 4), 2 (every step pays XP, and none pays gold), 3 (Gold Mines stay as they are), 4 (the earlier readings are fine, except forests and Fletcher XP), 7 (every upgrade shows). Answered on 26 Dec: 6.
 
 ### Question 1: removal and farming
 
@@ -230,6 +240,8 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | Kill gold is split exactly like XP | James, 26 Dec | Yes, agreed 26 Dec |
 | That split is the general rule for XP, including destroying buildings | James, 26 Dec | Yes, agreed 26 Dec |
 | A building hit in the last 10 seconds can't be removed with `X`, or replaced by a Splitter or Underpass, so kills can't be denied | James, 26 Dec. Replacing is Claude's addition: the same exploit by another key | No |
+| No Siege time. A Trebuchet, 30% more to buildings for a minute from the big monster, Walls made of stone and set down from the inventory, items clicked to be placed, and logs as fuel | James, 28 Dec | No |
+| An Engineer is meant to be crucial. What a Team without one does is open | James, 28 Dec | **No: ask Peter** |
 | Four new heroes, iron and coal chains, coal as fuel, and made goods for Units, Gear and defenses | James, 28 Dec, from Claude's proposals | No |
 | Production pays when it finishes, never on delivery. Items have no owner | James, 26 Dec | No |
 | Every item made pays XP at every step of a chain, by the split, Fletchers included, and less per item to compensate (5) | James, 27 Dec. The number is Claude's | No |

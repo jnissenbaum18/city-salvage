@@ -31,9 +31,6 @@ const isTower = (kind: Kind): boolean => {
   return stats.shape === 'building' && stats.attack !== undefined && stats.cost !== undefined
 }
 
-export const siegeMinutes = (world: World): number => Math.max(0, world.tick / ticks(1) - TUNING.siege.from) / 60
-export const siegeStrength = (world: World): number => 1 + siegeMinutes(world) * TUNING.siege.grow
-
 export function maxHealthOf(world: World, thing: Entity): number {
   const stats = kindOf(thing.kind)
   if (thing.team === null) return thing.maxHealth
@@ -87,7 +84,7 @@ export function damageOf(world: World, thing: Entity): number {
   const fromWins = fromTrophies * (team.buffUntil > world.tick ? buff.times : 1)
   if (thing.shape === 'building') {
     const strong = isTower(thing.kind) && owner?.picks.includes('strongWalls') ? GROWTH.strongWallsDamage : 1
-    return (damage * fromTeam * strong * fromTrophies) / Math.sqrt(siegeStrength(world))
+    return damage * fromTeam * strong * fromTrophies
   }
   if (bodyOf(thing.kind).role === 'champion' && owner) {
     const sharp = owner.picks.includes('sharpshooter') ? GROWTH.sharpshooterDamage : owner.picks.includes('thornStaff') ? GROWTH.thornStaff : 1

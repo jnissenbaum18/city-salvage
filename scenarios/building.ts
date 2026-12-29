@@ -196,6 +196,7 @@ export const building: Scenarios = {
   'a line goes a tile at a time, so nobody can ask for hundreds of searches': () => {
     for (const kind of ['belt', 'wall'] as const) {
       const it = yard()
+      it.player().inventory = { wall: 5 }
       const gold = it.player().gold
       const said = it.ask({ type: 'line', kind, path: [it.spot(1, 1), it.spot(4, 1)], turn: null })
       same(`${kind}: told`, said, ['A line goes one tile at a time'])
@@ -250,7 +251,6 @@ export const building: Scenarios = {
 
   'whoever stands on a site steps off as it is finished': () => {
     const it = yard()
-    place(it, 'wall', 2, 1)
     place(it, 'house', 2, 3)
     const hero = champion(it.world, 0)
     it.run(20)

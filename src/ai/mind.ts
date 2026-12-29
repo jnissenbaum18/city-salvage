@@ -55,6 +55,8 @@ export type Mind = {
   out: Set<EntityId>
   /** Out for the big monster. */
   monster: boolean
+  /** How much more army it wants before trying again, after a hunt that failed. */
+  wary: number
   sent: number
   waves: number
   nextAttack: number
@@ -77,6 +79,7 @@ export function createMind(id: PlayerId, map: GameMap, random: Random, lean: Bra
     visit: null,
     out: new Set(),
     monster: false,
+    wary: 0,
     sent: 0,
     waves: 0,
     nextAttack: AI.army.firstAttack * pace,

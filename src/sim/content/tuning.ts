@@ -72,8 +72,6 @@ export const TUNING = {
     awayHeal: 0.01,
     /** Down for this, plus this for each minute played, and no more than this. */
     respawn: { base: 8, eachMinute: 1.6, most: 45 },
-    /** In team matches, this much longer for every minute of Siege time. */
-    lateDown: 12,
   },
 
   monsters: {
@@ -95,14 +93,6 @@ export const TUNING = {
     restAfter: 5,
     /** They grow by their whole starting strength every this many seconds. */
     growOver: 900,
-  },
-
-  siege: {
-    from: 720,
-    /** Every minute after, buildings take this much more damage, and hit less hard. */
-    grow: 0.6,
-    /** And Army Units take this much less from Champions. */
-    tough: 0.5,
   },
 
   xp: {
@@ -140,7 +130,13 @@ export const TUNING = {
   goodsForEachTeammate: 0.5,
   room: { base: 150, eachStorage: 150 },
   /** An inventory holds this many items in all. A removed building's have to fit. */
-  inventory: { holds: 20, reach: 100 },
+  inventory: {
+    holds: 20,
+    reach: 100,
+    /** What's carried is set down this near its Champion, and made this near a Core or Storage. */
+    setDown: 260,
+    make: 230,
+  },
   /** Against a hostile browser, and well past what anyone playing reaches. */
   limits: {
     linesATick: 4,
@@ -157,7 +153,7 @@ export const TUNING = {
     aroundStorage: 250,
     aroundContested: 230,
     forward: 260,
-    forwardKinds: ['tower', 'wall', 'barracks'],
+    forwardKinds: ['tower', 'barracks'],
     /** A site starts at this share of its health, and gains this much as it goes up. */
     siteHealth: 0.15,
     siteGains: 0.85,
@@ -244,8 +240,10 @@ export const TUNING = {
     notice: 150,
     gold: { base: 80, each: 20 },
     xp: { base: 450, each: 125 },
-    goods: { stone: 40, planks: 40, weapons: 6, plates: 4, parts: 3 },
+    goods: { stone: 40, planks: 40, weapons: 6, plates: 4, parts: 6 },
     buff: { seconds: 75, times: 1.2 },
+    /** On top of that, against buildings. */
+    breaking: { seconds: 60, times: 1.3 },
     trophy: { within: 500, damage: 0.06, most: 4 },
   },
   gear: {

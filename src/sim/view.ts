@@ -116,7 +116,7 @@ export type View = {
     ready: Record<Slot, number>
   }
   /** Your Team's own. */
-  base: Record<Good, number> & { room: number; xp: number; nextTeamLevel: number | null; trophies: number; buffUntil: number }
+  base: Record<Good, number> & { room: number; xp: number; nextTeamLevel: number | null; trophies: number; buffUntil: number; breakingUntil: number }
   /** Public: when it's due or that it's here, and who killed the last. */
   bigMonster: { here: boolean; backAt: number; fallen: number; lastKilledBy: TeamId | null }
   players: PublicPlayer[]
@@ -217,6 +217,7 @@ export function viewFor(world: World, id: PlayerId): View {
       nextTeamLevel: nextTeam === undefined ? null : nextTeam * team.size,
       trophies: team.trophies,
       buffUntil: team.buffUntil > world.tick ? team.buffUntil : 0,
+      breakingUntil: team.breakingUntil > world.tick ? team.breakingUntil : 0,
     },
     bigMonster: {
       here: world.bigMonster.id !== null,

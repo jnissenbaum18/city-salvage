@@ -77,7 +77,7 @@
   /* one thin row along the bottom */
   #minimap { position: fixed; left: 4px; bottom: 4px; height: var(--map-h); width: calc(var(--map-h) * 1.6); border: 1px solid #3a475e; cursor: crosshair; }
   #dock { position: fixed; left: calc(var(--map-h) * 1.6 + 10px); bottom: 4px; gap: 6px; align-items: stretch; height: 34px; }
-  #champion { width: 100px; padding: 2px 5px; border-radius: 4px; background: var(--panel); }
+  #champion { cursor: pointer; width: 100px; padding: 2px 5px; border-radius: 4px; background: var(--panel); }
   .bar { position: relative; height: 14px; margin-bottom: 2px; background: #0f1520; border-radius: 3px; overflow: hidden; }
   #health-fill { height: 100%; background: #3f9a68; }
   #health-text { position: absolute; inset: 0; text-align: center; font: 700 10px/14px system-ui, sans-serif; white-space: nowrap; }
@@ -99,6 +99,13 @@
   .price .icon.weapons { width: 3px; height: 9px; margin: 0 4px 0 5px; }
   .price .icon.parts { border-width: 2px; }
   #offer-about { flex-basis: 100%; min-height: 18px; padding: 2px 6px; border-radius: 4px; background: var(--panel); color: #d5dbe5; font-size: 11px; }
+
+  .slot { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 56px; height: 46px; padding: 0 1px 2px; font-size: 10px; line-height: 1; overflow: hidden; }
+  .slot img { position: absolute; top: 2px; width: 28px; height: 28px; }
+  .slot b { position: absolute; top: 2px; right: 3px; font-size: 12px; text-shadow: 0 0 3px #0f1520; }
+  .slot span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .room-left { align-self: center; padding: 2px 6px; border-radius: 4px; background: var(--panel); color: var(--dim); }
+  .make { align-self: center; }
 
   /* only for what isn't simply your Champion */
   #selected { position: fixed; right: 4px; bottom: 42px; flex-direction: column; align-items: flex-start; max-width: 200px; max-height: 110px; overflow: auto; padding: 3px 7px; border-radius: 4px; background: var(--panel); }
@@ -249,15 +256,16 @@
   <p>Destroy the other Team's Core. Everyone picks a hero for their Champion in the lobby, each with its own abilities and Hero talents, and spends points in three Branches: Hero, Army and Engineer. Each Level gives a point.</p>
   <p><b>Earning.</b> Every item a building makes gives 5 XP, at every step of a chain, and no gold. A Gold Mine gives gold and 10 XP. Kills give gold and XP, and hits give nothing. The earner keeps half, and the other half is shared over the Team.</p>
   <p><b>Factories.</b> Put a Quarry on rock, then drag Belts from it to a Masonry, and from there to your Core. A Lumber Camp beside a forest and a Sawmill do the same for planks. Green arrows are inputs and orange are outputs. Build only on free tiles your Team can see, and never on a forest.</p>
-  <p><b>Items.</b> What's in a building you remove goes into your inventory, which holds 20. If it doesn't fit, it can't be removed. Right-click your Core, a Storage or a machine to hand items in. What's in a destroyed building lands on the ground: right-click it to pick it up.</p>
+  <p><b>Items.</b> What's in a building you remove goes into your inventory, which holds 20. If it doesn't fit, it can't be removed. <b>I</b> opens it: click an item, then the building that uses it. Or right-click your Core, a Storage or a machine to hand in everything it takes. What's in a destroyed building lands on the ground: right-click it to pick it up.</p>
+  <p><b>Walls</b> are made of stone in your inventory (I), beside your Core or a Storage. Carry them, and drag to set them down anywhere near your Champion (L). Remove one that isn't damaged to take it up again.</p>
   <p><b>More factory.</b> A Splitter shares a line out. An Underpass lets two lines cross. A Fletcher makes arrows for Archer Towers. Destroyed buildings leave Wreckage: click it and press Repair, or right-click it with your Champion.</p>
-  <p><b>Metal.</b> An Iron Mine and a Coal Pit feed a Smelter, which makes iron. From there: a Weaponsmith (weapons), a Gearworks then a Siege Works (siege parts), a Shellworks (shells for Cannon Towers), or a Steelworks then an Armorer (armor plates). Machines that work metal burn coal, and stop without it. Point at one in the Factory menu to see what it takes and where it goes.</p>
-  <p><b>The big monster</b> comes to the middle at 3:00, and again 3 minutes after it dies. Whoever kills it gets gold, XP, goods and a damage boost, and a Trophy for good if a Champion is near. <b>Gear</b> is bought on the talent screen. Level 2 and up needs a Forge, and iron and what it becomes. Giants, Outriders, Shieldbearers and Catapults need made goods too: your Team starts with a few.</p>
+  <p><b>Metal.</b> An Iron Mine and a Coal Pit feed a Smelter, which makes iron. From there: a Weaponsmith (weapons), a Gearworks then a Siege Works (siege parts), a Shellworks (shells for Cannon Towers), or a Steelworks then an Armorer (armor plates). Machines that work metal burn coal or logs, and stop without either. A log burns half as long. Point at one in the Factory menu to see what it takes and where it goes.</p>
+  <p><b>The big monster</b> comes to the middle at 3:00, and again 3 minutes after it dies. Whoever kills it gets gold, XP, goods, a damage boost and, for a minute, 30% more damage to buildings, and a Trophy for good if a Champion is near. <b>Gear</b> is bought on the talent screen. Level 2 and up needs a Forge, and iron and what it becomes. Giants, Outriders, Shieldbearers, Catapults and Trebuchets need made goods too: your Team starts with a few. <b>Trebuchets</b> break a base from beyond its Towers, but throw further than they see.</p>
   <dl id="help-keys">
     <dt>Right-click</dt><dd>move, attack, help build or repair, hand in, pick up</dd>
     <dt>Q W E R</dt><dd>abilities, toward the mouse</dd>
     <dt>R while placing</dt><dd>turns what you're placing</dd>
-    <dt>B / D / V</dt><dd>Build, Factory and Army menus. Their letters work while open</dd>
+    <dt>B / D / V / I</dt><dd>Build, Factory, Army and what you carry. Their letters work while open</dd>
     <dt>Tab</dt><dd>talents. 1 to 6 buys while it's open</dd>
     <dt>1 / 2 / 3</dt><dd>Champion, army, Builders</dd>
     <dt>Ctrl+4 to 9</dt><dd>save a group</dd>

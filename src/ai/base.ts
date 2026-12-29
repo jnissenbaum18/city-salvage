@@ -12,7 +12,7 @@ import { addPrice, GEAR, gearPrice, priced, priceOf, repairPrice, whyShort, type
 import { stepsIn, whyLocked, whyNotBuy, whyUntrainable, type Picks } from '../sim/shared/talents.ts'
 import { areaOf, centreOf, indexOf, tilesOf, type Tile } from '../sim/shared/tiles.ts'
 import { factoryGround, fromHome, nodesByDistance, openSpot } from './atlas.ts'
-import { ordersFor, planDigger, planJoin, planPair, planTapped, type Works } from './lines.ts'
+import { ordersFor, planDigger, planFeeder, planJoin, planPair, planTapped, type Works } from './lines.ts'
 import type { Look } from './mind.ts'
 import { AI } from './tuning.ts'
 
@@ -256,16 +256,22 @@ function nextWish(look: Look): Wish | null {
       if (works) return { is: 'works', works }
     }
     // each taps the lines before it, so they come in the order of the chain
-    for (const kind of ['fletcher', 'weaponsmith', 'steelworks', 'armorer', 'shellworks'] as const) {
+    for (const kind of ['fletcher', 'siegeWorks', 'gearworks', 'weaponsmith', 'steelworks', 'armorer', 'shellworks'] as const) {
       if (count(kind) || whyLocked(me.picks, kind) || whyShort(you.gold, view.base, priceOf(me.picks, kind))) continue
       if (kind === 'shellworks' && count('cannonTower') === 0) {
         if (!count('smelter') || whyShort(you.gold, view.base, priceOf(me.picks, 'cannonTower'))) continue
         const spot = single('cannonTower', fromHome(atlas, 230, place % 2 ? 60 : -60))
         if (spot) return spot
       }
-      const dests = kind === 'fletcher' ? atlas.ours.filter((it) => it.kind === 'archerTower') : kind === 'shellworks' ? atlas.ours.filter((it) => it.kind === 'cannonTower') : stores
+      const feeds = { fletcher: 'archerTower', shellworks: 'cannonTower' } as const
+      const fed = kind in feeds ? feeds[kind as keyof typeof feeds] : null
+      const dests = fed ? atlas.ours.filter((it) => it.kind === fed) : stores
       const part = mind.tapped.get(kind) ?? 0
-      const works = search(kind, () => planTapped(atlas, kind, dests, part))
+      const works = search(kind, () => {
+        if (kind !== 'gearworks') return planTapped(atlas, kind, dests, part, kind === 'siegeWorks' ? { without: 'gears' } : {})
+        const machine = atlas.ours.find((it) => it.kind === 'siegeWorks')
+        return machine ? planFeeder(atlas, kind, machine, part) : null
+      })
       if (works) return { is: 'works', works }
       if (mind.retryAt.get(kind) !== view.tick + ticks(AI.retryJob)) continue // it wasn't its turn
       mind.tapped.set(kind, (part + 1) % AI.build.taps)
@@ -294,6 +300,7 @@ function nextWish(look: Look): Wish | null {
 
 /** What it would train, best first, with no more of each than this share of its army. */
 const WANTED: readonly { kind: BodyKind; share: number; least: number }[] = [
+  { kind: 'trebuchet', share: 0.08, least: 1 },
   { kind: 'catapult', share: 0.1, least: 1 },
   { kind: 'healer', share: 0.14, least: 0 },
   { kind: 'shieldbearer', share: 0.25, least: 1 },
@@ -330,7 +337,10 @@ export function trainUnits({ known, seconds, send, army }: Look, saving: Price |
   const room = you.populationRoom - you.population
   const minimum = Math.min(you.populationRoom * 0.8, AI.army.minimum + (seconds / 60) * AI.army.minimumEachMinute)
   for (const { kind, share, least } of WANTED) {
-    if (whyUntrainable(known.me.picks, kind) || army.filter((unit) => unit.kind === kind).length >= army.length * share + least) continue
+    // not before there's a base worth breaking, and an army to go with it
+    if (kind === 'trebuchet' && (seconds < AI.army.siegeFrom || army.length < AI.army.siegeWith)) continue
+    const most = kind === 'trebuchet' && seconds > AI.army.siegeLate.after ? AI.army.siegeLate.share : share
+    if (whyUntrainable(known.me.picks, kind) || army.filter((unit) => unit.kind === kind).length >= army.length * most + least) continue
     if ((bodyOf(kind).population ?? 0) > room) continue
     const price = priceOf(known.me.picks, kind)
     if (whyShort(you.gold, base, price)) continue

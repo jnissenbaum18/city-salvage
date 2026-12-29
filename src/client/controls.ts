@@ -2,15 +2,15 @@
 
 import { TICKS_PER_SECOND, type EntityId, type Point } from '../sim/basics.ts'
 import { ABILITIES, type Slot } from '../sim/content/abilities.ts'
-import { isGood, ITEMS } from '../sim/content/items.ts'
-import { buildingOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
+import { ITEMS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
+import { buildingOf, placedBy, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import type { Order } from '../sim/orders.ts'
 import { priceOf, whyShort } from '../sim/shared/prices.ts'
 import type { Known, KnownStanding } from '../sim/shared/known.ts'
 import { indexOf, onGrid, tileUnder } from '../sim/shared/tiles.ts'
 import { whyLocked } from '../sim/shared/talents.ts'
 import { insideMap, toWorld, type Camera } from './camera.ts'
-import { MENU_KEYS, offersFor, type MenuName } from './commands.ts'
+import { mayHandIn, MENU_KEYS, offersFor, WALL_KEY, type MenuName } from './commands.ts'
 import { bodyRole } from './look.ts'
 import type { Motion } from './motion.ts'
 import { extendDrag, preview, startPlacing, turnNow, turnPlacing, type Placing } from './placing.ts'
@@ -22,6 +22,8 @@ export type Mode =
   | { aim: 'rally' }
   | { aim: 'remove' }
   | { aim: 'place'; placing: Placing }
+  /** One kind of what's carried, to put in a building. */
+  | { aim: 'put'; item: Item }
   | null
 export type Mark = { at: Point; since: number; attack: boolean }
 
@@ -92,10 +94,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
 
   /** Whether a Champion can put any of what it carries in there. */
   function takesCarried(now: Known, kind: BuildingKind): boolean {
-    const { inventory } = now.view.you
-    const stores = kind === 'core' || kind === 'storage'
-    const { takes } = buildingOf(kind)
-    return ITEMS.some((item) => (inventory[item] ?? 0) > 0 && ((stores && isGood(item)) || takes?.items.includes(item) === true))
+    return ITEMS.some((item) => (now.view.you.inventory[item] ?? 0) > 0 && mayHandIn(kind, item))
   }
 
   /** What a right-click means for the Champion beyond walking, or null. */
@@ -132,7 +131,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
 
   function putDown(now: Known, placing: Placing, at: Point, several: boolean): void {
     const piece = preview(now, placing, at)[0]!
-    const why = piece.why ?? whyShort(now.view.you.gold, now.view.base, priceOf(now.me.picks, placing.kind))
+    const why = piece.why ?? (buildingOf(placing.kind).item ? null : whyShort(now.view.you.gold, now.view.base, priceOf(now.me.picks, placing.kind)))
     if (why) return say(why, true)
     send({ type: 'build', kind: placing.kind, first: { x: piece.x, y: piece.y }, dir: placing.dir })
     if (several) return
@@ -149,6 +148,9 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     else if (pieces[0]?.why) say(pieces[0].why, true)
     placing.path = null
     placing.turnedInDrag = false
+    // the last of them is out of hand
+    const { item } = buildingOf(placing.kind)
+    if (item && pieces.filter((piece) => !piece.why).length >= (now.view.you.inventory[item] ?? 0)) mode = null
   }
 
   const controls = {
@@ -187,8 +189,25 @@ export function createControls({ known, camera, motion, selection, send, say }: 
         mode = null
         return
       }
+      const { item, name } = buildingOf(kind)
+      if (item && !now.view.you.inventory[item]) {
+        menu = 'items'
+        mode = null
+        return say(`You carry no ${name}s. Make some here, beside your Core or a Storage`, true)
+      }
       mode = { aim: 'place', placing: startPlacing(kind) }
       menu = null // out of the way of the map it goes on
+    },
+    /** Clicked in the inventory: what can stand on the map is set down, and the rest goes in a building. */
+    takeInHand(item: Item): void {
+      if (!playing()) return
+      const kind = placedBy(item)
+      if (kind) return controls.startPlace(kind)
+      mode = { aim: 'put', item }
+      menu = null
+    },
+    make(kind: BuildingKind, count: number): void {
+      if (playing()) send({ type: 'make', kind, count })
     },
     startRally(): void {
       if (playing()) mode = { aim: 'rally' }
@@ -224,6 +243,10 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       const opens = MENU_KEYS[key]
       if (!inMenu && opens) {
         controls.toggleMenu(opens)
+        return true
+      }
+      if (!inMenu && key === WALL_KEY) {
+        controls.startPlace('wall')
         return true
       }
       const offer = inMenu ?? offers.find((it) => !it.only)
@@ -322,6 +345,17 @@ export function createControls({ known, camera, motion, selection, send, say }: 
           else {
             placing.path = null
             extendDrag(now, placing, to)
+          }
+          break
+        }
+        case 'put': {
+          const standing = standingUnder(now, pointer)
+          if (!standing?.seen || standing.team !== now.view.you.team || !standing.built) return true
+          if (!mayHandIn(standing.kind, mode.item)) say(`The ${buildingOf(standing.kind).name} has no use for ${ITEM_NAMES[mode.item]}`, true)
+          else {
+            send({ type: 'handIn', target: standing.id, item: mode.item })
+            showMark(to)
+            if (!several) mode = null
           }
           break
         }

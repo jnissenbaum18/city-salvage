@@ -18,7 +18,9 @@ Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roa
 - **Rewards come when something is finished,** through the building that made it. Every item made pays XP. Making items never pays gold, and moving them earns nothing.
 - **Follow Factorio's rules where possible** for items, belts and buildings.
 - **A removed building's items must fit in the remover's inventory (20),** or it can't be removed. A destroyed one's land on the ground.
-- **Removal never gives back more than half of what was last paid** for that building, a repair included.
+- **Removal never gives back more than half of what was last paid** for that building, a repair included. What's carried (a Wall) comes back whole if it isn't damaged.
+- **Nothing is dropped from an inventory.** What a building names as its `item` is set down as that building, and the rest is handed in.
+- **Time never weakens anything** (James, 28 Dec: no Siege time). Bases fall to siege engines, and to whoever killed the big monster.
 - **Build only on free tiles,** and never on a forest.
 - **Items never record an owner.** Don't add producer or player fields to items.
 - **One split, for XP and kill gold:** the earner keeps half, and the other half is divided evenly across the team, earner included. HANDOFF.md lists the only exceptions.

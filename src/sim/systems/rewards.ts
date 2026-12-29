@@ -114,6 +114,7 @@ export function rewardBigMonster(world: World, team: TeamId, at: Point): void {
     winners.goods[good] = Math.max(winners.goods[good], Math.min(room, winners.goods[good] + won))
   }
   winners.buffUntil = world.tick + ticks(rules.buff.seconds)
+  winners.breakingUntil = world.tick + ticks(rules.breaking.seconds)
   const held = Math.min(rules.trophy.most, winners.trophies + trophies)
   const won = held > winners.trophies
   winners.trophies = held

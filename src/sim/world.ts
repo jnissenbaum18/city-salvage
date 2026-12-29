@@ -42,7 +42,7 @@ export type Task =
   /** A Champion building or repairing. */
   | { do: 'work'; target: EntityId }
   /** A Champion carrying its inventory into a building. */
-  | { do: 'handIn'; target: EntityId }
+  | { do: 'handIn'; target: EntityId; item?: Item }
   /** A Champion picking up what lies on the ground round a place. */
   | { do: 'pickUp'; to: Point }
 
@@ -205,6 +205,8 @@ export type Team = {
   trophies: number
   /** Until this tick it hits harder, for the big monster. */
   buffUntil: number
+  /** And until this one, harder still against buildings. */
+  breakingUntil: number
   /** 1 if it faces right, -1 if left. What one Team does one way, the other does turned round. */
   forward: number
   /** By tile: 1 where the Team can see now. */
@@ -351,6 +353,7 @@ export function createWorld(
       xp: 0,
       trophies: 0,
       buffUntil: 0,
+      breakingUntil: 0,
       goods: eachGood((good) => TUNING.start.goods[good] * more),
       forward: areaCentre(map, area).x < middle ? 1 : -1,
       visible: new Uint8Array(tileCount(map)),
@@ -546,7 +549,8 @@ export function removeBuilding(world: World, building: Building): void {
 
 /** What's left where a building stood. */
 export function leaveWreck(world: World, building: Building): void {
-  if (building.id === world.teams[building.team].core || !(isBuilt(building) || building.repairing)) return
+  // what's carried isn't rebuilt: there's another where it came from
+  if (building.id === world.teams[building.team].core || buildingOf(building.kind).item || !(isBuilt(building) || building.repairing)) return
   const { kind, team, owner, x, y, dir } = building
   const { id } = fresh(world, building, 0)
   world.wrecks.set(id, { id, kind, team, owner, x, y, dir })

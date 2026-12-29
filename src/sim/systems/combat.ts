@@ -13,7 +13,7 @@ import { failSafe } from './turrets.ts'
 import { gapTo, SAME } from './geometry.ts'
 import { spill } from './inventory.ts'
 import { rewardBigMonster, rewardKill, rewardLoot, standingsOf } from './rewards.ts'
-import { damageOf, picked, rateOf, reachOf, siegeMinutes, siegeStrength, slowsFor, splashOf } from './stats.ts'
+import { damageOf, picked, rateOf, reachOf, slowsFor, splashOf } from './stats.ts'
 
 export { damageOf }
 
@@ -81,14 +81,16 @@ function addHit(world: World, attacker: Entity, victim: EntityId, amount: number
 }
 
 function damageTaken(world: World, victim: Entity, hit: Hit): number {
-  const { growth, siege } = TUNING
+  const { growth, bigMonster } = TUNING
   const by = kindOf(hit.byKind)
   const byChampion = by.shape === 'body' && by.role === 'champion'
   let amount = by.attack ? hit.amount * againstKind(by.attack, victim.kind) : hit.amount
-  if (victim.shape === 'building') return amount * siegeStrength(world) * (byChampion && picked(world, { owner: hit.player }, 'siegebreaker') ? growth.siegebreaker : 1)
+  if (victim.shape === 'building') {
+    if (hit.team !== null && world.teams[hit.team].breakingUntil > world.tick) amount *= bigMonster.breaking.times
+    return amount * (byChampion && picked(world, { owner: hit.player }, 'siegebreaker') ? growth.siegebreaker : 1)
+  }
   const { role } = bodyOf(victim.kind)
   if (victim.domeUntil > world.tick) amount *= growth.domeTakes
-  if (byChampion && role === 'army') amount /= 1 + siegeMinutes(world) * siege.tough
   if (byChampion && role === 'monster' && (picked(world, { owner: hit.player }, 'hunter') || picked(world, { owner: hit.player }, 'bigGame'))) amount *= growth.hunterDamage
   if (byChampion && role === 'champion' && picked(world, { owner: hit.player }, 'headhunter')) amount *= growth.headhunter
   if (role === 'champion' && victim.health < victim.maxHealth * growth.unbroken.below && picked(world, victim, 'unbroken')) amount *= growth.unbroken.takes

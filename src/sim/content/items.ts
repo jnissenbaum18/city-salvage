@@ -4,6 +4,7 @@ export const ITEMS = [
   'rock', 'wood', 'ore', 'coal',
   'stone', 'planks', 'iron', 'steel', 'gears', 'weapons', 'plates', 'parts',
   'arrow', 'shell',
+  'wall',
 ] as const
 export type Item = (typeof ITEMS)[number]
 
@@ -16,8 +17,12 @@ export const isGood = (item: Item): item is Good => (GOODS as readonly Item[]).i
 export const ITEM_NAMES: Readonly<Record<Item, string>> = {
   rock: 'rock', wood: 'wood', ore: 'iron ore', coal: 'coal',
   stone: 'stone', planks: 'planks', iron: 'iron', steel: 'steel', gears: 'gears', weapons: 'weapons', plates: 'armor plates', parts: 'siege parts',
-  arrow: 'arrows', shell: 'shells',
+  arrow: 'arrows', shell: 'shells', wall: 'Walls',
 }
+
+/** What burns, and how much of a coal it is. The weaker goes first, so that a log is never wasted on what needs coal. */
+export const FUELS = [{ item: 'wood', worth: 0.5 }, { item: 'coal', worth: 1 }] as const satisfies readonly { item: Item; worth: number }[]
+export const isFuel = (item: Item): boolean => FUELS.some((fuel) => fuel.item === item)
 
 /** How many of each good, whatever they are. */
 export const eachGood = (count: (good: Good) => number): Record<Good, number> =>

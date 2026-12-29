@@ -4,6 +4,7 @@
 import type { EntityId, PlayerId, Point, TeamId } from './basics.ts'
 import type { Slot } from './content/abilities.ts'
 import { bodyOf, type BodyKind, type BuildingKind } from './content/kinds.ts'
+import type { Item } from './content/items.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { standingSpot } from './map/paths.ts'
@@ -12,6 +13,7 @@ import type { Dir, Tile } from './shared/tiles.ts'
 import { cast } from './systems/abilities.ts'
 import { build, buildLine, clearWreck, needsWork, remove, repair } from './systems/building.ts'
 import { buyGear, buyTalent, gift, setRally, train, untrain } from './systems/economy.ts'
+import { make } from './systems/inventory.ts'
 import { snap, wins } from './systems/geometry.ts'
 import { halt, setOff, type Trip } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
@@ -41,7 +43,10 @@ export type Order =
   | { type: 'gift'; player: PlayerId; gold: number }
   /** For their Champion. */
   | { type: 'work'; target: EntityId }
-  | { type: 'handIn'; target: EntityId }
+  /** Everything there's a use for, or one kind of thing. */
+  | { type: 'handIn'; target: EntityId; item?: Item }
+  /** What's carried and set down, made into the inventory. */
+  | { type: 'make'; kind: BuildingKind; count: number }
   | { type: 'pickUp'; to: Point }
 
 /** Orders with the same key replace each other within a tick. Null never replaces. */
@@ -147,6 +152,7 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
     case 'rally': return setRally(world, player, order.to, order.at)
     case 'talent': return buyTalent(world, player, order.talent)
     case 'gear': return buyGear(world, player, order.gear)
+    case 'make': return make(world, player, order.kind, order.count)
     case 'gift': return gift(world, player, order.player, order.gold)
     case 'work':
     case 'handIn': {
@@ -154,7 +160,7 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
       const building = world.entities.get(order.target)
       if (!champion || building?.shape !== 'building' || building.team !== player.team) return null
       if (order.type === 'work' && !needsWork(building)) return null
-      tell(champion, { do: order.type, target: building.id })
+      tell(champion, order.type === 'handIn' && order.item ? { do: 'handIn', target: building.id, item: order.item } : { do: order.type, target: building.id })
       champion.searchAt = 0
       return null
     }

@@ -39,6 +39,8 @@ export function buildArea(site: Site, kind: BuildingKind): Circle[] {
   const { map, core, storages, champion, picks } = site
   const rules = TUNING.building
   const circles: Circle[] = []
+  // what's carried goes anywhere its Champion is
+  if (buildingOf(kind).item) return champion ? [{ x: champion.x, y: champion.y, radius: TUNING.inventory.setDown }] : []
   if (core) circles.push({ x: core.x, y: core.y, radius: rules.aroundCore[site.teamLevel - 1]! })
   for (const { x, y } of storages) circles.push({ x, y, radius: rules.aroundStorage })
   for (const node of map.nodes) if (node.contested) circles.push({ ...areaCentre(map, node), radius: rules.aroundContested })
@@ -65,14 +67,14 @@ export function whyNotPlace(site: Site, kind: BuildingKind, first: Tile): string
   const locked = whyLocked(site.picks, kind)
   if (locked) return locked
   const { map } = site
-  const { size, name, on, beside } = buildingOf(kind)
+  const { size, name, on, beside, item } = buildingOf(kind)
   const area = { x: first.x, y: first.y, w: size, h: size }
   const tiles = tilesOf(area)
   if (!tiles.every((tile) => onGrid(map, tile))) return 'Off the map'
 
   const at = centreOf(map, kind, first)
   if (!buildArea(site, kind).some((circle) => distance(circle, at) <= circle.radius))
-    return 'Too far from your base. Storage lets your Team build further out'
+    return !item ? 'Too far from your base. Storage lets your Team build further out' : site.champion ? 'Too far from your Champion' : 'Your Champion is down'
 
   const survey = surveyOf(map)
   for (const tile of tiles) {

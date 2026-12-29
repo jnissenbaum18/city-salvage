@@ -27,7 +27,7 @@ export function priceOf(picks: Picks, kind: Kind): Price {
     if (picks.includes('thrifty')) times *= prices.thrifty
     if (picks.includes('masterBuilder')) times *= prices.masterBuilder
     if (times === 1) return full
-    const cut = { gold: Math.max(1, Math.round(full.gold * times)) } as Price
+    const cut = { gold: full.gold && Math.max(1, Math.round(full.gold * times)) } as Price
     for (const good of GOODS) cut[good] = Math.ceil(full[good] * times)
     return cut
   }

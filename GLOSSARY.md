@@ -97,11 +97,11 @@ _Avoid_: Buff (that's the short boost from the same kill)
 ### Army
 
 **Unit**:
-Anything a Player trains at a Barracks: Builders and the seven army Units.
+Anything a Player trains at a Barracks: Builders and the eight army Units.
 _Avoid_: Robot, Drone, minion
 
 **Army Unit**:
-A Grunt, Giant, Archer, Outrider, Shieldbearer, Healer or Catapult.
+A Grunt, Giant, Archer, Outrider, Shieldbearer, Healer, Catapult or Trebuchet. The last two are **siege engines**.
 _Avoid_: Troop, bot
 
 **Builder**:
@@ -143,7 +143,7 @@ A building on a gold vein that pays gold each cycle, with no items or belts.
 _Avoid_: Extractor
 
 **Refinery**:
-Any building that turns items into another item, such as a Masonry, Smelter or Weaponsmith. Those that work metal burn coal as well. Each item it makes gives XP, and no gold.
+Any building that turns items into another item, such as a Masonry, Smelter or Weaponsmith. Those that work metal burn coal or logs as well. Each item it makes gives XP, and no gold.
 _Avoid_: Fabricator, machine
 
 **Cycle**:
@@ -183,8 +183,12 @@ The building that lets the whole Team buy better Gear.
 _Avoid_: Fabricator
 
 **Inventory**:
-What a Player carries: up to 20 Items, from what they removed or picked up. It outlives their Champion.
+What a Player carries: up to 20 Items, from what they removed, picked up or made. It outlives their Champion.
 _Avoid_: Cargo, bag
+
+**Wall**:
+A building that's carried as an Item: **made** of stone beside a Core or Storage, **set down** near its Champion, and **taken up** again.
+_Avoid_: crafted, dropped
 
 **Wreckage**:
 What a destroyed building leaves, which can be repaired or cleared.
@@ -215,7 +219,3 @@ _Avoid_: Order (that's the message that sets one)
 **Combat test**:
 A Lobby option for trying fights before there is an economy or AI. It isn't balance.
 _Avoid_: Practice, sandbox
-
-**Siege time**:
-From 12:00, when buildings weaken every minute so that matches end.
-_Avoid_: Deadline, sudden death

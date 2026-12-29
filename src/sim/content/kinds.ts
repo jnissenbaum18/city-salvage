@@ -13,7 +13,7 @@
 //   time      seconds to build or train
 //   priority  added to the distance when bodies choose what to hit, so that higher is hit later
 
-import type { Counts, Good, Item } from './items.ts'
+import { isFuel, type Counts, type Good, type Item } from './items.ts'
 import type { NodeKind } from './map.ts'
 import type { TalentId } from './talents.ts'
 
@@ -47,6 +47,8 @@ export type BodyStats = Common & {
   kites?: true
   /** What it goes for first, when it chooses. */
   prefers?: 'raiding' | 'buildings'
+  /** It never chooses anything else. */
+  only?: 'buildings'
   /** How big it is to hit, where that's more than it takes up. */
   girth?: number
 }
@@ -58,7 +60,7 @@ export type Recipe = {
   seconds: number
   /** Used up as a cycle starts. */
   from: Counts
-  /** It burns coal as well: one lasts this many cycles. Without any it stops. */
+  /** It needs a fire as well: a coal lasts this many cycles, and a log half as many. Without either it stops. */
   burns?: number
   /** What its output buffer holds. It stops when the next cycle wouldn't fit. */
   holds: number
@@ -74,6 +76,8 @@ export type BuildingStats = Common & {
   ownPass?: true
   /** Placed by dragging. */
   line?: true
+  /** It's carried as this and set down by its Champion, and goes up by itself. Its cost is for making one. */
+  item?: Item
   /** Goes only on this node, with all of itself. */
   on?: NodeKind
   /** Goes beside this node, and not on it. */
@@ -90,23 +94,23 @@ export type BuildingStats = Common & {
 export const BODIES = {
   champion: {
     shape: 'body', role: 'champion', name: 'Captain', health: 620, speed: 128, radius: 13, sight: 330, value: 150,
-    attack: { damage: 24, cooldown: 0.8, reach: 125, againstBuildings: 0.7, against: { catapult: 1.5 } },
+    attack: { damage: 24, cooldown: 0.8, reach: 125, againstBuildings: 0.7, against: { catapult: 1.5, trebuchet: 1.5 } },
   },
   bulwark: {
     shape: 'body', role: 'champion', name: 'Bulwark', health: 880, speed: 118, radius: 15, sight: 330, value: 150,
-    attack: { damage: 22, cooldown: 1, reach: 62, againstBuildings: 0.8, against: { catapult: 1.5 } },
+    attack: { damage: 22, cooldown: 1, reach: 62, againstBuildings: 0.8, against: { catapult: 1.5, trebuchet: 1.5 } },
   },
   longshot: {
     shape: 'body', role: 'champion', name: 'Longshot', health: 450, speed: 126, radius: 12, sight: 350, value: 150,
-    attack: { damage: 29, cooldown: 1.1, reach: 215, againstBuildings: 0.6, against: { catapult: 1.5 } },
+    attack: { damage: 29, cooldown: 1.1, reach: 215, againstBuildings: 0.6, against: { catapult: 1.5, trebuchet: 1.5 } },
   },
   mender: {
     shape: 'body', role: 'champion', name: 'Mender', health: 540, speed: 130, radius: 12, sight: 330, value: 150,
-    attack: { damage: 17, cooldown: 0.9, reach: 155, againstBuildings: 0.6, against: { catapult: 1.5 } },
+    attack: { damage: 17, cooldown: 0.9, reach: 155, againstBuildings: 0.6, against: { catapult: 1.5, trebuchet: 1.5 } },
   },
   tinker: {
     shape: 'body', role: 'champion', name: 'Tinker', health: 560, speed: 124, radius: 13, sight: 330, value: 150,
-    attack: { damage: 20, cooldown: 0.9, reach: 125, againstBuildings: 0.9, against: { catapult: 1.5 } },
+    attack: { damage: 20, cooldown: 0.9, reach: 125, againstBuildings: 0.9, against: { catapult: 1.5, trebuchet: 1.5 } },
   },
   turret: {
     shape: 'body', role: 'turret', name: 'Turret', health: 190, speed: 0, radius: 11, sight: 220, value: 10,
@@ -122,7 +126,7 @@ export const BODIES = {
     shape: 'body', role: 'army', name: 'Grunt', health: 105, speed: 92, radius: 9, sight: 230, value: 35,
     population: 1, cost: { gold: 35 }, time: 7,
     about: 'Cheap and quick. Towers and Slam beat a crowd of them.',
-    attack: { damage: 8, cooldown: 0.9, reach: 64.5, againstBuildings: 0.6, against: { archer: 1.35, shieldbearer: 1.3, catapult: 1.3 } },
+    attack: { damage: 8, cooldown: 0.9, reach: 64.5, againstBuildings: 0.6, against: { archer: 1.35, shieldbearer: 1.3, catapult: 1.3, trebuchet: 1.3 } },
   },
   giant: {
     shape: 'body', role: 'army', name: 'Giant', health: 760, speed: 66, radius: 18, sight: 230, value: 190,
@@ -140,7 +144,7 @@ export const BODIES = {
     shape: 'body', role: 'army', name: 'Outrider', health: 170, speed: 152, radius: 10, sight: 280, value: 70,
     population: 2, cost: { gold: 65, weapons: 2 }, time: 10, needs: 'outriders', prefers: 'raiding',
     about: 'Fast, and goes for Belts, factories and Builders first. Towers and Shieldbearers stop it.',
-    attack: { damage: 14, cooldown: 0.9, reach: 45, against: { catapult: 2, healer: 1.5, builder: 1.5, archer: 1.2 } },
+    attack: { damage: 14, cooldown: 0.9, reach: 45, against: { catapult: 2, trebuchet: 2, healer: 1.5, builder: 1.5, archer: 1.2 } },
   },
   shieldbearer: {
     shape: 'body', role: 'army', name: 'Shieldbearer', health: 430, speed: 88, radius: 12, sight: 230, value: 80,
@@ -161,6 +165,18 @@ export const BODIES = {
     attack: {
       damage: 62, cooldown: 3.4, reach: 348, splash: 40, againstBuildings: 2,
       against: { grunt: 0.35, archer: 0.35, outrider: 0.25, healer: 0.35, shieldbearer: 0.3, giant: 0.45, champion: 0.35, builder: 0.35, beast: 0.4, brute: 0.4, bigMonster: 0.4 },
+    },
+  },
+  trebuchet: {
+    shape: 'body', role: 'army', name: 'Trebuchet', health: 900, speed: 46, radius: 19, sight: 300, value: 260,
+    population: 4, cost: { gold: 200, planks: 15, parts: 3 }, time: 22, prefers: 'buildings', only: 'buildings',
+    about: 'Brings down a base from further than anything in it can shoot. It throws further than it sees, so someone has to go and look. Slow, and it never aims at Units, so it needs guarding.',
+    attack: {
+      damage: 160, cooldown: 5, reach: 500, splash: 60, againstBuildings: 3,
+      against: {
+        grunt: 0.2, archer: 0.2, outrider: 0.15, healer: 0.2, shieldbearer: 0.2, giant: 0.3, catapult: 0.3, trebuchet: 0.3, champion: 0.2, builder: 0.2,
+        turret: 0.5, mortar: 0.5, beast: 0.25, brute: 0.25, bigMonster: 0.25,
+      },
     },
   },
   bigMonster: {
@@ -211,8 +227,8 @@ export const BUILDINGS = {
   },
   wall: {
     shape: 'building', name: 'Wall', health: 300, size: 1, sight: 170, priority: 900, value: 5,
-    cost: { gold: 4, stone: 2 }, time: 1, line: true, ownPass: true,
-    about: 'Drag to place a line. Your own Team walks through, and enemies have to break it.',
+    cost: { gold: 0, stone: 2 }, time: 1, line: true, ownPass: true, item: 'wall',
+    about: 'Made of stone at your Core or a Storage, carried, and set down anywhere near your Champion. Your own Team walks through, and enemies have to break it.',
   },
   belt: {
     shape: 'building', name: 'Belt', health: 50, size: 1, sight: 70, priority: 900, value: 1,
@@ -328,7 +344,7 @@ export const BUILDINGS = {
     cost: { gold: 140, stone: 20, planks: 15 }, time: 11, needs: 'engineer',
     takes: { items: ['gears', 'planks', 'coal'], each: 6 },
     makes: { item: 'parts', amount: 1, seconds: 3, from: { gears: 1, planks: 1 }, burns: 4, holds: 3 },
-    about: 'Siege parts build Catapults.',
+    about: 'Siege parts build Catapults and Trebuchets.',
   },
   cannonTower: {
     shape: 'building', name: 'Cannon Tower', health: 760, size: 2, sight: 330, priority: 60, value: 160,
@@ -357,8 +373,6 @@ const KINDS: Record<Kind, BodyStats | BuildingStats> = { ...BODIES, ...BUILDINGS
 
 export const BODY_KINDS = Object.keys(BODIES) as BodyKind[]
 export const BUILDING_KINDS = Object.keys(BUILDINGS) as BuildingKind[]
-/** What a Player may ask a Builder for. */
-export const BUILDABLE = BUILDING_KINDS.filter((kind) => kindOf(kind).cost !== undefined)
 /** What a Barracks trains. */
 export const TRAINABLE = BODY_KINDS.filter((kind) => kindOf(kind).cost !== undefined)
 
@@ -372,3 +386,16 @@ export function againstKind({ against }: Attack, kind: Kind): number {
 }
 export const bodyOf = (kind: BodyKind): BodyStats => BODIES[kind]
 export const buildingOf = (kind: BuildingKind): BuildingStats => BUILDINGS[kind]
+
+/** What's put down by clicking the map: paid for there, or carried there. */
+export const BUILDABLE = BUILDING_KINDS.filter((kind) => kindOf(kind).cost !== undefined)
+/** What's carried as an item first. */
+export const CARRIED = BUILDING_KINDS.filter((kind) => buildingOf(kind).item !== undefined)
+/** What setting this item down puts there, if it can be. */
+export const placedBy = (item: Item): BuildingKind | null => CARRIED.find((kind) => buildingOf(kind).item === item) ?? null
+
+/** Whether a building has a use for it, as an ingredient or to burn. Any of its inputs takes either. */
+export function takesItem(kind: BuildingKind, item: Item): boolean {
+  const { takes, makes } = buildingOf(kind)
+  return takes !== undefined && (takes.items.includes(item) || (makes?.burns !== undefined && isFuel(item)))
+}

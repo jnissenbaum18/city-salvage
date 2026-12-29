@@ -6,7 +6,8 @@ import { listOf, maybe, number, object, oneOf, orNull, tagged, text, whole, type
 import type { EntityId, PlayerId, Point, TeamId } from './sim/basics.ts'
 import { SLOTS, type Slot } from './sim/content/abilities.ts'
 import { HEROES, type HeroKind } from './sim/content/heroes.ts'
-import { BUILDABLE, TRAINABLE, type BodyKind, type BuildingKind } from './sim/content/kinds.ts'
+import { ITEMS, type Item } from './sim/content/items.ts'
+import { BUILDABLE, CARRIED, TRAINABLE, type BodyKind, type BuildingKind } from './sim/content/kinds.ts'
 import { BRANCHES, TALENT_IDS, type Branch, type TalentId } from './sim/content/talents.ts'
 import { GEAR, type GearKind } from './sim/shared/prices.ts'
 import { DIRS, type Dir, type Tile } from './sim/shared/tiles.ts'
@@ -92,7 +93,8 @@ const order = tagged<Order>({
   gear: { gear: oneOf<GearKind>(...GEAR) },
   gift: { player: whole(0, 2 * TUNING.maxTeamSize - 1) as Check<PlayerId>, gold: whole(1, 1e5) },
   work: { target: id },
-  handIn: { target: id },
+  handIn: { target: id, item: maybe(oneOf<Item>(...ITEMS)) },
+  make: { kind: oneOf<BuildingKind>(...CARRIED), count: whole(1, TUNING.inventory.holds) },
   pickUp: { to: point },
 })
 

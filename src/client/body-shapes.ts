@@ -249,6 +249,28 @@ function catapult(g: G, look: Look, has: Has, tier: number): void {
   g.restore()
 }
 
+/** A catapult's big sister: a frame as tall as a Tower, a long arm and a box of rocks. */
+function trebuchet(g: G, look: Look, has: Has, tier: number): void {
+  for (const x of [-18, 0, 18]) dot(g, x, 4, 6, '#4a3320')
+  block(g, 0, 0, 23, 11, 7, '#7a5634')
+  for (const side of [-1, 1]) stroke(g, [[side * 17, 0], [0, -46]], 5, '#8a6a44')
+  stroke(g, [[-11, -18], [11, -18]], 4, '#5b4630')
+  drum(g, 0, -8, 6, 8, look.color, look.dark)
+  // the arm, weight down and sling up
+  stroke(g, [[15, -30], [-21, -72]], 5, '#5b4630')
+  block(g, 17, -22, 8, 6, 13, '#5d6675')
+  stroke(g, [[-21, -72], [-31, -58]], 1.5, '#e9d9b0')
+  dot(g, -31, -56, 6, '#8d8f96')
+  dot(g, 0, -46, 4.5, '#d5dae3')
+  g.fillStyle = look.color
+  polygon(g, [[0, -50], [17, -56], [0, -62]])
+  g.save()
+  g.translate(0, -6)
+  g.scale(1.3, 1.3)
+  armyUpgrades(g, look, has, tier)
+  g.restore()
+}
+
 /** A hero, in five grades by Level, with its Gear. */
 const hero = (paint: Painter): Painter => (g, look, has, tier, gear) => {
   paint(g, look, has, gradeOf(tier), gear)
@@ -258,7 +280,7 @@ const hero = (paint: Painter): Painter => (g, look, has, tier, gear) => {
 const PAINTERS: Record<BodyKind, Painter> = {
   champion,
   bulwark: hero(bulwark), longshot: hero(longshot), mender: hero(mender), tinker: hero(tinker), turret, mortar,
-  grunt, builder, giant, archer, outrider, shieldbearer, healer, catapult,
+  grunt, builder, giant, archer, outrider, shieldbearer, healer, catapult, trebuchet,
   beast: monster('beast'), brute: monster('brute'), bigMonster: monster('bigMonster'),
 }
 

@@ -165,7 +165,7 @@ function doErrand(world: World, body: Body, team: TeamId, task: Errands, trips: 
   const found = world.entities.get(task.target)
   let building: Building | null = found?.shape === 'building' && found.team === team ? found : null
   if (task.do === 'work' && (!building || !needsWork(building))) {
-    building = nearestSite(world, body, (site) => !isBuilt(site) && site.owner === body.owner)
+    building = nearestSite(world, body, (site) => !isBuilt(site) && site.owner === body.owner && !buildingOf(site.kind).item)
     if (building) {
       task.target = building.id
       halt(body)
@@ -180,7 +180,7 @@ function doErrand(world: World, body: Body, team: TeamId, task: Errands, trips: 
     if (body.destination) halt(body)
     if (task.do === 'work') workOn(world, body, building)
     else {
-      handIn(world, owner, building)
+      handIn(world, owner, building, task.do === 'handIn' ? task.item : undefined)
       settle(body)
     }
     return
@@ -379,7 +379,7 @@ function besideBuilding(map: GameMap, body: Body, building: { kind: BuildingKind
 
 /** The nearest enemy it can see, people and Towers before other buildings. */
 function lookForFight(world: World, body: Body, team: TeamId): Entity | null {
-  const { role, attack, prefers } = bodyOf(body.kind)
+  const { role, attack, prefers, only } = bodyOf(body.kind)
   if (!attack) return null
   const idle = body.task.do === 'idle'
   const champion = role === 'champion'
@@ -390,7 +390,7 @@ function lookForFight(world: World, body: Body, team: TeamId): Entity | null {
   let best: Entity | null = null
   let bestScore = Infinity
   for (const other of world.entities.values()) {
-    if (!isEnemy(body, other)) continue
+    if (!isEnemy(body, other) || (only && other.shape === 'body')) continue
     if (Math.abs(other.x - body.x) > widest || Math.abs(other.y - body.y) > widest) continue
     const gap = gapTo(world.map, body, other)
     if (gap > within) continue

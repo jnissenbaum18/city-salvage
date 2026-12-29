@@ -1,16 +1,19 @@
 // Iron, coal and what they become. And rules that every recipe has to keep, whichever is added next.
 
 import { GOODS, isGood, ITEMS, type Item } from '../src/sim/content/items.ts'
-import { BODIES, BUILDING_KINDS, BUILDINGS, buildingOf, kindOf, TRAINABLE, type BuildingKind } from '../src/sim/content/kinds.ts'
+import { BODIES, BUILDING_KINDS, CARRIED, placedBy, BUILDINGS, buildingOf, kindOf, TRAINABLE, type BuildingKind } from '../src/sim/content/kinds.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { layBelts, wayRound, type LineWorld } from '../src/sim/shared/routes.ts'
 import { portsOf, type Tile } from '../src/sim/shared/tiles.ts'
 import { itemsIn } from '../src/sim/systems/inventory.ts'
 import { addBody } from '../src/sim/world.ts'
-import { FACTORY_KEYS, BUILD_KEYS, recipeText } from '../src/client/commands.ts'
+import { FACTORY_KEYS, BUILD_KEYS, MENU_KEYS, recipeText, WALL_KEY } from '../src/client/commands.ts'
 import { check, near, same, type Scenarios } from './harness.ts'
 import { yard } from './yard.ts'
 
+/** Made by hand, and set down from the inventory: scenarios/carried.ts. */
+const byHand = ITEMS.filter((item) => placedBy(item) !== null)
+const onBelts = ITEMS.filter((item) => !byHand.includes(item))
 const makers = BUILDING_KINDS.filter((kind) => buildingOf(kind).makes)
 const makerOf = (item: Item): BuildingKind | undefined => makers.find((kind) => buildingOf(kind).makes!.item === item)
 
@@ -22,8 +25,9 @@ function feed(stock: Partial<Record<Item, number>>, kind: BuildingKind, cycles: 
 }
 
 export const chains: Scenarios = {
-  'every item is made by one building, and goes somewhere': () => {
-    for (const item of ITEMS) {
+  'every item on a Belt is made by one building, and goes somewhere': () => {
+    same('by hand', byHand, ['wall'])
+    for (const item of onBelts) {
       same(`${item} made by`, makers.filter((kind) => buildingOf(kind).makes!.item === item).length, 1)
       check(`${item} is used or stored`, isGood(item) || BUILDING_KINDS.some((kind) => buildingOf(kind).takes?.items.includes(item)))
     }
@@ -41,7 +45,7 @@ export const chains: Scenarios = {
       const kind = makerOf(item)!
       for (const from of ITEMS) if (buildingOf(kind).makes!.from[from]) needs(from, [...seen, item])
     }
-    for (const item of ITEMS) needs(item, [])
+    for (const item of onBelts) needs(item, [])
   },
 
   'every machine takes what its recipe uses, has a Port for each, and room for a cycle': () => {
@@ -87,6 +91,45 @@ export const chains: Scenarios = {
     smelter.stock = { ore: 6, coal: 1 }
     it.run(20)
     same('two, then out', [smelter.ready, smelter.stock.ore], [BUILDINGS.smelter.makes.burns, 4])
+  },
+
+  'logs burn too, half as long, at any input of a machine that works metal': () => {
+    const it = yard()
+    for (const kind of makers.filter((it) => buildingOf(it).makes!.burns)) {
+      const machine = it.stand(kind, it.spot(2, 1))
+      const { from, burns, seconds, amount } = buildingOf(kind).makes!
+      const cycles = burns! / 2
+      for (const item of ITEMS) if (from[item]) machine.stock[item] = from[item]! * (cycles + 1)
+      machine.stock.wood = 1
+      it.run(seconds * cycles + 0.5)
+      same(`${kind} on one log`, [machine.ready, machine.stock.wood], [Math.min(cycles * amount, machine.ready), 0])
+      it.run(seconds + 0.5)
+      // what has coal in its recipe may go on with the spare one
+      if (!from.coal) same(`${kind} then stops`, machine.ready, cycles * amount)
+      it.ask({ type: 'remove', target: machine.id })
+      it.player().inventory = {}
+    }
+    const smelter = it.stand('smelter', it.spot(2, 1))
+    const belt = it.stand('belt', it.spot(1, 1))
+    belt.carried = { item: 'wood', since: 0, dir: 0, from: null }
+    it.run(1)
+    same('by Belt', smelter.stock.wood, 1)
+    const masonry = it.stand('masonry', it.spot(6, 1))
+    it.stand('belt', it.spot(5, 1)).carried = { item: 'wood', since: 0, dir: 0, from: null }
+    it.run(1)
+    same('not where nothing burns', masonry.stock.wood, undefined)
+  },
+
+  'a log burns before a coal, so that none is taken from what is made of coal': () => {
+    const it = yard()
+    const steelworks = it.stand('steelworks', it.spot(2, 1))
+    steelworks.stock = { iron: 1, coal: 1, wood: 1 }
+    it.run(3.2)
+    same('made with one coal', [steelworks.ready, steelworks.stock], [1, { iron: 0, coal: 0, wood: 0 }])
+    steelworks.stock = { iron: 1, coal: 1 }
+    steelworks.fuel = 0
+    it.run(3.2)
+    same('and the only coal is never burned', [steelworks.ready, steelworks.stock.coal], [1, 1])
   },
 
   'coal that is burning is spent: removing the machine gives back only the rest': () => {
@@ -149,10 +192,10 @@ export const chains: Scenarios = {
     same('used', tower.stock.shell, 0)
   },
 
-  'Giants, Outriders, Shieldbearers and Catapults take made goods, and Grunts, Builders, Archers and Healers do not': () => {
+  'Giants, Outriders, Shieldbearers, Catapults and Trebuchets take made goods, and Grunts, Builders, Archers and Healers do not': () => {
     const made = ['iron', 'steel', 'weapons', 'plates', 'parts'] as const
     const takes = TRAINABLE.filter((kind) => made.some((good) => kindOf(kind).cost![good]))
-    same('made goods', [...takes].sort(), ['catapult', 'giant', 'outrider', 'shieldbearer'])
+    same('made goods', [...takes].sort(), ['catapult', 'giant', 'outrider', 'shieldbearer', 'trebuchet'])
     const it = yard()
     it.stand('barracks', it.spot(1, 0))
     it.learn(0, 'outriders')
@@ -170,11 +213,11 @@ export const chains: Scenarios = {
 
   'everything that can be built is in a menu once, and its letter is its own there': () => {
     const listed = [...BUILD_KEYS, ...FACTORY_KEYS].map(({ kind }) => kind).sort()
-    same('all', listed, BUILDING_KINDS.filter((kind) => buildingOf(kind).cost).sort())
+    same('all', listed, BUILDING_KINDS.filter((kind) => buildingOf(kind).cost && !CARRIED.includes(kind)).sort())
     for (const keys of [BUILD_KEYS, FACTORY_KEYS]) same('letters', new Set(keys.map(({ key }) => key)).size, keys.length)
     const always = [...BUILD_KEYS, ...FACTORY_KEYS].filter(({ only }) => !only).map(({ key }) => key)
-    same('without a menu', new Set(always).size, always.length)
-    check('a recipe in words', recipeText('weaponsmith') === 'planks + iron → weapons, every 2.6s, burning a coal every 4')
+    same('without a menu', new Set([...always, ...Object.keys(MENU_KEYS), WALL_KEY]).size, always.length + Object.keys(MENU_KEYS).length + 1)
+    check('a recipe in words', recipeText('weaponsmith') === 'planks + iron → weapons, every 2.6s, burning a coal every 4 or a log every 2')
   },
 
   'a line that is filled in turns once where an L will do': () => {

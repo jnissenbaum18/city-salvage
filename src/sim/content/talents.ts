@@ -204,7 +204,7 @@ const SHARED: Readonly<Record<Exclude<Branch, 'hero'>, readonly Step[]>> = {
     ] },
     { points: 3, options: [
       { id: 'masterBuilder', name: 'Master builder', about: '2 more Builders, buildings 30% cheaper, and they repair themselves' },
-      { id: 'forwardBase', name: 'Forward base', about: 'Build Towers, Walls and Barracks anywhere near your Champion' },
+      { id: 'forwardBase', name: 'Forward base', about: 'Build Towers and Barracks anywhere near your Champion' },
     ] },
     { points: 1, options: [
       { id: 'salvageCrews', name: 'Salvage crews', about: 'Repairs cost a quarter instead of half, and clearing Wreckage gives back a quarter' },

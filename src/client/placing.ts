@@ -45,7 +45,12 @@ export function preview(known: Known, placing: Placing, at: Point): (Laid & { wh
     if (kind === 'belt') pieces.push(...layBelts(known.lines(), path, turnNow(placing)))
     else for (const tile of path) if (!known.standingOn(indexOf(known.map, tile))) pieces.push({ ...tile, dir: 0 })
   }
-  return pieces.map((piece) => ({ ...piece, why: whyNotPlace(site, kind, piece) }))
+  const { item, name } = buildingOf(kind)
+  let left = item ? (known.view.you.inventory[item] ?? 0) : Infinity
+  return pieces.map((piece) => {
+    const why = whyNotPlace(site, kind, piece)
+    return { ...piece, why: why ?? (left-- > 0 ? null : `You carry no more ${name}s`) }
+  })
 }
 
 export function turnPlacing(known: Known, placing: Placing, at: Point | null): void {

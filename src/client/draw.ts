@@ -2,7 +2,7 @@
 
 import { TICK, TICKS_PER_SECOND, type Point } from '../sim/basics.ts'
 import { ABILITIES, furthestOf, isMade, MADE } from '../sim/content/abilities.ts'
-import { ITEM_NAMES, type Item } from '../sim/content/items.ts'
+import { FUELS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { buildingOf, kindOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre, worldSize } from '../sim/map/shape.ts'
@@ -15,14 +15,15 @@ import type { Seen, View } from '../sim/view.ts'
 import { drawBody } from './body-shapes.ts'
 import { drawBuilding, drawPorts, drawWreck, type BuildingPicture } from './building-shapes.ts'
 import { toScreen, toWorld, type Camera } from './camera.ts'
-import { priceText } from './commands.ts'
+import { mayHandIn, priceText } from './commands.ts'
 import type { Mark, Mode } from './controls.ts'
 import type { Effects } from './effects.ts'
 import type { Fog } from './fog.ts'
 import type { SelectionBox } from './input.ts'
-import { bodyRole, heightOf, ITEM_COLOR, NODE_COLOR, ownerLook, SLANT, sideLook } from './look.ts'
+import { drawItem } from './item-shapes.ts'
+import { bodyRole, heightOf, NODE_COLOR, ownerLook, SLANT, sideLook } from './look.ts'
 import type { Motion } from './motion.ts'
-import { block, dot, flag, label, polygon, stroke, type G } from './paint.ts'
+import { dot, flag, label, stroke, type G } from './paint.ts'
 import { preview } from './placing.ts'
 import type { Selection } from './selection.ts'
 
@@ -253,53 +254,6 @@ function paintBuilding(g: G, { known }: Scene, entity: Seen, at: Point, time: nu
   g.globalAlpha = 1
 }
 
-/** Each has a shape of its own, so that a mixed line can be read without its colors. */
-function drawItem(g: G, item: Item, x: number, base: number): void {
-  const color = ITEM_COLOR[item]
-  switch (item) {
-    case 'rock': case 'wood': case 'ore':
-      dot(g, x, base - 7, 7.5, color)
-      if (item === 'ore') dot(g, x + 2, base - 9, 2.5, '#f0a070')
-      return
-    case 'coal':
-      g.fillStyle = color
-      polygon(g, [[x - 8, base - 4], [x - 4, base - 13], [x + 5, base - 13], [x + 8, base - 5], [x, base]])
-      dot(g, x + 1, base - 9, 2, '#6a7080')
-      return
-    case 'gears':
-      g.fillStyle = color
-      g.beginPath()
-      for (let i = 0; i < 16; i++) g.lineTo(x + Math.cos((i / 8) * Math.PI) * (i % 2 ? 9 : 6), base - 7 + Math.sin((i / 8) * Math.PI) * (i % 2 ? 9 : 6))
-      g.fill()
-      dot(g, x, base - 7, 2.5, '#3f444e')
-      return
-    case 'weapons':
-      stroke(g, [[x - 8, base], [x + 8, base - 15]], 3.5, color)
-      stroke(g, [[x - 6, base - 8], [x, base]], 3, '#7a4c22')
-      return
-    case 'plates':
-      g.fillStyle = color
-      polygon(g, [[x - 8, base - 15], [x + 8, base - 15], [x + 7, base - 5], [x, base], [x - 7, base - 5]])
-      return
-    case 'parts':
-      stroke(g, [[x - 8, base - 2], [x + 8, base - 13]], 5, color)
-      stroke(g, [[x - 8, base - 13], [x + 8, base - 2]], 5, color)
-      return
-    case 'arrow':
-      stroke(g, [[x - 8, base - 3], [x + 7, base - 11]], 2.5, color)
-      return
-    case 'shell':
-      dot(g, x, base - 7, 6.5, color)
-      dot(g, x - 2, base - 9, 2, '#9aa3b2')
-      return
-    case 'iron': case 'steel':
-      block(g, x, base - 2, 9, 5, 6, color)
-      return
-    default:
-      block(g, x, base - 2, 8, 7, 7, color)
-  }
-}
-
 /** The View says when it arrived, and the browser moves it on from there. */
 function drawCarried(g: G, { known, now, viewAt }: Scene, entity: Seen, at: Point): void {
   const { fastWorks, beltTilesPerSecond, quickPieces } = TUNING.factory
@@ -363,8 +317,10 @@ function whatsWrong(entity: Seen): string | null {
   if (!makes || !inside || inside.busy) return null
   if (inside.ready + makes.amount > makes.holds) return 'No Belt at its output, or it is full'
   if (!takes) return null
-  const short = takes.items.filter((item) => (inside.stock[item] ?? 0) < (makes.from[item] ?? 0) + (item === 'coal' && makes.burns && inside.fuel === 0 ? 1 : 0))
-  return `Waiting for ${short.map((item) => ITEM_NAMES[item]).join(' and ')}`
+  const spare = (item: Item): number => (inside.stock[item] ?? 0) - (makes.from[item] ?? 0)
+  const short = takes.items.filter((item) => spare(item) < 0).map((item) => ITEM_NAMES[item])
+  if (makes.burns && inside.fuel === 0 && !FUELS.some(({ item }) => spare(item) > 0)) short.push('something to burn')
+  return short.length ? `Waiting for ${short.join(' and ')}` : null
 }
 
 function drawFlying(g: G, { known, viewAt, now }: Scene): void {
@@ -439,9 +395,16 @@ function drawAim(g: G, scene: Scene): void {
   }
   if (!pointer) return
   const at = toWorld(camera, pointer)
-  if (mode.aim === 'attackMove' || mode.aim === 'rally') ring(g, at, 14, mode.aim === 'rally' ? '#6dff9c' : '#ffd23f')
+  if (mode.aim === 'put') drawPutting(g, scene, mode.item, at)
+  else if (mode.aim === 'attackMove' || mode.aim === 'rally') ring(g, at, 14, mode.aim === 'rally' ? '#6dff9c' : '#ffd23f')
   else if (mode.aim === 'remove') drawRemoving(g, scene, at)
   else drawGhost(g, scene, at)
+}
+
+/** What's in hand, and everywhere it could go. */
+function drawPutting(g: G, { known }: Scene, item: Item, at: Point): void {
+  for (const it of known.buildings) if (it.team === known.view.you.team && it.built && mayHandIn(it.kind, item)) square(g, it, (buildingOf(it.kind).size * known.map.tile) / 2 + 3, '#6dff9c')
+  drawItem(g, item, at.x, at.y * SLANT + 8)
 }
 
 function drawRemoving(g: G, { known }: Scene, at: Point): void {
@@ -459,7 +422,7 @@ function drawGhost(g: G, { known, mode }: Scene, at: Point): void {
   const { placing } = mode
   const { map, view, me } = known
   const { kind } = placing
-  const { size, line, attack } = buildingOf(kind)
+  const { size, line, attack, item } = buildingOf(kind)
   const pieces = preview(known, placing, at)
   let bad: string | null = null
   for (const piece of pieces) {
@@ -475,6 +438,7 @@ function drawGhost(g: G, { known, mode }: Scene, at: Point): void {
   }
   const below = at.y * SLANT + 34
   if (bad) label(g, bad, at.x, below, '#ff9d8d', 13)
+  else if (item) label(g, `${pieces.length} of ${view.you.inventory[item] ?? 0}`, at.x, below, '#fff', 13)
   else if (pieces.length > 1) {
     const all = priced({ gold: 0 })
     addPrice(all, priceOf(me.picks, kind), pieces.length)
