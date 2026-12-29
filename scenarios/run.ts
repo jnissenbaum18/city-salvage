@@ -12,6 +12,7 @@ import { client } from './client.ts'
 import { content } from './content.ts'
 import { combat } from './combat.ts'
 import { heroes } from './heroes.ts'
+import { hosting } from './hosting.ts'
 import { leaks } from './leaks.ts'
 import { fairness } from './fairness.ts'
 import { lobby } from './lobby.ts'
@@ -25,13 +26,13 @@ import { vision } from './vision.ts'
 const only = process.argv[2]
 let passed = 0
 let failed = 0
-for (const [group, scenarios] of Object.entries({ Lobby: lobby, Map: map, Movement: movement, Vision: vision, Combat: combat, Rewards: rewards, Economy: economy, Building: building, Factory: factory, Works: works, Chains: chains, Carried: carried, Content: content, Heroes: heroes, AI: ai, Fairness: fairness, 'PvP guard': leaks, Network: network, Client: client, Boundaries: boundaries })) {
+for (const [group, scenarios] of Object.entries({ Lobby: lobby, Map: map, Movement: movement, Vision: vision, Combat: combat, Rewards: rewards, Economy: economy, Building: building, Factory: factory, Works: works, Chains: chains, Carried: carried, Content: content, Heroes: heroes, AI: ai, Fairness: fairness, 'PvP guard': leaks, Network: network, Hosting: hosting, Client: client, Boundaries: boundaries })) {
   if (only && !group.includes(only)) continue
   console.log(`\n${group}`)
   for (const [name, play] of Object.entries(scenarios)) {
     const started = performance.now()
     try {
-      play()
+      await play()
       passed++
       const took = (performance.now() - started) / 1000
       console.log(`  ok    ${name}${took > 2 ? `  (${took.toFixed(1)} s)` : ''}`)

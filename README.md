@@ -29,7 +29,12 @@ npm start
 npm run host
 ```
 
-It prints a link to play with you and one to play against you. On the same network they work as they are. For anywhere else, install `cloudflared` first (`brew install cloudflared` on a Mac) and it prints public links too. There's no security yet, so only send them to people you'd play with.
+It prints links for people on your network, then finds a free public link for anyone else, and prints that only once the game has answered through it. That can take a few minutes. Nothing to install and no account: it uses `ssh`, which Windows and Macs have. Keep the window open while you play. Ctrl+C stops everything.
+
+- **Anyone with a link can join,** as there's no security yet, and it may show your internet address (IP). Only send it to people you'd play with.
+- It tries Pinggy, then localhost.run, then Cloudflare if `cloudflared` is installed, and says why any of them failed. Pinggy shows a page of caution first: press its button.
+- **Pinggy's links end after 60 minutes.** The match carries on, and a new link is printed. Whoever was cut off also gets a link of their own there, which gives them their place back: send it to them alone. P pauses the match while they return.
+- `npm run host -- --lan` stays on your network, with no public link.
 
 ```sh
 npm run check       # type-checks
