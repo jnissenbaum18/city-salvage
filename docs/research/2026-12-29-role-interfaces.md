@@ -46,7 +46,7 @@ Everything sits in one panel along the bottom, in the same place for all three R
 
 ### B: Floating
 
-Small cards round the edge, and details open beside what you click, after Dota 2 and League of Legends. It shows the most map, but there are more places to look, and cards can cover what's behind them.
+Small cards round the edge, so most of the screen is map, after Dota 2 and League of Legends. Details opening beside what you click is Claude's own idea. It shows the most map, but there are more places to look, and cards can cover what's behind them.
 
 ![B, Hero](role-interfaces/B-hero.jpg)
 ![B, Army](role-interfaces/B-army.jpg)
@@ -61,6 +61,17 @@ One column on the right does the managing, and quick keys sit under the map, as 
 ![C, Engineer](role-interfaces/C-engineer.jpg)
 
 **Claude's pick: B,** with C's Training list for the Army. The map comes first, as James asked on 28 Dec, and B has the least to shrink in a small window.
+
+## Next to the real games
+
+Claude set the mockups beside match screenshots of each game after drawing them. The screenshots belong to their makers, so they're linked here and not copied into the repo.
+
+| Style | Matches | Differs | Worth borrowing |
+|---|---|---|---|
+| **A** | StarCraft II's order: map, what's picked, buttons [11] | StarCraft II shows a tile for every Unit, ours one for each kind | Age of Empires IV puts alerts right above the minimap, and shows later buildings dimmed [12] |
+| **B** | Dota 2's bottom panel, with the hero, abilities and items together [13] | Their panels are dark and fixed to the edge | League of Legends keeps teammates by the minimap [1]. Ours are in the opposite corner |
+| **C** | The remastered Command & Conquer's full column [14] | Ours adds prices | Command & Conquer 3 splits the column, so the map shows through the middle [15] |
+| **Engineer** | B's bar of buildings is closest to Factorio's [16] | Ours comes filled, with prices | Factorio shows far less. We could show only the goods that are running short |
 
 ## What isn't settled
 
@@ -81,5 +92,11 @@ One column on the right does the managing, and quick keys sit under the map, as 
 8. [What should Age of Empires IV improve?](https://forums.ageofempires.com/t/what-should-age-of-empires-iv-improve/233172?page=28), read only as search extracts
 9. [Factorio's new quickbar](https://www.factorio.com/blog/post/fff-278), with the [quickbar](https://wiki.factorio.com/Quickbar) and [production statistics](https://wiki.factorio.com/Production_statistics) wiki pages
 10. [Factorio wiki: alerts](https://wiki.factorio.com/Alerts)
+11. [StarCraft II screenshots, 2010](https://worthplaying.com/article/2010/5/12/news/74230-starcraft-ii-wings-of-liberty-13-new-screens)
+12. [Techgoondu's review of Age of Empires IV](https://techgoondu.com/2021/12/07/goondu-review-age-of-empires-iv)
+13. [Dota 2 on Steam](https://store.steampowered.com/app/570/Dota_2/)
+14. [Command & Conquer Remastered on Steam](https://store.steampowered.com/app/1213210/)
+15. [bit-tech's review of Command & Conquer 3](https://bit-tech.net/reviews/gaming/pc/command_conquer_3_tiberium_wars/1/)
+16. [Factorio on Steam](https://store.steampowered.com/app/427520/Factorio/)
 
-Pages on Stormgate, the Command & Conquer remaster and a designer's review of Dota 2 wouldn't load, so nothing here rests on them. No game was played for this.
+Articles on Stormgate, the Command & Conquer remaster and a designer's review of Dota 2 wouldn't load, so nothing here rests on them. No game was played for this.
