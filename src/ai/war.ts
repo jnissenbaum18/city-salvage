@@ -12,6 +12,7 @@ import { fromHome } from './atlas.ts'
 import { isChampion, useAbilities } from './heroes.ts'
 import { populationOf, staysHome, type Look } from './mind.ts'
 import { AI } from './tuning.ts'
+import { meetWave, waitForWave } from './waves.ts'
 
 const SAME = 1e-6
 
@@ -135,6 +136,10 @@ export function commandArmy(look: Look): void {
     if (threatSize > rules.smallRaid + 2 && outing.length && distance(outing[0]!, atlas.core) < 1300) mind.out.clear()
   }
 
+  // nobody sets out as a wave comes
+  const meet = meetWave(look)
+  if (meet && !threat) waitForWave(look, meet, resting)
+
   const strength = resting.reduce((sum, unit) => sum + populationOf(unit), 0)
   const war = team.war && team.war.until > seconds ? team.war : null
   const joins = inTeam && !threat && !home && war !== null && mind.joined !== war.id && resting.length > 0
@@ -142,7 +147,7 @@ export function commandArmy(look: Look): void {
   const most = Math.max(rules.firstWave * pace, known.view.you.populationRoom * 0.6)
 
   let starts = false
-  if (!outing.length && !threat && !home && strength > 0 && seconds > mind.nextAttack) {
+  if (!outing.length && !threat && !meet && !home && strength > 0 && seconds > mind.nextAttack) {
     let seen = 0
     for (const { population } of team.lastSeen.values()) seen += population
     const overdue = seconds > mind.nextAttack + (inTeam ? 70 : 100) * pace
@@ -151,12 +156,12 @@ export function commandArmy(look: Look): void {
     // the big monster's gift is for breaking buildings, and doesn't last
     starts ||= known.view.base.breakingUntil > 0 && strength >= rules.firstWave
   }
-  const reinforces = outing.length > 0 && !threat && strength >= Math.min(wave, most)
+  const reinforces = outing.length > 0 && !threat && !meet && strength >= Math.min(wave, most)
 
   const big = rules.bigMonster
   const middle = { x: (known.map.width * known.map.tile) / 2, y: (known.map.height * known.map.tile) / 2 }
   const hunts =
-    known.view.bigMonster.here && !threat && !home && !outing.length && known.champion !== null &&
+    known.view.bigMonster.here && !threat && !meet && !home && !outing.length && known.champion !== null &&
     known.champion.health > known.champion.maxHealth * big.healthy &&
     strength >= big.base + big.each * known.view.bigMonster.fallen + mind.wary
   if (hunts && !joins) {
@@ -193,7 +198,7 @@ export function commandArmy(look: Look): void {
   }
   if (!outing.length) {
     // between attacks an army hunts
-    if (mind.roles && mind.lean === 'army' && inTeam && !threat && strength >= AI.roles.huntWith) {
+    if (mind.roles && mind.lean === 'army' && inTeam && !threat && !meet && strength >= AI.roles.huntWith) {
       const free = resting.filter(look.idle)
       if (free.length < resting.length * 0.6) return
       const camp = campToHunt(look, free[0]!, strength >= AI.roles.bruteWith)
@@ -277,6 +282,8 @@ export function commandChampion(look: Look): void {
       const lead = out.reduce((best, unit) => (distance(unit, champion!) < distance(best, champion!) ? unit : best))
       return { x: lead.x - 30 * forward, y: lead.y }
     }
+    const meet = meetWave(look)
+    if (meet) return meet
     const world = worldSize(map)
     if (seconds > mind.scoutAt && !staysHome(look)) {
       // someone has to go and see

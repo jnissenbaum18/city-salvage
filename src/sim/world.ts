@@ -9,6 +9,7 @@ import { bodyOf, buildingOf, type BodyKind, type BuildingKind, type Kind } from 
 import type { CampKind } from './content/map.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
+import { WAVES } from './content/waves.ts'
 import { generateMap } from './map/generate.ts'
 import { standingSpot } from './map/paths.ts'
 import { areaCentre, createTerrain, tileCount, worldSize, type Terrain } from './map/terrain.ts'
@@ -97,7 +98,12 @@ export type Body = OnMap & {
   windUsed: boolean
   /** A monster that gave up and is going back to its spot. */
   retreating: boolean
+  /** A wave's monster, or null for everything else. */
+  wave: Raid | null
 }
+
+/** Whose base a wave's monster is going for. Until `restUntil` it won't turn aside, and `breaking` is what's in its way. */
+export type Raid = { team: TeamId; restUntil: number; breaking: EntityId | null }
 
 /** An item on a Belt or a piece like one, and the tick it arrived. */
 export type Carried = {
@@ -314,6 +320,8 @@ export type World = {
   wrecks: Map<EntityId, Wreck>
   camps: CampState[]
   bigMonster: BigMonster
+  /** When the next wave sets out for both bases, and how many have. */
+  waves: { nextAt: number; sent: number }
   /** Healing decided this tick. It lands as the hits do. */
   heals: { to: EntityId; amount: number }[]
   bolts: Bolt[]
@@ -379,6 +387,7 @@ export function createWorld(
     wrecks: new Map(),
     camps: [], heals: [],
     bigMonster: { id: null, backAt: ticks(TUNING.bigMonster.first), fallen: 0, lastKilledBy: null },
+    waves: { nextAt: ticks(WAVES.first), sent: 0 },
     bolts: [], meteors: [], zones: [], hits: [], happened: [],
     winner: null, marches: 0, secret,
   }
@@ -497,6 +506,7 @@ export function addBody(world: World, kind: BodyKind, team: Side, owner: PlayerI
     wearsOutAt: null,
     windUsed: false,
     retreating: false,
+    wave: null,
   }
   world.entities.set(body.id, body)
   if (team !== null && maxHealth === undefined) refreshHealth(world, [body])

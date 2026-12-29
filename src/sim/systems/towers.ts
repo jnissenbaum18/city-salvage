@@ -4,7 +4,7 @@ import { ticks } from '../basics.ts'
 import { buildingOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import type { Body, Entity, World } from '../world.ts'
-import { inReach, strike } from './combat.ts'
+import { inReach, keepsToItself, strike } from './combat.ts'
 import { gapTo, SAME, wins } from './geometry.ts'
 import { isBuilt } from './stats.ts'
 import { canSee } from './vision.ts'
@@ -33,7 +33,7 @@ export function tickTowers(world: World): void {
     let bestGap = Infinity
     for (const other of world.entities.values()) {
       if (other.shape !== 'body' || other.team === tower.team) continue
-      if (other.team === null && world.tick - other.hitAt > ticks(TUNING.fight.towerMonsterHitWithin)) continue
+      if (keepsToItself(other) && world.tick - other.hitAt > ticks(TUNING.fight.towerMonsterHitWithin)) continue
       const gap = gapTo(world.map, tower, other)
       if (gap > bestGap + SAME || !inReach(world, tower, other) || !canSee(world.map, team, other)) continue
       if (best && gap >= bestGap - SAME && !wins(other, best, team.forward)) continue

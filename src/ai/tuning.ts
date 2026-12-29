@@ -98,6 +98,13 @@ export const AI = {
     /** Population it wants for the big monster, and for each one that has fallen. */
     bigMonster: { base: 8, each: 4, wary: 10, healthy: 0.6 },
   },
+  waves: {
+    /** A monster this near a Camp belongs to it. */
+    atCamp: 120,
+    /** It waits for a wave this far from its Core, and this near counts as there. */
+    meet: 260,
+    gathered: 150,
+  },
   /** For teammates, and for every Team if the Lobby says so. */
   roles: {
     engineerHomeUntil: 840,

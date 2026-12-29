@@ -18,6 +18,7 @@ import { tellPlayer } from './systems/notices.ts'
 import { tickTowers } from './systems/towers.ts'
 import { tickTurrets } from './systems/turrets.ts'
 import { tickVision } from './systems/vision.ts'
+import { tickRaids, tickWaves } from './systems/waves.ts'
 import { viewFor, witness, type View } from './view.ts'
 import { championOf, createWorld, type PlayerSetup, type Secret, type World } from './world.ts'
 
@@ -75,6 +76,7 @@ export function matchFrom(world: World): Match {
       world.tick++
       tickCamps(world)
       tickBigMonster(world)
+      tickWaves(world)
       tickChampions(world)
       tickRaiders(world)
       tickMedics(world)
@@ -100,6 +102,7 @@ export function matchFrom(world: World): Match {
       // everyone decides from where everything stood, then everyone moves, then every hit lands
       const trips = tickBehavior(world)
       tickMonsters(world, trips)
+      tickRaids(world, trips)
       tickTowers(world)
       setOff(world, trips)
       tickMovement(world)
