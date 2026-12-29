@@ -339,7 +339,8 @@ export function createWorld(
   secret: Secret = repeatable(seed),
   test: CombatTest = 'off',
 ): World {
-  const map = generateMap(createRandom(seed))
+  const sizeOf = (team: TeamId): number => setup.filter((p) => p.team === team).length
+  const map = generateMap(createRandom(seed), Math.max(...TEAMS.map(sizeOf)))
   const terrain = createTerrain(map)
   const middle = worldSize(map).width / 2
 
@@ -347,7 +348,7 @@ export function createWorld(
   for (const id of TEAMS) {
     const area = map.cores.find((c) => c.team === id)
     if (!area) throw new Error(`No Core for team ${id}`)
-    const size = setup.filter((p) => p.team === id).length
+    const size = sizeOf(id)
     if (size > TUNING.maxTeamSize) throw new Error(`Team ${id} is too big`)
     const more = 1 + TUNING.goodsForEachTeammate * Math.max(0, size - 1)
     teams[id] = {
