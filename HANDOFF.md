@@ -46,7 +46,8 @@ James, 28 Dec: click a building to see what's in it, in the lower right, and dra
 
 - **`client/bags.ts`** has both grids and the dragging. A press is remembered there, since the panels are rebuilt ten times a second. `contentsOf` says what a building has places for.
 - **The `trade` Order** (`systems/inventory.ts`) moves so many of one thing in or out. Within 100 pixels it's done at once and the Champion carries on. From further it walks there first.
-- **Claude's calls, for James to check:** things can be taken out as well as put in. From a machine only its owner takes them, and from the Core or Storage anyone on the Team. The inventory still holds 20 in all, so this can't farm XP (there's a scenario).
+- **James decided, 28 Dec:** anyone on the Team puts things into and takes them out of any of its buildings, whoever owns it, as in Factorio. Taking down a teammate's building still isn't allowed.
+- **Claude's calls, for James to check:** the inventory still holds 20 in all, so taking things out can't farm XP (there's a scenario).
 
 ### What siege and Walls built
 
@@ -142,7 +143,7 @@ In what's built:
 | # | Question | Needed by | Claude's suggestion |
 |---|---|---|---|
 | 13 | Confirm the rest of [Claude's calls on siege and Walls](docs/feedback/2026-12-28-siege-and-walls.md#claudes-calls-for-james-to-check), and the Trebuchet's place in the Army Branch | The playtest | Keep |
-| 15 | Confirm what may be [taken out of buildings, and by whom](#what-the-inventories-built) | The playtest | Keep |
+| 15 | Confirm that the [inventory holds 20 in all](#what-the-inventories-built), now that things are hauled by hand | The playtest | Keep |
 | 14 | How far to take the graphics next. The first step is built ([what it built](#what-the-new-look-built)). Next could be movement and effects (walking, attacks, sparks), and sharper drawing on dense screens | Art | Movement and effects. A graphics-card engine only if big fights get slow |
 | 8 | Confirm [Claude's readings of 27 Dec](#claudes-readings-of-27-dec-not-confirmed-by-james) | Phase 3's placement and factory | Keep them |
 | 9 | Difficulty from income and timing, now built: income is mines and passive gold only, as in the prototype | The playtest | Keep |

@@ -394,10 +394,6 @@ export const CARRIED = BUILDING_KINDS.filter((kind) => buildingOf(kind).item !==
 /** What setting this item down puts there, if it can be. */
 export const placedBy = (item: Item): BuildingKind | null => CARRIED.find((kind) => buildingOf(kind).item === item) ?? null
 
-/** Whether this Player may take things out of it: what's in the stores is the Team's, and what's in a machine is its owner's. */
-export const mayTakeFrom = ({ kind, owner }: { kind: Kind; owner: number | null }, player: number): boolean =>
-  kind === 'core' || kind === 'storage' || owner === player
-
 /** Whether a building has a use for it, as an ingredient or to burn. Any of its inputs takes either. */
 export function takesItem(kind: BuildingKind, item: Item): boolean {
   const { takes, makes } = buildingOf(kind)

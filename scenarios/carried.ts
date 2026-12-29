@@ -203,7 +203,7 @@ export const carried: Scenarios = {
     same('full', it.ask({ type: 'trade', target: core.id, item: 'planks', count: 20, into: true }), ['The Core has no room for more planks'])
   },
 
-  "a machine takes only what it uses, and only its owner takes things out": () => {
+  "a machine takes only what it uses, and anyone on the Team puts in and takes out": () => {
     const it = yard([person(0), person(0, 'Ada'), person(1)])
     const smelter = it.stand('smelter', it.spot(1, 1))
     for (const id of [0, 1]) put(champion(it.world, id), { x: smelter.x + 80, y: smelter.y + id * 30 })
@@ -211,7 +211,10 @@ export const carried: Scenarios = {
     const ask = (item: 'stone' | 'coal', into: boolean) => it.ask({ type: 'trade', target: smelter.id, item, count: 5, into }, 1)
     same('no use', ask('stone', true), ['The Smelter has no use for stone'])
     same('a teammate may help', [ask('coal', true), smelter.stock.coal], [[], 1])
-    same('and not take', [ask('coal', false), smelter.stock.coal], [['Only its owner takes things out of that Smelter'], 1])
+    same('and take', [ask('coal', false), smelter.stock.coal, it.player(1).inventory], [[], 0, { stone: 1, coal: 1 }])
+    smelter.ready = 2
+    it.ask({ type: 'trade', target: smelter.id, item: 'iron', count: 5, into: false }, 1)
+    same('what it made too', [smelter.ready, it.player(1).inventory], [0, { stone: 1, coal: 1, iron: 2 }])
   },
 
   "nothing goes into or out of the other Team's buildings": () => {

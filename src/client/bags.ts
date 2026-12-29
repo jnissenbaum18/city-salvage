@@ -8,7 +8,7 @@
 // The panels are rebuilt as Views come, so a press is remembered here and not by the slot it began on.
 
 import { countOf, FUELS, GOODS, ITEMS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
-import { buildingOf, CARRIED, mayTakeFrom, placedBy, type BuildingKind } from '../sim/content/kinds.ts'
+import { buildingOf, CARRIED, placedBy, type BuildingKind } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
@@ -187,11 +187,10 @@ export function createBags({ controls, send, changed }: Uses) {
     contents(entity: Seen, { view }: Known): Child[] {
       const parts = contentsOf(entity, view)
       if (parts.length === 0) return []
-      const takes = mayTakeFrom(entity, view.you.player)
       const it = dragging()
       const rows = parts.map(({ title, slots }) =>
         el('div', 'part', el('span', '', title), el('div', 'slots', ...slots.map(({ item, count, most }) => {
-          const made = slot('building', item, count, `${capital(ITEM_NAMES[item])}: ${count} of ${most}${count && !takes ? '. Only its owner takes things out' : ''}`, most)
+          const made = slot('building', item, count, `${capital(ITEM_NAMES[item])}: ${count} of ${most}`, most)
           if (it?.from === 'bag' && it.item === item && mayHandIn(entity.kind as BuildingKind, item) && title !== 'Out') made.classList.add('here')
           return made
         }))))
@@ -215,7 +214,7 @@ export function createBags({ controls, send, changed }: Uses) {
       space = TUNING.inventory.holds - carried
       const it = dragging()
       // lit only if letting go here would do something
-      const takes = it?.from === 'building' && !!open && space > 0 && mayTakeFrom(open, view.you.player)
+      const takes = it?.from === 'building' && space > 0
       const mode = controls.mode()
       const shorts = CARRIED.map((kind) => whyShort(gold, view.base, priceOf(me.picks, kind)))
       showBag([inventory, shorts, it?.item, takes, mode?.aim === 'put' && mode.item, open?.id], () => {

@@ -7,7 +7,7 @@
 
 import { distance } from '../basics.ts'
 import { countOf, isGood, ITEMS, ITEM_NAMES, type Counts, type Item } from '../content/items.ts'
-import { buildingOf, mayTakeFrom, takesItem, type BuildingKind } from '../content/kinds.ts'
+import { buildingOf, takesItem, type BuildingKind } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { tileCentre } from '../map/terrain.ts'
 import { indexOf, onGrid, tilesOf } from '../shared/tiles.ts'
@@ -155,6 +155,7 @@ function takeOut(world: World, player: Player, building: Building, item: Item, m
 /** Near enough to reach into. */
 export const reachesInto = (world: World, champion: Body, building: Building): boolean => gapTo(world.map, champion, building) <= TUNING.inventory.reach
 
+/** Anyone on the Team may, whoever owns the building: as in Factorio, James says. */
 export function trade(world: World, player: Player, building: Building, { item, count, into }: Move): void {
   if (building.team !== player.team || !isBuilt(building)) return
   const { name } = buildingOf(building.kind)
@@ -162,8 +163,6 @@ export function trade(world: World, player: Player, building: Building, { item, 
     if (putIn(world, player, building, item, count) || !player.inventory[item]) return
     const uses = isStore(building) ? isGood(item) : takesItem(building.kind, item)
     tellPlayer(world, player.id, uses ? `The ${name} has no room for more ${ITEM_NAMES[item]}` : `The ${name} has no use for ${ITEM_NAMES[item]}`)
-  } else if (!mayTakeFrom(building, player.id)) {
-    tellPlayer(world, player.id, `Only its owner takes things out of that ${name}`)
   } else if (!takeOut(world, player, building, item, count) && spaceIn(player) === 0) {
     tellPlayer(world, player.id, 'Your inventory is full')
   }
