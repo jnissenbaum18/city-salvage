@@ -335,6 +335,8 @@ Question 2, the XP system, is settled above.
 
 ## Balance: left for future passes
 
+**More to hunt** (James, 28 Dec): up to 18 Camps, from 10, back after 40 seconds, from 75. The numbers are Claude's. In eight AI matches of each size, at 10:00: gold from fighting went from 1,626 to 2,815 a player in 1v1s and 1,748 to 2,568 in 3v3s, and the average level from 7.4 to 8.9 and 6.0 to 7.2. Mining barely changed, so Engineers are now further behind in gold.
+
 **The rewrite's AI, for the balance pass:** on 27 Dec, with the seeds `npm run batch` uses, one side won most matches (5v5: Blue 15 of 16, and Red 16 of 16 with the bots' random seeds swapped). That was put down to the bots' random choices, on mirrored tests that were too short. On 28 Dec two real side biases in the AI turned up and were fixed, and eight mirrored matches (1v1 to 5v5, no big monster) then stayed identical for 25 minutes. **The batch hasn't been run since, so whether the imbalance is gone is unknown.** Not tuned, at James's word.
 
 James decided on 26 Dec not to balance either of these yet. Don't tune for them until James asks. Numbers are from 32 AI 5v5s on the prototype.

@@ -53,7 +53,10 @@ export const MAP = {
     { kind: 'coal', w: 4, h: 3, from: 15, to: 34 },
   ],
 
+  /** Every map has these on each side. */
   camps: ['beasts3', 'beasts3', 'beasts2', 'beasts2', 'brute'],
+  /** And these where they fit, so that there's always something to hunt. */
+  moreCamps: ['beasts3', 'brute', 'beasts3', 'beasts2'],
   campFromCore: 14.5,
 
   rockCount: { fewest: 6, most: 9, needed: 4 },
@@ -71,4 +74,4 @@ export const MAP = {
   ownSide: 3,
 } as const
 
-export type CampKind = (typeof MAP.camps)[number]
+export type CampKind = (typeof MAP.camps | typeof MAP.moreCamps)[number]

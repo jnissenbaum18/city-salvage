@@ -101,6 +101,11 @@ function attempt(random: Random): GameMap | null {
     if (spot) addNode(kind, spot)
   }
 
+  for (const kind of MAP.moreCamps) {
+    const spot = findSpot(3, 3, 1, MAP.campFromCore)
+    if (spot) camps.push({ kind, x: spot.x + 1, y: spot.y + 1 })
+  }
+
   return {
     width: MAP.width,
     height: MAP.height,

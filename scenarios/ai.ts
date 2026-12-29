@@ -172,15 +172,13 @@ export const ai: Scenarios = {
     check(`more for ${further} of 8`, further >= 4)
   },
 
-  'computer players can win a match by force. How often is balance, for later': () => {
-    // the first that ends will do
-    const won = ([[5, 1], [8, 3], [2, 3]] as const).some(([seed, size]) => {
-      const setup = [...Array.from({ length: size }, () => bot(0)), ...Array.from({ length: size }, () => bot(1))]
-      const world = createWorld(seed, setup)
-      play(world, setup, 5).run(30 * 60)
-      return world.winner !== null
-    })
-    check('a winner', won)
+  'computer players can break a base and win: three beat one. How often even Teams do is balance, for later': () => {
+    for (const many of TEAMS) {
+      const setup = TEAMS.flatMap((team) => Array.from({ length: team === many ? 3 : 1 }, () => bot(team)))
+      const world = createWorld(3 + many, setup)
+      play(world, setup, 5).run(25 * 60)
+      same(`three on Team ${many}`, world.winner, many)
+    }
   },
 
   'difficulty is income and timing, for a Team with no people': () => {

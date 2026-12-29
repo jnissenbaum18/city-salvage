@@ -495,18 +495,18 @@ export const combat: Scenarios = {
     same('healed', beast.health, beast.maxHealth)
   },
 
-  'a cleared Camp comes back after 75 seconds, unless someone is standing there': () => {
+  'a cleared Camp comes back after 40 seconds, unless someone is standing there': () => {
     const world = createWorld(9, [person(0), person(1)])
     const match = matchFrom(world)
     const camp = world.camps[0]!
     for (const id of camp.monsters) world.entities.delete(id)
-    run(match, 74)
+    run(match, 39)
     check('not yet', camp.monsters.every((id) => !world.entities.has(id)))
     run(match, 2)
     check('back', camp.monsters.every((id) => world.entities.has(id)))
     for (const id of camp.monsters) world.entities.delete(id)
     const guard = addBody(world, 'grunt', 0, BLUE, camp.at)
-    run(match, 78)
+    run(match, 43)
     check('waiting', camp.monsters.every((id) => !world.entities.has(id)))
     world.entities.delete(guard.id)
     run(match, 1)

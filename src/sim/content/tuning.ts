@@ -76,7 +76,7 @@ export const TUNING = {
 
   monsters: {
     /** A Camp comes back this long after it was cleared, if nobody is this near it. */
-    campBack: 75,
+    campBack: 40,
     campClear: 130,
     ring: 34,
     notice: 105,

@@ -38,10 +38,10 @@ export const map: Scenarios = {
     }
   },
 
-  'every map has 26 to 38 Nodes and 10 Camps': () => {
+  'every map has 26 to 38 Nodes and 16 to 18 Camps': () => {
     for (const m of maps()) {
       check(`26 to 38 Nodes, not ${m.nodes.length}`, m.nodes.length >= 26 && m.nodes.length <= 38)
-      same('Camps', m.camps.length, 10)
+      check(`16 to 18 Camps, not ${m.camps.length}`, m.camps.length >= 16 && m.camps.length <= 18)
     }
   },
 
