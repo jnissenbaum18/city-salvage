@@ -49,6 +49,8 @@
   #talents.points { background: var(--gold); color: var(--ink); font-weight: 700; }
   #sight { padding: 2px 6px; border-radius: 4px; background: #a0261c; font-weight: 700; }
   #boost { color: var(--gold); }
+  #wave { color: #ff8f3c; }
+  #wave:empty { display: none; }
   .spring { flex: 1; min-width: 0; }
   #teams-button { display: flex; gap: 3px; align-items: center; }
   #team-dots { display: flex; gap: 2px; align-items: center; }
@@ -257,6 +259,7 @@
   <b id="sight" hidden></b>
   <span class="spring"></span>
   <span id="boost"></span>
+  <b id="wave" title="Monsters coming for your base. The minimap shows where from"></b>
   <span id="big-monster" class="amount"><i class="icon monster"></i><b></b></span>
   <b id="clock"></b>
   <button id="teams-button" title="Both Teams, and gifts" aria-expanded="false" aria-controls="teams"><span class="word">Teams</span><span id="team-dots"></span></button>
@@ -286,6 +289,7 @@
   <p><b>More factory.</b> A Splitter shares a line out. An Underpass lets two lines cross. A Fletcher makes arrows for Archer Towers. Destroyed buildings leave Wreckage: click it and press Repair, or right-click it with your Champion.</p>
   <p><b>Metal.</b> An Iron Mine and a Coal Pit feed a Smelter, which makes iron. From there: a Weaponsmith (weapons), a Gearworks then a Siege Works (siege parts), a Shellworks (shells for Cannon Towers), or a Steelworks then an Armorer (armor plates). Machines that work metal burn coal or logs, and stop without either. A log burns half as long. Point at one in the Factory menu to see what it takes and where it goes.</p>
   <p><b>The big monster</b> comes to the middle at 3:00, and again 3 minutes after it dies. Whoever kills it gets gold, XP, goods, a damage boost and, for a minute, 30% more damage to buildings, and a Trophy for good if a Champion is near. <b>Gear</b> is bought on the talent screen. Level 2 and up needs a Forge, and iron and what it becomes. Giants, Outriders, Shieldbearers, Catapults and Trebuchets need made goods too: your Team starts with a few. <b>Trebuchets</b> break a base from beyond its Towers, but throw further than they see.</p>
+  <p><b>Waves</b> of monsters set out for both bases at 4:00 and every 4 minutes after, more and stronger each time. You are told 30 seconds before, and the minimap shows where yours comes from. They break what is near their way, though never Belts, and then your Core. Kills pay as any monster does.</p>
   <dl id="help-keys">
     <dt>Right-click</dt><dd>move, attack, help build or repair, hand in, pick up</dd>
     <dt>Q W E R</dt><dd>abilities, toward the mouse</dd>

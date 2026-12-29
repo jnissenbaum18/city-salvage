@@ -17,6 +17,7 @@ import { TEAM_LOOK } from './look.ts'
 import type { Selection } from './selection.ts'
 import { createSides } from './sides.ts'
 import { createTree, talentByNumber } from './tree.ts'
+import { waveNote, waveText } from './wave-marks.ts'
 
 const inSeconds = (ticks: number): number => Math.ceil(ticks / TICKS_PER_SECOND)
 const NOTE_MS = 4500
@@ -60,6 +61,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     changed()
   }
   const bigMonster = find('big-monster')
+  const wave = find('wave')
   const boost = find('boost')
   const clock = find('clock')
   const modeLine = find('mode')
@@ -156,6 +158,8 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     }
     for (const team of [0, 1] as const)
       if (team !== view.you.team && view.teamLevels[team] > before.teamLevels[team]) say(`The other Team reached level ${view.teamLevels[team]}`, true)
+    const coming = waveNote(before, view)
+    if (coming) say(coming, true)
     const monster = view.bigMonster
     const was = before.bigMonster
     const warnAt = monster.backAt - TUNING.bigMonster.warning * TICKS_PER_SECOND
@@ -366,6 +370,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       const due = Math.max(0, inSeconds(monster.backAt - view.tick))
       monsterDue.textContent = monster.here ? 'here' : `${Math.floor(due / 60)}:${String(due % 60).padStart(2, '0')}`
       bigMonster.title = monster.here ? 'The big monster is in the middle now' : 'Until the big monster comes'
+      wave.textContent = waveText(view)
       const { trophy, buff, breaking } = TUNING.bigMonster
       const times = (1 + trophy.damage * view.base.trophies) * (view.base.buffUntil ? buff.times : 1)
       const broken = view.base.breakingUntil ? times * breaking.times : 0

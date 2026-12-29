@@ -59,6 +59,7 @@ export function createSound(settings: SettingsStore) {
     }
     for (const { bad } of view.told) play(bad ? 'no' : 'good')
     if (before && view.bigMonster.here && !before.bigMonster.here) play('monster')
+    if (before && view.wave.coming && !before.wave.coming) play('monster')
     before = view
     for (const event of view.events) {
       if (event.type === 'alarm') play('alarm')

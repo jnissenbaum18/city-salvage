@@ -28,6 +28,7 @@ import { dot, flag, label, shadow, stroke, type G } from './paint.ts'
 import { preview } from './placing.ts'
 import type { Selection } from './selection.ts'
 import { beginFrame, isSimple } from './stamps.ts'
+import { drawWaveDue, drawWaveOnMinimap } from './wave-marks.ts'
 
 export type Scene = {
   known: Known
@@ -136,6 +137,7 @@ export function drawMatch(g: G, scene: Scene): void {
   scene.effects.draw(g, now)
   for (const { entity, at } of [...flat, ...tall]) drawAbove(g, entity, at, scene)
   drawBigMonsterDue(g, scene)
+  drawWaveDue(g, known, now)
   drawRally(g, scene)
   drawAim(g, scene)
 
@@ -470,6 +472,7 @@ export function drawMinimap(g: G, scene: Scene): void {
     g.arc(width / 2, height / 2, 5 + ((scene.now / 120) % 7), 0, Math.PI * 2)
     g.stroke()
   }
+  drawWaveOnMinimap(g, known, scale, scene.now)
   for (const { at } of scene.effects.alarms(scene.now)) {
     g.strokeStyle = '#ff3b28'
     g.lineWidth = 2
