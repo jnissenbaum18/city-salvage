@@ -19,7 +19,7 @@ Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roa
 - **Follow Factorio's rules where possible** for items, belts and buildings.
 - **A removed building's items must fit in the remover's inventory (20),** or it can't be removed. A destroyed one's land on the ground.
 - **Removal never gives back more than half of what was last paid** for that building, a repair included. What's carried (a Wall) comes back whole if it isn't damaged.
-- **Nothing is dropped from an inventory.** What a building names as its `item` is set down as that building, and the rest goes into a building that uses it or stores it. Anything may be taken out of any of your Team's buildings, whoever owns it,, and has to fit in the 20.
+- **Nothing is dropped from an inventory.** What a building names as its `item` is set down as that building, and the rest goes into a building that uses it or stores it. Anything may be taken out of any of your Team's buildings, whoever owns it, and has to fit in the 20.
 - **Time never weakens anything** (James, 28 Dec: no Siege time). Bases fall to siege engines, and to whoever killed the big monster.
 - **Build only on free tiles,** and never on a forest.
 - **Items never record an owner.** Don't add producer or player fields to items.

@@ -1,5 +1,7 @@
 # Hero, Army, Factory: discussion for Peter (James, 28 Dec 2026)
 
+> **Newer: [the evening update](2026-12-28-evening-update-for-peter.md).** Answer the questions there, and use its "Try it". Siege time is gone, and Units need factory goods now.
+
 *Written by Claude for James. It follows the [27 Dec update](2026-12-27-james-update-for-peter.md), and is newer where they differ.*
 
 ## The short version

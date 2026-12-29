@@ -4,7 +4,7 @@ A top-down team strategy game in the browser: League of Legends meets Factorio. 
 
 *Working title. The repo is still called `city-salvage`, after the game it replaced.*
 
-**Status:** the rebuild is built, phases 3 to 7 of the [roadmap](docs/roadmap.md) and basic multiplayer, and has five heroes and metal chains since. Play alone with or against AI, together against AI, or against each other. James has started playtesting it. It isn't balanced, and hasn't had a scored playtest.
+**Status:** the rebuild is built, phases 3 to 7 of the [roadmap](docs/roadmap.md) and basic multiplayer, and has had five heroes, metal chains, siege engines, inventories and a better look since. Play alone with or against AI, together against AI, or against each other. James has played it against AI. It isn't balanced, and hasn't had a scored playtest.
 
 ## Run the rewrite
 
@@ -39,10 +39,11 @@ npm run scenarios   # plays every rule, including the PvP guard
 ## Read first
 
 - [The game map, 28 Dec](docs/game-map/2026-12-28.html): everything in the game on one page, with pictures. Open it in a browser. `npm run game-map` makes one for today.
-- [Breaking bases and Walls you carry, 28 Dec](docs/feedback/2026-12-28-siege-and-walls.md): the newest, with a question for Peter.
+- [Evening update for Peter, 28 Dec](docs/feedback/2026-12-28-evening-update-for-peter.md): the newest. What changed, and every question still open for Peter.
 - [HANDOFF.md](HANDOFF.md): where to start, what's decided, what's open, known bugs.
+- [Breaking bases and Walls you carry, 28 Dec](docs/feedback/2026-12-28-siege-and-walls.md): how siege works, and who decided what.
 - [Heroes and longer chains, 28 Dec](docs/feedback/2026-12-28-heroes-and-chains.md): the heroes, the recipes, and who decided what.
-- [Discussion for Peter, 28 Dec](docs/feedback/2026-12-28-james-discussion-for-peter.md): what the playtest changed, and the questions for Peter.
+- [Discussion for Peter, 28 Dec](docs/feedback/2026-12-28-james-discussion-for-peter.md): what the first playtest changed.
 - [Update for Peter, 27 Dec](docs/feedback/2026-12-27-james-update-for-peter.md): the rules of 27 Dec, explained.
 - [Progress for Peter, 26 Dec](docs/ideas/2026-12-26-james-progress-for-peter.md): what changed, and what needs deciding.
 - [Peter's reply, 26 Dec](docs/ideas/2026-12-26-peter-reply-to-james.md): the answers, and a question for James.

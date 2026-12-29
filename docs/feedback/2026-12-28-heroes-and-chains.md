@@ -1,6 +1,6 @@
 # Heroes and longer chains (28 Dec 2026)
 
-> **Newer: [breaking bases and Walls you carry](2026-12-28-siege-and-walls.md).** Logs burn too, and there's a Trebuchet.
+> **Newer: [the evening update](2026-12-28-evening-update-for-peter.md),** which has the open questions. Since this note, logs burn too, there's a [Trebuchet](2026-12-28-siege-and-walls.md), and James agreed that two teammates may pick the same hero.
 
 *Written by Claude for James and Peter. It follows the [discussion of 28 Dec](2026-12-28-james-discussion-for-peter.md).*
 

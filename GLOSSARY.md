@@ -11,7 +11,7 @@ A person or AI with their own gold, level, talents, Units and Champion.
 _Avoid_: Operator, Seat (that's the place in the Lobby)
 
 **Team**:
-One to five Players sharing a Core, base, stone, planks, steel, team level and vision.
+One to five Players sharing a Core, base, Goods, team level and vision.
 _Avoid_: Crew, side, Party
 
 **Champion**:
@@ -183,8 +183,12 @@ The building that lets the whole Team buy better Gear.
 _Avoid_: Fabricator
 
 **Inventory**:
-What a Player carries: up to 20 Items, from what they removed, picked up or made. It outlives their Champion.
+What a Player carries: up to 20 Items, from what they removed, picked up, made or took out of a building. It outlives their Champion.
 _Avoid_: Cargo, bag
+
+**Trade**:
+A Champion moving chosen Items between its Inventory and one of its Team's buildings, whoever owns it.
+_Avoid_: Gift (that's gold), loot
 
 **Wall**:
 A building that's carried as an Item: **made** of stone beside a Core or Storage, **set down** near its Champion, and **taken up** again.
@@ -213,7 +217,7 @@ The neutral monster in the middle that both Teams want.
 _Avoid_: Boss (except in code)
 
 **Task**:
-What a body was last told to do: idle, move, attack-move, attack, or for a Champion also work, hand in or pick up. Only its owner knows it.
+What a body was last told to do: idle, move, attack-move, attack, or for a Champion also work, hand in, trade or pick up. Only its owner knows it.
 _Avoid_: Order (that's the message that sets one)
 
 **Combat test**:

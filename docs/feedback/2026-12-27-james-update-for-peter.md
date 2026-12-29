@@ -2,7 +2,7 @@
 
 *Written by Claude for James. It follows [your reply of 26 Dec](../ideas/2026-12-26-peter-reply-to-james.md) and your 27 Dec rule. Updates like this live in `docs/feedback/` from now on.*
 
-> **Newer: [the discussion of 28 Dec](2026-12-28-james-discussion-for-peter.md).** It has what changed since, the open questions, and the branch to play. Use its "Try it" rather than this one's.
+> **Newer: [the evening update of 28 Dec](2026-12-28-evening-update-for-peter.md).** It has what changed since, the open questions, and how to play. Use its "Try it" rather than this one's.
 
 ## ⚑ Flagged for you: making items no longer pays gold
 

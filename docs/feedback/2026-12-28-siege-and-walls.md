@@ -1,5 +1,7 @@
 # Breaking bases, Walls you carry, and a question for Peter (28 Dec 2026)
 
+> **Newer: [the evening update](2026-12-28-evening-update-for-peter.md),** which has the open questions, and the inventories and Camps built after this.
+
 *Written by Claude for James and Peter. It follows [heroes and longer chains](2026-12-28-heroes-and-chains.md), on the same branch, and is newer where they differ. [The game map](../game-map/2026-12-28.html) has everything on one page: open it in a browser.*
 
 ## The question for Peter: what if nobody plays Engineer?
