@@ -1,15 +1,15 @@
 // This browser's settings. Every tab and both halves of /both share them, and follow a change at once.
 
-export type Settings = { edgeScrolling: boolean; sound: boolean; hints: boolean }
+export type Settings = { edgeScrolling: boolean; sound: boolean; hints: boolean; simpleGraphics: boolean }
 
 const KEY = 'haf-settings'
 
 function load(): Settings {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>
-    return { edgeScrolling: saved.edgeScrolling === true, sound: saved.sound !== false, hints: saved.hints !== false }
+    return { edgeScrolling: saved.edgeScrolling === true, sound: saved.sound !== false, hints: saved.hints !== false, simpleGraphics: saved.simpleGraphics === true }
   } catch {
-    return { edgeScrolling: false, sound: true, hints: true }
+    return { edgeScrolling: false, sound: true, hints: true, simpleGraphics: false }
   }
 }
 

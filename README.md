@@ -18,7 +18,7 @@ npm start
 - `http://localhost:8080/both` shows both Teams side by side, for checking fog of war. Press Start in Blue's half.
 - `http://localhost:8080/?room=test&team=blue` and `...&team=red` are the two Teams in separate windows. Any room name works.
 - Closing a tab and opening the same link again in that browser brings you back as the same person. You have 60 seconds before losing host, and in the lobby your seat. Tabs open at the same time are different people. That works over plain http on another computer's address too.
-- **Menu**, top right, has edge scrolling. It's off by default, and the browser remembers it.
+- **Menu**, top right, has edge scrolling and simple graphics. Both are off by default, and the browser remembers them.
 - To try fights, set **Combat test** in the lobby before pressing Start.
 - **F1** in a match shows how to play.
 - `PORT` changes the port. The server only takes connections from this computer unless started with `HOST=0.0.0.0`.

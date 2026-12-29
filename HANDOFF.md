@@ -5,7 +5,7 @@
 **The rebuild and the first playtest's fixes are merged into `main` (PR 24, 28 Dec). On top of it, `heroes-and-chains` has four new heroes, iron and coal chains, the smoothing list's bugs, and then siege engines, Walls you carry and no Siege time.** None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
 1. **Start from `heroes-and-chains`,** or from `main` once it's merged.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (367, about six minutes). Needs Node 22.18 or later.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (369, about three minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`. From two computers: `npm run host`, which prints the links.
 4. **Next: James plays the heroes and the chains, and says what feels wrong.** A match with Peter hasn't happened yet. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
@@ -35,6 +35,7 @@ James asked for it on 28 Dec after seeing a try: better looking, not high fideli
 - **Light from the upper left, everywhere.** `client/paint.ts` shades the few shapes everything is made of. `client/land.ts` paints the ground once a match, in about a quarter of a second.
 - **Paint once, use again:** `client/stamps.ts`. A key has to say everything that changes how a picture looks. What moves on a building is a `Mover` in `building-shapes.ts`, drawn live on top, so keep those to a few small stamps.
 - **The ground and fog are one picture** (`client/backdrop.ts`), painted again only when the fog changes, the zoom does, or the view goes past its edge.
+- **Simple graphics** (James, 28 Dec) is in the Menu, off by default and remembered by the browser: the look before this one, through the same stamps and backdrop. Shapes ask `isSimple()` as they're painted, and `client/land-simple.ts` is the old ground. A new shape has to look right both ways. It's hardly faster a frame, but a match starts about a quarter of a second sooner.
 - **It's faster than before,** by a busy base drawn with no graphics card, in ms a frame, typical and slow. Before: 11.6 and 12.8 at 1030x458, 24.1 and 25.9 at 1920x1080. After: 6.9 and 7.4, and 10.1 and 11.1. Scrolling fast with the fog changing, at 1920x1080: 22 and 27.7 before, 9.5 and 20.9 after. Not measured on a Mac.
 - **Where more could come from, if it's needed:** painting only the part of the fog that changed (the slow frames are that), then a graphics-card engine.
 - **A box too small cuts a picture off.** Every kind was checked plain and with every talent. Look again when a shape grows.

@@ -3,6 +3,7 @@ import { createControls } from '../src/client/controls.ts'
 import { createMotion } from '../src/client/motion.ts'
 import { createSelection } from '../src/client/selection.ts'
 import { EDGE_BAND, edgePush } from '../src/client/edges.ts'
+import { isSimple, onRestyle, useSimple } from '../src/client/stamps.ts'
 import { shade } from '../src/client/paint.ts'
 import { extendDrag, startPlacing } from '../src/client/placing.ts'
 import { parseToServer } from '../src/protocol.ts'
@@ -61,6 +62,18 @@ export const client: Scenarios = {
     same('short', shade('#fff', 1), '#ffffff')
     same('darker', shade('#fff', 0.5), '#808080')
     same('no further than white', shade('#808080', 9), '#ffffff')
+  },
+
+  'changing to simple graphics tells what was painted once to paint again, and only on a change': () => {
+    let told = 0
+    onRestyle(() => { told++ })
+    same('shaded at first', isSimple(), false)
+    useSimple(false)
+    same('no change', told, 0)
+    useSimple(true)
+    same('simple', [isSimple(), told], [true, 1])
+    useSimple(false)
+    same('and back', [isSimple(), told], [false, 2])
   },
 
   'edge scrolling does nothing inside the edge band': () => {

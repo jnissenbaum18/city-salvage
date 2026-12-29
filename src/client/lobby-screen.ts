@@ -13,7 +13,7 @@ import { BRANCHES, BRANCH_NAMES, type Branch } from '../sim/content/talents.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { drawBody } from './body-shapes.ts'
 import { TEAM_LOOK } from './look.ts'
-import { inDetail } from './stamps.ts'
+import { inDetail, onRestyle } from './stamps.ts'
 import type { State } from './state.ts'
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = ''): HTMLElementTagNameMap[K] {
@@ -72,7 +72,12 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     picture.height = 128
     const g = picture.getContext('2d')!
     g.scale(2, 2)
-    inDetail(2, () => drawBody(g, hero, TEAM_LOOK[0], 1, 0, 28, 57))
+    const paint = (): void => {
+      g.clearRect(0, 0, picture.width, picture.height)
+      inDetail(2, () => drawBody(g, hero, TEAM_LOOK[0], 1, 0, 28, 57))
+    }
+    paint()
+    onRestyle(paint)
     card.append(picture, element('b', kindOf(hero).name), element('small', HERO[hero].role))
     card.onclick = () => send({ type: 'hero', hero })
     card.onmouseenter = () => describeHero(hero)

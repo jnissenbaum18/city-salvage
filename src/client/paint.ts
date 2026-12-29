@@ -2,7 +2,7 @@
 // The shading makes them slow to paint, so what's drawn every frame goes through stamps.ts.
 
 import { SLANT } from './look.ts'
-import { stamp, type G } from './stamps.ts'
+import { isSimple, stamp, type G } from './stamps.ts'
 
 export type { G }
 
@@ -22,7 +22,7 @@ export function shade(hex: string, times: number): string {
 
 /** Bright toward the light, and turning away from it: for what's round. Only a plain color can be shaded. */
 function across(g: G, left: number, right: number, color: string, bright: number, dark: number): CanvasGradient | string {
-  if (color[0] !== '#') return color
+  if (color[0] !== '#' || isSimple()) return color
   const made = g.createLinearGradient(left, 0, right, 0)
   made.addColorStop(0, shade(color, 0.95))
   made.addColorStop(0.28, shade(color, bright))
@@ -33,7 +33,7 @@ function across(g: G, left: number, right: number, color: string, bright: number
 
 /** Darker toward its foot. */
 function downward(g: G, top: number, foot: number, color: string): CanvasGradient | string {
-  if (color[0] !== '#') return color
+  if (color[0] !== '#' || isSimple()) return color
   const made = g.createLinearGradient(0, top, 0, foot)
   made.addColorStop(0, shade(color, 1.13))
   made.addColorStop(0.55, color)
@@ -52,7 +52,7 @@ export function drum(g: G, x: number, base: number, radius: number, height: numb
   g.beginPath()
   g.ellipse(x, base - height, radius, radius * SLANT, 0, 0, Math.PI * 2)
   g.fill()
-  if (radius < 10) return
+  if (radius < 10 || isSimple()) return
   g.strokeStyle = 'rgba(255,255,255,.28)'
   g.lineWidth = Math.min(2, radius / 14)
   g.beginPath()
@@ -68,7 +68,7 @@ export function block(g: G, x: number, base: number, wide: number, deep: number,
   g.fillRect(x - wide, eaves, wide * 2, height)
   g.fillStyle = across(g, x - wide, x + wide, top, 1.12, 0.88)
   g.fillRect(x - wide, base - d - height, wide * 2, d * 2)
-  if (wide < 14 || height < 8) return
+  if (wide < 14 || height < 8 || isSimple()) return
   g.fillStyle = 'rgba(255,255,255,.22)'
   g.fillRect(x - wide, eaves, wide * 2, 1.5)
   g.fillStyle = 'rgba(20,16,12,.13)'
@@ -80,10 +80,11 @@ export function roof(g: G, x: number, base: number, wide: number, deep: number, 
   const d = deep * SLANT
   const ridge = base - height
   const eaves = base + d
-  g.fillStyle = color
+  g.fillStyle = isSimple() ? shade(color, 0.72) : color
   polygon(g, [[x - wide, base - d], [x + wide, base - d], [x + wide * 0.8, ridge], [x - wide * 0.8, ridge]])
   g.fillStyle = downward(g, ridge, eaves, color)
   polygon(g, [[x - wide, eaves], [x + wide, eaves], [x + wide * 0.8, ridge], [x - wide * 0.8, ridge]])
+  if (isSimple()) return
   g.strokeStyle = 'rgba(10,14,30,.2)'
   g.lineWidth = 1
   const rows = Math.max(2, Math.round((eaves - ridge) / 7))
@@ -114,7 +115,7 @@ export function polygon(g: G, points: readonly (readonly [number, number])[]): v
 /** A ball, if it's big enough to tell. */
 export function dot(g: G, x: number, y: number, radius: number, color: string): void {
   g.fillStyle = color
-  if (radius > 3 && color[0] === '#') {
+  if (radius > 3 && color[0] === '#' && !isSimple()) {
     const ball = g.createRadialGradient(x - radius * 0.35, y - radius * 0.4, radius * 0.1, x, y, radius * 1.05)
     ball.addColorStop(0, shade(color, 1.3))
     ball.addColorStop(0.55, color)
@@ -174,6 +175,7 @@ export function label(g: G, text: string, x: number, y: number, color = '#fff', 
 
 /** What something leaves on the ground on the side away from the light: for a body by its radius. */
 export function shadow(g: G, x: number, y: number, radius: number): void {
+  if (isSimple()) return
   stamp(g, `shadow ${radius}`, { left: radius * 2, up: radius * 1.4, right: radius * 2.6, down: radius * 1.6 }, 0, (to) => {
     to.fillStyle = 'rgba(18,22,34,.36)'
     to.beginPath()

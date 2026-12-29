@@ -8,7 +8,7 @@ import { portsOf, stepFrom, type Dir, type Tile } from '../sim/shared/tiles.ts'
 import type { TalentId } from '../sim/content/talents.ts'
 import { SLANT, type Look } from './look.ts'
 import { block, dot, drum, flag, polygon, roof, shade, stroke, type G } from './paint.ts'
-import { stamp, turned, type Box } from './stamps.ts'
+import { isSimple, stamp, turned, type Box } from './stamps.ts'
 
 export type BuildingPicture = {
   kind: BuildingKind
@@ -40,6 +40,10 @@ const smoke = (x: number, y: number, always = false): Mover => (g, _look, _has, 
     const size = Math.round(4 + part * 9)
     g.globalAlpha = was * 0.6 * (1 - part)
     stamp(g, `puff ${size}`, { left: size + 1, up: size + 1, right: size + 1, down: size + 1 }, 0, (to) => {
+      if (isSimple()) {
+        dot(to, 0, 0, size, '#f0f0f0')
+        return
+      }
       const soft = to.createRadialGradient(0, 0, 0, 0, 0, size)
       soft.addColorStop(0, '#ffffff')
       soft.addColorStop(0.55, 'rgba(220,220,228,.8)')
@@ -64,11 +68,13 @@ const crystal: Mover = (g, { color }, _has, time, { tier }) => {
   const y = -82 + Math.sin(time * 2) * 3
   stamp(g, `crystal ${color} ${tier}`, { left: 32, up: 50, right: 32, down: 34 }, 1.3, (to) => {
     const big = 1 + (tier - 1) * 0.18
-    to.fillStyle = shade(color, 0.8)
+    to.fillStyle = isSimple() ? color : shade(color, 0.8)
     polygon(to, [[0, -28 * big], [16 * big, 0], [0, 28], [-16 * big, 0]])
-    to.fillStyle = shade(color, 1.15)
-    polygon(to, [[0, -28 * big], [-16 * big, 0], [0, 28], [-3, 0]])
-    to.fillStyle = 'rgba(255,255,255,.5)'
+    if (!isSimple()) {
+      to.fillStyle = shade(color, 1.15)
+      polygon(to, [[0, -28 * big], [-16 * big, 0], [0, 28], [-3, 0]])
+    }
+    to.fillStyle = 'rgba(255,255,255,.45)'
     polygon(to, [[0, -28 * big], [-16 * big, 0], [-3, 0]])
   }, 0, y)
   if (tier >= 4) for (const x of [-28, 28]) ball(g, x, y + Math.sin(time * 3 + x) * 5, 6, GOLD)
@@ -172,11 +178,39 @@ function wall(g: G, { color }: Look, has: Has): void {
   for (const x of [-12, 0, 12]) polygon(g, [[x - 5, -22], [x + 5, -22], [x, -39]])
 }
 
+function simpleBelt(g: G, arrows: string, fast: boolean, dir: Dir, part: number): void {
+  g.fillStyle = fast ? '#7a3f22' : '#3f444e'
+  g.fillRect(-19.5, -19.5 * SLANT, 39, 39 * SLANT)
+  g.fillStyle = fast ? '#2c3038' : '#5a616e'
+  g.fillRect(-16, -16 * SLANT, 32, 32 * SLANT)
+  g.save()
+  g.scale(1, SLANT)
+  g.rotate((dir * Math.PI) / 2)
+  g.beginPath()
+  g.rect(-19, -19, 38, 38)
+  g.clip()
+  g.strokeStyle = arrows
+  g.lineWidth = fast ? 4.5 : 3
+  const gap = fast ? 10 : 20
+  for (let at = -30 + ((part * 20) % gap); at < 30; at += gap) {
+    g.beginPath()
+    g.moveTo(at - 5, -8)
+    g.lineTo(at + 3, 0)
+    g.lineTo(at - 5, 8)
+    g.stroke()
+  }
+  g.restore()
+}
+
 /** A belt comes round this often in the time an item takes to cross it, in this many pictures. */
 const BELT_FRAMES = 12
 
 function belt(g: G, { color }: Look, has: Has, { dir }: BuildingPicture, part: number): void {
   const fast = has('fastWorks')
+  if (isSimple()) {
+    simpleBelt(g, fast ? '#ff9d3c' : color, fast, dir, part)
+    return
+  }
   g.save()
   g.scale(1, SLANT)
   g.rotate((dir * Math.PI) / 2)
@@ -261,6 +295,11 @@ function storage(g: G, { color }: Look): void {
 }
 
 function splitter(g: G, { color }: Look): void {
+  if (isSimple()) {
+    block(g, 0, 0, 16, 16, 8, color)
+    for (const angle of [-0.9, 0, 0.9]) stroke(g, [[-8, -8], [-8 + Math.cos(angle) * 16, -8 + Math.sin(angle) * 11]], 2.5, '#fff')
+    return
+  }
   block(g, 0, 0, 17, 17, 7, '#5b606c')
   g.fillStyle = '#36383f'
   g.fillRect(-14, -17, 28, 18)
@@ -328,7 +367,7 @@ export function drawWreck(g: G, kind: BuildingKind, color: string, x: number, ba
   stamp(g, `wreck ${size} ${color} ${way}`, { left: half + 8, up: half * SLANT + 12, right: half + 8, down: half * SLANT + 8 }, 0, (to) => {
     to.fillStyle = 'rgba(24,20,18,.62)'
     to.beginPath()
-    to.roundRect(-half, -half * SLANT, half * 2, half * 2 * SLANT, 8)
+    to.roundRect(-half, -half * SLANT, half * 2, half * 2 * SLANT, isSimple() ? 0 : 8)
     to.fill()
     let state = way * 7919 + 17
     const next = (): number => ((state = (Math.imul(state, 1103515245) + 12345) | 0) >>> 8 & 1023) / 1023
@@ -336,8 +375,10 @@ export function drawWreck(g: G, kind: BuildingKind, color: string, x: number, ba
     for (let i = 0; i < pieces; i++) {
       const wide = 4 + next() * (size === 1 ? 5 : 11)
       const [px, py, high] = [-half + next() * (half * 2 - wide), (next() * 2 - 1) * (half - 6) * SLANT - 3, 3 + next() * 6]
-      to.fillStyle = INK
-      to.fillRect(px - 1, py - 1, wide + 2, high + 2)
+      if (!isSimple()) {
+        to.fillStyle = INK
+        to.fillRect(px - 1, py - 1, wide + 2, high + 2)
+      }
       to.fillStyle = ['#5a5248', '#3f3a34', '#6e6354', color][i % 4]!
       to.fillRect(px, py, wide, high)
     }
@@ -545,6 +586,11 @@ export function drawFooting(g: G, kind: BuildingKind, x: number, base: number, t
   const deep = half * SLANT
   const tall = Math.min(46, 14 + size * 12)
   stamp(g, `footing ${size}`, { left: half + 8, up: deep + 8, right: half + tall + 4, down: deep + tall * 0.25 + 8 }, 0, (to) => {
+    if (isSimple()) {
+      to.fillStyle = '#8a8274'
+      to.fillRect(-half, -deep, half * 2, deep * 2)
+      return
+    }
     to.fillStyle = 'rgba(104,88,62,.4)'
     to.beginPath()
     to.roundRect(-half - 3, -deep - 2, half * 2 + 6, deep * 2 + 5, 9)

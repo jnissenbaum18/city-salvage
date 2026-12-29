@@ -27,7 +27,7 @@ import type { Motion } from './motion.ts'
 import { dot, flag, label, shadow, stroke, type G } from './paint.ts'
 import { preview } from './placing.ts'
 import type { Selection } from './selection.ts'
-import { beginFrame } from './stamps.ts'
+import { beginFrame, isSimple } from './stamps.ts'
 
 export type Scene = {
   known: Known
@@ -226,7 +226,7 @@ function weapon(g: G, at: Point, facing: number, champion: boolean): void {
   const length = champion ? 24 : 17
   const hand: [number, number] = [at.x, at.y * SLANT - up]
   const tip: [number, number] = [at.x + Math.cos(facing) * length, hand[1] + Math.sin(facing) * length * SLANT]
-  stroke(g, [hand, tip], champion ? 6.4 : 4.8, '#1b1d28')
+  if (!isSimple()) stroke(g, [hand, tip], champion ? 6.4 : 4.8, '#1b1d28')
   stroke(g, [hand, tip], champion ? 3.8 : 2.4, '#e2e6ee')
 }
 

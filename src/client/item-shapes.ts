@@ -3,7 +3,7 @@
 import type { Item } from '../sim/content/items.ts'
 import { ITEM_COLOR } from './look.ts'
 import { block, dot, polygon, stroke, type G } from './paint.ts'
-import { inDetail, stamp } from './stamps.ts'
+import { inDetail, onRestyle, stamp } from './stamps.ts'
 
 /** Each has a shape of its own, so that a mixed line can be read without its colors. */
 export function drawItem(g: G, item: Item, x: number, base: number): void {
@@ -63,6 +63,7 @@ function paintItem(g: G, item: Item, x: number, base: number): void {
 }
 
 const pictures = new Map<Item, string>()
+onRestyle(() => pictures.clear())
 
 /** The same, for a panel. */
 export function itemPicture(item: Item): string {

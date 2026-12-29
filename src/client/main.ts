@@ -2,6 +2,7 @@
 
 import type { ToClient, ToServer } from '../protocol.ts'
 import type { TeamId } from '../sim/basics.ts'
+import type { GameMap } from '../sim/map/types.ts'
 import { knownFrom, type Known } from '../sim/shared/known.ts'
 import { createBackdrop } from './backdrop.ts'
 import { createCamera, lookAt, useMap } from './camera.ts'
@@ -13,6 +14,8 @@ import { createHud } from './hud.ts'
 import { claimToken } from './identity.ts'
 import { listen } from './input.ts'
 import { paintLand } from './land.ts'
+import { paintSimpleLand } from './land-simple.ts'
+import { isSimple, useSimple } from './stamps.ts'
 import { createLobbyScreen } from './lobby-screen.ts'
 import { bodyRole, TEAM_LOOK } from './look.ts'
 import { el } from './dom.ts'
@@ -94,6 +97,8 @@ const hud = createHud({
   changed: () => hud.refresh(known),
 })
 
+const groundFor = (map: GameMap): HTMLCanvasElement => (isSimple() ? paintSimpleLand(map) : paintLand(map))
+
 function connect(): void {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/play`)
   socket = ws
@@ -107,7 +112,7 @@ function connect(): void {
     receive(state, message)
     known = state.view && state.map ? knownFrom(state.view, state.map) : null
     if (message.type === 'match') {
-      land = paintLand(message.map)
+      land = groundFor(message.map)
       fog = createFog(message.map)
       useMap(camera, message.map)
       hud.update(null, false)
@@ -185,8 +190,13 @@ function findChampion(): void {
 }
 
 const settings = createSettings()
-const menu = createMenu(find<HTMLButtonElement>('menu-button'), find('menu'), find<HTMLInputElement>('edge-scrolling'), find<HTMLInputElement>('sound'), find<HTMLInputElement>('hints'), settings)
+const menu = createMenu(find<HTMLButtonElement>('menu-button'), find('menu'), find<HTMLInputElement>('edge-scrolling'), find<HTMLInputElement>('sound'), find<HTMLInputElement>('hints'), find<HTMLInputElement>('simple-graphics'), settings)
 settings.watch(({ hints }) => { find('todo').style.display = hints ? '' : 'none' })
+settings.watch(({ simpleGraphics }) => {
+  if (simpleGraphics === isSimple()) return
+  useSimple(simpleGraphics)
+  if (state.map && land) land = groundFor(state.map)
+})
 const sound = createSound(settings)
 const pauseButton = find<HTMLButtonElement>('pause')
 const speedButton = find<HTMLButtonElement>('speed')

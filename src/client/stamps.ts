@@ -16,6 +16,20 @@ const stamps = new Map<string, Stamp>()
 let pixels = 0
 let frame = 0
 let detail = 1
+let simple = false
+const restyled: (() => void)[] = []
+
+/** Simple graphics: flat colors, with no shading, shadows or dark edges. Shapes ask this as they're painted. */
+export const isSimple = (): boolean => simple
+
+export function useSimple(on: boolean): void {
+  if (on === simple) return
+  simple = on
+  for (const tell of restyled) tell()
+}
+
+/** For pictures that aren't painted again every frame. */
+export const onRestyle = (tell: () => void): void => { restyled.push(tell) }
 
 /** Before each frame. */
 export function beginFrame(zoom: number): void {
@@ -56,7 +70,7 @@ function inked(from: HTMLCanvasElement, width: number): HTMLCanvasElement {
 
 /** Draws it at a place, painting it first if it hasn't been. `key` has to say everything that changes how it looks. */
 export function stamp(g: G, key: string, box: Box, ink: number, paint: (g: G) => void, x: number, y: number): void {
-  const name = `${detail} ${key}`
+  const name = `${simple ? 'simple' : 'shaded'} ${detail} ${key}`
   let made = stamps.get(name)
   if (!made) {
     let canvas = document.createElement('canvas')
@@ -66,7 +80,7 @@ export function stamp(g: G, key: string, box: Box, ink: number, paint: (g: G) =>
     to.scale(detail, detail)
     to.translate(box.left, box.up)
     paint(to)
-    if (ink) canvas = inked(canvas, ink * detail)
+    if (ink && !simple) canvas = inked(canvas, ink * detail)
     made = { canvas, box, used: frame }
     stamps.set(name, made)
     pixels += canvas.width * canvas.height
