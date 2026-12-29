@@ -5,7 +5,7 @@
 **The rebuild and the first playtest's fixes are merged into `main` (PR 24, 28 Dec). On top of it, `heroes-and-chains` has four new heroes, iron and coal chains, the smoothing list's bugs, and then siege engines, Walls you carry and no Siege time.** None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
 1. **Start from `heroes-and-chains`,** or from `main` once it's merged.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (369, about three minutes). Needs Node 22.18 or later.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (377, about three minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`. From two computers: `npm run host`, which prints the links.
 4. **Next: James plays the heroes and the chains, and says what feels wrong.** A match with Peter hasn't happened yet. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
@@ -40,10 +40,18 @@ James asked for it on 28 Dec after seeing a try: better looking, not high fideli
 - **Where more could come from, if it's needed:** painting only the part of the fog that changed (the slow frames are that), then a graphics-card engine.
 - **A box too small cuts a picture off.** Every kind was checked plain and with every talent. Look again when a shape grows.
 
+### What the inventories built
+
+James, 28 Dec: click a building to see what's in it, in the lower right, and drag things in, with the inventory as a grid of pictures and numbers, as in Factorio.
+
+- **`client/bags.ts`** has both grids and the dragging. A press is remembered there, since the panels are rebuilt ten times a second. `contentsOf` says what a building has places for.
+- **The `trade` Order** (`systems/inventory.ts`) moves so many of one thing in or out. Within 100 pixels it's done at once and the Champion carries on. From further it walks there first.
+- **Claude's calls, for James to check:** things can be taken out as well as put in. From a machine only its owner takes them, and from the Core or Storage anyone on the Team. The inventory still holds 20 in all, so this can't farm XP (there's a scenario).
+
 ### What siege and Walls built
 
 - **Walls:** a building with an `item` (`content/kinds.ts`) is made by `make` (`systems/inventory.ts`), set down and taken up by `systems/building.ts`, and placed round its Champion (`shared/placement.ts`). `scenarios/carried.ts`. Another carried thing is mostly a line of data.
-- **The inventory panel:** `showItems` in `client/hud.ts`, `takeInHand` in `client/controls.ts`, `client/item-shapes.ts`.
+- **Taking things in hand:** `takeInHand` in `client/controls.ts`, and `client/item-shapes.ts`.
 - **Fuel:** `FUELS` in `content/items.ts`. Any input of a machine that burns takes either.
 - **Trebuchets are an Army talent** (James, 28 Dec), a choice against Levies. That Step is sixth now and Mass training or Raiders last, which is Claude's order. AI always picks them there, and builds a Siege Works only if someone on its Team can use the parts. `only: 'buildings'` is what keeps it from aiming at Units.
 - **Siege time is gone,** with its three effects. Older notes and the prototypes still describe it.
@@ -134,6 +142,7 @@ In what's built:
 | # | Question | Needed by | Claude's suggestion |
 |---|---|---|---|
 | 13 | Confirm the rest of [Claude's calls on siege and Walls](docs/feedback/2026-12-28-siege-and-walls.md#claudes-calls-for-james-to-check), and the Trebuchet's place in the Army Branch | The playtest | Keep |
+| 15 | Confirm what may be [taken out of buildings, and by whom](#what-the-inventories-built) | The playtest | Keep |
 | 14 | How far to take the graphics next. The first step is built ([what it built](#what-the-new-look-built)). Next could be movement and effects (walking, attacks, sparks), and sharper drawing on dense screens | Art | Movement and effects. A graphics-card engine only if big fights get slow |
 | 8 | Confirm [Claude's readings of 27 Dec](#claudes-readings-of-27-dec-not-confirmed-by-james) | Phase 3's placement and factory | Keep them |
 | 9 | Difficulty from income and timing, now built: income is mines and passive gold only, as in the prototype | The playtest | Keep |

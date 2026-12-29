@@ -6,6 +6,7 @@
 //   idle         fights what comes near, then goes back to where it was left
 //   work         a Champion building or repairing, then its owner's next site
 //   hand in      a Champion carrying its inventory into a building
+//   trade        a Champion moving chosen things between its inventory and a building
 //   pick up      a Champion picking up what lies on the ground
 //
 // Builders don't fight: they find themselves work.
@@ -22,7 +23,7 @@ import { groundFor, type Body, type Building, type Entity, type World } from '..
 import { canWorkOn, findJob, nearestSite, needsWork, workOn } from './building.ts'
 import { inReach, isEnemy, strike } from './combat.ts'
 import { gapTo, SAME, snap, wins } from './geometry.ts'
-import { handIn, pickUp } from './inventory.ts'
+import { handIn, pickUp, reachesInto, trade } from './inventory.ts'
 import { halt, type Trip } from './movement.ts'
 import { isBuilt, reachOf, speedOf } from './stats.ts'
 import { canSee } from './vision.ts'
@@ -52,7 +53,7 @@ function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
     }
   }
   const { task } = body
-  if (task.do === 'work' || task.do === 'handIn' || task.do === 'pickUp') {
+  if (task.do === 'work' || task.do === 'handIn' || task.do === 'trade' || task.do === 'pickUp') {
     doErrand(world, body, team, task, trips)
     return
   }
@@ -149,7 +150,7 @@ function goTo(world: World, body: Body, to: Point, errand: 'task' | 'job', share
   trips.push({ body, to, errand, shared })
 }
 
-type Errands = Extract<Body['task'], { do: 'work' | 'handIn' | 'pickUp' }>
+type Errands = Extract<Body['task'], { do: 'work' | 'handIn' | 'trade' | 'pickUp' }>
 
 function doErrand(world: World, body: Body, team: TeamId, task: Errands, trips: Trip[]): void {
   const owner = world.players.get(body.owner!)!
@@ -176,11 +177,14 @@ function doErrand(world: World, body: Body, team: TeamId, task: Errands, trips: 
     settle(body)
     return
   }
-  if (canWorkOn(world, body, building)) {
+  if (task.do === 'trade' ? reachesInto(world, body, building) : canWorkOn(world, body, building)) {
     if (body.destination) halt(body)
-    if (task.do === 'work') workOn(world, body, building)
+    if (task.do === 'trade') {
+      for (const move of task.moves) trade(world, owner, building, move)
+      settle(body)
+    } else if (task.do === 'work') workOn(world, body, building)
     else {
-      handIn(world, owner, building, task.do === 'handIn' ? task.item : undefined)
+      handIn(world, owner, building)
       settle(body)
     }
     return

@@ -3,16 +3,16 @@
 import { TICKS_PER_SECOND } from '../sim/basics.ts'
 import { ABILITIES, isMade, madeFor, SLOTS, type Slot } from '../sim/content/abilities.ts'
 import { countOf, GOODS, ITEMS, ITEM_NAMES, type Counts } from '../sim/content/items.ts'
-import { bodyOf, buildingOf, CARRIED, kindOf, placedBy, type BuildingKind } from '../sim/content/kinds.ts'
+import { bodyOf, buildingOf, kindOf, type BuildingKind } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
-import { addPrice, priced, priceOf, repairPrice, whyShort } from '../sim/shared/prices.ts'
-import type { Seen, View } from '../sim/view.ts'
-import { offersFor, priceText, recipeText, usedBy, WALL_KEY, type Offer } from './commands.ts'
+import { addPrice, priced, repairPrice } from '../sim/shared/prices.ts'
+import type { View } from '../sim/view.ts'
+import { offersFor, priceText, recipeText, usedBy, type Offer } from './commands.ts'
 import type { Controls, Mode } from './controls.ts'
+import { createBags } from './bags.ts'
 import { button, createPanel, el, find, type Child } from './dom.ts'
-import { itemPicture } from './item-shapes.ts'
 import { TEAM_LOOK } from './look.ts'
 import type { Selection } from './selection.ts'
 import { createSides } from './sides.ts'
@@ -98,6 +98,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     },
   )
   const showTalentsButton = createPanel(talents)
+  const bags = createBags({ controls, send, changed })
   const showSides = createSides(find('foes'), find('mates'), find('todo'), find('team-dots'), send)
   talents.onmousedown = (event) => {
     event.preventDefault()
@@ -215,23 +216,14 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     talents.classList.toggle('points', you.points > 0)
   }
 
-  function insideText(entity: Seen): string | null {
-    const { inside } = entity
-    if (!inside) return null
-    const { makes, takes } = buildingOf(entity.kind as BuildingKind)
-    const parts: string[] = []
-    if (takes) parts.push(`In: ${listed(inside.stock) || 'nothing'}`)
-    if (makes) parts.push(`Working: ${inside.busy ? 'yes' : 'no'}`, `Out: ${inside.ready}/${makes.holds}`)
-    if (makes?.burns) parts.push(`Fire: ${inside.fuel}/${makes.burns}`)
-    return parts.length ? parts.join(' · ') : null
-  }
-
-  function selected({ view, me }: Known): void {
+  function selected(known: Known): void {
+    const { view, me } = known
     const wrecks = view.wrecks.filter((wreck) => selection.has(wreck.id))
     const chosen = view.entities.filter((entity) => selection.has(entity.id))
     // your Champion is in the dock already
     const nothingMore = wrecks.length === 0 && (chosen.length === 0 || (chosen.length === 1 && chosen[0]!.id === view.you.champion))
-    selectedBox.hidden = nothingMore || controls.menu() !== null
+    selectedBox.hidden = nothingMore || (controls.menu() !== null && controls.menu() !== 'items')
+    selectedBox.classList.toggle('open', controls.opened() !== null)
     if (selectedBox.hidden) return
     if (wrecks.length) {
       const ours = wrecks.filter((wreck) => wreck.team === view.you.team)
@@ -249,7 +241,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     }
     const tick = Math.floor(view.tick / TICKS_PER_SECOND)
     const locked = chosen.some((entity) => entity.inside?.lockedUntil)
-    showSelected([chosen.map((e) => [e.id, e.health, e.maxHealth, e.built, e.inside]), view.you.player, locked ? tick : 0], (): Child[] => {
+    showSelected([chosen.map((e) => [e.id, e.health, e.maxHealth, e.built, e.inside]), view.you.player, locked ? tick : 0, bags.dragging(), chosen.length === 1 && controls.opened() ? view.base : null], (): Child[] => {
       if (chosen.length > 1) {
         const counts = new Map<string, number>()
         for (const { kind } of chosen) counts.set(kindOf(kind).name, (counts.get(kindOf(kind).name) ?? 0) + 1)
@@ -268,10 +260,9 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
         lines.push(el('small', '', `Being built: ${Math.round(entity.built * 100)}%. Right-click it with your Champion to help`))
         return lines
       }
-      const inside = insideText(entity)
       const recipe = stats.shape === 'building' && entity.team === view.you.team ? recipeText(entity.kind as BuildingKind) : null
       if (recipe) lines.push(el('small', 'recipe', recipe))
-      if (inside) lines.push(el('small', 'inside', inside))
+      lines.push(...bags.contents(entity, known))
       const jobs = entity.inside?.jobs ?? []
       if (entity.kind === 'barracks' && mine && jobs.length) {
         const queue = jobs.slice(0, 8).map((job, index) =>
@@ -281,41 +272,6 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       const until = entity.inside?.lockedUntil
       if (until && mine) lines.push(el('small', 'warn', `Under attack: can't be removed for ${inSeconds(until - view.tick)}s`))
       return lines
-    })
-  }
-
-  /** What's carried: click to take it in hand. And what can be made to carry. */
-  function showItems({ view, me }: Known): void {
-    const { inventory, gold } = view.you
-    showOffers(['items', inventory, CARRIED.map((kind) => whyShort(gold, view.base, priceOf(me.picks, kind)))], () => {
-      const slots = ITEMS.filter((item) => inventory[item]).map((item) => {
-        const picture = el('img')
-        picture.src = itemPicture(item)
-        picture.alt = ''
-        const made = button('slot', () => {
-          controls.takeInHand(item)
-          changed()
-        }, picture, el('b', '', String(inventory[item])), el('span', '', ITEM_NAMES[item]))
-        made.dataset['item'] = item
-        const kind = placedBy(item)
-        made.dataset['about'] = kind
-          ? `${buildingOf(kind).name}s: click, then drag on the map near your Champion to set them down (${WALL_KEY.toUpperCase()}). Remove one to take it up again.`
-          : `${ITEM_NAMES[item]}: click, then click a building that uses it. Your Champion carries it there.`
-        return made
-      })
-      const makers = CARRIED.flatMap((kind) => [1, 10].map((count) => {
-        const { name, about } = buildingOf(kind)
-        const price = priceOf(me.picks, kind)
-        const short = whyShort(gold, view.base, price)
-        const all = priced({ gold: 0 })
-        addPrice(all, price, count)
-        const made = button(`offer make${short ? ' off' : ''}`, () => controls.make(kind, count), `Make ${count === 1 ? `a ${name}` : `${count} ${name}s`} `, el('span', 'price', priceText(all)))
-        made.dataset['about'] = `${about}${short ? ` ${short}.` : ''}`
-        return made
-      }))
-      const carried = countOf(inventory)
-      offerLine.textContent = offerAbout === POINT_AT_ONE && carried === 0 ? 'You carry nothing. Items come from what you remove or pick up, and Walls are made here' : offerAbout
-      return [offerLine, ...slots, el('span', 'room-left', `${carried}/${TUNING.inventory.holds}`), ...makers]
     })
   }
 
@@ -342,16 +298,12 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
         command('x', 'Remove', 'Remove your buildings', mode?.aim === 'remove', () => controls.startRemove()),
       ]
     })
-    offersBox.hidden = menu === null
+    offersBox.hidden = menu === null || menu === 'items'
     if (offersFrom !== menu) {
       offersFrom = menu
       offerAbout = POINT_AT_ONE
     }
     offerLine.textContent = offerAbout
-    if (menu === 'items') {
-      showItems(known)
-      return
-    }
     showOffers([menu, offers], () => {
       const offered = (offer: Offer): HTMLElement => {
         const price = el('span', 'price')
@@ -388,12 +340,14 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       }
       commands(known)
       selected(known)
+      bags.bag(known)
       showTree(known, controls.treeOpen())
     },
     /** For each new View. */
     update(known: Known | null, host: boolean): void {
       if (!known) {
         over.hidden = true
+        bags.bag(null)
         said = []
         before = null
         showTree(null, false)
@@ -442,6 +396,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
 
       stores(known)
       selected(known)
+      bags.bag(known)
       commands(known)
       showSides(known)
       showTree(known, controls.treeOpen() && !view.result)

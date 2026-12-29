@@ -7,6 +7,8 @@ import { TUNING } from '../src/sim/content/tuning.ts'
 import type { Tile } from '../src/sim/shared/tiles.ts'
 import { canStand } from '../src/sim/map/terrain.ts'
 import { addBody } from '../src/sim/world.ts'
+import type { BuildingKind } from '../src/sim/content/kinds.ts'
+import { contentsOf } from '../src/client/bags.ts'
 import { createCamera } from '../src/client/camera.ts'
 import { createControls } from '../src/client/controls.ts'
 import { createMotion } from '../src/client/motion.ts'
@@ -132,9 +134,113 @@ export const carried: Scenarios = {
     const it = yard()
     const smelter = it.stand('smelter', it.spot(2, 1))
     it.player().inventory = { ore: 2, coal: 2, stone: 1 }
-    it.ask({ type: 'handIn', target: smelter.id, item: 'coal' })
+    it.ask({ type: 'trade', target: smelter.id, item: 'coal', count: 20, into: true })
     it.run(5)
     same('only coal', [it.player().inventory, smelter.stock], [{ ore: 2, stone: 1 }, { coal: 2 }])
+  },
+
+  'so many of one thing go in, at once if the Champion is beside it, and it carries on with what it was doing': () => {
+    const it = yard()
+    const smelter = it.stand('smelter', it.spot(1, 1))
+    put(champion(it.world, 0), { x: smelter.x + 80, y: smelter.y })
+    it.player().inventory = { coal: 5 }
+    it.ask({ type: 'move', to: { x: smelter.x + 90, y: smelter.y + 300 } })
+    same('no complaint', it.ask({ type: 'trade', target: smelter.id, item: 'coal', count: 3, into: true }), [])
+    same('three', [smelter.stock.coal, it.player().inventory], [3, { coal: 2 }])
+    same('still walking', champion(it.world, 0).task.do, 'move')
+  },
+
+  'from further off it walks there first, and does all that was asked': () => {
+    const it = yard()
+    const smelter = it.stand('smelter', it.spot(5, 1))
+    smelter.ready = 2
+    put(champion(it.world, 0), { x: smelter.x + 300, y: smelter.y })
+    it.player().inventory = { ore: 2, coal: 2 }
+    it.ask({ type: 'trade', target: smelter.id, item: 'ore', count: 20, into: true })
+    it.ask({ type: 'trade', target: smelter.id, item: 'iron', count: 20, into: false })
+    same('not yet', it.player().inventory, { ore: 2, coal: 2 })
+    it.run(4)
+    same('both', it.player().inventory, { coal: 2, iron: 2 })
+    same('in', smelter.stock.ore, 2)
+  },
+
+  'what is made can be taken out, for no XP, and the machine goes on': () => {
+    const it = yard()
+    const quarry = it.stand('quarry', it.spot(1, 1))
+    put(champion(it.world, 0), { x: quarry.x + 80, y: quarry.y })
+    it.run(8)
+    same('full', quarry.ready, 3)
+    const { xp } = it.player()
+    it.ask({ type: 'trade', target: quarry.id, item: 'rock', count: 2, into: false })
+    same('taken', [quarry.ready, it.player().inventory, it.player().xp], [1, { rock: 2 }, xp])
+    it.run(2.2)
+    same('another', quarry.ready, 2)
+  },
+
+  'taking out over and over cannot farm XP past a full inventory': () => {
+    const it = yard()
+    const quarry = it.stand('quarry', it.spot(1, 1))
+    put(champion(it.world, 0), { x: quarry.x + 80, y: quarry.y })
+    for (let i = 0; i < 120; i++) {
+      it.run(1)
+      it.ask({ type: 'trade', target: quarry.id, item: 'rock', count: 20, into: false })
+    }
+    same('full', it.player().inventory, { rock: TUNING.inventory.holds })
+    check(`XP: ${it.player().xp}`, it.player().xp <= (TUNING.inventory.holds + 4) * 5 + 1e-6)
+    same('told', it.ask({ type: 'trade', target: quarry.id, item: 'rock', count: 1, into: false }), ['Your inventory is full'])
+  },
+
+  "goods go in and out of the Team's store, and never more than there is room for": () => {
+    const it = yard()
+    const core = it.world.entities.get(it.world.teams[0].core)!
+    const { goods } = it.world.teams[0]
+    put(champion(it.world, 0), { x: core.x + 150, y: core.y })
+    it.ask({ type: 'trade', target: core.id, item: 'planks', count: 10, into: false })
+    same('out', [goods.planks, it.player().inventory], [30, { planks: 10 }])
+    goods.planks = 145
+    it.ask({ type: 'trade', target: core.id, item: 'planks', count: 20, into: true })
+    same('in, to the brim', [goods.planks, it.player().inventory], [150, { planks: 5 }])
+    same('full', it.ask({ type: 'trade', target: core.id, item: 'planks', count: 20, into: true }), ['The Core has no room for more planks'])
+  },
+
+  "a machine takes only what it uses, and only its owner takes things out": () => {
+    const it = yard([person(0), person(0, 'Ada'), person(1)])
+    const smelter = it.stand('smelter', it.spot(1, 1))
+    for (const id of [0, 1]) put(champion(it.world, id), { x: smelter.x + 80, y: smelter.y + id * 30 })
+    it.player(1).inventory = { stone: 1, coal: 1 }
+    const ask = (item: 'stone' | 'coal', into: boolean) => it.ask({ type: 'trade', target: smelter.id, item, count: 5, into }, 1)
+    same('no use', ask('stone', true), ['The Smelter has no use for stone'])
+    same('a teammate may help', [ask('coal', true), smelter.stock.coal], [[], 1])
+    same('and not take', [ask('coal', false), smelter.stock.coal], [['Only its owner takes things out of that Smelter'], 1])
+  },
+
+  "nothing goes into or out of the other Team's buildings": () => {
+    const it = yard()
+    const smelter = it.stand('smelter', { x: 40, y: 25 }, 0, 1)
+    smelter.stock.ore = 3
+    put(champion(it.world, 0), { x: smelter.x + 80, y: smelter.y })
+    champion(it.world, 0).readyAt = Infinity
+    it.player().inventory = { coal: 1 }
+    it.ask({ type: 'trade', target: smelter.id, item: 'ore', count: 3, into: false })
+    it.ask({ type: 'trade', target: smelter.id, item: 'coal', count: 1, into: true })
+    same('as it was', [smelter.stock, it.player().inventory], [{ ore: 3 }, { coal: 1 }])
+  },
+
+  'an open building shows a place for what it uses, what it burns and what it makes': () => {
+    const it = yard()
+    const shown = (kind: BuildingKind) => {
+      const { id } = it.stand(kind, it.spot(1, 1))
+      const view = it.match.view(BLUE)
+      const parts = contentsOf(view.entities.find((e) => e.id === id)!, view).map(({ title, slots }) => [title, slots.map(({ item }) => item)])
+      it.ask({ type: 'remove', target: id })
+      return parts
+    }
+    same('Smelter', shown('smelter'), [['In', ['ore']], ['Fuel', ['wood', 'coal']], ['Out', ['iron']]])
+    same('Steelworks', shown('steelworks'), [['In', ['iron', 'coal']], ['Fuel', ['wood']], ['Out', ['steel']]])
+    same('Quarry', shown('quarry'), [['Out', ['rock']]])
+    same('Archer Tower', shown('archerTower'), [['In', ['arrow']]])
+    same('House', shown('house'), [])
+    check('Storage', shown('storage')[0]![1]!.length === 7)
   },
 
   'in the inventory, what can stand on the map is taken in hand to place, and the rest to put in a building': () => {

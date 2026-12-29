@@ -42,7 +42,9 @@ export type Task =
   /** A Champion building or repairing. */
   | { do: 'work'; target: EntityId }
   /** A Champion carrying its inventory into a building. */
-  | { do: 'handIn'; target: EntityId; item?: Item }
+  | { do: 'handIn'; target: EntityId }
+  /** A Champion moving chosen things between its inventory and a building. */
+  | { do: 'trade'; target: EntityId; moves: Move[] }
   /** A Champion picking up what lies on the ground round a place. */
   | { do: 'pickUp'; to: Point }
 
@@ -106,6 +108,9 @@ export type Carried = {
   /** What handed it over, which a Splitter never gives it back to. */
   from: EntityId | null
 }
+
+/** So many of one thing, into a building or out of it. */
+export type Move = { item: Item; count: number; into: boolean }
 
 export type Job = { kind: BodyKind; left: number; spent: Price }
 

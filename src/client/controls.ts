@@ -4,13 +4,15 @@ import { TICKS_PER_SECOND, type EntityId, type Point } from '../sim/basics.ts'
 import { ABILITIES, type Slot } from '../sim/content/abilities.ts'
 import { ITEMS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { buildingOf, placedBy, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
+import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import { priceOf, whyShort } from '../sim/shared/prices.ts'
 import type { Known, KnownStanding } from '../sim/shared/known.ts'
 import { indexOf, onGrid, tileUnder } from '../sim/shared/tiles.ts'
 import { whyLocked } from '../sim/shared/talents.ts'
 import { insideMap, toWorld, type Camera } from './camera.ts'
-import { mayHandIn, MENU_KEYS, offersFor, WALL_KEY, type MenuName } from './commands.ts'
+import type { Seen } from '../sim/view.ts'
+import { holdsThings, mayHandIn, MENU_KEYS, offersFor, WALL_KEY, type MenuName } from './commands.ts'
 import { bodyRole } from './look.ts'
 import type { Motion } from './motion.ts'
 import { extendDrag, preview, startPlacing, turnNow, turnPlacing, type Placing } from './placing.ts'
@@ -114,6 +116,17 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     return null
   }
 
+  /** Into a building of your Team's, if it has a use for it. */
+  function putInto(now: Known, standing: KnownStanding | null, item: Item, count: number): boolean {
+    if (!standing?.seen || standing.team !== now.view.you.team || !standing.built) return false
+    if (mayHandIn(standing.kind, item)) {
+      send({ type: 'trade', target: standing.id, item, count, into: true })
+      return true
+    }
+    say(`The ${buildingOf(standing.kind).name} has no use for ${ITEM_NAMES[item]}`, true)
+    return false
+  }
+
   function removeUnder(now: Known, pointer: Point): void {
     if (!removed) return
     const standing = standingUnder(now, pointer)
@@ -158,6 +171,14 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     mark: (): Mark | null => mark,
     menu: (): MenuName | null => menu,
     treeOpen: (): boolean => treeOpen,
+    /** The building whose inside is open: one of your Team's, picked alone, that holds things. */
+    opened(): Seen | null {
+      const now = playing()
+      if (!now) return null
+      const ids = selection.ids()
+      const picked = ids.length === 1 ? now.byId.get(ids[0]!) : undefined
+      return picked && holdsThings(picked) ? picked : null
+    },
     toggleTree(open = !treeOpen): void {
       treeOpen = open && playing() !== null
     },
@@ -177,6 +198,11 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       else selection.set([])
     },
     toggleMenu(name: MenuName): void {
+      // an open building shows the inventory already, so this closes both
+      if (name === 'items' && menu === null && controls.opened()) {
+        selection.set([])
+        return
+      }
       menu = menu === name ? null : name
       if (mode?.aim === 'place') mode = null
     },
@@ -205,6 +231,19 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       if (kind) return controls.startPlace(kind)
       mode = { aim: 'put', item }
       menu = null
+    },
+    /** Let go over the map: onto a building, or onto the ground if it can stand there. */
+    dropAt(item: Item, count: number, pointer: Point): void {
+      const now = playing()
+      if (!now) return
+      const kind = placedBy(item)
+      if (!kind) {
+        if (putInto(now, standingUnder(now, pointer), item, count)) showMark(place(pointer))
+        return
+      }
+      const placing = startPlacing(kind)
+      extendDrag(now, placing, place(pointer))
+      layLine(now, placing)
     },
     make(kind: BuildingKind, count: number): void {
       if (playing()) send({ type: 'make', kind, count })
@@ -349,11 +388,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
           break
         }
         case 'put': {
-          const standing = standingUnder(now, pointer)
-          if (!standing?.seen || standing.team !== now.view.you.team || !standing.built) return true
-          if (!mayHandIn(standing.kind, mode.item)) say(`The ${buildingOf(standing.kind).name} has no use for ${ITEM_NAMES[mode.item]}`, true)
-          else {
-            send({ type: 'handIn', target: standing.id, item: mode.item })
+          if (putInto(now, standingUnder(now, pointer), mode.item, TUNING.inventory.holds)) {
             showMark(to)
             if (!several) mode = null
           }

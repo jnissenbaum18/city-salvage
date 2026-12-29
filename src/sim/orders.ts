@@ -13,7 +13,7 @@ import type { Dir, Tile } from './shared/tiles.ts'
 import { cast } from './systems/abilities.ts'
 import { build, buildLine, clearWreck, needsWork, remove, repair } from './systems/building.ts'
 import { buyGear, buyTalent, gift, setRally, train, untrain } from './systems/economy.ts'
-import { make } from './systems/inventory.ts'
+import { make, reachesInto, trade } from './systems/inventory.ts'
 import { snap, wins } from './systems/geometry.ts'
 import { halt, setOff, type Trip } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
@@ -43,8 +43,10 @@ export type Order =
   | { type: 'gift'; player: PlayerId; gold: number }
   /** For their Champion. */
   | { type: 'work'; target: EntityId }
-  /** Everything there's a use for, or one kind of thing. */
-  | { type: 'handIn'; target: EntityId; item?: Item }
+  /** Everything there's a use for. */
+  | { type: 'handIn'; target: EntityId }
+  /** So many of one thing, into a building or out of it. */
+  | { type: 'trade'; target: EntityId; item: Item; count: number; into: boolean }
   /** What's carried and set down, made into the inventory. */
   | { type: 'make'; kind: BuildingKind; count: number }
   | { type: 'pickUp'; to: Point }
@@ -137,6 +139,9 @@ export function applyOrder(world: World, from: PlayerId, order: Order): void {
   }
 }
 
+/** What a Champion keeps in mind on its way to one building. */
+const MOST_MOVES = 20
+
 type OtherOrder = Exclude<Order, { type: 'move' | 'attackMove' | 'attack' | 'stop' | 'cast' }>
 
 /** Returns why it didn't happen, or null. */
@@ -160,8 +165,26 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
       const building = world.entities.get(order.target)
       if (!champion || building?.shape !== 'building' || building.team !== player.team) return null
       if (order.type === 'work' && !needsWork(building)) return null
-      tell(champion, order.type === 'handIn' && order.item ? { do: 'handIn', target: building.id, item: order.item } : { do: order.type, target: building.id })
+      tell(champion, { do: order.type, target: building.id })
       champion.searchAt = 0
+      return null
+    }
+    case 'trade': {
+      const champion = championOf(world, player.id)
+      const building = world.entities.get(order.target)
+      if (building?.shape !== 'building' || building.team !== player.team) return null
+      if (!champion) return 'Your Champion is down'
+      const move = { item: order.item, count: order.count, into: order.into }
+      if (reachesInto(world, champion, building)) {
+        trade(world, player, building, move) // and whatever it was doing carries on
+        return null
+      }
+      const { task } = champion
+      if (task.do === 'trade' && task.target === building.id && task.moves.length < MOST_MOVES) task.moves.push(move)
+      else {
+        tell(champion, { do: 'trade', target: building.id, moves: [move] })
+        champion.searchAt = 0
+      }
       return null
     }
     case 'pickUp': {

@@ -6,13 +6,13 @@
 //   there's no dropping anything else, and dying keeps everything, or removal would farm XP without end
 
 import { distance } from '../basics.ts'
-import { countOf, isGood, ITEMS, type Counts, type Item } from '../content/items.ts'
-import { buildingOf, takesItem, type BuildingKind } from '../content/kinds.ts'
+import { countOf, isGood, ITEMS, ITEM_NAMES, type Counts, type Item } from '../content/items.ts'
+import { buildingOf, mayTakeFrom, takesItem, type BuildingKind } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { tileCentre } from '../map/terrain.ts'
 import { indexOf, onGrid, tilesOf } from '../shared/tiles.ts'
 import { priceOf } from '../shared/prices.ts'
-import { championOf, footprint, type Body, type Building, type Player, type World } from '../world.ts'
+import { championOf, footprint, type Body, type Building, type Move, type Player, type World } from '../world.ts'
 import { tryPay } from './economy.ts'
 import { gapTo, SAME, wins } from './geometry.ts'
 import { tellPlayer } from './notices.ts'
@@ -117,26 +117,62 @@ export function pickUp(world: World, player: Player, champion: Body): void {
   }
 }
 
-/** A Champion empties what it can into a building, or one kind of thing: goods into Core and Storage, the rest where it's used. */
-export function handIn(world: World, player: Player, building: Building, only?: Item): void {
-  if (building.team !== player.team || !isBuilt(building)) return
-  const team = world.teams[player.team]
-  const stores = building.kind === 'core' || building.kind === 'storage'
+const isStore = (building: Building): boolean => building.kind === 'core' || building.kind === 'storage'
+
+/** How many more of something a building would take. */
+function spaceFor(world: World, building: Building, item: Item): number {
+  if (isStore(building)) return isGood(item) ? Math.floor(roomFor(world, world.teams[building.team]) - world.teams[building.team].goods[item]) : 0
   const { takes } = buildingOf(building.kind)
-  const room = stores ? roomFor(world, team) : 0
-  let moved = 0
-  for (const item of ITEMS) {
-    const have = only && item !== only ? 0 : (player.inventory[item] ?? 0)
-    if (!have) continue
-    let space = 0
-    if (stores && isGood(item)) space = Math.floor(room - team.goods[item])
-    else if (takes && takesItem(building.kind, item)) space = takes.each - (building.stock[item] ?? 0)
-    const count = Math.min(have, space)
-    if (count <= 0) continue
-    if (stores && isGood(item)) team.goods[item] += count
-    else building.stock[item] = (building.stock[item] ?? 0) + count
-    useUp(player, item, count)
-    moved += count
+  return takes && takesItem(building.kind, item) ? takes.each - (building.stock[item] ?? 0) : 0
+}
+
+function putIn(world: World, player: Player, building: Building, item: Item, most: number): number {
+  const count = Math.min(player.inventory[item] ?? 0, most, spaceFor(world, building, item))
+  if (count <= 0) return 0
+  if (isStore(building) && isGood(item)) world.teams[building.team].goods[item] += count
+  else building.stock[item] = (building.stock[item] ?? 0) + count
+  useUp(player, item, count)
+  return count
+}
+
+/** What waits to be used first, then what has been made. It can't farm XP: it all has to fit in an inventory, and leaves that only by being used. */
+function takeOut(world: World, player: Player, building: Building, item: Item, most: number): number {
+  const { goods } = world.teams[building.team]
+  const made = buildingOf(building.kind).makes?.item === item
+  const there = isStore(building) ? (isGood(item) ? Math.floor(goods[item]) : 0) : (building.stock[item] ?? 0) + (made ? building.ready : 0)
+  const count = Math.min(there, most, spaceIn(player))
+  if (count <= 0) return 0
+  if (isStore(building) && isGood(item)) goods[item] -= count
+  else {
+    const waiting = Math.min(count, building.stock[item] ?? 0)
+    if (waiting) building.stock[item] = building.stock[item]! - waiting
+    building.ready -= count - waiting
   }
+  player.inventory[item] = (player.inventory[item] ?? 0) + count
+  return count
+}
+
+/** Near enough to reach into. */
+export const reachesInto = (world: World, champion: Body, building: Building): boolean => gapTo(world.map, champion, building) <= TUNING.inventory.reach
+
+export function trade(world: World, player: Player, building: Building, { item, count, into }: Move): void {
+  if (building.team !== player.team || !isBuilt(building)) return
+  const { name } = buildingOf(building.kind)
+  if (into) {
+    if (putIn(world, player, building, item, count) || !player.inventory[item]) return
+    const uses = isStore(building) ? isGood(item) : takesItem(building.kind, item)
+    tellPlayer(world, player.id, uses ? `The ${name} has no room for more ${ITEM_NAMES[item]}` : `The ${name} has no use for ${ITEM_NAMES[item]}`)
+  } else if (!mayTakeFrom(building, player.id)) {
+    tellPlayer(world, player.id, `Only its owner takes things out of that ${name}`)
+  } else if (!takeOut(world, player, building, item, count) && spaceIn(player) === 0) {
+    tellPlayer(world, player.id, 'Your inventory is full')
+  }
+}
+
+/** A Champion empties what it can into a building: goods into Core and Storage, the rest where it's used. */
+export function handIn(world: World, player: Player, building: Building): void {
+  if (building.team !== player.team || !isBuilt(building)) return
+  let moved = 0
+  for (const item of ITEMS) moved += putIn(world, player, building, item, Infinity)
   if (!moved) tellPlayer(world, player.id, `The ${buildingOf(building.kind).name} has no use or room for what you carry`)
 }

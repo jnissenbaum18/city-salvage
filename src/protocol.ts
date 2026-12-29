@@ -93,7 +93,8 @@ const order = tagged<Order>({
   gear: { gear: oneOf<GearKind>(...GEAR) },
   gift: { player: whole(0, 2 * TUNING.maxTeamSize - 1) as Check<PlayerId>, gold: whole(1, 1e5) },
   work: { target: id },
-  handIn: { target: id, item: maybe(oneOf<Item>(...ITEMS)) },
+  handIn: { target: id },
+  trade: { target: id, item: oneOf<Item>(...ITEMS), count: whole(1, TUNING.inventory.holds), into: oneOf<boolean>(true, false) },
   make: { kind: oneOf<BuildingKind>(...CARRIED), count: whole(1, TUNING.inventory.holds) },
   pickUp: { to: point },
 })

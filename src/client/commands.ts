@@ -4,6 +4,7 @@ import { GOODS, isGood, ITEMS, ITEM_NAMES, type Item } from '../sim/content/item
 import { bodyOf, BUILDING_KINDS, buildingOf, takesItem, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { priceOf, whyShort, type Price } from '../sim/shared/prices.ts'
+import type { Seen } from '../sim/view.ts'
 import { whyLocked, whyUntrainable } from '../sim/shared/talents.ts'
 
 export type MenuName = 'build' | 'factory' | 'army' | 'items'
@@ -108,6 +109,13 @@ export function recipeText(kind: BuildingKind): string | null {
   const made = some(makes.amount, makes.item)
   const turned = from.length ? `${from.join(' + ')} → ${made}` : `Makes ${made}`
   return `${turned}, every ${makes.seconds}s${makes.burns ? `, burning a coal every ${makes.burns} or a log every ${makes.burns / 2}` : ''}`
+}
+
+/** Whether it has an inside to open. Only your Team's buildings show theirs. */
+export function holdsThings({ kind, inside, built }: Seen): boolean {
+  if (!inside || (built ?? 1) < 1) return false
+  const { takes, makes } = buildingOf(kind as BuildingKind)
+  return kind === 'core' || kind === 'storage' || takes !== undefined || makes !== undefined
 }
 
 /** Whether a Champion could put some in there. */

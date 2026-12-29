@@ -100,22 +100,47 @@
   .price .icon.parts { border-width: 2px; }
   #offer-about { flex-basis: 100%; min-height: 18px; padding: 2px 6px; border-radius: 4px; background: var(--panel); color: #d5dbe5; font-size: 11px; }
 
-  .slot { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 56px; height: 46px; padding: 0 1px 2px; font-size: 10px; line-height: 1; overflow: hidden; }
-  .slot img { position: absolute; top: 2px; width: 28px; height: 28px; }
-  .slot b { position: absolute; top: 2px; right: 3px; font-size: 12px; text-shadow: 0 0 3px #0f1520; }
-  .slot span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-  .room-left { align-self: center; padding: 2px 6px; border-radius: 4px; background: var(--panel); color: var(--dim); }
-  .make { align-self: center; }
-
   /* only for what isn't simply your Champion */
-  #selected { position: fixed; right: 4px; bottom: 42px; flex-direction: column; align-items: flex-start; max-width: 200px; max-height: 110px; overflow: auto; padding: 3px 7px; border-radius: 4px; background: var(--panel); }
+  #bags { position: fixed; right: 4px; bottom: 42px; gap: 4px; align-items: flex-end; pointer-events: none; }
+  #bags > div { pointer-events: auto; display: flex; flex-direction: column; align-items: flex-start; padding: 4px 7px 5px; border-radius: 4px; background: var(--panel); }
+  #bag, #selected.open { background: rgba(22,29,43,.96) !important; }
+  #selected { max-width: 200px; max-height: 110px; overflow: auto; }
+  #selected.open { width: 206px; max-width: 206px; max-height: none; }
+
+  /* what's carried, and what's in a building: grids of slots */
+  .slots { display: flex; flex-wrap: wrap; gap: 2px; }
+  .slots.grid { display: grid; grid-template-columns: repeat(5, 34px); padding: 2px; margin: 0 -2px; border-radius: 4px; }
+  .slot { position: relative; width: 34px; height: 34px; padding: 0; border: 1px solid #59657a; border-radius: 3px; background: #46505f; box-shadow: inset 0 2px 4px rgba(0,0,0,.45); cursor: grab; }
+  .slot img { position: absolute; left: 3px; top: 2px; width: 27px; height: 27px; pointer-events: none; }
+  .slot b, #held b { position: absolute; right: 2px; bottom: 0; font-size: 11px; line-height: 13px; text-shadow: 0 0 2px #000, 0 0 3px #000, 1px 1px 1px #000; pointer-events: none; }
+  .slot.none, .slot.none:hover { cursor: default; border-color: #3b4557; background: #2c3443; }
+  .slot.empty { cursor: default; background: #2c3443; }
+  .slot.empty img { opacity: .45; }
+  .slot.empty b { color: #8b97ab; }
+  .slot.full b { color: var(--gold); }
+  .slot.held { border-color: var(--gold); background: #6a6232; }
+  .slot.here, .slots.grid.here { outline: 2px solid #6dff9c; }
+  .part { display: flex; gap: 5px; align-items: center; margin-top: 3px; }
+  .part > span { flex: none; width: 26px; color: var(--dim); font-size: 11px; }
+  .part:only-child { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .part:only-child > span { width: auto; }
+  .fire { width: 100%; height: 5px; margin-top: 5px; border-radius: 3px; background: #0f1520; overflow: hidden; }
+  .fire i { display: block; height: 100%; background: linear-gradient(90deg, #ff5a2c, #ffc04a); }
+  .makers { display: flex; gap: 3px; margin: 4px 0 2px; }
+  .makers .make { padding: 1px 4px; font-size: 10px; }
+  .makers small, #bag .hint { color: var(--dim); font-size: 10px; }
+  #bag .hint { max-width: 182px; }
+  #bag h4 small { color: var(--dim); font-weight: 500; }
+  #bag h4 small.warn { color: var(--red); }
+  #held { position: fixed; z-index: 5; left: 0; top: 0; width: 36px; height: 36px; pointer-events: none; }
+  #held img { width: 34px; height: 34px; filter: drop-shadow(0 3px 3px rgba(0,0,0,.5)); }
   #selected small { font-size: 11px; }
   #selected .recipe { color: #d5dbe5; }
   .jobs { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 2px; }
   .job, .repair { padding: 1px 4px; font-size: 11px; }
 
   /* placing and removing get the map */
-  .placing #dock, .placing #selected, .placing #todo, .placing #offers, .placing #teams, .placing #minimap { display: none; }
+  .placing #dock, .placing #bags, .placing #todo, .placing #offers, .placing #teams, .placing #minimap { display: none; }
 
   #messages { position: fixed; left: 50%; top: calc(var(--bar) + 3px); transform: translateX(-50%); flex-direction: column; align-items: center; gap: 2px; max-width: 46%; pointer-events: none; }
   #notes div, #mode { padding: 2px 8px; border-radius: 4px; background: rgba(22,29,43,.8); margin-bottom: 2px; font-size: 11px; text-align: center; }
@@ -248,7 +273,7 @@
   <div id="abilities"></div>
   <div id="commands"></div>
 </footer>
-<div id="selected" class="in-match panel" hidden></div>
+<div id="bags" class="in-match"><div id="bag" class="panel" hidden></div><div id="selected" class="panel" hidden></div></div>
 <div id="tree" class="panel" hidden></div>
 <div id="help" class="panel" hidden>
   <button id="help-close">Close</button>
@@ -256,7 +281,7 @@
   <p>Destroy the other Team's Core. Everyone picks a hero for their Champion in the lobby, each with its own abilities and Hero talents, and spends points in three Branches: Hero, Army and Engineer. Each Level gives a point.</p>
   <p><b>Earning.</b> Every item a building makes gives 5 XP, at every step of a chain, and no gold. A Gold Mine gives gold and 10 XP. Kills give gold and XP, and hits give nothing. The earner keeps half, and the other half is shared over the Team.</p>
   <p><b>Factories.</b> Put a Quarry on rock, then drag Belts from it to a Masonry, and from there to your Core. A Lumber Camp beside a forest and a Sawmill do the same for planks. Green arrows are inputs and orange are outputs. Build only on free tiles your Team can see, and never on a forest.</p>
-  <p><b>Items.</b> What's in a building you remove goes into your inventory, which holds 20. If it doesn't fit, it can't be removed. <b>I</b> opens it: click an item, then the building that uses it. Or right-click your Core, a Storage or a machine to hand in everything it takes. What's in a destroyed building lands on the ground: right-click it to pick it up.</p>
+  <p><b>Items.</b> What's in a building you remove goes into your inventory, which holds 20. If it doesn't fit, it can't be removed. <b>I</b> opens it. Click a building of yours to see inside it, and drag between the two: coal into a Smelter, say, or iron out of it. Your Champion carries it there. Or right-click a building to hand in everything it takes. What's in a destroyed building lands on the ground: right-click it to pick it up.</p>
   <p><b>Walls</b> are made of stone in your inventory (I), beside your Core or a Storage. Carry them, and drag to set them down anywhere near your Champion (L). Remove one that isn't damaged to take it up again.</p>
   <p><b>More factory.</b> A Splitter shares a line out. An Underpass lets two lines cross. A Fletcher makes arrows for Archer Towers. Destroyed buildings leave Wreckage: click it and press Repair, or right-click it with your Champion.</p>
   <p><b>Metal.</b> An Iron Mine and a Coal Pit feed a Smelter, which makes iron. From there: a Weaponsmith (weapons), a Gearworks then a Siege Works (siege parts), a Shellworks (shells for Cannon Towers), or a Steelworks then an Armorer (armor plates). Machines that work metal burn coal or logs, and stop without either. A log burns half as long. Point at one in the Factory menu to see what it takes and where it goes.</p>
