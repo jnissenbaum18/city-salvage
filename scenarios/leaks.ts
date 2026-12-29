@@ -12,18 +12,19 @@ import { matchFrom } from '../src/sim/match.ts'
 import { priced } from '../src/sim/shared/prices.ts'
 import { canSeePoint } from '../src/sim/systems/vision.ts'
 import { viewFor } from '../src/sim/view.ts'
-import { addBody, addBuilding, createWorld, refreshTerrain, type Entity, type World } from '../src/sim/world.ts'
+import { addBody, addBuilding, createWorld, refreshTerrain, type Entity, type PlayerSetup, type World } from '../src/sim/world.ts'
 import { away, champion, check, MIDDLE, openWorld, person, put, same, startServer, type Scenarios } from './harness.ts'
 
-const WORLD = worldSize(MAP)
+/** On the bigger map: as if each Team had two more people, who only stand there. */
+const withMore = (players: PlayerSetup[]): PlayerSetup[] => [...players, ...TEAMS.flatMap((team) => [person(team), person(team)])]
 
 /** Worked out here from the rule itself, without the game's own vision code. */
 function maySee(world: World, team: TeamId, it: Entity): boolean {
   const centres: Point[] = []
   // a body's tiles are the ones touching its centre, a building's are all of its own
-  const reach = it.shape === 'building' ? (buildingOf(it.kind).size * MAP.tile) / 2 - MAP.tile / 2 : MAP.tile / 2
-  for (let tile = 0; tile < tileCount(MAP); tile++) {
-    const centre = tileCentre(MAP, tile)
+  const reach = it.shape === 'building' ? (buildingOf(it.kind).size * world.map.tile) / 2 - world.map.tile / 2 : world.map.tile / 2
+  for (let tile = 0; tile < tileCount(world.map); tile++) {
+    const centre = tileCentre(world.map, tile)
     if (Math.abs(centre.x - it.x) <= reach && Math.abs(centre.y - it.y) <= reach) centres.push(centre)
   }
   const eyes = [...world.entities.values()].filter((e) => e.team === team)
@@ -223,16 +224,18 @@ export const leaks: Scenarios = {
 
   'in long random matches, nothing is ever sent that the Team cannot see': () => {
     for (let seed = 0; seed < 12; seed++) {
-      const game = startServer((players) => createWorld(seed, players))
+      // every fourth on the bigger map
+      const game = startServer((players) => createWorld(seed, seed % 4 === 3 ? withMore(players) : players))
       const { blue, red, world } = game.duel()
+      const { width, height } = worldSize(world.map)
       const random = createRandom(seed + 77)
       let met = 0
       for (let step = 0; step < 600; step++) {
         for (const client of [blue, red]) {
           if (step % 25 !== 0) continue
           const to = random.next() < 0.6
-            ? { x: MIDDLE.x + random.whole(-250, 250), y: MIDDLE.y + random.whole(-250, 250) }
-            : { x: random.whole(0, WORLD.width), y: random.whole(0, WORLD.height) }
+            ? { x: width / 2 + random.whole(-250, 250), y: height / 2 + random.whole(-250, 250) }
+            : { x: random.whole(0, width), y: random.whole(0, height) }
           client.say({ type: 'order', order: { type: 'move', to } })
         }
         game.update()
