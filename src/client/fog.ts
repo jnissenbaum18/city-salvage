@@ -14,9 +14,12 @@ export function createFog(map: Grid) {
   const image = g.createImageData(map.width, map.height)
   let visible: number[] | null = null
   let explored: number[] | null = null
+  let version = 0
 
   return {
     canvas,
+    /** Goes up whenever it looks different. */
+    version: (): number => version,
     update(view: View): void {
       if (view.visible === visible && view.explored === explored) return
       visible = view.visible
@@ -31,6 +34,7 @@ export function createFog(map: Grid) {
       for (const tile of explored) data[tile * 4 + 3] = SEEN_BEFORE
       for (const tile of visible) data[tile * 4 + 3] = 0
       g.putImageData(image, 0, 0)
+      version++
     },
   }
 }

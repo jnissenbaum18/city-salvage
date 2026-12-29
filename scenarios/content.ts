@@ -1,9 +1,11 @@
 // Everything in the prototype: the seven army Units, the big monster, Gear, looting.
 
 import { ticks, type PlayerId } from '../src/sim/basics.ts'
-import { BODIES, BODY_KINDS, bodyOf, type BodyKind } from '../src/sim/content/kinds.ts'
+import { BODIES, BODY_KINDS, bodyOf, BUILDING_KINDS, buildingOf, type BodyKind } from '../src/sim/content/kinds.ts'
+import { HEROES } from '../src/sim/content/heroes.ts'
 import { TALENT_IDS } from '../src/sim/content/talents.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
+import { gearPrice } from '../src/sim/shared/prices.ts'
 import { rewardLoot } from '../src/sim/systems/rewards.ts'
 import { damageOf, maxHealthOf } from '../src/sim/systems/stats.ts'
 import { tickVision } from '../src/sim/systems/vision.ts'
@@ -27,9 +29,9 @@ function killBigMonster(it: Yard, team: 0 | 1 = 0): void {
 }
 
 export const content: Scenarios = {
-  'there are seven army Units, and every talent can be bought': () => {
-    same('seven', BODY_KINDS.filter((kind) => bodyOf(kind).role === 'army').length, 7)
-    same('talents', TALENT_IDS.length, 35)
+  'there are eight army Units, and a Hero Branch of 11 talents for each hero': () => {
+    same('eight', BODY_KINDS.filter((kind) => bodyOf(kind).role === 'army').length, 8)
+    same('talents', TALENT_IDS.length, 25 + 11 * HEROES.length)
   },
 
   'each Unit past the Grunt needs its talent': () => {
@@ -91,6 +93,54 @@ export const content: Scenarios = {
     const house = it.stand('house', { x: 45, y: 24 }, 0, 1)
     it.match.tick()
     same('the House', catapult.target, house.id)
+  },
+
+  'a Trebuchet outranges everything a base has, never aims at Units, and needs someone to see for it': () => {
+    const strongest = Math.max(...BUILDING_KINDS.map((kind) => buildingOf(kind).attack?.reach ?? 0)) + TUNING.growth.strongWallsReach
+    check('further than any Tower', BODIES.trebuchet.attack.reach > strongest)
+    check('than it sees', BODIES.trebuchet.attack.reach > BODIES.trebuchet.sight)
+    const it = yard()
+    const trebuchet = unit(it, 'trebuchet', 0, 1200, 1000)
+    const grunt = unit(it, 'grunt', 1, 1300, 1000)
+    grunt.readyAt = Infinity
+    const tower = it.stand('tower', { x: 41, y: 24 }, 0, 1)
+    tower.readyAt = Infinity
+    it.run(2)
+    same('not the Grunt, and it sees no Tower', [grunt.health, trebuchet.target], [grunt.maxHealth, null])
+    unit(it, 'grunt', 0, 1500, 1000).readyAt = Infinity
+    it.run(1)
+    near('then it throws', tower.maxHealth - tower.health, BODIES.trebuchet.attack.damage * BODIES.trebuchet.attack.againstBuildings, 1e-6)
+  },
+
+  'a Trebuchet takes its talent and siege parts': () => {
+    const it = yard()
+    it.stand('barracks', it.spot(1, 0))
+    it.player().gold = 500
+    same('no talent', it.ask({ type: 'train', kind: 'trebuchet' }), ['Trebuchets need the Trebuchets talent (Tab)'])
+    it.learn(0, 'trebuchets')
+    same('with it', it.ask({ type: 'train', kind: 'trebuchet' }), [])
+    it.world.teams[0].goods.parts = 0
+    same('no parts', it.ask({ type: 'train', kind: 'trebuchet' }), ['Not enough siege parts: 3 needed'])
+  },
+
+  'whoever kills the big monster does 30% more to buildings for a minute, on top of the rest': () => {
+    const it = yard()
+    killBigMonster(it)
+    it.world.bigMonster.backAt = Infinity
+    const house = it.stand('house', { x: 45, y: 24 }, 0, 1)
+    const grunt = unit(it, 'giant', 1, 1600)
+    const hit = (): number[] => {
+      house.health = house.maxHealth
+      grunt.health = grunt.maxHealth
+      for (const victim of [house, grunt]) it.world.hits.push({ victim: victim.id, amount: 100, team: 0, player: BLUE, by: victim.id, byKind: 'grunt' })
+      it.match.tick()
+      return [house.maxHealth - house.health, grunt.maxHealth - grunt.health].map((n) => Math.round(n))
+    }
+    grunt.readyAt = Infinity
+    same('now', hit(), [130, 100])
+    it.run(TUNING.bigMonster.breaking.seconds)
+    same('after a minute', hit(), [100, 100])
+    check('the other lasts longer', it.world.teams[0].buffUntil > it.world.tick)
   },
 
   'a Healer heals the most hurt in reach, and cannot fight': () => {
@@ -158,7 +208,7 @@ export const content: Scenarios = {
     near('health', maxHealthOf(it.world, hero), 620 * 1.15, 1e-6)
   },
 
-  'Gear past level 1 needs a Forge, and level 4 takes steel': () => {
+  'Gear past level 1 needs a Forge and iron, and each level something further along a chain': () => {
     const it = yard()
     it.player().gold = 2000
     const { goods } = it.world.teams[0]
@@ -166,12 +216,15 @@ export const content: Scenarios = {
     same('the first', it.ask({ type: 'gear', gear: 'weapon' }), [])
     same('no Forge', it.ask({ type: 'gear', gear: 'weapon' }), ['Better Gear needs a Forge, an Engineer building'])
     it.stand('forge', it.spot(1, 1))
+    same('no iron', it.ask({ type: 'gear', gear: 'weapon' }), ['Not enough iron: 15 needed'])
+    goods.iron = 25
+    goods.weapons = 24
     same('second', it.ask({ type: 'gear', gear: 'weapon' }), [])
     same('third', it.ask({ type: 'gear', gear: 'weapon' }), [])
     same('no steel', it.ask({ type: 'gear', gear: 'weapon' }), ['Not enough steel: 12 needed'])
     goods.steel = 12
     same('fourth', it.ask({ type: 'gear', gear: 'weapon' }), [])
-    same('best', it.player().gear.weapon, TUNING.gear.best.level)
+    same('best', [it.player().gear.weapon, gearPrice('weapon', 4)], [4, null])
   },
 
   'Army Units that destroy a building loot it, and Champions do not': () => {

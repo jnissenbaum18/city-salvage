@@ -2,7 +2,9 @@
 
 import type { ToClient, ToServer } from '../protocol.ts'
 import type { TeamId } from '../sim/basics.ts'
+import type { GameMap } from '../sim/map/types.ts'
 import { knownFrom, type Known } from '../sim/shared/known.ts'
+import { createBackdrop } from './backdrop.ts'
 import { createCamera, lookAt, useMap } from './camera.ts'
 import { createControls } from './controls.ts'
 import { drawMatch, drawMinimap, type Scene } from './draw.ts'
@@ -12,6 +14,8 @@ import { createHud } from './hud.ts'
 import { claimToken } from './identity.ts'
 import { listen } from './input.ts'
 import { paintLand } from './land.ts'
+import { paintSimpleLand } from './land-simple.ts'
+import { isSimple, useSimple } from './stamps.ts'
 import { createLobbyScreen } from './lobby-screen.ts'
 import { bodyRole, TEAM_LOOK } from './look.ts'
 import { el } from './dom.ts'
@@ -62,6 +66,7 @@ let token = ''
 
 const state = createState()
 const camera = createCamera()
+const backdrop = createBackdrop()
 const motion = createMotion()
 let fog: Fog | null = null
 let land: HTMLCanvasElement | null = null
@@ -92,6 +97,8 @@ const hud = createHud({
   changed: () => hud.refresh(known),
 })
 
+const groundFor = (map: GameMap): HTMLCanvasElement => (isSimple() ? paintSimpleLand(map) : paintLand(map))
+
 function connect(): void {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/play`)
   socket = ws
@@ -105,7 +112,7 @@ function connect(): void {
     receive(state, message)
     known = state.view && state.map ? knownFrom(state.view, state.map) : null
     if (message.type === 'match') {
-      land = paintLand(message.map)
+      land = groundFor(message.map)
       fog = createFog(message.map)
       useMap(camera, message.map)
       hud.update(null, false)
@@ -175,9 +182,21 @@ function centreOnChampion(): void {
   if (champion) lookAt(camera, motion.position(champion, performance.now()))
 }
 
+/** Space. While your Champion is down, it's where it comes back. */
+function findChampion(): void {
+  const core = known?.buildings.find((it) => it.kind === 'core' && it.team === known?.view.you.team)
+  if (known?.champion) centreOnChampion()
+  else if (core) lookAt(camera, core)
+}
+
 const settings = createSettings()
-const menu = createMenu(find<HTMLButtonElement>('menu-button'), find('menu'), find<HTMLInputElement>('edge-scrolling'), find<HTMLInputElement>('sound'), find<HTMLInputElement>('hints'), settings)
+const menu = createMenu(find<HTMLButtonElement>('menu-button'), find('menu'), find<HTMLInputElement>('edge-scrolling'), find<HTMLInputElement>('sound'), find<HTMLInputElement>('hints'), find<HTMLInputElement>('simple-graphics'), settings)
 settings.watch(({ hints }) => { find('todo').style.display = hints ? '' : 'none' })
+settings.watch(({ simpleGraphics }) => {
+  if (simpleGraphics === isSimple()) return
+  useSimple(simpleGraphics)
+  if (state.map && land) land = groundFor(state.map)
+})
 const sound = createSound(settings)
 const pauseButton = find<HTMLButtonElement>('pause')
 const speedButton = find<HTMLButtonElement>('speed')
@@ -195,7 +214,7 @@ speedButton.onclick = () => {
 
 const input = listen(canvas, minimap, camera, {
   controls,
-  centre: centreOnChampion,
+  centre: findChampion,
   playing: () => state.view !== null,
   mayEdgeScroll: () => settings.get().edgeScrolling && !menu.isOpen() && !controls.treeOpen(),
   togglePause,
@@ -233,7 +252,7 @@ function frame(now: number): void {
   if (camera.follow) centreOnChampion()
   fog.update(view)
   const scene: Scene = {
-    known, viewAt, land, fog, camera, motion, effects, selection, now,
+    known, viewAt, land, fog, backdrop, camera, motion, effects, selection, now,
     mode: controls.mode(),
     mark: controls.mark(),
     box: input.box(),

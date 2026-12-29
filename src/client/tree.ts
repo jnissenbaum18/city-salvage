@@ -1,6 +1,7 @@
 // The talent tree: a column for each Branch, and the match runs on behind it.
 
-import { BRANCHES, BRANCH_NAMES, TREE, type Branch, type TalentId } from '../sim/content/talents.ts'
+import { kindOf } from '../sim/content/kinds.ts'
+import { BRANCHES, BRANCH_NAMES, stepsOf, type Branch, type TalentId } from '../sim/content/talents.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { GEAR, gearPrice, whyShort, type GearKind } from '../sim/shared/prices.ts'
 import { priceText } from './commands.ts'
@@ -13,7 +14,7 @@ import { BRANCH_COLOR } from './look.ts'
 export function talentByNumber(known: Known, choice: number): TalentId | null {
   const branch = BRANCHES[Math.floor((choice - 1) / 2)]
   if (!branch) return null
-  const step = TREE[branch][stepsIn(known.me.picks, branch)]
+  const step = stepsOf(known.me.hero, branch)[stepsIn(known.me.picks, branch)]
   return step?.options[(choice - 1) % 2]?.id ?? null
 }
 
@@ -33,14 +34,15 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, buyGea
   box.addEventListener('focusin', (event) => tell(event.target))
 
   function column(known: Known, branch: Branch): HTMLElement {
-    const { picks } = known.me
+    const { picks, hero } = known.me
+    const steps = stepsOf(hero, branch)
     const done = stepsIn(picks, branch)
-    const title = el('h3', '', BRANCH_NAMES[branch], el('small', '', ` ${done}/${TREE[branch].length}`))
+    const title = el('h3', '', branch === 'hero' ? `${BRANCH_NAMES.hero}: ${kindOf(hero).name}` : BRANCH_NAMES[branch], el('small', '', ` ${done}/${steps.length}`))
     title.style.color = BRANCH_COLOR[branch]
-    const rows: Child[] = TREE[branch].map(({ points, options }, step) => {
+    const rows: Child[] = steps.map(({ points, options }, step) => {
       const boxes: Child[] = options.map((talent, option) => {
         const mine = picks.includes(talent.id)
-        const why = whyNotBuy(picks, known.view.you.points, talent.id)
+        const why = whyNotBuy(hero, picks, known.view.you.points, talent.id)
         const state = mine ? 'got' : step < done ? 'gone' : !why ? 'can' : step === done ? 'next' : 'far'
         const number = step === done ? el('kbd', '', String(BRANCHES.indexOf(branch) * 2 + option + 1)) : null
         const made = button(`talent ${state}`, () => buy(talent.id), el('b', '', mine ? `✓ ${talent.name}` : talent.name), number, el('small', '', talent.about))

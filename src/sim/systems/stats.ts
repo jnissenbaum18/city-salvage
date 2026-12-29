@@ -31,9 +31,6 @@ const isTower = (kind: Kind): boolean => {
   return stats.shape === 'building' && stats.attack !== undefined && stats.cost !== undefined
 }
 
-export const siegeMinutes = (world: World): number => Math.max(0, world.tick / ticks(1) - TUNING.siege.from) / 60
-export const siegeStrength = (world: World): number => 1 + siegeMinutes(world) * TUNING.siege.grow
-
 export function maxHealthOf(world: World, thing: Entity): number {
   const stats = kindOf(thing.kind)
   if (thing.team === null) return thing.maxHealth
@@ -50,9 +47,13 @@ export function maxHealthOf(world: World, thing: Entity): number {
   if (role === 'champion' && owner) {
     let health = stats.health * (1 + GROWTH.championHealth * (owner.level - 1))
     if (owner.picks.includes('brawler')) health *= GROWTH.brawlerHealth
+    if (owner.picks.includes('thickPlate')) health *= GROWTH.thickPlate
     health *= 1 + TUNING.gear.eachLevel * owner.gear.armor
     return health
   }
+  // a turret grows with whoever put it there
+  if (role === 'turret' && owner)
+    return stats.health * (1 + GROWTH.championHealth * (owner.level - 1)) * (owner.picks.includes('toughCasing') ? GROWTH.toughCasing : 1)
   let health = stats.health * (1 + GROWTH.armyHealth * extraTeamLevels)
   if (role === 'army' && owner?.picks.includes('elite')) health *= GROWTH.elite
   return health
@@ -83,12 +84,13 @@ export function damageOf(world: World, thing: Entity): number {
   const fromWins = fromTrophies * (team.buffUntil > world.tick ? buff.times : 1)
   if (thing.shape === 'building') {
     const strong = isTower(thing.kind) && owner?.picks.includes('strongWalls') ? GROWTH.strongWallsDamage : 1
-    return (damage * fromTeam * strong * fromTrophies) / Math.sqrt(siegeStrength(world))
+    return damage * fromTeam * strong * fromTrophies
   }
   if (bodyOf(thing.kind).role === 'champion' && owner) {
-    const sharp = owner.picks.includes('sharpshooter') ? GROWTH.sharpshooterDamage : 1
+    const sharp = owner.picks.includes('sharpshooter') ? GROWTH.sharpshooterDamage : owner.picks.includes('thornStaff') ? GROWTH.thornStaff : 1
     return damage * (1 + GROWTH.championDamage * (owner.level - 1)) * sharp * (1 + TUNING.gear.eachLevel * owner.gear.weapon) * fromWins
   }
+  if (bodyOf(thing.kind).role === 'turret' && owner) return damage * (1 + GROWTH.championDamage * (owner.level - 1)) * fromWins
   return damage * fromTeam * (picked(world, thing, 'elite') ? GROWTH.elite : 1) * fromWins
 }
 
@@ -96,6 +98,7 @@ export function reachOf(world: World, thing: Entity): number {
   const reach = kindOf(thing.kind).attack?.reach ?? 0
   if (thing.team === null) return reach
   if (thing.shape === 'body' && bodyOf(thing.kind).role === 'champion' && picked(world, thing, 'sharpshooter')) return reach + GROWTH.sharpshooterReach
+  if (thing.shape === 'body' && bodyOf(thing.kind).role === 'champion' && picked(world, thing, 'longBarrel')) return reach + GROWTH.longBarrelReach
   if (isTower(thing.kind) && picked(world, thing, 'strongWalls')) return reach + GROWTH.strongWallsReach
   return reach
 }
@@ -103,12 +106,27 @@ export function reachOf(world: World, thing: Entity): number {
 export function splashOf(world: World, thing: Entity): number {
   if (thing.team !== null) {
     if (thing.shape === 'body' && bodyOf(thing.kind).role === 'champion' && picked(world, thing, 'brawler')) return GROWTH.brawlerSplash
+    if (thing.shape === 'body' && bodyOf(thing.kind).role === 'champion' && picked(world, thing, 'heavyMace')) return GROWTH.heavyMaceSplash
     if (isTower(thing.kind) && picked(world, thing, 'frostTowers')) return GROWTH.frostSplash
   }
   return kindOf(thing.kind).attack?.splash ?? 0
 }
 
-export const frosts = (world: World, thing: Entity): boolean => isTower(thing.kind) && picked(world, thing, 'frostTowers')
+/** Seconds its attacks slow what they hit. */
+export function slowsFor(world: World, thing: Entity): number | undefined {
+  if (isTower(thing.kind) && picked(world, thing, 'frostTowers')) return GROWTH.frostSlow
+  if (thing.shape === 'body' && bodyOf(thing.kind).role === 'champion' && picked(world, thing, 'heavyRounds')) return GROWTH.heavyRoundsSlow
+  return undefined
+}
+
+/** How much faster it hits, for now or for good. */
+export function rateOf(world: World, thing: Entity): number {
+  if (thing.shape === 'building') return thing.overclockUntil > world.tick ? GROWTH.overclock.shoots : 1
+  let rate = thing.cryUntil > world.tick ? ABILITIES.warCry.haste : 1
+  if (thing.rageUntil > world.tick) rate *= ABILITIES.rage.rate
+  if (bodyOf(thing.kind).role === 'turret' && picked(world, thing, 'rapidTurrets')) rate *= GROWTH.rapidTurrets
+  return rate
+}
 
 export function speedOf(world: World, body: Body): number {
   if (body.stunUntil > world.tick) return 0
@@ -121,8 +139,11 @@ export function speedOf(world: World, body: Body): number {
   return now
 }
 
-export const sightOf = (thing: Entity): number =>
-  thing.shape === 'building' && !isBuilt(thing) ? TUNING.building.siteSight : kindOf(thing.kind).sight
+export function sightOf(world: World, thing: Entity): number {
+  if (thing.shape === 'building' && !isBuilt(thing)) return TUNING.building.siteSight
+  const { sight } = kindOf(thing.kind)
+  return thing.shape === 'body' && bodyOf(thing.kind).role === 'champion' && picked(world, thing, 'spotter') ? sight * GROWTH.spotter : sight
+}
 
 /** Room in a Team's Core and Storage, for each of its goods. */
 export function roomFor(world: World, team: Team): number {

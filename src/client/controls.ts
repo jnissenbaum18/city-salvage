@@ -2,15 +2,17 @@
 
 import { TICKS_PER_SECOND, type EntityId, type Point } from '../sim/basics.ts'
 import { ABILITIES, type Slot } from '../sim/content/abilities.ts'
-import { isGood, ITEMS } from '../sim/content/items.ts'
-import { buildingOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
+import { ITEMS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
+import { buildingOf, placedBy, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
+import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import { priceOf, whyShort } from '../sim/shared/prices.ts'
 import type { Known, KnownStanding } from '../sim/shared/known.ts'
 import { indexOf, onGrid, tileUnder } from '../sim/shared/tiles.ts'
 import { whyLocked } from '../sim/shared/talents.ts'
 import { insideMap, toWorld, type Camera } from './camera.ts'
-import { offersFor, type MenuName } from './commands.ts'
+import type { Seen } from '../sim/view.ts'
+import { holdsThings, mayHandIn, MENU_KEYS, offersFor, WALL_KEY, type MenuName } from './commands.ts'
 import { bodyRole } from './look.ts'
 import type { Motion } from './motion.ts'
 import { extendDrag, preview, startPlacing, turnNow, turnPlacing, type Placing } from './placing.ts'
@@ -22,6 +24,8 @@ export type Mode =
   | { aim: 'rally' }
   | { aim: 'remove' }
   | { aim: 'place'; placing: Placing }
+  /** One kind of what's carried, to put in a building. */
+  | { aim: 'put'; item: Item }
   | null
 export type Mark = { at: Point; since: number; attack: boolean }
 
@@ -67,14 +71,21 @@ export function createControls({ known, camera, motion, selection, send, say }: 
   function cast(slot: Slot, to: Point): void {
     const now = playing()
     if (!now) return
-    const { view } = now
     mode = null
-    const ability = view.you.abilities[slot]
-    if (!ability) return say(`${slot.toUpperCase()} needs a Hero talent (Tab)`, true)
-    if (!now.champion) return say('Your Champion is down', true)
-    const wait = view.you.ready[slot] - view.tick
-    if (wait > 0) return say(`${ABILITIES[ability].name} is ready in ${Math.ceil(wait / TICKS_PER_SECOND)}s`, true)
+    if (notReady(now, slot)) return
     send({ type: 'cast', slot, to })
+  }
+
+  /** Why it can't be cast now, said, so that nobody is asked where to aim it. */
+  function notReady(now: Known, slot: Slot): boolean {
+    const { view } = now
+    const ability = view.you.abilities[slot]
+    const wait = view.you.ready[slot] - view.tick
+    if (!ability) say(`${slot.toUpperCase()} needs a Hero talent (Tab)`, true)
+    else if (!now.champion) say('Your Champion is down', true)
+    else if (wait > 0) say(`${ABILITIES[ability].name} is ready in ${Math.ceil(wait / TICKS_PER_SECOND)}s`, true)
+    else return false
+    return true
   }
 
   function attackMove(now: Known, to: Point): void {
@@ -85,10 +96,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
 
   /** Whether a Champion can put any of what it carries in there. */
   function takesCarried(now: Known, kind: BuildingKind): boolean {
-    const { inventory } = now.view.you
-    const stores = kind === 'core' || kind === 'storage'
-    const { takes } = buildingOf(kind)
-    return ITEMS.some((item) => (inventory[item] ?? 0) > 0 && ((stores && isGood(item)) || takes?.items.includes(item) === true))
+    return ITEMS.some((item) => (now.view.you.inventory[item] ?? 0) > 0 && mayHandIn(kind, item))
   }
 
   /** What a right-click means for the Champion beyond walking, or null. */
@@ -108,6 +116,17 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     return null
   }
 
+  /** Into a building of your Team's, if it has a use for it. */
+  function putInto(now: Known, standing: KnownStanding | null, item: Item, count: number): boolean {
+    if (!standing?.seen || standing.team !== now.view.you.team || !standing.built) return false
+    if (mayHandIn(standing.kind, item)) {
+      send({ type: 'trade', target: standing.id, item, count, into: true })
+      return true
+    }
+    say(`The ${buildingOf(standing.kind).name} has no use for ${ITEM_NAMES[item]}`, true)
+    return false
+  }
+
   function removeUnder(now: Known, pointer: Point): void {
     if (!removed) return
     const standing = standingUnder(now, pointer)
@@ -125,7 +144,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
 
   function putDown(now: Known, placing: Placing, at: Point, several: boolean): void {
     const piece = preview(now, placing, at)[0]!
-    const why = piece.why ?? whyShort(now.view.you.gold, now.view.base, priceOf(now.me.picks, placing.kind))
+    const why = piece.why ?? (buildingOf(placing.kind).item ? null : whyShort(now.view.you.gold, now.view.base, priceOf(now.me.picks, placing.kind)))
     if (why) return say(why, true)
     send({ type: 'build', kind: placing.kind, first: { x: piece.x, y: piece.y }, dir: placing.dir })
     if (several) return
@@ -142,6 +161,9 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     else if (pieces[0]?.why) say(pieces[0].why, true)
     placing.path = null
     placing.turnedInDrag = false
+    // the last of them is out of hand
+    const { item } = buildingOf(placing.kind)
+    if (item && pieces.filter((piece) => !piece.why).length >= (now.view.you.inventory[item] ?? 0)) mode = null
   }
 
   const controls = {
@@ -149,6 +171,14 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     mark: (): Mark | null => mark,
     menu: (): MenuName | null => menu,
     treeOpen: (): boolean => treeOpen,
+    /** The building whose inside is open: one of your Team's, picked alone, that holds things. */
+    opened(): Seen | null {
+      const now = playing()
+      if (!now) return null
+      const ids = selection.ids()
+      const picked = ids.length === 1 ? now.byId.get(ids[0]!) : undefined
+      return picked && holdsThings(picked) ? picked : null
+    },
     toggleTree(open = !treeOpen): void {
       treeOpen = open && playing() !== null
     },
@@ -168,6 +198,11 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       else selection.set([])
     },
     toggleMenu(name: MenuName): void {
+      // an open building shows the inventory already, so this closes both
+      if (name === 'items' && menu === null && controls.opened()) {
+        selection.set([])
+        return
+      }
       menu = menu === name ? null : name
       if (mode?.aim === 'place') mode = null
     },
@@ -180,8 +215,38 @@ export function createControls({ known, camera, motion, selection, send, say }: 
         mode = null
         return
       }
+      const { item, name } = buildingOf(kind)
+      if (item && !now.view.you.inventory[item]) {
+        menu = 'items'
+        mode = null
+        return say(`You carry no ${name}s. Make some here, beside your Core or a Storage`, true)
+      }
       mode = { aim: 'place', placing: startPlacing(kind) }
       menu = null // out of the way of the map it goes on
+    },
+    /** Clicked in the inventory: what can stand on the map is set down, and the rest goes in a building. */
+    takeInHand(item: Item): void {
+      if (!playing()) return
+      const kind = placedBy(item)
+      if (kind) return controls.startPlace(kind)
+      mode = { aim: 'put', item }
+      menu = null
+    },
+    /** Let go over the map: onto a building, or onto the ground if it can stand there. */
+    dropAt(item: Item, count: number, pointer: Point): void {
+      const now = playing()
+      if (!now) return
+      const kind = placedBy(item)
+      if (!kind) {
+        if (putInto(now, standingUnder(now, pointer), item, count)) showMark(place(pointer))
+        return
+      }
+      const placing = startPlacing(kind)
+      extendDrag(now, placing, place(pointer))
+      layLine(now, placing)
+    },
+    make(kind: BuildingKind, count: number): void {
+      if (playing()) send({ type: 'make', kind, count })
     },
     startRally(): void {
       if (playing()) mode = { aim: 'rally' }
@@ -214,14 +279,19 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       if (!now) return false
       const offers = offersFor(now).filter((offer) => offer.key === key)
       const inMenu = menu ? offers.find((offer) => offer.menu === menu && !offer.locked) : undefined
-      if (!inMenu && (key === 'b' || key === 'v')) {
-        controls.toggleMenu(key === 'b' ? 'build' : 'army')
+      const opens = MENU_KEYS[key]
+      if (!inMenu && opens) {
+        controls.toggleMenu(opens)
+        return true
+      }
+      if (!inMenu && key === WALL_KEY) {
+        controls.startPlace('wall')
         return true
       }
       const offer = inMenu ?? offers.find((it) => !it.only)
       if (!offer) return false
-      if (offer.menu === 'build') controls.startPlace(offer.kind)
-      else controls.train(offer.kind, several)
+      if (offer.menu === 'army') controls.train(offer.kind, several)
+      else controls.startPlace(offer.kind)
       return true
     },
     rightClick(pointer: Point): void {
@@ -317,6 +387,13 @@ export function createControls({ known, camera, motion, selection, send, say }: 
           }
           break
         }
+        case 'put': {
+          if (putInto(now, standingUnder(now, pointer), mode.item, TUNING.inventory.holds)) {
+            showMark(to)
+            if (!several) mode = null
+          }
+          break
+        }
         case 'attackMove': {
           const target = under(now, pointer)
           if (!target?.enemy) attackMove(now, to)
@@ -397,7 +474,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     /** From a key: at the pointer, at once. */
     castAt(slot: Slot, pointer: Point | null): void {
       const now = playing()
-      if (!now) return
+      if (!now || notReady(now, slot)) return
       const ability = now.view.you.abilities[slot]
       // with the pointer off the map, ask where
       if (ability && ABILITIES[ability].aimed && !pointer) mode = { aim: 'cast', slot }
@@ -406,7 +483,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     /** From its button: those that go somewhere ask where first. */
     castButton(slot: Slot): void {
       const now = playing()
-      if (!now) return
+      if (!now || notReady(now, slot)) return
       const ability = now.view.you.abilities[slot]
       if (ability && ABILITIES[ability].aimed) mode = { aim: 'cast', slot }
       else cast(slot, { x: 0, y: 0 })

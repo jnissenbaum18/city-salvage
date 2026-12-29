@@ -3,6 +3,7 @@
 import type { ToClient, ToServer } from '../src/protocol.ts'
 import { createServer, TICKS_PER_UPDATE, type Connection } from '../src/server/server.ts'
 import { distance, type EntityId, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
+import { isHero } from '../src/sim/content/heroes.ts'
 import { MAP } from '../src/sim/content/map.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
 import { matchFrom } from '../src/sim/match.ts'
@@ -34,7 +35,7 @@ export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed 
   const world = createWorld(seed, players)
   world.map.rocks = []
   world.camps = []
-  for (const [id, entity] of world.entities) if (entity.shape === 'body' && entity.kind !== 'champion') world.entities.delete(id)
+  for (const [id, entity] of world.entities) if (entity.shape === 'body' && !isHero(entity.kind)) world.entities.delete(id)
   refreshTerrain(world)
   return world
 }
@@ -43,7 +44,7 @@ export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed 
 export function peaceful(world: World): World {
   world.camps = []
   for (const [id, entity] of world.entities) {
-    if (entity.shape === 'body' && entity.kind !== 'champion') world.entities.delete(id)
+    if (entity.shape === 'body' && !isHero(entity.kind)) world.entities.delete(id)
     else if (kindOf(entity.kind).attack) entity.readyAt = Infinity
   }
   return world
@@ -66,7 +67,8 @@ export const away = distance
 
 export function startServer(makeWorld: (players: PlayerSetup[]) => World = (players) => openWorld(players)) {
   const worlds: World[] = []
-  const server = createServer((players) => {
+  const server = createServer((asked) => {
+    const players = asked.map(({ hero, ...player }) => ({ ...player, hero: hero ?? 'champion' }))
     const world = makeWorld(players)
     worlds.push(world)
     return matchFrom(world)

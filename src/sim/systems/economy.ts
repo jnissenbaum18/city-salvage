@@ -1,7 +1,7 @@
 // Gold, talents, gifts, and training.
 
 import { TICK, type EntityId, type PlayerId, type Point } from '../basics.ts'
-import { abilitiesFor } from '../content/abilities.ts'
+import { abilitiesFor } from '../content/heroes.ts'
 import { GOODS } from '../content/items.ts'
 import { bodyOf, TRAINABLE, type BodyKind } from '../content/kinds.ts'
 import { talentOf, type TalentId } from '../content/talents.ts'
@@ -64,7 +64,7 @@ function tickBarracks(world: World, barracks: Building, player: Player): void {
     }
   }
   const atOnce = player.picks.includes('massTraining') ? 2 : 1
-  const haste = picked(world, barracks, 'drill') ? rules.drill : 1
+  const haste = (picked(world, barracks, 'drill') ? rules.drill : 1) * (barracks.overclockUntil > world.tick ? TUNING.growth.overclock.works : 1)
   for (let i = 0; i < Math.min(atOnce, barracks.jobs.length); i++) {
     const job = barracks.jobs[i]!
     job.left -= TICK * haste
@@ -139,11 +139,11 @@ export function setRally(world: World, player: Player, to: Point, at: EntityId |
 }
 
 export function buyTalent(world: World, player: Player, id: TalentId): string | null {
-  const why = whyNotBuy(player.picks, player.points, id)
+  const why = whyNotBuy(player.hero, player.picks, player.points, id)
   if (why) return why
   player.points -= talentOf(id).points
   player.picks.push(id)
-  if (world.test === 'off') player.abilities = abilitiesFor(player.picks)
+  if (world.test === 'off') player.abilities = abilitiesFor(player.hero, player.picks)
   refreshHealth(world, [...world.entities.values()].filter((thing) => thing.owner === player.id))
   const rules = TUNING.training
   const builders = id === 'bigCrew' ? rules.bigCrew : id === 'thrifty' ? rules.thrifty : id === 'masterBuilder' ? rules.masterBuilder : 0

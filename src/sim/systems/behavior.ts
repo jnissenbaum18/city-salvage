@@ -6,6 +6,7 @@
 //   idle         fights what comes near, then goes back to where it was left
 //   work         a Champion building or repairing, then its owner's next site
 //   hand in      a Champion carrying its inventory into a building
+//   trade        a Champion moving chosen things between its inventory and a building
 //   pick up      a Champion picking up what lies on the ground
 //
 // Builders don't fight: they find themselves work.
@@ -22,7 +23,7 @@ import { groundFor, type Body, type Building, type Entity, type World } from '..
 import { canWorkOn, findJob, nearestSite, needsWork, workOn } from './building.ts'
 import { inReach, isEnemy, strike } from './combat.ts'
 import { gapTo, SAME, snap, wins } from './geometry.ts'
-import { handIn, pickUp } from './inventory.ts'
+import { handIn, pickUp, reachesInto, trade } from './inventory.ts'
 import { halt, type Trip } from './movement.ts'
 import { isBuilt, reachOf, speedOf } from './stats.ts'
 import { canSee } from './vision.ts'
@@ -40,8 +41,19 @@ export function tickBehavior(world: World): Trip[] {
 
 function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
   if (body.stunUntil > world.tick) return
+  if (bodyOf(body.kind).role === 'turret') {
+    actTurret(world, body, team)
+    return
+  }
+  if (body.tauntUntil > world.tick && body.tauntedBy !== null) {
+    const taunter = world.entities.get(body.tauntedBy)
+    if (taunter && canSee(world.map, world.teams[team], taunter)) {
+      fight(world, body, taunter, trips)
+      return
+    }
+  }
   const { task } = body
-  if (task.do === 'work' || task.do === 'handIn' || task.do === 'pickUp') {
+  if (task.do === 'work' || task.do === 'handIn' || task.do === 'trade' || task.do === 'pickUp') {
     doErrand(world, body, team, task, trips)
     return
   }
@@ -54,7 +66,7 @@ function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
     return
   }
   if (task.do === 'move') {
-    if (body.errand !== 'task') trips.push({ body, to: task.to, errand: 'task', shared: 'move' })
+    if (body.errand !== 'task') trips.push({ body, to: task.to, errand: 'task', shared: again(body, task) })
     else if (!body.destination) settle(body)
     return
   }
@@ -102,7 +114,7 @@ function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
 
   if (task.do === 'attackMove') {
     if (distance(body, task.to) <= FIGHT.attackMoveWithin) settle(body, task.to)
-    else if (body.errand !== 'task') trips.push({ body, to: task.to, errand: 'task', shared: 'attackMove' })
+    else if (body.errand !== 'task') trips.push({ body, to: task.to, errand: 'task', shared: again(body, task) })
     else if (!body.destination) settle(body)
     return
   }
@@ -115,6 +127,22 @@ function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
   }
 }
 
+/** It stays where it is, and on whoever it's shooting. */
+function actTurret(world: World, body: Body, team: TeamId): void {
+  const mayHit = (it: Entity | null | undefined): it is Entity => it != null && inReach(world, body, it) && canSee(world.map, world.teams[team], it)
+  let target = body.target === null ? null : world.entities.get(body.target)
+  if (!mayHit(target)) {
+    if (world.tick < body.lookAt) return
+    body.lookAt = world.tick + ticks(FIGHT.lookEvery)
+    target = lookForFight(world, body, team)
+    body.target = mayHit(target) ? target.id : null
+  }
+  if (mayHit(target)) strike(world, body, target)
+}
+
+/** Setting off again: with whoever was sent there with it, and nobody going elsewhere. */
+const again = (body: Body, task: { march?: number }): string => (task.march === undefined ? `alone${body.id}` : `march${task.march}`)
+
 /** Walks toward somewhere, and looks again only now and then if it can't get there. */
 function goTo(world: World, body: Body, to: Point, errand: 'task' | 'job', shared: string, trips: Trip[]): void {
   if (world.tick < body.searchAt || (body.errand === errand && body.destination)) return
@@ -122,7 +150,7 @@ function goTo(world: World, body: Body, to: Point, errand: 'task' | 'job', share
   trips.push({ body, to, errand, shared })
 }
 
-type Errands = Extract<Body['task'], { do: 'work' | 'handIn' | 'pickUp' }>
+type Errands = Extract<Body['task'], { do: 'work' | 'handIn' | 'trade' | 'pickUp' }>
 
 function doErrand(world: World, body: Body, team: TeamId, task: Errands, trips: Trip[]): void {
   const owner = world.players.get(body.owner!)!
@@ -138,7 +166,7 @@ function doErrand(world: World, body: Body, team: TeamId, task: Errands, trips: 
   const found = world.entities.get(task.target)
   let building: Building | null = found?.shape === 'building' && found.team === team ? found : null
   if (task.do === 'work' && (!building || !needsWork(building))) {
-    building = nearestSite(world, body, (site) => !isBuilt(site) && site.owner === body.owner)
+    building = nearestSite(world, body, (site) => !isBuilt(site) && site.owner === body.owner && !buildingOf(site.kind).item)
     if (building) {
       task.target = building.id
       halt(body)
@@ -149,9 +177,12 @@ function doErrand(world: World, body: Body, team: TeamId, task: Errands, trips: 
     settle(body)
     return
   }
-  if (canWorkOn(world, body, building)) {
+  if (task.do === 'trade' ? reachesInto(world, body, building) : canWorkOn(world, body, building)) {
     if (body.destination) halt(body)
-    if (task.do === 'work') workOn(body, building)
+    if (task.do === 'trade') {
+      for (const move of task.moves) trade(world, owner, building, move)
+      settle(body)
+    } else if (task.do === 'work') workOn(world, body, building)
     else {
       handIn(world, owner, building)
       settle(body)
@@ -182,7 +213,7 @@ function actBuilder(world: World, body: Body, team: TeamId, trips: Trip[]): void
       return
     }
     if (body.destination) halt(body)
-    workOn(body, job)
+    workOn(world, body, job)
     return
   }
   const core = world.entities.get(world.teams[team].core)
@@ -261,7 +292,7 @@ function actHealer(world: World, body: Body, team: TeamId, trips: Trip[]): void 
   let far: Body | null = null
   let farGap: number = rules.walksFor
   for (const other of world.entities.values()) {
-    if (other.shape !== 'body' || other.team !== team || other === body || bodyOf(other.kind).role === 'builder') continue
+    if (other.shape !== 'body' || other.team !== team || other === body || bodyOf(other.kind).role === 'builder' || bodyOf(other.kind).role === 'turret') continue
     const share = other.health / other.maxHealth
     if (share >= rules.below) continue
     const gap = gapTo(world.map, body, other)
@@ -296,7 +327,7 @@ function actHealer(world: World, body: Body, team: TeamId, trips: Trip[]): void 
   if (body.errand === 'chase') halt(body)
   if (body.task.do === 'attackMove') {
     if (distance(body, body.task.to) <= FIGHT.attackMoveWithin) settle(body, body.task.to)
-    else if (body.errand !== 'task') trips.push({ body, to: body.task.to, errand: 'task', shared: 'attackMove' })
+    else if (body.errand !== 'task') trips.push({ body, to: body.task.to, errand: 'task', shared: again(body, body.task) })
     else if (!body.destination) settle(body)
     return
   }
@@ -352,18 +383,18 @@ function besideBuilding(map: GameMap, body: Body, building: { kind: BuildingKind
 
 /** The nearest enemy it can see, people and Towers before other buildings. */
 function lookForFight(world: World, body: Body, team: TeamId): Entity | null {
-  const { role, attack, prefers } = bodyOf(body.kind)
+  const { role, attack, prefers, only } = bodyOf(body.kind)
   if (!attack) return null
   const idle = body.task.do === 'idle'
   const champion = role === 'champion'
-  const within = champion && idle ? reachOf(world, body) + FIGHT.championNotice : prefers === 'buildings' ? reachOf(world, body) + 10 : FIGHT.notice
+  const within = role === 'turret' ? reachOf(world, body) : champion && idle ? reachOf(world, body) + FIGHT.championNotice : prefers === 'buildings' ? reachOf(world, body) + 10 : FIGHT.notice
   const widest = within + world.map.tile * 4
   const known = world.teams[team]
 
   let best: Entity | null = null
   let bestScore = Infinity
   for (const other of world.entities.values()) {
-    if (!isEnemy(body, other)) continue
+    if (!isEnemy(body, other) || (only && other.shape === 'body')) continue
     if (Math.abs(other.x - body.x) > widest || Math.abs(other.y - body.y) > widest) continue
     const gap = gapTo(world.map, body, other)
     if (gap > within) continue

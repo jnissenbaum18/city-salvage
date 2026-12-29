@@ -35,6 +35,16 @@ const TYPES: Record<string, string> = {
 const game = createServer((players, options) =>
   startMatch(randomInt(2 ** 31), randomInt(2 ** 31), players, options, () => randomInt(1, 2_000_000_000)))
 
+// Read once, as the server starts. A newer build would speak of Orders this server doesn't know, and they'd do nothing.
+const bodies = new Map<string, Buffer>()
+for (const file of Object.values(FILES)) {
+  try {
+    bodies.set(file, await readFile(ROOT + file))
+  } catch {
+    console.error(`No ${file}. Run npm run build, then start again`)
+  }
+}
+
 const http = createHttpServer((request, response) => {
   // not new URL(): it throws on some requests, such as //
   const path = (request.url ?? '/').split('?')[0] ?? '/'
@@ -43,10 +53,9 @@ const http = createHttpServer((request, response) => {
     response.writeHead(404).end('Not found')
     return
   }
-  readFile(ROOT + file).then(
-    (body) => response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(body),
-    () => response.writeHead(500).end('Build the client first: npm run build'),
-  )
+  const body = bodies.get(file)
+  if (body) response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(body)
+  else response.writeHead(500).end('Build the client first: npm run build. Then start the server again')
 })
 
 // Every message is small. Anything bigger closes that one connection.

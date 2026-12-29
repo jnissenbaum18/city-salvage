@@ -4,6 +4,7 @@
 import type { EntityId, PlayerId, Point, TeamId } from './basics.ts'
 import type { Slot } from './content/abilities.ts'
 import { bodyOf, type BodyKind, type BuildingKind } from './content/kinds.ts'
+import type { Item } from './content/items.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { standingSpot } from './map/paths.ts'
@@ -12,6 +13,7 @@ import type { Dir, Tile } from './shared/tiles.ts'
 import { cast } from './systems/abilities.ts'
 import { build, buildLine, clearWreck, needsWork, remove, repair } from './systems/building.ts'
 import { buyGear, buyTalent, gift, setRally, train, untrain } from './systems/economy.ts'
+import { make, reachesInto, trade } from './systems/inventory.ts'
 import { snap, wins } from './systems/geometry.ts'
 import { halt, setOff, type Trip } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
@@ -41,7 +43,12 @@ export type Order =
   | { type: 'gift'; player: PlayerId; gold: number }
   /** For their Champion. */
   | { type: 'work'; target: EntityId }
+  /** Everything there's a use for. */
   | { type: 'handIn'; target: EntityId }
+  /** So many of one thing, into a building or out of it. */
+  | { type: 'trade'; target: EntityId; item: Item; count: number; into: boolean }
+  /** What's carried and set down, made into the inventory. */
+  | { type: 'make'; kind: BuildingKind; count: number }
   | { type: 'pickUp'; to: Point }
 
 /** Orders with the same key replace each other within a tick. Null never replaces. */
@@ -132,6 +139,9 @@ export function applyOrder(world: World, from: PlayerId, order: Order): void {
   }
 }
 
+/** What a Champion keeps in mind on its way to one building. */
+const MOST_MOVES = 20
+
 type OtherOrder = Exclude<Order, { type: 'move' | 'attackMove' | 'attack' | 'stop' | 'cast' }>
 
 /** Returns why it didn't happen, or null. */
@@ -147,6 +157,7 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
     case 'rally': return setRally(world, player, order.to, order.at)
     case 'talent': return buyTalent(world, player, order.talent)
     case 'gear': return buyGear(world, player, order.gear)
+    case 'make': return make(world, player, order.kind, order.count)
     case 'gift': return gift(world, player, order.player, order.gold)
     case 'work':
     case 'handIn': {
@@ -156,6 +167,24 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
       if (order.type === 'work' && !needsWork(building)) return null
       tell(champion, { do: order.type, target: building.id })
       champion.searchAt = 0
+      return null
+    }
+    case 'trade': {
+      const champion = championOf(world, player.id)
+      const building = world.entities.get(order.target)
+      if (building?.shape !== 'building' || building.team !== player.team) return null
+      if (!champion) return 'Your Champion is down'
+      const move = { item: order.item, count: order.count, into: order.into }
+      if (reachesInto(world, champion, building)) {
+        trade(world, player, building, move) // and whatever it was doing carries on
+        return null
+      }
+      const { task } = champion
+      if (task.do === 'trade' && task.target === building.id && task.moves.length < MOST_MOVES) task.moves.push(move)
+      else {
+        tell(champion, { do: 'trade', target: building.id, moves: [move] })
+        champion.searchAt = 0
+      }
       return null
     }
     case 'pickUp': {
@@ -177,7 +206,7 @@ function whoFor(world: World, from: PlayerId, units: EntityId[] | undefined): Bo
   const found: Body[] = []
   for (const id of new Set(units)) {
     const entity = world.entities.get(id)
-    if (entity?.shape === 'body' && entity.owner === from) found.push(entity)
+    if (entity?.shape === 'body' && entity.owner === from && bodyOf(entity.kind).role !== 'turret') found.push(entity)
   }
   return found
 }
@@ -200,6 +229,7 @@ function march(world: World, team: TeamId, bodies: Body[], to: Point, how: 'move
   )
   const across = Math.ceil(Math.sqrt(sorted.length))
   const gap = TUNING.formation * forward
+  const march = ++world.marches
   const trips = sorted.map((body, i): Trip => {
     const wanted = {
       x: sorted.length > 1 ? to.x + ((i % across) - (across - 1) / 2) * gap : to.x,
@@ -207,7 +237,7 @@ function march(world: World, team: TeamId, bodies: Body[], to: Point, how: 'move
     }
     snap(world.map, wanted)
     const spot = standingSpot(ground, wanted, bodyOf(body.kind).radius, body)
-    tell(body, { do: how, to: spot })
+    tell(body, { do: how, to: spot, march })
     return { body, to: spot, errand: 'task', shared: 'order' }
   })
   setOff(world, trips)

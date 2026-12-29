@@ -5,14 +5,15 @@
 
 import { distance, TEAMS, ticks, TICKS_PER_SECOND, type EntityId } from '../basics.ts'
 import { ABILITIES } from '../content/abilities.ts'
-import { bodyOf, kindOf } from '../content/kinds.ts'
+import { againstKind, bodyOf, kindOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { championOf, leaveWreck, removeBuilding, type Entity, type Hit, type World } from '../world.ts'
 import { championFell } from './champions.ts'
+import { failSafe } from './turrets.ts'
 import { gapTo, SAME } from './geometry.ts'
 import { spill } from './inventory.ts'
 import { rewardBigMonster, rewardKill, rewardLoot, standingsOf } from './rewards.ts'
-import { damageOf, frosts, picked, reachOf, siegeMinutes, siegeStrength, splashOf } from './stats.ts'
+import { damageOf, picked, rateOf, reachOf, slowsFor, splashOf } from './stats.ts'
 
 export { damageOf }
 
@@ -37,19 +38,17 @@ export function strike(world: World, attacker: Entity, victim: Entity): void {
   const attack = kindOf(attacker.kind).attack
   if (!attack || attacker.readyAt > world.tick) return
 
-  let rate = 1
+  const rate = rateOf(world, attacker)
   let raging = false
   if (attacker.shape === 'body') {
-    if (attacker.cryUntil > world.tick) rate *= ABILITIES.warCry.haste
     raging = attacker.rageUntil > world.tick
-    if (raging) rate *= ABILITIES.rage.rate
     attacker.facing = Math.atan2(victim.y - attacker.y, victim.x - attacker.x)
   }
   attacker.readyAt = world.tick + ticks(attack.cooldown / rate)
 
   let damage = damageOf(world, attacker)
   if (attacker.shape === 'body') attacker.struckAt = world.tick
-  const slows = frosts(world, attacker) ? TUNING.growth.frostSlow : undefined
+  const slows = slowsFor(world, attacker)
   if (victim.shape === 'building') damage *= attack.againstBuildings ?? 1
   addHit(world, attacker, victim.id, damage, slows)
   if (raging) attacker.health = Math.min(attacker.maxHealth, attacker.health + damage * ABILITIES.rage.heal)
@@ -82,14 +81,19 @@ function addHit(world: World, attacker: Entity, victim: EntityId, amount: number
 }
 
 function damageTaken(world: World, victim: Entity, hit: Hit): number {
-  const { growth, siege } = TUNING
-  let amount = hit.amount * (kindOf(hit.byKind).attack?.against?.[victim.kind] ?? 1)
-  if (victim.shape === 'building') return amount * siegeStrength(world)
-  const { role } = bodyOf(victim.kind)
+  const { growth, bigMonster } = TUNING
   const by = kindOf(hit.byKind)
   const byChampion = by.shape === 'body' && by.role === 'champion'
-  if (byChampion && role === 'army') amount /= 1 + siegeMinutes(world) * siege.tough
-  if (byChampion && role === 'monster' && picked(world, { owner: hit.player }, 'hunter')) amount *= growth.hunterDamage
+  let amount = by.attack ? hit.amount * againstKind(by.attack, victim.kind) : hit.amount
+  if (victim.shape === 'building') {
+    if (hit.team !== null && world.teams[hit.team].breakingUntil > world.tick) amount *= bigMonster.breaking.times
+    return amount * (byChampion && picked(world, { owner: hit.player }, 'siegebreaker') ? growth.siegebreaker : 1)
+  }
+  const { role } = bodyOf(victim.kind)
+  if (victim.domeUntil > world.tick) amount *= growth.domeTakes
+  if (byChampion && role === 'monster' && (picked(world, { owner: hit.player }, 'hunter') || picked(world, { owner: hit.player }, 'bigGame'))) amount *= growth.hunterDamage
+  if (byChampion && role === 'champion' && picked(world, { owner: hit.player }, 'headhunter')) amount *= growth.headhunter
+  if (role === 'champion' && victim.health < victim.maxHealth * growth.unbroken.below && picked(world, victim, 'unbroken')) amount *= growth.unbroken.takes
   if (role === 'army' && victim.team !== null) {
     for (const player of world.players.values()) {
       if (player.team !== victim.team || !player.picks.includes('warden')) continue
@@ -100,6 +104,23 @@ function damageTaken(world: World, victim: Entity, hit: Hit): number {
     }
   }
   return amount
+}
+
+/** What's left of a hit after a barrier has taken what it can. */
+function pastBarrier(world: World, victim: Entity, amount: number): number {
+  if (victim.shape !== 'body' || victim.barrierUntil <= world.tick || victim.barrier <= 0) return amount
+  const taken = Math.min(victim.barrier, amount)
+  victim.barrier -= taken
+  return amount - taken
+}
+
+/** A Bulwark's Spikes give part of a hit back, next tick. */
+function spikeBack(world: World, victim: Entity, hit: Hit, amount: number): void {
+  const { share, reach } = TUNING.growth.spikes
+  if (victim.shape !== 'body' || victim.team === null || hit.spiked || bodyOf(victim.kind).role !== 'champion' || !picked(world, victim, 'spikes')) return
+  const by = kindOf(hit.byKind)
+  if (by.shape !== 'body' || !by.attack || by.attack.reach >= reach || !world.entities.has(hit.by)) return
+  world.hits.push({ victim: hit.by, amount: amount * share, team: victim.team, player: victim.owner, by: victim.id, byKind: victim.kind, spiked: true })
 }
 
 /** A killing blow that Second wind takes instead. */
@@ -142,7 +163,9 @@ export function landHits(world: World): void {
         : Number(b.team === firstTeam) - Number(a.team === firstTeam) || rank(a) - rank(b))
     for (const hit of hits) {
       if (victim.shape === 'body' && victim.shieldUntil > world.tick) break
-      victim.health -= damageTaken(world, victim, hit)
+      const amount = damageTaken(world, victim, hit)
+      spikeBack(world, victim, hit, amount)
+      victim.health -= pastBarrier(world, victim, amount)
       victim.hitAt = world.tick
       victim.hitBy = hit.by
       if (hit.slows && victim.shape === 'body') victim.slowUntil = world.tick + ticks(hit.slows)
@@ -184,6 +207,7 @@ function fall(world: World, victim: Entity): void {
     leaveWreck(world, victim)
   } else {
     world.entities.delete(victim.id)
+    if (bodyOf(victim.kind).role === 'turret') failSafe(world, victim)
   }
   world.happened.push({ type: 'fell', at: { x: victim.x, y: victim.y }, kind: victim.kind, team: victim.team })
 }
@@ -203,5 +227,5 @@ function settleUp(world: World, victim: Entity, killer: Hit, standings: ReturnTy
   if (victim.owner === null) return
   const owner = world.players.get(victim.owner)!
   if (victim.shape === 'body' && bodyOf(victim.kind).role === 'champion') championFell(world, owner)
-  else owner.stats.lost++
+  else if (victim.shape === 'building' || bodyOf(victim.kind).role !== 'turret') owner.stats.lost++
 }

@@ -72,13 +72,11 @@ export const TUNING = {
     awayHeal: 0.01,
     /** Down for this, plus this for each minute played, and no more than this. */
     respawn: { base: 8, eachMinute: 1.6, most: 45 },
-    /** In team matches, this much longer for every minute of Siege time. */
-    lateDown: 12,
   },
 
   monsters: {
     /** A Camp comes back this long after it was cleared, if nobody is this near it. */
-    campBack: 75,
+    campBack: 40,
     campClear: 130,
     ring: 34,
     notice: 105,
@@ -97,14 +95,6 @@ export const TUNING = {
     growOver: 900,
   },
 
-  siege: {
-    from: 720,
-    /** Every minute after, buildings take this much more damage, and hit less hard. */
-    grow: 0.6,
-    /** And Army Units take this much less from Champions. */
-    tough: 0.5,
-  },
-
   xp: {
     /** For each item a building makes, at every step of a chain. 5 keeps stone, plank and arrow chains paying what they did at 10 a raw item. */
     eachItem: 5,
@@ -120,7 +110,11 @@ export const TUNING = {
   spawnBuilders: { ahead: 110, aside: -30 },
   /** Where new Army Units go, until told: this far ahead of the Core, and aside by place in the Team. */
   rally: { ahead: 230, aside: [-60, -130, 10, -200, 80] },
-  start: { gold: 260, stone: 40, planks: 40 },
+  start: {
+    gold: 260,
+    /** A Team's, for one Player. The made ones are enough for a few better Units before there's a factory. */
+    goods: { stone: 40, planks: 40, iron: 0, steel: 0, weapons: 8, plates: 6, parts: 6 },
+  },
   income: {
     /** Gold a second, just for being there. */
     passive: 0.9,
@@ -136,7 +130,13 @@ export const TUNING = {
   goodsForEachTeammate: 0.5,
   room: { base: 150, eachStorage: 150 },
   /** An inventory holds this many items in all. A removed building's have to fit. */
-  inventory: { holds: 20, reach: 100 },
+  inventory: {
+    holds: 20,
+    reach: 100,
+    /** What's carried is set down this near its Champion, and made this near a Core or Storage. */
+    setDown: 260,
+    make: 230,
+  },
   /** Against a hostile browser, and well past what anyone playing reaches. */
   limits: {
     linesATick: 4,
@@ -153,7 +153,7 @@ export const TUNING = {
     aroundStorage: 250,
     aroundContested: 230,
     forward: 260,
-    forwardKinds: ['tower', 'wall', 'barracks'],
+    forwardKinds: ['tower', 'barracks'],
     /** A site starts at this share of its health, and gains this much as it goes up. */
     siteHealth: 0.15,
     siteGains: 0.85,
@@ -202,6 +202,29 @@ export const TUNING = {
     wardenCut: 0.85,
     hunterDamage: 1.3,
     secondWind: { health: 0.25, shield: 3 },
+
+    /** The other heroes' talents. What changes an ability is with the abilities. */
+    thickPlate: 1.2,
+    heavyMaceSplash: 60,
+    spikes: { share: 0.25, reach: 100 },
+    siegebreaker: 1.6,
+    unbroken: { below: 0.4, takes: 0.75 },
+    longBarrelReach: 70,
+    heavyRoundsSlow: 1,
+    headhunter: 1.25,
+    spotter: 1.4,
+    thornStaff: 1.35,
+    fieldMedic: { radius: 260, heal: 0.015 },
+    swiftRecovery: 0.8,
+    selfless: 0.4,
+    toughCasing: 1.5,
+    rapidTurrets: 1.4,
+    foreman: { radius: 320, times: 1.3 },
+    fieldEngineer: 3,
+    failSafe: { radius: 95, harm: 2.2 },
+    overclock: { works: 1.6, shoots: 1.35 },
+    domeTakes: 0.5,
+    boltFan: 0.24,
   },
 
   bigMonster: {
@@ -217,16 +240,20 @@ export const TUNING = {
     notice: 150,
     gold: { base: 80, each: 20 },
     xp: { base: 450, each: 125 },
-    goods: 40,
+    goods: { stone: 40, planks: 40, weapons: 6, plates: 4, parts: 6 },
     buff: { seconds: 75, times: 1.2 },
+    /** On top of that, against buildings. */
+    breaking: { seconds: 60, times: 1.3 },
     trophy: { within: 500, damage: 0.06, most: 4 },
   },
   gear: {
     /** Weapon or armor, each level. */
     eachLevel: 0.15,
-    price: { gold: 90, goods: 20 },
-    /** The last takes steel. */
-    best: { level: 4, gold: 240, steel: 12 },
+    /** By level. Each is made of what's further along a chain. */
+    prices: {
+      weapon: [{ gold: 90, stone: 20 }, { gold: 180, iron: 15 }, { gold: 240, iron: 10, weapons: 12 }, { gold: 280, steel: 12, weapons: 12 }],
+      armor: [{ gold: 90, planks: 20 }, { gold: 180, iron: 15 }, { gold: 240, iron: 10, plates: 12 }, { gold: 280, steel: 12, plates: 12 }],
+    },
     /** Up to here needs no Forge. */
     withoutForge: 1,
   },

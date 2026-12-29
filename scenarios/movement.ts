@@ -6,7 +6,7 @@ import { clearWalk, findPath, findPaths, searches, standingSpot } from '../src/s
 import { areaCentre, canStand, tileCentre, tileIndex } from '../src/sim/map/terrain.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { matchFrom } from '../src/sim/match.ts'
-import { createWorld, refreshTerrain } from '../src/sim/world.ts'
+import { addBody, createWorld, refreshTerrain } from '../src/sim/world.ts'
 import { away, champion, check, MIDDLE, near, openWorld, peaceful, person, put, same, type Scenarios } from './harness.ts'
 
 const WORLD = worldSize(MAP)
@@ -254,6 +254,30 @@ export const movement: Scenarios = {
         check(`map ${seed}: reached ${to.x},${to.y}`, it.destination === null && away(it, to) < 160)
       }
     }
+  },
+
+  'Units setting off again in one tick each go their own way, and not by way of each other': () => {
+    const world = peaceful(openWorld([person(0), person(1)]))
+    world.map.rocks = [{ x: 36, y: 22, w: 1, h: 7 }, { x: 44, y: 22, w: 1, h: 7 }]
+    refreshTerrain(world)
+    const match = matchFrom(world)
+    const units = [-40, 40].map((dx) => addBody(world, 'grunt', 0, BLUE, { x: MIDDLE.x + dx, y: MIDDLE.y }))
+    const goals = [{ x: MIDDLE.x + 420, y: MIDDLE.y }, { x: MIDDLE.x - 420, y: MIDDLE.y }]
+    units.forEach((unit, i) => match.send(BLUE, { type: 'move', to: goals[i]!, units: [unit.id] }))
+    match.tick()
+    const length = (i: number): number => {
+      const unit = units[i]!
+      let here: Point = unit
+      return unit.path.reduce((sum, to) => { const step = away(here, to); here = to; return sum + step }, 0)
+    }
+    const before = [length(0), length(1)]
+    for (const unit of units) { // as after a chase, or being stopped
+      unit.errand = null
+      unit.path = []
+      unit.destination = null
+    }
+    match.tick()
+    before.forEach((was, i) => check(`no detour: ${was} then ${length(i)}`, length(i) > 0 && length(i) <= was * 1.02))
   },
 
   'random Orders never put anyone in rock or off the map': () => {

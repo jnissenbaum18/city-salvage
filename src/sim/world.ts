@@ -1,9 +1,10 @@
 // All the state of one match, as plain data. Anything a Team owns lives on that Team.
 
 import { TEAMS, ticks, type Area, type EntityId, type PlayerId, type Point, type Side, type TeamId } from './basics.ts'
-import { STARTING_ABILITIES, type AbilityKind, type Loadout, type Slot } from './content/abilities.ts'
+import { type AbilityKind, type Loadout, type MadeKind, type Slot } from './content/abilities.ts'
 import { COMBAT_TEST, type CombatTest } from './content/combat-test.ts'
-import { type Counts, type Good, type Item } from './content/items.ts'
+import { abilitiesFor, HERO, type HeroKind } from './content/heroes.ts'
+import { eachGood, type Counts, type Good, type Item } from './content/items.ts'
 import { bodyOf, buildingOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
 import type { CampKind } from './content/map.ts'
 import type { TalentId } from './content/talents.ts'
@@ -34,13 +35,16 @@ type OnMap = {
 /** What a body was told to do. Only its owner is ever told. */
 export type Task =
   | { do: 'idle' }
-  | { do: 'move'; to: Point }
-  | { do: 'attackMove'; to: Point }
+  | { do: 'move'; to: Point; march?: number }
+  /** `march` is who it was sent with: only they share a search when they set off again. */
+  | { do: 'attackMove'; to: Point; march?: number }
   | { do: 'attack'; target: EntityId }
   /** A Champion building or repairing. */
   | { do: 'work'; target: EntityId }
   /** A Champion carrying its inventory into a building. */
   | { do: 'handIn'; target: EntityId }
+  /** A Champion moving chosen things between its inventory and a building. */
+  | { do: 'trade'; target: EntityId; moves: Move[] }
   /** A Champion picking up what lies on the ground round a place. */
   | { do: 'pickUp'; to: Point }
 
@@ -79,6 +83,16 @@ export type Body = OnMap & {
   cryUntil: number
   rageUntil: number
   shieldUntil: number
+  /** Damage a barrier still takes, and until when. */
+  barrier: number
+  barrierUntil: number
+  /** In a Bastion. */
+  domeUntil: number
+  /** Who it has to fight, and until when. */
+  tauntedBy: EntityId | null
+  tauntUntil: number
+  /** The tick a turret wears out. */
+  wearsOutAt: number | null
   /** A Champion's Second wind, gone for this life. */
   windUsed: boolean
   /** A monster that gave up and is going back to its spot. */
@@ -94,6 +108,9 @@ export type Carried = {
   /** What handed it over, which a Splitter never gives it back to. */
   from: EntityId | null
 }
+
+/** So many of one thing, into a building or out of it. */
+export type Move = { item: Item; count: number; into: boolean }
 
 export type Job = { kind: BodyKind; left: number; spent: Price }
 
@@ -113,6 +130,8 @@ export type Building = OnMap & {
   paid: Price
   /** Seconds into the cycle being worked on, or null. */
   work: number | null
+  /** Cycles left in the coal it's burning. */
+  fuel: number
   /** Waiting in its output buffer. */
   ready: number
   /** Waiting to be worked on. */
@@ -124,6 +143,8 @@ export type Building = OnMap & {
   turn: number
   /** It's Wreckage being repaired. */
   repairing: boolean
+  /** A Tinker's Overclock. */
+  overclockUntil: number
   jobs: Job[]
   levyIn: number
   rally: Point | null
@@ -145,6 +166,8 @@ export type Player = {
   team: TeamId
   ai: boolean
   connected: boolean
+  /** Who their Champion is, all match. */
+  hero: HeroKind
   champion: EntityId
   /** Their place in their Team. */
   place: number
@@ -187,6 +210,8 @@ export type Team = {
   trophies: number
   /** Until this tick it hits harder, for the big monster. */
   buffUntil: number
+  /** And until this one, harder still against buildings. */
+  breakingUntil: number
   /** 1 if it faces right, -1 if left. What one Team does one way, the other does turned round. */
   forward: number
   /** By tile: 1 where the Team can see now. */
@@ -206,6 +231,9 @@ export type Team = {
 }
 
 export type Bolt = {
+  ability: AbilityKind
+  byKind: BodyKind
+  width: number
   x: number
   y: number
   dx: number
@@ -218,7 +246,22 @@ export type Bolt = {
   hit: Set<EntityId>
 }
 
-export type Meteor = { x: number; y: number; landsAt: number; damage: number; team: TeamId; player: PlayerId; by: EntityId }
+/** An ability on the ground: once, again and again, or waiting for someone to step on it. */
+export type Zone = Point & {
+  ability: MadeKind
+  radius: number
+  team: TeamId
+  player: PlayerId
+  by: EntityId
+  byKind: BodyKind
+  /** Its Champion's damage and health as it was used. */
+  damage: number
+  health: number
+  nextAt: number
+  endsAt: number
+}
+
+export type Meteor = { byKind: BodyKind } & { x: number; y: number; landsAt: number; damage: number; team: TeamId; player: PlayerId; by: EntityId }
 
 /** A hit decided this tick. They all land together at its end, so that nobody gains from acting first. */
 export type Hit = {
@@ -230,6 +273,8 @@ export type Hit = {
   byKind: Kind
   /** Seconds it slows what it hits. */
   slows?: number
+  /** It's what Spikes gave back, which they don't do again. */
+  spiked?: true
 }
 
 /** Everything that happened this tick, before anyone decides who saw it (view.ts). */
@@ -238,6 +283,8 @@ export type Happening =
   | { type: 'fell'; at: Point; kind: Kind; team: Side }
   | { type: 'cast'; ability: AbilityKind; at: Point; team: TeamId }
   | { type: 'landed'; at: Point; team: TeamId }
+  /** An ability on the ground going off. */
+  | { type: 'burst'; ability: AbilityKind; at: Point; radius: number; team: TeamId }
   | { type: 'healed'; at: Point; team: TeamId }
   | { type: 'alarm'; at: Point; kind: Kind; team: TeamId; owner: PlayerId | null }
 
@@ -271,9 +318,12 @@ export type World = {
   heals: { to: EntityId; amount: number }[]
   bolts: Bolt[]
   meteors: Meteor[]
+  zones: Zone[]
   hits: Hit[]
   happened: Happening[]
   winner: TeamId | 'draw' | null
+  /** How many Orders to walk somewhere there have been, to tell them apart. */
+  marches: number
   /** For ids. The server's comes from a source nobody can predict, unrelated to the seed. */
   secret: Secret
 }
@@ -281,7 +331,7 @@ export type World = {
 /** A random whole number nobody can predict. */
 export type Secret = () => number
 
-export type PlayerSetup = { name: string; team: TeamId; ai: boolean; income?: number }
+export type PlayerSetup = { name: string; team: TeamId; ai: boolean; income?: number; hero?: HeroKind }
 
 export function createWorld(
   seed: number,
@@ -308,7 +358,8 @@ export function createWorld(
       xp: 0,
       trophies: 0,
       buffUntil: 0,
-      goods: { stone: TUNING.start.stone * more, planks: TUNING.start.planks * more, steel: 0 },
+      breakingUntil: 0,
+      goods: eachGood((good) => TUNING.start.goods[good] * more),
       forward: areaCentre(map, area).x < middle ? 1 : -1,
       visible: new Uint8Array(tileCount(map)),
       explored: new Uint8Array(tileCount(map)),
@@ -328,8 +379,8 @@ export function createWorld(
     wrecks: new Map(),
     camps: [], heals: [],
     bigMonster: { id: null, backAt: ticks(TUNING.bigMonster.first), fallen: 0, lastKilledBy: null },
-    bolts: [], meteors: [], hits: [], happened: [],
-    winner: null, secret,
+    bolts: [], meteors: [], zones: [], hits: [], happened: [],
+    winner: null, marches: 0, secret,
   }
 
   for (const id of TEAMS) {
@@ -345,11 +396,11 @@ export function createWorld(
   }
 
   const places: Record<TeamId, number> = { 0: 0, 1: 0 }
-  setup.forEach(({ name, team, ai, income = 1 }, index) => {
+  setup.forEach(({ name, team, ai, income = 1, hero = 'champion' }, index) => {
     const id = index as PlayerId
     const place = places[team]++
     const player: Player = {
-      id, name, team, ai, connected: !ai, place, income,
+      id, name, team, ai, connected: !ai, place, income, hero,
       level: 1,
       xp: 0,
       gold: TUNING.start.gold,
@@ -360,7 +411,7 @@ export function createWorld(
       champion: 0 as EntityId,
       rally: fromCore(world, team, TUNING.rally.ahead, TUNING.rally.aside[place]!),
       respawnAt: null,
-      abilities: test === 'off' ? { ...STARTING_ABILITIES } : { ...COMBAT_TEST.abilities[test] },
+      abilities: abilitiesFor(hero, test === 'off' ? [] : [HERO[hero].e[COMBAT_TEST.choice[test]], HERO[hero].r[COMBAT_TEST.choice[test]]]),
       ready: { q: 0, w: 0, e: 0, r: 0 },
       told: [],
       stats: { kills: 0, deaths: 0, lost: 0, trained: 0, mined: 0, fought: 0, made: 0 },
@@ -408,9 +459,9 @@ function setUpCombatTest(world: World): void {
 
 export function spawnChampion(world: World, player: Player): Body {
   const wanted = fromCore(world, player.team, TUNING.spawnAhead, TUNING.spawnAside[player.place]!)
-  const { radius } = bodyOf('champion')
+  const { radius } = bodyOf(player.hero)
   const at = standingSpot(world.teams[player.team].footing, wanted, radius, world.entities.get(world.teams[player.team].core)!)
-  const champion = addBody(world, 'champion', player.team, player.id, at)
+  const champion = addBody(world, player.hero, player.team, player.id, at)
   player.champion = champion.id
   player.respawnAt = null
   return champion
@@ -438,6 +489,12 @@ export function addBody(world: World, kind: BodyKind, team: Side, owner: PlayerI
     cryUntil: 0,
     rageUntil: 0,
     shieldUntil: 0,
+    barrier: 0,
+    barrierUntil: 0,
+    domeUntil: 0,
+    tauntedBy: null,
+    tauntUntil: 0,
+    wearsOutAt: null,
     windUsed: false,
     retreating: false,
   }
@@ -457,12 +514,14 @@ export function addBuilding(world: World, kind: BuildingKind, team: TeamId, owne
     spent: site ?? null,
     paid: site?.price ?? priced(buildingOf(kind).cost ?? { gold: 0 }),
     work: null,
+    fuel: 0,
     ready: 0,
     stock: {},
     carried: null,
     lanes: [null, null],
     turn: 0,
     repairing,
+    overclockUntil: 0,
     jobs: [],
     levyIn: 0,
     rally: null,
@@ -495,7 +554,8 @@ export function removeBuilding(world: World, building: Building): void {
 
 /** What's left where a building stood. */
 export function leaveWreck(world: World, building: Building): void {
-  if (building.id === world.teams[building.team].core || !(isBuilt(building) || building.repairing)) return
+  // what's carried isn't rebuilt: there's another where it came from
+  if (building.id === world.teams[building.team].core || buildingOf(building.kind).item || !(isBuilt(building) || building.repairing)) return
   const { kind, team, owner, x, y, dir } = building
   const { id } = fresh(world, building, 0)
   world.wrecks.set(id, { id, kind, team, owner, x, y, dir })

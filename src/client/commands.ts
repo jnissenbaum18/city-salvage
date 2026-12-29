@@ -1,12 +1,13 @@
-// The Build and Army menus, and their letters.
+// The Build, Factory and Army menus, and their letters.
 
-import type { BodyKind, BuildingKind } from '../sim/content/kinds.ts'
-import { bodyOf, buildingOf } from '../sim/content/kinds.ts'
+import { GOODS, isGood, ITEMS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
+import { bodyOf, BUILDING_KINDS, buildingOf, takesItem, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { priceOf, whyShort, type Price } from '../sim/shared/prices.ts'
+import type { Seen } from '../sim/view.ts'
 import { whyLocked, whyUntrainable } from '../sim/shared/talents.ts'
 
-export type MenuName = 'build' | 'army'
+export type MenuName = 'build' | 'factory' | 'army' | 'items'
 
 /** `only` letters work just while their menu is open, because they mean something else the rest of the time. */
 type Key<K> = { kind: K; key: string; only?: true }
@@ -15,21 +16,38 @@ export const BUILD_KEYS: readonly Key<BuildingKind>[] = [
   { kind: 'goldMine', key: 'g' },
   { kind: 'barracks', key: 'k' },
   { kind: 'house', key: 'h' },
-  { kind: 'tower', key: 't' },
-  { kind: 'wall', key: 'l' },
-  { kind: 'belt', key: 'c' },
-  { kind: 'quarry', key: 'u' },
-  { kind: 'masonry', key: 'n' },
-  { kind: 'lumberCamp', key: 'm' },
-  { kind: 'sawmill', key: 'j' },
-  { kind: 'splitter', key: 'v', only: true },
-  { kind: 'fletcher', key: 'f', only: true },
-  { kind: 'archerTower', key: 's', only: true },
-  { kind: 'underpass', key: 'p', only: true },
-  { kind: 'steelworks', key: 'd', only: true },
+  { kind: 'forge', key: 'i', only: true },
   { kind: 'storage', key: 'o' },
-  { kind: 'forge', key: 'i' },
+  { kind: 'tower', key: 't' },
+  { kind: 'archerTower', key: 's', only: true },
+  { kind: 'cannonTower', key: 'n', only: true },
 ]
+
+/** What moves items, then what digs, then what makes, from the start of a chain to its end. */
+export const FACTORY_KEYS: readonly Key<BuildingKind>[] = [
+  { kind: 'belt', key: 'c' },
+  { kind: 'splitter', key: 'v', only: true },
+  { kind: 'underpass', key: 'p', only: true },
+  { kind: 'quarry', key: 'u' },
+  { kind: 'lumberCamp', key: 'm' },
+  { kind: 'ironMine', key: 'i', only: true },
+  { kind: 'coalPit', key: 'k', only: true },
+  { kind: 'masonry', key: 'n' },
+  { kind: 'sawmill', key: 'j' },
+  { kind: 'smelter', key: 's', only: true },
+  { kind: 'steelworks', key: 't', only: true },
+  { kind: 'gearworks', key: 'g', only: true },
+  { kind: 'fletcher', key: 'f', only: true },
+  { kind: 'shellworks', key: 'h', only: true },
+  { kind: 'weaponsmith', key: 'a', only: true },
+  { kind: 'armorer', key: 'l', only: true },
+  { kind: 'siegeWorks', key: 'z', only: true },
+]
+
+/** The letters that open them. */
+export const MENU_KEYS: Readonly<Record<string, MenuName>> = { b: 'build', d: 'factory', v: 'army', i: 'items' }
+/** Takes Walls in hand. */
+export const WALL_KEY = 'l'
 
 export const TRAIN_KEYS: readonly Key<BodyKind>[] = [
   { kind: 'grunt', key: 'z' },
@@ -39,21 +57,23 @@ export const TRAIN_KEYS: readonly Key<BodyKind>[] = [
   { kind: 'shieldbearer', key: 's', only: true },
   { kind: 'healer', key: 'h', only: true },
   { kind: 'catapult', key: 'c', only: true },
+  { kind: 'trebuchet', key: 't', only: true },
   { kind: 'builder', key: 'd', only: true },
 ]
 
 export type Offer =
-  | { menu: 'build'; kind: BuildingKind; key: string; only: boolean; name: string; price: Price; locked: string | null; short: string | null }
+  | { menu: 'build' | 'factory'; kind: BuildingKind; key: string; only: boolean; name: string; price: Price; locked: string | null; short: string | null }
   | { menu: 'army'; kind: BodyKind; key: string; only: boolean; name: string; price: Price; locked: string | null; short: string | null }
 
 export function offersFor(known: Known): Offer[] {
   const { picks } = known.me
   const { view } = known
   const offers: Offer[] = []
-  for (const { kind, key, only } of BUILD_KEYS) {
+  const placed = [...BUILD_KEYS.map((it) => ({ ...it, menu: 'build' as const })), ...FACTORY_KEYS.map((it) => ({ ...it, menu: 'factory' as const }))]
+  for (const { menu, kind, key, only } of placed) {
     const price = priceOf(picks, kind)
     offers.push({
-      menu: 'build', kind, key, only: only === true, name: buildingOf(kind).name, price,
+      menu, kind, key, only: only === true, name: buildingOf(kind).name, price,
       locked: whyLocked(picks, kind),
       short: whyShort(view.you.gold, view.base, price),
     })
@@ -74,11 +94,35 @@ export function offersFor(known: Known): Offer[] {
   return offers
 }
 
-export function priceText({ gold, stone, planks, steel }: Price): string {
-  const parts: string[] = []
-  if (gold) parts.push(`${gold} gold`)
-  if (stone) parts.push(`${stone} stone`)
-  if (planks) parts.push(`${planks} planks`)
-  if (steel) parts.push(`${steel} steel`)
-  return parts.join(', ')
+export function priceText(price: Price): string {
+  const parts = GOODS.filter((good) => price[good]).map((good) => `${price[good]} ${ITEM_NAMES[good]}`)
+  return (price.gold ? [`${price.gold} gold`, ...parts] : parts).join(', ')
+}
+
+const some = (count: number, item: Item): string => (count > 1 ? `${count} ${ITEM_NAMES[item]}` : ITEM_NAMES[item])
+
+/** What it turns into what, from the recipe itself: "iron + planks → weapons, burning coal". */
+export function recipeText(kind: BuildingKind): string | null {
+  const { makes } = buildingOf(kind)
+  if (!makes) return null
+  const from = ITEMS.filter((item) => makes.from[item]).map((item) => some(makes.from[item]!, item))
+  const made = some(makes.amount, makes.item)
+  const turned = from.length ? `${from.join(' + ')} → ${made}` : `Makes ${made}`
+  return `${turned}, every ${makes.seconds}s${makes.burns ? `, burning a coal every ${makes.burns} or a log every ${makes.burns / 2}` : ''}`
+}
+
+/** Whether it has an inside to open. Only your Team's buildings show theirs. */
+export function holdsThings({ kind, inside, built }: Seen): boolean {
+  if (!inside || (built ?? 1) < 1) return false
+  const { takes, makes } = buildingOf(kind as BuildingKind)
+  return kind === 'core' || kind === 'storage' || takes !== undefined || makes !== undefined
+}
+
+/** Whether a Champion could put some in there. */
+export const mayHandIn = (kind: BuildingKind, item: Item): boolean => ((kind === 'core' || kind === 'storage') && isGood(item)) || takesItem(kind, item)
+
+/** Where an item goes next. */
+export function usedBy(item: Item): string[] {
+  const names = BUILDING_KINDS.filter((kind) => buildingOf(kind).takes?.items.includes(item)).map((kind) => buildingOf(kind).name)
+  return item === 'wood' ? [...names, 'the fire of any machine that works metal'] : names
 }

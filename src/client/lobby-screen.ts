@@ -6,9 +6,14 @@ import type { ToServer } from '../protocol.ts'
 import type { Member, SeatKind } from '../lobby-state.ts'
 import { TEAMS, type TeamId } from '../sim/basics.ts'
 import { COMBAT_TEST, type CombatTest } from '../sim/content/combat-test.ts'
+import { ABILITIES, type AbilityKind } from '../sim/content/abilities.ts'
+import { HERO, HEROES, type HeroKind } from '../sim/content/heroes.ts'
+import { kindOf } from '../sim/content/kinds.ts'
 import { BRANCHES, BRANCH_NAMES, type Branch } from '../sim/content/talents.ts'
 import { TUNING } from '../sim/content/tuning.ts'
+import { drawBody } from './body-shapes.ts'
 import { TEAM_LOOK } from './look.ts'
+import { inDetail, onRestyle } from './stamps.ts'
 import type { State } from './state.ts'
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = ''): HTMLElementTagNameMap[K] {
@@ -19,15 +24,15 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', class
 }
 
 const KINDS: Record<SeatKind, string> = {
-  open: 'Open for a person',
+  open: 'Open',
   ai: 'AI',
   closed: 'Closed',
 }
 
 const TESTS: Record<CombatTest, string> = {
   off: 'Off: a normal match',
-  dash: 'On, with Dash and Meteor',
-  warCry: 'On, with War cry and Rage',
+  dash: 'On, with the first E and R',
+  warCry: 'On, with the second E and R',
 }
 
 const describe = (member: Member): string => (member.connected ? member.name : `${member.name} (away)`)
@@ -55,6 +60,46 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     })
     teams.append(column)
   }
+  // who you are
+  const heroes = element('section', '', 'heroes')
+  const heroRow = element('div', '', 'hero-row')
+  const heroAbout = element('div', '', 'hero-about')
+  const cards = HEROES.map((hero) => {
+    const card = element('button', '', 'hero')
+    card.dataset['hero'] = hero
+    const picture = element('canvas')
+    picture.width = 112
+    picture.height = 128
+    const g = picture.getContext('2d')!
+    g.scale(2, 2)
+    const paint = (): void => {
+      g.clearRect(0, 0, picture.width, picture.height)
+      inDetail(2, () => drawBody(g, hero, TEAM_LOOK[0], 1, 0, 28, 57))
+    }
+    paint()
+    onRestyle(paint)
+    card.append(picture, element('b', kindOf(hero).name), element('small', HERO[hero].role))
+    card.onclick = () => send({ type: 'hero', hero })
+    card.onmouseenter = () => describeHero(hero)
+    heroRow.append(card)
+    return card
+  })
+  let myHero: HeroKind = 'champion'
+  heroRow.onmouseleave = () => describeHero(myHero)
+  heroes.append(heroRow, heroAbout)
+  function describeHero(hero: HeroKind): void {
+    if (heroAbout.dataset['hero'] === hero) return
+    heroAbout.dataset['hero'] = hero
+    const { about, q, w, e, r } = HERO[hero]
+    const line = (key: string, kinds: readonly AbilityKind[]): HTMLElement => {
+      const made = element('p')
+      made.append(element('kbd', key), ...kinds.flatMap((kind, i) => [...(i ? [element('i', ' or ')] : []), element('b', ABILITIES[kind].name), `: ${ABILITIES[kind].about.toLowerCase()[0]}${ABILITIES[kind].about.slice(1)}${i === kinds.length - 1 ? '.' : ','}`]))
+      return made
+    }
+    heroAbout.replaceChildren(element('p', about), line('Q', [q]), line('W', [w]), line('E', e), line('R', r))
+  }
+  describeHero(myHero)
+
   const testing = element('label', 'Combat test ', 'option')
   const pickTest = element('select')
   pickTest.id = 'combat-test'
@@ -88,18 +133,22 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
   rolesBox.title = 'An Engineer stays home to build while the others hunt and attack. AI beside people always does.'
   const invite = element('p', '', 'lobby-note invite')
   invite.id = 'invite'
-  for (const part of [teams, waiting, level, rolesBox, invite, testing, about, start, end]) part.hidden = true
+  for (const part of [teams, heroes, waiting, level, rolesBox, invite, testing, about, start, end]) part.hidden = true
   const startRow = element('div', '', 'start-row')
   startRow.append(message, start, end)
   const options = element('div', '', 'options')
   options.append(level, testing, rolesBox)
-  into.replaceChildren(startRow, teams, waiting, options, about, invite)
+  into.replaceChildren(startRow, teams, heroes, waiting, options, about, invite)
 
   return ({ lobby, you }) => {
     if (!lobby) return
     const host = lobby.host === you
     teams.hidden = lobby.playing
     testing.hidden = lobby.playing
+    heroes.hidden = lobby.playing
+    const mine = lobby.members.find((m) => m.id === you)?.hero ?? 'champion'
+    if (mine !== myHero) describeHero((myHero = mine))
+    for (const card of cards) card.classList.toggle('mine', card.dataset['hero'] === myHero)
     pickTest.disabled = !host
     level.hidden = lobby.playing
     about.hidden = lobby.playing
@@ -131,7 +180,7 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     waiting.textContent = `Waiting for a seat: ${unseated.map((m) => (m.id === you ? `${m.name} (you)` : describe(m))).join(', ')}`
 
     for (const team of TEAMS) {
-      lobby.seats[team].forEach(({ kind, member, lean }, seat) => {
+      lobby.seats[team].forEach(({ kind, member, lean, hero }, seat) => {
         const row = rows[team][seat]!
         const person = lobby.members.find((m) => m.id === member)
         const mine = person !== undefined && person.id === you
@@ -139,15 +188,15 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
         const shows = mine
           ? 'mine'
           : person
-            ? JSON.stringify([describe(person), person.id === lobby.host])
-            : JSON.stringify([kind, host, lean])
+            ? JSON.stringify([describe(person), person.hero, person.id === lobby.host])
+            : JSON.stringify([kind, host, lean, hero])
         if (shows !== row.shown) {
           row.shown = shows
           if (mine) row.box.replaceChildren(...yourRow(person.name))
-          else if (person) row.box.replaceChildren(element('b', describe(person)), element('small', person.id === lobby.host ? 'host' : 'joined'))
-          else row.box.replaceChildren(...emptyRow(team, seat, kind, lean, host))
+          else if (person) row.box.replaceChildren(element('b', describe(person)), element('small', `${kindOf(person.hero).name}${person.id === lobby.host ? ', host' : ''}`))
+          else row.box.replaceChildren(...emptyRow(team, seat, kind, lean, hero, host))
         }
-        if (mine) row.box.querySelector('small')!.textContent = host ? 'you, the host' : 'you'
+        if (mine) row.box.querySelector('small')!.textContent = `${kindOf(myHero).name}: you${host ? ', the host' : ''}`
       })
     }
   }
@@ -162,7 +211,7 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     return [name, element('small')]
   }
 
-  function emptyRow(team: TeamId, seat: number, kind: SeatKind, lean: Branch | null, host: boolean): HTMLElement[] {
+  function emptyRow(team: TeamId, seat: number, kind: SeatKind, lean: Branch | null, hero: HeroKind | null, host: boolean): HTMLElement[] {
     const made: HTMLElement[] = []
     if (host) {
       const select = element('select')
@@ -190,6 +239,17 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
       }
       leans.onchange = () => send({ type: 'setLean', team, seat, lean: (leans.value || null) as Branch | null })
       made.push(leans)
+      const who = element('select', '', 'lean')
+      who.setAttribute('aria-label', `Who AI in ${TEAM_LOOK[team].name} seat ${seat + 1} is`)
+      who.title = 'Who AI is, if it plays here'
+      for (const value of [null, ...HEROES]) {
+        const option = element('option', value ? kindOf(value).name : 'Any hero')
+        option.value = value ?? ''
+        option.selected = value === hero
+        who.append(option)
+      }
+      who.onchange = () => send({ type: 'setSeatHero', team, seat, hero: (who.value || null) as HeroKind | null })
+      made.push(who)
     }
     if (kind === 'open') {
       const here = element('button', 'Sit here')

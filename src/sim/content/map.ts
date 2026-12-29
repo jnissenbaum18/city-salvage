@@ -4,7 +4,7 @@
 
 import type { Area } from '../basics.ts'
 
-export type NodeKind = 'gold' | 'rock' | 'forest'
+export type NodeKind = 'gold' | 'rock' | 'forest' | 'iron' | 'coal'
 type Piece = Area & { kind: NodeKind }
 
 export const MAP = {
@@ -23,6 +23,9 @@ export const MAP = {
   ],
   homeRock: { x: 17, y: 38, w: 4, h: 3 },
   homeForest: { x: 16, y: 24, w: 4, h: 3 },
+  homeIron: { x: 11, y: 21, w: 4, h: 3 },
+  /** Behind the Core, so that a raid has to come all the way in for it. */
+  homeCoal: { x: 2, y: 31, w: 4, h: 4 },
 
   /** One of these sets of Contested nodes is picked for each map. */
   contested: [
@@ -46,9 +49,14 @@ export const MAP = {
     { kind: 'rock', w: 4, h: 3, from: 18, to: 34 },
     { kind: 'forest', w: 5, h: 4, from: 16, to: 34 },
     { kind: 'forest', w: 4, h: 3, from: 22, to: 36 },
+    { kind: 'iron', w: 4, h: 3, from: 15, to: 34 },
+    { kind: 'coal', w: 4, h: 3, from: 15, to: 34 },
   ],
 
+  /** Every map has these on each side. */
   camps: ['beasts3', 'beasts3', 'beasts2', 'beasts2', 'brute'],
+  /** And these where they fit, so that there's always something to hunt. */
+  moreCamps: ['beasts3', 'brute', 'beasts3', 'beasts2'],
   campFromCore: 14.5,
 
   rockCount: { fewest: 6, most: 9, needed: 4 },
@@ -66,4 +74,4 @@ export const MAP = {
   ownSide: 3,
 } as const
 
-export type CampKind = (typeof MAP.camps)[number]
+export type CampKind = (typeof MAP.camps | typeof MAP.moreCamps)[number]

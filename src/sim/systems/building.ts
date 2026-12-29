@@ -8,7 +8,7 @@ import { standingSpot } from '../map/paths.ts'
 import { canStand } from '../map/terrain.ts'
 import { whyNotPlace, type Site } from '../shared/placement.ts'
 import { whyLocked } from '../shared/talents.ts'
-import { lesserPrice, priceOf, repairPrice, repairShare } from '../shared/prices.ts'
+import { lesserPrice, priced, priceOf, repairPrice, repairShare } from '../shared/prices.ts'
 import { layBelts, type LineWorld } from '../shared/routes.ts'
 import { centreOf, indexOf, onGrid, tilesOf, type Dir, type Tile } from '../shared/tiles.ts'
 import {
@@ -17,8 +17,9 @@ import {
 } from '../world.ts'
 import { refund, tryPay } from './economy.ts'
 import { gapTo, SAME, snap, wins } from './geometry.ts'
-import { itemsIn, spaceIn, stow } from './inventory.ts'
+import { itemsIn, spaceIn, stow, useUp } from './inventory.ts'
 import { halt } from './movement.ts'
+import { tellPlayer } from './notices.ts'
 import { isBuilt, picked, teamLevelOf } from './stats.ts'
 
 const RULES = TUNING.building
@@ -86,9 +87,13 @@ function putDown(world: World, player: Player, site: Site, kind: BuildingKind, f
     const kept = whyLockedByHit(world, old) ?? whyNoSpace(player, old)
     if (kept) return { why: kept }
   }
-  const price = priceOf(player.picks, kind)
+  // what's carried was paid for when it was made
+  const { item } = buildingOf(kind)
+  if (item && !player.inventory[item]) return { why: `You carry no ${buildingOf(kind).name}s. Make some in your inventory (I)` }
+  const price = item ? priced({ gold: 0 }) : priceOf(player.picks, kind)
   const short = tryPay(world, player, price)
   if (short) return { why: short }
+  if (item) useUp(player, item, 1)
   if (old) {
     stow(player, itemsIn(old))
     removeBuilding(world, old)
@@ -101,7 +106,7 @@ export function build(world: World, player: Player, kind: BuildingKind, first: T
   if (!BUILDABLE.includes(kind)) return "That can't be built"
   const done = putDown(world, player, siteFor(world, player), kind, first, dir)
   if ('why' in done) return done.why
-  if (done.placed) sendToWork(world, player, done.placed)
+  if (done.placed && !buildingOf(kind).item) sendToWork(world, player, done.placed)
   return null
 }
 
@@ -118,12 +123,14 @@ export function buildLine(world: World, player: Player, kind: BuildingKind, drag
   const site = siteFor(world, player)
   let why: string | null = null
   let first: Building | null = null
+  const { item } = buildingOf(kind)
   for (const piece of laid) {
+    if (item && first && !player.inventory[item]) break // as many as were carried
     const done = putDown(world, player, site, kind, piece, piece.dir)
     if ('why' in done) why = done.why
     else first ??= done.placed
   }
-  if (first) sendToWork(world, player, first)
+  if (first && !buildingOf(kind).item) sendToWork(world, player, first)
   return why
 }
 
@@ -146,6 +153,16 @@ export function remove(world: World, player: Player, id: EntityId): string | nul
   }
   const why = whyLockedByHit(world, building) ?? whyNoSpace(player, building)
   if (why) return why
+  const { item, name } = buildingOf(building.kind)
+  if (item) {
+    // taken up again as it was carried, but not mended by it
+    const whole = !isBuilt(building) || building.health >= building.maxHealth * RULES.repairBelow
+    if (whole && spaceIn(player) < 1) return `Your inventory has no room for the ${name}`
+    if (whole) player.inventory[item] = (player.inventory[item] ?? 0) + 1
+    else tellPlayer(world, player.id, `That ${name} was damaged, so there was nothing to keep`, false)
+    removeBuilding(world, building)
+    return null
+  }
   stow(player, itemsIn(building))
   for (const job of building.jobs) refund(world, player, job.spent)
   if (!isBuilt(building) && building.spent) refund(world, world.players.get(building.spent.by) ?? player, building.spent.price)
@@ -208,13 +225,18 @@ export function workReach(body: Body): number {
 export const canWorkOn = (world: World, body: Body, building: Building): boolean => gapTo(world.map, body, building) <= workReach(body)
 
 /** One tick of one worker's work. */
-export function workOn(body: Body, building: Building): void {
+export function workOn(world: World, body: Body, building: Building): void {
+  const times = bodyOf(body.kind).role === 'champion' && picked(world, body, 'fieldEngineer') ? TUNING.growth.fieldEngineer : 1
   body.facing = Math.atan2(building.y - body.y, building.x - body.x)
   if (isBuilt(building)) {
-    building.health = Math.min(building.maxHealth, building.health + RULES.repairPerSecond * TICK)
+    building.health = Math.min(building.maxHealth, building.health + RULES.repairPerSecond * TICK * times)
     return
   }
-  const part = TICK / (buildingOf(building.kind).time ?? 1)
+  goUp(building, times)
+}
+
+function goUp(building: Building, times: number): void {
+  const part = (TICK * times) / (buildingOf(building.kind).time ?? 1)
   building.built += part
   building.health = Math.min(building.maxHealth, building.health + building.maxHealth * RULES.siteGains * part)
   if (building.built >= 1 - SAME) building.built = 1
@@ -222,6 +244,7 @@ export function workOn(body: Body, building: Building): void {
 
 /** Sites that were finished this tick, once everyone has decided from where things stood. */
 export function finishSites(world: World): void {
+  for (const thing of world.entities.values()) if (thing.shape === 'building' && !isBuilt(thing) && buildingOf(thing.kind).item) goUp(thing, 1)
   const finished: Building[] = []
   for (const thing of world.entities.values()) {
     if (thing.shape !== 'building' || !thing.spent || !isBuilt(thing)) continue
@@ -271,7 +294,7 @@ export function findJob(world: World, builder: Body): Building | null {
   const taken = new Set<EntityId>()
   for (const thing of world.entities.values())
     if (thing.shape === 'body' && thing !== builder && thing.team === builder.team && thing.job !== null) taken.add(thing.job)
-  const site = (it: Building): boolean => !isBuilt(it)
+  const site = (it: Building): boolean => !isBuilt(it) && !buildingOf(it.kind).item
   const hurt = (it: Building): boolean =>
     isBuilt(it) && it.health < it.maxHealth * RULES.repairBelow && world.tick - it.hitAt > ticks(RULES.repairAfterHit)
   return (

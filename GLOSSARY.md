@@ -11,12 +11,28 @@ A person or AI with their own gold, level, talents, Units and Champion.
 _Avoid_: Operator, Seat (that's the place in the Lobby)
 
 **Team**:
-One to five Players sharing a Core, base, stone, planks, steel, team level and vision.
+One to five Players sharing a Core, base, Goods, team level and vision.
 _Avoid_: Crew, side, Party
 
 **Champion**:
-A Player's single character, with four abilities. It respawns at the Core.
-_Avoid_: Hero (that's the Branch), avatar
+A Player's single character in a match, with four abilities. It respawns at the Core.
+_Avoid_: avatar
+
+**Hero**:
+Who a Champion is: Captain, Bulwark, Longshot, Mender or Tinker. Picked in the Lobby, for the whole match. With a capital and "Branch", it's the talent tree, which each hero has its own of.
+_Avoid_: class, character
+
+**Barrier**:
+Damage taken before a body's own health is, for a few seconds.
+_Avoid_: Shield (that's Second wind's, which takes everything)
+
+**Trap**:
+A Snare or Shock mine. The other Team is never shown it.
+_Avoid_: Mine (that's the Gold Mine or Iron Mine)
+
+**Turret**:
+What a Tinker puts up: it stands where it is, takes no Orders, and wears out. A Mortar is one.
+_Avoid_: Tower (that's a building)
 
 **View**:
 Everything a Player is allowed to know at one moment: what their Team knows, plus their own Orders. People and AI get the same kind.
@@ -47,7 +63,7 @@ _Avoid_: Slot
 ### Progression
 
 **Branch**:
-One of the three talent trees: Hero, Army or Engineer. A Player can mix them.
+One of the three talent trees: Hero, Army or Engineer. A Player can mix them. Each hero has a Hero Branch of its own.
 _Avoid_: Class, role, Suit
 
 **Step**:
@@ -81,11 +97,11 @@ _Avoid_: Buff (that's the short boost from the same kill)
 ### Army
 
 **Unit**:
-Anything a Player trains at a Barracks: Builders and the seven army Units.
+Anything a Player trains at a Barracks: Builders and the eight army Units.
 _Avoid_: Robot, Drone, minion
 
 **Army Unit**:
-A Grunt, Giant, Archer, Outrider, Shieldbearer, Healer or Catapult.
+A Grunt, Giant, Archer, Outrider, Shieldbearer, Healer, Catapult or Trebuchet. The last two are **siege engines**.
 _Avoid_: Troop, bot
 
 **Builder**:
@@ -107,23 +123,27 @@ A Team's main building. Losing it loses the match. No Player owns it.
 _Avoid_: Truck, nexus, headquarters
 
 **Storage**:
-A building that takes stone, planks and steel, and extends where the Team may build.
+A building that takes every good, and extends where the Team may build.
 _Avoid_: Cargo Hold, drop-off
 
 **Item**:
-One piece of rock, wood, stone, plank, arrow or steel on the move or in a building. It has a type and a place, and never an owner.
+One piece of anything a Belt carries, on the move or in a building: rock, wood, ore, coal, or what's made of them. It has a type and a place, and never an owner.
 _Avoid_: Salvage, package
 
 **Extractor**:
-A Quarry or Lumber Camp: makes raw items from a node.
+A Quarry, Lumber Camp, Iron Mine or Coal Pit: makes raw items from a node.
 _Avoid_: Miner, Robot
+
+**Good**:
+An item that a Core and Storage keep: stone, planks, iron, steel, weapons, armor plates and siege parts. A **made good** is one past planks and stone.
+_Avoid_: Resource
 
 **Gold Mine**:
 A building on a gold vein that pays gold each cycle, with no items or belts.
 _Avoid_: Extractor
 
 **Refinery**:
-A Masonry, Sawmill, Fletcher or Steelworks: turns items into another item. Each item it makes gives XP, and no gold.
+Any building that turns items into another item, such as a Masonry, Smelter or Weaponsmith. Those that work metal burn coal or logs as well. Each item it makes gives XP, and no gold.
 _Avoid_: Fabricator, machine
 
 **Cycle**:
@@ -154,13 +174,25 @@ _Avoid_: Turret
 A stronger defense that fires only while it holds arrows.
 _Avoid_: Turret
 
+**Cannon Tower**:
+The heaviest defense, which fires only while it holds shells. Its shots burst.
+_Avoid_: Turret, Mortar
+
 **Forge**:
 The building that lets the whole Team buy better Gear.
 _Avoid_: Fabricator
 
 **Inventory**:
-What a Player carries: up to 20 Items, from what they removed or picked up. It outlives their Champion.
+What a Player carries: up to 20 Items, from what they removed, picked up, made or took out of a building. It outlives their Champion.
 _Avoid_: Cargo, bag
+
+**Trade**:
+A Champion moving chosen Items between its Inventory and one of its Team's buildings, whoever owns it.
+_Avoid_: Gift (that's gold), loot
+
+**Wall**:
+A building that's carried as an Item: **made** of stone beside a Core or Storage, **set down** near its Champion, and **taken up** again.
+_Avoid_: crafted, dropped
 
 **Wreckage**:
 What a destroyed building leaves, which can be repaired or cleared.
@@ -169,7 +201,7 @@ _Avoid_: Salvage, Corpse
 ### Map and match
 
 **Node**:
-A gold vein, rock patch or forest.
+A gold vein, rock patch, forest, iron patch or coal patch.
 _Avoid_: Loot, resource point
 
 **Contested node**:
@@ -185,13 +217,9 @@ The neutral monster in the middle that both Teams want.
 _Avoid_: Boss (except in code)
 
 **Task**:
-What a body was last told to do: idle, move, attack-move, attack, or for a Champion also work, hand in or pick up. Only its owner knows it.
+What a body was last told to do: idle, move, attack-move, attack, or for a Champion also work, hand in, trade or pick up. Only its owner knows it.
 _Avoid_: Order (that's the message that sets one)
 
 **Combat test**:
 A Lobby option for trying fights before there is an economy or AI. It isn't balance.
 _Avoid_: Practice, sandbox
-
-**Siege time**:
-From 12:00, when buildings weaken every minute so that matches end.
-_Avoid_: Deadline, sudden death

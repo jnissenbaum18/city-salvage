@@ -4,6 +4,7 @@
 //   with no earner, as when a Core kills, all of it is divided evenly
 
 import { distance, ticks, type PlayerId, type Point, type TeamId } from '../basics.ts'
+import { GOODS, type Good } from '../content/items.ts'
 import { buildingOf, kindOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { championOf, type Entity, type Hit, type Player, type World } from '../world.ts'
@@ -104,12 +105,16 @@ export function rewardBigMonster(world: World, team: TeamId, at: Point): void {
     player.gold += rules.gold.base + rules.gold.each * fallen
     giveWhole(world, player.id, rules.xp.base + rules.xp.each * fallen)
     const champion = championOf(world, player.id)
-    if (champion && distance(champion, at) < rules.trophy.within) trophies = Math.max(trophies, player.picks.includes('hunter') ? 2 : 1)
+    if (champion && distance(champion, at) < rules.trophy.within) trophies = Math.max(trophies, player.picks.includes('hunter') || player.picks.includes('bigGame') ? 2 : 1)
   }
   const room = roomFor(world, winners)
-  const share = rules.goods * (1 + TUNING.goodsForEachTeammate * Math.max(0, winners.size - 1))
-  for (const good of ['stone', 'planks'] as const) winners.goods[good] = Math.max(winners.goods[good], Math.min(room, winners.goods[good] + share))
+  const times = 1 + TUNING.goodsForEachTeammate * Math.max(0, winners.size - 1)
+  for (const good of GOODS) {
+    const won = ((rules.goods as Partial<Record<Good, number>>)[good] ?? 0) * times
+    winners.goods[good] = Math.max(winners.goods[good], Math.min(room, winners.goods[good] + won))
+  }
   winners.buffUntil = world.tick + ticks(rules.buff.seconds)
+  winners.breakingUntil = world.tick + ticks(rules.breaking.seconds)
   const held = Math.min(rules.trophy.most, winners.trophies + trophies)
   const won = held > winners.trophies
   winners.trophies = held

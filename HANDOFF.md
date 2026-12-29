@@ -2,17 +2,15 @@
 
 ## Start here
 
-**The session of 27 and 28 Dec is over: James called it done for now. The rebuild is built (phases 3 to 7 and basic multiplayer), with fixes from James's first playtest, all in `playtest-fixes` for one PR.** It isn't code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
+**The rebuild and the first playtest's fixes are merged into `main` (PR 24, 28 Dec). `heroes-and-chains` is everything built later that day, and goes into `main` as one PR:** four new heroes, iron and coal chains, siege engines instead of Siege time, Walls you carry, a better look, more Camps, and inventories you drag between. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
-1. **Start from `playtest-fixes`,** the newest (James's playtest of 27 and 28 Dec, on top of `phase-8-multiplayer`), or from `main` once it's merged.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (297, three to four minutes). Needs Node 22.18 or later.
+1. **Start from `main`,** or from `heroes-and-chains` if it isn't merged yet.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (377, about three minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`. From two computers: `npm run host`, which prints the links.
-4. **Next: James merges it and plays a scored match with Peter on two computers.** Then [what's left](#still-to-do), with James choosing between smoothing and balance. Don't balance until James asks.
+4. **Next: James and Peter play it.** James has played it against AI, and a match with Peter hasn't happened yet. Ask what felt wrong. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
 6. **Getting work to and from James's repo:** follow [docs/james-git-sync.md](docs/james-git-sync.md). Don't invent another way.
-7. **What Peter was told last:** [discussion, 28 Dec](docs/feedback/2026-12-28-james-discussion-for-peter.md), which has room for his answers. Look there and in `docs/feedback/` for a reply first. Notes for Peter go in that folder.
-8. **Waiting on Peter:** A (no gold for making items), B (the refund rule) and the seven questions of 23 Dec, all in that note.
-9. **What changed last:** [the changes of 27 and 28 Dec](#changes-of-27-and-28-dec).
+7. **What was built last, and every question for Peter:** [the evening update, 28 Dec](docs/feedback/2026-12-28-evening-update-for-peter.md). **The big one is what a team does without an Engineer.** Look there and in `docs/feedback/` for replies. Who decided what is in [siege and Walls](docs/feedback/2026-12-28-siege-and-walls.md) and [heroes and chains](docs/feedback/2026-12-28-heroes-and-chains.md).
 
 ### Done
 
@@ -28,6 +26,55 @@
 | 7. Full PvE | `phase-7-pve` | AI teammates' roles (a Lobby setting gives them to opponents too), pause, speed, sound, alarms on the minimap | **Not yet:** review waived. No balance runs or scored playtest, so the prototype isn't retired |
 | 8. Basic multiplayer | `phase-8-multiplayer` | Together against AI and against each other over a network, rejoining by reload or reopening, slow connections catch up | **Not yet:** review waived |
 | Playtest fixes | `playtest-fixes` | The Build menu closes on choosing, the compact interface, and three bug fixes | Interface approved. The three fixes were asked for, not yet played |
+| Heroes and chains | `heroes-and-chains` | Five heroes, iron, coal and nine new buildings, AI that uses both, and bugs 4, 13 and 16, with 14 improved | **Not yet** |
+| Breaking bases | the same | No Siege time, Trebuchets, the big monster's bonus against buildings, Walls you carry, logs as fuel, the game map | Asked for, and played against AI. The details aren't confirmed |
+| A better look | the same | Light, shadows and textured ground, faster than before, and Simple graphics in the Menu | James chose it after seeing a try |
+| Camps and inventories | the same | Up to 18 Camps that come back in 40 seconds, and buildings you see inside and drag items in and out of | The dragging works for James. Camps not commented on |
+
+### What the new look built
+
+James asked for it on 28 Dec after seeing a try: better looking, not high fidelity. Same Canvas 2D, same shapes, no art files.
+
+- **Light from the upper left, everywhere.** `client/paint.ts` shades the few shapes everything is made of. `client/land.ts` paints the ground once a match, in about a quarter of a second.
+- **Paint once, use again:** `client/stamps.ts`. A key has to say everything that changes how a picture looks. What moves on a building is a `Mover` in `building-shapes.ts`, drawn live on top, so keep those to a few small stamps.
+- **The ground and fog are one picture** (`client/backdrop.ts`), painted again only when the fog changes, the zoom does, or the view goes past its edge.
+- **Simple graphics** (James, 28 Dec) is in the Menu, off by default and remembered by the browser: the look before this one, through the same stamps and backdrop. Shapes ask `isSimple()` as they're painted, and `client/land-simple.ts` is the old ground. A new shape has to look right both ways. It's hardly faster a frame, but a match starts about a quarter of a second sooner.
+- **It's faster than before,** by a busy base drawn with no graphics card, in ms a frame, typical and slow. Before: 11.6 and 12.8 at 1030x458, 24.1 and 25.9 at 1920x1080. After: 6.9 and 7.4, and 10.1 and 11.1. Scrolling fast with the fog changing, at 1920x1080: 22 and 27.7 before, 9.5 and 20.9 after. Not measured on a Mac.
+- **Where more could come from, if it's needed:** painting only the part of the fog that changed (the slow frames are that), then a graphics-card engine.
+- **A box too small cuts a picture off.** Every kind was checked plain and with every talent. Look again when a shape grows.
+
+### What the inventories built
+
+James, 28 Dec: click a building to see what's in it, in the lower right, and drag things in, with the inventory as a grid of pictures and numbers, as in Factorio.
+
+- **`client/bags.ts`** has both grids and the dragging. A press is remembered there, since the panels are rebuilt ten times a second. `contentsOf` says what a building has places for.
+- **The `trade` Order** (`systems/inventory.ts`) moves so many of one thing in or out. Within 100 pixels it's done at once and the Champion carries on. From further it walks there first.
+- **James decided, 28 Dec:** anyone on the Team puts things into and takes them out of any of its buildings, whoever owns it, as in Factorio. Taking down a teammate's building still isn't allowed.
+- **A message that isn't understood is dropped without a word.** James dragged items for a while on an older server that didn't know the `trade` Order, and nothing said so. Each server now keeps the page it started with (`server/main.ts`), so a rebuild needs a restart to show.
+- **Tested in a headless browser:** coal and ore by hand into a Smelter and iron out of it, a teammate's Coal Pit emptied by a second person, halves, shift-click, and a Wall dragged onto the ground.
+- **Claude's calls, for James to check:** the inventory still holds 20 in all, so taking things out can't farm XP (there's a scenario).
+
+### What siege and Walls built
+
+- **Walls:** a building with an `item` (`content/kinds.ts`) is made by `make` (`systems/inventory.ts`), set down and taken up by `systems/building.ts`, and placed round its Champion (`shared/placement.ts`). `scenarios/carried.ts`. Another carried thing is mostly a line of data.
+- **Taking things in hand:** `takeInHand` in `client/controls.ts`, and `client/item-shapes.ts`.
+- **Fuel:** `FUELS` in `content/items.ts`. Any input of a machine that burns takes either.
+- **Trebuchets are an Army talent** (James, 28 Dec), a choice against Levies. That Step is sixth now and Mass training or Raiders last, which is Claude's order. AI always picks them there, and builds a Siege Works only if someone on its Team can use the parts. `only: 'buildings'` is what keeps it from aiming at Units.
+- **Siege time is gone,** with its three effects. Older notes and the prototypes still describe it.
+- **AI at war** (`src/ai/war.ts`): siege engines stay home until a base is attacked, set the pace, and go home when their escort falls. Armies go round the big monster, which used to kill most of them, and a failed hunt makes the AI wary. It puts its Smelter further out so that its iron can be tapped, and builds a Siege Works and sometimes its Gearworks. It builds fewer Weaponsmiths and Shellworks than before, and never Walls.
+- **Stuck matches are balance, for later** (James, 28 Dec). 6 of 32 AI matches didn't end in 45 minutes, and then 6 of 16 3v3s once Trebuchets became a talent. In the scenario, 1 of 4 AI 3v3s ended in 30 minutes, so it only checks that one can. Walking into the big monster used to be the main cause, and too few Trebuchets is now.
+- **The game map:** `npm run game-map` makes `docs/game-map/<date>.html` from the game's own files. The words are in `tools/game-map/page.ts`: read them again after a rule changes.
+
+### What heroes and chains built
+
+- **Heroes:** `src/sim/content/heroes.ts` (who they are), `content/abilities.ts` (what they do), `content/talents.ts` (their Branches), `src/sim/systems/abilities.ts`, `systems/turrets.ts`, `src/client/hero-shapes.ts`, `scenarios/heroes.ts`. A new ability is usually only data: it's made of parts such as `harm`, `push` and `barrier`. The Captain's kind is still called `champion` in code.
+- **Fair by design:** everything that moves its own Champion happens first, then every ability on the ground is worked out from the same places, and pushes are added up before anyone moves.
+- **Traps** (`trigger`) are never sent to the other Team. The PvP guard checks it.
+- **Chains:** `content/items.ts`, `content/kinds.ts` (recipes, and `burns` for coal), `systems/factory.ts`, `scenarios/chains.ts`. Its scenarios check every recipe, so a new one is covered as it's added.
+- **AI:** `src/ai/heroes.ts` uses abilities by what they're for (`use`), not by name. It runs iron, and often shells, weapons or steel, and crosses its own lines with Underpasses. It rarely builds an Armorer.
+- **Side biases found by mirrored AI matches and fixed:** two bodies on exactly the same point went apart eastward, and the AI's half tiles rounded one way. 18 mirrored matches with different heroes then stayed identical for 22 minutes (without the big monster).
+- **Bug 14,** the late ticks: the AI's route searches repeated work and did it all in one look. The worst tick in the same 1v1s went from 364 ms to about 50. In a batch of ten 3v3s, with every core busy, four still had one of 107 to 143 ms.
+- **Tested in a browser (headless Chromium, Linux):** picking a hero, every menu at 1030x458, a Tinker's four abilities, and an ore and coal line to iron by mouse and keys. The other heroes' abilities have scenarios, and haven't been played by hand.
 
 ### Changes of 27 and 28 Dec
 
@@ -66,8 +113,8 @@ The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pus
 
 In what's built:
 
-- AI never builds Walls or Underpasses, and doesn't use contested rock or forest.
-- AI reaches steel only if it gets deep into the Engineer Branch, which most matches don't give points for.
+- AI never builds Walls or moves items by hand, often lacks the Gearworks its Siege Works needs, and doesn't use contested rock or forest.
+- AI reaches steel and armor plates only if it gets five Steps into the Engineer Branch.
 - The end screen leaves out the prototype's Team totals (monsters, looting) and its share of Orders by Branch. There's no screen shake.
 - There's no security: anyone with a link can join either Team. The three known ways one connection could stall the server are closed. Tested 28 Dec in an otherwise quiet match: with 200 Units the worst took 30 ms a tick at p99, of the 33. At 300 Units constant group moves reach 38 ms, several hostile Players together would add up, and nothing limits how many connections or rooms someone opens.
 - **Small side biases, which James said no to fixing on 28 Dec, ending the session. Don't fix them unless James asks:** placing starts facing east for both Teams' people, a line's last Belt breaks a tie east first, and mixed items spill from the top left.
@@ -100,11 +147,14 @@ In what's built:
 
 | # | Question | Needed by | Claude's suggestion |
 |---|---|---|---|
+| 13 | Confirm the rest of [Claude's calls on siege and Walls](docs/feedback/2026-12-28-siege-and-walls.md#claudes-calls-for-james-to-check), and the Trebuchet's place in the Army Branch | The playtest | Keep |
+| 15 | Confirm that the [inventory holds 20 in all](#what-the-inventories-built), now that things are hauled by hand | The playtest | Keep |
+| 14 | How far to take the graphics next. The first step is built ([what it built](#what-the-new-look-built)). Next could be movement and effects (walking, attacks, sparks), and sharper drawing on dense screens | Art | Movement and effects. A graphics-card engine only if big fights get slow |
 | 8 | Confirm [Claude's readings of 27 Dec](#claudes-readings-of-27-dec-not-confirmed-by-james) | Phase 3's placement and factory | Keep them |
 | 9 | Difficulty from income and timing, now built: income is mines and passive gold only, as in the prototype | The playtest | Keep |
 | 10 | Confirm [Claude's calls while finishing the rebuild](#claudes-calls-while-finishing-the-rebuild-not-confirmed-by-james) | The review | Keep them |
 
-Answered on 27 Dec: 1 (a full inventory blocks removal, 20 items), 5 (yes to two-computer play in phase 4), 2 (every step pays XP, and none pays gold), 3 (Gold Mines stay as they are), 4 (the earlier readings are fine, except forests and Fletcher XP), 7 (every upgrade shows). Answered on 26 Dec: 6.
+Answered on 28 Dec: 11 (own kits and Branches) and 12 (two of one hero, and Steelworks' place), with coal used twice in steel and shells: "the rest is good for now". Answered on 27 Dec: 1 (a full inventory blocks removal, 20 items), 5 (yes to two-computer play in phase 4), 2 (every step pays XP, and none pays gold), 3 (Gold Mines stay as they are), 4 (the earlier readings are fine, except forests and Fletcher XP), 7 (every upgrade shows). Answered on 26 Dec: 6.
 
 ### Question 1: removal and farming
 
@@ -159,7 +209,7 @@ James found it intrusive and left the how to Claude. **The map comes first: judg
 - **James decides the rules.** Offer a recommendation, label anything assumed, and never record a default as James's decision.
 - **Keep testing light** until the refactor is finished: type-check, scenarios, one browser pass. No long reviews, stress runs or mutation runs. List small bugs for smoothing.
 - **Don't balance** until asked.
-- **Host it to review, don't send a bundle at each step.** In the workspace run `npm run build`, then `PORT=8091 node src/server/main.ts` in the background (rooms are in memory, so never restart it under a match: host a fix on another port), and open `http://localhost:8091/both` in the desktop browser. Don't send input to the screen James is using: test on another display or headless.
+- **Host it to review, don't send a bundle at each step.** In the workspace run `npm run build`, then `PORT=8091 node src/server/main.ts` in the background (rooms are in memory, so never restart it under a match: host a fix on another port, open it for James, and say that only the new port has it. Don't leave old ones running: on 28 Dec James kept playing on one), and open `http://localhost:8091/both` in the desktop browser. Don't send input to the screen James is using: test on another display or headless.
 - **Bundle only when asked,** or at the end of a session. Never push.
 - **Commands for James are pasted into zsh on a Mac:** short lines, no `#` comments, one block a step.
 - **Phases normally stop for James's review.** For phases 3 to 7 James waived that on 27 Dec. Still say plainly what wasn't tested.
@@ -208,7 +258,7 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 
 ## Decided
 
-"No" in the last column means he hasn't replied. The main ones of 27 and 28 Dec are in the notes in `docs/feedback/`.
+"No" in the last column means Peter hasn't replied. The main ones of 27 and 28 Dec are in the notes in `docs/feedback/`.
 
 | Decision | Who | Has Peter seen it? |
 |---|---|---|
@@ -218,6 +268,14 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | Kill gold is split exactly like XP | James, 26 Dec | Yes, agreed 26 Dec |
 | That split is the general rule for XP, including destroying buildings | James, 26 Dec | Yes, agreed 26 Dec |
 | A building hit in the last 10 seconds can't be removed with `X`, or replaced by a Splitter or Underpass, so kills can't be denied | James, 26 Dec. Replacing is Claude's addition: the same exploit by another key | No |
+| No Siege time. A Trebuchet, 30% more to buildings for a minute from the big monster, Walls made of stone and set down from the inventory, items clicked to be placed, and logs as fuel | James, 28 Dec | No |
+| Trebuchets are unlocked in the Army Branch. Matches that get stuck are balance, for later | James, 28 Dec | No |
+| More Camps that come back sooner, so there's always something to fight between attacks. The numbers are Claude's | James, 28 Dec | No |
+| Buildings show what's in them, and items are dragged in and out, as in Factorio. Anyone on the Team may, whoever owns the building | James, 28 Dec | No |
+| A better look on the same Canvas 2D, not high fidelity, with the old look in the Menu | James, 28 Dec | No |
+| Two teammates may pick the same hero, and each hero has its own kit and Branch | Claude's default, James agreed 28 Dec | No |
+| An Engineer is meant to be crucial. What a Team without one does is open | James, 28 Dec | **No: ask Peter** |
+| Four new heroes, iron and coal chains, coal as fuel, and made goods for Units, Gear and defenses | James, 28 Dec, from Claude's proposals | No |
 | Production pays when it finishes, never on delivery. Items have no owner | James, 26 Dec | No |
 | Every item made pays XP at every step of a chain, by the split, Fletchers included, and less per item to compensate (5) | James, 27 Dec. The number is Claude's | No |
 | Making items pays no gold | James, 27 Dec | **No: flagged for him** |
@@ -282,7 +340,7 @@ These are the numbered questions in the progress note. Build James's version, an
 | 3 | Multiply other XP numbers by 5 | Yes (Claude's suggestion, not explicitly confirmed by James) |
 | 4 | Fixed inputs and outputs on every factory building | Yes |
 | 5 | Single talents in the tree | Yes. Underpass and Salvage crews can't be skipped on the way down |
-| 6 | Units need factory goods | Not yet: gold, as in the prototype |
+| 6 | Units need factory goods | **Since 28 Dec, yes** for Giants, Outriders, Shieldbearers, Catapults and Trebuchets. James chose it, and Peter hasn't answered |
 | 7 | Enemy AI plays the teammates' roles | No. Make it a setting, so it's easy to flip |
 | 8 | Either team may build near contested nodes | Yes, within 230 pixels |
 
@@ -297,6 +355,8 @@ Question 2, the XP system, is settled above.
 
 ## Balance: left for future passes
 
+**More to hunt** (James, 28 Dec): up to 18 Camps, from 10, back after 40 seconds, from 75. The numbers are Claude's. In eight AI matches of each size, at 10:00: gold from fighting went from 1,626 to 2,815 a player in 1v1s and 1,748 to 2,568 in 3v3s, and the average level from 7.4 to 8.9 and 6.0 to 7.2. Mining barely changed, so Engineers are now further behind in gold.
+
 **The rewrite's AI, for the balance pass:** on 27 Dec, with the seeds `npm run batch` uses, one side won most matches (5v5: Blue 15 of 16, and Red 16 of 16 with the bots' random seeds swapped). That was put down to the bots' random choices, on mirrored tests that were too short. On 28 Dec two real side biases in the AI turned up and were fixed, and eight mirrored matches (1v1 to 5v5, no big monster) then stayed identical for 25 minutes. **The batch hasn't been run since, so whether the imbalance is gone is unknown.** Not tuned, at James's word.
 
 James decided on 26 Dec not to balance either of these yet. Don't tune for them until James asks. Numbers are from 32 AI 5v5s on the prototype.
@@ -308,20 +368,16 @@ James decided on 26 Dec not to balance either of these yet. Don't tune for them 
 
 James decided on 26 Dec not to fix every bug during the refactor, and to smooth it afterwards. So (Claude's way of doing that) test each phase lightly with type-check, scenarios and one browser pass, fix what stops it being playtested, and list the rest here.
 
-Of the 13 found in phase 2's review, 1, 3, 5 to 12 were fixed while finishing the rebuild, and 2 on 28 Dec. What's left:
+Of the 13 found in phase 2's review, 1, 3, 5 to 12 were fixed while finishing the rebuild, and 2 on 28 Dec. 4, 13 and 16 were fixed with heroes and chains, and 14 is much better.
 
 | # | Bug | Where |
 |---|---|---|
-| 4 | Units resuming different moves in the same tick share one path search, and can take a long detour | `shared` keys in `behavior.ts` |
-| 13 | Small: spawn overlaps in the Combat test, health shown as 131/130, War cry's radius 8 pixels wide, an ability on cooldown still asks where, unaimed casts from a button turn the Champion to the map's corner, Space does nothing while down | Various |
-| 14 | Now and then one tick takes over 100 ms late in a 5v5. The server catches up | AI planning, or garbage collection |
-| 16 | A dragged Belt line can take a staircase where an L would do | `shared/routes.ts` |
+| 14 | Now and then one tick still takes over 100 ms in a team match. The server catches up | AI planning, or garbage collection |
 
 ## Next, not in the PvE rewrite
 
 - **Team requests** (Peter, 23 Dec): see the [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md#next-idea-team-requests-not-built-23-dec-2026). Peter plays James's version before it's built.
 - **PvP polish**, permanent hosting and security. Basic multiplayer comes straight after the rebuild.
-- **Units that need factory goods.**
 
 ## The prototype is not the spec here
 

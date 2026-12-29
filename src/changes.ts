@@ -17,6 +17,7 @@ export type Changes = {
   remembered?: View['remembered']
   bolts?: View['bolts']
   meteors?: View['meteors']
+  zones?: View['zones']
   result?: View['result']
   /** Not what changed, but what was witnessed since the last update. */
   events?: View['events']
@@ -45,6 +46,7 @@ export function changesBetween(before: View, after: View): Changes {
   if (!alike(before.remembered, after.remembered)) changes.remembered = after.remembered
   if (!alike(before.bolts, after.bolts)) changes.bolts = after.bolts
   if (!alike(before.meteors, after.meteors)) changes.meteors = after.meteors
+  if (!alike(before.zones, after.zones)) changes.zones = after.zones
   if (!alike(before.result, after.result)) changes.result = after.result
   if (after.events.length) changes.events = after.events
   if (after.told.length) changes.told = after.told
@@ -91,6 +93,7 @@ export function applyChanges(before: View, changes: Changes): View {
     wrecks: changes.wrecks ?? before.wrecks,
     bolts: changes.bolts ?? before.bolts,
     meteors: changes.meteors ?? before.meteors,
+    zones: changes.zones ?? before.zones,
     events: changes.events ?? [],
     told: changes.told ?? [],
     result: changes.result ?? before.result,

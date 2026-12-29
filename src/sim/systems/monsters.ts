@@ -102,6 +102,7 @@ function guard(world: World, monster: Body, forward: number, trips: Trip[]): voi
     return
   }
 
+  if (monster.tauntUntil > world.tick && monster.tauntedBy !== null && world.entities.has(monster.tauntedBy)) monster.target = monster.tauntedBy
   let target = monster.target === null ? undefined : world.entities.get(monster.target)
   if (target && distance(target, monster.post) > RULES.giveUp + leash - RULES.leash) target = undefined
   if (!target && world.tick >= monster.lookAt) {

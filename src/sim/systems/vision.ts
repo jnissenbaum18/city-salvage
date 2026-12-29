@@ -13,7 +13,7 @@ import { isBuilt, lookOf, sightOf } from './stats.ts'
 export function tickVision(world: World): void {
   for (const team of TEAMS) world.teams[team].visible.fill(0)
   for (const entity of world.entities.values())
-    if (entity.team !== null) lightUp(world.map, world.teams[entity.team], entity, sightOf(entity))
+    if (entity.team !== null) lightUp(world.map, world.teams[entity.team], entity, sightOf(world, entity))
   for (const team of TEAMS) updateMemory(world, world.teams[team])
 }
 

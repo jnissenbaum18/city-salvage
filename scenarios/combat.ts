@@ -1,4 +1,5 @@
 import { TICKS_PER_SECOND, ticks, type PlayerId, type Point, type Side, type TeamId } from '../src/sim/basics.ts'
+import { damageOf } from '../src/sim/systems/stats.ts'
 import { ABILITIES } from '../src/sim/content/abilities.ts'
 import { BODIES, BUILDINGS, type BodyKind } from '../src/sim/content/kinds.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
@@ -354,6 +355,16 @@ export const combat: Scenarios = {
     same('ready in 6 seconds', world.players.get(BLUE)!.ready.q, 1 + ticks(ABILITIES.bolt.cooldown))
   },
 
+  'an ability that goes nowhere does not turn its Champion': () => {
+    const { world, match } = field()
+    const it = champion(world, 0)
+    put(it, MIDDLE)
+    it.facing = 1
+    match.send(BLUE, { type: 'cast', slot: 'w', to: { x: 0, y: 0 } })
+    match.tick()
+    same('as it was', it.facing, 1)
+  },
+
   'E and R need talents, outside the Combat test': () => {
     const { world, match } = field()
     const it = champion(world, 0)
@@ -484,18 +495,18 @@ export const combat: Scenarios = {
     same('healed', beast.health, beast.maxHealth)
   },
 
-  'a cleared Camp comes back after 75 seconds, unless someone is standing there': () => {
+  'a cleared Camp comes back after 40 seconds, unless someone is standing there': () => {
     const world = createWorld(9, [person(0), person(1)])
     const match = matchFrom(world)
     const camp = world.camps[0]!
     for (const id of camp.monsters) world.entities.delete(id)
-    run(match, 74)
+    run(match, 39)
     check('not yet', camp.monsters.every((id) => !world.entities.has(id)))
     run(match, 2)
     check('back', camp.monsters.every((id) => world.entities.has(id)))
     for (const id of camp.monsters) world.entities.delete(id)
     const guard = addBody(world, 'grunt', 0, BLUE, camp.at)
-    run(match, 78)
+    run(match, 43)
     check('waiting', camp.monsters.every((id) => !world.entities.has(id)))
     world.entities.delete(guard.id)
     run(match, 1)
@@ -514,31 +525,18 @@ export const combat: Scenarios = {
     near('twice at 15 minutes', health, BODIES[kind].health * 2, 0.2)
   },
 
-  'from 12:00, buildings take 60% more each minute': () => {
-    for (const [minute, times] of [[11, 1], [13, 1.6], [17, 4]] as const) {
+  'time changes nothing: late in a match buildings are as strong as at first': () => {
+    const taken = [0, 15, 40].map((minutes) => {
       const { world, match } = field()
-      world.tick = minute * 60 * TICKS_PER_SECOND - 1
-      const grunt = add(world, 'grunt', 0, tile(40, 25))
-      const tower = addBuilding(world, 'tower', 1, null, tile(42, 25))
+      const tower = addBuilding(world, 'tower', 1, null, tile(40, 25))
       tower.readyAt = Infinity
-      grunt.task = { do: 'attack', target: tower.id }
+      world.tick = ticks(minutes * 60)
+      world.bigMonster.backAt = Infinity
+      world.hits.push({ victim: tower.id, amount: 100, team: 0, player: BLUE, by: tower.id, byKind: 'giant' })
       match.tick()
-      near(`at ${minute}:00`, tower.maxHealth - tower.health, 8 * 0.6 * times, 1e-6)
-    }
-  },
-
-  'from 12:00, buildings hit less hard and Army Units take less from Champions': () => {
-    const { world, match } = field()
-    world.tick = 14 * 60 * TICKS_PER_SECOND - 1
-    addBuilding(world, 'tower', 0, null, tile(40, 25))
-    const shot = add(world, 'grunt', 1, { x: 1600 + 200, y: 1000 })
-    calm(shot)
-    put(champion(world, 0), { x: 700, y: 500 })
-    const struck = add(world, 'grunt', 1, { x: 800, y: 500 })
-    calm(struck)
-    match.tick()
-    near('Tower', 105 - shot.health, 20 / Math.sqrt(2.2), 1e-6)
-    near('Champion', 105 - struck.health, 24 / 2, 1e-6)
+      return [tower.maxHealth - tower.health, damageOf(world, tower)]
+    })
+    same('alike', taken, [[100, 20], [100, 20], [100, 20]])
   },
 
   'destroying a building frees the ground it stood on': () => {

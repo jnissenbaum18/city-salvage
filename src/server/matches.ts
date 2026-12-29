@@ -1,13 +1,17 @@
 // A match as the real server starts it: the rules, with computer players in the AI seats.
 
 import { levelFor, withComputers, type Difficulty } from '../ai/computers.ts'
+import { pickHeroes } from '../ai/heroes.ts'
 import { DIFFICULTY } from '../ai/tuning.ts'
 import type { CombatTest } from '../sim/content/combat-test.ts'
+import type { HeroKind } from '../sim/content/heroes.ts'
 import type { Branch } from '../sim/content/talents.ts'
 import { createMatch, type Match } from '../sim/match.ts'
+import { createRandom } from '../sim/random.ts'
 import type { PlayerSetup, Secret } from '../sim/world.ts'
 
-export type MatchPlayer = PlayerSetup & { lean?: Branch | null }
+/** A computer player without a hero is given one that suits it. */
+export type MatchPlayer = Omit<PlayerSetup, 'hero'> & { hero?: HeroKind | null; lean?: Branch | null }
 export type MatchOptions = { test: CombatTest; difficulty: Difficulty; roles: boolean }
 
 export function setUpPlayers(players: readonly MatchPlayer[], difficulty: Difficulty): MatchPlayer[] {
@@ -17,6 +21,6 @@ export function setUpPlayers(players: readonly MatchPlayer[], difficulty: Diffic
 
 /** `aiSeed` is apart from the map's, which a map can give away. */
 export function startMatch(seed: number, aiSeed: number, players: readonly MatchPlayer[], options: MatchOptions, secret?: Secret): Match {
-  const setup = setUpPlayers(players, options.difficulty)
+  const setup = pickHeroes(setUpPlayers(players, options.difficulty), createRandom(aiSeed ^ 0x51f15e))
   return withComputers(createMatch(seed, setup, secret, options.test), setup, options.difficulty, aiSeed, false, options.roles)
 }

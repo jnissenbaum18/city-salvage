@@ -55,7 +55,7 @@ export function createSides(foesBox: HTMLElement, matesBox: HTMLElement, todoBox
     const branch = top ? el('em', '', `${BRANCH_NAMES[top]} ${stepsIn(player.picks, top)}`) : null
     if (branch && top) branch.style.color = BRANCH_COLOR[top]
     const back = player.respawnAt === null ? null : Math.max(0, Math.ceil((player.respawnAt - view.tick) / TICKS_PER_SECOND))
-    const made = el('div', 'who', swatch, el('b', '', player.name), branch, el('small', '', back === null ? `level ${player.level}` : `back in ${back}s`), more)
+    const made = el('div', 'who', swatch, el('b', '', player.name), el('small', '', kindOf(player.hero).name), branch, el('small', '', back === null ? `level ${player.level}` : `back in ${back}s`), more)
     made.title = player.picks.map((id) => talentOf(id).talent.name).join(', ') || 'No talents yet'
     return made
   }
@@ -137,6 +137,9 @@ function whatNext(known: Known, seconds: number): Tip[] {
     if (!has('quarry') && !has('lumberCamp')) tips.push({ what: 'Start a factory line', how: 'U: a Quarry on rock. N: a Masonry close by' })
     else if (!has('belt')) tips.push({ what: 'Connect it with Belts', how: 'Press C and drag from the Quarry to the Masonry, then from there to your Core' })
     else if (!has('lumberCamp') && seconds < 600) tips.push({ what: 'Add planks', how: 'M: a Lumber Camp beside a forest. J: a Sawmill' })
+    else if (!has('smelter')) tips.push({ what: 'Start on iron', how: 'D opens the Factory menu: an Iron Mine and a Coal Pit, both into a Smelter' })
+    else if (!has('weaponsmith') && !has('gearworks') && !has('shellworks') && !has('steelworks'))
+      tips.push({ what: 'Make something of your iron', how: 'A Weaponsmith for the army, a Shellworks for Cannon Towers, or a Gearworks. Split your coal to it too' })
   }
   if (myBarracks && you.population >= you.populationRoom - 1) tips.push({ what: "You're out of room", how: 'H: a House adds 4 population' })
   if (base.stone >= base.room || base.planks >= base.room) tips.push({ what: 'Storage is full', how: 'Spend stone and planks, or build Storage' })

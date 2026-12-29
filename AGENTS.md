@@ -18,7 +18,9 @@ Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roa
 - **Rewards come when something is finished,** through the building that made it. Every item made pays XP. Making items never pays gold, and moving them earns nothing.
 - **Follow Factorio's rules where possible** for items, belts and buildings.
 - **A removed building's items must fit in the remover's inventory (20),** or it can't be removed. A destroyed one's land on the ground.
-- **Removal never gives back more than half of what was last paid** for that building, a repair included.
+- **Removal never gives back more than half of what was last paid** for that building, a repair included. What's carried (a Wall) comes back whole if it isn't damaged.
+- **Nothing is dropped from an inventory.** What a building names as its `item` is set down as that building, and the rest goes into a building that uses it or stores it. Anything may be taken out of any of your Team's buildings, whoever owns it, and has to fit in the 20.
+- **Time never weakens anything** (James, 28 Dec: no Siege time). Bases fall to siege engines, and to whoever killed the big monster.
 - **Build only on free tiles,** and never on a forest.
 - **Items never record an owner.** Don't add producer or player fields to items.
 - **One split, for XP and kill gold:** the earner keeps half, and the other half is divided evenly across the team, earner included. HANDOFF.md lists the only exceptions.
@@ -36,6 +38,8 @@ Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roa
 - Port behavior from the prototype. Don't copy its code wholesale.
 - The prototypes are references. Change one only when James asks.
 - Every rule gets a named scenario. After any change, run `npm run check` and `npm run scenarios`. The PvP guard (`scenarios/leaks.ts`) and fairness (`scenarios/fairness.ts`) must always pass.
+- A hero is a line in `content/heroes.ts` and `kinds.ts`, a Branch in `talents.ts` and a shape in `client/hero-shapes.ts`. Its abilities are data in `content/abilities.ts`. Test for the `champion` role, never for one hero.
+- Abilities that move their own Champion go first (`moves`). What an ability does to others is worked out for everyone before anyone is moved.
 - A kind of Unit, monster or building is a line in `src/sim/content/kinds.ts`. Rules test its shape or role, not its name.
 - Map sizes come from the GameMap in hand. Only the generator reads `content/map.ts`.
 - `scenarios/boundaries.ts` enforces who may use what.

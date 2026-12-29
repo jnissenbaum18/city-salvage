@@ -13,7 +13,7 @@ Paste one block at a time. Keep to one Terminal window for each part, because la
 
 ## A. Copy FROM your repo, to start a session
 
-**A1. Go to your repo and the branch to work from** (`main`, or a newer branch that hasn't merged yet, such as `playtest-fixes`).
+**A1. Go to your repo and the branch to work from** (`main`, or a newer branch that hasn't merged yet, such as `heroes-and-chains`).
 
 ```sh
 cd ~/path/to/City_Salvage
@@ -41,11 +41,11 @@ It should end with `is okay`. It holds pushed branches, tags and this branch. It
 
 ## B. Copy INTO your repo, when a session ends
 
-**B1. Set these two.** `F` is the file you downloaded. `W` is the branch Claude says to end up on. The bundle of 28 Dec replaces the one of 27 Dec: it holds all of that one's commits, so it doesn't matter whether you used that.
+**B1. Set these two.** `F` is the file you downloaded. `W` is the branch Claude says to end up on. **This is the evening's bundle.** The one called `city-salvage-2026-12-28.bundle` is the morning's, which is already merged.
 
 ```sh
-F=~/Downloads/city-salvage-2026-12-28.bundle
-W=playtest-fixes
+F=~/Downloads/city-salvage-2026-12-28-evening.bundle
+W=heroes-and-chains
 ```
 
 **B2. Go to your repo and check it's clean.**
@@ -108,7 +108,7 @@ R=https://github.com/jnissenbaum18/city-salvage
 echo "$R/compare/main...${W}?expand=1"
 ```
 
-- Open it, and paste in the description Claude gave you (`city-salvage-2026-12-28-pr.md`).
+- Open it, and paste in the description Claude gave you (`city-salvage-2026-12-28-evening-pr.md`).
 - Merge with **"Create a merge commit"**, not squash or rebase, so the hashes in the handoff stay true.
 - You don't need PRs for the `phase-*` branches: their commits are all in this one. Close any that are open, or let GitHub mark them merged when this merges.
 

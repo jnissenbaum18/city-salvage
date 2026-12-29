@@ -3,32 +3,33 @@
 import { distance, ticks, type Point } from '../sim/basics.ts'
 import { GOODS, type Item } from '../sim/content/items.ts'
 import { BUILDING_KINDS, bodyOf, buildingOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
-import { BRANCHES, TREE, type Branch, type Talent } from '../sim/content/talents.ts'
+import type { HeroKind } from '../sim/content/heroes.ts'
+import { BRANCHES, stepsOf, type Branch, type Talent } from '../sim/content/talents.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre } from '../sim/map/shape.ts'
 import { whyNotPlace } from '../sim/shared/placement.ts'
-import { GEAR, gearPrice, priceOf, repairPrice, whyShort, type Price } from '../sim/shared/prices.ts'
-import { stepsIn, whyLocked, whyNotBuy, whyUntrainable } from '../sim/shared/talents.ts'
+import { addPrice, GEAR, gearPrice, priced, priceOf, repairPrice, whyShort, type Price } from '../sim/shared/prices.ts'
+import { stepsIn, whyLocked, whyNotBuy, whyUntrainable, type Picks } from '../sim/shared/talents.ts'
 import { areaOf, centreOf, indexOf, tilesOf, type Tile } from '../sim/shared/tiles.ts'
 import { factoryGround, fromHome, nodesByDistance, openSpot } from './atlas.ts'
-import { ordersFor, planDigger, planJoin, planTapped, type Works } from './lines.ts'
+import { ordersFor, planDigger, planFeeder, planJoin, planPair, planTapped, type Works } from './lines.ts'
 import type { Look } from './mind.ts'
 import { AI } from './tuning.ts'
 
 export function buyTalents({ mind, known, send, enemies }: Look): void {
-  const { picks } = known.me
+  const { picks, hero } = known.me
   let { points } = known.view.you
   const bought = [...picks]
   while (points > 0) {
     const planned = mind.steps.find((branch, i) => {
       const before = mind.steps.slice(0, i).filter((it) => it === branch).length
-      return before === stepsIn(bought, branch) && canBuyNext(bought, Infinity, branch)
+      return before === stepsIn(bought, branch) && canBuyNext(hero, bought, Infinity, branch)
     })
     let branch: Branch | undefined = planned
     // the plan done, or all it could want isn't built yet
-    branch ??= BRANCHES.find((it) => canBuyNext(bought, points, it))
+    branch ??= BRANCHES.find((it) => canBuyNext(hero, bought, points, it))
     if (!branch) return
-    const step = TREE[branch][stepsIn(bought, branch)]!
+    const step = stepsOf(hero, branch)[stepsIn(bought, branch)]!
     if (step.points > points) return
     const talent = choose(step.options, known.view.players.filter((p) => p.team !== known.view.you.team).flatMap((p) => p.picks), enemies.length, mind.random.next())
     send({ type: 'talent', talent: talent.id })
@@ -37,9 +38,9 @@ export function buyTalents({ mind, known, send, enemies }: Look): void {
   }
 }
 
-function canBuyNext(picks: Parameters<typeof whyNotBuy>[0], points: number, branch: Branch): boolean {
-  const step = TREE[branch][stepsIn(picks, branch)]
-  return step !== undefined && step.options.some((talent) => whyNotBuy(picks, points, talent.id) === null)
+function canBuyNext(hero: HeroKind, picks: Picks, points: number, branch: Branch): boolean {
+  const step = stepsOf(hero, branch)[stepsIn(picks, branch)]
+  return step !== undefined && step.options.some((talent) => whyNotBuy(hero, picks, points, talent.id) === null)
 }
 
 /** It answers what the other Team has, and otherwise it's chance. */
@@ -60,6 +61,8 @@ function choose(options: readonly Talent[], theirs: readonly string[], enemiesSe
     case 'healers':
       if (theirs.includes('strongWalls') || theirs.includes('frostTowers')) return second
       break
+    // a base only falls to something that breaks it, if there's anyone to make the parts
+    case 'levies': return second
     case 'brawler':
       if (enemiesSeen > 7) return first
       break
@@ -92,6 +95,10 @@ export function buildBase(look: Look): Price | null {
   const { mind, known, atlas, send } = look
   const { view, me } = known
   const { you, base } = view
+  if (mind.pending.length) {
+    sendPending(look)
+    return mind.saving
+  }
   const sites = atlas.ours.filter((it) => !it.built && it.owner === you.player)
   const builders = view.entities.some((it) => it.team === you.team && it.kind === 'builder')
   if (sites.length && !builders) {
@@ -134,18 +141,28 @@ export function buildBase(look: Look): Price | null {
     return null
   }
   if (works.pieces.some((piece) => whyNotPlace(site, piece.kind, piece.first))) return null
-  for (const order of ordersFor(works)) send(order)
+  mind.pending = ordersFor(works)
+  sendPending(look)
   return price // spent, though this View doesn't show it yet
 }
 
-function worksPrice({ pieces, ways }: Works, picks: Look['known']['me']['picks']): Price {
-  const total: Price = { gold: 0, stone: 0, planks: 0, steel: 0 }
-  const add = (price: Price, times = 1): void => {
-    total.gold += price.gold * times
-    for (const good of GOODS) total[good] += price[good] * times
+/** As many as a tick takes. */
+function sendPending({ mind, send }: Look): void {
+  const most = AI.build.ordersALook
+  let lines = 0
+  for (let sent = 0; sent < most.all && mind.pending.length; sent++) {
+    if (mind.pending[0]!.type === 'line' && ++lines > most.lines) return
+    send(mind.pending.shift()!)
   }
-  for (const { kind } of pieces) add(priceOf(picks, kind))
-  for (const { tiles } of ways) add(priceOf(picks, 'belt'), tiles.length)
+}
+
+function worksPrice({ pieces, ways }: Works, picks: Look['known']['me']['picks']): Price {
+  const total = priced({ gold: 0 })
+  for (const { kind } of pieces) addPrice(total, priceOf(picks, kind))
+  for (const { tiles, crosses } of ways) {
+    addPrice(total, priceOf(picks, 'belt'), tiles.length)
+    addPrice(total, priceOf(picks, 'underpass'), crosses.length)
+  }
   return total
 }
 
@@ -234,11 +251,36 @@ function nextWish(look: Look): Wish | null {
       if (spot) return spot
     }
     const stores = atlas.ours.filter((it) => it.kind === 'core' || it.kind === 'storage')
-    for (const kind of ['fletcher', 'steelworks'] as const) {
-      if (count(kind) || whyLocked(me.picks, kind) || whyShort(you.gold, view.base, priceOf(me.picks, kind))) continue
-      const dests = kind === 'fletcher' ? atlas.ours.filter((it) => it.kind === 'archerTower') : stores
-      const works = search(kind, () => planTapped(atlas, kind, dests))
+    if (count('smelter') === 0 && seconds > AI.build.metalAfter) {
+      const nearest = (kind: 'iron' | 'coal') => nodesByDistance(atlas, atlas.core, (node) => node.kind === kind && !node.contested)[0]
+      const [iron, coal] = [nearest('iron'), nearest('coal')]
+      const works = iron && coal && search('smelter', () => planPair(atlas, 'smelter', ['ironMine', 'coalPit'], [iron, coal], stores))
       if (works) return { is: 'works', works }
+    }
+    // each taps the lines before it, so they come in the order of the chain
+    for (const kind of ['fletcher', 'siegeWorks', 'gearworks', 'weaponsmith', 'steelworks', 'armorer', 'shellworks'] as const) {
+      // siege parts are only for those who can use them
+      if (kind === 'siegeWorks' && !mates.some(({ picks }) => picks.includes('catapults') || picks.includes('trebuchets'))) continue
+      if (count(kind) || whyLocked(me.picks, kind) || whyShort(you.gold, view.base, priceOf(me.picks, kind))) continue
+      if (kind === 'shellworks' && count('cannonTower') === 0) {
+        if (!count('smelter') || whyShort(you.gold, view.base, priceOf(me.picks, 'cannonTower'))) continue
+        const spot = single('cannonTower', fromHome(atlas, 230, place % 2 ? 60 : -60))
+        if (spot) return spot
+      }
+      const feeds = { fletcher: 'archerTower', shellworks: 'cannonTower' } as const
+      const fed = kind in feeds ? feeds[kind as keyof typeof feeds] : null
+      const dests = fed ? atlas.ours.filter((it) => it.kind === fed) : stores
+      const part = mind.tapped.get(kind) ?? 0
+      const works = search(kind, () => {
+        if (kind !== 'gearworks') return planTapped(atlas, kind, dests, part, kind === 'siegeWorks' ? { without: 'gears' } : {})
+        const machine = atlas.ours.find((it) => it.kind === 'siegeWorks')
+        return machine ? planFeeder(atlas, kind, machine, part) : null
+      })
+      if (works) return { is: 'works', works }
+      if (mind.retryAt.get(kind) !== view.tick + ticks(AI.retryJob)) continue // it wasn't its turn
+      mind.tapped.set(kind, (part + 1) % AI.build.taps)
+      if (part + 1 < AI.build.taps) mind.retryAt.set(kind, view.tick)
+      return null // one search like this a look
     }
   }
   if (seconds > AI.build.expandAfter && you.gold > AI.build.expandWith) {
@@ -262,6 +304,7 @@ function nextWish(look: Look): Wish | null {
 
 /** What it would train, best first, with no more of each than this share of its army. */
 const WANTED: readonly { kind: BodyKind; share: number; least: number }[] = [
+  { kind: 'trebuchet', share: 0.08, least: 1 },
   { kind: 'catapult', share: 0.1, least: 1 },
   { kind: 'healer', share: 0.14, least: 0 },
   { kind: 'shieldbearer', share: 0.25, least: 1 },
@@ -279,7 +322,8 @@ export function buyBetterGear({ mind, known, atlas, send }: Look, saving: Price 
   for (const gear of GEAR) {
     const level = you.gear[gear]
     const price = gearPrice(gear, level)
-    if (!price || (mind.lean !== 'hero' && !price.steel)) continue
+    // the rest of the Team's goods are for Units
+    if (!price || (mind.lean !== 'hero' && !price.steel && !price.iron)) continue
     if (level >= TUNING.gear.withoutForge && !forge) continue
     if (whyShort(you.gold, base, price)) continue
     send({ type: 'gear', gear })
@@ -297,7 +341,10 @@ export function trainUnits({ known, seconds, send, army }: Look, saving: Price |
   const room = you.populationRoom - you.population
   const minimum = Math.min(you.populationRoom * 0.8, AI.army.minimum + (seconds / 60) * AI.army.minimumEachMinute)
   for (const { kind, share, least } of WANTED) {
-    if (whyUntrainable(known.me.picks, kind) || army.filter((unit) => unit.kind === kind).length >= army.length * share + least) continue
+    // not before there's a base worth breaking, and an army to go with it
+    if (kind === 'trebuchet' && (seconds < AI.army.siegeFrom || army.length < AI.army.siegeWith)) continue
+    const most = kind === 'trebuchet' && seconds > AI.army.siegeLate.after ? AI.army.siegeLate.share : share
+    if (whyUntrainable(known.me.picks, kind) || army.filter((unit) => unit.kind === kind).length >= army.length * most + least) continue
     if ((bodyOf(kind).population ?? 0) > room) continue
     const price = priceOf(known.me.picks, kind)
     if (whyShort(you.gold, base, price)) continue

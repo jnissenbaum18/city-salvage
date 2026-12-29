@@ -3,10 +3,13 @@
 import { TEAMS, type EntityId, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
 import { MAP } from '../src/sim/content/map.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
+import { isMade, MADE } from '../src/sim/content/abilities.ts'
+import { HEROES, isHero } from '../src/sim/content/heroes.ts'
 import { buildingOf, kindOf } from '../src/sim/content/kinds.ts'
 import { tileCentre, tileCount } from '../src/sim/map/terrain.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { matchFrom } from '../src/sim/match.ts'
+import { priced } from '../src/sim/shared/prices.ts'
 import { canSeePoint } from '../src/sim/systems/vision.ts'
 import { viewFor } from '../src/sim/view.ts'
 import { addBody, addBuilding, createWorld, refreshTerrain, type Entity, type World } from '../src/sim/world.ts'
@@ -70,8 +73,8 @@ export const leaks: Scenarios = {
   'in battles, nothing a Team is sent comes from where it cannot see': () => {
     let effects = 0
     let hiddenShooters = 0
-    for (let seed = 0; seed < 6; seed++) {
-      const game = startServer((players) => createWorld(seed, players, undefined, seed % 2 ? 'warCry' : 'dash'))
+    for (let seed = 0; seed < 10; seed++) {
+      const game = startServer((players) => createWorld(seed, players.map((player, i) => ({ ...player, hero: HEROES[(seed + i * 2) % HEROES.length]! })), undefined, seed % 2 ? 'warCry' : 'dash'))
       const { blue, red, world } = game.duel()
       const random = createRandom(seed + 300)
       for (let tick = 0; tick < 2400 && world.winner === null; tick++) {
@@ -80,7 +83,7 @@ export const leaks: Scenarios = {
             const units = client.view.entities.filter((e) => e.owner === client.view.you.player).map((e) => e.id)
             const to = { x: MIDDLE.x + random.whole(-300, 300), y: MIDDLE.y + random.whole(-300, 300) }
             client.say({ type: 'order', order: { type: 'attackMove', to, units } })
-            client.say({ type: 'order', order: { type: 'cast', slot: random.pick(['q', 'r', 'w'] as const), to } })
+            client.say({ type: 'order', order: { type: 'cast', slot: random.pick(['q', 'r', 'w', 'e'] as const), to } })
           }
         }
         // every tick, what this tick's events may show is worked out from this tick's sight
@@ -103,7 +106,8 @@ export const leaks: Scenarios = {
           }
           if (world.tick % 3 !== 0) continue
           const view = viewFor(world, client.view.you.player)
-          for (const thing of [...view.bolts, ...view.meteors]) if (thing.team !== team) check('flying things in sight', roughly(thing))
+          for (const thing of [...view.bolts, ...view.meteors, ...view.zones]) if (thing.team !== team) check('flying things and what lies on the ground in sight', roughly(thing))
+          for (const zone of view.zones) if (zone.team !== team && isMade(zone.ability)) check('no traps of theirs', !MADE[zone.ability].trigger)
           for (const known of view.remembered) same('no health out of sight', 'health' in known, false)
           if (world.winner === null) same('no results before the end', view.result, null)
         }
@@ -256,10 +260,10 @@ export const leaks: Scenarios = {
     check('Blue can see Red', blue.sees(champion(world, 1).id))
     same('Blue has no destination', blue.view.you.destination, null)
     check('Red has its own', red.view.you.destination !== null)
-    const shared = ['facing', 'hasted', 'health', 'id', 'kind', 'marks', 'maxHealth', 'owner', 'slowed', 'team', 'tier', 'x', 'y']
+    const shared = ['barrier', 'facing', 'hasted', 'health', 'id', 'kind', 'marks', 'maxHealth', 'owner', 'slowed', 'team', 'tier', 'x', 'y']
     for (const seen of blue.view.entities) {
       const building = kindOf(seen.kind).shape === 'building'
-      const more = !building ? (seen.kind === 'champion' ? ['gear'] : []) : seen.team === blue.view.you.team ? ['built', 'dir', 'inside'] : ['built', 'dir']
+      const more = !building ? (isHero(seen.kind) ? ['gear'] : []) : seen.team === blue.view.you.team ? ['built', 'dir', 'inside'] : ['built', 'dir']
       same('only public fields', Object.keys(seen).sort(), [...shared, ...more].sort())
     }
   },
@@ -313,12 +317,12 @@ export const leaks: Scenarios = {
       const core = world.entities.get(world.teams[0].core)!
       const blue = 0 as PlayerId
       if (busy) {
-        const site = addBuilding(world, 'house', 0, blue, { x: core.x - 160, y: core.y }, { site: { by: blue, price: { gold: 45, stone: 0, planks: 12, steel: 0 } } })
+        const site = addBuilding(world, 'house', 0, blue, { x: core.x - 160, y: core.y }, { site: { by: blue, price: priced({ gold: 45, planks: 12 }) } })
         site.built = 0.4
         const belt = addBuilding(world, 'belt', 0, blue, { x: core.x - 220, y: core.y + 20 })
         belt.carried = { item: 'rock', since: 0, dir: 0, from: null }
         const barracks = addBuilding(world, 'barracks', 0, blue, { x: core.x + 20, y: core.y + 180 })
-        barracks.jobs.push({ kind: 'grunt', left: 6, spent: { gold: 35, stone: 0, planks: 0, steel: 0 } })
+        barracks.jobs.push({ kind: 'grunt', left: 6, spent: priced({ gold: 35 }) })
         world.lying.set(Math.floor(core.y / MAP.tile) * MAP.width + 1, ['stone'])
       }
       for (let i = 0; i < 30; i++) game.update()

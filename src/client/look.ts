@@ -4,6 +4,7 @@ import type { Side, TeamId } from '../sim/basics.ts'
 import type { Item } from '../sim/content/items.ts'
 import { bodyOf, kindOf, type BodyKind, type BodyStats, type Kind } from '../sim/content/kinds.ts'
 import type { Branch } from '../sim/content/talents.ts'
+import type { MapNode } from '../sim/map/types.ts'
 import type { View } from '../sim/view.ts'
 
 /** The map is seen at a slant: up and down are squashed by this. */
@@ -48,14 +49,21 @@ export function ownerLook(view: View, side: Side, owner: number | null): Look {
   return PLAYER_LOOKS[side][place] ?? TEAM_LOOK[side]
 }
 
-export const ITEM_COLOR: Record<Item, string> = { rock: '#8d8f96', stone: '#dfe3ea', wood: '#8a5a2e', planks: '#e9b872', arrow: '#f4f1e4', steel: '#9fb3c8' }
+export const ITEM_COLOR: Record<Item, string> = {
+  rock: '#8d8f96', wood: '#8a5a2e', ore: '#b5603c', coal: '#23262e',
+  stone: '#dfe3ea', planks: '#e9b872', iron: '#8f9aa8', steel: '#7fb0d8', gears: '#c9a24a', weapons: '#e4e9f2', plates: '#6f8fd0', parts: '#a8764a',
+  arrow: '#f4f1e4', shell: '#4a4f5a', wall: '#b8b3a4',
+}
+/** Nodes on the minimap. */
+export const NODE_COLOR: Record<MapNode['kind'], string> = { gold: '#ffd23f', rock: '#c9c6bb', forest: '#2f6b2f', iron: '#d07a50', coal: '#20232b' }
 export const BRANCH_COLOR: Record<Branch, string> = { hero: '#ff9d5c', army: '#ff7f8f', engineer: '#5fd0c0' }
 
 /** How tall each is drawn, for health bars and clicking. */
 const TALL: Partial<Record<string, number>> = {
-  champion: 48, grunt: 28, builder: 24, beast: 26, brute: 40, giant: 52, archer: 30, outrider: 40, shieldbearer: 36, healer: 34, catapult: 44, bigMonster: 80,
+  champion: 48, bulwark: 50, longshot: 50, mender: 50, tinker: 46, turret: 26, mortar: 46, grunt: 28, builder: 24, beast: 26, brute: 40, giant: 52, archer: 30, outrider: 40, shieldbearer: 36, healer: 34, catapult: 44, trebuchet: 74, bigMonster: 80,
   core: 112, tower: 66, archerTower: 86, goldMine: 48, barracks: 68, house: 46, wall: 26, quarry: 56, lumberCamp: 46, masonry: 56, sawmill: 52,
   fletcher: 52, steelworks: 62, storage: 40, forge: 58, belt: 6, splitter: 10, underpass: 8,
+  ironMine: 58, coalPit: 50, smelter: 68, gearworks: 54, shellworks: 54, weaponsmith: 72, armorer: 76, siegeWorks: 74, cannonTower: 74,
 }
 export const heightOf = (kind: Kind): number => TALL[kind] ?? 30
 

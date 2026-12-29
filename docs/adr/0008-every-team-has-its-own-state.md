@@ -11,4 +11,4 @@ The prototype gave vision to team 0 only, which makes PvP a rewrite. So everythi
 
 ## Consequences
 
-A rule never tests for a particular Team, except to mirror something. Every phase keeps the PvP guard passing (`scenarios/leaks.ts`): what one Team does out of the other's sight must change nothing the other is sent. Two known exceptions from phase 2 wait for smoothing: bugs 7 and 12 in HANDOFF.md.
+A rule never tests for a particular Team, except to mirror something. Every phase keeps the PvP guard passing (`scenarios/leaks.ts`): what one Team does out of the other's sight must change nothing the other is sent. The two exceptions phase 2 left, bugs 7 and 12, were fixed in phase 3.

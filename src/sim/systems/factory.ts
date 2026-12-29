@@ -1,11 +1,11 @@
 // Belts and the buildings they feed. An item is a type and a place, and moving it never pays.
 
-import { TICK, TICKS_PER_SECOND } from '../basics.ts'
-import { isGood, ITEMS, type Item } from '../content/items.ts'
-import { buildingOf, type Recipe } from '../content/kinds.ts'
+import { distance, TICK, TICKS_PER_SECOND } from '../basics.ts'
+import { FUELS, isGood, ITEMS, type Item } from '../content/items.ts'
+import { buildingOf, takesItem, type Recipe } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { DIRS, hasTile, indexOf, onGrid, opposite, portsOf, sameTile, stepFrom, type Dir, type Tile } from '../shared/tiles.ts'
-import { footprint, type Building, type World } from '../world.ts'
+import { championOf, footprint, type Body, type Building, type World } from '../world.ts'
 import { takeLying } from './inventory.ts'
 import { rewardMade } from './rewards.ts'
 import { isBuilt, picked, roomFor } from './stats.ts'
@@ -16,20 +16,29 @@ export function buildingOn(world: World, tile: Tile): Building | null {
   return onGrid(world.map, tile) ? world.standing[indexOf(world.map, tile)]! : null
 }
 
-/** How much faster it runs. */
+/** How much faster it runs for good, which Belts do as well. */
 const haste = (world: World, building: Building): number => (picked(world, building, 'fastWorks') ? TUNING.factory.fastWorks : 1)
+
+/** How much faster a machine runs for what's near it now: an Overclock, or a Tinker who is a Foreman. */
+function pressed(world: World, building: Building, foremen: readonly Body[]): number {
+  const { overclock, foreman } = TUNING.growth
+  let times = building.overclockUntil > world.tick ? overclock.works : 1
+  if (foremen.some((it) => it.team === building.team && distance(it, building) < foreman.radius)) times *= foreman.times
+  return times
+}
 
 /** Ticks an item takes to cross a Belt. */
 export const crossingTicks = (times: number): number => TICKS_PER_SECOND / (TUNING.factory.beltTilesPerSecond * times)
 
 export function tickFactory(world: World): void {
+  const foremen = [...world.players.values()].filter((player) => player.picks.includes('foreman')).flatMap((player) => championOf(world, player.id) ?? [])
   for (const building of world.entities.values()) {
     if (building.shape !== 'building' || !isBuilt(building)) continue
     if (building.kind === 'belt') tickBelt(world, building)
     else if (building.kind === 'splitter') tickSplitter(world, building)
     else if (building.kind === 'underpass') tickUnderpass(world, building)
     const { makes } = buildingOf(building.kind)
-    if (makes) tickMaker(world, building, makes)
+    if (makes) tickMaker(world, building, makes, haste(world, building) * pressed(world, building, foremen))
   }
 }
 
@@ -110,13 +119,13 @@ export function receive(world: World, to: Building, item: Item, from: Building, 
     return true
   }
   const { takes } = buildingOf(to.kind)
-  if (!takes?.items.includes(item) || (to.stock[item] ?? 0) >= takes.each) return false
+  if (!takes || !takesItem(to.kind, item) || (to.stock[item] ?? 0) >= takes.each) return false
   if (!portsOf(to.kind, footprint(world.map, to), to.dir).in.some((port) => sameTile(port, at))) return false
   to.stock[item] = (to.stock[item] ?? 0) + 1
   return true
 }
 
-function tickMaker(world: World, building: Building, recipe: Recipe): void {
+function tickMaker(world: World, building: Building, recipe: Recipe, times: number): void {
   if (building.ready > 0) {
     const port = portsOf(building.kind, footprint(world.map, building), building.dir).out!
     const next = buildingOn(world, port)
@@ -124,14 +133,20 @@ function tickMaker(world: World, building: Building, recipe: Recipe): void {
   }
   if (building.work === null) {
     if (building.ready + recipe.amount > recipe.holds) return // backed up, so it stops earning
-    if (ITEMS.some((item) => (building.stock[item] ?? 0) < (recipe.from[item] ?? 0))) return
+    const lights = recipe.burns !== undefined && building.fuel === 0
+    // a fuel that's an ingredient as well only burns if there's one to spare
+    const fuel = lights ? FUELS.find(({ item }) => (building.stock[item] ?? 0) > (recipe.from[item] ?? 0)) : undefined
+    if (lights && !fuel) return
+    const needed = (item: Item): number => (recipe.from[item] ?? 0) + (fuel?.item === item ? 1 : 0)
+    if (ITEMS.some((item) => (building.stock[item] ?? 0) < needed(item))) return
     for (const item of ITEMS) {
-      const used = recipe.from[item]
+      const used = needed(item)
       if (used) building.stock[item] = building.stock[item]! - used
     }
+    if (recipe.burns !== undefined) building.fuel = (fuel ? recipe.burns * fuel.worth : building.fuel) - 1
     building.work = 0
   }
-  building.work += TICK * haste(world, building)
+  building.work += TICK * times
   if (building.work < recipe.seconds - ALMOST) return
   building.work = null
   building.ready += recipe.amount

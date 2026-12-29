@@ -5,10 +5,10 @@ import type { CombatTest } from './content/combat-test.ts'
 import { TUNING } from './content/tuning.ts'
 import type { GameMap } from './map/types.ts'
 import { applyOrder, orderKey, withoutOverruled, type Order } from './orders.ts'
-import { tickFlying } from './systems/abilities.ts'
+import { moves, tickFlying } from './systems/abilities.ts'
 import { tickBehavior } from './systems/behavior.ts'
 import { finishSites, tickSelfRepair } from './systems/building.ts'
-import { tickChampions, tickRaiders } from './systems/champions.ts'
+import { tickChampions, tickMedics, tickRaiders } from './systems/champions.ts'
 import { landHits } from './systems/combat.ts'
 import { tickEconomy } from './systems/economy.ts'
 import { tickFactory } from './systems/factory.ts'
@@ -16,6 +16,7 @@ import { fillCamp, tickBigMonster, tickCamps, tickMonsters } from './systems/mon
 import { setOff, tickMovement } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
 import { tickTowers } from './systems/towers.ts'
+import { tickTurrets } from './systems/turrets.ts'
 import { tickVision } from './systems/vision.ts'
 import { viewFor, witness, type View } from './view.ts'
 import { championOf, createWorld, type PlayerSetup, type Secret, type World } from './world.ts'
@@ -76,7 +77,9 @@ export function matchFrom(world: World): Match {
       tickBigMonster(world)
       tickChampions(world)
       tickRaiders(world)
-      // the Teams take turns at going first, for when both want one tile, and every Dash is before every other ability
+      tickMedics(world)
+      tickTurrets(world)
+      // the Teams take turns at going first, for when both want one tile, and everything that moves its Champion is before every other ability
       const players = [...world.players.values()]
       const queue: [PlayerId, Order][] = []
       const given = new Map(players.map((player) => [player.id, withoutOverruled(world, player, [...(waiting.get(player.id)?.values() ?? [])])]))
@@ -85,7 +88,7 @@ export function matchFrom(world: World): Match {
           for (const player of players) {
             if ((player.team === world.tick % 2) !== first) continue
             for (const order of given.get(player.id)!)
-              if ((order.type === 'cast' && player.abilities[order.slot] === 'dash') === dashes) queue.push([player.id, order])
+              if ((order.type === 'cast' && moves(player, order.slot)) === dashes) queue.push([player.id, order])
           }
         }
       }

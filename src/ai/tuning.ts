@@ -42,6 +42,14 @@ export const AI = {
     /** How many places it tries for a machine, and how many that work it compares. */
     tries: 90,
     compare: 5,
+    /** Iron feeds most of what comes after, so its Smelter stands this many tiles off. */
+    roomToTap: 7.5,
+    /** Tiles one plan may look at before it makes do with what it has. */
+    mostEffort: 60_000,
+    /** How many places along the lines it tries tapping, one a look. */
+    taps: 6,
+    /** Orders it sends in one look: a tick takes only so many lines from anyone. */
+    ordersALook: { all: 12, lines: 4 },
     searchRound: 9,
     /** A building that stands alone looks this far round where it's wanted. */
     spotRound: 15,
@@ -54,6 +62,7 @@ export const AI = {
     towerEvery: 100,
     expandAfter: 240,
     advanceAfter: 200,
+    metalAfter: 240,
     /** A replaced Belt's items go in the inventory, so it empties that at the Core now and then. */
     handInAt: 8,
     expandWith: 260,
@@ -71,12 +80,23 @@ export const AI = {
     minimum: 3,
     minimumEachMinute: 1.3,
     queued: 2,
+    /** Siege engines set the pace: the rest stay this far ahead of them, to see for them and to be hit first. */
+    escort: 170,
+    /** An army going elsewhere stays this far from the big monster. */
+    roundMonster: 330,
+    siegeFrom: 420,
+    /** They go for the base itself, and home again once this share of their escort is left. */
+    siegeRound: 640,
+    retreatWithSiege: 0.4,
+    siegeWith: 8,
+    /** Late on, this share of an army is for breaking a base. */
+    siegeLate: { after: 720, share: 0.2 },
     /** Where it stops short of what it attacks. */
     shortBy: 70,
     forgetAfter: 60,
     lateCore: 600,
     /** Population it wants for the big monster, and for each one that has fallen. */
-    bigMonster: { base: 8, each: 4, healthy: 0.6 },
+    bigMonster: { base: 8, each: 4, wary: 10, healthy: 0.6 },
   },
   /** For teammates, and for every Team if the Lobby says so. */
   roles: {
@@ -99,5 +119,7 @@ export const AI = {
     meteor: 450,
     bruteFromLevel: 4,
     scoutEvery: 100,
+    /** How far ahead of its siege engines it walks. */
+    withSiege: 120,
   },
 } as const

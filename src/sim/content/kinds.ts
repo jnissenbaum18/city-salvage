@@ -13,11 +13,11 @@
 //   time      seconds to build or train
 //   priority  added to the distance when bodies choose what to hit, so that higher is hit later
 
-import type { Counts, Item } from './items.ts'
+import { isFuel, type Counts, type Good, type Item } from './items.ts'
 import type { NodeKind } from './map.ts'
 import type { TalentId } from './talents.ts'
 
-export type Cost = { gold: number; stone?: number; planks?: number; steel?: number }
+export type Cost = { gold: number } & Partial<Record<Good, number>>
 
 export type Attack = {
   damage: number
@@ -34,7 +34,8 @@ type Common = { name: string; health: number; sight: number; value: number; atta
 /** Something that walks. */
 export type BodyStats = Common & {
   shape: 'body'
-  role: 'champion' | 'army' | 'builder' | 'monster'
+  /** A turret stands where a Champion put it until it wears out, and takes no Orders. */
+  role: 'champion' | 'army' | 'builder' | 'monster' | 'turret'
   speed: number
   /** No wider than a tile, so that every tile centre is safe to stand on. */
   radius: number
@@ -46,6 +47,8 @@ export type BodyStats = Common & {
   kites?: true
   /** What it goes for first, when it chooses. */
   prefers?: 'raiding' | 'buildings'
+  /** It never chooses anything else. */
+  only?: 'buildings'
   /** How big it is to hit, where that's more than it takes up. */
   girth?: number
 }
@@ -57,6 +60,8 @@ export type Recipe = {
   seconds: number
   /** Used up as a cycle starts. */
   from: Counts
+  /** It needs a fire as well: a coal lasts this many cycles, and a log half as many. Without either it stops. */
+  burns?: number
   /** What its output buffer holds. It stops when the next cycle wouldn't fit. */
   holds: number
 }
@@ -71,6 +76,8 @@ export type BuildingStats = Common & {
   ownPass?: true
   /** Placed by dragging. */
   line?: true
+  /** It's carried as this and set down by its Champion, and goes up by itself. Its cost is for making one. */
+  item?: Item
   /** Goes only on this node, with all of itself. */
   on?: NodeKind
   /** Goes beside this node, and not on it. */
@@ -86,18 +93,44 @@ export type BuildingStats = Common & {
 
 export const BODIES = {
   champion: {
-    shape: 'body', role: 'champion', name: 'Champion', health: 620, speed: 128, radius: 13, sight: 330, value: 150,
-    attack: { damage: 24, cooldown: 0.8, reach: 125, againstBuildings: 0.7, against: { catapult: 1.5 } },
+    shape: 'body', role: 'champion', name: 'Captain', health: 620, speed: 128, radius: 13, sight: 330, value: 150,
+    attack: { damage: 24, cooldown: 0.8, reach: 125, againstBuildings: 0.7, against: { catapult: 1.5, trebuchet: 1.5 } },
+  },
+  bulwark: {
+    shape: 'body', role: 'champion', name: 'Bulwark', health: 880, speed: 118, radius: 15, sight: 330, value: 150,
+    attack: { damage: 22, cooldown: 1, reach: 62, againstBuildings: 0.8, against: { catapult: 1.5, trebuchet: 1.5 } },
+  },
+  longshot: {
+    shape: 'body', role: 'champion', name: 'Longshot', health: 450, speed: 126, radius: 12, sight: 350, value: 150,
+    attack: { damage: 29, cooldown: 1.1, reach: 215, againstBuildings: 0.6, against: { catapult: 1.5, trebuchet: 1.5 } },
+  },
+  mender: {
+    shape: 'body', role: 'champion', name: 'Mender', health: 540, speed: 130, radius: 12, sight: 330, value: 150,
+    attack: { damage: 17, cooldown: 0.9, reach: 155, againstBuildings: 0.6, against: { catapult: 1.5, trebuchet: 1.5 } },
+  },
+  tinker: {
+    shape: 'body', role: 'champion', name: 'Tinker', health: 560, speed: 124, radius: 13, sight: 330, value: 150,
+    attack: { damage: 20, cooldown: 0.9, reach: 125, againstBuildings: 0.9, against: { catapult: 1.5, trebuchet: 1.5 } },
+  },
+  turret: {
+    shape: 'body', role: 'turret', name: 'Turret', health: 190, speed: 0, radius: 11, sight: 220, value: 10,
+    about: "A Tinker's. It wears out by itself.",
+    attack: { damage: 11, cooldown: 0.7, reach: 180, againstBuildings: 0.6 },
+  },
+  mortar: {
+    shape: 'body', role: 'turret', name: 'Mortar', health: 420, speed: 0, radius: 16, sight: 340, value: 30,
+    about: "A Tinker's. It outranges Towers, and wears out by itself.",
+    attack: { damage: 44, cooldown: 2, reach: 335, splash: 55, againstBuildings: 1.7, against: { champion: 0.7 } },
   },
   grunt: {
     shape: 'body', role: 'army', name: 'Grunt', health: 105, speed: 92, radius: 9, sight: 230, value: 35,
     population: 1, cost: { gold: 35 }, time: 7,
     about: 'Cheap and quick. Towers and Slam beat a crowd of them.',
-    attack: { damage: 8, cooldown: 0.9, reach: 64.5, againstBuildings: 0.6, against: { archer: 1.35, shieldbearer: 1.3, catapult: 1.3 } },
+    attack: { damage: 8, cooldown: 0.9, reach: 64.5, againstBuildings: 0.6, against: { archer: 1.35, shieldbearer: 1.3, catapult: 1.3, trebuchet: 1.3 } },
   },
   giant: {
     shape: 'body', role: 'army', name: 'Giant', health: 760, speed: 66, radius: 18, sight: 230, value: 190,
-    population: 4, cost: { gold: 120, stone: 15, planks: 15 }, time: 18, needs: 'giants',
+    population: 4, cost: { gold: 120, stone: 10, weapons: 3 }, time: 18, needs: 'giants',
     about: 'Slow and strong. Beats Towers and buildings, and Towers barely hurt it. Archers beat it.',
     attack: { damage: 42, cooldown: 1.5, reach: 49, splash: 34, againstBuildings: 1.6, against: { shieldbearer: 1.6 } },
   },
@@ -109,13 +142,13 @@ export const BODIES = {
   },
   outrider: {
     shape: 'body', role: 'army', name: 'Outrider', health: 170, speed: 152, radius: 10, sight: 280, value: 70,
-    population: 2, cost: { gold: 75 }, time: 10, needs: 'outriders', prefers: 'raiding',
+    population: 2, cost: { gold: 65, weapons: 2 }, time: 10, needs: 'outriders', prefers: 'raiding',
     about: 'Fast, and goes for Belts, factories and Builders first. Towers and Shieldbearers stop it.',
-    attack: { damage: 14, cooldown: 0.9, reach: 45, against: { catapult: 2, healer: 1.5, builder: 1.5, archer: 1.2 } },
+    attack: { damage: 14, cooldown: 0.9, reach: 45, against: { catapult: 2, trebuchet: 2, healer: 1.5, builder: 1.5, archer: 1.2 } },
   },
   shieldbearer: {
     shape: 'body', role: 'army', name: 'Shieldbearer', health: 430, speed: 88, radius: 12, sight: 230, value: 80,
-    population: 2, cost: { gold: 80 }, time: 11, needs: 'shieldbearers',
+    population: 2, cost: { gold: 65, plates: 2 }, time: 11, needs: 'shieldbearers',
     about: 'Takes a third of the damage from arrows. Giants and crowds of Grunts beat it.',
     attack: { damage: 11, cooldown: 1.1, reach: 44, against: { outrider: 1.6, archer: 1.5 } },
   },
@@ -127,11 +160,23 @@ export const BODIES = {
   },
   catapult: {
     shape: 'body', role: 'army', name: 'Catapult', health: 280, speed: 58, radius: 16, sight: 430, value: 170,
-    population: 3, cost: { gold: 170 }, time: 16, needs: 'catapults', prefers: 'buildings',
+    population: 3, cost: { gold: 140, parts: 3 }, time: 16, needs: 'catapults', prefers: 'buildings',
     about: 'Shells buildings from further than any Tower reaches. Weak against Units, and helpless up close.',
     attack: {
       damage: 62, cooldown: 3.4, reach: 348, splash: 40, againstBuildings: 2,
       against: { grunt: 0.35, archer: 0.35, outrider: 0.25, healer: 0.35, shieldbearer: 0.3, giant: 0.45, champion: 0.35, builder: 0.35, beast: 0.4, brute: 0.4, bigMonster: 0.4 },
+    },
+  },
+  trebuchet: {
+    shape: 'body', role: 'army', name: 'Trebuchet', health: 900, speed: 46, radius: 19, sight: 300, value: 260,
+    population: 4, cost: { gold: 200, planks: 15, parts: 3 }, time: 22, needs: 'trebuchets', prefers: 'buildings', only: 'buildings',
+    about: 'Brings down a base from further than anything in it can shoot. It throws further than it sees, so someone has to go and look. Slow, and it never aims at Units, so it needs guarding.',
+    attack: {
+      damage: 160, cooldown: 5, reach: 500, splash: 60, againstBuildings: 3,
+      against: {
+        grunt: 0.2, archer: 0.2, outrider: 0.15, healer: 0.2, shieldbearer: 0.2, giant: 0.3, catapult: 0.3, trebuchet: 0.3, champion: 0.2, builder: 0.2,
+        turret: 0.5, mortar: 0.5, beast: 0.25, brute: 0.25, bigMonster: 0.25,
+      },
     },
   },
   bigMonster: {
@@ -182,8 +227,8 @@ export const BUILDINGS = {
   },
   wall: {
     shape: 'building', name: 'Wall', health: 300, size: 1, sight: 170, priority: 900, value: 5,
-    cost: { gold: 4, stone: 2 }, time: 1, line: true, ownPass: true,
-    about: 'Drag to place a line. Your own Team walks through, and enemies have to break it.',
+    cost: { gold: 0, stone: 2 }, time: 1, line: true, ownPass: true, item: 'wall',
+    about: 'Made of stone at your Core or a Storage, carried, and set down anywhere near your Champion. Your own Team walks through, and enemies have to break it.',
   },
   belt: {
     shape: 'building', name: 'Belt', health: 50, size: 1, sight: 70, priority: 900, value: 1,
@@ -240,17 +285,78 @@ export const BUILDINGS = {
     about: 'Shoots far and hard, but only with arrows: one a shot. A Belt brings them to its green arrow.',
     attack: { damage: 34, cooldown: 1, reach: 328, against: { shieldbearer: 0.33, outrider: 1.3 } },
   },
+  ironMine: {
+    shape: 'building', name: 'Iron Mine', health: 340, size: 2, sight: 170, priority: 260, value: 60,
+    cost: { gold: 60 }, time: 6, on: 'iron', needs: 'engineer',
+    makes: { item: 'ore', amount: 1, seconds: 2.1, from: {}, holds: 3 },
+    about: 'Goes on iron and digs up ore for a Smelter.',
+  },
+  coalPit: {
+    shape: 'building', name: 'Coal Pit', health: 340, size: 2, sight: 170, priority: 260, value: 60,
+    cost: { gold: 60 }, time: 6, on: 'coal', needs: 'engineer',
+    makes: { item: 'coal', amount: 1, seconds: 2.1, from: {}, holds: 3 },
+    about: 'Goes on coal. Every machine that works metal burns it, so split this line between them.',
+  },
+  smelter: {
+    shape: 'building', name: 'Smelter', health: 400, size: 2, sight: 170, priority: 260, value: 80,
+    cost: { gold: 80, stone: 10 }, time: 8, needs: 'engineer',
+    takes: { items: ['ore', 'coal'], each: 6 },
+    makes: { item: 'iron', amount: 1, seconds: 2, from: { ore: 1 }, burns: 2, holds: 3 },
+    about: 'The start of everything metal.',
+  },
   steelworks: {
     shape: 'building', name: 'Steelworks', health: 420, size: 2, sight: 170, priority: 260, value: 130,
     cost: { gold: 130, stone: 20, planks: 20 }, time: 10, needs: 'steelworks',
-    takes: { items: ['stone', 'planks'], each: 4 },
-    makes: { item: 'steel', amount: 1, seconds: 3, from: { stone: 1, planks: 1 }, holds: 3 },
-    about: 'Turns a stone and a plank into steel. Either green arrow takes either. 5 XP an item.',
+    takes: { items: ['iron', 'coal'], each: 6 },
+    makes: { item: 'steel', amount: 1, seconds: 3, from: { iron: 1, coal: 1 }, burns: 4, holds: 3 },
+    about: 'Its steel has coal in it as well as burning it.',
+  },
+  gearworks: {
+    shape: 'building', name: 'Gearworks', health: 400, size: 2, sight: 170, priority: 260, value: 90,
+    cost: { gold: 85, stone: 10 }, time: 8, needs: 'engineer',
+    takes: { items: ['iron', 'coal'], each: 6 },
+    makes: { item: 'gears', amount: 1, seconds: 2, from: { iron: 1 }, burns: 4, holds: 3 },
+    about: "Gears can't be stored: they go straight to a Siege Works.",
+  },
+  shellworks: {
+    shape: 'building', name: 'Shellworks', health: 400, size: 2, sight: 170, priority: 260, value: 95,
+    cost: { gold: 90, stone: 10 }, time: 8, needs: 'engineer',
+    takes: { items: ['iron', 'coal'], each: 6 },
+    makes: { item: 'shell', amount: 2, seconds: 2.6, from: { iron: 1, coal: 1 }, burns: 4, holds: 6 },
+    about: 'Shells go by Belt to a Cannon Tower.',
+  },
+  weaponsmith: {
+    shape: 'building', name: 'Weaponsmith', health: 560, size: 3, sight: 170, priority: 260, value: 120,
+    cost: { gold: 120, stone: 15, planks: 10 }, time: 10, needs: 'engineer',
+    takes: { items: ['iron', 'planks', 'coal'], each: 6 },
+    makes: { item: 'weapons', amount: 1, seconds: 2.6, from: { iron: 1, planks: 1 }, burns: 4, holds: 3 },
+    about: 'Weapons arm Giants and Outriders, and make level 3 weapons for Champions.',
+  },
+  armorer: {
+    shape: 'building', name: 'Armorer', health: 560, size: 3, sight: 170, priority: 260, value: 150,
+    cost: { gold: 150, stone: 20, planks: 15 }, time: 11, needs: 'steelworks',
+    takes: { items: ['steel', 'planks', 'coal'], each: 6 },
+    makes: { item: 'plates', amount: 2, seconds: 3.6, from: { steel: 1, planks: 1 }, burns: 4, holds: 4 },
+    about: 'Armor plates equip Shieldbearers, and make level 3 armor for Champions.',
+  },
+  siegeWorks: {
+    shape: 'building', name: 'Siege Works', health: 560, size: 3, sight: 170, priority: 260, value: 140,
+    cost: { gold: 140, stone: 20, planks: 15 }, time: 11, needs: 'engineer',
+    takes: { items: ['gears', 'planks', 'coal'], each: 6 },
+    makes: { item: 'parts', amount: 1, seconds: 3, from: { gears: 1, planks: 1 }, burns: 4, holds: 3 },
+    about: 'Siege parts build Catapults and Trebuchets.',
+  },
+  cannonTower: {
+    shape: 'building', name: 'Cannon Tower', health: 760, size: 2, sight: 330, priority: 60, value: 160,
+    cost: { gold: 140, stone: 25, iron: 10 }, time: 12, needs: 'engineer', shoots: 'shell',
+    takes: { items: ['shell'], each: 16 },
+    about: 'Its shells burst and break Giants and crowds, but it needs them: one a shot. A Belt brings them to its green arrow.',
+    attack: { damage: 62, cooldown: 2, reach: 310, splash: 62, against: { giant: 1.4, outrider: 0.6, champion: 0.7 } },
   },
   forge: {
     shape: 'building', name: 'Forge', health: 420, size: 2, sight: 170, priority: 260, value: 130,
     cost: { gold: 110, stone: 25, planks: 25 }, time: 10, needs: 'engineer',
-    about: 'Lets everyone on the Team buy level 2 and 3 weapons and armor, and level 4 with steel.',
+    about: 'Lets everyone on the Team buy weapons and armor past level 1, with iron and what it becomes.',
   },
   storage: {
     shape: 'building', name: 'Storage', health: 420, size: 2, sight: 260, priority: 260, value: 50,
@@ -267,13 +373,29 @@ const KINDS: Record<Kind, BodyStats | BuildingStats> = { ...BODIES, ...BUILDINGS
 
 export const BODY_KINDS = Object.keys(BODIES) as BodyKind[]
 export const BUILDING_KINDS = Object.keys(BUILDINGS) as BuildingKind[]
-/** What a Player may ask a Builder for. */
-export const BUILDABLE = BUILDING_KINDS.filter((kind) => kindOf(kind).cost !== undefined)
 /** What a Barracks trains. */
 export const TRAINABLE = BODY_KINDS.filter((kind) => kindOf(kind).cost !== undefined)
 
 export function kindOf(kind: Kind): BodyStats | BuildingStats {
   return KINDS[kind]
 }
+/** What an attack does to this kind, times. Something good against Champions is good against every hero. */
+export function againstKind({ against }: Attack, kind: Kind): number {
+  const stats = kindOf(kind)
+  return against?.[kind] ?? (stats.shape === 'body' && stats.role === 'champion' ? against?.['champion'] : undefined) ?? 1
+}
 export const bodyOf = (kind: BodyKind): BodyStats => BODIES[kind]
 export const buildingOf = (kind: BuildingKind): BuildingStats => BUILDINGS[kind]
+
+/** What's put down by clicking the map: paid for there, or carried there. */
+export const BUILDABLE = BUILDING_KINDS.filter((kind) => kindOf(kind).cost !== undefined)
+/** What's carried as an item first. */
+export const CARRIED = BUILDING_KINDS.filter((kind) => buildingOf(kind).item !== undefined)
+/** What setting this item down puts there, if it can be. */
+export const placedBy = (item: Item): BuildingKind | null => CARRIED.find((kind) => buildingOf(kind).item === item) ?? null
+
+/** Whether a building has a use for it, as an ingredient or to burn. Any of its inputs takes either. */
+export function takesItem(kind: BuildingKind, item: Item): boolean {
+  const { takes, makes } = buildingOf(kind)
+  return takes !== undefined && (takes.items.includes(item) || (makes?.burns !== undefined && isFuel(item)))
+}

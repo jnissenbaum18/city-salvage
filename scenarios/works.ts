@@ -96,16 +96,16 @@ export const works: Scenarios = {
     same('used', tower.stock.arrow, 0)
   },
 
-  'a steel line delivers, taking stone and planks at either input': () => {
+  'a steel line delivers, taking iron and coal at either input': () => {
     for (const swapped of [false, true]) {
       const it = yard()
-      it.stand('steelworks', it.spot(3, 1))
+      it.stand('steelworks', it.spot(3, 1)).stock.coal = 1
       const a = it.stand('belt', it.spot(2, 1))
       const b = it.stand('belt', it.spot(2, 2))
       it.stand('belt', it.spot(5, 1))
       it.stand('storage', it.spot(6, 1))
-      a.carried = { item: swapped ? 'planks' : 'stone', since: 0, dir: 0, from: null }
-      b.carried = { item: swapped ? 'stone' : 'planks', since: 0, dir: 0, from: null }
+      a.carried = { item: swapped ? 'coal' : 'iron', since: 0, dir: 0, from: null }
+      b.carried = { item: swapped ? 'iron' : 'coal', since: 0, dir: 0, from: null }
       it.run(6)
       same('steel', it.world.teams[0].goods.steel, 1)
       near('one item of XP', it.player().xp, 5, 1e-6)

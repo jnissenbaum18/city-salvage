@@ -5,7 +5,9 @@ import type { Changes } from './changes.ts'
 import { listOf, maybe, number, object, oneOf, orNull, tagged, text, whole, type Check } from './checks.ts'
 import type { EntityId, PlayerId, Point, TeamId } from './sim/basics.ts'
 import { SLOTS, type Slot } from './sim/content/abilities.ts'
-import { BUILDABLE, TRAINABLE, type BodyKind, type BuildingKind } from './sim/content/kinds.ts'
+import { HEROES, type HeroKind } from './sim/content/heroes.ts'
+import { ITEMS, type Item } from './sim/content/items.ts'
+import { BUILDABLE, CARRIED, TRAINABLE, type BodyKind, type BuildingKind } from './sim/content/kinds.ts'
 import { BRANCHES, TALENT_IDS, type Branch, type TalentId } from './sim/content/talents.ts'
 import { GEAR, type GearKind } from './sim/shared/prices.ts'
 import { DIRS, type Dir, type Tile } from './sim/shared/tiles.ts'
@@ -20,6 +22,8 @@ export type ToServer =
   /** The browser keeps the token, to come back as the same person. */
   | { type: 'join'; room: string; token: string; name: string; team: TeamId | null }
   | { type: 'name'; name: string }
+  /** Who your Champion is, before a match. */
+  | { type: 'hero'; hero: HeroKind }
   /** Move yourself to an open seat. */
   | { type: 'sit'; team: TeamId; seat: number }
   /** Host only. */
@@ -36,6 +40,8 @@ export type ToServer =
   | { type: 'speed'; speed: Speed }
   /** Host only. For when AI plays that seat. */
   | { type: 'setLean'; team: TeamId; seat: number; lean: Branch | null }
+  /** Host only. For when AI plays that seat. */
+  | { type: 'setSeatHero'; team: TeamId; seat: number; hero: HeroKind | null }
   /** Host only. After a match is over, it starts the next. */
   | { type: 'start' }
   /** Host only. */
@@ -88,17 +94,21 @@ const order = tagged<Order>({
   gift: { player: whole(0, 2 * TUNING.maxTeamSize - 1) as Check<PlayerId>, gold: whole(1, 1e5) },
   work: { target: id },
   handIn: { target: id },
+  trade: { target: id, item: oneOf<Item>(...ITEMS), count: whole(1, TUNING.inventory.holds), into: oneOf<boolean>(true, false) },
+  make: { kind: oneOf<BuildingKind>(...CARRIED), count: whole(1, TUNING.inventory.holds) },
   pickUp: { to: point },
 })
 
 const toServer: Check<ToServer> = tagged<ToServer>({
   join: { room: text(32), token: text(64), name: text(24), team: orNull(team) },
   name: { name: text(24) },
+  hero: { hero: oneOf<HeroKind>(...HEROES) },
   sit: { team, seat },
   setSeat: { team, seat, kind: oneOf<SeatKind>('open', 'ai', 'closed') },
   setTest: { test: oneOf<CombatTest>('off', 'dash', 'warCry') },
   setDifficulty: { difficulty: oneOf<Difficulty>(...DIFFICULTIES) },
   setLean: { team, seat, lean: orNull(oneOf<Branch>(...BRANCHES)) },
+  setSeatHero: { team, seat, hero: orNull(oneOf<HeroKind>(...HEROES)) },
   setRoles: { roles: oneOf<boolean>(true, false) },
   pause: { paused: oneOf<boolean>(true, false) },
   speed: { speed: oneOf<Speed>(...SPEEDS) },

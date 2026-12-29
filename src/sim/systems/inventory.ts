@@ -2,16 +2,19 @@
 //
 //   a removed building's items go to whoever removed it, and if they don't fit it can't be removed
 //   a destroyed building's land on the ground
-//   there's no dropping, and dying keeps everything, or removal would farm XP without end
+//   what can stand on the map is made from goods and set down from here (building.ts)
+//   there's no dropping anything else, and dying keeps everything, or removal would farm XP without end
 
 import { distance } from '../basics.ts'
-import { countOf, isGood, ITEMS, type Counts, type Item } from '../content/items.ts'
-import { buildingOf } from '../content/kinds.ts'
+import { countOf, isGood, ITEMS, ITEM_NAMES, type Counts, type Item } from '../content/items.ts'
+import { buildingOf, takesItem, type BuildingKind } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { tileCentre } from '../map/terrain.ts'
 import { indexOf, onGrid, tilesOf } from '../shared/tiles.ts'
-import { footprint, type Body, type Building, type Player, type World } from '../world.ts'
-import { SAME, wins } from './geometry.ts'
+import { priceOf } from '../shared/prices.ts'
+import { championOf, footprint, type Body, type Building, type Move, type Player, type World } from '../world.ts'
+import { tryPay } from './economy.ts'
+import { gapTo, SAME, wins } from './geometry.ts'
 import { tellPlayer } from './notices.ts'
 import { isBuilt, roomFor } from './stats.ts'
 
@@ -38,6 +41,31 @@ export function stow(player: Player, items: Counts): void {
     const count = items[item]
     if (count) player.inventory[item] = (player.inventory[item] ?? 0) + count
   }
+}
+
+export function useUp(player: Player, item: Item, count: number): void {
+  const left = (player.inventory[item] ?? 0) - count
+  if (left > 0) player.inventory[item] = left
+  else delete player.inventory[item]
+}
+
+/** Makes what's carried, out of the Team's goods, straight into the inventory. Nothing's earned by it: no building made it. */
+export function make(world: World, player: Player, kind: BuildingKind, count: number): string | null {
+  const { item, name } = buildingOf(kind)
+  if (!item) return "That can't be made by hand"
+  const champion = championOf(world, player.id)
+  if (!champion) return 'Your Champion is down'
+  const near = [...world.entities.values()].some((it) =>
+    it.shape === 'building' && it.team === player.team && (it.kind === 'core' || it.kind === 'storage') && isBuilt(it) && gapTo(world.map, champion, it) < TUNING.inventory.make)
+  if (!near) return `${name}s are made beside your Core or a Storage`
+  const price = priceOf(player.picks, kind)
+  for (let made = 0; made < count; made++) {
+    if (spaceIn(player) < 1) return made ? null : 'Your inventory is full'
+    const short = tryPay(world, player, price)
+    if (short) return made ? null : short
+    player.inventory[item] = (player.inventory[item] ?? 0) + 1
+  }
+  return null
 }
 
 /** What a destroyed building held, spread over where it stood. */
@@ -89,27 +117,61 @@ export function pickUp(world: World, player: Player, champion: Body): void {
   }
 }
 
+const isStore = (building: Building): boolean => building.kind === 'core' || building.kind === 'storage'
+
+/** How many more of something a building would take. */
+function spaceFor(world: World, building: Building, item: Item): number {
+  if (isStore(building)) return isGood(item) ? Math.floor(roomFor(world, world.teams[building.team]) - world.teams[building.team].goods[item]) : 0
+  const { takes } = buildingOf(building.kind)
+  return takes && takesItem(building.kind, item) ? takes.each - (building.stock[item] ?? 0) : 0
+}
+
+function putIn(world: World, player: Player, building: Building, item: Item, most: number): number {
+  const count = Math.min(player.inventory[item] ?? 0, most, spaceFor(world, building, item))
+  if (count <= 0) return 0
+  if (isStore(building) && isGood(item)) world.teams[building.team].goods[item] += count
+  else building.stock[item] = (building.stock[item] ?? 0) + count
+  useUp(player, item, count)
+  return count
+}
+
+/** What waits to be used first, then what has been made. It can't farm XP: it all has to fit in an inventory, and leaves that only by being used. */
+function takeOut(world: World, player: Player, building: Building, item: Item, most: number): number {
+  const { goods } = world.teams[building.team]
+  const made = buildingOf(building.kind).makes?.item === item
+  const there = isStore(building) ? (isGood(item) ? Math.floor(goods[item]) : 0) : (building.stock[item] ?? 0) + (made ? building.ready : 0)
+  const count = Math.min(there, most, spaceIn(player))
+  if (count <= 0) return 0
+  if (isStore(building) && isGood(item)) goods[item] -= count
+  else {
+    const waiting = Math.min(count, building.stock[item] ?? 0)
+    if (waiting) building.stock[item] = building.stock[item]! - waiting
+    building.ready -= count - waiting
+  }
+  player.inventory[item] = (player.inventory[item] ?? 0) + count
+  return count
+}
+
+/** Near enough to reach into. */
+export const reachesInto = (world: World, champion: Body, building: Building): boolean => gapTo(world.map, champion, building) <= TUNING.inventory.reach
+
+/** Anyone on the Team may, whoever owns the building: as in Factorio, James says. */
+export function trade(world: World, player: Player, building: Building, { item, count, into }: Move): void {
+  if (building.team !== player.team || !isBuilt(building)) return
+  const { name } = buildingOf(building.kind)
+  if (into) {
+    if (putIn(world, player, building, item, count) || !player.inventory[item]) return
+    const uses = isStore(building) ? isGood(item) : takesItem(building.kind, item)
+    tellPlayer(world, player.id, uses ? `The ${name} has no room for more ${ITEM_NAMES[item]}` : `The ${name} has no use for ${ITEM_NAMES[item]}`)
+  } else if (!takeOut(world, player, building, item, count) && spaceIn(player) === 0) {
+    tellPlayer(world, player.id, 'Your inventory is full')
+  }
+}
+
 /** A Champion empties what it can into a building: goods into Core and Storage, the rest where it's used. */
 export function handIn(world: World, player: Player, building: Building): void {
   if (building.team !== player.team || !isBuilt(building)) return
-  const team = world.teams[player.team]
-  const stores = building.kind === 'core' || building.kind === 'storage'
-  const { takes } = buildingOf(building.kind)
-  const room = stores ? roomFor(world, team) : 0
   let moved = 0
-  for (const item of ITEMS) {
-    const have = player.inventory[item] ?? 0
-    if (!have) continue
-    let space = 0
-    if (stores && isGood(item)) space = Math.floor(room - team.goods[item])
-    else if (takes?.items.includes(item)) space = takes.each - (building.stock[item] ?? 0)
-    const count = Math.min(have, space)
-    if (count <= 0) continue
-    if (stores && isGood(item)) team.goods[item] += count
-    else building.stock[item] = (building.stock[item] ?? 0) + count
-    if (count === have) delete player.inventory[item]
-    else player.inventory[item] = have - count
-    moved += count
-  }
+  for (const item of ITEMS) moved += putIn(world, player, building, item, Infinity)
   if (!moved) tellPlayer(world, player.id, `The ${buildingOf(building.kind).name} has no use or room for what you carry`)
 }
