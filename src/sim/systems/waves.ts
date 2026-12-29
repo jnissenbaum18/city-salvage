@@ -93,6 +93,7 @@ function raid(world: World, body: Body, wave: Raid, trips: Trip[]): void {
   }
 
   let target = body.target === null ? undefined : world.entities.get(body.target)
+  if (!target) body.target = null
   if (target?.shape === 'body' && gapTo(world.map, body, target) > WAVES.hitBack) target = undefined
   if (target && (distance(body, body.post) > WAVES.leash || cannotReach(world, body, target))) {
     // led away, or no way to it: on with what it came for

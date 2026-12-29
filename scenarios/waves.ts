@@ -165,6 +165,18 @@ export const waves: Scenarios = {
     check('went on', away(beast, coreOf(world, 0)) < 300 || !world.entities.has(beast.id))
   },
 
+  'after breaking something far from where it turned aside, it still turns on whoever comes near': () => {
+    const { world, match } = empty()
+    world.waves.nextAt = Infinity
+    const beast = raider(world, 'beast', MIDDLE)
+    beast.post = { x: MIDDLE.x + WAVES.leash + 50, y: MIDDLE.y }
+    beast.target = 1 as EntityId // gone
+    const grunt = addBody(world, 'grunt', 0, BLUE, { x: MIDDLE.x - 100, y: MIDDLE.y })
+    grunt.readyAt = Infinity
+    run(match, 1)
+    same('the Grunt', beast.target, grunt.id)
+  },
+
   'nobody can lead a wave away': () => {
     const { world, match } = empty()
     world.waves.nextAt = Infinity
