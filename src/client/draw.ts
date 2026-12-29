@@ -346,7 +346,8 @@ function drawFlying(g: G, { known, viewAt, now }: Scene): void {
 function drawRally(g: G, { known, selection, mode }: Scene): void {
   const { view } = known
   const mine = view.entities.filter((e) => e.owner === view.you.player && selection.has(e.id))
-  if (mode?.aim !== 'rally' && !mine.some((e) => bodyRole(e.kind) === 'army' || e.kind === 'barracks')) return
+  const core = view.entities.some((e) => e.kind === 'core' && e.team === view.you.team && selection.has(e.id))
+  if (mode?.aim !== 'rally' && !core && !mine.some((e) => bodyRole(e.kind) === 'army' || e.kind === 'barracks')) return
   const at = mine.find((e) => e.inside?.rally)?.inside?.rally ?? view.you.rally
   flag(g, at.x, at.y * SLANT, 36, '#6dff9c', 20)
   label(g, 'Rally', at.x, at.y * SLANT + 14, '#c9ffdc', 11)

@@ -136,7 +136,8 @@
   #held img { width: 34px; height: 34px; filter: drop-shadow(0 3px 3px rgba(0,0,0,.5)); }
   #selected small { font-size: 11px; }
   #selected .recipe { color: #d5dbe5; }
-  .jobs { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 2px; }
+  .jobs { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; margin-top: 2px; }
+  span.job { max-width: 100%; overflow: hidden; border-radius: 3px; background: #2c3443; color: var(--dim); text-overflow: ellipsis; white-space: nowrap; }
   .job, .repair { padding: 1px 4px; font-size: 11px; }
 
   /* placing and removing get the map */
@@ -280,6 +281,7 @@
   <h2>How to play</h2>
   <p>Destroy the other Team's Core. Everyone picks a hero for their Champion in the lobby, each with its own abilities and Hero talents, and spends points in three Branches: Hero, Army and Engineer. Each Level gives a point.</p>
   <p><b>Earning.</b> Every item a building makes gives 5 XP, at every step of a chain, and no gold. A Gold Mine gives gold and 10 XP. Kills give gold and XP, and hits give nothing. The earner keeps half, and the other half is shared over the Team.</p>
+  <p><b>Army.</b> Your Core trains Units from the start: one of each kind at a time, for the whole Team, so a second Grunt waits its turn. Click the Core to see what's training, or to cancel yours. A Barracks (K) trains more at once. New Units go to your Rally point (Y).</p>
   <p><b>Factories.</b> Put a Quarry on rock, then drag Belts from it to a Masonry, and from there to your Core. A Lumber Camp beside a forest and a Sawmill do the same for planks. Green arrows are inputs and orange are outputs. Build only on free tiles your Team can see, and never on a forest.</p>
   <p><b>Items.</b> What's in a building you remove goes into your inventory, which holds 20. If it doesn't fit, it can't be removed. <b>I</b> opens it. Click any of your Team's buildings to see inside it, and drag between the two: coal into a Smelter, say, or iron out of it. Your Champion carries it there. Or right-click a building to hand in everything it takes. What's in a destroyed building lands on the ground: right-click it to pick it up.</p>
   <p><b>Walls</b> are made of stone in your inventory (I), beside your Core or a Storage. Carry them, and drag to set them down anywhere near your Champion (L). Remove one that isn't damaged to take it up again.</p>

@@ -6,7 +6,11 @@ import { EDGE_BAND, edgePush } from '../src/client/edges.ts'
 import { isSimple, onRestyle, useSimple } from '../src/client/stamps.ts'
 import { shade } from '../src/client/paint.ts'
 import { extendDrag, startPlacing } from '../src/client/placing.ts'
+import { offersFor, queueOf } from '../src/client/commands.ts'
 import { parseToServer } from '../src/protocol.ts'
+import type { PlayerId } from '../src/sim/basics.ts'
+import type { BodyKind } from '../src/sim/content/kinds.ts'
+import type { Order } from '../src/sim/orders.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
 import { check, same, type Scenarios } from './harness.ts'
@@ -79,5 +83,31 @@ export const client: Scenarios = {
   'edge scrolling does nothing inside the edge band': () => {
     same('just inside', edgePush({ x: EDGE_BAND, y: EDGE_BAND }, 800, 600), { x: 0, y: 0 })
     same('middle', edgePush({ x: 400, y: 300 }, 800, 600), { x: 0, y: 0 })
+  },
+
+  'the Army menu trains without a Barracks, and at the Core if that is selected': () => {
+    const it = yard()
+    const known = () => knownFrom(it.match.view(BLUE), it.world.map)
+    same('nothing in the way', offersFor(known()).find((offer) => offer.kind === 'grunt')?.short, null)
+    const barracks = it.stand('barracks', it.spot(1, 0))
+    const sent: Order[] = []
+    const selection = createSelection()
+    const controls = createControls({
+      known, camera: createCamera(), motion: createMotion(), selection, send: (order) => void sent.push(order), say: () => {},
+    })
+    const core = it.world.teams[0].core
+    for (const chosen of [[], [core], [barracks.id], [it.world.teams[1].core]]) {
+      selection.set(chosen)
+      controls.train('grunt', false)
+    }
+    same('where', sent.map((order) => order.type === 'train' && (order.at ?? null)), [null, core, barracks.id, null])
+  },
+
+  "a queue shows what's training, then what waits, with several in a row as one": () => {
+    const [me, mate] = [0, 1] as PlayerId[]
+    const job = (id: number, kind: BodyKind, by = me!, training = false) => ({ id, kind, by, left: 5, training })
+    const { training, waiting } = queueOf([job(1, 'grunt', me, true), job(2, 'grunt'), job(3, 'grunt'), job(4, 'archer', me, true), job(5, 'grunt', mate), job(6, 'grunt')])
+    same('training', training.map(({ id }) => id), [1, 4])
+    same('waiting', waiting, [{ kind: 'grunt', by: me, ids: [2, 3] }, { kind: 'grunt', by: mate, ids: [5] }, { kind: 'grunt', by: me, ids: [6] }])
   },
 }

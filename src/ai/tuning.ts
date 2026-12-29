@@ -80,6 +80,8 @@ export const AI = {
     minimum: 3,
     minimumEachMinute: 1.3,
     queued: 2,
+    /** With a Barracks up, it trains at the Core as well from this much gold. */
+    atCoreWith: 420,
     /** Siege engines set the pace: the rest stay this far ahead of them, to see for them and to be hit first. */
     escort: 170,
     /** An army going elsewhere stays this far from the big monster. */

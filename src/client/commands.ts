@@ -1,10 +1,11 @@
 // The Build, Factory and Army menus, and their letters.
 
+import type { PlayerId } from '../sim/basics.ts'
 import { GOODS, isGood, ITEMS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { bodyOf, BUILDING_KINDS, buildingOf, takesItem, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { priceOf, whyShort, type Price } from '../sim/shared/prices.ts'
-import type { Seen } from '../sim/view.ts'
+import type { Inside, Seen } from '../sim/view.ts'
 import { whyLocked, whyUntrainable } from '../sim/shared/talents.ts'
 
 export type MenuName = 'build' | 'factory' | 'army' | 'items'
@@ -78,20 +79,31 @@ export function offersFor(known: Known): Offer[] {
       short: whyShort(view.you.gold, view.base, price),
     })
   }
-  const barracks = known.buildings.some((it) => it.kind === 'barracks' && it.owner === view.you.player && it.built)
   for (const { kind, key, only } of TRAIN_KEYS) {
     const { name, population = 0 } = bodyOf(kind)
     const price = priceOf(picks, kind)
     offers.push({
       menu: 'army', kind, key, only: only === true, name, price,
       locked: whyUntrainable(picks, kind),
-      short: !barracks
-        ? 'You need a finished Barracks first'
-        : whyShort(view.you.gold, view.base, price) ??
-          (view.you.population + population > view.you.populationRoom ? 'No room: build a House, or raise your Team level' : null),
+      short: whyShort(view.you.gold, view.base, price) ??
+        (view.you.population + population > view.you.populationRoom ? 'No room: build a House, or raise your Team level' : null),
     })
   }
   return offers
+}
+
+export type Waiting = { kind: BodyKind; by: PlayerId; ids: number[] }
+
+/** A queue as it's shown: what's training, then what waits, with several of a kind in a row as one. */
+export function queueOf(jobs: Inside['jobs']): { training: Inside['jobs']; waiting: Waiting[] } {
+  const waiting: Waiting[] = []
+  for (const { id, kind, by, training } of jobs) {
+    if (training) continue
+    const last = waiting.at(-1)
+    if (last?.kind === kind && last.by === by) last.ids.push(id)
+    else waiting.push({ kind, by, ids: [id] })
+  }
+  return { training: jobs.filter((job) => job.training), waiting }
 }
 
 export function priceText(price: Price): string {

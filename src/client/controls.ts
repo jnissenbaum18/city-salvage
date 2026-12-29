@@ -260,11 +260,10 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       const offer = offersFor(now).find((it) => it.menu === 'army' && it.kind === kind)
       const why = offer?.locked ?? offer?.short
       if (why) return say(why, true)
-      const barracks = now.buildings.find((it) => selection.has(it.id) && it.kind === 'barracks' && it.owner === now.view.you.player)
-      for (let i = 0; i < (several ? SEVERAL : 1); i++) send(barracks ? { type: 'train', kind, at: barracks.id } : { type: 'train', kind })
-    },
-    untrain(from: EntityId, index: number): void {
-      if (playing()) send({ type: 'untrain', from, index })
+      const { player, team } = now.view.you
+      const place = now.buildings.find((it) =>
+        selection.has(it.id) && it.built && buildingOf(it.kind).trains && (it.owner === player || (it.owner === null && it.team === team)))
+      for (let i = 0; i < (several ? SEVERAL : 1); i++) send(place ? { type: 'train', kind, at: place.id } : { type: 'train', kind })
     },
     /** R: turns what's being placed, and otherwise it's the ultimate. */
     pressR(pointer: Point | null): void {
