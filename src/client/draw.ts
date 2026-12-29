@@ -24,6 +24,7 @@ import type { SelectionBox } from './input.ts'
 import { drawItem } from './item-shapes.ts'
 import { bodyRole, heightOf, NODE_COLOR, ownerLook, SLANT, sideLook } from './look.ts'
 import type { Motion } from './motion.ts'
+import { drawTraining } from './training.ts'
 import { dot, flag, label, shadow, stroke, type G } from './paint.ts'
 import { preview } from './placing.ts'
 import type { Selection } from './selection.ts'
@@ -295,6 +296,7 @@ function drawAbove(g: G, entity: Seen, at: Point, { known, selection }: Scene): 
     const wrong = whatsWrong(entity)
     if (wrong) label(g, wrong, at.x, top - 6, '#ffcf6e', 11)
   }
+  if (building) drawTraining(g, view, entity, top - 2)
   if (!champion) return
   const owner = view.players.find((p) => p.id === entity.owner)
   if (!owner) return

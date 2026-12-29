@@ -13,6 +13,7 @@ import { offersFor, priceText, queueOf, recipeText, usedBy, type Offer } from '.
 import type { Controls, Mode } from './controls.ts'
 import { createBags } from './bags.ts'
 import { button, createPanel, el, find, type Child } from './dom.ts'
+import { createTrainingStrip } from './training.ts'
 import { TEAM_LOOK } from './look.ts'
 import type { Selection } from './selection.ts'
 import { createSides } from './sides.ts'
@@ -99,6 +100,10 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
   )
   const showTalentsButton = createPanel(talents)
   const bags = createBags({ controls, send, changed })
+  const showTraining = createTrainingStrip(find('training'), (id) => {
+    selection.set([id])
+    changed()
+  })
   const showSides = createSides(find('foes'), find('mates'), find('todo'), find('team-dots'), send)
   talents.onmousedown = (event) => {
     event.preventDefault()
@@ -222,7 +227,8 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     const chosen = view.entities.filter((entity) => selection.has(entity.id))
     // your Champion is in the dock already
     const nothingMore = wrecks.length === 0 && (chosen.length === 0 || (chosen.length === 1 && chosen[0]!.id === view.you.champion))
-    selectedBox.hidden = nothingMore || (controls.menu() !== null && controls.menu() !== 'items')
+    selectedBox.hidden = nothingMore
+    offersBox.classList.toggle('beside', !nothingMore)
     selectedBox.classList.toggle('open', controls.opened() !== null)
     if (selectedBox.hidden) return
     if (wrecks.length) {
@@ -262,8 +268,8 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       }
       const recipe = stats.shape === 'building' && entity.team === view.you.team ? recipeText(entity.kind as BuildingKind) : null
       if (recipe) lines.push(el('small', 'recipe', recipe))
-      lines.push(...bags.contents(entity, known))
       if (entity.inside && stats.shape === 'building' && stats.trains) lines.push(...queue(entity, entity.inside.jobs, view))
+      lines.push(...bags.contents(entity, known))
       const until = entity.inside?.lockedUntil
       if (until && mine) lines.push(el('small', 'warn', `Under attack: can't be removed for ${inSeconds(until - view.tick)}s`))
       return lines
@@ -411,6 +417,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       }
 
       stores(known)
+      showTraining(view)
       selected(known)
       bags.bag(known)
       commands(known)

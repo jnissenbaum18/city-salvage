@@ -7,13 +7,14 @@ import { isSimple, onRestyle, useSimple } from '../src/client/stamps.ts'
 import { shade } from '../src/client/paint.ts'
 import { extendDrag, startPlacing } from '../src/client/placing.ts'
 import { offersFor, queueOf } from '../src/client/commands.ts'
+import { trainingOf } from '../src/client/training.ts'
 import { parseToServer } from '../src/protocol.ts'
 import type { PlayerId } from '../src/sim/basics.ts'
 import type { BodyKind } from '../src/sim/content/kinds.ts'
 import type { Order } from '../src/sim/orders.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
-import { check, same, type Scenarios } from './harness.ts'
+import { check, person, same, type Scenarios } from './harness.ts'
 import { BLUE, yard } from './yard.ts'
 
 export const client: Scenarios = {
@@ -109,5 +110,55 @@ export const client: Scenarios = {
     const { training, waiting } = queueOf([job(1, 'grunt', me, true), job(2, 'grunt'), job(3, 'grunt'), job(4, 'archer', me, true), job(5, 'grunt', mate), job(6, 'grunt')])
     same('training', training.map(({ id }) => id), [1, 4])
     same('waiting', waiting, [{ kind: 'grunt', by: me, ids: [2, 3] }, { kind: 'grunt', by: mate, ids: [5] }, { kind: 'grunt', by: me, ids: [6] }])
+  },
+
+  'the strip shows one row for each kind at each place, with how many wait behind it': () => {
+    const it = yard()
+    const core = it.world.teams[0].core
+    same('nothing yet', trainingOf(it.match.view(BLUE)), [])
+    it.learn(0, 'archers')
+    const barracks = it.stand('barracks', it.spot(1, 0)).id
+    it.stand('barracks', it.spot(1, 5), 0, 1)
+    for (const kind of ['grunt', 'grunt', 'archer', 'grunt'] as const) it.ask({ type: 'train', kind, at: core })
+    for (const kind of ['grunt', 'archer'] as const) it.ask({ type: 'train', kind, at: barracks })
+    same('rows', trainingOf(it.match.view(BLUE)).map(({ at, place, kind, training, waiting }) => [at, place, kind, training.length, waiting]), [
+      [core, 'Core', 'grunt', 1, 2], [core, 'Core', 'archer', 1, 0], [barracks, 'Barracks', 'grunt', 1, 0], [barracks, 'Barracks', 'archer', 0, 1],
+    ])
+    it.stand('barracks', it.spot(5, 0))
+    check('told apart once there are two', trainingOf(it.match.view(BLUE)).slice(2).every(({ place }) => /^Barracks [12]$/.test(place)))
+  },
+
+  "the strip shows a teammate's at the Core beside yours, only while something is yours, and never the other Team's": () => {
+    const it = yard([person(0), person(0), person(1)])
+    const rows = (id: number) => trainingOf(it.match.view(id as PlayerId)).map(({ by, training, waiting }) => [by, training.length, waiting])
+    it.ask({ type: 'train', kind: 'grunt' }, 0)
+    it.ask({ type: 'train', kind: 'grunt' }, 2)
+    same('not only a teammate', rows(1), [])
+    it.ask({ type: 'train', kind: 'grunt' }, 1)
+    same('why it waits', rows(1), [[0, 1, 0], [1, 0, 1]])
+    const place = it.stand('barracks', it.spot(1, 0), 0, 0).id
+    it.ask({ type: 'train', kind: 'grunt', at: place }, 0)
+    same("nor what's in a teammate's Barracks", rows(1).length, 2)
+    same('the other Team sees its own', rows(2), [[2, 1, 0]])
+  },
+
+  'the strip knows how far along a Unit is, with Drill as well': () => {
+    for (const drilled of [false, true]) {
+      const it = yard()
+      if (drilled) it.learn(0, 'drill')
+      it.ask({ type: 'train', kind: 'grunt' })
+      const seen: number[] = []
+      while (true) {
+        const [row] = trainingOf(it.match.view(BLUE))
+        if (!row) break
+        seen.push(row.done)
+        it.match.tick()
+      }
+      check('begins empty', seen[0]! < 0.2)
+      check('only goes up', seen.every((done, i) => i === 0 || done >= seen[i - 1]!))
+      same('ends full', seen.at(-1), 1)
+      const half = seen[Math.floor(seen.length / 2)]!
+      check(`half way at half time: ${half}`, half > 0.4 && half < 0.72)
+    }
   },
 }

@@ -17,7 +17,7 @@ import { worldSize, type Grid } from './map/shape.ts'
 import type { GearKind } from './shared/prices.ts'
 import type { Dir } from './shared/tiles.ts'
 import { toNextLevel } from './systems/rewards.ts'
-import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, teamLevelOf, trainingSpeed } from './systems/stats.ts'
+import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, speedOfJob, teamLevelOf } from './systems/stats.ts'
 import { canSee, canSeePoint } from './systems/vision.ts'
 import { championOf, type Building, type Entity, type Happening, type Team, type Told, type Witnessed, type World } from './world.ts'
 
@@ -299,7 +299,7 @@ function insideOf(world: World, building: Building, viewer: PlayerId): Inside {
     busy: building.work !== null && isBuilt(building),
     lockedUntil: until > world.tick ? until : 0,
     jobs: building.jobs.map((job) => ({
-      id: job.id, kind: job.kind, by: job.by, left: Math.ceil(job.left / trainingSpeed(world, building, job)), training: now.includes(job),
+      id: job.id, kind: job.kind, by: job.by, left: Math.ceil(job.left / speedOfJob(world, building, job)), training: now.includes(job),
     })),
     rally: building.owner === viewer && building.rally ? rounded(building.rally) : null,
   }

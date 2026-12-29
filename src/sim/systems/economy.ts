@@ -13,7 +13,7 @@ import { addBody, fromCore, type Building, type Entity, type Player, type World 
 import { snap } from './geometry.ts'
 import { tellPlayer } from './notices.ts'
 import { rewardMined } from './rewards.ts'
-import { inTraining, isBuilt, ownerOf, picked, populationRoom, populationUsed, refreshHealth, roomFor, trainingSpeed } from './stats.ts'
+import { inTraining, isBuilt, ownerOf, picked, populationRoom, populationUsed, refreshHealth, roomFor, speedOfJob } from './stats.ts'
 
 const ALMOST = 1e-9
 
@@ -68,7 +68,7 @@ function tickLevies(world: World, barracks: Building): void {
 function tickTraining(world: World, building: Building): void {
   if (building.jobs.length === 0) return
   for (const job of inTraining(world, building)) {
-    job.left -= TICK * trainingSpeed(world, building, job)
+    job.left -= TICK * speedOfJob(world, building, job)
     if (job.left > ALMOST) continue
     building.jobs.splice(building.jobs.indexOf(job), 1)
     comeOut(world, building, world.players.get(job.by)!, job.kind)

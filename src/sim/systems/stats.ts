@@ -6,6 +6,7 @@ import { bodyOf, buildingOf, kindOf, type BodyKind, type Kind } from '../content
 import { TUNING } from '../content/tuning.ts'
 import type { TalentId } from '../content/talents.ts'
 import { marksOn } from '../shared/looks.ts'
+import { trainingSpeed } from '../shared/training.ts'
 import type { Body, Building, Entity, Job, Player, Team, World } from '../world.ts'
 
 const GROWTH = TUNING.growth
@@ -183,11 +184,9 @@ export function inTraining(world: World, building: Building): Job[] {
   return building.jobs.filter(({ kind }) => !kinds.has(kind) && kinds.add(kind))
 }
 
-/** Seconds of training done in one. */
-export function trainingSpeed(world: World, building: Building, job: Job): number {
-  const drilled = world.players.get(job.by)?.picks.includes('drill') === true
-  return (drilled ? TUNING.training.drill : 1) * (building.overclockUntil > world.tick ? GROWTH.overclock.works : 1)
-}
+/** Seconds of this job done in one. */
+export const speedOfJob = (world: World, building: Building, job: Job): number =>
+  trainingSpeed(world.players.get(job.by)?.picks ?? [], building.overclockUntil > world.tick)
 
 export const middleOf = (world: World): Point => ({ x: (world.map.width * world.map.tile) / 2, y: (world.map.height * world.map.tile) / 2 })
 
