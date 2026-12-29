@@ -203,7 +203,7 @@ James found it intrusive and left the how to Claude. **The map comes first: judg
 - **James decides the rules.** Offer a recommendation, label anything assumed, and never record a default as James's decision.
 - **Keep testing light** until the refactor is finished: type-check, scenarios, one browser pass. No long reviews, stress runs or mutation runs. List small bugs for smoothing.
 - **Don't balance** until asked.
-- **Host it to review, don't send a bundle at each step.** In the workspace run `npm run build`, then `PORT=8091 node src/server/main.ts` in the background (rooms are in memory, so never restart it under a match: host a fix on another port), and open `http://localhost:8091/both` in the desktop browser. Don't send input to the screen James is using: test on another display or headless.
+- **Host it to review, don't send a bundle at each step.** In the workspace run `npm run build`, then `PORT=8091 node src/server/main.ts` in the background (rooms are in memory, so never restart it under a match: host a fix on another port, and say that it's the new port that has it. A server keeps the page it started with, but those started before 28 Dec, 10:45 PM serve whatever was built last, whose newer Orders they ignore without a word), and open `http://localhost:8091/both` in the desktop browser. Don't send input to the screen James is using: test on another display or headless.
 - **Bundle only when asked,** or at the end of a session. Never push.
 - **Commands for James are pasted into zsh on a Mac:** short lines, no `#` comments, one block a step.
 - **Phases normally stop for James's review.** For phases 3 to 7 James waived that on 27 Dec. Still say plainly what wasn't tested.

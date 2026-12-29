@@ -214,9 +214,11 @@ export function createBags({ controls, send, changed }: Uses) {
       const carried = countOf(inventory)
       space = TUNING.inventory.holds - carried
       const it = dragging()
+      // lit only if letting go here would do something
+      const takes = it?.from === 'building' && !!open && space > 0 && mayTakeFrom(open, view.you.player)
       const mode = controls.mode()
       const shorts = CARRIED.map((kind) => whyShort(gold, view.base, priceOf(me.picks, kind)))
-      showBag([inventory, shorts, it?.item, it?.from, mode?.aim === 'put' && mode.item, open?.id], () => {
+      showBag([inventory, shorts, it?.item, takes, mode?.aim === 'put' && mode.item, open?.id], () => {
         const kinds = ITEMS.filter((item) => inventory[item])
         const slots = Array.from({ length: SLOTS }, (_, i) => {
           const item = kinds[i]
@@ -228,7 +230,7 @@ export function createBags({ controls, send, changed }: Uses) {
           if (mode?.aim === 'put' && mode.item === item) made.classList.add('held')
           return made
         })
-        const grid = el('div', `slots grid${it?.from === 'building' ? ' here' : ''}`, ...slots)
+        const grid = el('div', `slots grid${takes ? ' here' : ''}`, ...slots)
         const makers = CARRIED.flatMap((kind, i) => [1, 10].map((count) => {
           const { name, about } = buildingOf(kind)
           const all = priced({ gold: 0 })
