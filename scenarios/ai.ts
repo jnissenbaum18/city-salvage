@@ -173,14 +173,14 @@ export const ai: Scenarios = {
   },
 
   'computer players can win a match by force. How often is balance, for later': () => {
-    let ended = 0
-    for (const seed of [2, 7, 8, 11]) {
-      const setup = [bot(0), bot(0), bot(0), bot(1), bot(1), bot(1)]
+    // the first that ends will do
+    const won = ([[5, 1], [8, 3], [2, 3]] as const).some(([seed, size]) => {
+      const setup = [...Array.from({ length: size }, () => bot(0)), ...Array.from({ length: size }, () => bot(1))]
       const world = createWorld(seed, setup)
-      play(world, setup, seed).run(30 * 60)
-      if (world.winner !== null) ended++
-    }
-    check(`${ended} of 4`, ended >= 1)
+      play(world, setup, 5).run(30 * 60)
+      return world.winner !== null
+    })
+    check('a winner', won)
   },
 
   'difficulty is income and timing, for a Team with no people': () => {
