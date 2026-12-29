@@ -1,6 +1,25 @@
 # How MOBA, RTS and factory games lay out their screens
 
-**What good match screens have in common, and three styles for our three Roles.** Researched and written by Claude for Peter, 29 Dec 2026, for [ticket 53](https://github.com/jnissenbaum18/city-salvage/issues/53). Nothing here is decided: Peter picks from the pictures.
+**What good match screens have in common, and three styles for our three Roles.** Researched and written by Claude for Peter, 29 Dec 2026, for [ticket 53](https://github.com/jnissenbaum18/city-salvage/issues/53). Peter chose the style on 29 Dec: see below.
+
+## The style Peter chose
+
+**B's layout in A's dark look, with no words in the interface.** Peter found B's light cards out of place and unprofessional, and asked for as few words as possible: people are playing a game, not reading a book.
+
+- **On screen:** only icons, numbers and key letters, in dark panels fixed to the screen's edges.
+- **In a tooltip, on hover:** names, prices, recipes, rates and what things do. A new player learns the icons from these, so everything needs one.
+- **Gold means you can act here.** Red means trouble or something missing.
+- **Same place for all three Roles:** clock and waves at the top middle, minimap at the bottom left, teammates and alerts right above it, and what the Role uses most at the bottom middle.
+- **The Army's list of Units to train opens on a click.** Its four places that train are always in view, and an idle one shows a gold plus.
+
+![Hero](role-interfaces/chosen-hero.jpg)
+![Army](role-interfaces/chosen-army.jpg)
+![Army, with the training list and a tooltip open](role-interfaces/chosen-army-hover.jpg)
+![Engineer](role-interfaces/chosen-engineer.jpg)
+
+It also fits James's 1030x458 window, with everything drawn at 70%:
+
+![All three at 1030x458](role-interfaces/chosen-small-window.jpg)
 
 ## What we should take from it
 
@@ -9,7 +28,7 @@
 3. **The Army needs every queue in view at once,** without selecting buildings. Command & Conquer 3 did it with production tabs. Players ask for the same in Age of Empires IV.
 4. **Say when something is idle or stuck,** at the edge of the screen and on the thing itself. StarCraft II has an idle worker button, and Factorio puts a warning icon on the machine.
 5. **Show the key on every button.** Buttons teach new players, and keys serve the ones who know them.
-6. **The Engineer needs a fixed bar of buildings, with rates one step away.** Factorio's bar is always there. Its production figures open in a window, which hides them from new players, so ours are always shown.
+6. **The Engineer needs a fixed bar of buildings, with rates one step away.** Factorio's bar is always there. Its production figures open in a window, which hides them from new players, so the first mockups always showed ours. The chosen style shows them on hover, with a red arrow on anything running out.
 
 ## What each game does
 
@@ -32,7 +51,7 @@
 | Teammates, and what they're asking for | Talent waiting to be chosen | Population | The picked building's recipe, fuel, and why it stopped |
 | What needs you now | Who you're fighting | Attack, Rally, Stop | Remove, Repair, Turn |
 
-## The three styles
+## The three styles Peter chose from
 
 The same match, at the same moment, in all nine: a real 3v3 played by AI on the bigger map, with some Units placed by hand. Pictures of Units, buildings and goods are the game's own.
 
@@ -60,7 +79,7 @@ One column on the right does the managing, and quick keys sit under the map, as 
 ![C, Army](role-interfaces/C-army.jpg)
 ![C, Engineer](role-interfaces/C-engineer.jpg)
 
-**Claude's pick: B,** with C's Training list for the Army. The map comes first, as James asked on 28 Dec, and B has the least to shrink in a small window.
+**Claude's pick was B,** with C's Training list for the Army. The map comes first, as James asked on 28 Dec, and B has the least to shrink in a small window.
 
 ## Next to the real games
 
@@ -75,10 +94,9 @@ Claude set the mockups beside match screenshots of each game after drawing them.
 
 ## What isn't settled
 
-- **James's 1030x458 window hasn't been drawn.** These are 1600x900. A's console and C's sidebar would have to fold up there.
 - **Made up for the pictures:** Hero items other than the sword and armor, their prices, messages between teammates, rates each minute, a Repair button and some keys.
 - **Towers are shown with the Engineer.** Who builds them is still being decided in [ticket 42](https://github.com/jnissenbaum18/city-salvage/issues/42).
-- **Colors and lettering are only there to tell the styles apart.** The theme is James's to decide, in [ticket 43](https://github.com/jnissenbaum18/city-salvage/issues/43).
+- **The dark look isn't a theme.** Sci-fi, fantasy or something else is James's to decide, in [ticket 43](https://github.com/jnissenbaum18/city-salvage/issues/43).
 
 ## Sources
 
