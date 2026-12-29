@@ -6,13 +6,57 @@ import { EDGE_BAND, edgePush } from '../src/client/edges.ts'
 import { isSimple, onRestyle, useSimple } from '../src/client/stamps.ts'
 import { shade } from '../src/client/paint.ts'
 import { extendDrag, startPlacing } from '../src/client/placing.ts'
+import { TALENT_ICONS } from '../src/client/talent-icons.ts'
+import { forksOf, TREE_WIDTH, treeHeight } from '../src/client/tree-shape.ts'
+import { stateOf, talentByNumber, treesFor } from '../src/client/tree.ts'
 import { parseToServer } from '../src/protocol.ts'
+import { HEROES } from '../src/sim/content/heroes.ts'
+import { BRANCHES, stepsOf } from '../src/sim/content/talents.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
+import { whyNotBuy } from '../src/sim/shared/talents.ts'
 import { check, same, type Scenarios } from './harness.ts'
 import { BLUE, yard } from './yard.ts'
 
 export const client: Scenarios = {
+  'with a Role you see only its own talent tree, and without one all three': () => {
+    for (const branch of BRANCHES) same(branch, treesFor(branch), [branch])
+    same('no Role', treesFor(null), BRANCHES)
+  },
+
+  'no two talents on a tree have the same picture': () => {
+    for (const hero of HEROES) for (const branch of BRANCHES) {
+      const pictures = stepsOf(hero, branch).flatMap(({ options }) => options.map(({ id }) => JSON.stringify(TALENT_ICONS[id])))
+      same(`${hero} ${branch}`, new Set(pictures).size, pictures.length)
+    }
+  },
+
+  'talents on a tree never overlap or leave it, however many Steps it has': () => {
+    const across = TREE_WIDTH * 0.096
+    for (let steps = 1; steps <= 12; steps++) for (const single of [-1, 0, steps - 1, 2]) {
+      const ends = forksOf(Array.from({ length: steps }, (_, step) => (step === single ? 1 : 2))).flatMap(({ boughs }) => boughs.map(({ end }) => end))
+      ends.forEach((a, i) => {
+        check(`${steps} steps, ${i} inside`, a.x > across / 2 && a.x < TREE_WIDTH - across / 2 && a.y > across / 2 && a.y < treeHeight(steps) - across)
+        for (const b of ends.slice(i + 1)) check(`${steps} steps, ${i} apart`, Math.hypot(a.x - b.x, a.y - b.y) > across)
+      })
+    }
+  },
+
+  'the talent tree shows what you have, gave up, can buy, are short for, and have to wait for': () => {
+    const it = yard()
+    const picks = ['drill'] as const
+    const state = (id: Parameters<typeof stateOf>[1], step: number, points: number) => stateOf(picks, id, step, 1, whyNotBuy(it.player().hero, picks, points, id))
+    same('states', [state('drill', 0, 1), state('looters', 0, 1), state('giants', 1, 1), state('giants', 1, 0), state('outriders', 2, 9)], ['got', 'gone', 'can', 'next', 'far'])
+  },
+
+  '1 and 2 are the next choice on the tree in view': () => {
+    const it = yard()
+    it.learn(BLUE, 'drill')
+    const known = knownFrom(it.match.view(BLUE), it.world.map)
+    same('Army', [1, 2, 3].map((choice) => talentByNumber(known, 'army', choice)), ['giants', 'archers', null])
+    same('Engineer', [1, 2].map((choice) => talentByNumber(known, 'engineer', choice)), ['bigCrew', 'thrifty'])
+  },
+
   'edge scrolling pushes toward each edge and corner': () => {
     const at = (x: number, y: number) => edgePush({ x, y }, 800, 600)
     same('left', at(0, 300), { x: -1, y: 0 })
