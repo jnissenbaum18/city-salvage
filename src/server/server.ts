@@ -4,16 +4,23 @@
 import { randomUUID } from 'node:crypto'
 import { changesBetween } from '../changes.ts'
 import type { LobbyState } from '../lobby-state.ts'
+import type { OpenLink, Sharing, WayBack } from '../sharing-state.ts'
 import { parseToServer, type ToClient, type ToServer } from '../protocol.ts'
-import { TICKS_PER_SECOND, type PlayerId, type Point, type TeamId } from '../sim/basics.ts'
+import { TICKS_PER_SECOND, type PlayerId, type Point } from '../sim/basics.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { worldSize, type Grid } from '../sim/map/shape.ts'
 import type { Match } from '../sim/match.ts'
 import type { View } from '../sim/view.ts'
 import type { MatchOptions, MatchPlayer } from './matches.ts'
 import { addMember, createLobby, pickHost, removeMember, seatOf, seatWaiting, setSeat, setupMatch, sit } from './lobby.ts'
+import { createSharer, NOT_SHARING } from './sharing.ts'
 
 export type Connection = {
+  /**
+   * `home` is a page of ours open on the computer running the game: only that may share a lobby, or hear about it.
+   * `outside` came through the public link, and may only enter the room being shared. Left out, it's neither.
+   */
+  from?: 'home' | 'outside' | undefined
   send(text: string): void
   close(): void
   /** Whether what's been sent is still waiting to leave. Updates then wait, and the next has all that changed. */
@@ -25,12 +32,7 @@ export type GameServer = {
   disconnected(connection: Connection): void
   /** Called TICKS_PER_SECOND times a second. */
   step(): void
-  /** A way back for each person out of touch, for the host to send to them alone. The same one until it's used or they're back. */
-  waysBack(room: string): WayBack[]
 }
-
-/** `code` gives whoever joins with it that person's seat, once. */
-export type WayBack = { name: string; team: TeamId; code: string }
 
 /** Ten updates a second: clients draw smoothly in between. */
 export const TICKS_PER_UPDATE = TICKS_PER_SECOND / 10
@@ -39,7 +41,7 @@ const EMPTY_ROOM_LASTS = TICKS_PER_SECOND * 3 * 60 // long enough to come back
 export const AWAY_GRACE = TICKS_PER_SECOND * 60
 
 /** `sent` is the View this connection has, so that only changes follow. */
-type Client = { id: number; room: Room; connection: Connection; sent: View | null }
+type Client = { id: number; room: Room; connection: Connection; sent: View | null; /** What it last heard about sharing. */ heard: string }
 
 type Room = {
   code: string
@@ -52,7 +54,9 @@ type Room = {
   emptySince: number | null
   /** When each person out of touch dropped out, until it's been too long. */
   awaySince: Map<number, number>
-  /** Codes from waysBack, and whose they are. As secret as tokens. */
+  /** Which public link each person last came in through, for those who did. */
+  through: Map<number, number>
+  /** Codes that give someone their place back, and whose. As secret as tokens. */
   waysBack: Map<string, number>
 }
 
@@ -61,7 +65,7 @@ function onMap(map: Grid, { x, y }: Point): boolean {
   return x <= width && y <= height
 }
 
-export function createServer(startMatch: (players: MatchPlayer[], options: MatchOptions) => Match): GameServer {
+export function createServer(startMatch: (players: MatchPlayer[], options: MatchOptions) => Match, openLink: OpenLink | null = null): GameServer {
   let now = 0
   let nextMember = 1
   const rooms = new Map<string, Room>()
@@ -82,12 +86,67 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
   }
 
   const send = (client: Client, message: ToClient) => client.connection.send(JSON.stringify(message))
-  const tellRoom = (room: Room) => { for (const client of room.clients.values()) send(client, { type: 'lobby', lobby: room.lobby }) }
+  const tellRoom = (room: Room) => {
+    for (const client of room.clients.values()) send(client, { type: 'lobby', lobby: room.lobby })
+    tellHome(room)
+  }
+
+  const sharer = createSharer(openLink, (code) => {
+    const room = rooms.get(code)
+    if (!room) return
+    if (!sharer.open(code)) sendAway(room)
+    tellHome(room)
+  })
+
+  /** The public address and the ways back go to pages at home, and to nobody else. */
+  function tellHome(room: Room): void {
+    const homes = [...room.clients.values()].filter((client) => client.connection.from === 'home')
+    if (homes.length === 0) return
+    const sharing: Sharing = sharer.room() === room.code ? { ...sharer.state(), cutOff: cutOff(room) } : NOT_SHARING
+    const heard = JSON.stringify(sharing)
+    for (const client of homes) {
+      if (client.heard === heard) continue
+      client.heard = heard
+      send(client, { type: 'sharing', sharing })
+    }
+  }
+
+  /** Everyone who came through the public link, once it's stopped. */
+  function sendAway(room: Room): void {
+    for (const client of [...room.clients.values()]) {
+      if (client.connection.from !== 'outside') continue
+      send(client, { type: 'refused', reason: 'The host stopped sharing this game. To come back, ask them for a new link.' })
+      disconnected(client.connection)
+      client.connection.close()
+    }
+  }
+
+  function share(client: Client, on: boolean): void {
+    if (client.connection.from !== 'home') {
+      send(client, { type: 'notice', text: 'Only someone at the computer running the game can share it' })
+      return
+    }
+    const { code } = client.room
+    const shared = sharer.room()
+    if (on && shared !== null && shared !== code && sharer.open(shared)) {
+      send(client, { type: 'notice', text: 'Another lobby on this computer is being shared. Stop sharing that one first' })
+    } else if (on) {
+      sharer.start(code)
+    } else if (shared === code) {
+      sharer.stop()
+    }
+  }
 
   function join(connection: Connection, { room: code, token, name, team, back }: Extract<ToServer, { type: 'join' }>): void {
     let room = rooms.get(code)
+    if (connection.from === 'outside' && !(room && sharer.open(code))) {
+      // the same whether there's such a room or not
+      connection.send(JSON.stringify({ type: 'refused', reason: "This link doesn't lead to a game that's being shared. Ask the host for a new one." } satisfies ToClient))
+      connection.close()
+      return
+    }
     if (!room) {
-      room = { code, lobby: createLobby(), tokens: new Map(), clients: new Map(), playing: null, emptySince: null, awaySince: new Map(), waysBack: new Map() }
+      room = { code, lobby: createLobby(), tokens: new Map(), clients: new Map(), playing: null, emptySince: null, awaySince: new Map(), through: new Map(), waysBack: new Map() }
       rooms.set(code, room)
     }
     if (back !== undefined) comeBack(room, back, token)
@@ -111,10 +170,12 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
       addMember(room.lobby, id, name.trim(), team)
     }
 
-    const client: Client = { id, room, connection, sent: null }
+    const client: Client = { id, room, connection, sent: null, heard: '' }
     clients.set(connection, client)
     room.clients.set(id, client)
     room.emptySince = null
+    if (connection.from === 'outside') room.through.set(id, sharer.links())
+    else room.through.delete(id)
     send(client, { type: 'joined', you: id })
     tellRoom(room)
 
@@ -145,14 +206,15 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
     for (const [token, whose] of room.tokens) if (whose === id) room.tokens.delete(token)
   }
 
-  function waysBack(code: string): WayBack[] {
-    const room = rooms.get(code)
-    if (!room) return []
+  /** People in the match whose link has stopped, with a way back for each. It's the same one until it's used or they're back. */
+  function cutOff(room: Room): WayBack[] {
+    if (!room.playing || !sharer.state().link) return []
     const made = new Map([...room.waysBack].map(([way, id]) => [id, way]))
     const ways: WayBack[] = []
     for (const { id, name, connected } of room.lobby.members) {
       const at = seatOf(room.lobby, id)
-      if (connected || !at) continue
+      const link = room.through.get(id)
+      if (connected || !at || link === undefined || link === sharer.links()) continue
       const way = { name, team: at.team, code: made.get(id) ?? randomUUID() }
       room.waysBack.set(way.code, id)
       ways.push(way)
@@ -203,6 +265,7 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
   function forget(room: Room, id: number): void {
     room.awaySince.delete(id)
     removeMember(room.lobby, id)
+    room.through.delete(id)
     dropWayBack(room, id)
     dropTokens(room, id)
   }
@@ -242,6 +305,10 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
   function handle(client: Client, message: Exclude<ToServer, { type: 'join' }>): void {
     const { room, id } = client
     const { lobby, playing } = room
+    if (message.type === 'share') {
+      share(client, message.on)
+      return
+    }
     if (message.type === 'order') {
       const player = playing?.playerOf.get(id)
       if (!playing || player === undefined) return
@@ -333,6 +400,7 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
     checkAway(room)
     if (room.emptySince !== null && now - room.emptySince >= (room.playing ? EMPTY_ROOM_LASTS : AWAY_GRACE)) {
       rooms.delete(room.code)
+      if (sharer.room() === room.code) sharer.stop() // nobody is left to share it
       return
     }
     if (!room.playing) return
@@ -369,7 +437,6 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
       }
     },
     disconnected,
-    waysBack,
     step() {
       now++
       for (const room of rooms.values()) {

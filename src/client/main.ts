@@ -23,6 +23,7 @@ import { createMenu } from './menu.ts'
 import { createPopover } from './popover.ts'
 import { createMotion } from './motion.ts'
 import { createSelection } from './selection.ts'
+import { createSharing } from './sharing.ts'
 import { createSettings } from './settings.ts'
 import { createSound } from './sound.ts'
 import { createState, receive } from './state.ts'
@@ -80,7 +81,8 @@ let known: Known | null = null
 const send = (message: ToServer): void => {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
 }
-const updateLobby = createLobbyScreen(lobbyBox, send)
+const sharing = createSharing(find('menu'), find('link-news'), room, send)
+const updateLobby = createLobbyScreen(lobbyBox, send, sharing.inLobby)
 const effects = createEffects()
 const selection = createSelection()
 const controls = createControls({
@@ -143,6 +145,7 @@ function connect(): void {
       history.replaceState(null, '', `?${params}`)
     }
     if (message.type === 'joined' || message.type === 'lobby') updateLobby(state)
+    if (message.type === 'joined' || message.type === 'lobby' || message.type === 'sharing') sharing.update(state)
     // the side-by-side page waits for this, so that Blue is the host
     if (message.type === 'joined' && parent !== window) parent.postMessage('joined', location.origin)
     showPanels()

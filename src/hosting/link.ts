@@ -1,6 +1,7 @@
-// Keeps one public link working for as long as the game is hosted: tries each service in turn, shows a link only once the
+// Keeps one public link working for as long as a lobby is shared: tries each service in turn, shows a link only once the
 // game has answered through it, watches it, and replaces it when it stops. The server never notices.
 
+import type { LinkNews } from '../sharing-state.ts'
 import { askGame, NAMES, type Names } from './check.ts'
 import type { Service } from './services.ts'
 import { openTunnel, type Tunnel } from './tunnel.ts'
@@ -31,16 +32,12 @@ export const TIMES = {
 /** In a row, before a link that worked is given up. */
 const MISSES = 3
 
-export type Link = { address: string; delay: number; service: Service; slow: boolean; /** Whether it replaces another. */ replaces: boolean }
-
 export type Hosted = {
   services: readonly Service[]
   port: number
   /** What our server answers to, so another copy of the game isn't taken for it. */
   id: string
-  say(text: string): void
-  /** Called with every link that works. */
-  show(link: Link): void
+  tell(news: LinkNews): void
   times?: Partial<typeof TIMES>
   names?: Names
 }
@@ -49,11 +46,18 @@ type Working = { tunnel: Tunnel; address: string; delay: number }
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** Returns how to stop, which leaves no tunnel running. */
-export function keepLink({ services, port, id, say, show, times: changed, names = NAMES }: Hosted): () => void {
+/** Stopping leaves no tunnel running, at once. */
+export function keepLink({ services, port, id, tell, times: changed, names = NAMES }: Hosted): { stop(): void; hurry(): void } {
   const times = { ...TIMES, ...changed }
   const open = new Set<Tunnel>()
   let stopped = false
+  let hurried = false
+
+  const stop = (): void => {
+    stopped = true
+    for (const tunnel of open) tunnel.close()
+    open.clear()
+  }
 
   const close = (tunnel: Tunnel): void => {
     tunnel.close()
@@ -93,15 +97,15 @@ export function keepLink({ services, port, id, say, show, times: changed, names 
     let slow: Working | null = null
     for (const service of services) {
       if (stopped) return null
-      say(`Trying ${service.name}…`)
+      tell({ type: 'trying', service: service.name })
       const found = await start(service)
       if (stopped) return null
       if (typeof found === 'string') {
-        say(`${service.name} failed: ${found}`)
+        tell({ type: 'failed', service: service.name, why: found })
         continue
       }
       const quick = found.delay <= times.playable
-      if (!quick) say(`${service.name} works, but slowly: ${inSeconds(found.delay)} there and back. Looking for a quicker one.`)
+      if (!quick) tell({ type: 'slow', service: service.name })
       if (slow && (quick || found.delay < slow.delay)) close(slow.tunnel)
       else if (slow) {
         close(found.tunnel)
@@ -112,7 +116,7 @@ export function keepLink({ services, port, id, say, show, times: changed, names 
     }
     // it waited while the others were tried
     if (slow && slow.tunnel.ended !== null) {
-      say(`${slow.tunnel.service.name} stopped too.`)
+      tell({ type: 'failed', service: slow.tunnel.service.name, why: slow.tunnel.ended })
       close(slow.tunnel)
       return null
     }
@@ -131,8 +135,7 @@ export function keepLink({ services, port, id, say, show, times: changed, names 
       const age = performance.now() - since
       if (!warned && age > limit - times.warning) {
         warned = true
-        say(`${tunnel.service.name} ends its links after ${tunnel.service.minutes} minutes, so this one stops in about ${Math.max(1, Math.round((limit - age) / MINUTE))}.`
-          + ' The match carries on, and a new link will be printed here to send.')
+        tell({ type: 'ending', service: tunnel.service.name, minutes: Math.max(1, Math.round((limit - age) / MINUTE)) })
       }
       if (performance.now() - checked < times.betweenChecks) continue
       const answer = await askGame(address, id, times.toAnswer, names)
@@ -148,39 +151,41 @@ export function keepLink({ services, port, id, say, show, times: changed, names 
 
   async function run(): Promise<void> {
     let wait = times.again
-    let replaces = false
+    let found = false
     while (!stopped) {
       let working = await find()
       const since = performance.now()
       while (working && !stopped) {
         const { tunnel, address, delay } = working
-        show({ address, delay, service: tunnel.service, slow: delay > times.playable, replaces })
-        replaces = true
+        found = true
+        const { name, note } = tunnel.service
+        tell({ type: 'link', link: { address, service: name, note, slow: delay > times.playable } })
         const next = await watch(working, since)
         if (stopped) return
         if (typeof next !== 'string') {
           working = next
           continue
         }
-        say(`The link stopped working (${tunnel.service.name}: ${next}). The match carries on. Getting a new link…`)
+        tell({ type: 'lost', service: tunnel.service.name, why: next })
         close(tunnel)
         working = null
         if (performance.now() - since >= times.lasted) wait = 0
       }
       if (stopped) return
-      if (wait > 0) say(`Trying again in ${Math.round(wait / SECOND)} seconds. People on this network can still join.`)
-      await sleep(wait)
+      // someone is waiting for the first, and can press again. After that a match may depend on it
+      if (!found) return tell({ type: 'gaveUp' })
+      if (wait > 0) tell({ type: 'waiting', seconds: Math.max(1, Math.round(wait / SECOND)) })
+      hurried = false
+      for (const until = performance.now() + wait; performance.now() < until && !hurried && !stopped;) await sleep(100)
       wait = Math.min(times.longestAgain, Math.max(times.again, wait * 2))
     }
   }
   // the match matters more than the link: never let a fault here end it
-  run().catch((error: unknown) => say(`No more public links, as something here failed: ${String(error)}. The match carries on. To get one, stop and start again.`))
+  run().catch((error: unknown) => {
+    stop()
+    tell({ type: 'failed', service: 'Sharing', why: String(error) })
+    tell({ type: 'gaveUp' })
+  })
 
-  return () => {
-    stopped = true
-    for (const tunnel of open) tunnel.close()
-    open.clear()
-  }
+  return { stop, hurry: () => { hurried = true } }
 }
-
-export const inSeconds = (ms: number): string => `${(ms / SECOND).toFixed(1)} seconds`

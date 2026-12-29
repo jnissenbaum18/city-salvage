@@ -37,7 +37,7 @@ const TESTS: Record<CombatTest, string> = {
 
 const describe = (member: Member): string => (member.connected ? member.name : `${member.name} (away)`)
 
-export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) => void): (state: State) => void {
+export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) => void, sharing: HTMLElement): (state: State) => void {
   const message = element('p', 'Connecting…')
   const teams = element('div', '', 'teams')
   const waiting = element('p', '', 'note')
@@ -138,7 +138,7 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
   startRow.append(message, start, end)
   const options = element('div', '', 'options')
   options.append(level, testing, rolesBox)
-  into.replaceChildren(startRow, teams, heroes, waiting, options, about, invite)
+  into.replaceChildren(startRow, sharing, teams, heroes, waiting, options, about, invite)
 
   return ({ lobby, you }) => {
     if (!lobby) return
@@ -158,19 +158,18 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     rolesBox.hidden = lobby.playing
     pickRoles.disabled = !host
     pickRoles.checked = lobby.roles
-    invite.hidden = lobby.playing || !host
+    // at the computer running the game, Invite friends does this. Its own address is no use to anyone else
+    invite.hidden = lobby.playing || !host || ['localhost', '127.0.0.1'].includes(location.hostname)
     if (!invite.hidden && !invite.textContent) {
       const link = new URL(location.pathname, location.origin)
       link.searchParams.set('room', new URLSearchParams(location.search).get('room') ?? 'main')
-      invite.textContent = ['localhost', '127.0.0.1'].includes(location.hostname)
-        ? 'To play from another computer, start the game with: npm run host. It prints the links to send.'
-        : `To invite someone, send ${link.href}&team=blue for Blue, or ${link.href}&team=red for Red.`
+      invite.textContent = `To invite someone, send ${link.href}&team=blue for Blue, or ${link.href}&team=red for Red.`
     }
     pickTest.value = lobby.test
     start.hidden = lobby.playing || !host
     end.hidden = !lobby.playing || !host
     message.textContent = lobby.playing
-      ? 'A match is being played. You can join the next one. If you were in it, ask the host for your own link back.'
+      ? 'A match is being played. You can join the next one. If you were in it, ask the host for your own link.'
       : `${lobby.members.find((m) => m.id === lobby.host)?.name ?? 'The host'} starts the match.`
     message.hidden = !lobby.playing && host
 

@@ -16,6 +16,7 @@ import { TUNING } from './sim/content/tuning.ts'
 import type { GameMap } from './sim/map/types.ts'
 import type { Order } from './sim/orders.ts'
 import type { View } from './sim/view.ts'
+import type { Sharing } from './sharing-state.ts'
 import { SPEEDS, type LobbyState, type SeatKind, type Speed } from './lobby-state.ts'
 
 export type ToServer =
@@ -51,6 +52,8 @@ export type ToServer =
   /** Host only. */
   | { type: 'end' }
   | { type: 'order'; order: Order }
+  /** Only from the computer running the game. Gets this room a public link, or ends it. */
+  | { type: 'share'; on: boolean }
 
 export type ToClient =
   | { type: 'joined'; you: number }
@@ -61,6 +64,8 @@ export type ToClient =
   /** The whole View: at the start, and on coming back. */
   | { type: 'view'; view: View }
   | { type: 'changes'; changes: Changes }
+  /** Only to the computer running the game. */
+  | { type: 'sharing'; sharing: Sharing }
   | { type: 'notice'; text: string }
   /** The connection closes after this, and shouldn't be retried. */
   | { type: 'refused'; reason: string }
@@ -119,6 +124,7 @@ const toServer: Check<ToServer> = tagged<ToServer>({
   start: {},
   end: {},
   order: { order },
+  share: { on: oneOf<boolean>(true, false) },
 })
 
 /** Null for anything malformed. */

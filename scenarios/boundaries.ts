@@ -76,6 +76,13 @@ export const boundaries: Scenarios = {
     same('broken', broken(allImports().filter((i) => within(i.from, 'client') && within(i.to, 'ai'))), [])
   },
 
+  'only the web server gets links, and what gets them knows nothing of the game': () => {
+    const users = allImports().filter((i) => within(i.to, 'hosting') && !within(i.from, 'hosting') && !['src/server/web.ts', 'src/server/main.ts'].includes(i.from))
+    same('broken', broken(users), [])
+    const uses = allImports().filter((i) => within(i.from, 'hosting') && i.to.startsWith('src/') && !within(i.to, 'hosting') && !(i.typeOnly && i.to === 'src/sharing-state.ts'))
+    same('broken', broken(uses), [])
+  },
+
   'nothing in src uses a prototype': () => {
     same('broken', broken(allImports().filter((i) => i.to.startsWith('prototypes/'))), [])
   },

@@ -41,7 +41,7 @@ export const SERVICES: readonly Service[] = [
     // it has used several names, and may give two at once
     address: /https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:pinggy|pinggy-free)\.(?:link|net|online)(?!\.?[a-z0-9-])/g,
     minutes: 60,
-    note: 'Pinggy shows a page of caution first. That is expected: press its button to go on to the game.',
+    note: 'Pinggy shows a page of caution first: tell your friends to press its button.',
     missing: NO_SSH,
   },
   {
