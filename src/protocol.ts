@@ -20,7 +20,11 @@ import { SPEEDS, type LobbyState, type SeatKind, type Speed } from './lobby-stat
 
 export type ToServer =
   /** The browser keeps the token, to come back as the same person. */
-  | { type: 'join'; room: string; token: string; name: string; team: TeamId | null }
+  | {
+      type: 'join'; room: string; token: string; name: string; team: TeamId | null
+      /** From a link made for one person, whose browser forgot them because the game's address changed. Works once. */
+      back?: string
+    }
   | { type: 'name'; name: string }
   /** Who your Champion is, before a match. */
   | { type: 'hero'; hero: HeroKind }
@@ -100,7 +104,7 @@ const order = tagged<Order>({
 })
 
 const toServer: Check<ToServer> = tagged<ToServer>({
-  join: { room: text(32), token: text(64), name: text(24), team: orNull(team) },
+  join: { room: text(32), token: text(64), name: text(24), team: orNull(team), back: maybe(text(64)) },
   name: { name: text(24) },
   hero: { hero: oneOf<HeroKind>(...HEROES) },
   sit: { team, seat },

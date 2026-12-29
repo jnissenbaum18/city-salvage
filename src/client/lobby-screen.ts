@@ -170,7 +170,7 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     start.hidden = lobby.playing || !host
     end.hidden = !lobby.playing || !host
     message.textContent = lobby.playing
-      ? 'A match is being played. You can join the next one.'
+      ? 'A match is being played. You can join the next one. If you were in it, ask the host for your own link back.'
       : `${lobby.members.find((m) => m.id === lobby.host)?.name ?? 'The host'} starts the match.`
     message.hidden = !lobby.playing && host
 

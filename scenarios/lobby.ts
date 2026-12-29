@@ -153,6 +153,66 @@ export const lobby: Scenarios = {
     same('host', red.state.lobby?.host, red.state.you)
   },
 
+  'a way back gives a browser that was forgotten its own Champion': () => {
+    const game = startServer()
+    const { red } = game.duel()
+    const { champion } = red.view.you
+    red.leave()
+    game.run(AWAY_GRACE + 1)
+    const [way, ...more] = game.server.waysBack('room')
+    same('one, for Red', [way?.name, way?.team, more.length], ['Red', 1, 0])
+    const back = game.connect('Red', 1, 'room', 'new-address', way!.code)
+    same('Champion', back.view.you.champion, champion)
+    // from now on that browser is known as Red
+    back.leave()
+    same('again', game.connect('Red', 1, 'room', 'new-address', way!.code).view.you.champion, champion)
+  },
+
+  "a Team's link, or a made-up way back, gives nobody someone else's seat": () => {
+    const game = startServer()
+    const { red } = game.duel()
+    red.leave()
+    game.server.waysBack('room')
+    same('the link', game.connect('Red', 1, 'room', 'stranger').state.view, null)
+    same('a guess', game.connect('Red', 1, 'room', 'guesser', 'guess').state.view, null)
+    same('nobody was told a way back', game.connect('A').wire.some((text) => text.includes('back')), false)
+  },
+
+  'a way back works once, and not after its person is back or newer ones are made': () => {
+    const game = startServer()
+    const { red } = game.duel()
+    red.leave()
+    const used = game.server.waysBack('room')[0]!.code
+    game.connect('Red', 1, 'room', 'first', used).leave()
+    same('used', game.connect('X', 1, 'room', 'second', used).state.view, null)
+    const old = game.server.waysBack('room')[0]!.code
+    game.server.waysBack('room')
+    same('replaced', game.connect('X', 1, 'room', 'third', old).state.view, null)
+    const late = game.server.waysBack('room')[0]!.code
+    const red2 = game.connect('Red', 1, 'room', 'first')
+    same('already back', game.connect('X', 1, 'room', 'fourth', late).state.view, null)
+    same('and not thrown out', red2.closed, false)
+  },
+
+  'nobody still here is given a way back, or anyone in another room': () => {
+    const game = startServer()
+    const { red } = game.duel()
+    same('all here', game.server.waysBack('room'), [])
+    red.leave()
+    same('another room', game.server.waysBack('elsewhere'), [])
+  },
+
+  'someone playing who opens a way back meant for another keeps their own seat': () => {
+    const game = startServer()
+    const { blue, red } = game.duel()
+    const { champion } = blue.view.you
+    red.leave()
+    blue.leave()
+    const forRed = game.server.waysBack('room').find((way) => way.team === 1)!.code
+    same('Blue', game.connect('Blue', 1, 'room', 'secret-Blue', forRed).view.you.champion, champion)
+    same('Red can still use it', game.connect('Red', 1, 'room', 'elsewhere', forRed).view.you.team, 1)
+  },
+
   'the host ends a match and everyone is back in the lobby': () => {
     const game = startServer()
     const { blue, red } = game.duel()

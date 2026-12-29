@@ -13,7 +13,7 @@ import { createState, receive } from '../src/client/state.ts'
 
 const WORLD = worldSize(MAP)
 
-export type Scenarios = Record<string, () => void>
+export type Scenarios = Record<string, () => void | Promise<void>>
 
 export function check(what: string, ok: boolean): void {
   if (!ok) throw new Error(`Expected: ${what}`)
@@ -75,7 +75,7 @@ export function startServer(makeWorld: (players: PlayerSetup[]) => World = (play
   })
   const run = (ticks: number): void => { for (let i = 0; i < ticks; i++) server.step() }
 
-  function connect(name: string, team: TeamId | null = null, room = 'room', token = `secret-${name}`) {
+  function connect(name: string, team: TeamId | null = null, room = 'room', token = `secret-${name}`, back?: string) {
     const state = createState()
     /** Exactly what went over the wire. */
     const wire: string[] = []
@@ -92,7 +92,7 @@ export function startServer(makeWorld: (players: PlayerSetup[]) => World = (play
     }
     const say = (message: ToServer) => server.receive(connection, JSON.stringify(message))
     const raw = (text: string) => server.receive(connection, text)
-    say({ type: 'join', room, token, name, team })
+    say({ type: 'join', room, token, name, team, ...(back && { back }) })
     return {
       state, wire, messages, say, raw,
       get closed() { return closed },

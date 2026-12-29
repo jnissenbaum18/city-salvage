@@ -17,6 +17,8 @@ const BEHIND_BYTES = 256 * 1024
 const PORT = Number(process.env['PORT'] ?? 8080)
 // This computer only, until security is planned (HANDOFF.md). HOST=0.0.0.0 lets the network in, and npm run host does that.
 const HOST = process.env['HOST'] ?? '127.0.0.1'
+// npm run host gives this copy of the game a name, and asks for it through a link to know the link leads here.
+const HOSTING_ID = process.env['HOSTING_ID']
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 
 // What a browser may fetch, and nothing else.
@@ -48,6 +50,10 @@ for (const file of Object.values(FILES)) {
 const http = createHttpServer((request, response) => {
   // not new URL(): it throws on some requests, such as //
   const path = (request.url ?? '/').split('?')[0] ?? '/'
+  if (HOSTING_ID && path === '/hosting') {
+    response.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }).end(HOSTING_ID)
+    return
+  }
   const file = Object.hasOwn(FILES, path) ? FILES[path] : undefined
   if (!file) {
     response.writeHead(404).end('Not found')
@@ -104,3 +110,12 @@ http.listen(PORT, HOST, () => {
   console.log('To play from two computers: npm run host')
   console.log(`Both Teams side by side: http://localhost:${PORT}/both`)
 })
+
+// npm run host starts this server, and is the only one who can ask it for people's ways back: nothing here comes from
+// the network. When it goes, however it goes, so does the server.
+if (process.send) {
+  process.on('message', (message: { waysBack?: unknown }) => {
+    if (typeof message?.waysBack === 'string') process.send?.({ waysBack: game.waysBack(message.waysBack) })
+  })
+  process.on('disconnect', () => process.exit(0))
+}

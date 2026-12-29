@@ -1,16 +1,17 @@
 // Everyone connected, their rooms, and the matches being played. Knows nothing about WebSockets: a Connection
 // is anything that can send text, so scenarios use in-memory ones.
 
+import { randomUUID } from 'node:crypto'
 import { changesBetween } from '../changes.ts'
 import type { LobbyState } from '../lobby-state.ts'
 import { parseToServer, type ToClient, type ToServer } from '../protocol.ts'
-import { TICKS_PER_SECOND, type PlayerId, type Point } from '../sim/basics.ts'
+import { TICKS_PER_SECOND, type PlayerId, type Point, type TeamId } from '../sim/basics.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { worldSize, type Grid } from '../sim/map/shape.ts'
 import type { Match } from '../sim/match.ts'
 import type { View } from '../sim/view.ts'
 import type { MatchOptions, MatchPlayer } from './matches.ts'
-import { addMember, createLobby, pickHost, removeMember, seatWaiting, setSeat, setupMatch, sit } from './lobby.ts'
+import { addMember, createLobby, pickHost, removeMember, seatOf, seatWaiting, setSeat, setupMatch, sit } from './lobby.ts'
 
 export type Connection = {
   send(text: string): void
@@ -24,7 +25,12 @@ export type GameServer = {
   disconnected(connection: Connection): void
   /** Called TICKS_PER_SECOND times a second. */
   step(): void
+  /** A new way back for each person out of touch, for the host to send to them alone. Any made before stop working. */
+  waysBack(room: string): WayBack[]
 }
+
+/** `code` gives whoever joins with it that person's seat, once. */
+export type WayBack = { name: string; team: TeamId; code: string }
 
 /** Ten updates a second: clients draw smoothly in between. */
 export const TICKS_PER_UPDATE = TICKS_PER_SECOND / 10
@@ -46,6 +52,8 @@ type Room = {
   emptySince: number | null
   /** When each person out of touch dropped out, until it's been too long. */
   awaySince: Map<number, number>
+  /** Codes from waysBack, and whose they are. As secret as tokens. */
+  waysBack: Map<string, number>
 }
 
 function onMap(map: Grid, { x, y }: Point): boolean {
@@ -76,12 +84,13 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
   const send = (client: Client, message: ToClient) => client.connection.send(JSON.stringify(message))
   const tellRoom = (room: Room) => { for (const client of room.clients.values()) send(client, { type: 'lobby', lobby: room.lobby }) }
 
-  function join(connection: Connection, { room: code, token, name, team }: Extract<ToServer, { type: 'join' }>): void {
+  function join(connection: Connection, { room: code, token, name, team, back }: Extract<ToServer, { type: 'join' }>): void {
     let room = rooms.get(code)
     if (!room) {
-      room = { code, lobby: createLobby(), tokens: new Map(), clients: new Map(), playing: null, emptySince: null, awaySince: new Map() }
+      room = { code, lobby: createLobby(), tokens: new Map(), clients: new Map(), playing: null, emptySince: null, awaySince: new Map(), waysBack: new Map() }
       rooms.set(code, room)
     }
+    if (back !== undefined) comeBack(room, back, token)
     let id = room.tokens.get(token)
     const member = room.lobby.members.find((m) => m.id === id)
     if (id !== undefined && member) {
@@ -93,6 +102,7 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
       }
       member.connected = true
       room.awaySince.delete(id)
+      dropWayBack(room, id)
       pickHost(room.lobby)
       if (!room.playing) seatWaiting(room.lobby)
     } else {
@@ -113,6 +123,41 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
       room.playing.match.setConnected(player, true)
       showMatch(client, room.playing.match, player)
     }
+  }
+
+  /** From now on this browser's token is the person's the code was made for. Anything else wrong with it, and it's an ordinary join. */
+  function comeBack(room: Room, code: string, token: string): void {
+    const id = room.waysBack.get(code)
+    if (id === undefined) return
+    const already = room.tokens.get(token)
+    // someone with a seat keeps their own, and the code still works for whoever it was meant for
+    if (already !== undefined && seatOf(room.lobby, already)) return
+    if (already !== undefined && !room.clients.has(already)) forget(room, already)
+    dropTokens(room, id)
+    room.tokens.set(token, id)
+  }
+
+  function dropWayBack(room: Room, id: number): void {
+    for (const [code, whose] of room.waysBack) if (whose === id) room.waysBack.delete(code)
+  }
+
+  function dropTokens(room: Room, id: number): void {
+    for (const [token, whose] of room.tokens) if (whose === id) room.tokens.delete(token)
+  }
+
+  function waysBack(code: string): WayBack[] {
+    const room = rooms.get(code)
+    if (!room) return []
+    room.waysBack.clear()
+    const ways: WayBack[] = []
+    for (const { id, name, connected } of room.lobby.members) {
+      const at = seatOf(room.lobby, id)
+      if (connected || !at) continue
+      const way = { name, team: at.team, code: randomUUID() }
+      room.waysBack.set(way.code, id)
+      ways.push(way)
+    }
+    return ways
   }
 
   function showMatch(client: Client, match: Match, player: PlayerId): void {
@@ -158,7 +203,8 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
   function forget(room: Room, id: number): void {
     room.awaySince.delete(id)
     removeMember(room.lobby, id)
-    for (const [token, member] of room.tokens) if (member === id) room.tokens.delete(token)
+    dropWayBack(room, id)
+    dropTokens(room, id)
   }
 
   function start(room: Room, by: Client): void {
@@ -323,6 +369,7 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
       }
     },
     disconnected,
+    waysBack,
     step() {
       now++
       for (const room of rooms.values()) {
