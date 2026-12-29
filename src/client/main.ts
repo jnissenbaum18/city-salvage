@@ -3,6 +3,7 @@
 import type { ToClient, ToServer } from '../protocol.ts'
 import type { TeamId } from '../sim/basics.ts'
 import { knownFrom, type Known } from '../sim/shared/known.ts'
+import { createBackdrop } from './backdrop.ts'
 import { createCamera, lookAt, useMap } from './camera.ts'
 import { createControls } from './controls.ts'
 import { drawMatch, drawMinimap, type Scene } from './draw.ts'
@@ -62,6 +63,7 @@ let token = ''
 
 const state = createState()
 const camera = createCamera()
+const backdrop = createBackdrop()
 const motion = createMotion()
 let fog: Fog | null = null
 let land: HTMLCanvasElement | null = null
@@ -240,7 +242,7 @@ function frame(now: number): void {
   if (camera.follow) centreOnChampion()
   fog.update(view)
   const scene: Scene = {
-    known, viewAt, land, fog, camera, motion, effects, selection, now,
+    known, viewAt, land, fog, backdrop, camera, motion, effects, selection, now,
     mode: controls.mode(),
     mark: controls.mark(),
     box: input.box(),

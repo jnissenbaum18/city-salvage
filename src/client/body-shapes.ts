@@ -7,6 +7,7 @@ import { hasMark } from '../sim/shared/looks.ts'
 import { bulwark, longshot, mender, mortar, tinker, turret } from './hero-shapes.ts'
 import type { Look } from './look.ts'
 import { block, dot, drum, flag, polygon, shade, stroke, type G } from './paint.ts'
+import { stamp, type Box } from './stamps.ts'
 
 const SKIN = '#f0c9a0'
 const IRON = '#d5dae3'
@@ -284,23 +285,17 @@ const PAINTERS: Record<BodyKind, Painter> = {
   beast: monster('beast'), brute: monster('brute'), bigMonster: monster('bigMonster'),
 }
 
-const STAMP = { width: 100, height: 150, foot: 120, detail: 2 }
-const stamps = new Map<string, HTMLCanvasElement>()
+/** What each reaches, so that a Grunt's picture isn't as big as a Trebuchet's. */
+const HERO: Box = { left: 46, up: 84, right: 46, down: 18 }
+const UNIT: Box = { left: 26, up: 50, right: 26, down: 14 }
+const BIG: Box = { left: 48, up: 96, right: 48, down: 30 }
+const boxOf = (kind: BodyKind): Box => {
+  const { role, radius } = bodyOf(kind)
+  return role === 'champion' ? HERO : radius > 12 ? BIG : UNIT
+}
 
-/** Painted once for each look, and stamped: a big fight is hundreds a frame. */
 export function drawBody(g: G, kind: BodyKind, look: Look, tier: number, marks: number, x: number, base: number, gear: Gear = NO_GEAR): void {
   const shown = bodyOf(kind).role === 'champion' ? gradeOf(tier) : tier
   const key = `${kind} ${look.color} ${shown} ${marks} ${gear.weapon} ${gear.armor}`
-  let stamp = stamps.get(key)
-  if (!stamp) {
-    stamp = document.createElement('canvas')
-    stamp.width = STAMP.width * STAMP.detail
-    stamp.height = STAMP.height * STAMP.detail
-    const s = stamp.getContext('2d')!
-    s.scale(STAMP.detail, STAMP.detail)
-    s.translate(STAMP.width / 2, STAMP.foot)
-    PAINTERS[kind](s, look, (id) => hasMark(kind, marks, id), tier, gear)
-    stamps.set(key, stamp)
-  }
-  g.drawImage(stamp, x - STAMP.width / 2, base - STAMP.foot, STAMP.width, STAMP.height)
+  stamp(g, key, boxOf(kind), 1.2, (to) => PAINTERS[kind](to, look, (id) => hasMark(kind, marks, id), tier, gear), x, base)
 }

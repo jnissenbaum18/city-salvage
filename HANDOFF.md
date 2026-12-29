@@ -28,6 +28,17 @@
 | Playtest fixes | `playtest-fixes` | The Build menu closes on choosing, the compact interface, and three bug fixes | Interface approved. The three fixes were asked for, not yet played |
 | Heroes and chains | `heroes-and-chains` | Five heroes, iron, coal and nine new buildings, AI that uses both, and bugs 4, 13 and 16, with 14 improved | **Not yet** |
 
+### What the new look built
+
+James asked for it on 28 Dec after seeing a try: better looking, not high fidelity. Same Canvas 2D, same shapes, no art files.
+
+- **Light from the upper left, everywhere.** `client/paint.ts` shades the few shapes everything is made of. `client/land.ts` paints the ground once a match, in about a quarter of a second.
+- **Paint once, use again:** `client/stamps.ts`. A key has to say everything that changes how a picture looks. What moves on a building is a `Mover` in `building-shapes.ts`, drawn live on top, so keep those to a few small stamps.
+- **The ground and fog are one picture** (`client/backdrop.ts`), painted again only when the fog changes, the zoom does, or the view goes past its edge.
+- **It's faster than before,** by a busy base drawn with no graphics card, in ms a frame, typical and slow. Before: 11.6 and 12.8 at 1030x458, 24.1 and 25.9 at 1920x1080. After: 6.9 and 7.4, and 10.1 and 11.1. Scrolling fast with the fog changing, at 1920x1080: 22 and 27.7 before, 9.5 and 20.9 after. Not measured on a Mac.
+- **Where more could come from, if it's needed:** painting only the part of the fog that changed (the slow frames are that), then a graphics-card engine.
+- **A box too small cuts a picture off.** Every kind was checked plain and with every talent. Look again when a shape grows.
+
 ### What siege and Walls built
 
 - **Walls:** a building with an `item` (`content/kinds.ts`) is made by `make` (`systems/inventory.ts`), set down and taken up by `systems/building.ts`, and placed round its Champion (`shared/placement.ts`). `scenarios/carried.ts`. Another carried thing is mostly a line of data.
@@ -122,7 +133,7 @@ In what's built:
 | # | Question | Needed by | Claude's suggestion |
 |---|---|---|---|
 | 13 | Confirm the rest of [Claude's calls on siege and Walls](docs/feedback/2026-12-28-siege-and-walls.md#claudes-calls-for-james-to-check), and the Trebuchet's place in the Army Branch | The playtest | Keep |
-| 14 | How far to take the graphics. On 28 Dec a throwaway try (light, shadows, outlines, textured ground, quieter Belts, on the same Canvas 2D) looked much better for 22 ms a frame against 19, drawn without a graphics card. It isn't in the repo | Art | Do that first, and decide on a new engine after |
+| 14 | How far to take the graphics next. The first step is built ([what it built](#what-the-new-look-built)). Next could be movement and effects (walking, attacks, sparks), and sharper drawing on dense screens | Art | Movement and effects. A graphics-card engine only if big fights get slow |
 | 8 | Confirm [Claude's readings of 27 Dec](#claudes-readings-of-27-dec-not-confirmed-by-james) | Phase 3's placement and factory | Keep them |
 | 9 | Difficulty from income and timing, now built: income is mines and passive gold only, as in the prototype | The playtest | Keep |
 | 10 | Confirm [Claude's calls while finishing the rebuild](#claudes-calls-while-finishing-the-rebuild-not-confirmed-by-james) | The review | Keep them |

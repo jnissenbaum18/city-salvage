@@ -10,22 +10,24 @@ import type { Known } from '../sim/shared/known.ts'
 import { hasMark } from '../sim/shared/looks.ts'
 import { buildArea } from '../sim/shared/placement.ts'
 import { addPrice, priced, priceOf } from '../sim/shared/prices.ts'
-import { centreOf, hasPorts, indexOf, onGrid, stepFrom, tileUnder, type Dir } from '../sim/shared/tiles.ts'
+import { areaOf, centreOf, hasPorts, indexOf, onGrid, stepFrom, tileUnder, type Dir } from '../sim/shared/tiles.ts'
 import type { Seen, View } from '../sim/view.ts'
 import { drawBody } from './body-shapes.ts'
-import { drawBuilding, drawPorts, drawWreck, type BuildingPicture } from './building-shapes.ts'
-import { toScreen, toWorld, type Camera } from './camera.ts'
+import { drawBuilding, drawFooting, drawPorts, drawWreck, type BuildingPicture } from './building-shapes.ts'
+import { toWorld, type Camera } from './camera.ts'
 import { mayHandIn, priceText } from './commands.ts'
 import type { Mark, Mode } from './controls.ts'
+import type { Backdrop } from './backdrop.ts'
 import type { Effects } from './effects.ts'
 import type { Fog } from './fog.ts'
 import type { SelectionBox } from './input.ts'
 import { drawItem } from './item-shapes.ts'
 import { bodyRole, heightOf, NODE_COLOR, ownerLook, SLANT, sideLook } from './look.ts'
 import type { Motion } from './motion.ts'
-import { dot, flag, label, stroke, type G } from './paint.ts'
+import { dot, flag, label, shadow, stroke, type G } from './paint.ts'
 import { preview } from './placing.ts'
 import type { Selection } from './selection.ts'
+import { beginFrame } from './stamps.ts'
 
 export type Scene = {
   known: Known
@@ -33,6 +35,7 @@ export type Scene = {
   viewAt: number
   land: HTMLCanvasElement
   fog: Fog
+  backdrop: Backdrop
   camera: Camera
   motion: Motion
   effects: Effects
@@ -51,29 +54,15 @@ const MARGIN = 120
 export function drawMatch(g: G, scene: Scene): void {
   const { known, land, fog, camera, motion, selection, mark, mode, now } = scene
   const { map, view } = known
-  const world = worldSize(map)
-  g.setTransform(1, 0, 0, 1, 0, 0)
-  g.fillStyle = '#131a24'
-  g.fillRect(0, 0, camera.width, camera.height)
-
-  const origin = toScreen(camera, { x: 0, y: 0 })
-  g.translate(origin.x, origin.y)
+  beginFrame(camera.zoom)
+  const corner = scene.backdrop(g, camera, map, land, fog)
+  g.translate(corner.x, corner.y)
   g.scale(camera.zoom, camera.zoom)
-  // only the part of the ground on screen: scaling all of it every frame is slow without a graphics card
   const from = toWorld(camera, { x: 0, y: 0 })
   const to = toWorld(camera, { x: camera.width, y: camera.height })
-  const left = Math.max(0, from.x)
-  const top = Math.max(0, from.y) * SLANT
-  const wide = Math.min(world.width, to.x) - left
-  const high = Math.min(world.height, to.y) * SLANT - top
-  const detail = land.width / world.width
-  if (wide > 0 && high > 0) g.drawImage(land, left * detail, top * detail, wide * detail, high * detail, left, top, wide, high)
 
   if (view.you.destination) ring(g, view.you.destination, 9, '#8dffb6')
   if (mark && now - mark.since < 450) ring(g, mark.at, 6 + (1 - (now - mark.since) / 450) * 22, mark.attack ? '#ff6b5c' : '#ffffff')
-
-  g.imageSmoothingEnabled = true
-  g.drawImage(fog.canvas, 0, 0, world.width, world.height * SLANT)
   if (mode?.aim === 'place') drawArea(g, scene, mode.placing.kind)
 
   const onScreen = ({ x, y }: Point): boolean =>
@@ -109,11 +98,15 @@ export function drawMatch(g: G, scene: Scene): void {
   for (const zone of view.zones) if (onScreen(zone)) drawZone(g, zone, view, now)
 
   const brightPorts = mode?.aim === 'place' && (mode.placing.kind === 'belt' || hasPorts(mode.placing.kind))
-  for (const { entity } of tall) {
+  for (const { entity, at } of tall) {
+    const stats = kindOf(entity.kind)
+    if (stats.shape === 'body') shadow(g, at.x, at.y * SLANT, stats.girth ?? stats.radius)
+    else drawFooting(g, entity.kind as BuildingKind, at.x, at.y * SLANT, map.tile)
+  }
+  for (const { entity, at } of tall) {
     const stats = kindOf(entity.kind)
     if (stats.shape !== 'building' || entity.team !== view.you.team || !hasPorts(entity.kind as BuildingKind)) continue
-    const standing = known.buildings.find((it) => it.id === entity.id)!
-    drawPorts(g, standing.kind, standing.first, standing.dir, map.tile, brightPorts || selection.has(entity.id) ? 1 : 0.55)
+    drawPorts(g, entity.kind as BuildingKind, areaOf(map, entity.kind as BuildingKind, at), entity.dir ?? 0, map.tile, brightPorts || selection.has(entity.id) ? 1 : 0.55)
   }
 
   for (const { entity, at } of [...flat, ...tall]) {
@@ -231,12 +224,10 @@ function square(g: G, at: Point, half: number, color: string): void {
 function weapon(g: G, at: Point, facing: number, champion: boolean): void {
   const up = champion ? 16 : 11
   const length = champion ? 24 : 17
-  g.strokeStyle = '#d5dae3'
-  g.lineWidth = champion ? 4 : 2.4
-  g.beginPath()
-  g.moveTo(at.x, at.y * SLANT - up)
-  g.lineTo(at.x + Math.cos(facing) * length, at.y * SLANT - up + Math.sin(facing) * length * SLANT)
-  g.stroke()
+  const hand: [number, number] = [at.x, at.y * SLANT - up]
+  const tip: [number, number] = [at.x + Math.cos(facing) * length, hand[1] + Math.sin(facing) * length * SLANT]
+  stroke(g, [hand, tip], champion ? 6.4 : 4.8, '#1b1d28')
+  stroke(g, [hand, tip], champion ? 3.8 : 2.4, '#e2e6ee')
 }
 
 function paintBuilding(g: G, { known }: Scene, entity: Seen, at: Point, time: number): void {
@@ -288,6 +279,7 @@ function drawAbove(g: G, entity: Seen, at: Point, { known, selection }: Scene): 
   const top = at.y * SLANT - heightOf(entity.kind) - 6
   const building = stats.shape === 'building'
   const site = building && (entity.built ?? 1) < 1
+  if (stats.shape === 'building' && stats.flat && !selection.has(entity.id)) return // a Belt a bar is only noise
   if (champion || site || entity.kind === 'core' || entity.health < entity.maxHealth || entity.barrier || selection.has(entity.id)) {
     const width = stats.shape === 'building' ? stats.size * 26 : champion ? 44 : stats.radius * 2.4
     g.fillStyle = 'rgba(10,14,22,.75)'

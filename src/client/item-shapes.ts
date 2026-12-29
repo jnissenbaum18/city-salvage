@@ -3,9 +3,14 @@
 import type { Item } from '../sim/content/items.ts'
 import { ITEM_COLOR } from './look.ts'
 import { block, dot, polygon, stroke, type G } from './paint.ts'
+import { inDetail, stamp } from './stamps.ts'
 
 /** Each has a shape of its own, so that a mixed line can be read without its colors. */
 export function drawItem(g: G, item: Item, x: number, base: number): void {
+  stamp(g, `item ${item}`, { left: 14, up: 20, right: 14, down: 6 }, 1.3, (to) => paintItem(to, item, 0, 0), x, base)
+}
+
+function paintItem(g: G, item: Item, x: number, base: number): void {
   const color = ITEM_COLOR[item]
   switch (item) {
     case 'rock': case 'wood': case 'ore':
@@ -67,7 +72,7 @@ export function itemPicture(item: Item): string {
     canvas.width = canvas.height = 52
     const g = canvas.getContext('2d')!
     g.scale(2, 2)
-    drawItem(g, item, 13, 20)
+    inDetail(2, () => drawItem(g, item, 13, 20))
     pictures.set(item, (picture = canvas.toDataURL()))
   }
   return picture

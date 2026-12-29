@@ -8,6 +8,7 @@ import { portsOf, stepFrom, type Dir, type Tile } from '../sim/shared/tiles.ts'
 import type { TalentId } from '../sim/content/talents.ts'
 import { SLANT, type Look } from './look.ts'
 import { block, dot, drum, flag, polygon, roof, shade, stroke, type G } from './paint.ts'
+import { stamp, turned, type Box } from './stamps.ts'
 
 export type BuildingPicture = {
   kind: BuildingKind
@@ -20,35 +21,62 @@ export type BuildingPicture = {
 }
 
 type Has = (id: TalentId) => boolean
-/** Painted round 0, 0 at the middle of its footprint. `time` is in seconds. */
-type Painter = (g: G, look: Look, has: Has, time: number, picture: BuildingPicture) => void
+/** Painted round 0, 0 at the middle of its footprint, once for each look. */
+type Painter = (g: G, look: Look, has: Has, picture: BuildingPicture) => void
+/** What moves on it, drawn on top every frame, so only a few small stamps. `time` is in seconds. */
+type Mover = (g: G, look: Look, has: Has, time: number, picture: BuildingPicture) => void
 
 const GOLD = '#ffd23f'
 const IRON = '#d5dae3'
 const WOOD = '#a88358'
+const INK = '#1b1d28'
 
-function smoke(g: G, on: boolean, time: number, x: number, y: number): void {
-  if (!on) return
-  for (let i = 0; i < 3; i++) {
-    const part = (time * 0.7 + i / 3) % 1
-    dot(g, x + part * 8, y - part * 26, 3 + part * 7, `rgba(240,240,240,${0.5 * (1 - part)})`)
+/** From a chimney, while it works. */
+const smoke = (x: number, y: number, always = false): Mover => (g, _look, _has, time, { busy }) => {
+  if (!busy && !always) return
+  const was = g.globalAlpha
+  for (let i = 0; i < 4; i++) {
+    const part = (time * 0.5 + i / 4) % 1
+    const size = Math.round(4 + part * 9)
+    g.globalAlpha = was * 0.6 * (1 - part)
+    stamp(g, `puff ${size}`, { left: size + 1, up: size + 1, right: size + 1, down: size + 1 }, 0, (to) => {
+      const soft = to.createRadialGradient(0, 0, 0, 0, 0, size)
+      soft.addColorStop(0, '#ffffff')
+      soft.addColorStop(0.55, 'rgba(220,220,228,.8)')
+      soft.addColorStop(1, 'rgba(190,190,204,0)')
+      to.fillStyle = soft
+      to.fillRect(-size, -size, size * 2, size * 2)
+    }, x + part * 12, y - part * 34)
   }
+  g.globalAlpha = was
 }
 
-function core(g: G, { color, dark }: Look, _has: Has, time: number, { tier }: BuildingPicture): void {
+function core(g: G, { color, dark }: Look, _has: Has, { tier }: BuildingPicture): void {
   drum(g, 0, 0, 62, 20, tier >= 4 ? '#f1dc9a' : '#c9cfda', '#7f8796')
   if (tier >= 2) for (const [x, y] of [[-50, -20], [50, -20], [-50, 22], [50, 22]] as const) drum(g, x, y * SLANT - 8, 9, 28, IRON)
   drum(g, 0, -20, 45, 18, color, dark)
   if (tier >= 3) drum(g, 0, -38, 30, 12, GOLD)
   if (tier >= 3) for (const x of [-50, 50]) flag(g, x, -30, 40, color)
-  const y = -82 + Math.sin(time * 2) * 3
-  const big = 1 + (tier - 1) * 0.18
-  g.fillStyle = color
-  polygon(g, [[0, y - 28 * big], [16 * big, y], [0, y + 28], [-16 * big, y]])
-  g.fillStyle = 'rgba(255,255,255,.4)'
-  polygon(g, [[0, y - 28 * big], [-16 * big, y], [-3, y]])
-  if (tier >= 4) for (const x of [-28, 28]) dot(g, x, y + Math.sin(time * 3 + x) * 5, 6, GOLD)
 }
+
+/** The crystal over it. */
+const crystal: Mover = (g, { color }, _has, time, { tier }) => {
+  const y = -82 + Math.sin(time * 2) * 3
+  stamp(g, `crystal ${color} ${tier}`, { left: 32, up: 50, right: 32, down: 34 }, 1.3, (to) => {
+    const big = 1 + (tier - 1) * 0.18
+    to.fillStyle = shade(color, 0.8)
+    polygon(to, [[0, -28 * big], [16 * big, 0], [0, 28], [-16 * big, 0]])
+    to.fillStyle = shade(color, 1.15)
+    polygon(to, [[0, -28 * big], [-16 * big, 0], [0, 28], [-3, 0]])
+    to.fillStyle = 'rgba(255,255,255,.5)'
+    polygon(to, [[0, -28 * big], [-16 * big, 0], [-3, 0]])
+  }, 0, y)
+  if (tier >= 4) for (const x of [-28, 28]) ball(g, x, y + Math.sin(time * 3 + x) * 5, 6, GOLD)
+}
+
+/** A dot that moves. */
+const ball = (g: G, x: number, y: number, radius: number, color: string): void =>
+  stamp(g, `ball ${radius} ${color}`, { left: radius + 3, up: radius + 3, right: radius + 3, down: radius + 3 }, 1.3, (to) => dot(to, 0, 0, radius, color), x, y)
 
 function tower(g: G, { color, dark }: Look, has: Has): void {
   const strong = has('strongWalls')
@@ -62,16 +90,21 @@ function tower(g: G, { color, dark }: Look, has: Has): void {
   }
 }
 
-function goldMine(g: G, { color }: Look, has: Has, time: number): void {
+function goldMine(g: G, { color }: Look, has: Has): void {
   block(g, 0, 0, 27, 24, 16, '#7a6248')
   roof(g, 0, -16, 31, 27, 20, color)
   for (let i = 0; i < 4; i++) dot(g, -15 + i * 10, 14, 5.5, GOLD)
   if (!has('deepMines')) return
   stroke(g, [[-18, -20], [0, -66], [18, -20]], 5, '#4a3320')
   dot(g, 0, -64, 8, '#5b4630')
-  const y = -34 + Math.sin(time * 2) * 9
-  block(g, 0, y, 8, 5, 10, '#3f444e')
-  dot(g, 0, y - 12, 6, GOLD)
+}
+
+const bucket: Mover = (g, _look, has, time) => {
+  if (!has('deepMines')) return
+  stamp(g, 'bucket', { left: 14, up: 26, right: 14, down: 10 }, 1.3, (to) => {
+    block(to, 0, 0, 8, 5, 10, '#3f444e')
+    dot(to, 0, -12, 6, GOLD)
+  }, 0, -34 + Math.sin(time * 2) * 9)
 }
 
 function barracks(g: G, { color, dark }: Look, has: Has): void {
@@ -139,41 +172,52 @@ function wall(g: G, { color }: Look, has: Has): void {
   for (const x of [-12, 0, 12]) polygon(g, [[x - 5, -22], [x + 5, -22], [x, -39]])
 }
 
-function belt(g: G, { color }: Look, has: Has, time: number, { dir }: BuildingPicture): void {
+/** A belt comes round this often in the time an item takes to cross it, in this many pictures. */
+const BELT_FRAMES = 12
+
+function belt(g: G, { color }: Look, has: Has, { dir }: BuildingPicture, part: number): void {
   const fast = has('fastWorks')
-  g.fillStyle = fast ? '#7a3f22' : '#3f444e'
-  g.fillRect(-19.5, -19.5 * SLANT, 39, 39 * SLANT)
-  g.fillStyle = fast ? '#2c3038' : '#5a616e'
-  g.fillRect(-16, -16 * SLANT, 32, 32 * SLANT)
   g.save()
   g.scale(1, SLANT)
   g.rotate((dir * Math.PI) / 2)
+  g.fillStyle = fast ? '#7a4f38' : '#5d564d'
+  g.fillRect(-20, -17, 40, 34)
+  g.fillStyle = 'rgba(255,255,255,.14)'
+  g.fillRect(-20, -17, 40, 1.5)
+  g.fillStyle = '#36383f'
+  g.fillRect(-20, -13, 40, 26)
   g.beginPath()
-  g.rect(-19, -19, 38, 38)
+  g.rect(-20, -13, 40, 26)
   g.clip()
+  g.fillStyle = '#2a2c32'
+  for (let i = -1; i < 5; i++) g.fillRect(-20 + (i + ((part * 4) % 1)) * 10, -13, 2, 26)
   g.strokeStyle = fast ? '#ff9d3c' : color
-  g.lineWidth = fast ? 4.5 : 3
-  const moved = ((time * TUNING.factory.beltTilesPerSecond * (fast ? TUNING.factory.fastWorks : 1)) % 1) * 20
-  const gap = fast ? 10 : 20
-  for (let at = -30; at < 30; at += gap) {
-    const q = at + (moved % gap)
+  g.globalAlpha = fast ? 0.9 : 0.7
+  g.lineWidth = fast ? 3.4 : 2.6
+  for (const at of [-60, -40, -20, 0, 20].map((it) => it + part * 20)) {
+    if (!fast && Math.round((at - part * 20) / 20) % 2) continue
     g.beginPath()
-    g.moveTo(q - 5, -8)
-    g.lineTo(q + 3, 0)
-    g.lineTo(q - 5, 8)
+    g.moveTo(at - 4, -6)
+    g.lineTo(at + 3, 0)
+    g.lineTo(at - 4, 6)
     g.stroke()
   }
   g.restore()
 }
 
-function quarry(g: G, { color }: Look, _has: Has, time: number, { busy }: BuildingPicture): void {
+function quarry(g: G, { color }: Look): void {
   block(g, 0, 0, 30, 28, 6, '#77736a')
   for (const x of [-22, 22]) stroke(g, [[x, 6], [x, -44]], 4, '#5b4630')
   g.fillStyle = color
   g.fillRect(-26, -50, 52, 7)
-  const drop = busy ? Math.abs(Math.sin(time * 3)) * 14 : 4
-  stroke(g, [[0, -46], [0, -28 + drop]], 7, '#4a4f5a')
 }
+
+const drill: Mover = (g, _look, _has, time, { busy }) =>
+  stamp(g, 'drill', { left: 10, up: 24, right: 10, down: 12 }, 1.3, (to) => {
+    stroke(to, [[0, -18], [0, 2]], 7, '#4a4f5a')
+    to.fillStyle = IRON
+    polygon(to, [[-4.5, 1], [4.5, 1], [0, 9]])
+  }, 0, -28 + (busy ? Math.abs(Math.sin(time * 3)) * 14 : 4))
 
 function lumberCamp(g: G, { color }: Look): void {
   block(g, -6, -4, 22, 20, 18, WOOD)
@@ -186,27 +230,27 @@ function lumberCamp(g: G, { color }: Look): void {
   }
 }
 
-function masonry(g: G, { color }: Look, _has: Has, time: number, { busy }: BuildingPicture): void {
+function masonry(g: G, { color }: Look): void {
   block(g, 0, 0, 30, 28, 20, '#c2bfb6')
   g.fillStyle = '#dfe3ea'
   for (let i = 0; i < 3; i++) g.fillRect(-24 + i * 17, 4, 14, 9)
   block(g, 0, -20, 22, 14, 6, color)
   block(g, 14, -28, 5, 5, 20, '#8a4a3a')
-  smoke(g, busy, time, 14, -54)
 }
 
-function sawmill(g: G, { color }: Look, _has: Has, time: number, { busy }: BuildingPicture): void {
+function sawmill(g: G, { color }: Look): void {
   block(g, 0, 0, 30, 28, 18, WOOD)
   block(g, 0, -18, 27, 14, 6, color)
-  g.save()
-  g.translate(8, -28)
-  if (busy) g.rotate(time * 9)
-  g.fillStyle = IRON
-  g.beginPath()
-  for (let i = 0; i < 16; i++) g.lineTo(Math.cos((i / 8) * Math.PI) * (i % 2 ? 11 : 14), Math.sin((i / 8) * Math.PI) * (i % 2 ? 11 : 14))
-  g.fill()
-  g.restore()
 }
+
+const saw: Mover = (g, _look, _has, time, { busy }) =>
+  turned(g, 'saw', 18, 1.3, (to) => {
+    to.fillStyle = IRON
+    to.beginPath()
+    for (let i = 0; i < 16; i++) to.lineTo(Math.cos((i / 8) * Math.PI) * (i % 2 ? 11 : 14), Math.sin((i / 8) * Math.PI) * (i % 2 ? 11 : 14))
+    to.fill()
+    dot(to, 0, 0, 3.5, '#5a616e')
+  }, 8, -28, busy ? time * 9 : 0)
 
 function storage(g: G, { color }: Look): void {
   block(g, 0, 0, 31, 29, 24, WOOD)
@@ -217,11 +261,14 @@ function storage(g: G, { color }: Look): void {
 }
 
 function splitter(g: G, { color }: Look): void {
-  block(g, 0, 0, 16, 16, 8, color)
+  block(g, 0, 0, 17, 17, 7, '#5b606c')
+  g.fillStyle = '#36383f'
+  g.fillRect(-14, -17, 28, 18)
   for (let i = 0; i < 3; i++) {
     const angle = -0.9 + i * 0.9
-    stroke(g, [[-8, -8], [-8 + Math.cos(angle) * 16, -8 + Math.sin(angle) * 11]], 2.5, '#fff')
+    stroke(g, [[-9, -8], [-9 + Math.cos(angle) * 18, -8 + Math.sin(angle) * 9]], 3, color)
   }
+  dot(g, -9, -8, 3.5, '#e2e6ee')
 }
 
 function underpass(g: G, { color }: Look): void {
@@ -263,7 +310,7 @@ function archerTower(g: G, { color, dark }: Look, has: Has): void {
   for (const x of [-26, 26]) polygon(g, [[x - 6, -56], [x, -86], [x + 6, -56], [x, -50]])
 }
 
-function steelworks(g: G, { color }: Look, _has: Has, time: number, { busy }: BuildingPicture): void {
+function steelworks(g: G, { color }: Look, _has: Has, { busy }: BuildingPicture): void {
   block(g, 0, 0, 30, 28, 18, '#6e7685')
   block(g, 0, -18, 26, 18, 8, color)
   drum(g, 14, -28, 6, 26, '#4a4f5a')
@@ -271,30 +318,36 @@ function steelworks(g: G, { color }: Look, _has: Has, time: number, { busy }: Bu
   for (const x of [-24, 24]) stroke(g, [[x, 16], [x, -16]], 3, IRON)
   g.fillStyle = busy ? '#ff9d5c' : '#3a3f4a'
   g.fillRect(-18, 2, 16, 10)
-  smoke(g, busy, time, 14, -62)
 }
 
-/** Scorched ground and broken pieces, always the same for the same Wreckage. */
+/** Scorched ground and broken pieces, always the same for the same Wreckage, in one of a few ways. */
 export function drawWreck(g: G, kind: BuildingKind, color: string, x: number, base: number, tile: number, seed: number): void {
   const { size } = buildingOf(kind)
   const half = (size * tile) / 2 - 2
-  g.fillStyle = 'rgba(24,20,18,.62)'
-  g.fillRect(x - half, base - half * SLANT, half * 2, half * 2 * SLANT)
-  let state = seed
-  const next = (): number => ((state = (Math.imul(state, 1103515245) + 12345) | 0) >>> 8 & 1023) / 1023
-  const pieces = size === 1 ? 3 : size * 5
-  for (let i = 0; i < pieces; i++) {
-    g.fillStyle = ['#5a5248', '#3f3a34', '#6e6354', color][i % 4]!
-    const wide = 4 + next() * (size === 1 ? 5 : 11)
-    g.fillRect(x - half + next() * (half * 2 - wide), base + (next() * 2 - 1) * (half - 6) * SLANT - 3, wide, 3 + next() * 6)
-  }
+  const way = seed % 8
+  stamp(g, `wreck ${size} ${color} ${way}`, { left: half + 8, up: half * SLANT + 12, right: half + 8, down: half * SLANT + 8 }, 0, (to) => {
+    to.fillStyle = 'rgba(24,20,18,.62)'
+    to.beginPath()
+    to.roundRect(-half, -half * SLANT, half * 2, half * 2 * SLANT, 8)
+    to.fill()
+    let state = way * 7919 + 17
+    const next = (): number => ((state = (Math.imul(state, 1103515245) + 12345) | 0) >>> 8 & 1023) / 1023
+    const pieces = size === 1 ? 3 : size * 5
+    for (let i = 0; i < pieces; i++) {
+      const wide = 4 + next() * (size === 1 ? 5 : 11)
+      const [px, py, high] = [-half + next() * (half * 2 - wide), (next() * 2 - 1) * (half - 6) * SLANT - 3, 3 + next() * 6]
+      to.fillStyle = INK
+      to.fillRect(px - 1, py - 1, wide + 2, high + 2)
+      to.fillStyle = ['#5a5248', '#3f3a34', '#6e6354', color][i % 4]!
+      to.fillRect(px, py, wide, high)
+    }
+  }, x, base)
 }
 
-function forge(g: G, { color }: Look, _has: Has, time: number): void {
+function forge(g: G, { color }: Look): void {
   block(g, 0, 0, 30, 28, 18, '#6d6a72')
   roof(g, 0, -18, 32, 27, 12, color)
   block(g, 18, -22, 6, 6, 26, '#4a4750')
-  smoke(g, true, time, 18, -56)
   g.fillStyle = '#ff8a3c'
   g.fillRect(-20, 2, 15, 12)
   g.fillStyle = GOLD
@@ -302,39 +355,41 @@ function forge(g: G, { color }: Look, _has: Has, time: number): void {
   block(g, 8, 16, 7, 4, 6, IRON)
 }
 
-function headframe(g: G, color: string, fill: string, time: number, busy: boolean): void {
+function headframe(g: G, fill: string): void {
   block(g, 0, 0, 30, 28, 6, '#5d5148')
   for (const x of [-20, 20]) stroke(g, [[x, 10], [0, -52]], 4.5, '#5b4630')
-  g.save()
-  g.translate(0, -50)
-  if (busy) g.rotate(time * 4)
-  g.strokeStyle = color
-  g.lineWidth = 4
-  g.beginPath()
-  g.arc(0, 0, 9, 0, Math.PI * 2)
-  g.stroke()
-  stroke(g, [[-9, 0], [9, 0]], 2, color)
-  g.restore()
   for (const [x, y] of [[-18, 12], [-9, 15], [0, 13]] as const) dot(g, x, y, 5.5, fill)
 }
 
-function ironMine(g: G, { color }: Look, _has: Has, time: number, { busy }: BuildingPicture): void {
-  headframe(g, color, '#d8744a', time, busy)
-}
+const ironMine: Painter = (g) => headframe(g, '#d8744a')
 
-function coalPit(g: G, { color }: Look, _has: Has, time: number, { busy }: BuildingPicture): void {
+const wheel: Mover = (g, { color }, _has, time, { busy }) =>
+  turned(g, `wheel ${color}`, 14, 1.3, (to) => {
+    to.strokeStyle = color
+    to.lineWidth = 4
+    to.beginPath()
+    to.arc(0, 0, 9, 0, Math.PI * 2)
+    to.stroke()
+    stroke(to, [[-9, 0], [9, 0]], 2.5, color)
+    stroke(to, [[0, -9], [0, 9]], 2.5, color)
+  }, 0, -50, busy ? time * 4 : 0)
+
+function coalPit(g: G, { color }: Look): void {
   block(g, 0, 0, 30, 28, 5, '#3c3e44')
   g.fillStyle = '#14161b'
   g.fillRect(-17, -12, 26, 17)
   // a crane over the pit
   stroke(g, [[20, 10], [20, -44], [-10, -38]], 5, color)
-  const y = -14 + (busy ? Math.sin(time * 2.5) * 9 : 4)
-  stroke(g, [[-8, -38], [-8, y]], 1.5, IRON)
-  dot(g, -8, y, 6, '#2a2d35')
   for (const x of [8, 16, 24]) dot(g, x, 14, 5, '#1d2027')
 }
 
-function smelter(g: G, { color }: Look, _has: Has, time: number, { busy }: BuildingPicture): void {
+const grab: Mover = (g, _look, _has, time, { busy }) => {
+  const y = -14 + (busy ? Math.sin(time * 2.5) * 9 : 4)
+  stroke(g, [[-8, -38], [-8, y]], 1.5, IRON)
+  ball(g, -8, y, 6, '#3a3d46')
+}
+
+function smelter(g: G, { color }: Look, _has: Has, { busy }: BuildingPicture): void {
   block(g, 0, 0, 30, 28, 12, '#7a5a4c')
   drum(g, 0, -12, 19, 30, '#8f6a58')
   drum(g, 0, -42, 13, 10, color)
@@ -342,42 +397,40 @@ function smelter(g: G, { color }: Look, _has: Has, time: number, { busy }: Build
   g.beginPath()
   g.arc(0, -8, 9, Math.PI, 0)
   g.fill()
-  smoke(g, busy, time, 0, -56)
 }
 
-function cog(g: G, x: number, y: number, radius: number, turn: number, color: string): void {
-  g.save()
-  g.translate(x, y)
-  g.rotate(turn)
-  g.fillStyle = color
-  g.beginPath()
-  for (let i = 0; i < 20; i++) g.lineTo(Math.cos((i / 10) * Math.PI) * radius * (i % 2 ? 1 : 0.74), Math.sin((i / 10) * Math.PI) * radius * (i % 2 ? 1 : 0.74))
-  g.fill()
-  dot(g, 0, 0, radius * 0.28, '#2c3038')
-  g.restore()
-}
+const cog = (g: G, x: number, y: number, radius: number, turn: number, color: string): void =>
+  turned(g, `cog ${radius} ${color}`, radius + 4, 1.3, (to) => {
+    to.fillStyle = color
+    to.beginPath()
+    for (let i = 0; i < 20; i++) to.lineTo(Math.cos((i / 10) * Math.PI) * radius * (i % 2 ? 1 : 0.74), Math.sin((i / 10) * Math.PI) * radius * (i % 2 ? 1 : 0.74))
+    to.fill()
+    dot(to, 0, 0, radius * 0.55, color)
+    dot(to, 0, 0, radius * 0.28, '#2c3038')
+  }, x, y, turn)
 
-function gearworks(g: G, { color }: Look, _has: Has, time: number, { busy }: BuildingPicture): void {
+function gearworks(g: G, { color }: Look): void {
   block(g, 0, 0, 30, 28, 20, '#6e6a5c')
   block(g, 0, -20, 26, 16, 6, color)
+}
+
+const cogs: Mover = (g, _look, _has, time, { busy }) => {
   const turn = busy ? time * 2 : 0
   cog(g, -9, -34, 14, turn, '#c9a24a')
   cog(g, 12, -30, 10, -turn * 1.4 + 0.3, '#e0be6a')
 }
 
-function shellworks(g: G, { color }: Look, _has: Has, time: number, { busy }: BuildingPicture): void {
+function shellworks(g: G, { color }: Look): void {
   block(g, 0, 0, 30, 28, 18, '#5c5f52')
   block(g, -6, -18, 20, 16, 8, color)
   drum(g, 20, -18, 5, 26, '#3f444e')
   for (const [x, y] of [[-20, 12], [-9, 12], [2, 12], [-14, 3], [-3, 3]] as const) dot(g, x, y, 6, '#343840')
-  smoke(g, busy, time, 20, -48)
 }
 
-function weaponsmith(g: G, { color }: Look, _has: Has, time: number, { busy }: BuildingPicture): void {
+function weaponsmith(g: G, { color }: Look, _has: Has, { busy }: BuildingPicture): void {
   block(g, 0, 0, 48, 44, 24, '#8a6f5a')
   roof(g, 0, -24, 52, 44, 22, color)
   block(g, 34, -30, 7, 7, 26, '#4a4750')
-  smoke(g, busy, time, 34, -62)
   // crossed blades over the door
   stroke(g, [[-26, 18], [2, -16]], 5, IRON)
   stroke(g, [[2, 18], [-26, -16]], 5, IRON)
@@ -385,12 +438,11 @@ function weaponsmith(g: G, { color }: Look, _has: Has, time: number, { busy }: B
   g.fillRect(18, 4, 18, 18)
 }
 
-function armorer(g: G, { color, dark }: Look, _has: Has, time: number, { busy }: BuildingPicture): void {
+function armorer(g: G, { color, dark }: Look): void {
   block(g, 0, 0, 48, 44, 30, '#5f6b80')
   for (const x of [-38, 38]) drum(g, x, 18, 9, 44, '#7d8aa2')
   block(g, 0, -30, 34, 26, 9, color)
   drum(g, 16, -40, 6, 20, '#3f444e')
-  smoke(g, busy, time, 16, -64)
   g.fillStyle = '#6f8fd0'
   polygon(g, [[-15, -16], [15, -16], [13, 8], [0, 20], [-13, 8]])
   g.strokeStyle = IRON
@@ -399,15 +451,16 @@ function armorer(g: G, { color, dark }: Look, _has: Has, time: number, { busy }:
   dot(g, 0, -2, 4, dark)
 }
 
-function siegeWorks(g: G, { color }: Look, _has: Has, time: number, { busy }: BuildingPicture): void {
+function siegeWorks(g: G, { color }: Look): void {
   block(g, 0, 0, 50, 46, 8, '#7a6248')
   for (const x of [-44, 44]) for (const y of [-20, 26]) stroke(g, [[x, y], [x, y - 46]], 5, '#5b4630')
   roof(g, 0, -44, 52, 24, 14, color)
-  // one half built in the yard
-  for (const x of [-20, 18]) cog(g, x, 16, 11, busy ? time : 0, '#8a6a44')
+  // one half built in the yard, on its wheels
   stroke(g, [[-24, 4], [22, 4]], 7, '#a8764a')
   stroke(g, [[14, 0], [-18, -30]], 5, '#5b4630')
 }
+
+const cartwheels: Mover = (g, _look, _has, time, { busy }) => { for (const x of [-20, 18]) cog(g, x, 16, 11, busy ? time : 0, '#8a6a44') }
 
 function cannonTower(g: G, { color, dark }: Look, has: Has): void {
   const strong = has('strongWalls')
@@ -422,15 +475,33 @@ function cannonTower(g: G, { color, dark }: Look, has: Has): void {
   for (const x of [-28, 28]) polygon(g, [[x - 7, -42], [x, -72], [x + 7, -42], [x, -36]])
 }
 
-const PAINTERS: Record<BuildingKind, Painter> = {
-  core, tower, goldMine, barracks, house, wall, belt, quarry, lumberCamp, masonry, sawmill, storage, splitter, underpass, fletcher, archerTower, steelworks, forge,
+const PAINTERS: Record<Exclude<BuildingKind, 'belt'>, Painter> = {
+  core, tower, goldMine, barracks, house, wall, quarry, lumberCamp, masonry, sawmill, storage, splitter, underpass, fletcher, archerTower, steelworks, forge,
   ironMine, coalPit, smelter, gearworks, shellworks, weaponsmith, armorer, siegeWorks, cannonTower,
 }
 
+const MOVERS: Partial<Record<BuildingKind, Mover>> = {
+  core: crystal, goldMine: bucket, quarry: drill, sawmill: saw, ironMine: wheel, coalPit: grab, gearworks: cogs, siegeWorks: cartwheels,
+  masonry: smoke(14, -54), steelworks: smoke(14, -62), forge: smoke(18, -56, true), smelter: smoke(0, -56), shellworks: smoke(20, -48),
+  weaponsmith: smoke(34, -62), armorer: smoke(16, -64),
+}
+
+/** Fast works: a great flywheel on the side of every machine. */
+const flywheel = (g: G, half: number, time: number, busy: boolean): void =>
+  turned(g, 'flywheel', 17, 1.3, (to) => {
+    to.strokeStyle = '#ff9d3c'
+    to.lineWidth = 4
+    to.beginPath()
+    to.arc(0, 0, 12, 0, Math.PI * 2)
+    to.stroke()
+    stroke(to, [[-12, 0], [12, 0]], 3, '#ff9d3c')
+    stroke(to, [[0, -12], [0, 12]], 3, '#ff9d3c')
+  }, half - 8, -12, time * (busy ? 8 : 0.5))
+
 /** What shows on every kind: talents that cover all buildings, and the Team's level. */
-function trimmings(g: G, picture: BuildingPicture, half: number, has: Has, time: number): void {
+function trimmings(g: G, picture: BuildingPicture, half: number, has: Has): void {
   const { kind, look, tier } = picture
-  const { flat, size, makes } = buildingOf(kind)
+  const { flat, size } = buildingOf(kind)
   if (kind === 'core') return
   const front = half * SLANT
   if (flat) {
@@ -449,20 +520,6 @@ function trimmings(g: G, picture: BuildingPicture, half: number, has: Has, time:
     g.fillRect(-half + 7, front - 7, half * 2 - 14, 4)
   }
   if (tier >= 4 && size > 1) for (const x of [-half + 4, half - 4]) flag(g, x, front - 30, 22, look.color, 11)
-  if (makes && has('fastWorks')) {
-    // a great flywheel on the side
-    g.save()
-    g.translate(half - 8, -12)
-    g.rotate(time * (picture.busy ? 8 : 0.5))
-    g.strokeStyle = '#ff9d3c'
-    g.lineWidth = 4
-    g.beginPath()
-    g.arc(0, 0, 12, 0, Math.PI * 2)
-    g.stroke()
-    stroke(g, [[-12, 0], [12, 0]], 3, '#ff9d3c')
-    stroke(g, [[0, -12], [0, 12]], 3, '#ff9d3c')
-    g.restore()
-  }
   if (has('forwardBase') && kind !== 'barracks') for (const x of [-half + 8, half - 8]) flag(g, x, -front + 2, 34, shade(look.color, 1.3), 12)
   if (has('masterBuilder')) {
     for (const x of [-half + 6, half - 6]) {
@@ -472,19 +529,59 @@ function trimmings(g: G, picture: BuildingPicture, half: number, has: Has, time:
   }
 }
 
+/** How far the tallest of each size reaches. */
+const BOXES: Record<number, Box> = {
+  1: { left: 26, up: 64, right: 34, down: 24 },
+  2: { left: 50, up: 104, right: 50, down: 36 },
+  3: { left: 66, up: 108, right: 76, down: 48 },
+  4: { left: 86, up: 96, right: 86, down: 62 },
+}
+const FLAT: Box = { left: 22, up: 26, right: 22, down: 16 }
+
+/** The trodden ground it stands on, and what it keeps the light from. Under everything that stands, so it's drawn before any of it. */
+export function drawFooting(g: G, kind: BuildingKind, x: number, base: number, tile: number): void {
+  const { size } = buildingOf(kind)
+  const half = (size * tile) / 2
+  const deep = half * SLANT
+  const tall = Math.min(46, 14 + size * 12)
+  stamp(g, `footing ${size}`, { left: half + 8, up: deep + 8, right: half + tall + 4, down: deep + tall * 0.25 + 8 }, 0, (to) => {
+    to.fillStyle = 'rgba(104,88,62,.4)'
+    to.beginPath()
+    to.roundRect(-half - 3, -deep - 2, half * 2 + 6, deep * 2 + 5, 9)
+    to.fill()
+    const fading = to.createLinearGradient(0, 0, half + tall, 0)
+    fading.addColorStop(0, 'rgba(18,20,34,.42)')
+    fading.addColorStop(1, 'rgba(18,20,34,0)')
+    to.fillStyle = fading
+    polygon(to, [[-half * 0.6, deep - 3], [half - 4, -deep], [half + tall, -deep + tall * 0.45], [half + tall, deep + tall * 0.2], [half - 6, deep + 3]])
+  }, x, base)
+}
+
 export function drawBuilding(g: G, picture: BuildingPicture, x: number, base: number, tile: number, time: number): void {
-  const { kind, marks, look } = picture
-  const { size, flat } = buildingOf(kind)
+  const { kind, marks, look, tier, dir, busy } = picture
+  const { size, flat, makes } = buildingOf(kind)
   const half = (size * tile) / 2
   const has: Has = (id) => hasMark(kind, marks, id)
+  if (kind === 'belt') {
+    const pace = TUNING.factory.beltTilesPerSecond * (has('fastWorks') ? TUNING.factory.fastWorks : 1)
+    const frame = Math.floor(((time * pace) % 1) * BELT_FRAMES)
+    stamp(g, `belt ${look.color} ${marks} ${dir} ${frame}`, FLAT, 0, (to) => {
+      belt(to, look, has, picture, frame / BELT_FRAMES)
+      trimmings(to, picture, half, has)
+    }, x, base)
+    return
+  }
+  stamp(g, `${kind} ${look.color} ${tier} ${marks} ${busy}`, flat ? FLAT : BOXES[size]!, flat ? 0 : 1.4, (to) => {
+    PAINTERS[kind](to, look, has, picture)
+    trimmings(to, picture, half, has)
+  }, x, base)
+  const mover = MOVERS[kind]
+  const spins = makes !== undefined && has('fastWorks')
+  if (!mover && !spins) return
   g.save()
   g.translate(x, base)
-  if (!flat) {
-    g.fillStyle = '#8a8274'
-    g.fillRect(-half, -half * SLANT, half * 2, half * 2 * SLANT)
-  }
-  PAINTERS[kind](g, look, has, time, picture)
-  trimmings(g, picture, half, has, time)
+  mover?.(g, look, has, time, picture)
+  if (spins) flywheel(g, half, time, busy)
   g.restore()
 }
 

@@ -3,6 +3,7 @@
 // again when the rules change. `npm run game-map` makes a dated copy in docs/game-map.
 
 import { drawBody } from '../../src/client/body-shapes.ts'
+import { inDetail } from '../../src/client/stamps.ts'
 import { drawBuilding } from '../../src/client/building-shapes.ts'
 import { TEAM_LOOK, ITEM_COLOR } from '../../src/client/look.ts'
 import { bodyOf, buildingOf, kindOf, TRAINABLE, againstKind } from '../../src/sim/content/kinds.ts'
@@ -13,7 +14,8 @@ import { ITEMS, ITEM_NAMES } from '../../src/sim/content/items.ts'
 import { TUNING as T } from '../../src/sim/content/tuning.ts'
 import { priceText } from '../../src/client/commands.ts'
 import { priced } from '../../src/sim/shared/prices.ts'
-const pic=(k:any,w=64,h=64)=>{const c=document.createElement('canvas');c.width=w*2;c.height=h*2;const g=c.getContext('2d')!;g.scale(2,2)
+const pic=(k:any,w=64,h=64)=>{let made='';inDetail(2,()=>{made=paintPic(k,w,h)});return made}
+const paintPic=(k:any,w:number,h:number)=>{const c=document.createElement('canvas');c.width=w*2;c.height=h*2;const g=c.getContext('2d')!;g.scale(2,2)
  const s=kindOf(k);if(s.shape==='body'){const z=Math.min(1.1,h/72)*(k==='bigMonster'?.6:k==='trebuchet'?.72:1);g.translate(w/2,h-8);g.scale(z,z);drawBody(g,k,TEAM_LOOK[0],1,0,0,0)}
  else{const px=s.size*40,z=Math.min((w-4)/px,(h-4)/(px*.68+ (s.size>1?56:26)));g.translate(w/2,h-3-px*.34*z);g.scale(z,z);drawBuilding(g,{kind:k,look:TEAM_LOOK[0],tier:1,marks:0,dir:0,busy:false},0,0,40,1)}
  return `<img src="${c.toDataURL()}" width="${w}" height="${h}" alt="">`}

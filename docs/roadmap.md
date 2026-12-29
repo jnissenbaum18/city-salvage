@@ -37,6 +37,7 @@ Each phase is one branch. **On 27 Dec James asked for phases 3 to 7 to be finish
 | 7 | **Full PvE** | AI roles and teammates, difficulty, balance runs, UI polish | A scored playtest is at least as good as one of the prototype (score that by phase 4), which is then retired | Built. The playtest and balance runs are still to do |
 | Then | **Smoothing** | The bugs and rough edges listed in the handoff, then balance | James is happy with how it plays | Started 28 Dec with the first playtest's fixes |
 | Then | **Heroes and chains** | Four more heroes, and iron, coal and what they make | James likes being each hero, and has enough to build as an Engineer | Built 28 Dec, not yet played |
+| Then | **A better look** | Light, shadows, outlines and a textured ground, without new art or a new engine | James likes how it looks, and it runs no slower | Built 28 Dec |
 | Then | **Basic multiplayer** | People together against AI, and people against people, from two computers | Two browsers on a network address finish a match each way, and can drop out and come back | Built |
 | Later | **PvP polish, team requests, permanent hosting and security** | | Planned separately | |
 
