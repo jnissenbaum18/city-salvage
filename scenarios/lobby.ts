@@ -178,19 +178,18 @@ export const lobby: Scenarios = {
     same('nobody was told a way back', game.connect('A').wire.some((text) => text.includes('back')), false)
   },
 
-  'a way back works once, and not after its person is back or newer ones are made': () => {
+  'a way back works once, and not after its person is back': () => {
     const game = startServer()
     const { red } = game.duel()
     red.leave()
     const used = game.server.waysBack('room')[0]!.code
     game.connect('Red', 1, 'room', 'first', used).leave()
     same('used', game.connect('X', 1, 'room', 'second', used).state.view, null)
-    const old = game.server.waysBack('room')[0]!.code
-    game.server.waysBack('room')
-    same('replaced', game.connect('X', 1, 'room', 'third', old).state.view, null)
     const late = game.server.waysBack('room')[0]!.code
+    check('a new one', late !== used)
+    same('asking again changes nothing already sent', game.server.waysBack('room')[0]!.code, late)
     const red2 = game.connect('Red', 1, 'room', 'first')
-    same('already back', game.connect('X', 1, 'room', 'fourth', late).state.view, null)
+    same('already back', game.connect('X', 1, 'room', 'third', late).state.view, null)
     same('and not thrown out', red2.closed, false)
   },
 

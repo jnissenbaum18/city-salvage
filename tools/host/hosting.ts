@@ -64,7 +64,7 @@ export async function host({ services, times, names, port, room, listen, say, ov
     if (!link || ways.length === 0) return
     say(`\n  Out of touch now. The links above won't put them back in the match. Send each their own, and nobody else's:\n${ways
       .map(({ name, team, code }) => `    ${plain(name) || 'someone'} (${TEAMS[team]}):  ${linkTo(link!.address, TEAMS[team], code)}`)
-      .join('\n')}\n  Each works once. Press Enter here for new ones.`)
+      .join('\n')}\n  Each works once. Press Enter here to see who is out of touch.`)
   })
 
   // 'running' also ends this if the server stopped, as when the port is taken

@@ -173,7 +173,8 @@ export function keepLink({ services, port, id, say, show, times: changed, names 
       wait = Math.min(times.longestAgain, Math.max(times.again, wait * 2))
     }
   }
-  void run()
+  // the match matters more than the link: never let a fault here end it
+  run().catch((error: unknown) => say(`No more public links, as something here failed: ${String(error)}. The match carries on. To get one, stop and start again.`))
 
   return () => {
     stopped = true

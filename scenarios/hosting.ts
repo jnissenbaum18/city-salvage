@@ -199,7 +199,7 @@ export const hosting: Scenarios = {
         'You can visit https://dashboard.pinggy.io or https://pinggy.io.\nhttp://ab-1.a.free.pinggy.link\nhttps://ab-1.a.free.pinggy.link\nhttps://ab-1.run.pinggy-free.link\n',
         ['https://ab-1.a.free.pinggy.link', 'https://ab-1.run.pinggy-free.link'],
       ],
-      'localhost.run': ['See https://localhost.run/docs/ and https://admin.localhost.run/\nab12.lhr.life tunneled with tls termination, https://ab12.lhr.life\n', ['https://ab12.lhr.life']],
+      'localhost.run': ['See https://localhost.run/docs/ and https://admin.localhost.run/\nab12.lhr.life tunneled with tls termination, https://ab12.lhr.life.\n', ['https://ab12.lhr.life']],
       Cloudflare: ['Error: Post "https://api.trycloudflare.com/tunnel"\n|  https://some-four-word-name.trycloudflare.com  |', ['https://some-four-word-name.trycloudflare.com']],
     }
     for (const service of SERVICES) {

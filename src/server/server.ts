@@ -25,7 +25,7 @@ export type GameServer = {
   disconnected(connection: Connection): void
   /** Called TICKS_PER_SECOND times a second. */
   step(): void
-  /** A new way back for each person out of touch, for the host to send to them alone. Any made before stop working. */
+  /** A way back for each person out of touch, for the host to send to them alone. The same one until it's used or they're back. */
   waysBack(room: string): WayBack[]
 }
 
@@ -125,7 +125,7 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
     }
   }
 
-  /** From now on this browser's token is the person's the code was made for. Anything else wrong with it, and it's an ordinary join. */
+  /** Makes this browser's token the one of the person the code was made for. A code that isn't good changes nothing. */
   function comeBack(room: Room, code: string, token: string): void {
     const id = room.waysBack.get(code)
     if (id === undefined) return
@@ -148,12 +148,12 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
   function waysBack(code: string): WayBack[] {
     const room = rooms.get(code)
     if (!room) return []
-    room.waysBack.clear()
+    const made = new Map([...room.waysBack].map(([way, id]) => [id, way]))
     const ways: WayBack[] = []
     for (const { id, name, connected } of room.lobby.members) {
       const at = seatOf(room.lobby, id)
       if (connected || !at) continue
-      const way = { name, team: at.team, code: randomUUID() }
+      const way = { name, team: at.team, code: made.get(id) ?? randomUUID() }
       room.waysBack.set(way.code, id)
       ways.push(way)
     }
