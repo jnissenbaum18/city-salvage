@@ -94,6 +94,12 @@ function barracks(g: G, { color, dark }: Look, has: Has): void {
     }
   }
   if (has('levies')) for (let i = 0; i < 5; i++) flag(g, -40 + i * 20, -50, 20, GOLD, 11)
+  if (has('trebuchets')) {
+    // one half built behind it, arm up over the roof
+    stroke(g, [[20, -44], [34, -78], [48, -44]], 5, '#8a6a44')
+    stroke(g, [[50, -62], [14, -96]], 5, '#5b4630')
+    block(g, 50, -56, 7, 5, 11, '#5d6675')
+  }
   if (has('forwardBase')) {
     // a palisade along the front
     g.fillStyle = '#4a3320'

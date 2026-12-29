@@ -31,7 +31,7 @@ function killBigMonster(it: Yard, team: 0 | 1 = 0): void {
 export const content: Scenarios = {
   'there are eight army Units, and a Hero Branch of 11 talents for each hero': () => {
     same('eight', BODY_KINDS.filter((kind) => bodyOf(kind).role === 'army').length, 8)
-    same('talents', TALENT_IDS.length, 24 + 11 * HEROES.length)
+    same('talents', TALENT_IDS.length, 25 + 11 * HEROES.length)
   },
 
   'each Unit past the Grunt needs its talent': () => {
@@ -112,11 +112,13 @@ export const content: Scenarios = {
     near('then it throws', tower.maxHealth - tower.health, BODIES.trebuchet.attack.damage * BODIES.trebuchet.attack.againstBuildings, 1e-6)
   },
 
-  'anyone can train a Trebuchet who has the siege parts': () => {
+  'a Trebuchet takes its talent and siege parts': () => {
     const it = yard()
     it.stand('barracks', it.spot(1, 0))
     it.player().gold = 500
-    same('no talent', it.ask({ type: 'train', kind: 'trebuchet' }), [])
+    same('no talent', it.ask({ type: 'train', kind: 'trebuchet' }), ['Trebuchets need the Trebuchets talent (Tab)'])
+    it.learn(0, 'trebuchets')
+    same('with it', it.ask({ type: 'train', kind: 'trebuchet' }), [])
     it.world.teams[0].goods.parts = 0
     same('no parts', it.ask({ type: 'train', kind: 'trebuchet' }), ['Not enough siege parts: 3 needed'])
   },

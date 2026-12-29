@@ -33,10 +33,10 @@
 - **Walls:** a building with an `item` (`content/kinds.ts`) is made by `make` (`systems/inventory.ts`), set down and taken up by `systems/building.ts`, and placed round its Champion (`shared/placement.ts`). `scenarios/carried.ts`. Another carried thing is mostly a line of data.
 - **The inventory panel:** `showItems` in `client/hud.ts`, `takeInHand` in `client/controls.ts`, `client/item-shapes.ts`.
 - **Fuel:** `FUELS` in `content/items.ts`. Any input of a machine that burns takes either.
-- **Trebuchet:** `only: 'buildings'` is what keeps it from aiming at Units.
+- **Trebuchets are an Army talent** (James, 28 Dec), a choice against Levies. That Step is sixth now and Mass training or Raiders last, which is Claude's order. AI always picks them there, and builds a Siege Works only if someone on its Team can use the parts. `only: 'buildings'` is what keeps it from aiming at Units.
 - **Siege time is gone,** with its three effects. Older notes and the prototypes still describe it.
 - **AI at war** (`src/ai/war.ts`): siege engines stay home until a base is attacked, set the pace, and go home when their escort falls. Armies go round the big monster, which used to kill most of them, and a failed hunt makes the AI wary. It puts its Smelter further out so that its iron can be tapped, and builds a Siege Works and sometimes its Gearworks. It builds fewer Weaponsmiths and Shellworks than before, and never Walls.
-- **6 of 32 AI matches didn't end in 45 minutes.** Not tuned further, at James's word on balance.
+- **Stuck matches are balance, for later** (James, 28 Dec). 6 of 32 AI matches didn't end in 45 minutes, and then 6 of 16 3v3s once Trebuchets became a talent. In the scenario, 1 of 4 AI 3v3s ended in 30 minutes, so it only checks that one can. Walking into the big monster used to be the main cause, and too few Trebuchets is now.
 - **The game map:** `npm run game-map` makes `docs/game-map/<date>.html` from the game's own files. The words are in `tools/game-map/page.ts`: read them again after a rule changes.
 
 ### What heroes and chains built
@@ -121,7 +121,8 @@ In what's built:
 
 | # | Question | Needed by | Claude's suggestion |
 |---|---|---|---|
-| 13 | Confirm [Claude's calls on siege and Walls](docs/feedback/2026-12-28-siege-and-walls.md#claudes-calls-for-james-to-check) | The playtest | Keep |
+| 13 | Confirm the rest of [Claude's calls on siege and Walls](docs/feedback/2026-12-28-siege-and-walls.md#claudes-calls-for-james-to-check), and the Trebuchet's place in the Army Branch | The playtest | Keep |
+| 14 | How far to take the graphics. On 28 Dec a throwaway try (light, shadows, outlines, textured ground, quieter Belts, on the same Canvas 2D) looked much better for 22 ms a frame against 19, drawn without a graphics card. It isn't in the repo | Art | Do that first, and decide on a new engine after |
 | 8 | Confirm [Claude's readings of 27 Dec](#claudes-readings-of-27-dec-not-confirmed-by-james) | Phase 3's placement and factory | Keep them |
 | 9 | Difficulty from income and timing, now built: income is mines and passive gold only, as in the prototype | The playtest | Keep |
 | 10 | Confirm [Claude's calls while finishing the rebuild](#claudes-calls-while-finishing-the-rebuild-not-confirmed-by-james) | The review | Keep them |

@@ -14,7 +14,7 @@ export type TalentId =
   | 'longBarrel' | 'heavyRounds' | 'vault' | 'quickstep' | 'quickReload' | 'wideSnare' | 'barrage' | 'deadeye' | 'bigGame' | 'headhunter' | 'spotter'
   | 'gentleHands' | 'thornStaff' | 'quicken' | 'lifeline' | 'deepMire' | 'echo' | 'sanctuary' | 'secondDawn' | 'fieldMedic' | 'swiftRecovery' | 'selfless'
   | 'extraParts' | 'toughCasing' | 'overclock' | 'shockMine' | 'widePulse' | 'rapidTurrets' | 'mortar' | 'magneticStorm' | 'foreman' | 'fieldEngineer' | 'failSafe'
-  | 'drill' | 'looters' | 'giants' | 'archers' | 'outriders' | 'shieldbearers' | 'horde' | 'elite' | 'healers' | 'catapults' | 'massTraining' | 'raiders' | 'levies'
+  | 'drill' | 'looters' | 'giants' | 'archers' | 'outriders' | 'shieldbearers' | 'horde' | 'elite' | 'healers' | 'catapults' | 'massTraining' | 'raiders' | 'levies' | 'trebuchets'
   | 'bigCrew' | 'thrifty' | 'underpass' | 'fastWorks' | 'deepMines' | 'strongWalls' | 'frostTowers' | 'salvageCrews' | 'masterBuilder' | 'forwardBase' | 'steelworks'
 
 export type Talent = {
@@ -175,12 +175,13 @@ const SHARED: Readonly<Record<Exclude<Branch, 'hero'>, readonly Step[]>> = {
       { id: 'healers', name: 'Healers', about: "A new Unit. Heals Units and Champions nearby. Can't fight" },
       { id: 'catapults', name: 'Catapults', about: 'A new Unit. Shells buildings from beyond Tower range. Weak up close' },
     ] },
+    { points: 2, options: [
+      { id: 'levies', name: 'Levies', about: 'Every Barracks trains a free Grunt every 30 seconds, if you have room' },
+      { id: 'trebuchets', name: 'Trebuchets', about: 'A new Unit. Breaks bases from beyond any Tower. Needs siege parts, guarding, and someone to see for it' },
+    ] },
     { points: 3, options: [
       { id: 'massTraining', name: 'Mass training', about: 'Every Barracks trains two at once' },
       { id: 'raiders', name: 'Raiders', about: "Units move 30% faster, and heal when they aren't fighting" },
-    ] },
-    { points: 2, options: [
-      { id: 'levies', name: 'Levies', about: 'Every Barracks trains a free Grunt every 30 seconds, if you have room' },
     ] },
   ],
   engineer: [

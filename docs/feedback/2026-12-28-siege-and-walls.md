@@ -30,13 +30,13 @@ James also settled these: steel and shells keep using coal twice, each hero keep
 
 ## Claude's calls, for James to check
 
-- **Anyone can train a Trebuchet,** with no talent. It's now what ends a match, so siege parts are the only gate.
+- **Trebuchets are an Army talent** (James), chosen instead of Levies. **Where it goes is Claude's:** sixth of seven, with Mass training or Raiders now last. The Branch still costs 12, and the first points that reach it are 9.
 - **Walls are made beside your Core or a Storage,** at once and for stone only. Without that, carrying them would mean nothing.
 - **Walls go anywhere your Champion is,** not only near a base. They go up in a second with nobody working on them.
-- **Taking a Wall up gives the whole Wall back,** as in Factorio. A damaged one gives nothing, or it would be a free repair. Broken Walls leave no Wreckage.
+- **Taking a Wall up gives the whole Wall back (agreed by James),** as in Factorio. A damaged one gives nothing, or it would be a free repair. Broken Walls leave no Wreckage.
 - **Only Walls can be set down.** Dropping other items would bring back the XP farming James ruled out on 27 Dec. Anything else can be made placeable by giving its building an `item`.
 - **Logs burn before coal** when a machine has both.
 
 ## What it did to matches
 
-Siege time was what ended stuck matches. Without it, and with only a first version of the Trebuchet, 15 of 24 matches between AI teams were still going after 45 minutes. The AI now makes siege parts, guards its Trebuchets, and goes round the big monster instead of through it. **After that, 6 of 32 didn't end** (4 of 16 1v1s, 2 of 16 3v3s). It isn't balanced, and people may get stuck too. If they do, one answer is to make the big monster's gift grow each time.
+Siege time was what ended stuck matches. Without it, and with only a first version of the Trebuchet, 15 of 24 matches between AI teams were still going after 45 minutes. The AI now makes siege parts, guards its Trebuchets, and goes round the big monster instead of through it. **After that, 6 of 32 didn't end** (4 of 16 1v1s, 2 of 16 3v3s). Once Trebuchets became a talent, 6 of 16 3v3s didn't. It isn't balanced, and people may get stuck too. James put that down as balance, for later. If they do, one answer is to make the big monster's gift grow each time.

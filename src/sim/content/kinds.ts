@@ -169,7 +169,7 @@ export const BODIES = {
   },
   trebuchet: {
     shape: 'body', role: 'army', name: 'Trebuchet', health: 900, speed: 46, radius: 19, sight: 300, value: 260,
-    population: 4, cost: { gold: 200, planks: 15, parts: 3 }, time: 22, prefers: 'buildings', only: 'buildings',
+    population: 4, cost: { gold: 200, planks: 15, parts: 3 }, time: 22, needs: 'trebuchets', prefers: 'buildings', only: 'buildings',
     about: 'Brings down a base from further than anything in it can shoot. It throws further than it sees, so someone has to go and look. Slow, and it never aims at Units, so it needs guarding.',
     attack: {
       damage: 160, cooldown: 5, reach: 500, splash: 60, againstBuildings: 3,

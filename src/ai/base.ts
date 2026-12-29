@@ -61,6 +61,8 @@ function choose(options: readonly Talent[], theirs: readonly string[], enemiesSe
     case 'healers':
       if (theirs.includes('strongWalls') || theirs.includes('frostTowers')) return second
       break
+    // a base only falls to something that breaks it, if there's anyone to make the parts
+    case 'levies': return second
     case 'brawler':
       if (enemiesSeen > 7) return first
       break
@@ -257,6 +259,8 @@ function nextWish(look: Look): Wish | null {
     }
     // each taps the lines before it, so they come in the order of the chain
     for (const kind of ['fletcher', 'siegeWorks', 'gearworks', 'weaponsmith', 'steelworks', 'armorer', 'shellworks'] as const) {
+      // siege parts are only for those who can use them
+      if (kind === 'siegeWorks' && !mates.some(({ picks }) => picks.includes('catapults') || picks.includes('trebuchets'))) continue
       if (count(kind) || whyLocked(me.picks, kind) || whyShort(you.gold, view.base, priceOf(me.picks, kind))) continue
       if (kind === 'shellworks' && count('cannonTower') === 0) {
         if (!count('smelter') || whyShort(you.gold, view.base, priceOf(me.picks, 'cannonTower'))) continue

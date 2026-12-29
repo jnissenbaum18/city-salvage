@@ -107,7 +107,7 @@ ${fmap}
 <h2 id="army">Army: who beats whom</h2>
 <p>“Strong against” and “weak to” mean at least 30% extra damage. “Shrugs off” means it takes two thirds or less.</p>
 <div class="wide"><table>${th('','Unit','Cost','Popu&shy;lation','Health','Strong against','Weak to','Shrugs off','Unlocked by')}${TRAINABLE.map(unitRow).join('')}</table></div>
-<p><b>The Trebuchet</b> outranges everything a base can shoot with, and never aims at Units. It throws further than it sees, so someone has to go ahead and look.</p>
+<p><b>The Trebuchet</b> is a late Army talent, chosen instead of Levies. It outranges everything a base can shoot with, and never aims at Units. It throws further than it sees, so someone has to go ahead and look.</p>
 <p>Population starts at 8. Houses, team levels and the Horde talent raise it.</p>
 
 <h2 id="damage">What can be damaged</h2>
@@ -130,19 +130,20 @@ ${fmap}
 <h2 id="open">Open questions</h2>
 <h3>For you</h3>
 <ol class="q">
-${qa(1,'Should anything end a match where both sides are stuck?','Nothing does. In 32 matches between AI teams, 6 were still going at 45 minutes.','Two even teams of people could get stuck too. Siege time used to prevent that.','Nothing yet. See if it happens with Peter. If it does, make the big monster’s gift stronger each time.')}
-${qa(2,'Should more things be carried and set down like Walls?','Only Walls. The system works for anything we mark as carried.','Belts, or a small tower you could carry into a fight, are the obvious next ones.','Try Walls first.')}
+${qa(1,'Should more things be carried and set down like Walls?','Only Walls. The system works for anything we mark as carried.','Belts, or a small tower you could carry into a fight, are the obvious next ones.','Try Walls first.')}
 </ol>
 <h3>For you and Peter</h3>
-<ol class="q" start="3">
-<li><h4>What does a team do if nobody plays Engineer?</h4><p>An Engineer is meant to matter a lot. Without one, a team has its starting goods and what the big monster gives: enough for a few better Units, and about two Trebuchets a monster. Choices include letting players pay extra gold for missing goods, having an AI do the basics, or leaving it as a risk you take.</p></li>
+<ol class="q" start="2">
+<li><h4>What does a team do if nobody plays Engineer?</h4><p>An Engineer is meant to matter a lot. Without one, a team has its starting goods and what the big monster gives: enough for a few better Units, and siege parts for about two Trebuchets a monster. Choices include letting players pay extra gold for missing goods, having an AI do the basics, or leaving it as a risk you take.</p></li>
 <li><h4>How far should a player get in the talent tree?</h4><p>14 points at most, against 34 for everything. That’s one full branch and a bit of another.</p></li>
 <li><h4>Are these the right Units to need factory goods?</h4><p>Giants, Outriders, Shieldbearers, Catapults and Trebuchets do. Grunts, Archers, Healers and Builders don’t.</p></li>
 <li><h4>Is it OK that making items pays no gold?</h4><p>It used to be about a fifth of an Engineer’s income in five-a-side AI matches, and nothing replaced it.</p></li>
 <li><h4>Is the refund rule OK?</h4><p>Removing a building never gives back more than half of what was last paid, so a cheaply repaired one is worth little.</p></li>
-<li><h4>Should every talent step be a choice of two?</h4><p>Five steps are single talents: Second wind and its equivalents, Levies, Underpass, Steelworks and Salvage crews.</p></li>
+<li><h4>Should every talent step be a choice of two?</h4><p>Four steps are single talents: Second wind and its equivalents, Underpass, Steelworks and Salvage crews.</p></li>
 <li><h4>May either team build at the contested patches in the middle?</h4><p>Yes, for now.</p></li>
 <li><h4>Should AI opponents play roles, as AI teammates do?</h4><p>It’s a lobby setting, off by default.</p></li>
 <li><h4>Are fixed inputs and outputs on every machine OK?</h4><p>Yes, for now. It makes layouts a puzzle, and it’s more to think about.</p></li>
 <li><h4>Is it OK that all the other XP numbers were multiplied by 5?</h4><p>It was done to match 10 XP a resource, and neither of you has confirmed it.</p></li>
-</ol></main>`
+</ol>
+<h3>Left for the balance pass</h3>
+<p>Two even teams can get stuck, since nothing but force ends a match. Some matches between AI teams were still going after 45 minutes.</p></main>`
