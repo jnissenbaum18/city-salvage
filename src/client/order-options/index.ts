@@ -12,15 +12,18 @@ import { footprint } from './footprint.ts'
 import { quiet } from './quiet.ts'
 import { colorOf, drawNo, placeOf, type Look, type OrderStyle } from './style.ts'
 import { threadStyle } from './thread.ts'
-import { today } from './today.ts'
 
-/** By the number in the Menu. */
-export const ORDER_STYLES: readonly OrderStyle[] = [today, arrows, quiet, threadStyle, footprint, brackets]
+/** In the Menu's order, numbered from 1. */
+export const ORDER_STYLES: readonly OrderStyle[] = [arrows, quiet, threadStyle, footprint, brackets]
+/** A number there is, or null. */
+export const orderStyle = (number: unknown): number | null => (Number.isInteger(number) && Number(number) >= 1 && Number(number) <= ORDER_STYLES.length ? Number(number) : null)
+/** What everyone starts with: Arrows. */
+export const USUAL_ORDERS = 1
 
 /** ?orders=3, or null. */
 export function askedFor(search: string): number | null {
   const asked = new URLSearchParams(search).get('orders')
-  return asked !== null && /^\d$/.test(asked) && Number(asked) < ORDER_STYLES.length ? Number(asked) : null
+  return asked ? orderStyle(Number(asked)) : null
 }
 
 /** Clicking fast leaves this many at most. */
@@ -41,11 +44,11 @@ export function createOrderMarks(chosen: () => number, play: (noises: readonly N
   let latest: Mark | null = null
   let hovered: Meaning | null = null
 
-  const style = (): OrderStyle => ORDER_STYLES[chosen()] ?? today
+  const style = (): OrderStyle => ORDER_STYLES[chosen() - 1] ?? arrows
   const lookAt = (g: G, { known, motion, camera, now }: Around): Look => ({ g, now, zoom: camera.zoom, known, motion })
   // a press can be later than the start of the frame that shows it
   const ageOf = (mark: Mark, now: number): number => Math.max(0, now - mark.since)
-  function each(g: G, around: Around, part: 'under' | 'ground' | 'above'): void {
+  function each(g: G, around: Around, part: 'ground' | 'above'): void {
     const look = lookAt(g, around)
     for (const mark of live) style()[part]?.(look, mark, ageOf(mark, around.now))
   }
@@ -70,23 +73,18 @@ export function createOrderMarks(chosen: () => number, play: (noises: readonly N
       }
       live = line && style().places ? [] : live.filter((it) => ageOf(it, now) < style().lasts).slice(-MOST)
     },
-    under(g: G, around: Around): void {
-      const { destination } = around.known.view.you
-      if (destination && chosen() === 0) style().destination?.(lookAt(g, around), destination)
-      each(g, around, 'under')
-    },
     ground(g: G, around: Around): void {
       const look = lookAt(g, around)
       const { destination } = around.known.view.you
       // what's just been asked for shows the place itself, and the server still says the one before
       const asking = latest && (latest.held || ageOf(latest, around.now) < ASKING_MS)
-      if (destination && !asking && chosen() !== 0) style().destination?.(look, destination)
+      if (destination && !asking) style().destination?.(look, destination)
       if (hovered && !live.some(({ target }) => target && target.id === hovered?.target?.id)) style().hover?.(look, hovered)
       each(g, around, 'ground')
     },
     above(g: G, around: Around): void {
       each(g, around, 'above')
-      if (chosen() !== 0) for (const mark of live) if (!mark.held) drawNo(lookAt(g, around), mark, ageOf(mark, around.now))
+      for (const mark of live) if (!mark.held) drawNo(lookAt(g, around), mark, ageOf(mark, around.now))
     },
     /** How brightly a body that was just picked out to attack is lit, 0 to 1. */
     flash(id: EntityId, now: number): number {
@@ -104,7 +102,7 @@ export function createOrderMarks(chosen: () => number, play: (noises: readonly N
     },
     /** On the minimap, where an Order given there would otherwise go unanswered. */
     minimap(g: G, scale: number, now: number): void {
-      if (chosen() === 0 || !latest || latest.held || ageOf(latest, now) > BLIP_MS) return
+      if (!latest || latest.held || ageOf(latest, now) > BLIP_MS) return
       const { x, y } = latest.at
       const fight = latest.kind === 'attack' || latest.kind === 'attackMove'
       g.save()

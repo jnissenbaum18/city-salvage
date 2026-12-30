@@ -106,6 +106,7 @@ const hud = createHud({
   hints: () => settings.get().hints,
 })
 const dev = createDevPanel({
+  onOff: find<HTMLInputElement>('dev-mode'), over: find('over-title').parentElement!,
   canvas, camera, state, selection,
   send: (act) => send({ type: 'dev', act }),
   say: (text, bad) => hud.say(text, bad),
@@ -160,6 +161,7 @@ function connect(): void {
     if (message.type === 'joined' || message.type === 'lobby' || message.type === 'sharing') sharing.update(state)
     // the side-by-side page waits for this, so that Blue is the host
     if (message.type === 'joined' && parent !== window) parent.postMessage('joined', location.origin)
+    if (!state.lobby?.playing) dev.off()
     dev.update()
     if (message.type === 'dev') dev.told(message)
     showPanels()
@@ -214,7 +216,7 @@ settings.watch(({ simpleGraphics }) => {
 const { hear, sound } = createSound(settings)
 const askedOrders = askedFor(location.search)
 if (askedOrders !== null) settings.set({ orders: askedOrders })
-createOrderPicker(find('menu'), settings)
+createOrderPicker(endButton, settings)
 const orders = createOrderMarks(() => settings.get().orders, sound)
 let cursor = ''
 let meaning: Meaning | null = null
@@ -239,11 +241,15 @@ const input = listen(canvas, minimap, camera, {
   mayEdgeScroll: () => settings.get().edgeScrolling && !menu.isOpen() && !controls.treeOpen() && !controls.shopOpen(),
   togglePause,
   toggleHelp: () => { help.hidden = !help.hidden },
+  escape() {
+    if (help.hidden) menu.open()
+    else help.hidden = true
+  },
   buy: (choice) => { if (known) hud.buy(known, choice) },
   changed: () => hud.refresh(known),
 })
 menuButton.append(signOf('menu'))
-tipped(menuButton, 'Menu')
+tipped(menuButton, 'Menu', () => (state.view ? [keyOf('Esc')] : []))
 teamsButton.prepend(signOf('crowd'))
 tipped(teamsButton, 'Both Teams, and gifts')
 teamsButton.addEventListener('click', menu.close)
@@ -303,7 +309,7 @@ function frame(now: number): void {
     pointer: input.aiming(),
   }
   drawMatch(g, scene)
-  if (state.dev) dev.frame()
+  dev.frame()
   if (now - minimapDrawn >= MINIMAP_EVERY_MS) {
     minimapDrawn = now
     drawMinimap(miniG, scene)

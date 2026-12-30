@@ -266,7 +266,7 @@
   #mode { border-color: var(--gold); color: var(--gold); font-weight: 700; }
   #mode:empty { display: none; }
 
-  /* dev mode: only there when the server was started with it (dev-panel.ts) */
+  /* dev mode (dev-panel.ts) */
   #dev { position: fixed; z-index: 3; left: .08rem; top: calc(var(--bar) + 3px); display: flex; flex-direction: column; width: 292px; max-height: calc(100% - var(--bar) - 2.45rem); font-size: 12px; }
   #dev > * { flex: none; padding: 0 7px; }
   #dev > header { display: flex; justify-content: space-between; align-items: center; height: 22px; color: var(--gold); cursor: move; }
@@ -301,6 +301,11 @@
   .dev-number.changed input { border-color: var(--gold); color: var(--gold); }
   #dev .dev-number > :last-child { width: 38px; padding: 1px 2px; overflow: hidden; color: var(--dim); }
   #dev-open { position: fixed; z-index: 1; left: .08rem; top: calc(var(--bar) + 3px); color: var(--gold); font-weight: 700; }
+  #dev-open kbd { margin-left: 3px; }
+  .dev-mark { padding: 0 5px; border: 1px solid var(--gold); border-radius: 3px; color: var(--gold); font-size: 11px; font-weight: 700; line-height: 16px; }
+  body > .dev-mark { position: fixed; z-index: 2; right: calc(.16rem + max(28px, .4rem)); top: .14rem; background: rgba(16,19,22,.88); }
+  #over .dev-mark { float: right; margin-top: -4px; }
+  #dev-busy { position: fixed; z-index: 3; left: 50%; top: 36%; transform: translateX(-50%); padding: 10px 20px; border-color: var(--gold); color: var(--gold); font-size: 17px; font-weight: 700; pointer-events: none; }
   .dev-ghost { position: fixed; z-index: 0; left: 0; top: 0; display: grid; place-items: center; border: 2px solid var(--gold); background: rgba(242,193,78,.2); pointer-events: none; }
   .dev-ghost.round { border-radius: 50%; }
   .dev-ghost img { max-width: 90%; max-height: 90%; opacity: .8; }
@@ -440,10 +445,10 @@
   #over td, #over th { padding: 2px 9px 2px 0; text-align: left; }
   #menu { position: fixed; right: .08rem; top: calc(.12rem + max(28px, .4rem)); z-index: 4; width: 250px; padding: 9px 12px; font-size: 13px; }
   #menu label { display: flex; gap: 8px; align-items: center; min-height: 25px; cursor: pointer; }
+  body:not(.playing) #menu label.in-match { display: none; }
   #menu input { margin: 0; accent-color: var(--gold); }
-  #order-picker { display: flex; gap: 4px; align-items: center; min-height: 28px; }
-  #order-picker button { min-width: 22px; height: 22px; padding: 0; background: var(--face); border: 1px solid var(--edge); border-radius: 3px; font-weight: 700; }
-  #order-picker button:first-of-type { margin-left: auto; }
+  #order-picker { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; margin: 5px 0; }
+  #order-picker button { height: 22px; padding: 0 6px; background: var(--face); border: 1px solid var(--edge); border-radius: 3px; font-weight: 700; }
   #order-picker button[aria-pressed=true] { border-color: var(--gold); color: var(--gold); }
   #game { gap: 5px; margin-bottom: 7px; }
   #game button { position: relative; display: flex; flex: none; align-items: center; justify-content: center; gap: 5px; min-width: 40px; height: 38px; padding: 0 7px; background: var(--face); border-color: var(--edge); border-radius: 3px; font-weight: 700; }
@@ -607,6 +612,7 @@
     <button id="help-button"></button>
     <button id="teams-button" aria-expanded="false" aria-controls="teams"><span id="team-dots"></span></button>
   </div>
+  <label class="in-match" title="Set up anything and change the game's numbers, for this match only. Everyone sees that it was used"><input id="dev-mode" type="checkbox"> Dev mode <kbd>`</kbd></label>
   <label title="Rest the mouse at a window edge to scroll. F follows your Champion again"><input id="edge-scrolling" type="checkbox"> Edge scrolling</label>
   <label><input id="sound" type="checkbox"> Sound</label>
   <label><input id="hints" type="checkbox"> What to do next</label>

@@ -23,11 +23,15 @@ export function createMenu(button: HTMLButtonElement, panel: HTMLElement, edges:
     simple.checked = simpleGraphics
   })
 
-  addEventListener('keydown', (event) => { if (event.key === 'Escape') show(false) })
+  addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || panel.hidden) return
+    show(false)
+    event.stopImmediatePropagation() // or it would open again
+  })
   // capture, because the map stops its own mousedowns
   addEventListener('mousedown', (event) => {
     if (event.target instanceof Node && !panel.contains(event.target) && !button.contains(event.target)) show(false)
   }, true)
 
-  return { isOpen: (): boolean => !panel.hidden, close: (): void => show(false) }
+  return { isOpen: (): boolean => !panel.hidden, open: (): void => show(true), close: (): void => show(false) }
 }

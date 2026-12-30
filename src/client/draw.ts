@@ -75,7 +75,6 @@ export function drawMatch(g: G, scene: Scene): void {
   const from = toWorld(camera, { x: 0, y: 0 })
   const to = toWorld(camera, { x: camera.width, y: camera.height })
 
-  orders.under(g, scene)
   if (mode?.aim === 'place') drawArea(g, scene, mode.placing.kind)
 
   const onScreen = ({ x, y }: Point): boolean =>

@@ -6,9 +6,9 @@ import { DIFFICULTY } from '../ai/tuning.ts'
 import type { CombatTest } from '../sim/content/combat-test.ts'
 import type { HeroKind } from '../sim/content/heroes.ts'
 import type { Branch } from '../sim/content/talents.ts'
-import { createMatch, type Match } from '../sim/match.ts'
 import { createRandom } from '../sim/random.ts'
-import type { PlayerSetup, Secret } from '../sim/world.ts'
+import { createWorld, type PlayerSetup, type Secret } from '../sim/world.ts'
+import { devMatch, type DevMatch } from './dev/match.ts'
 
 /** A computer player without a hero is given one that suits it. */
 export type MatchPlayer = Omit<PlayerSetup, 'hero'> & { hero?: HeroKind | null; lean?: Branch | null }
@@ -19,11 +19,11 @@ export function setUpPlayers(players: readonly MatchPlayer[], difficulty: Diffic
     player.ai ? { ...player, income: DIFFICULTY[levelFor(players, player.team, difficulty)].income } : player)
 }
 
-export const castFor = (aiSeed: number, players: readonly MatchPlayer[], { difficulty }: MatchOptions) =>
+const castFor = (aiSeed: number, players: readonly MatchPlayer[], { difficulty }: MatchOptions) =>
   pickHeroes(setUpPlayers(players, difficulty), createRandom(aiSeed ^ 0x51f15e))
 
-/** `aiSeed` is apart from the map's, which a map can give away. */
-export function startMatch(seed: number, aiSeed: number, players: readonly MatchPlayer[], options: MatchOptions, secret?: Secret): Match {
+/** Anyone playing may turn it into anything with dev mode, and until they do it's as if that weren't there. `aiSeed` is apart from the map's, which a map can give away. */
+export function startMatch(seed: number, aiSeed: number, players: readonly MatchPlayer[], options: MatchOptions, secret?: Secret): DevMatch {
   const setup = castFor(aiSeed, players, options)
-  return withComputers(createMatch(seed, setup, secret, options.test), setup, options.difficulty, aiSeed, false, options.roles)
+  return devMatch(createWorld(seed, setup, secret, options.test), (match) => withComputers(match, setup, options.difficulty, aiSeed, false, options.roles))
 }

@@ -515,11 +515,11 @@ export const client: Scenarios = {
         get: (of, name) => of[String(name)] ?? (() => { if (name === 'stroke' || name === 'fill') drawn++ }),
         set: (of, name, value) => { of[String(name)] = value; return true },
       }) as unknown as CanvasRenderingContext2D
-      const marks = createOrderMarks(() => chosen, () => {})
+      const marks = createOrderMarks(() => chosen + 1, () => {})
       const around = { known: known(), motion, camera: { zoom: 1 }, now: mark.since + 5 }
       const draw = (): number => {
         drawn = 0
-        for (const part of ['under', 'ground', 'above'] as const) marks[part](g, around)
+        for (const part of ['ground', 'above'] as const) marks[part](g, around)
         return drawn
       }
       marks.notice(mark, null, around.now)
@@ -540,7 +540,7 @@ export const client: Scenarios = {
     }) as unknown as CanvasRenderingContext2D
     ORDER_STYLES.forEach((style, chosen) => {
       let noises = 0
-      const marks = createOrderMarks(() => chosen, (played) => { noises += played.length })
+      const marks = createOrderMarks(() => chosen + 1, (played) => { noises += played.length })
       for (const [who, at] of [[[champion], open], [[champion], foe], [[champion], hurt], [[champion], rock], [[builder.id], foe], [[hero.id, ...more.map(({ id }) => id)], open], [[hero.id, ...more.map(({ id }) => id)], foe]] as const) {
         selection.set(who)
         const meaning = controls.meaning(on(at))!
@@ -551,16 +551,16 @@ export const client: Scenarios = {
         marks.clear()
         marks.notice(mark, meaning, around.now)
         drawn = 0
-        for (const part of ['under', 'ground', 'above'] as const) marks[part](g, around)
+        for (const part of ['ground', 'above'] as const) marks[part](g, around)
         check(`${chosen} answers ${mark.kind}`, drawn > 0)
-        check(`${chosen} has a pointer for it`, chosen === 0 || style.cursor(meaning).startsWith('url('))
+        check(`${chosen} has a pointer for it`, style.cursor(meaning).startsWith('url('))
         marks.notice(mark, null, mark.since + style.lasts + 1)
         drawn = 0
-        marks.under(g, { ...around, known: { ...around.known, view: { ...around.known.view, you: { ...around.known.view.you, destination: null } } } })
+        marks.ground(g, { ...around, known: { ...around.known, view: { ...around.known.view, you: { ...around.known.view.you, destination: null } } } })
         same(`${chosen} is gone in time`, drawn, 0)
       }
-      check(`${chosen} is heard, or says it's quiet`, noises > 0 || chosen === 0)
+      check(`${chosen} is heard, or is Quiet`, noises > 0 || style.name === 'Quiet')
     })
-    same('asked for in the address', ['?orders=3', '?orders=0', '?orders=9', '?orders=x', ''].map(askedFor), [3, 0, null, null, null])
+    same('asked for in the address', ['?orders=3', '?orders=0', '?orders=9', '?orders=x', ''].map(askedFor), [3, null, null, null, null])
   },
 }

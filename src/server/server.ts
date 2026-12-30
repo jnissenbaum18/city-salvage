@@ -37,15 +37,17 @@ export type GameServer = {
 
 /** Ten updates a second: clients draw smoothly in between. */
 export const TICKS_PER_UPDATE = TICKS_PER_SECOND / 10
+/** What one person may ask of dev mode: this many at once, then this many more a second. */
+const DEV_ASKS = { atOnce: 20, aSecond: 8 }
 const EMPTY_ROOM_LASTS = TICKS_PER_SECOND * 3 * 60 // long enough to come back
 /** A dropped connection or reload shorter than this costs nothing: not the seat, the name or being host. */
 export const AWAY_GRACE = TICKS_PER_SECOND * 60
 
-/** Only a match started in dev mode has `dev` (dev/match.ts). Without it every dev message is ignored. */
+/** With `dev`, anyone playing in it can use dev mode (dev/match.ts). */
 type Playable = Match & { dev?: Dev }
 
 /** `sent` is the View this connection has, so that only changes follow. */
-type Client = { id: number; room: Room; connection: Connection; sent: View | null; sentDev?: string; /** What it last heard about sharing. */ heard: string }
+type Client = { id: number; room: Room; connection: Connection; sent: View | null; /** What it last heard about dev mode. */ sentDev: string | null; /** How often it may still ask something of dev mode, as of a tick. */ asks: { left: number; at: number }; /** What it last heard about sharing. */ heard: string }
 
 type Room = {
   code: string
@@ -54,7 +56,7 @@ type Room = {
   tokens: Map<string, number>
   clients: Map<number, Client>
   /** `due` is the ticks owed, which a speed can make a fraction. */
-  playing: { match: Playable; playerOf: Map<number, PlayerId>; over: boolean; due: number } | null
+  playing: { match: Playable; playerOf: Map<number, PlayerId>; over: boolean; due: number; /** Something changed that people should see, even while it's paused. */ changed: boolean; /** The last thing that went wrong in it. */ fault: string | null } | null
   emptySince: number | null
   /** When each person out of touch dropped out, until it's been too long. */
   awaySince: Map<number, number>
@@ -174,7 +176,7 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
       addMember(room.lobby, id, name.trim(), team)
     }
 
-    const client: Client = { id, room, connection, sent: null, heard: '' }
+    const client: Client = { id, room, connection, sent: null, sentDev: null, asks: { left: DEV_ASKS.atOnce, at: now }, heard: '' }
     clients.set(connection, client)
     room.clients.set(id, client)
     room.emptySince = null
@@ -230,14 +232,14 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
     send(client, { type: 'match', map: match.mapFor(player) })
     client.sent = match.view(player)
     send(client, { type: 'view', view: client.sent })
-    client.sentDev = ''
+    client.sentDev = null
     tellDev(client, match, player)
   }
 
-  /** What's on in dev mode, when it's not what they were last told. */
+  /** What's on in dev mode, when it's not what they were last told. Nothing until somebody in the match has used it. */
   function tellDev(client: Client, { dev }: Playable, player: PlayerId): void {
-    if (!dev) return
-    const state = dev.state(player)
+    const state = dev?.state(player)
+    if (!state) return
     const now = JSON.stringify(state)
     if (now === client.sentDev) return
     client.sentDev = now
@@ -296,7 +298,7 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
     const match = startMatch(setup.players.map(({ member: _member, ...player }) => player), { test, difficulty, roles })
     const playerOf = new Map<number, PlayerId>()
     setup.players.forEach(({ member }, index) => { if (member !== null) playerOf.set(member, index as PlayerId) })
-    room.playing = { match, playerOf, over: false, due: 0 }
+    room.playing = { match, playerOf, over: false, due: 0, changed: false, fault: null }
     for (const [id, player] of playerOf) if (!room.clients.has(id)) match.setConnected(player, false)
     room.lobby.playing = true
     tellRoom(room)
@@ -340,9 +342,11 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
     if (message.type === 'dev') {
       const player = playing?.playerOf.get(id)
       if (!playing?.match.dev || player === undefined || playing.over) return
-      const { why, look } = playing.match.dev.act(player, message.act)
-      send(client, { type: 'dev', dev: playing.match.dev.state(player), ...(why && { why }), ...(look && { look }) })
-      sendUpdates(room) // now, as it may be paused
+      const { dev } = playing.match
+      const { why, look } = mayAsk(client) ? dev.act(player, message.act) : { why: "That's too fast. Wait a moment" }
+      const state = dev.state(player)
+      if (state) send(client, { type: 'dev', dev: state, ...(why && { why }), ...(look && { look }) })
+      playing.changed = true
       return
     }
     const host = lobby.host === id
@@ -420,6 +424,14 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
     else tellRoom(room)
   }
 
+  function mayAsk({ asks }: Client): boolean {
+    asks.left = Math.min(DEV_ASKS.atOnce, asks.left + ((now - asks.at) * DEV_ASKS.aSecond) / TICKS_PER_SECOND)
+    asks.at = now
+    if (asks.left < 1) return false
+    asks.left--
+    return true
+  }
+
   function stepRoom(room: Room): void {
     checkAway(room)
     if (room.emptySince !== null && now - room.emptySince >= (room.playing ? EMPTY_ROOM_LASTS : AWAY_GRACE)) {
@@ -430,7 +442,11 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
     if (!room.playing) return
     const { match } = room.playing
     // with nobody here to press P again, a pause would never end
-    if (room.lobby.paused && room.clients.size > 0) return
+    if (room.lobby.paused && room.clients.size > 0) {
+      if (match.dev?.busy()) match.tick() // only sets it up
+      if (room.playing.changed && now % TICKS_PER_UPDATE === 0) sendUpdates(room)
+      return
+    }
     room.playing.due += room.lobby.speed
     while (room.playing.due >= 1) {
       room.playing.due--
@@ -442,6 +458,7 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
   function sendUpdates(room: Room): void {
     if (!room.playing) return
     const { match, playerOf } = room.playing
+    room.playing.changed = match.dev?.busy() ?? false
     for (const client of room.clients.values()) {
       const player = playerOf.get(client.id)
       if (player === undefined || !client.sent || client.connection.behind?.()) continue
@@ -473,7 +490,11 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
         try {
           stepRoom(room)
         } catch (error) {
-          console.error(`Room ${room.code} failed:`, error) // one broken match can't stop the others
+          // one broken match can't stop the others, or fill the disk with what it says 30 times a second
+          const fault = String(error)
+          if (room.playing?.fault === fault) continue
+          if (room.playing) room.playing.fault = fault
+          console.error(`Room ${room.code} failed:`, error)
         }
       }
     },

@@ -1,5 +1,7 @@
 // This browser's settings. Every tab and both halves of /both share them, and follow a change at once.
 
+import { orderStyle, USUAL_ORDERS } from './order-options/index.ts'
+
 export type Settings = { edgeScrolling: boolean; sound: boolean; hints: boolean; simpleGraphics: boolean; /** Which answer to a right-click: order-options/index.ts. */ orders: number }
 
 const KEY = 'haf-settings'
@@ -7,9 +9,9 @@ const KEY = 'haf-settings'
 function load(): Settings {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>
-    return { edgeScrolling: saved.edgeScrolling === true, sound: saved.sound !== false, hints: saved.hints !== false, simpleGraphics: saved.simpleGraphics === true, orders: saved.orders ?? 0 }
+    return { edgeScrolling: saved.edgeScrolling === true, sound: saved.sound !== false, hints: saved.hints !== false, simpleGraphics: saved.simpleGraphics === true, orders: orderStyle(saved.orders) ?? USUAL_ORDERS }
   } catch {
-    return { edgeScrolling: false, sound: true, hints: true, simpleGraphics: false, orders: 0 }
+    return { edgeScrolling: false, sound: true, hints: true, simpleGraphics: false, orders: USUAL_ORDERS }
   }
 }
 

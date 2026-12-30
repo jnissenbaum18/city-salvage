@@ -1,4 +1,4 @@
-// Dev mode: what its panel can do, and that nobody without it can do any of it.
+// Dev mode: what its panel can do, that one match's never reaches another, and that nobody can hold up the server with it.
 
 import { readdirSync } from 'node:fs'
 import { effectTexts, gainText } from '../src/client/gear-pictures.ts'
@@ -6,8 +6,9 @@ import { stepped } from '../src/client/dev-panel.ts'
 import { allowed, CONTENT, findNumbers, GAME_NUMBERS, NOT_TUNED, numberAt, numbersAsText, withNumbers } from '../src/dev-numbers.ts'
 import type { DevAct } from '../src/dev-messages.ts'
 import { landOf } from '../src/sim/shared/land.ts'
-import { devMatch, startDevMatch } from '../src/server/dev/match.ts'
-import { fromHere, whyNotDev } from '../src/server/dev/only-here.ts'
+import { withComputers } from '../src/ai/computers.ts'
+import { MOST_BODIES } from '../src/server/dev/acts.ts'
+import { devMatch } from '../src/server/dev/match.ts'
 import { startMatch } from '../src/server/matches.ts'
 import { TEAMS, ticks, type PlayerId, type Point } from '../src/sim/basics.ts'
 import { HEROES, isHero } from '../src/sim/content/heroes.ts'
@@ -19,16 +20,21 @@ import { rulesFor } from '../src/sim/shared/shop.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { centreOf } from '../src/sim/shared/tiles.ts'
 import { teamLevelOf } from '../src/sim/systems/stats.ts'
+import { matchFrom, type Match } from '../src/sim/match.ts'
 import { createWorld, type World } from '../src/sim/world.ts'
-import { champion, check, near, openWorld, person, put, same, startServer, type Scenarios } from './harness.ts'
+import { champion, check, near, openWorld, person, put, same, startServer, steady, type Scenarios } from './harness.ts'
 
 const ME = 0 as PlayerId
 const FOE = 1 as PlayerId
 const SPOT: Point = { x: 1200, y: 800 }
 
 function playing(world: World = openWorld()) {
-  const match = devMatch(world)
-  const act = (it: DevAct) => match.dev.act(ME, it)
+  const match = steady(world)
+  const act = (it: DevAct) => {
+    const answer = match.dev.act(ME, it)
+    if (match.dev.busy()) match.tick() // with the clock stopped, all of it at once
+    return answer
+  }
   return {
     world, match, act,
     run: (seconds: number): void => { for (let i = 0; i < ticks(seconds); i++) match.tick() },
@@ -68,10 +74,10 @@ export const dev: Scenarios = {
     one.act({ type: 'add', kind: 'grunt', who: [ME], to: SPOT, count: 1, dir: 0 })
     same('a new one', one.of('grunt')[1]!.maxHealth, usual * 2)
     same('the rules between ticks', bodyOf('grunt').health, usual)
-    same('listed', one.match.dev.state(ME).numbers, { 'BODIES.grunt.health': usual * 2 })
+    same('listed', one.match.dev.state(ME)!.numbers, { 'BODIES.grunt.health': usual * 2 })
     check('to paste', numbersAsText({ 'BODIES.grunt.health': usual * 2 }).includes(`${usual} -> ${usual * 2}  (BODIES.grunt.health in src/sim/content/kinds.ts)`))
     one.act({ type: 'numbers', to: [{ path: 'BODIES.grunt.health', value: null }] })
-    same('put back', [one.of('grunt')[0]!.maxHealth, one.match.dev.state(ME).numbers], [usual, {}])
+    same('put back', [one.of('grunt')[0]!.maxHealth, one.match.dev.state(ME)!.numbers], [usual, {}])
   },
 
   'numbers are put back even when something fails while they are in place': () => {
@@ -85,7 +91,7 @@ export const dev: Scenarios = {
   'a number that would break the match is brought inside its limits': () => {
     const it = playing()
     it.act({ type: 'numbers', to: [{ path: 'BODIES.grunt.health', value: -5 }, { path: 'TUNING.maxTeamSize', value: 9 }, { path: 'BODIES.__proto__.x', value: 9 }, { path: 'WAVES.every', value: 0 }] })
-    same('taken', it.match.dev.state(ME).numbers, { 'BODIES.grunt.health': 1, 'WAVES.every': 5 })
+    same('taken', it.match.dev.state(ME)!.numbers, { 'BODIES.grunt.health': 1, 'WAVES.every': 5 })
   },
 
   'any Unit or monster can be added where you point, for either Team': () => {
@@ -196,7 +202,7 @@ export const dev: Scenarios = {
     const before = champion(it.world, 0).maxHealth
     it.act({ type: 'numbers', to: [{ path: 'GEAR.thickCoat.gains.health', value: 1 }, { path: 'GEAR.redGrip.effects.leech.share', value: 0.5 }] })
     check('health', champion(it.world, 0).maxHealth > before * 1.5)
-    withNumbers(it.match.dev.state(ME).numbers, () => {
+    withNumbers(it.match.dev.state(ME)!.numbers, () => {
       same('words', gainText('thickCoat'), '+100% health')
       check('effect', effectTexts('redGrip').some((text) => text.includes('50%')))
     })
@@ -211,7 +217,7 @@ export const dev: Scenarios = {
       mine.health = 1
       other.match.send(ME, { type: 'attack', target: foe.id })
       other.run(3)
-      return other.match.dev.state(ME).meter.total
+      return other.match.dev.state(ME)!.meter.total
     }
     const [none, half] = [fight(0), fight(0.5)]
     same('as much damage', half.champion, none.champion)
@@ -299,7 +305,7 @@ export const dev: Scenarios = {
     it.ok({ type: 'speed', speed: 0.25 })
     it.run(4)
     same('ticks', it.world.tick, 150)
-    const match = startDevMatch(3, 4, [person(0), { ...person(1), ai: true }], { test: 'off', difficulty: 'normal', roles: false })
+    const match = startMatch(3, 4, [person(0), { ...person(1), ai: true }], { test: 'off', difficulty: 'normal', roles: false })
     match.dev.act(ME, { type: 'sight', all: true })
     // Builders go on by themselves, and what's trained walks out: only what's sent stops
     const theirs = () => match.view(ME).entities.filter((thing) => thing.team === 1 && isHero(thing.kind)).map(({ id, x, y }) => [id, x, y])
@@ -362,7 +368,7 @@ export const dev: Scenarios = {
     const it = playing()
     put(champion(it.world, 0), SPOT)
     for (const target of ['champion', 'crowd', 'siege'] as const) it.ok({ type: 'practice', target })
-    same('there', [it.of('grunt', 1).length, it.of('catapult', 1).length, it.match.dev.state(ME).targets], [12, 1, 14])
+    same('there', [it.of('grunt', 1).length, it.of('catapult', 1).length, it.match.dev.state(ME)!.targets], [12, 1, 14])
     const foe = champion(it.world, 1)
     const at = { x: foe.x, y: foe.y }
     const mine = champion(it.world, 0)
@@ -376,7 +382,7 @@ export const dev: Scenarios = {
     it.run(7)
     same('whole again', foe.health, foe.maxHealth)
     it.ok({ type: 'practice', target: null })
-    same('gone', [it.of('grunt', 1).length, it.match.dev.state(ME).targets], [0, 0])
+    same('gone', [it.of('grunt', 1).length, it.match.dev.state(ME)!.targets], [0, 0])
     check('and the Champion went home', Math.hypot(foe.x - at.x, foe.y - at.y) > 300)
   },
 
@@ -389,13 +395,13 @@ export const dev: Scenarios = {
     foe.maxHealth = foe.health = 5000
     it.match.send(ME, { type: 'attack', target: foe.id })
     it.run(3)
-    const { total, rate } = it.match.dev.state(ME).meter
+    const { total, rate } = it.match.dev.state(ME)!.meter
     near('all it lost', total.champion, 5000 - foe.health, 1)
     check('each second', rate.champion > 0 && total.units === 0)
-    same('not theirs', it.match.dev.state(FOE).meter.total.champion, 0)
-    near('what they took', it.match.dev.state(FOE).meter.total.taken, total.champion, 1)
+    same('not theirs', it.match.dev.state(FOE)!.meter.total.champion, 0)
+    near('what they took', it.match.dev.state(FOE)!.meter.total.taken, total.champion, 1)
     it.act({ type: 'clearMeter' })
-    same('cleared', it.match.dev.state(ME).meter.total.champion, 0)
+    same('cleared', it.match.dev.state(ME)!.meter.total.champion, 0)
   },
 
   'two mixed armies stand face to face, and fight when told': () => {
@@ -435,13 +441,14 @@ export const dev: Scenarios = {
   },
 
   'the panel works while paused, and after coming back': () => {
-    const game = devServer()
+    const game = startServer()
     const me = game.connect('Me', 0)
     me.say({ type: 'start' })
     me.say({ type: 'pause', paused: true })
     const sent = me.wire.length
     me.say({ type: 'dev', act: { type: 'gold', who: [ME], more: 500 } })
-    check('told at once', me.wire.length > sent && me.view.you.gold >= 700)
+    game.update()
+    check('told while paused', me.wire.length > sent && me.view.you.gold >= 700)
     me.say({ type: 'dev', act: { type: 'freeze', frozen: true } })
     me.leave()
     const again = game.connect('Me', 0)
@@ -456,36 +463,164 @@ export const dev: Scenarios = {
   },
 
   'the page forgets dev mode when the match is over': () => {
-    const game = devServer()
+    const game = startServer()
     const me = game.connect('Me', 0)
     me.say({ type: 'start' })
+    same('nothing until it is used', me.state.dev, null)
+    me.say({ type: 'dev', act: { type: 'numbers', to: [{ path: 'BODIES.grunt.health', value: 999 }] } })
     check('on', me.state.dev !== null)
     me.say({ type: 'end' })
     same('off', me.state.dev, null)
+    me.say({ type: 'start' })
+    game.update()
+    same('and off in the next', me.state.dev, null)
   },
 
-  'only a page opened at this computer may use it, and never with the network let in': () => {
-    same('this computer', ['127.0.0.1', 'localhost', '::1'].map(whyNotDev), [null, null, null])
-    for (const host of ['0.0.0.0', '::', '192.168.1.5']) check(host, whyNotDev(host) !== null)
-    check('here', fromHere({ host: 'localhost:8090', origin: 'http://localhost:8090' }) && fromHere({ host: '127.0.0.1:8090' }))
-    check('down a tunnel', !fromHere({ host: 'some-words.trycloudflare.com', origin: 'https://some-words.trycloudflare.com' }))
-    check("another site's page", !fromHere({ host: 'localhost:8090', origin: 'https://example.com' }))
-    check('a name that only looks like it', !fromHere({ host: 'localhost.example.com' }) && !fromHere({}))
-  },
-
-  'a match started in dev mode, and left alone, goes just as a normal one does': () => {
-    const players = [person(0), { ...person(1), ai: true }]
-    const options = { test: 'off', difficulty: 'normal', roles: false } as const
-    const [normal, tried] = [startMatch(5, 6, players, options), startDevMatch(5, 6, players, options)]
-    for (let i = 0; i < 900; i++) {
-      normal.tick()
-      tried.tick()
+  'anyone playing can use it, on either Team, and everyone hears who did last and what': () => {
+    const game = startServer()
+    const { blue, red } = game.duel()
+    blue.say({ type: 'dev', act: { type: 'numbers', to: [{ path: 'BODIES.grunt.health', value: 999 }] } })
+    game.update()
+    for (const them of [blue, red]) {
+      same('who and what', them.state.dev?.last, { by: 'Blue', what: 'changed Grunt: health' })
+      same('the same numbers', them.state.dev?.numbers, { 'BODIES.grunt.health': 999 })
     }
-    for (const player of [ME, FOE]) same(`View of ${player}`, tried.view(player), normal.view(player))
+    red.say({ type: 'dev', act: { type: 'add', kind: 'archer', who: [FOE], to: SPOT, count: 5, dir: 0 } })
+    game.update()
+    same('the last', blue.state.dev?.last, { by: 'Red', what: 'added 5 of: Archer' })
+    red.leave()
+    same('and after coming back', game.connect('Red', 1).state.dev?.last?.by, 'Red')
+    // what it refused changed nothing
+    blue.say({ type: 'dev', act: { type: 'add', kind: 'champion', who: [ME], to: SPOT, count: 1, dir: 0 } })
+    same('refused', blue.state.dev?.last?.by, 'Red')
+  },
+
+  'someone without a seat, or in the lobby, gets nothing for asking and changes nothing': () => {
+    const game = startServer()
+    const early = game.connect('Early', 0)
+    const before = early.wire.length
+    early.say({ type: 'dev', act: { type: 'gold', who: [ME], more: 500 } })
+    same('in the lobby', early.wire.length, before)
+    early.leave()
+    const other = startServer()
+    const { blue, world } = other.duel()
+    const watching = other.connect('Watching')
+    const heard = watching.wire.length
+    const { gold } = world.players.get(ME)!
+    watching.say({ type: 'dev', act: { type: 'gold', who: [ME], more: 500 } })
+    other.update()
+    same('nothing heard', watching.wire.slice(heard).filter((text) => text.includes('"dev"')), [])
+    check('nothing changed', world.players.get(ME)!.gold < gold + 100 && blue.state.dev === null)
+  },
+
+  "one match's numbers never reach another on the same server, whichever goes first": () => {
+    const usual = bodyOf('grunt').health
+    const play = (changed: boolean) => {
+      const game = startServer((players) => createWorld(11, players))
+      const start = (room: string) => {
+        const people = [game.connect('Blue', 0, room, `blue-${room}`), game.connect('Red', 1, room, `red-${room}`)] as const
+        people[0].say({ type: 'start' })
+        return people
+      }
+      const [first, middle, last] = [start('first'), start('middle'), start('last')]
+      if (changed) middle[0].say({ type: 'dev', act: { type: 'numbers', to: [
+        { path: 'BODIES.grunt.health', value: 999 }, { path: 'BODIES.champion.speed', value: 400 }, { path: 'WAVES.every', value: 5 },
+        { path: 'GEAR.sharpEdge.gains.damage', value: 5 }, { path: 'BUILDINGS.core.sight', value: 900 }] } })
+      for (let i = 0; i < 200; i++) {
+        if (i % 20 === 0) for (const room of [first, middle, last]) for (const them of room) them.say({ type: 'order', order: { type: 'move', to: { x: 900 + i * 3, y: 700 } } })
+        game.update()
+        same('between ticks', bodyOf('grunt').health, usual)
+      }
+      return {
+        quiet: [...first, ...last].map((them) => them.wire),
+        changed: middle[0].wire,
+        grunts: game.worlds.map((world) => [...world.entities.values()].flatMap((it) => (it.kind === 'grunt' ? [it.maxHealth] : []))[0]),
+      }
+    }
+    const [one, other] = [play(true), play(false)]
+    check('the match itself is another one', JSON.stringify(one.changed) !== JSON.stringify(other.changed))
+    same('what the other two rooms are sent', one.quiet, other.quiet)
+    same('Grunts', one.grunts, [usual, 999, usual])
+  },
+
+  'a big set-up is said on every screen, done a slice at a time, and holds up nobody else': () => {
+    let time = 0
+    const match = (world: World) => devMatch(world, undefined, () => (time += 4)) // ms gone by each time it's looked at
+    const game = startServer((players) => createWorld(7, players), null, match)
+    const { blue, red, world } = game.duel()
+    const other = game.connect('Other', 0, 'other')
+    other.say({ type: 'start' })
+    const elsewhere = game.worlds[1]!
+    red.say({ type: 'pause', paused: true })
+    blue.say({ type: 'dev', act: { type: 'setup', setup: 'late' } })
+    const seen = red.view.entities.map(({ id }) => id)
+    game.update()
+    for (const them of [blue, red]) same('said', [them.state.dev?.busy, them.state.dev?.last], ['a late match', { by: 'Blue', what: 'set up a late match' }])
+    const buildings = (): number => [...world.entities.values()].filter((it) => it.shape === 'building').length
+    let updates = 1
+    for (; blue.state.dev?.busy && updates < 3000; updates++) {
+      same('nothing of it is shown yet', red.view.entities.map(({ id }) => id), seen)
+      red.say({ type: 'dev', act: { type: 'clear', what: 'units' } })
+      game.update()
+    }
+    check('in many slices', updates > 20 && updates < 3000)
+    same('the other match missed nothing', elsewhere.tick, updates * 3)
+    check('done, though it is paused', buildings() > 20 && red.view.entities.length > seen.length)
+    const at = world.tick
+    game.update()
+    same('and still paused', world.tick, at)
+  },
+
+  'a match that takes too long slows down by itself': () => {
+    let time = 0
+    let slow = 0
+    const world = openWorld()
+    const match = devMatch(world, (inner) => ({ ...inner, tick() { inner.tick(); time += slow } }), () => time)
+    match.dev.act(ME, { type: 'speed', speed: 8 })
+    slow = 1
+    for (let i = 0; i < 10; i++) match.tick()
+    same('fast enough', world.tick, 80)
+    slow = 200
+    for (let i = 0; i < 100; i++) match.tick()
+    check('a tick now and then', world.tick - 80 >= 9 && world.tick - 80 <= 12)
+    check('and it can always be changed back', match.dev.act(ME, { type: 'speed', speed: 1 }).why === null)
+    slow = 3000
+    for (let i = 0; i < 11; i++) match.tick()
+    check('but takes nothing on while far behind', match.dev.act(ME, { type: 'wave' }).why !== null)
+  },
+
+  'nobody can fill the map without end, or ask without end': () => {
+    const it = playing()
+    let why: string | null = null
+    for (let i = 0; i < 20 && !why; i++) why = it.act({ type: 'add', kind: 'grunt', who: [ME], to: SPOT, count: 60, dir: 0 }).why
+    check('full', why !== null && [...it.world.entities.values()].filter((thing) => thing.shape === 'body').length <= MOST_BODIES)
+    const game = startServer()
+    const { blue, red, world } = game.duel()
+    const { gold } = world.players.get(ME)!
+    for (let i = 0; i < 100; i++) blue.say({ type: 'dev', act: { type: 'gold', who: [ME], more: 1 } })
+    const given = world.players.get(ME)!.gold - gold
+    check('some of them', given >= 10 && given <= 30)
+    red.say({ type: 'dev', act: { type: 'gold', who: [ME], more: 1 } })
+    same('nobody else waits for it', world.players.get(ME)!.gold - gold, given + 1)
+    game.run(60)
+    blue.say({ type: 'dev', act: { type: 'gold', who: [ME], more: 1 } })
+    check('and only for a moment', world.players.get(ME)!.gold - gold >= given + 2)
+  },
+
+  'a match nobody uses it in goes just as one that never had it': () => {
+    const setup = [person(0), { ...person(1), ai: true }]
+    const withAi = (match: Match): Match => withComputers(match, setup, 'normal', 6)
+    const [never, unused] = [withAi(matchFrom(createWorld(5, setup))), devMatch(createWorld(5, setup), withAi)]
+    for (let i = 0; i < 900; i++) {
+      never.tick()
+      unused.tick()
+    }
+    for (const player of [ME, FOE]) {
+      same(`View of ${player}`, unused.view(player), never.view(player))
+      same('nothing to tell', unused.dev.state(player), null)
+    }
   },
 }
 
 /** A real map: factories need something to dig. */
 const startWorld = (): World => createWorld(7, [person(0), person(1)])
-
-const devServer = () => startServer((players) => openWorld(players), null, devMatch)

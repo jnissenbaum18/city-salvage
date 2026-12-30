@@ -9,7 +9,11 @@ export function createPopover(button: HTMLButtonElement, panel: HTMLElement) {
     show(panel.hidden)
     button.blur()
   }
-  addEventListener('keydown', (event) => { if (event.key === 'Escape') show(false) })
+  addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || panel.hidden) return
+    show(false)
+    event.stopImmediatePropagation() // it's done all that this press is for
+  })
   // capture, because the map stops its own mousedowns
   addEventListener('mousedown', (event) => {
     if (panel.hidden || !(event.target instanceof Node)) return

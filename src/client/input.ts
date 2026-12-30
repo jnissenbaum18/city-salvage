@@ -13,6 +13,8 @@ type Hands = {
   playing(): boolean
   mayEdgeScroll(): boolean
   toggleHelp(): void
+  /** Esc, with nothing on the map to cancel. */
+  escape(): void
   togglePause(): void
   /** A number with the tree open. */
   buy(choice: number): void
@@ -167,7 +169,9 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
   function pressKey(code: string, key: string, shift: boolean): boolean {
     if (key === 'tab') controls.toggleTree()
     else if (key === 'f1') hands.toggleHelp()
-    else if (key === 'escape') controls.cancel()
+    else if (key === 'escape') {
+      if (!controls.cancel()) hands.escape()
+    }
     else if (code === 'Digit0') controls.toggleShop()
     else if (shift && Object.hasOwn(CAST_KEYS, code) && controls.gearLetter(CAST_KEYS[code]!, aim)) return true
     else if (code === 'KeyR') controls.pressR(aim)

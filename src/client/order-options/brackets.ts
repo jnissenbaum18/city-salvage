@@ -19,7 +19,8 @@ function frame(look: Look, of: Pick<Mark, 'kind' | 'cant' | 'target' | 'at'> & P
 }
 
 export const brackets: OrderStyle = {
-  name: 'Brackets show what a click will do, and snap shut',
+  name: 'Brackets',
+  about: 'Brackets show what a click will do, and snap shut',
   lasts: LASTS,
   hover(look, meaning) {
     if (meaning.target && !meaning.cant) frame(look, meaning, OPEN, 0.75, 1.8)

@@ -34,7 +34,8 @@ function thread({ g }: Look, from: Point, to: Point, color: string, width: numbe
 }
 
 export const threadStyle: OrderStyle = {
-  name: 'A thread from each Unit to where it goes',
+  name: 'Thread',
+  about: 'A thread from each Unit to where it goes',
   lasts: LASTS,
   ground(look, mark, age) {
     if (mark.cant) return

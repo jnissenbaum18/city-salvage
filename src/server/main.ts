@@ -41,4 +41,3 @@ console.log(`\nReady. Open this in your browser:\n\n  http://localhost:${web.por
 if (host === '0.0.0.0')
   for (const address of Object.values(networkInterfaces()).flat())
     if (address && address.family === 'IPv4' && !address.internal) console.log(`For someone on this network: http://${address.address}:${web.port}`)
-console.log(`Both Teams side by side: http://localhost:${web.port}/both`)
