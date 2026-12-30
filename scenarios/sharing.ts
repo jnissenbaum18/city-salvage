@@ -53,6 +53,16 @@ export const sharing: Scenarios = {
     same('looking', it.home.state.sharing?.status, 'looking')
   },
 
+  'dev mode works for everyone in a shared match, however they came in': () => {
+    const it = play()
+    it.share()
+    const guest = it.outside('Guest')
+    it.home.say({ type: 'start' })
+    guest.say({ type: 'dev', act: { type: 'numbers', to: [{ path: 'BODIES.grunt.health', value: 500 }] } })
+    it.update()
+    for (const them of [it.home, guest]) same('both see it', [them.state.dev?.last?.by, them.state.dev?.numbers], ['Guest', { 'BODIES.grunt.health': 500 }])
+  },
+
   'someone from outside, or on the network, can neither start nor stop sharing, even as host': () => {
     const it = play()
     const other = it.connect('Network', 0)

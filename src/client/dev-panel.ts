@@ -414,8 +414,8 @@ export function createDevPanel({ onOff, over, canvas, camera, state, selection, 
   function update(): void {
     const { view } = state
     const dev = state.dev ?? UNUSED
-    corner.hidden = !view || !state.dev || view.result !== null
-    atTheEnd.hidden = !state.dev
+    corner.hidden = !view || !dev.last || view.result !== null
+    atTheEnd.hidden = !dev.last
     busy.hidden = !view || !dev.busy
     if (dev.busy) busy.textContent = `${dev.last?.by ?? 'Someone'} is setting up ${dev.busy}…`
     const shown = on && view !== null && view.result === null

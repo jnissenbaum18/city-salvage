@@ -3,7 +3,7 @@ import { createControls } from '../src/client/controls.ts'
 import { ABILITY_ICONS } from '../src/client/ability-pictures.ts'
 import { troopsOf } from '../src/client/army-panel.ts'
 import { createMotion } from '../src/client/motion.ts'
-import { askedFor, createOrderMarks, ORDER_STYLES } from '../src/client/order-options/index.ts'
+import { askedFor, createOrderMarks, ORDER_STYLES, orderStyle, USUAL_ORDERS } from '../src/client/order-options/index.ts'
 import { createSelection } from '../src/client/selection.ts'
 import { EDGE_BAND, edgePush } from '../src/client/edges.ts'
 import { isSimple, onRestyle, useSimple } from '../src/client/stamps.ts'
@@ -256,6 +256,27 @@ export const client: Scenarios = {
     controls.toggleShop()
     controls.cancel()
     same('neither', open(), [false, false])
+  },
+
+  'Esc cancels the nearest thing, and with nothing to cancel it is left for the Menu': () => {
+    const { controls, selection, world, more } = pointing()
+    const champion = world.players.get(BLUE)!.champion
+    selection.set([])
+    same('nothing open or picked', controls.cancel(), false)
+    selection.set([champion])
+    same('only your Champion picked, as it mostly is', [controls.cancel(), selection.ids()], [false, [champion]])
+    controls.startAttackMove()
+    same('an Order half given', [controls.cancel(), controls.mode()], [true, null])
+    controls.toggleTree()
+    same('the talent tree', [controls.cancel(), controls.treeOpen(), controls.cancel()], [true, false, false])
+    selection.set(more.map(({ id }) => id))
+    same('Units picked', [controls.cancel(), selection.ids(), controls.cancel()], [true, [], false])
+  },
+
+  'Arrows answers a right-click unless another was chosen, and the ring there used to be is Arrows now': () => {
+    same('all five', ORDER_STYLES.map(({ name }) => name), ['Arrows', 'Quiet', 'Thread', 'Footprint', 'Brackets'])
+    same('to start with', ORDER_STYLES[USUAL_ORDERS - 1]?.name, 'Arrows')
+    same('remembered', [3, 0, 6, 1.5, '3', undefined, null].map((saved) => orderStyle(saved) ?? USUAL_ORDERS), [3, 1, 1, 1, 1, 1, 1])
   },
 
   'a click on your own Core opens the Shop, and one on theirs does not': () => {
