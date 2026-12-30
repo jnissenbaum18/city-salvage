@@ -17,7 +17,7 @@ import type { Bags } from './bags.ts'
 import { queueOf, usedBy } from './commands.ts'
 import type { Controls } from './controls.ts'
 import { boostRow, matchupRow, numberRow, payFor, payForCamp, pictureOf } from './detail-rows.ts'
-import { campWorth, isCamp, mayRemove, removes, userOf, whyItStays, type Spot } from './details.ts'
+import { campWorth, GROUND_NAMES, isCamp, mayRemove, removes, userOf, whyItStays, type Spot } from './details.ts'
 import { createPanel, el, find, type Child } from './dom.ts'
 import { bodyRole, ownerLook, sideLook } from './look.ts'
 import { capital, costRow, itemIcon, meter, picture, sign, tile } from './pieces.ts'
@@ -30,7 +30,6 @@ import { doing, problem, tipped } from './tips.ts'
 
 type Uses = { controls: Controls; selection: Selection; bags: Bags; send(order: Order): void }
 
-const NODE_NAMES = { gold: 'Gold vein', rock: 'Rock', forest: 'Forest', iron: 'Iron ore', coal: 'Coal' } as const
 
 export function createPicked({ controls, selection, bags, send }: Uses) {
   const box = find('picked')
@@ -115,11 +114,11 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
       return [el('div', 'row', face, el('div', 'jobs', ...kinds.map((kind) => tipped(
         tile('job', null, pictureOf(kind, sideLook(null)), el('b', 'count', String(members.filter((it) => it === kind).length))), kindOf(kind).name))), payForCamp(campWorth(is)))]
     }
-    if (is === 'rocks') return [el('div', 'row', tipped(tile('face', null, sign('rubble')), 'Boulders', () => [el('span', '', 'In the way. Nobody can use or clear them')]))]
+    if (is === 'rocks') return [el('div', 'row', tipped(tile('face', null, sign('rubble')), GROUND_NAMES.rocks, () => [el('span', '', 'In the way. Nobody can use or clear them')]))]
     const { kind, item } = userOf(is)
     const { name, makes, about } = buildingOf(kind)
     const contested = view.land.find((it) => it.tile === at)?.contested === true
-    const face = tipped(tile('face', null, item ? itemIcon(item) : el('i', 'coin')), NODE_NAMES[is], () => [
+    const face = tipped(tile('face', null, item ? itemIcon(item) : el('i', 'coin')), GROUND_NAMES[is], () => [
       el('span', '', 'It never runs out'),
       contested && el('span', '', 'Either Team can build beside it, with no base there'),
       item && el('span', '', `For: ${usedBy(item).join(', ')}`),

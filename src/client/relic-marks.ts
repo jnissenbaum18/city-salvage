@@ -1,13 +1,13 @@
 // Relics on the map, on the minimap, over whoever carries the strong one, and in the Shop. The weak one is a slim shard and the strong
 // one a big star in a ring, so that they're told apart without color.
 
-import { TICK, ticks } from '../sim/basics.ts'
+import { TICK, ticks, type Point } from '../sim/basics.ts'
 import { RELIC_NAMES, RELICS, type RelicKind } from '../sim/content/relics.ts'
 import { SHOP, TIERS } from '../sim/content/gear.ts'
 import type { Known } from '../sim/shared/known.ts'
 import type { SeenRelic } from '../sim/view.ts'
 import { toScreen, type Camera } from './camera.ts'
-import { el } from './dom.ts'
+import { el, type Child } from './dom.ts'
 import { gearLines } from './gear-pictures.ts'
 import { SLANT, sideLook } from './look.ts'
 import { polygon, shadow, type G } from './paint.ts'
@@ -137,42 +137,16 @@ export function coreRelic(has: boolean): HTMLElement {
     has ? [el('span', '', `Top Gear needs no steel (${steel()} each)`)] : [...relicLines('strong'), doing('It comes to the middle when the big monster first falls')])
 }
 
-/**
- * A tooltip for one on the map, which is no element of its own: an unseen one goes where it is, and is told that the mouse is over it.
- * It never takes a click.
- */
-export function createRelicTips(canvas: HTMLCanvasElement, camera: Camera) {
-  const spot = el('div', 'relic-spot')
-  document.body.append(spot)
-  let mouse: { x: number; y: number } | null = null
-  let shown: string | null = null
-  addEventListener('mousemove', (event) => { mouse = event.target === canvas ? { x: event.clientX, y: event.clientY } : null })
-
-  const tell = (on: Element): void => { on.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })) }
-
-  return (known: Known, now: number): void => {
-    let found: SeenRelic | null = null
-    let place = { left: 0, top: 0, half: 0 }
-    for (const relic of mouse ? known.view.relics : []) {
-      const at = floats(relic, now)
-      const { x, y } = toScreen(camera, { x: at.x, y: at.y / SLANT })
-      const half = Math.max(14, SIZE[relic.kind] * camera.zoom)
-      if (Math.abs(mouse!.x - x) > half || Math.abs(mouse!.y - y) > half) continue
-      found = relic
-      place = { left: x - half, top: y - half, half }
-    }
-    const next = found && `${found.id} ${found.guarded} ${found.inSight}`
-    if (next === shown) return
-    const was = shown
-    shown = next
-    if (!found) {
-      // over something else by now, that has said so itself
-      if (was && mouse) tell(canvas)
-      return
-    }
-    const relic = found
-    Object.assign(spot.style, { left: `${place.left}px`, top: `${place.top}px`, width: `${place.half * 2}px`, height: `${place.half * 2}px` })
-    tipped(spot, RELIC_NAMES[relic.kind], () => [...relicLines(relic.kind), !relic.inSight && el('span', '', 'As last seen'), doing(howTo(relic))])
-    tell(spot)
+/** The one under the mouse, and the square its picture takes up on the screen. */
+export function relicUnder(known: Known, camera: Camera, mouse: Point, now: number): { relic: SeenRelic; left: number; top: number; size: number } | null {
+  let found: ReturnType<typeof relicUnder> = null
+  for (const relic of known.view.relics) {
+    const at = floats(relic, now)
+    const { x, y } = toScreen(camera, { x: at.x, y: at.y / SLANT })
+    const half = Math.max(14, SIZE[relic.kind] * camera.zoom)
+    if (Math.abs(mouse.x - x) <= half && Math.abs(mouse.y - y) <= half) found = { relic, left: x - half, top: y - half, size: half * 2 }
   }
+  return found
 }
+
+export const relicSays = (relic: SeenRelic): Child[] => [...relicLines(relic.kind), !relic.inSight && el('span', '', 'As last seen'), doing(howTo(relic))]

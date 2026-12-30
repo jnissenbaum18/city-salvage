@@ -3,14 +3,14 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { createCamera, lookAt, toScreen, useMap } from '../src/client/camera.ts'
 import { createControls } from '../src/client/controls.ts'
-import { boostsOf, campWorth, matchupsOf, mayRemove, numbersOf, patchOf, spotAt, strongFrom, userOf, whyItStays, type Rival } from '../src/client/details.ts'
+import { boostsOf, campWorth, groundSays, matchupsOf, mayRemove, numbersOf, patchOf, spotAt, strongFrom, userOf, whyItStays, type Rival } from '../src/client/details.ts'
 import { bodyRole } from '../src/client/look.ts'
 import { createMotion } from '../src/client/motion.ts'
 import { createSelection } from '../src/client/selection.ts'
 import { TICKS_PER_SECOND, type PlayerId, type Point } from '../src/sim/basics.ts'
 import { CAMPS } from '../src/sim/content/camps.ts'
 import { GOODS } from '../src/sim/content/items.ts'
-import { BODY_KINDS, bodyOf, BUILDING_KINDS, kindOf, type Kind } from '../src/sim/content/kinds.ts'
+import { BODY_KINDS, bodyOf, BUILDING_KINDS, buildingOf, kindOf, type Kind } from '../src/sim/content/kinds.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
 import { priced } from '../src/sim/shared/prices.ts'
@@ -147,6 +147,13 @@ export const details: Scenarios = {
     it.stand('quarry', it.spot(4, -5))
     click(middle(it, it.spot(4, -5)))
     same('covered', [selection.spot(), selection.ids().length], [null, 1])
+  },
+
+  'pointing at gold, iron, coal, rock or a forest says what it is, and which building gets what from it': () => {
+    const said = (['gold', 'iron', 'coal', 'rock', 'forest', 'rocks'] as const).map((is) => [is, groundSays(is)!.name])
+    same('names', said, [['gold', 'Gold vein'], ['iron', 'Iron ore'], ['coal', 'Coal'], ['rock', 'Rock'], ['forest', 'Forest'], ['rocks', 'Boulders']])
+    for (const is of ['gold', 'iron', 'coal', 'rock', 'forest'] as const) check(`${is} names its building`, groundSays(is)!.lines[0]!.includes(` ${buildingOf(userOf(is).kind).name} `))
+    same('a Camp', groundSays('brute'), null)
   },
 
   'boulders and Camps can be clicked, and ground nobody has seen says nothing': () => {

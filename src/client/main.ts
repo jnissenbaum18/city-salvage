@@ -23,7 +23,7 @@ import { signOf } from './talent-icons.ts'
 import { tipped } from './tips.ts'
 import { createMenu } from './menu.ts'
 import { createPopover } from './popover.ts'
-import { createRelicTips } from './relic-marks.ts'
+import { createMapTips } from './map-tips.ts'
 import { createMotion } from './motion.ts'
 import { askedFor, createOrderMarks } from './order-options/index.ts'
 import { createOrderPicker } from './order-options/picker.ts'
@@ -278,7 +278,7 @@ function resize(): void {
 addEventListener('resize', resize)
 resize()
 
-const relicTips = createRelicTips(canvas, camera)
+const mapTips = createMapTips(canvas, camera)
 let last = performance.now()
 let minimapDrawn = 0
 function frame(now: number): void {
@@ -316,7 +316,7 @@ function frame(now: number): void {
     pointer: input.aiming(),
   }
   drawMatch(g, scene)
-  relicTips(known, now)
+  mapTips(known, now, controls.mode() !== null || input.box() !== null || held !== null)
   dev.frame()
   if (now - minimapDrawn >= MINIMAP_EVERY_MS) {
     minimapDrawn = now

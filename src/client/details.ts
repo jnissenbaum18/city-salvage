@@ -3,7 +3,7 @@
 import { TICKS_PER_SECOND, type Point } from '../sim/basics.ts'
 import { CAMPS } from '../sim/content/camps.ts'
 import { FORMATIONS } from '../sim/content/formations.ts'
-import { countOf, type Item } from '../sim/content/items.ts'
+import { countOf, ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { againstKind, BODY_KINDS, BUILDING_KINDS, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from '../sim/content/kinds.ts'
 import { TALENT_IDS, type TalentId } from '../sim/content/talents.ts'
 import { TUNING } from '../sim/content/tuning.ts'
@@ -142,6 +142,17 @@ export function userOf(node: NodeKind): { kind: BuildingKind; item: Item | null 
 /** Something of the ground that was clicked, and the tile it was clicked on. A Camp's is its middle. */
 export type Spot = { tile: number; is: Land['is'] }
 export const isCamp = (is: Land['is']): is is Camp['kind'] => Object.hasOwn(CAMPS, is)
+
+export const GROUND_NAMES: Readonly<Record<NodeKind | 'rocks', string>> = { gold: 'Gold vein', rock: 'Rock', forest: 'Forest', iron: 'Iron ore', coal: 'Coal', rocks: 'Boulders' }
+
+/** What a patch of ground is, for pointing at it. The rest is a click away. A Camp's monsters speak for themselves. */
+export function groundSays(is: Spot['is']): { name: string; lines: string[] } | null {
+  if (isCamp(is)) return null
+  const name = GROUND_NAMES[is]
+  if (is === 'rocks') return { name, lines: ['In the way. Nobody can use or clear them'] }
+  const { kind, item } = userOf(is)
+  return { name, lines: [`Build ${/^[AEIOU]/.test(buildingOf(kind).name) ? 'an' : 'a'} ${buildingOf(kind).name} ${buildingOf(kind).beside ? 'beside' : 'on'} it to get ${item ? ITEM_NAMES[item] : 'gold'}`] }
+}
 
 /** A Camp is this many tiles across, to click on. */
 const CAMP_ACROSS = 3
