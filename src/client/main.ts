@@ -6,7 +6,7 @@ import type { GameMap } from '../sim/map/types.ts'
 import { knownFrom, type Known } from '../sim/shared/known.ts'
 import { createBackdrop } from './backdrop.ts'
 import { createCamera, lookAt, useMap } from './camera.ts'
-import { createControls } from './controls.ts'
+import { createControls, type Meaning } from './controls.ts'
 import { drawMatch, drawMinimap, type Scene } from './draw.ts'
 import { createDevPanel } from './dev-panel.ts'
 import { createEffects } from './effects.ts'
@@ -25,6 +25,8 @@ import { tipped } from './tips.ts'
 import { createMenu } from './menu.ts'
 import { createPopover } from './popover.ts'
 import { createMotion } from './motion.ts'
+import { askedFor, createOrderMarks } from './order-options/index.ts'
+import { createOrderPicker } from './order-options/picker.ts'
 import { createSelection } from './selection.ts'
 import { createSettings } from './settings.ts'
 import { createSound } from './sound.ts'
@@ -131,6 +133,7 @@ function connect(): void {
       hud.update(null, false)
       selection.update(null)
       effects.clear()
+      orders.clear()
       controls.reset()
     }
     if (message.type === 'view' || message.type === 'changes') {
@@ -140,7 +143,7 @@ function connect(): void {
       effects.add(state.view?.events ?? [], viewAt)
       effects.noticeUpgrades(state.view, viewAt)
       effects.noticeAlarms(state.view?.events ?? [], viewAt)
-      sound(state.view, (at) => {
+      hear(state.view, (at) => {
         const screen = toScreen(camera, at)
         return screen.x >= 0 && screen.y >= 0 && screen.x <= camera.width && screen.y <= camera.height
       })
@@ -200,7 +203,13 @@ settings.watch(({ simpleGraphics }) => {
   useSimple(simpleGraphics)
   if (state.map && land) land = groundFor(state.map)
 })
-const sound = createSound(settings)
+const { hear, sound } = createSound(settings)
+const askedOrders = askedFor(location.search)
+if (askedOrders !== null) settings.set({ orders: askedOrders })
+createOrderPicker(find('menu'), settings)
+const orders = createOrderMarks(() => settings.get().orders, sound)
+let cursor = ''
+let meaning: Meaning | null = null
 const pauseButton = find<HTMLButtonElement>('pause')
 const speedButton = find<HTMLButtonElement>('speed')
 const pausedNote = find('paused')
@@ -265,10 +274,20 @@ function frame(now: number): void {
   hud.tick(now)
   if (camera.follow) centreOnChampion()
   fog.update(view)
+  const held = input.holding()
+  const { hold } = orders.style()
+  if (held && hold) controls.steer(held, hold)
+  const over = input.aiming()
+  // the press itself changes nothing, or the pointer would flicker at every click
+  if (!held) meaning = over && controls.meaning(over)
+  else if (controls.line() || controls.mark()?.held) meaning = null
+  orders.notice(controls.mark(), meaning, now)
+  const pointed = controls.mode() ? '' : orders.style().cursor(meaning)
+  if (pointed !== cursor) canvas.style.cursor = cursor = pointed
   const scene: Scene = {
     known, viewAt, land, fog, backdrop, camera, motion, effects, selection, now,
     mode: controls.mode(),
-    mark: controls.mark(),
+    orders,
     line: controls.line(),
     box: input.box(),
     pointer: input.aiming(),
