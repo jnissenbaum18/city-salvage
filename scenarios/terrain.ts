@@ -16,7 +16,7 @@ import { areaOf, centreOf, indexOf, portsOf, tilesOf } from '../src/sim/shared/t
 import { tickVision } from '../src/sim/systems/vision.ts'
 import { sendWave } from '../src/sim/systems/waves.ts'
 import { addBody, createWorld, footingFor, refreshTerrain, type Body, type World } from '../src/sim/world.ts'
-import { champion, check, MIDDLE, near, openWorld, person, put, same, type Scenarios } from './harness.ts'
+import { champion, check, MID, MIDDLE, near, openWorld, person, put, same, type Scenarios } from './harness.ts'
 import { yard } from './yard.ts'
 
 const BLUE = 0 as PlayerId
@@ -200,7 +200,7 @@ export const terrain: Scenarios = {
 
   'the biggest there is gets through a gap one tile wide without treading water at its mouth': () => {
     const world = openWorld()
-    world.map.rocks = [{ x: 38, y: 10, w: 2, h: 14 }, { x: 38, y: 25, w: 2, h: 15 }]
+    world.map.rocks = [{ x: MID.x - 2, y: MID.y - 15, w: 2, h: 14 }, { x: MID.x - 2, y: MID.y, w: 2, h: 15 }]
     refreshTerrain(world)
     for (const team of TEAMS) world.teams[team].explored.fill(1)
     tickVision(world)
@@ -217,9 +217,9 @@ export const terrain: Scenarios = {
   },
 
   'a friend standing in a lane beside a Node leaves room to walk between': () => {
-    const { world, run } = around('rock', { x: 40, y: 30, w: 6, h: 3 })
+    const { world, run } = around('rock', { x: MID.x, y: MID.y + 5, w: 6, h: 3 })
     // in a lane one tile wide, with 23 pixels between them and the Node, and a Builder of 16 on its way home from the other side
-    world.map.rocks = [{ x: 40, y: 28, w: 6, h: 1 }]
+    world.map.rocks = [{ x: MID.x, y: MID.y + 3, w: 6, h: 1 }]
     refreshTerrain(world)
     const corner = { x: 46 * 40, y: 30 * 40 }
     const there = { x: corner.x + 2, y: corner.y - 32 }
@@ -350,7 +350,7 @@ export const terrain: Scenarios = {
   },
 
   'shots and sight go over a Node': () => {
-    const { world, match, run } = around('forest', { x: 39, y: 22, w: 2, h: 6 })
+    const { world, match, run } = around('forest', { x: MID.x - 1, y: MID.y - 3, w: 2, h: 6 })
     const archer: Body = addBody(world, 'archer', 0, BLUE, { x: MIDDLE.x - 60, y: MIDDLE.y })
     const foe = addBody(world, 'grunt', 1, RED, { x: MIDDLE.x + 60, y: MIDDLE.y })
     foe.readyAt = Infinity
@@ -379,7 +379,7 @@ export const terrain: Scenarios = {
     const world = openWorld()
     world.map.nodes = [{ kind: 'forest', contested: false, x: 20, y: 8, w: 24, h: 5 }, { kind: 'rock', contested: false, x: 16, y: 18, w: 14, h: 4 }]
     refreshTerrain(world)
-    for (const id of [0, 1]) put(champion(world, id), id ? { x: 3100, y: 1900 } : { x: 60, y: 60 })
+    for (const id of [0, 1]) put(champion(world, id), id ? { x: MIDDLE.x * 2 - 100, y: MIDDLE.y * 2 - 100 } : { x: 60, y: 60 })
     const match = matchFrom(world)
     sendWave(world)
     const core = world.entities.get(world.teams[0].core)!

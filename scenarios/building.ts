@@ -8,7 +8,7 @@ import { whyNotPlace } from '../src/sim/shared/placement.ts'
 import { centreOf } from '../src/sim/shared/tiles.ts'
 import { siteFor } from '../src/sim/systems/building.ts'
 import { tickVision } from '../src/sim/systems/vision.ts'
-import { champion, check, near, person, put, same, type Scenarios } from './harness.ts'
+import { MID, champion, check, near, person, put, same, type Scenarios } from './harness.ts'
 import { yard, type Yard } from './yard.ts'
 
 const place = (it: Yard, kind: BuildingKind, dx: number, dy: number, from = 0): string[] =>
@@ -85,7 +85,7 @@ export const building: Scenarios = {
 
   'either Team may build by a contested Node': () => {
     const it = yard()
-    const node = { x: 38, y: 25 }
+    const node = { x: MID.x - 2, y: MID.y }
     it.node('gold', node, 2, 2, true)
     for (const id of [0, 1]) {
       put(champion(it.world, id), centreOf(it.world.map, 'goldMine', node))
@@ -96,7 +96,7 @@ export const building: Scenarios = {
 
   'Forward base builds near your Champion': () => {
     const it = yard()
-    const far = { x: 40, y: 20 }
+    const far = { x: MID.x, y: MID.y - 5 }
     put(champion(it.world, 0), centreOf(it.world.map, 'tower', far))
     tickVision(it.world)
     check('not before', whyNotPlace(siteFor(it.world, it.player()), 'tower', far) !== null)

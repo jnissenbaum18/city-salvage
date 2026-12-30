@@ -38,7 +38,9 @@ export const AI = {
 
   build: {
     /** Further than this from the Core isn't home. In tiles. */
-    homeNodes: 12,
+    homeNodes: 15,
+    /** An expansion's Storage stands this many tiles from its vein, on the way home: near enough for a mine there. */
+    storageBack: 4.8,
     /** How many places it tries for a machine, and how many that work it compares. */
     tries: 90,
     compare: 5,

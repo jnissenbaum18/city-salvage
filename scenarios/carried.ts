@@ -15,7 +15,7 @@ import { createMotion } from '../src/client/motion.ts'
 import { createSelection } from '../src/client/selection.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
 import type { Order } from '../src/sim/orders.ts'
-import { champion, check, MIDDLE, near, person, put, same, type Scenarios } from './harness.ts'
+import { champion, check, MID, MIDDLE, near, person, put, same, type Scenarios } from './harness.ts'
 import { BLUE, yard, type Yard } from './yard.ts'
 
 const walls = (it: Yard): number => [...it.world.entities.values()].filter((e) => e.kind === 'wall').length
@@ -38,7 +38,7 @@ export const carried: Scenarios = {
     const it = yard()
     put(champion(it.world, 0), MIDDLE)
     same('in the field', make(it, 1), ['Walls are made beside your Core or a Storage'])
-    it.stand('storage', { x: 42, y: 25 })
+    it.stand('storage', { x: MID.x + 2, y: MID.y })
     same('by a Storage', make(it, 1), [])
   },
 
@@ -75,7 +75,7 @@ export const carried: Scenarios = {
   'anywhere near your Champion, and nowhere else': () => {
     const it = yard()
     make(it, 3)
-    const at = { x: 41, y: 25 }
+    const at = { x: MID.x + 1, y: MID.y }
     same('too far', it.ask({ type: 'line', kind: 'wall', path: [at], turn: null }), ['Too far from your Champion'])
     put(champion(it.world, 0), MIDDLE)
     it.match.tick() // sight
@@ -219,7 +219,7 @@ export const carried: Scenarios = {
 
   "nothing goes into or out of the other Team's buildings": () => {
     const it = yard()
-    const smelter = it.stand('smelter', { x: 40, y: 25 }, 0, 1)
+    const smelter = it.stand('smelter', { x: MID.x, y: MID.y }, 0, 1)
     smelter.stock.ore = 3
     put(champion(it.world, 0), { x: smelter.x + 80, y: smelter.y })
     champion(it.world, 0).readyAt = Infinity

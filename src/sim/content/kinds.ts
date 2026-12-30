@@ -364,7 +364,7 @@ export const BUILDINGS = {
     about: 'Lets every Champion on the Team buy the best Gear in the Shop, which takes steel as well, and every army buy upgrades.',
   },
   storage: {
-    shape: 'building', name: 'Storage', health: 420, size: 2, sight: 260, priority: 260, value: 50,
+    shape: 'building', name: 'Storage', health: 420, size: 2, sight: 380, priority: 260, value: 50,
     cost: { gold: 50, planks: 8 }, time: 6, needs: 'engineer',
     about: 'Belts can end here. It adds room in Team storage for 150 more of each good, and lets your Team build around it.',
   },

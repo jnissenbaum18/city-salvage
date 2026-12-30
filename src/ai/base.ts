@@ -238,6 +238,23 @@ function nextWish(look: Look): Wish | null {
     const wish = single('tower', fromHome(atlas, ahead, aside))
     if (wish) return wish
   }
+  const veins = nodesByDistance(atlas, atlas.core, (node) => {
+    const at = areaCentre(map, node)
+    return node.kind === 'gold' && (at.x - (map.width * map.tile) / 2) * atlas.forward <= map.tile * 2
+      && !atlas.ours.some((it) => it.kind === 'goldMine' && distance(it, at) < map.tile)
+  })
+  // The next vein out comes before the rest of the factory, which would always spend the gold first. Out of reach, it wants a Storage
+  const next = seconds > AI.build.expandAfter && veins.find((node) => !node.contested && distance(areaCentre(map, node), atlas.core) <= home * 1.6)
+  if (next) {
+    const wish = mineOn(next)
+    if (wish) return wish
+    if (engineer && count('storage') === 0 && !whyShort(you.gold, view.base, priceOf(me.picks, 'storage'))) {
+      const at = areaCentre(map, next)
+      const back = (AI.build.storageBack * map.tile) / distance(at, atlas.core)
+      const storage = single('storage', { x: at.x + (atlas.core.x - at.x) * back, y: at.y + (atlas.core.y - at.y) * back })
+      if (storage) return storage
+    }
+  }
   if (engineer && count('quarry') && count('lumberCamp') && seconds > AI.build.advanceAfter) {
     // arrows from the plank line, then steel from both
     if (count('archerTower') === 0 && !whyShort(you.gold, view.base, priceOf(me.picks, 'archerTower'))) {
@@ -282,19 +299,10 @@ function nextWish(look: Look): Wish | null {
     }
   }
   if (seconds > AI.build.expandAfter && you.gold > AI.build.expandWith) {
-    // a vein out of reach wants a Storage first, and then the middle's are worth fighting for
-    const veins = nodesByDistance(atlas, atlas.core, (node) => node.kind === 'gold')
+    // home's first, then those round a Storage, and the middle's are worth fighting for
     for (const node of veins) {
-      const at = areaCentre(map, node)
-      if ((at.x - (map.width * map.tile) / 2) * atlas.forward > map.tile * 2) continue
-      // dug already, so its Storage would only take the place of the one an expansion needs
-      if (atlas.ours.some((it) => it.kind === 'goldMine' && distance(it, at) < map.tile)) continue
       const wish = mineOn(node)
       if (wish) return wish
-      if (!engineer || node.contested || count('storage') > 0 || distance(at, atlas.core) > home * 1.6) continue
-      const toward = { x: at.x + (atlas.core.x - at.x) * 0.3, y: at.y + (atlas.core.y - at.y) * 0.3 }
-      const storage = single('storage', toward)
-      if (storage) return storage
     }
   }
   const most = AI.build.mostBarracks[mates.length - 1]!

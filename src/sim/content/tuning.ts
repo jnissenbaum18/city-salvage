@@ -183,7 +183,7 @@ export const TUNING = {
   building: {
     /** By Team level. */
     aroundCore: [600, 680, 760, 840],
-    aroundStorage: 250,
+    aroundStorage: 320,
     aroundContested: 230,
     forward: 260,
     forwardKinds: ['tower', 'barracks'],

@@ -7,6 +7,7 @@ import { setUpPlayers, startMatch } from '../src/server/matches.ts'
 import { kinOf } from '../src/client/shop.ts'
 import { isFound, SUGGESTED } from '../src/sim/content/gear.ts'
 import { BODIES, bodyOf, BUILDINGS } from '../src/sim/content/kinds.ts'
+import { BIG_MAP } from '../src/sim/content/map.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
 import { matchFrom, type Match } from '../src/sim/match.ts'
@@ -216,10 +217,10 @@ export const ai: Scenarios = {
   'on the bigger map of a 3v3 they expand past home, get to the other base, and finish their walks': () => {
     // they put their planks into the factory first, and expand after it
     const { world, core, nearest, longestStuck } = playThreeEach(3, 16.5)
-    same('the bigger map', world.map.width, 120)
+    same('the bigger map', world.map.width, BIG_MAP.width)
     const mines = [...world.entities.values()].filter((it) => it.team === 0 && it.kind === 'goldMine')
     const away = Math.max(...mines.map((it) => distance(it, core))) / world.map.tile
-    check(`a Gold Mine at an expansion, not ${away.toFixed(1)} tiles away at most`, away > 14)
+    check(`a Gold Mine at an expansion, not ${away.toFixed(1)} tiles away at most`, away > 16)
     check(`an army at their base: ${nearest.toFixed(0)} from their Core`, nearest < 700)
     check(`nobody walks on the spot: ${(longestStuck / TICKS_PER_SECOND).toFixed(0)} seconds`, longestStuck < ticks(20))
   },
