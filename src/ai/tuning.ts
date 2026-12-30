@@ -72,9 +72,9 @@ export const AI = {
   shop: {
     /** The first it can have, in this order. */
     relics: ['whetstone', 'heartwood', 'flask', 'boots', 'bracers', 'wardStone'] satisfies readonly RelicId[] as readonly RelicId[],
-    /** The gold it keeps for the rest: more than a Barracks takes, unless it's a Hero. */
-    spare: 420,
-    spareAsHero: 60,
+    /** The gold it keeps for the rest: more than it wants for a Barracks, or as a Hero for another Gold Mine. */
+    spare: 600,
+    spareAsHero: 320,
     /** It uses a Relic's ability below this share of its health, with an enemy this near. */
     useBelow: 0.5,
     useWithin: 260,
@@ -110,6 +110,13 @@ export const AI = {
     lateCore: 600,
     /** Population it wants for the big monster, and for each one that has fallen. */
     bigMonster: { base: 8, each: 4, wary: 10, healthy: 0.6 },
+  },
+  waves: {
+    /** A monster this near a Camp belongs to it. */
+    atCamp: 120,
+    /** It waits for a wave this far from its Core, and this near counts as there. */
+    meet: 260,
+    gathered: 150,
   },
   /** For teammates, and for every Team if the Lobby says so. */
   roles: {

@@ -13,6 +13,7 @@ import type { Price } from '../sim/shared/prices.ts'
 import type { Seen } from '../sim/view.ts'
 import type { Atlas } from './atlas.ts'
 import { AI } from './tuning.ts'
+import { raidersNear, raiderSize } from './waves.ts'
 
 /** All of it is what the Team could tell each other. */
 export type TeamMind = {
@@ -103,7 +104,7 @@ export type Look = {
   mine: Seen[]
   army: Seen[]
   enemies: Seen[]
-  /** The nearest enemy to the Core among those close enough to be a threat. */
+  /** The nearest enemy, or wave's monster, to the Core among those close enough to be a threat. */
   threat: Seen | null
   threatSize: number
   /** Hasn't moved since last look, and has nothing to hit. */
@@ -144,10 +145,10 @@ export function lookAround(mind: Mind, known: Known, atlas: Atlas, send: (order:
   const round = TUNING.building.aroundCore[view.teamLevels[view.you.team] - 1]! + AI.army.defendRound
   let threat: Seen | null = null
   let threatSize = 0
-  for (const seen of enemies) {
+  for (const seen of [...enemies, ...raidersNear(known, atlas.core, round)]) {
     const away = distance(seen, atlas.core)
     if (away >= round) continue
-    threatSize += isHero(seen.kind) ? AI.army.smallRaid : populationOf(seen)
+    threatSize += seen.team === null ? raiderSize(seen) : isHero(seen.kind) ? AI.army.smallRaid : populationOf(seen)
     if (!threat) threat = seen
     else {
       const by = away - distance(threat, atlas.core)

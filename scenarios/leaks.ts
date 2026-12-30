@@ -13,18 +13,19 @@ import { priced } from '../src/sim/shared/prices.ts'
 import { giveRelic } from '../src/sim/systems/shop.ts'
 import { canSeePoint } from '../src/sim/systems/vision.ts'
 import { viewFor } from '../src/sim/view.ts'
-import { addBody, addBuilding, createWorld, refreshTerrain, type Building, type Entity, type World } from '../src/sim/world.ts'
+import { addBody, addBuilding, createWorld, refreshTerrain, type Building, type Entity, type PlayerSetup, type World } from '../src/sim/world.ts'
 import { away, champion, check, MIDDLE, openWorld, person, put, same, startServer, type Scenarios } from './harness.ts'
 
-const WORLD = worldSize(MAP)
+/** On the bigger map: as if each Team had two more people, who only stand there. */
+const withMore = (players: PlayerSetup[]): PlayerSetup[] => [...players, ...TEAMS.flatMap((team) => [person(team), person(team)])]
 
 /** Worked out here from the rule itself, without the game's own vision code. */
 function maySee(world: World, team: TeamId, it: Entity): boolean {
   const centres: Point[] = []
   // a body's tiles are the ones touching its centre, a building's are all of its own
-  const reach = it.shape === 'building' ? (buildingOf(it.kind).size * MAP.tile) / 2 - MAP.tile / 2 : MAP.tile / 2
-  for (let tile = 0; tile < tileCount(MAP); tile++) {
-    const centre = tileCentre(MAP, tile)
+  const reach = it.shape === 'building' ? (buildingOf(it.kind).size * world.map.tile) / 2 - world.map.tile / 2 : world.map.tile / 2
+  for (let tile = 0; tile < tileCount(world.map); tile++) {
+    const centre = tileCentre(world.map, tile)
     if (Math.abs(centre.x - it.x) <= reach && Math.abs(centre.y - it.y) <= reach) centres.push(centre)
   }
   const eyes = [...world.entities.values()].filter((e) => e.team === team)
@@ -69,6 +70,54 @@ export const leaks: Scenarios = {
       }
       same(`messages to Team ${watcher}`, play(true), play(false))
     }
+  },
+
+  "what happens to the other Team's wave changes not one byte, before, during and after it": () => {
+    for (const watcher of TEAMS) {
+      const play = (beaten: boolean): string[] => {
+        const game = startServer()
+        const { blue, red, world } = game.duel()
+        world.waves = { nextAt: 40 * 30, sent: 1 }
+        // Champions stay home, and theirs can't fall
+        for (const id of [0, 1]) Object.assign(champion(world, id), { maxHealth: 1e9, health: 1e9 })
+        const other = (1 - watcher) as TeamId
+        if (beaten) world.teams[other].goods.stone = 99
+        for (let i = 0; i < 75 * 10; i++) {
+          game.update()
+          if (!beaten) continue
+          for (const it of world.entities.values()) if (it.shape === 'body' && it.wave?.team === other) world.entities.delete(it.id)
+        }
+        check('the watcher was told of its own', (watcher === 0 ? blue : red).wire.some((text) => text.includes('"coming":{')))
+        return (watcher === 0 ? blue : red).wire
+      }
+      same(`messages to Team ${watcher}`, play(true), play(false))
+    }
+  },
+
+  "a wave in the fog isn't sent, and nobody is told where the other Team's comes from": () => {
+    const world = openWorld()
+    const match = matchFrom(world)
+    world.waves = { nextAt: 20 * 30, sent: 0 }
+    let hidden = 0
+    for (let tick = 0; tick < 45 * 30; tick++) {
+      match.tick()
+      if (tick % 15) continue
+      for (const id of [0, 1] as const) {
+        const view = match.view(id as number as PlayerId)
+        const shown = new Set(view.entities.map((it) => it.id))
+        for (const it of world.entities.values()) {
+          if (it.shape !== 'body' || !it.wave) continue
+          same('only what it sees', shown.has(it.id), maySee(world, id, it))
+          if (!shown.has(it.id)) hidden++
+        }
+        const { coming } = view.wave
+        const other = match.view((1 - id) as PlayerId).wave.coming
+        if (!coming || !other) continue
+        check('its own', JSON.stringify(coming.from) !== JSON.stringify(other.from))
+        same('and nothing more', Object.keys(view.wave).sort().concat(Object.keys(coming).sort()), ['at', 'coming', 'number', 'at', 'from'])
+      }
+    }
+    check('some were in the fog, so this tested something', hidden > 0)
   },
 
   'in battles, nothing a Team is sent comes from where it cannot see': () => {
@@ -224,16 +273,18 @@ export const leaks: Scenarios = {
 
   'in long random matches, nothing is ever sent that the Team cannot see': () => {
     for (let seed = 0; seed < 12; seed++) {
-      const game = startServer((players) => createWorld(seed, players))
+      // every fourth on the bigger map
+      const game = startServer((players) => createWorld(seed, seed % 4 === 3 ? withMore(players) : players))
       const { blue, red, world } = game.duel()
+      const { width, height } = worldSize(world.map)
       const random = createRandom(seed + 77)
       let met = 0
       for (let step = 0; step < 600; step++) {
         for (const client of [blue, red]) {
           if (step % 25 !== 0) continue
           const to = random.next() < 0.6
-            ? { x: MIDDLE.x + random.whole(-250, 250), y: MIDDLE.y + random.whole(-250, 250) }
-            : { x: random.whole(0, WORLD.width), y: random.whole(0, WORLD.height) }
+            ? { x: width / 2 + random.whole(-250, 250), y: height / 2 + random.whole(-250, 250) }
+            : { x: random.whole(0, width), y: random.whole(0, height) }
           client.say({ type: 'order', order: { type: 'move', to } })
         }
         game.update()

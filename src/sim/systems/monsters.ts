@@ -1,4 +1,5 @@
 // Neutral monsters: each guards its spot, chases a little, then goes home and heals. And Camps coming back.
+// A wave's monsters don't: waves.ts.
 // They need no sight: they notice what's near them.
 
 import { distance, TICK, ticks, type Point } from '../basics.ts'
@@ -69,7 +70,7 @@ export function tickMonsters(world: World, trips: Trip[]): void {
   // the big monster stands in the very middle, so an exact tie there is chance that nobody can predict
   const turn = world.bigMonster.id !== null && world.secret() % 2 ? 1 : -1
   for (const monster of world.entities.values())
-    if (monster.shape === 'body' && monster.team === null) guard(world, monster, monster.post.x < middle ? 1 : monster.post.x > middle ? -1 : turn, trips)
+    if (monster.shape === 'body' && monster.team === null && !monster.wave) guard(world, monster, monster.post.x < middle ? 1 : monster.post.x > middle ? -1 : turn, trips)
 }
 
 function guard(world: World, monster: Body, forward: number, trips: Trip[]): void {
@@ -146,7 +147,7 @@ function notice(world: World, monster: Body, forward: number): Entity | null {
 
 function callPack(world: World, monster: Body, target: Entity): void {
   for (const other of world.entities.values()) {
-    if (other.shape !== 'body' || other.team !== null || other.target !== null || other === monster || other.id === world.bigMonster.id) continue
+    if (other.shape !== 'body' || other.team !== null || other.wave || other.target !== null || other === monster || other.id === world.bigMonster.id) continue
     if (distance(other, monster) < RULES.packWithin) other.target = target.id
   }
 }

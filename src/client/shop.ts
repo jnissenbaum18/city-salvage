@@ -1,6 +1,5 @@
 // The shop at the Core: the sword and armor, the Relics, and the ones you hold. It can be looked at from anywhere.
 
-import { ABILITIES } from '../sim/content/abilities.ts'
 import { GOODS } from '../sim/content/items.ts'
 import { RELICS, RELIC_IDS, type RelicId } from '../sim/content/relics.ts'
 import { TUNING } from '../sim/content/tuning.ts'
@@ -66,7 +65,7 @@ export function createShop(box: HTMLElement, send: (order: Order) => void, close
       forge = el('span', 'short forge', picture)
     }
     const name = gearName(kind)
-    const about = price ? `${gains} ${kind === 'weapon' ? 'damage' : 'health'}. It has a place of its own, and can't be sold` : 'The best there is'
+    const about = price ? `${gains} ${kind === 'weapon' ? 'damage' : 'health'}. Can't be sold` : 'The best there is'
     const made = tile(!price ? 'got' : why ? 'far' : 'can', name, about, () => send({ type: 'gear', gear: kind }), face,
       price ? cost(price, shopper, forge) : el('span', 'cost', '✓'),
       tip(`${name} ${price ? level + 1 : level}`, about, price ? priceText(price) : '', price ? why : null))
@@ -78,7 +77,7 @@ export function createShop(box: HTMLElement, send: (order: Order) => void, close
     const { ability } = RELICS[relic]
     if (!ability) return ''
     const key = relicKey(relic)!.replace('⇧', 'Shift+')
-    return `${key}${ABILITIES[ability].aimed ? ', toward the mouse' : ''}. Every ${Math.round(waitOf(ability, known.me.picks, known.view.you.relics))}s`
+    return `${key}. Every ${Math.round(waitOf(ability, known.me.picks, known.view.you.relics))}s`
   }
 
   function relicTile(shopper: Shopper, relic: RelicId, known: Known): HTMLElement {

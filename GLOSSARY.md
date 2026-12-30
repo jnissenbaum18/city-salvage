@@ -228,6 +228,10 @@ _Avoid_: Objective
 A group of neutral monsters that comes back after it is cleared.
 _Avoid_: Crash Site, lair
 
+**Wave**:
+Neutral monsters that set out for both bases at set times, the same for each Team. Unlike a Camp's, they don't guard a spot: they go for the Core and attack what's in their way.
+_Avoid_: raid, creeps, attack (that's what an army makes)
+
 **Big monster**:
 The neutral monster in the middle that both Teams want.
 _Avoid_: Boss (except in code)

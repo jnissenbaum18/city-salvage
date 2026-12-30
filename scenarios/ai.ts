@@ -1,10 +1,10 @@
 // Computer players: a View in, Orders out, and nothing else.
 
-import { TEAMS, ticks, type EntityId, type PlayerId, type TeamId } from '../src/sim/basics.ts'
+import { distance, TEAMS, ticks, TICKS_PER_SECOND, type EntityId, type PlayerId, type TeamId } from '../src/sim/basics.ts'
 import { levelFor, playsRoles, withComputers } from '../src/ai/computers.ts'
 import { DIFFICULTY } from '../src/ai/tuning.ts'
 import { setUpPlayers, startMatch } from '../src/server/matches.ts'
-import { BODIES, BUILDINGS } from '../src/sim/content/kinds.ts'
+import { BODIES, bodyOf, BUILDINGS } from '../src/sim/content/kinds.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
 import { matchFrom, type Match } from '../src/sim/match.ts'
@@ -38,6 +38,32 @@ function play(world: World, setup = [bot(0), bot(1)], seed = 5, alike = false) {
 
 const count = (world: World, team: TeamId, kind: Entity['kind']): number =>
   [...world.entities.values()].filter((e) => e.team === team && e.kind === kind && (e.shape === 'body' || e.built >= 1)).length
+
+/** Three computer players a Team for 13 minutes on the bigger map, making the same choices. Played once, for more than one scenario. */
+function playThreeEach(seed: number) {
+  const setup = [bot(0), bot(0), bot(0), bot(1), bot(1), bot(1)]
+  const world = createWorld(seed, setup)
+  world.bigMonster.backAt = Infinity
+  const { run } = play(world, setup, seed, true)
+  const core = world.entities.get(world.teams[0].core)!
+  const enemyCore = world.entities.get(world.teams[1].core)!
+  /** The nearest Blue's army came to Red's Core. */
+  let nearest = Infinity
+  /** By body: where it was when it last got anywhere, and since when. */
+  const stood = new Map<EntityId, { x: number; y: number; since: number }>()
+  let longestStuck = 0
+  for (let i = 0; i < 780; i++) {
+    run(1)
+    for (const it of world.entities.values()) {
+      if (it.shape !== 'body' || it.team === null) continue
+      if (it.team === 0 && bodyOf(it.kind).role === 'army') nearest = Math.min(nearest, distance(it, enemyCore))
+      const was = stood.get(it.id)
+      if (!was || !it.destination || distance(was, it) > 20) stood.set(it.id, { x: it.x, y: it.y, since: world.tick })
+      else longestStuck = Math.max(longestStuck, world.tick - was.since)
+    }
+  }
+  return { world, core, nearest, longestStuck }
+}
 
 export const ai: Scenarios = {
   'AI obeys fog of war: what it cannot see changes none of its Orders': () => {
@@ -151,11 +177,8 @@ export const ai: Scenarios = {
   },
 
   'and build their bases mirrored: everything with Ports faces as its Team does': () => {
-    // long enough for an Archer Tower, and a line that crosses another
-    const setup = [bot(0), bot(0), bot(0), bot(1), bot(1), bot(1)]
-    const world = createWorld(6, setup)
-    world.bigMonster.backAt = Infinity
-    play(world, setup, 6, true).run(780)
+    // a map where they build an Archer Tower, and a line that crosses another
+    const { world } = playThreeEach(4)
     const { width, height } = worldSize(world.map)
     const built = (team: TeamId): string[] =>
       [...world.entities.values()].flatMap((e) => {
@@ -166,6 +189,16 @@ export const ai: Scenarios = {
       }).sort()
     for (const kind of ['archerTower', 'smelter', 'underpass']) check(`${kind}, so this tested something`, built(0).some((line) => line.startsWith(kind)) || kind === 'underpass' && count(world, 0, 'underpass') > 0)
     same('mirrored', built(1), built(0))
+  },
+
+  'on the bigger map of a 3v3 they expand past home, get to the other base, and finish their walks': () => {
+    const { world, core, nearest, longestStuck } = playThreeEach(1)
+    same('the bigger map', world.map.width, 120)
+    const mines = [...world.entities.values()].filter((it) => it.team === 0 && it.kind === 'goldMine')
+    const away = Math.max(...mines.map((it) => distance(it, core))) / world.map.tile
+    check(`a Gold Mine at an expansion, not ${away.toFixed(1)} tiles away at most`, away > 14)
+    check(`an army at their base: ${nearest.toFixed(0)} from their Core`, nearest < 700)
+    check(`nobody walks on the spot: ${(longestStuck / TICKS_PER_SECOND).toFixed(0)} seconds`, longestStuck < ticks(20))
   },
 
   'and repair Wreckage in the same order as each faces, whatever the ids': () => {

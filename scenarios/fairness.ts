@@ -23,11 +23,11 @@ function twins(world: World): (entity: Entity) => string | null {
   }
 }
 
-export function mirroredMatch(seed: number, size: number, test: 'off' | 'dash' | 'warCry', seconds: number, heroes: readonly HeroKind[] = ['champion'], relics = false): World {
+export function mirroredMatch(seed: number, size: number, test: 'off' | 'dash' | 'warCry', seconds: number, heroes: readonly HeroKind[] = ['champion'], prepare: (world: World) => void = () => {}): World {
   const setup = ([0, 1] as const).flatMap((team) => Array.from({ length: size }, (_, i) => ({ ...person(team), hero: heroes[(seed + i) % heroes.length]! })))
   const world = createWorld(seed, setup, undefined, test)
-  const abilities = RELIC_IDS.filter((relic) => RELICS[relic].ability)
-  if (relics) for (const player of world.players.values()) for (const relic of [...abilities, 'boots', 'bracers', 'hourglass'] as const) giveRelic(world, player, relic, 0)
+  prepare(world)
+  const abilities = RELIC_IDS.filter((relic) => RELICS[relic].ability && world.players.get(0 as PlayerId)!.relics.some((held) => held.relic === relic))
   const match = matchFrom(world)
   const random = createRandom(seed + 400)
   const { width, height } = worldSize(world.map)
@@ -50,7 +50,7 @@ export function mirroredMatch(seed: number, size: number, test: 'off' | 'dash' |
         const aim = champion ? { x: champion.x + random.whole(-250, 250), y: champion.y + random.whole(-250, 250) } : to
         match.send(blue, { type: 'cast', slot, to: aim })
         match.send(red, { type: 'cast', slot, to: turn(aim) })
-        if (relics) {
+        if (abilities.length) {
           const relic = random.pick(abilities)
           match.send(blue, { type: 'useRelic', relic, to: aim })
           match.send(red, { type: 'useRelic', relic, to: turn(aim) })
@@ -92,9 +92,10 @@ export const fairness: Scenarios = {
   },
 
   'and with every hero, using everything they have': () => {
+    // on maps of both sizes
     let used = 0
     for (let seed = 0; seed < 10; seed++) {
-      const world = mirroredMatch(seed, 3, seed % 2 ? 'warCry' : 'dash', 60, HEROES)
+      const world = mirroredMatch(seed, 2 + (seed >> 1) % 2, seed % 2 ? 'warCry' : 'dash', 60, HEROES)
       for (const player of world.players.values()) used += player.stats.kills
     }
     check('they fought, so this tested something', used > 50)
@@ -103,7 +104,9 @@ export const fairness: Scenarios = {
   'and with Relics, using their abilities': () => {
     let used = 0
     for (let seed = 40; seed < 45; seed++) {
-      const world = mirroredMatch(seed, 2, seed % 2 ? 'warCry' : 'dash', 60, HEROES, true)
+      const world = mirroredMatch(seed, 2, seed % 2 ? 'warCry' : 'dash', 60, HEROES, (world) => {
+        for (const player of world.players.values()) for (const relic of ['flask', 'wardStone', 'blinkStone', 'boots', 'bracers', 'hourglass'] as const) giveRelic(world, player, relic, 0)
+      })
       for (const player of world.players.values()) used += Object.keys(player.relicReady).length
     }
     check('they used them, so this tested something', used > 20)
@@ -111,5 +114,13 @@ export const fairness: Scenarios = {
 
   'and in a normal match': () => {
     for (let seed = 20; seed < 24; seed++) mirroredMatch(seed, 2, 'off', 60)
+  },
+
+  'and with waves on both bases, small and big': () => {
+    for (let seed = 30; seed < 36; seed++) {
+      const world = mirroredMatch(seed, 1 + (seed % 3), seed % 2 ? 'dash' : 'off', 70, HEROES, (it) => { it.waves = { nextAt: 5 * 30, sent: seed - 30 } })
+      same(`map ${seed}: it came`, world.waves.sent, seed - 29)
+      check(`map ${seed}: and did something`, [...world.entities.values()].some((it) => it.shape === 'building' && it.hitBy !== null) || world.winner !== null)
+    }
   },
 }
