@@ -2,7 +2,7 @@
 
 import { TEAMS, ticks, type EntityId, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
 import { withComputers } from '../src/ai/computers.ts'
-import { BODIES, type BodyKind } from '../src/sim/content/kinds.ts'
+import { bodyOf, BODIES, type BodyKind } from '../src/sim/content/kinds.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { WAVES } from '../src/sim/content/waves.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
@@ -329,7 +329,7 @@ export const waves: Scenarios = {
       play(WAVES.first - 1)
       const from = match.view(BLUE).wave.coming!.from
       const core = coreOf(world, 0)
-      const home = [...world.entities.values()].filter((it) => it.owner === BLUE && it.kind === 'grunt' && away(it, core) < 500)
+      const home = [...world.entities.values()].filter((it) => it.owner === BLUE && it.shape === 'body' && bodyOf(it.kind).role === 'army' && away(it, core) < 500)
       check(`map ${seed}: Units at home`, home.length > 0)
       // the rally point is ahead of the Core, and this is well to the side
       check(`map ${seed}: on that side`, home.every((it) => (it.y - core.y) * Math.sign(from.y - core.y) > 60))
