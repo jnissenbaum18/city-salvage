@@ -4,7 +4,7 @@ import { distance, TEAMS, ticks, TICKS_PER_SECOND, type EntityId, type PlayerId,
 import { levelFor, playsRoles, withComputers } from '../src/ai/computers.ts'
 import { DIFFICULTY } from '../src/ai/tuning.ts'
 import { setUpPlayers, startMatch } from '../src/server/matches.ts'
-import { GEAR, isFound, SUGGESTED, type GearId } from '../src/sim/content/gear.ts'
+import { GEAR, isFound, SHOP_GEAR, SUGGESTED, type GearId } from '../src/sim/content/gear.ts'
 import { BODIES, bodyOf, BUILDINGS } from '../src/sim/content/kinds.ts'
 import { BIG_MAP } from '../src/sim/content/map.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
@@ -132,12 +132,26 @@ export const ai: Scenarios = {
     const world = createWorld(3, [bot(0), bot(1)])
     const me = world.players.get(0 as PlayerId)!
     const [first, second] = GEAR[SUGGESTED[me.hero][0]!].from
-    me.gear = (['weakRelic', 'weakRelic', first, GEAR[second!].from[0]] as GearId[]).map((gear) => ({ gear, paid: 0 }))
+    // a middle one that's no part of what it's after, so neither part of the next one has a place
+    const other = SHOP_GEAR.find((id) => GEAR[id].tier === 'middle' && id !== first && id !== second)!
+    me.gear = (['weakRelic', 'weakRelic', first, other] as GearId[]).map((gear) => ({ gear, paid: 0 }))
     me.gold = 1000
     const { run } = play(world, undefined, 3)
     run(20)
     const now = me.gear.map(({ gear }) => gear)
     check(`one sold: ${now.join()}`, now.filter((it) => it === 'weakRelic').length < 2 && now.length >= 3)
+  },
+
+  'with no place left for only the last part, it buys that along with its piece and sells nothing': () => {
+    const world = createWorld(3, [bot(0), bot(1)])
+    const me = world.players.get(0 as PlayerId)!
+    const [first, second] = GEAR[SUGGESTED[me.hero][0]!].from
+    me.gear = (['weakRelic', 'weakRelic', first, GEAR[second!].from[0]] as GearId[]).map((gear) => ({ gear, paid: 0 }))
+    me.gold = 1000
+    Object.assign(world.teams[0].goods, { iron: 40, planks: 40 })
+    const { run } = play(world, undefined, 3)
+    run(20)
+    same('made', me.gear.map(({ gear }) => gear), ['weakRelic', 'weakRelic', first, second])
   },
 
   'without a Barracks it trains at the Core, but keeps what a Barracks costs, and never waits behind anyone': () => {
