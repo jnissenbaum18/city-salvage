@@ -8,7 +8,7 @@ import { BRANCHES, stepsOf, type Branch, type Talent } from '../sim/content/tale
 import { areaCentre } from '../sim/map/shape.ts'
 import { whyNotPlace } from '../sim/shared/placement.ts'
 import { addPrice, priced, priceOf, repairPrice, whyShort, type Price } from '../sim/shared/prices.ts'
-import { goalFor, nextToward, shopperFrom, whyNotGear, type Shopper } from '../sim/shared/shop.ts'
+import { dealFor, goalFor, nextToward, shopperFrom, whyNotGear, type Shopper } from '../sim/shared/shop.ts'
 import { stepsIn, whyLocked, whyNotBuy, whyUntrainable, type Picks } from '../sim/shared/talents.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
 import { areaOf, centreOf, indexOf, tilesOf, type Tile } from '../sim/shared/tiles.ts'
@@ -317,21 +317,32 @@ const WANTED: readonly { kind: BodyKind; share: number; least: number }[] = [
   { kind: 'grunt', share: 1, least: 99 },
 ]
 
+const spareOf = ({ lean }: Look['mind']): number => (lean === 'hero' ? AI.shop.spareAsHero : AI.shop.spare)
+
 /** What it would buy at the Shop next: the next part of the top Gear suggested for its hero, as the Shop points out to anyone. */
 function nextBuy({ mind, known }: Look, shopper: Shopper): Order | null {
   const goal = goalFor(known.me.hero, shopper.held)
   if (!goal) return null
-  const having = { ...shopper, gold: shopper.gold - (mind.lean === 'hero' ? AI.shop.spareAsHero : AI.shop.spare) }
+  const having = { ...shopper, gold: shopper.gold - spareOf(mind) }
   const gear = nextToward(having, goal)
   return whyNotGear(having, gear) ? null : { type: 'buyGear', gear }
 }
 
-/** Buys one thing a look beside its Core. From further off, its Champion goes there when it has nothing better to do (war.ts). */
-export function buyAtShop(look: Look, saving: Price | null): void {
+/**
+ * Buys one thing a look beside its Core. From further off, its Champion goes there when it has nothing better to do (war.ts).
+ * Gives what it's saving for now: a Hero puts its next piece of Gear before a bigger army.
+ */
+export function buyAtShop(look: Look, saving: Price | null): Price | null {
   const shopper = shopperFrom(look.known)
   const buy = saving ? null : nextBuy(look, { ...shopper, near: true })
   if (buy && shopper.near) look.send(buy)
   look.mind.shops = buy !== null && !shopper.near
+  if (saving || look.mind.lean !== 'hero') return saving
+  const goal = goalFor(look.known.me.hero, shopper.held)
+  if (!goal) return null
+  const { price } = dealFor(shopper.held, nextToward(shopper, goal))
+  // without the goods, more gold wouldn't help
+  return GOODS.some((good) => shopper.goods[good] < price[good]) ? null : priced({ gold: price.gold + spareOf(look.mind) })
 }
 
 /** Trains with what isn't being saved. */

@@ -155,6 +155,8 @@
   .holds .tile { width: .46rem; height: .46rem; }
   .holds .wait { font-size: .22rem; }
   .holds kbd { font-size: max(9px, .12rem); }
+  .holds .waits kbd { display: none; }
+  .holds .waits > svg { opacity: .9; }
   /* the next part to buy, over what it's for */
   .holds.aim { grid-template-columns: .46rem; margin-left: 0; padding-left: .1rem; border-left: 1px solid #343a42; }
   .aim .step:not(.next) { border-style: dashed; }
@@ -252,7 +254,6 @@
   #tip .parts { display: flex; flex-wrap: wrap; gap: 2px 8px; }
   #tip .parts svg { width: 1.2em; height: 1.2em; margin-right: 3px; vertical-align: -.25em; }
   #tip .parts .has { color: #7be39a; }
-  #tip .left { display: flex; gap: 7px; }
   #tip :is(.maker, .line) { display: flex; align-items: center; gap: 5px; }
   #tip :is(.maker, .line) img { width: 1.7em; height: 1.7em; object-fit: contain; }
 
@@ -348,7 +349,7 @@
   #shop .counter { display: flex; }
   #shop .build { position: relative; flex: none; }
   #shop .build > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  #shop path { fill: none; stroke: #4a525c; stroke-width: 2px; vector-effect: non-scaling-stroke; transition: stroke .1s; }
+  #shop .build > svg path { fill: none; stroke: #4a525c; stroke-width: 2px; vector-effect: non-scaling-stroke; transition: stroke .1s; }
   #shop .spot { position: absolute; width: 0; display: flex; flex-direction: column; align-items: center; }
   #shop .ware { display: flex; flex-direction: column; align-items: center; gap: 9px; width: var(--ware); padding: 0; border: 0; background: none; color: #f1f3f5; transition: opacity .1s; }
   #shop .face { position: relative; display: grid; place-items: center; width: var(--ware); height: var(--ware); background: linear-gradient(#2b3037, #14171b); border: 1px solid #4a525c; border-radius: 3px; }
@@ -368,8 +369,8 @@
   #shop .forge { height: 17px; margin-top: -1px; border: 1px solid #e0604f; border-radius: 2px; }
   #shop .forge img { width: 17px; height: 15px; object-fit: contain; }
   /* what's lit is what's pointed at with its parts and what it goes into, or else the way to the goal */
-  #shop path.lit { stroke: #b9c2cd; stroke-width: 3px; }
-  #shop .pointing path.lit { stroke: #fff; }
+  #shop .build > svg path.lit { stroke: #b9c2cd; stroke-width: 3px; }
+  #shop .build.pointing > svg path.lit { stroke: #fff; }
   #shop .pointing [data-ware]:not(.lit) { opacity: .3; }
   #shop .pointing [data-ware].lit .face { border-color: #fff; }
   #shop .pin { position: absolute; left: calc(var(--ware) * .5 + 7px); top: calc(var(--ware) * .5 - 13px); display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; background: none; }

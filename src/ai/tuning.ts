@@ -69,9 +69,9 @@ export const AI = {
     spare: 10,
   },
   shop: {
-    /** The gold it keeps for the rest: more than it wants for a Barracks, or as a Hero, for whom Gear comes first, for a few Grunts. */
+    /** The gold it keeps for the rest: more than it wants for a Barracks, or as a Hero, for whom Gear comes first, for a Grunt. */
     spare: 600,
-    spareAsHero: 120,
+    spareAsHero: 60,
     /** It jumps away from an enemy this near, and after one below this share of its health if the Gear is for that. */
     fleeFrom: 260,
     chaseBelow: 0.4,

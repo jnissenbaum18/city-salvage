@@ -84,6 +84,9 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
   box.addEventListener('mouseleave', () => point(null))
   box.addEventListener('focusin', (event) => { if (event.target instanceof Element && event.target.matches(':focus-visible')) point(event.target) })
 
+  /** A double click isn't for two of them. */
+  const once = (order: Order) => ({ detail }: MouseEvent): void => { if (detail < 2) send(order) }
+
   /** What it's made of, with a tick on what's held. */
   function partsRow(shopper: Shopper, gear: GearId): HTMLElement | null {
     const { from } = GEAR[gear]
@@ -97,7 +100,7 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
   }
 
   function ware(shopper: Shopper, gear: GearId, look: Look, aim: Aim | null): HTMLElement {
-    const { name, tier } = GEAR[gear]
+    const { name } = GEAR[gear]
     const held = countHeld(shopper.held, gear)
     const why = whyNotGear(shopper, gear)
     const full = held >= rulesFor(gear).most
@@ -110,13 +113,12 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
     const cost = full ? el('span', 'cost') : costRow(price, shopper)
     const noForge = rulesFor(gear).forge && !shopper.forge
     if (!full && noForge) cost.append(el('span', 'short forge', picture(buildingPicture('forge', look))))
-    const made = button(`ware ${full ? 'got' : why ? 'far' : 'can'} ${held ? 'held' : ''} ${next ? 'next' : ''}`, () => send({ type: 'buyGear', gear }), face, cost)
+    const made = button(`ware ${full ? 'got' : why ? 'far' : 'can'} ${held ? 'held' : ''} ${next ? 'next' : ''}`, once({ type: 'buyGear', gear }), face, cost)
     made.dataset['ware'] = gear
     return tipped(made, name, (): Child[] => [
       ...gearLines(gear),
       partsRow(shopper, gear),
-      !full && el('span', 'left', costRow(price, shopper), uses.length > 0 && el('span', '', 'left to pay')),
-      tier === 'top' && !full && el('span', '', 'The steel is for want of a Relic'),
+      !full && costRow(price, shopper),
       problem(why),
       !why && doing(uses.length || !GEAR[gear].from.length ? 'Click to buy' : 'Click to buy it with all its parts'),
       next && doing(`Next on the way to ${GEAR[aim!.goal].name}`),
@@ -179,7 +181,7 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
     const why = whyNotSell(shopper)
     const face = el('span', 'face')
     face.append(gearPicture(held.gear))
-    const made = button(`ware mine ${why ? 'far' : ''}`, () => send({ type: 'sellGear', gear: held.gear }), face, el('span', 'cost', el('span', '', '+', el('i', 'coin'), String(worthOf(held)))))
+    const made = button(`ware mine ${why ? 'far' : ''}`, once({ type: 'sellGear', gear: held.gear }), face, el('span', 'cost', el('span', '', '+', el('i', 'coin'), String(worthOf(held)))))
     made.dataset['held'] = held.gear
     return tipped(made, name, () => [...gearLines(held.gear), problem(why), !why && doing(`Click to sell it for ${worthOf(held)} gold`)])
   })

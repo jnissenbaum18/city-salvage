@@ -151,7 +151,8 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
       showAim([aim && [aim.goal, aim.pinned, aim.next, aim.why, aim.done]], () => {
         if (!aim) return []
         const { goal: to, next, why, pinned, done } = aim
-        const step = tile(`step ${why ? '' : 'next'}`, () => {
+        const step = tile(`step ${why ? '' : 'next'}`, ({ detail }) => {
+          if (detail > 1) return // a double click isn't for two of them
           if (why) controls.toggleShop(true)
           else send({ type: 'buyGear', gear: next })
           changed()

@@ -112,8 +112,7 @@ export function withComputers(
     const look = lookAround(mind, known, atlas, (order) => match.send(id, order))
     if (players[id]!.ai || awayFor(id) >= ticks(AI.takeover.talentsAfter)) buyTalents(look)
     const saving = buildBase(look)
-    buyAtShop(look, saving)
-    trainUnits(look, saving)
+    trainUnits(look, buyAtShop(look, saving))
     commandArmy(look)
     commandChampion(look)
   }
