@@ -110,6 +110,25 @@ export const heroes: Scenarios = {
     near('hurt', lost(foe), 22 * 1.8, 1e-6)
   },
 
+  'challenged by both Teams in the same tick, a monster goes for the nearer, whoever is listed last': () => {
+    for (const nearer of [0, 1] as const) {
+      // the Teams take turns at going first, so one tick and the next
+      for (const wait of [0, 1]) {
+        const it = yard([{ ...person(0), hero: 'bulwark' }, { ...person(1), hero: 'bulwark' }])
+        for (const player of it.world.players.values()) player.abilities.e = 'challenge'
+        const both = [champion(it.world, 0), champion(it.world, 1)] as const
+        put(both[0], { x: MIDDLE.x - (nearer === 0 ? 90 : 120), y: MIDDLE.y })
+        put(both[1], { x: MIDDLE.x + (nearer === 1 ? 90 : 120), y: MIDDLE.y })
+        const beast = addBody(it.world, 'beast', null, null, MIDDLE)
+        for (let i = 0; i < wait; i++) it.match.tick()
+        for (const player of [BLUE, RED]) it.match.send(player, { type: 'cast', slot: 'e', to: MIDDLE })
+        it.match.tick()
+        check('both used it', [BLUE, RED].every((id) => it.world.players.get(id)!.ready.e > it.world.tick))
+        same(`Team ${nearer} nearer, tick ${it.world.tick}`, beast.tauntedBy, both[nearer].id)
+      }
+    }
+  },
+
   'landing exactly on a monster throws both apart the same way for either Team': () => {
     const ends = ([0, 1] as const).map((team) => {
       const world = openWorld()
