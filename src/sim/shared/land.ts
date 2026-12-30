@@ -7,6 +7,9 @@ import type { Area, TeamId } from '../basics.ts'
 import type { GameMap, Land, MapNode } from '../map/types.ts'
 import { indexOf, onGrid, setSurvey, tilesOf } from './tiles.ts'
 
+/** What's solid ground and dug or cut, unlike rocks and a Camp's place. */
+export const isNode = (is: Land['is']): is is MapNode['kind'] => is !== 'rocks' && is !== 'beasts2' && is !== 'beasts3' && is !== 'brute'
+
 const lands = new WeakMap<GameMap, { rocks: Area[]; nodes: number; land: readonly Land[] }>()
 
 /** All of a map's, in the order of its tiles. */
@@ -45,7 +48,7 @@ export function mapWith(start: GameMap, team: TeamId, land: readonly Land[]): Ga
     if (it.is === 'rocks') {
       rock[it.tile] = 1
       map.rocks.push({ ...at, w: 1, h: 1 })
-    } else if (it.is === 'beasts2' || it.is === 'beasts3' || it.is === 'brute') map.camps.push({ ...at, kind: it.is })
+    } else if (!isNode(it.is)) map.camps.push({ ...at, kind: it.is })
     else {
       node[it.tile] = it.is
       parts.set(it.tile, { ...it, is: it.is })

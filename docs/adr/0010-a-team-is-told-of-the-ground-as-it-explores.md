@@ -15,6 +15,7 @@ What lies on the ground is told **tile by tile**: a `Land` says what is on one t
 ## Consequences
 
 - A Node seen in part is as big as the part that's been seen. A Gold Mine needs all of its vein, so it has to be explored first.
+- Nodes are solid ground, like rocks (30 Dec, #73). Until one's been seen, walking there is planned as if it were open, and it's refused by nothing that would tell.
 - A Camp has only a place, its middle tile, and is found with that.
 - Both Teams begin with the ground round their Core explored (`TUNING.start.explored`), which is as far as the furthest Node at home on every map. Without it, some maps would show one Player's first Nodes only in part.
 - Units plan their way into the unexplored as if it were open ground, and find another when they see what's in the way.

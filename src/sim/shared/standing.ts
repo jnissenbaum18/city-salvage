@@ -1,4 +1,4 @@
-// Where a body can stand, and the nearest place to a point that it can. Rocks and buildings are solid. Nodes aren't: you walk through forests.
+// Where a body can stand, and the nearest place to a point that it can. Rocks, Nodes and buildings are solid.
 
 import { distance, type Area, type Point } from '../basics.ts'
 import { worldSize, type Grid } from '../map/shape.ts'
@@ -31,7 +31,7 @@ export const tileCentre = (grid: Grid, tile: number): Point => ({
 /** `buildings` are the ones standing on it besides the Cores, whose places are part of the map. */
 export function createTerrain(map: GameMap, buildings: readonly Area[] = []): Terrain {
   const solid = new Uint8Array(tileCount(map))
-  for (const area of [...map.rocks, ...map.cores, ...buildings])
+  for (const area of [...map.rocks, ...map.nodes, ...map.cores, ...buildings])
     for (let y = area.y; y < area.y + area.h; y++)
       for (let x = area.x; x < area.x + area.w; x++)
         if (inMap(map, x, y)) solid[tileIndex(map, x, y)] = 1
@@ -107,6 +107,35 @@ function spotForwards(terrain: Terrain, wanted: Point, radius: number, walker: P
     best = centre
     bestAway = away
     bestWalk = walk
+  }
+  return best
+}
+
+/**
+ * The nearest place to the walker right beside something, for when the side it comes from is taken up by the Node a
+ * digger stands in, say. Null if there's none at all.
+ */
+export function spotBeside(terrain: Terrain, area: Area, radius: number, walker: Point): Point | null {
+  const middle = { x: (area.x + area.w / 2) * terrain.tile, y: (area.y + area.h / 2) * terrain.tile }
+  if (!backwards(walker, middle)) return besideForwards(terrain, area, radius, walker)
+  const turn = turner(terrain)
+  const turned = { ...area, x: terrain.width - area.x - area.w, y: terrain.height - area.y - area.h }
+  const spot = besideForwards(turnedTerrain(terrain), turned, radius, turn(walker))
+  return spot && turn(spot)
+}
+
+function besideForwards(terrain: Terrain, area: Area, radius: number, walker: Point): Point | null {
+  let best: Point | null = null
+  let bestAway = Infinity
+  for (let y = area.y - 1; y <= area.y + area.h; y++) {
+    for (let x = area.x - 1; x <= area.x + area.w; x++) {
+      if (!inMap(terrain, x, y)) continue
+      const spot = tileCentre(terrain, tileIndex(terrain, x, y))
+      const away = distance(spot, walker)
+      if (away >= bestAway - SAME || !canStand(terrain, spot, radius)) continue
+      best = spot
+      bestAway = away
+    }
   }
   return best
 }

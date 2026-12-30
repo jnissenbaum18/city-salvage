@@ -1,6 +1,7 @@
 // One frame of the match. It can only draw what's in the View, and your own clicks and selection.
 
 import { TICK, TICKS_PER_SECOND, type Point } from '../sim/basics.ts'
+import type { MapNode } from '../sim/map/types.ts'
 import { ABILITIES, furthestOf, isMade, MADE } from '../sim/content/abilities.ts'
 import type { Item } from '../sim/content/items.ts'
 import { buildingOf, kindOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
@@ -24,7 +25,6 @@ import { isCamp, patchOf, type Spot } from './details.ts'
 import type { Effects } from './effects.ts'
 import type { Fog } from './fog.ts'
 import type { Ground } from './ground.ts'
-import { isNode } from './land.ts'
 import { drawFormations, type Formed } from './formations.ts'
 import type { SelectionBox } from './input.ts'
 import { GEAR_PICTURES } from './gear-pictures.ts'
@@ -501,6 +501,29 @@ function drawGhost(g: G, { known, mode }: Scene, at: Point): void {
   }
 }
 
+/** Each kind has a shape of its own as well as a color: gold a diamond, stone a block, a wood three crowns, and the pits a rim, of iron's color or pale round the coal. */
+function drawNodeMark(g: G, kind: MapNode['kind'], x: number, y: number, wide: number, high: number): void {
+  g.fillStyle = NODE_COLOR[kind]
+  g.beginPath()
+  if (kind === 'gold') for (const [px, py] of [[0.5, -0.15], [1.15, 0.5], [0.5, 1.15], [-0.15, 0.5]] as const) g.lineTo(x + px * wide, y + py * high)
+  else if (kind === 'forest') {
+    for (const [px, py] of [[0.5, 0.3], [0.25, 0.7], [0.75, 0.7]] as const) {
+      g.moveTo(x + px * wide, y + py * high)
+      g.arc(x + px * wide, y + py * high, Math.min(wide, high) * 0.36, 0, Math.PI * 2)
+    }
+  } else g.rect(x, y, wide, high)
+  g.fill()
+  if (kind !== 'coal' && kind !== 'iron') return
+  if (kind === 'iron') {
+    g.fillStyle = '#43241d'
+    g.fillRect(x + 1.5, y + 1.5, wide - 3, high - 3)
+    return
+  }
+  g.strokeStyle = '#b9bec8'
+  g.lineWidth = 1
+  g.strokeRect(x + 0.5, y + 0.5, wide - 1, high - 1)
+}
+
 export function drawMinimap(g: G, scene: Scene): void {
   const { known, land, fog, camera } = scene
   const { map, view } = known
@@ -509,19 +532,8 @@ export function drawMinimap(g: G, scene: Scene): void {
   g.setTransform(1, 0, 0, 1, 0, 0)
   g.drawImage(land.canvas, 0, 0, width, height)
   g.drawImage(fog.canvas, 0, 0, width, height)
-  // bright over the fog, and only the tiles that have been seen
-  const nodes = new Map<string, Path2D>()
-  for (const { tile, is } of view.land) {
-    if (!isNode(is)) continue
-    let path = nodes.get(NODE_COLOR[is])
-    if (!path) nodes.set(NODE_COLOR[is], (path = new Path2D()))
-    const side = map.tile * scale
-    path.rect((tile % map.width) * side, Math.floor(tile / map.width) * side, side, side)
-  }
-  for (const [color, path] of nodes) {
-    g.fillStyle = color
-    g.fill(path)
-  }
+  // bright over the fog, and only as big as what's been seen of it
+  for (const node of map.nodes) drawNodeMark(g, node.kind, node.x * map.tile * scale, node.y * map.tile * scale, node.w * map.tile * scale, node.h * map.tile * scale)
   for (const thing of [...view.remembered, ...view.entities]) {
     const stats = kindOf(thing.kind)
     g.fillStyle = sideLook(thing.team).color

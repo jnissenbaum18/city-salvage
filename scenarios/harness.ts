@@ -36,6 +36,7 @@ export const person = (team: TeamId, name = 'Someone'): PlayerSetup => ({ name, 
 export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed = 7): World {
   const world = createWorld(seed, players)
   world.map.rocks = []
+  world.map.nodes = []
   world.camps = []
   world.waves.nextAt = Infinity
   for (const [id, entity] of world.entities) if (entity.shape === 'body' && !isHero(entity.kind)) world.entities.delete(id)

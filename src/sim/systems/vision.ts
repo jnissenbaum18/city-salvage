@@ -5,6 +5,7 @@ import { TEAMS, type Point } from '../basics.ts'
 import { buildingOf, type BuildingKind, type Kind } from '../content/kinds.ts'
 import type { Grid } from '../map/shape.ts'
 import { inMap, tileIndex } from '../map/terrain.ts'
+import { isNode } from '../shared/land.ts'
 import { indexOf, tilesOf } from '../shared/tiles.ts'
 import { explore, findLand, footprint, refreshGround, remember, type Team, type World } from '../world.ts'
 import { reroute } from './movement.ts'
@@ -48,8 +49,8 @@ export function canSeePoint(grid: Grid, team: Team, { x, y }: Point): boolean {
 
 /** A building stays remembered until the Team sees it gone. */
 function updateMemory(world: World, team: Team): void {
-  // only rocks are in the way: anyone walks through a Node
-  let learned = findLand(world, team).some(({ is }) => is === 'rocks')
+  // all of it is in the way but a Camp, which is only a place
+  let learned = findLand(world, team).some(({ is }) => is === 'rocks' || isNode(is))
   let changed = learned
   for (const entity of world.entities.values()) {
     if (entity.shape !== 'building' || entity.team === team.id) continue

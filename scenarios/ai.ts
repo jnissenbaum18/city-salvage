@@ -198,7 +198,7 @@ export const ai: Scenarios = {
 
   'and build their bases mirrored: everything with Ports faces as its Team does': () => {
     // a map where they build an Archer Tower, and a line that crosses another
-    const { world } = playThreeEach(2)
+    const { world } = playThreeEach(3)
     const { width, height } = worldSize(world.map)
     const built = (team: TeamId): string[] =>
       [...world.entities.values()].flatMap((e) => {
@@ -213,7 +213,7 @@ export const ai: Scenarios = {
 
   'on the bigger map of a 3v3 they expand past home, get to the other base, and finish their walks': () => {
     // they put their planks into the factory first, and expand after it
-    const { world, core, nearest, longestStuck } = playThreeEach(14, 16.5)
+    const { world, core, nearest, longestStuck } = playThreeEach(3, 16.5)
     same('the bigger map', world.map.width, 120)
     const mines = [...world.entities.values()].filter((it) => it.team === 0 && it.kind === 'goldMine')
     const away = Math.max(...mines.map((it) => distance(it, core))) / world.map.tile

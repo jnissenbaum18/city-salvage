@@ -244,8 +244,12 @@ _Avoid_: Salvage, Corpse
 
 ### Map and match
 
+**Lane**:
+The open ground always left between two Nodes, rocks, a Core and the map's edge, wide enough for an army.
+_Avoid_: corridor, path
+
 **Node**:
-A gold vein, rock patch, forest, iron patch or coal patch.
+A gold vein, rock patch, forest, iron patch or coal patch. It's solid ground: everyone walks round it, and a building on it is built, repaired and attacked from beside it. Iron and coal are pits, gold and rock are mounds.
 _Avoid_: Loot, resource point
 
 **Contested node**:

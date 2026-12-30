@@ -7,7 +7,7 @@ import type { GameMap } from './types.ts'
 export { areaCentre, worldSize } from './shape.ts'
 export { canStand, createTerrain, inMap, tileAt, tileCentre, tileCount, tileIndex, type Terrain } from '../shared/standing.ts'
 
-/** Whether every Node, Camp and the ground by both Cores can be walked to from the first Core. */
+/** Whether every bit of open ground, and so every Camp, and the edge of every Node and Core, can be walked to from the first Core. */
 export function connected(map: GameMap, terrain: Terrain): boolean {
   const first = map.cores[0]
   if (!first) return false
@@ -33,5 +33,6 @@ export function connected(map: GameMap, terrain: Terrain): boolean {
         if (inMap(map, x, y) && reached[tileIndex(map, x, y)]) return true
     return false
   }
+  if (reached.some((it, tile) => !it && !terrain.solid[tile])) return false
   return map.cores.every(touched) && map.nodes.every(touched) && map.camps.every((c) => reached[tileIndex(map, c.x, c.y)] === 1)
 }

@@ -83,7 +83,8 @@ function walk(world: World, body: Body, speed: number): void {
     if (away > 1e-6) {
       const to = { x: body.x + ((next.x - body.x) / away) * step, y: body.y + ((next.y - body.y) / away) * step }
       body.facing = Math.atan2(next.y - body.y, next.x - body.x)
-      if (!slide(world, body, to)) return
+      const toward = (from: number, wanted: number): number => from + Math.max(-step, Math.min(step, wanted - from))
+      if (!slide(world, body, to, { x: toward(body.x, next.x), y: toward(body.y, next.y) })) return
     }
     left -= step
     const last = body.path.length === 1
@@ -93,11 +94,14 @@ function walk(world: World, body: Body, speed: number): void {
   }
 }
 
-/** Moves there, or along whatever is in the way. */
-function slide(world: World, body: Body, to: Point): boolean {
+/**
+ * Moves there, or along whatever is in the way: as far as `along`. A walker goes along it with its whole step, as a body
+ * as wide as a gap has to get right to its middle, and would take forever with only the sideways part of one.
+ */
+function slide(world: World, body: Body, to: Point, along: Point = to): boolean {
   const { radius } = bodyOf(body.kind)
   const footing = footingFor(world, body)
-  for (const option of [to, { x: to.x, y: body.y }, { x: body.x, y: to.y }]) {
+  for (const option of [to, { x: along.x, y: body.y }, { x: body.x, y: along.y }]) {
     if (!canStand(footing, option, radius)) continue
     body.x = option.x
     body.y = option.y
@@ -147,6 +151,9 @@ function passEachOther(a: Body, b: Body): boolean {
   return !!toA && !!toB && (toA.x - a.x) * (toB.x - b.x) + (toA.y - a.y) * (toB.y - b.y) < 0
 }
 
+/** Whether the first is on its way, not after an enemy, and the other stands still. Its elbow room would close the way past between it and a wall. */
+const goesPast = (walker: Body, other: Body): boolean => walker.path.length > 0 && walker.errand !== 'chase' && other.path.length === 0
+
 function pushApart(world: World, bodies: readonly Body[], radii: readonly number[], pairs: readonly number[], sideways: boolean): void {
   const px = new Float64Array(bodies.length)
   const py = new Float64Array(bodies.length)
@@ -162,7 +169,7 @@ function pushApart(world: World, bodies: readonly Body[], radii: readonly number
     const passing = team && passEachOther(a, b)
     // they squeeze past, or a lane one tile wide would jam
     if (passing && !sideways) continue
-    const friends = team && !passing
+    const friends = team && !passing && !goesPast(a, b) && !goesPast(b, a)
     const most = ra + rb + (friends ? above : 0)
     const dx = b.x - a.x
     if (dx >= most || dx <= -most) continue
@@ -214,7 +221,7 @@ function findAnother(world: World, body: Body, goal: Point): void {
 }
 
 /**
- * After a Team learns of a building or rocks: whoever was about to walk through finds a way round. Those sent
+ * After a Team learns of a building, rocks or a Node: whoever was about to walk through finds a way round. Those sent
  * somewhere together look for it together, since an army going where nobody has been meets something new all the time.
  */
 export function reroute(world: World, team: number): void {
