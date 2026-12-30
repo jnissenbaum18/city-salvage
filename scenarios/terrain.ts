@@ -15,7 +15,7 @@ import { canStand, createTerrain } from '../src/sim/shared/standing.ts'
 import { areaOf, centreOf, indexOf, portsOf, tilesOf } from '../src/sim/shared/tiles.ts'
 import { tickVision } from '../src/sim/systems/vision.ts'
 import { sendWave } from '../src/sim/systems/waves.ts'
-import { addBody, createWorld, refreshTerrain, type Body, type World } from '../src/sim/world.ts'
+import { addBody, createWorld, footingFor, refreshTerrain, type Body, type World } from '../src/sim/world.ts'
 import { champion, check, MIDDLE, near, openWorld, person, put, same, type Scenarios } from './harness.ts'
 import { yard } from './yard.ts'
 
@@ -23,7 +23,7 @@ const BLUE = 0 as PlayerId
 const RED = 1 as PlayerId
 const KINDS: readonly NodeKind[] = ['gold', 'rock', 'forest', 'iron', 'coal']
 /** Six by six tiles in the middle of the usual map. */
-const PATCH: Area = { x: 37, y: 22, w: 6, h: 6 }
+const PATCH: Area = { x: MAP.width / 2 - 3, y: MAP.height / 2 - 3, w: 6, h: 6 }
 
 /** One Node on bare ground, and a match on it. Everyone knows the ground. */
 function around(kind: NodeKind = 'forest', area: Area = PATCH) {
@@ -41,8 +41,8 @@ function around(kind: NodeKind = 'forest', area: Area = PATCH) {
 function allOnFreeGround(world: World, when = ''): void {
   for (const it of world.entities.values()) {
     if (it.shape !== 'body') continue
-    // a hair less, as a body may touch what it stands beside
-    check(`${it.kind} at ${it.x.toFixed(1)},${it.y.toFixed(1)} is on free ground${when}`, canStand(world.terrain, it, bodyOf(it.kind).radius - 0.01))
+    // a hair less, as a body may touch what it stands beside. Its own Team's Walls it may stand on
+    check(`${it.kind} at ${it.x.toFixed(1)},${it.y.toFixed(1)} is on free ground${when}`, canStand(footingFor(world, it), it, bodyOf(it.kind).radius - 0.01))
   }
 }
 
@@ -97,7 +97,7 @@ export const terrain: Scenarios = {
   },
 
   'a jump goes over a Node, and one that would end in it lands before it': () => {
-    const { world, match } = around('rock', { x: 42, y: 22, w: 2, h: 6 })
+    const { world, match } = around('rock', { ...PATCH, x: PATCH.x + 5, w: 2 })
     const it = champion(world, 0)
     world.players.get(BLUE)!.abilities.e = 'dash'
     put(it, MIDDLE)
@@ -109,7 +109,7 @@ export const terrain: Scenarios = {
     match.send(BLUE, { type: 'cast', slot: 'e', to: { x: MIDDLE.x + 110, y: MIDDLE.y } })
     match.tick()
     allOnFreeGround(world)
-    check(`before it, at ${it.x - MIDDLE.x}`, it.x > MIDDLE.x && it.x < 42 * 40)
+    check(`before it, at ${it.x - MIDDLE.x}`, it.x > MIDDLE.x && it.x < (PATCH.x + 5) * MAP.tile)
   },
 
   'a push stops at the edge of a Node': () => {
