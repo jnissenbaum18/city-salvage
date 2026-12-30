@@ -504,6 +504,32 @@ export const client: Scenarios = {
     same('several', held(200), 1)
   },
 
+  "a line being drawn takes the place of where they'd have stood": () => {
+    const { controls, selection, hero, more, open, on, known, motion } = pointing()
+    selection.set([hero.id, ...more.map(({ id }) => id)])
+    controls.rightClick(on(open))
+    controls.release()
+    const mark = controls.mark()!
+    ORDER_STYLES.forEach((style, chosen) => {
+      let drawn = 0
+      const g = new Proxy({} as Record<string, unknown>, {
+        get: (of, name) => of[String(name)] ?? (() => { if (name === 'stroke' || name === 'fill') drawn++ }),
+        set: (of, name, value) => { of[String(name)] = value; return true },
+      }) as unknown as CanvasRenderingContext2D
+      const marks = createOrderMarks(() => chosen, () => {})
+      const around = { known: known(), motion, camera: { zoom: 1 }, now: mark.since + 5 }
+      const draw = (): number => {
+        drawn = 0
+        for (const part of ['under', 'ground', 'above'] as const) marks[part](g, around)
+        return drawn
+      }
+      marks.notice(mark, null, around.now)
+      check(`${chosen}: the press`, draw() > 0)
+      marks.notice(mark, null, around.now, true)
+      same(`${chosen}: a line`, draw() > 0, !style.places)
+    })
+  },
+
   'every answer to a right-click draws every kind of Order in the frame of the press': () => {
     const it = pointing()
     const { controls, selection, hero, more, builder, foe, hurt, rock, open, on, motion, world } = it

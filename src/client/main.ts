@@ -278,7 +278,7 @@ function frame(now: number): void {
   // the press itself changes nothing, or the pointer would flicker at every click
   if (!held) meaning = over && controls.meaning(over)
   else if (controls.line() || controls.mark()?.held) meaning = null
-  orders.notice(controls.mark(), meaning, now)
+  orders.notice(controls.mark(), meaning, now, controls.line() !== null)
   const pointed = controls.mode() ? '' : orders.style().cursor(meaning)
   if (pointed !== cursor) canvas.style.cursor = cursor = pointed
   const scene: Scene = {

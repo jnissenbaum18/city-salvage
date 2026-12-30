@@ -34,6 +34,8 @@ export type OrderStyle = {
   hold: Hold | null
   /** Whoever was sent turns and leans that way at once, before the server answers. */
   leans: boolean
+  /** It shows where everyone will stand, which a line being drawn shows too, and by then in other places. */
+  places?: boolean
   /** A body that's attacked lights up for a moment. */
   flashes?: boolean
 }

@@ -109,6 +109,7 @@ export const footprint: OrderStyle = {
     : [{ pitch: 190, seconds: 0.08, wave: 'sine', loud: 0.1, to: 90 }],
   hold: { every: 'release', shown: 'follows' },
   leans: true,
+  places: true,
 }
 
 /** Which side of its square a short last row is on: each Team's groups stand their own way round. */

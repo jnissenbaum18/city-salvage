@@ -57,8 +57,8 @@ export function createOrderMarks(chosen: () => number, play: (noises: readonly N
       latest = null
       hovered = null
     },
-    /** Each frame: the latest Order given, and what one here would mean. */
-    notice(mark: Mark | null, meaning: Meaning | null, now: number): void {
+    /** Each frame: the latest Order given, and what one here would mean. `line` is while one is being drawn. */
+    notice(mark: Mark | null, meaning: Meaning | null, now: number, line = false): void {
       hovered = meaning
       if (mark && mark !== latest) {
         const { hold } = style()
@@ -68,7 +68,7 @@ export function createOrderMarks(chosen: () => number, play: (noises: readonly N
         if (!(mark.held || mark.after) || (hold?.shown === 'follows') || (hold?.shown === 'again' && mark.held)) live.push(mark)
         latest = mark
       }
-      live = live.filter((it) => ageOf(it, now) < style().lasts).slice(-MOST)
+      live = line && style().places ? [] : live.filter((it) => ageOf(it, now) < style().lasts).slice(-MOST)
     },
     under(g: G, around: Around): void {
       const { destination } = around.known.view.you
