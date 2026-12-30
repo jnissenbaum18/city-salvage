@@ -11,6 +11,7 @@ import { marksOn } from '../shared/looks.ts'
 import { effectOf, gainOf } from '../shared/gear.ts'
 import { startingRoom } from '../shared/starting.ts'
 import { trainingSpeed } from '../shared/training.ts'
+import { shareOf } from '../shared/upgrades.ts'
 import { effectsOn } from './formations.ts'
 import type { Body, Building, Entity, Job, Player, Team, World } from '../world.ts'
 
@@ -34,6 +35,12 @@ export const gearOf = (world: World, thing: Entity): readonly Held[] =>
   thing.shape === 'body' && bodyOf(thing.kind).role === 'champion' ? (ownerOf(world, thing)?.gear ?? []) : []
 
 const fromGear = (world: World, champion: Body, gain: Gain): number => gainOf(gearOf(world, champion), gain)
+
+/** What its owner's upgrades add to one number of an army Unit, as a share. */
+const fromUpgrades = (world: World, thing: Entity, share: Parameters<typeof shareOf>[2]): number => {
+  const owner = ownerOf(world, thing)
+  return owner ? shareOf(owner.upgrades, thing.kind, share) : 0
+}
 
 export const isBuilt = (building: Building): boolean => building.built >= 1
 
@@ -68,7 +75,7 @@ export function maxHealthOf(world: World, thing: Entity): number {
     return stats.health * (1 + GROWTH.championHealth * (owner.level - 1)) * (owner.picks.includes('toughCasing') ? GROWTH.toughCasing : 1)
   let health = stats.health * (1 + GROWTH.armyHealth * extraTeamLevels)
   if (role === 'army' && owner?.picks.includes('elite')) health *= GROWTH.elite
-  return health
+  return health * (1 + fromUpgrades(world, thing, 'health'))
 }
 
 /** After what makes things stronger changes. Everyone keeps the share of health they had. */
@@ -103,7 +110,7 @@ export function damageOf(world: World, thing: Entity): number {
     return damage * (1 + GROWTH.championDamage * (owner.level - 1)) * sharp * (1 + gainOf(owner.gear, 'damage')) * fromWins
   }
   if (bodyOf(thing.kind).role === 'turret' && owner) return damage * (1 + GROWTH.championDamage * (owner.level - 1)) * fromWins
-  return damage * fromTeam * (picked(world, thing, 'elite') ? GROWTH.elite : 1) * fromWins
+  return damage * fromTeam * (picked(world, thing, 'elite') ? GROWTH.elite : 1) * (1 + fromUpgrades(world, thing, 'damage')) * fromWins
 }
 
 export function reachOf(world: World, thing: Entity): number {
@@ -112,7 +119,7 @@ export function reachOf(world: World, thing: Entity): number {
   if (thing.shape === 'body' && bodyOf(thing.kind).role === 'champion' && picked(world, thing, 'sharpshooter')) return reach + GROWTH.sharpshooterReach
   if (thing.shape === 'body' && bodyOf(thing.kind).role === 'champion' && picked(world, thing, 'longBarrel')) return reach + GROWTH.longBarrelReach
   if (isTower(thing.kind) && picked(world, thing, 'strongWalls')) return reach + GROWTH.strongWallsReach
-  return reach
+  return reach * (1 + fromUpgrades(world, thing, 'reach'))
 }
 
 export function splashOf(world: World, thing: Entity): number {
@@ -121,14 +128,15 @@ export function splashOf(world: World, thing: Entity): number {
     if (thing.shape === 'body' && bodyOf(thing.kind).role === 'champion' && picked(world, thing, 'heavyMace')) return GROWTH.heavyMaceSplash
     if (isTower(thing.kind) && picked(world, thing, 'frostTowers')) return GROWTH.frostSplash
   }
-  return kindOf(thing.kind).attack?.splash ?? 0
+  const splash = kindOf(thing.kind).attack?.splash ?? 0
+  return Math.max(splash * (1 + fromUpgrades(world, thing, 'wider')), fromUpgrades(world, thing, 'sweep'))
 }
 
 /** Seconds its attacks slow what they hit. */
 export function slowsFor(world: World, thing: Entity): number | undefined {
   if (isTower(thing.kind) && picked(world, thing, 'frostTowers')) return GROWTH.frostSlow
   if (thing.shape === 'body' && bodyOf(thing.kind).role === 'champion' && picked(world, thing, 'heavyRounds')) return GROWTH.heavyRoundsSlow
-  return undefined
+  return fromUpgrades(world, thing, 'slows') || undefined
 }
 
 /** How much faster it hits, for now or for good. */
@@ -151,6 +159,7 @@ export function speedOf(world: World, body: Body): number {
   if (role === 'champion') now *= 1 + fromGear(world, body, 'speed')
   if (body.strideUntil > world.tick) now *= 1 + (effectOf(gearOf(world, body), 'stride')?.faster ?? 0)
   if (role === 'army' && picked(world, body, 'raiders')) now *= GROWTH.raidersSpeed
+  if (role === 'army') now *= 1 + fromUpgrades(world, body, 'speed')
   now *= effectsOn(world, body).speed ?? 1
   if (body.cryUntil > world.tick) now *= ABILITIES.warCry.haste
   if (body.slowUntil > world.tick) now *= TUNING.fight.slowedSpeed
@@ -170,6 +179,9 @@ export function roomFor(world: World, team: Team): number {
     if (thing.team === team.id && thing.kind === 'storage' && thing.shape === 'building' && isBuilt(thing)) storages++
   return TUNING.room.base * (1 + TUNING.goodsForEachTeammate * Math.max(0, team.size - 1)) + TUNING.room.eachStorage * storages
 }
+
+/** How much one of these heals at once. */
+export const healOf = (world: World, healer: Body): number => (bodyOf(healer.kind).heal?.amount ?? 0) * (1 + fromUpgrades(world, healer, 'heals'))
 
 export function populationRoom(world: World, player: Player): number {
   const rules = TUNING.population

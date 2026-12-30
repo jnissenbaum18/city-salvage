@@ -15,13 +15,15 @@ import { HEROES, isHero } from '../src/sim/content/heroes.ts'
 import { GOODS } from '../src/sim/content/items.ts'
 import { BODY_KINDS, bodyOf, BUILDING_KINDS, buildingOf, type Kind } from '../src/sim/content/kinds.ts'
 import { GEAR, GEAR_ABILITIES, GEAR_IDS, SHOP, type GearId } from '../src/sim/content/gear.ts'
+import { MOST_UPGRADES, UNIT_KINDS, type UnitKind } from '../src/sim/content/upgrades.ts'
+import { saysOf, upgradesOf } from '../src/sim/shared/upgrades.ts'
 import { effectOf } from '../src/sim/shared/gear.ts'
 import { rulesFor } from '../src/sim/shared/shop.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { centreOf } from '../src/sim/shared/tiles.ts'
 import { teamLevelOf } from '../src/sim/systems/stats.ts'
 import { matchFrom, type Match } from '../src/sim/match.ts'
-import { createWorld, type World } from '../src/sim/world.ts'
+import { addBody, createWorld, type World } from '../src/sim/world.ts'
 import { champion, check, near, openWorld, person, put, same, startServer, steady, type Scenarios } from './harness.ts'
 
 const ME = 0 as PlayerId
@@ -173,6 +175,28 @@ export const dev: Scenarios = {
     it.ok({ type: 'dropGear', who: [ME], at: null })
     same('all of them', held(), [])
     same('the other Team', it.world.players.get(FOE)!.gear, [])
+  },
+
+  'an upgrade for any kind of Unit is given and taken back in a click, without a Forge': () => {
+    const it = playing()
+    const me = it.world.players.get(ME)!
+    const grunt = addBody(it.world, 'grunt', 0, ME, SPOT)
+    const usual = grunt.maxHealth
+    const give = (kind: UnitKind | null, take = false): void => it.ok({ type: 'upgrade', who: [ME], kind, take })
+    for (let i = 0; i < MOST_UPGRADES + 1; i++) give('grunt')
+    same('no more than there are', me.upgrades, { grunt: MOST_UPGRADES })
+    check('it works', grunt.maxHealth > usual)
+    for (let i = 0; i < MOST_UPGRADES + 1; i++) give('grunt', true)
+    same('all back', [me.upgrades.grunt, grunt.maxHealth], [0, usual])
+    give(null)
+    same('one for every kind', UNIT_KINDS.map((kind) => me.upgrades[kind]), UNIT_KINDS.map(() => 1))
+    same('the other Team', it.world.players.get(FOE)!.upgrades, {})
+  },
+
+  "every number of an upgrade can be found and changed, and it's felt and said at once": () => {
+    for (const kind of UNIT_KINDS) for (let i = 0; i < MOST_UPGRADES; i++) check(`${kind} ${i}`, GAME_NUMBERS.some((it) => it.kind === kind && it.path.startsWith(`UPGRADES.${kind}.${i}.does.`)))
+    check('by name', findNumbers('grunt upgrade').some(({ path }) => path === 'UPGRADES.grunt.0.does.damage'))
+    withNumbers({ 'UPGRADES.grunt.0.does.damage': 0.5 }, () => same('said', saysOf('grunt', upgradesOf('grunt')[0]!), 'Grunts hit 50% harder'))
   },
 
   "every number of every item can be found by the item's name, and changed": () => {

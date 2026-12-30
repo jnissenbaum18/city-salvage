@@ -3,7 +3,9 @@
 import { eachGood, GOODS, ITEM_NAMES, type Good } from '../content/items.ts'
 import { kindOf, type Cost, type Kind } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
+import { UPGRADED } from '../content/upgrades.ts'
 import type { Picks } from './talents.ts'
+import { boughtOf, isUnitKind, type Upgrades } from './upgrades.ts'
 
 export type Price = { gold: number } & Record<Good, number>
 
@@ -15,9 +17,11 @@ export function addPrice(total: Price, price: Price, times = 1): void {
   for (const good of GOODS) total[good] += price[good] * times
 }
 
-export function priceOf(picks: Picks, kind: Kind): Price {
+/** For a Unit, also with its owner's upgrades, which can change what each one costs. */
+export function priceOf(picks: Picks, kind: Kind, upgrades: Upgrades = {}): Price {
   const stats = kindOf(kind)
-  const full = priced(stats.cost ?? { gold: 0 })
+  const upgraded = isUnitKind(kind) && boughtOf(upgrades, kind) > 0 ? UPGRADED[kind]?.cost : undefined
+  const full = priced(upgraded ?? stats.cost ?? { gold: 0 })
   const { prices } = TUNING
   if (stats.shape === 'building') {
     let times = 1

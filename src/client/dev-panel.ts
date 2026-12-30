@@ -8,6 +8,8 @@ import { findNumbers, GAME_NUMBERS, numberAt, numbersAsText, useNumbers, type Ga
 import type { PlayerId, Point, TeamId } from '../sim/basics.ts'
 import { HEROES } from '../sim/content/heroes.ts'
 import { BODY_KINDS, bodyOf, BUILDING_KINDS, kindOf, type BodyKind, type BuildingKind, type Kind } from '../sim/content/kinds.ts'
+import { UNIT_KINDS, type UnitKind } from '../sim/content/upgrades.ts'
+import { boughtOf, saysOf, upgradesOf } from '../sim/shared/upgrades.ts'
 import type { View } from '../sim/view.ts'
 import type { Camera } from './camera.ts'
 import { createAim } from './dev-aim.ts'
@@ -292,7 +294,28 @@ export function createDevPanel({ onOff, over, canvas, camera, state, selection, 
       row('Team level', ...[1, 2, 3, 4].map((to) => choice(String(to), one !== undefined && view.teamLevels[one.team] === to, () => send({ type: 'teamLevel', who, level: to }), `Team level ${to}`))),
       row('Talents', doIt('+1 point', { type: 'points', who, more: 1 }), doIt('All', { type: 'talents', who, all: true }, 'Every talent there is', 'Both of each pair too'), doIt('None', { type: 'talents', who, all: false }, 'Take them all back', 'The points come back')),
       row('Other of pair', doIt('E', { type: 'swap', who, slot: 'e' }, 'The other E', 'With every talent, they have both and use one'), doIt('R', { type: 'swap', who, slot: 'r' }, 'The other R', 'With every talent, they have both and use one')),
+      ...upgradeRows(view),
       ...pickedRow(),
+    ]
+  }
+
+  /** Each of them buys as many as you like without a Forge. What someone else has can only be seen on their Units. */
+  function upgradeRows(view: View): Child[] {
+    const mine = who.length === 1 && who[0] === view.you.player
+    const give = (kind: UnitKind | null, take: boolean): DevAct => ({ type: 'upgrade', who, kind, take })
+    return [
+      row('Upgrades', doIt('+1 each', give(null, false), 'The next upgrade for every kind of Unit'), doIt('−1 each', give(null, true), 'Take the last one back, for every kind')),
+      el('div', 'dev-tiles', ...UNIT_KINDS.map((kind) => {
+        const { name } = bodyOf(kind)
+        const bought = mine ? boughtOf(view.you.upgrades, kind) : 0
+        const made = tipped(button(`tile ${bought ? 'on' : ''}`, (event) => { send(give(kind, event.shiftKey)); update() }), `${name} upgrades`, () => [
+          ...upgradesOf(kind).map((it, i) => el('span', '', `${i < bought ? '✓ ' : ''}${it.name}: ${saysOf(kind, it)}`)), doing('Click gives the next. Shift-click takes the last back'),
+        ])
+        made.append(picture(bodyPicture(kind, sideLook(teamOf(view)))))
+        const tiled = el('span', 'dev-tile', made, toNumbers(`${name} upgrades`, [`UPGRADES.${kind}.`, `UPGRADED.${kind}.`]))
+        if (bought) tiled.append(el('b', 'dev-count', String(bought)))
+        return tiled
+      })),
     ]
   }
 
@@ -355,7 +378,7 @@ export function createDevPanel({ onOff, over, canvas, camera, state, selection, 
     if (!thing) return null
     const { name, shape } = kindOf(thing.kind)
     const slots = id === view.you.champion ? Object.values(view.you.abilities).flatMap((ability) => (ability ? [`ABILITIES.${ability}.`] : [])) : []
-    return { name, from: [`${shape === 'body' ? 'BODIES' : 'BUILDINGS'}.${thing.kind}.`, ...slots] }
+    return { name, from: [`${shape === 'body' ? 'BODIES' : 'BUILDINGS'}.${thing.kind}.`, `UPGRADES.${thing.kind}.`, `UPGRADED.${thing.kind}.`, ...slots] }
   }
 
   async function copy(numbers: Numbers): Promise<void> {

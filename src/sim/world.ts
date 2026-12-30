@@ -22,6 +22,7 @@ import { landOf, mapWith, startOf } from './shared/land.ts'
 import { priced, type Price } from './shared/prices.ts'
 import { startingUnits } from './shared/starting.ts'
 import { areaOf, indexOf, onGrid, tilesOf, type Dir } from './shared/tiles.ts'
+import type { Upgrades } from './shared/upgrades.ts'
 import { isBuilt, lookOf, maxHealthOf, refreshHealth } from './systems/stats.ts'
 
 type OnMap = {
@@ -106,6 +107,8 @@ export type Body = OnMap & {
   /** From its Gear, after an ability: until when it walks faster, and its next attack is stronger. */
   strideUntil: number
   followUntil: number
+  /** With an upgrade that covers friends: the tick it may next. */
+  coverAt: number
   /** Damage a barrier still takes, and until when. */
   barrier: number
   barrierUntil: number
@@ -215,6 +218,8 @@ export type Player = {
   gear: Held[]
   /** The tick each thing it does by a button or by itself is ready. It outlasts the Gear, or selling or combining it would skip the wait. */
   gearReady: Partial<Record<GearWait, number>>
+  /** Bought for their army: shared/upgrades.ts. */
+  upgrades: Upgrades
   inventory: Counts
   /** Where their new Army Units go. */
   rally: Point
@@ -455,6 +460,7 @@ export function createWorld(
       picks: [],
       gear: [],
       gearReady: {},
+      upgrades: {},
       inventory: {},
       champion: 0 as EntityId,
       rally: fromCore(world, team, TUNING.rally.ahead, TUNING.rally.aside[place]!),
@@ -554,6 +560,7 @@ export function addBody(world: World, kind: BodyKind, team: Side, owner: PlayerI
     shieldUntil: 0,
     strideUntil: 0,
     followUntil: 0,
+    coverAt: 0,
     barrier: 0,
     barrierUntil: 0,
     domeUntil: 0,

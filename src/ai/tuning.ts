@@ -79,6 +79,13 @@ export const AI = {
     jumpWith: 2,
     jumpAt: 2,
   },
+  upgrades: {
+    /** Not before it has used this much population, and only for a kind with this much of it. */
+    population: 8,
+    ofKind: 4,
+    /** The gold it leaves for training. */
+    spare: 130,
+  },
   formations: {
     /** What bursts from this far or further is worth standing Loose for, once it's this near. */
     burstsFrom: 100,

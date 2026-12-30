@@ -13,6 +13,7 @@ import { ITEM_NAMES, type Item } from './sim/content/items.ts'
 import * as kinds from './sim/content/kinds.ts'
 import { BODIES, BUILDINGS, kindOf, type Kind } from './sim/content/kinds.ts'
 import * as tuning from './sim/content/tuning.ts'
+import * as upgrades from './sim/content/upgrades.ts'
 import * as waves from './sim/content/waves.ts'
 import { WAVES } from './sim/content/waves.ts'
 
@@ -23,7 +24,7 @@ import { WAVES } from './sim/content/waves.ts'
  */
 export const CONTENT: Readonly<Record<string, object>> = {
   // before abilities.ts, which lists the buttons' abilities too: they're written in gear.ts
-  'gear.ts': gear, 'kinds.ts': kinds, 'abilities.ts': abilities, 'items.ts': items, 'waves.ts': waves, 'formations.ts': formations, 'tuning.ts': tuning,
+  'gear.ts': gear, 'kinds.ts': kinds, 'abilities.ts': abilities, 'items.ts': items, 'waves.ts': waves, 'formations.ts': formations, 'upgrades.ts': upgrades, 'tuning.ts': tuning,
 }
 export const NOT_TUNED: readonly string[] = ['map.ts', 'combat-test.ts', 'heroes.ts', 'talents.ts']
 
@@ -57,7 +58,7 @@ const FIXED = [
 ]
 
 /** Used as counts or steps, so halves make no sense. */
-const COUNTS = /\.(cost|prices|from|goods)\.|\.(amount|holds|each|most|first|count|across|population|pushes|queue|burns|withoutForge|bolts|bigCrew|thrifty|masterBuilder|start|house|horde|eachTeamLevel|loot|needs)$/
+const COUNTS = /\.(cost|prices|from|goods)\.|\.(amount|holds|each|most|first|count|across|population|pushes|queue|burns|withoutForge|bolts|bigCrew|thrifty|masterBuilder|start|house|horde|eachTeamLevel|loot|needs|extra)$/
 /** Shares and multipliers that happen to have the names of counts. */
 const PARTS = /^TUNING\.(prices|training\.drill|monsters|income|xp|factory|champion)\b/
 
@@ -77,6 +78,7 @@ function limitsOf(path: string, usual: number): { low: number; high: number } {
   if (path === 'SHOP.holds' || /^TIERS\.\w+\.most$/.test(path)) return { low: 1, high: 8 }
   if (name === 'sooner') return { low: 0, high: 0.9 }
   if (path.startsWith('GEAR.') && path.includes('.gains.')) return { low: 0, high: 10 }
+  if (/^UPGRADES\.\w+\.\d\.does\.(damage|heals|health|speed|reach|wider)$/.test(path)) return { low: 0, high: 10 }
   if (path === 'TUNING.xp.level.most') return { low: 1, high: 50 }
   if (path.startsWith('WAVES.monsters.')) return { low: 0, high: 60 }
   if (/^(BUILDINGS|ABILITIES)\./.test(path) && /^(amount|holds|each|most|bolts)$/.test(name)) return { low: 1, high: 100 }
@@ -98,6 +100,7 @@ const SMALL: Record<string, string> = {
   attack: '', makes: '', cooldown: 'cooldown', gains: '', time: 'seconds to make', xp: 'XP', sooner: 'shorter waits',
   effects: '', spacing: '', space: 'space between Units', deep: 'space between rows', widest: 'most space along a line', wide: 'times as wide as deep',
   shootersRate: 'shooters hit, times as fast', takesClose: 'damage from up close, times', takesAfar: 'damage from afar, times',
+  cost: '', does: '', heals: 'healing', sweep: 'also hits this near', slows: 'seconds it slows', wider: 'wider bursts', extra: 'how many more',
   needs: 'Units it needs', nudge: 'sent less than this, they keep facing',
   opener: 'first attack', rest: 'left alone', stride: 'walk after an ability', leech: 'healing from attacks', followUp: 'attack after an ability', guard: 'barrier when low',
 }
@@ -154,8 +157,8 @@ for (const [name, exported] of Object.entries(CONTENT)) {
       for (const [key, line] of Object.entries(value)) {
         const { name: called, talent, item } = (line ?? {}) as Record<string, unknown>
         const own = called ?? talent ?? item
-        const kind = table === 'BODIES' || table === 'BUILDINGS' ? (key as Kind) : null
-        const by = table === 'FORMATIONS' ? `${key} formation` : table === 'GEAR_ABILITIES' ? `${wearers(key)}, ${String(called).toLowerCase()}` : typeof own === 'string' ? (own === called ? own : words(own)) : `${words(table)} ${/^\d+$/.test(key) ? Number(key) + 1 : words(key)}`
+        const kind = table === 'BODIES' || table === 'BUILDINGS' || table === 'UPGRADES' || table === 'UPGRADED' ? (key as Kind) : null
+        const by = table === 'FORMATIONS' ? `${key} formation` : table === 'UPGRADES' ? `${kindOf(kind!).name} upgrade` : table === 'UPGRADED' ? `${kindOf(kind!).name}, once upgraded` : table === 'GEAR_ABILITIES' ? `${wearers(key)}, ${String(called).toLowerCase()}` : typeof own === 'string' ? (own === called ? own : words(own)) : `${words(table)} ${/^\d+$/.test(key) ? Number(key) + 1 : words(key)}`
         collect(line, `${table}.${key}`, { file, kind, name: capital(by), from: 2 })
       }
     }

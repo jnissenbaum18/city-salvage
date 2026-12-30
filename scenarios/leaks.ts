@@ -87,7 +87,7 @@ export const leaks: Scenarios = {
     const to = MIDDLE
     const asked: DevAct[] = [
       { type: 'gold', who, more: 1000 }, { type: 'goods', who, full: true }, { type: 'points', who, more: 5 }, { type: 'level', who, level: 10 }, { type: 'teamLevel', who, level: 4 },
-      { type: 'talents', who, all: true }, { type: 'swap', who, slot: 'e' }, { type: 'gear', who, gear: 'emberShell' }, { type: 'dropGear', who, at: null }, { type: 'ready', who },
+      { type: 'talents', who, all: true }, { type: 'swap', who, slot: 'e' }, { type: 'gear', who, gear: 'emberShell' }, { type: 'dropGear', who, at: null }, { type: 'ready', who }, { type: 'upgrade', who, kind: null, take: false },
       { type: 'quick', who, on: true }, { type: 'free', who, on: true }, { type: 'hero', who, hero: 'tinker' }, { type: 'numbers', to: [{ path: 'BODIES.grunt.health', value: 1 }] },
       { type: 'usualNumbers' }, { type: 'wave' }, { type: 'bigMonster' }, { type: 'freeze', frozen: true }, { type: 'speed', speed: 2 }, { type: 'setup', setup: 'base' }, { type: 'setup', setup: 'late' },
       { type: 'add', kind: 'giant', who, to, count: 5, dir: 0 }, { type: 'attack', who }, { type: 'practice', target: 'crowd' }, { type: 'clearMeter' }, { type: 'bring', who: [0 as PlayerId], to },
@@ -377,8 +377,38 @@ export const leaks: Scenarios = {
       // whether its formation counts is for everyone who sees enough of it, but the setting is its owner's
       const army = !building && bodyOf(seen.kind as BodyKind).role === 'army'
       const mine = seen.owner === blue.view.you.player ? ['holding', 'ahead', ...(army ? ['formation', 'together'] : [])] : []
-      const more = !building ? [...mine, ...(army ? ['formed'] : []), ...(isHero(seen.kind) ? ['gear'] : [])] : seen.team === blue.view.you.team ? ['built', 'dir', 'inside'] : ['built', 'dir']
+      const more = !building ? [...mine, ...(army ? ['formed', 'upgrades'] : []), ...(isHero(seen.kind) ? ['gear'] : [])] : seen.team === blue.view.you.team ? ['built', 'dir', 'inside'] : ['built', 'dir']
       same('only public fields', Object.keys(seen).sort(), [...shared, ...more].sort())
+    }
+  },
+
+  "an upgrade bought out of sight changes not one byte, and shows only on the Units a Team sees": () => {
+    for (const watcher of TEAMS) {
+      const actor = (1 - watcher) as TeamId
+      const play = (buying: boolean, meet: boolean): string[] => {
+        const game = startServer((players) => createWorld(11, players))
+        const { blue, red, world } = game.duel()
+        const [watching, acting] = watcher === 0 ? [blue, red] : [red, blue]
+        const core = world.entities.get(world.teams[actor].core)!
+        const { forward } = world.teams[actor]
+        // both times it has the Forge and the gold, and only once it buys
+        addBuilding(world, 'forge', actor, acting.view.you.player, { x: core.x - forward * 160, y: core.y })
+        world.players.get(acting.view.you.player)!.gold = 5000
+        for (let i = 0; i < 10; i++) {
+          if (buying && i > 2) acting.say({ type: 'order', order: { type: 'upgrade', kind: 'grunt' } })
+          game.update()
+        }
+        if (buying) check('bought', (world.players.get(acting.view.you.player)!.upgrades.grunt ?? 0) > 0)
+        if (meet) {
+          const scout = champion(world, watching.view.you.player)
+          const theirs = addBody(world, 'grunt', actor, acting.view.you.player, { x: scout.x + 100, y: scout.y })
+          game.update()
+          same('seen on it', watching.view.entities.find(({ id }) => id === theirs.id)?.upgrades, world.players.get(acting.view.you.player)!.upgrades.grunt ?? 0)
+        }
+        return watching.wire
+      }
+      same(`messages to Team ${watcher}`, play(true, false), play(false, false))
+      play(true, true)
     }
   },
 

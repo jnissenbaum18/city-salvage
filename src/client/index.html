@@ -189,7 +189,31 @@
   .ware .tile { width: .64rem; height: .64rem; }
   .ware .gold { color: var(--gold); font-size: max(11px, .16rem); font-weight: 700; line-height: 1.1; }
   .ware .gold.short { color: #a9b1bb; }
-  #train-list { --tl: var(--cut); display: grid; grid-template-columns: repeat(5, .64rem); gap: .08rem .06rem; margin-bottom: .04rem; padding: .12rem; }
+  #train-list { --tl: var(--cut); display: grid; grid-template-columns: repeat(3, auto); gap: .1rem .18rem; margin-bottom: .04rem; padding: .14rem .16rem .1rem; }
+  /* a Unit, with its next upgrade attached, and what each costs under it */
+  .pair { display: grid; grid-template-columns: .64rem .58rem; gap: 2px 0; justify-items: center; align-items: end; }
+  .pair .upgrade { justify-self: start; width: .54rem; height: .54rem; border-left: 0; border-radius: 0 3px 3px 0; }
+  .upgrade > .sign { width: 48%; height: 48%; translate: .02rem -.01rem; }
+  .upgrade > .pips { position: absolute; left: 0; right: 0; bottom: .05rem; }
+  .pips { display: flex; justify-content: center; gap: .04rem; }
+  .pips i { width: .075rem; height: .075rem; rotate: 45deg; background: #0b0d10; border: 1px solid #7b8592; }
+  .pips .got { background: var(--gold); border-color: #ffe9b0; }
+  .tile.can { border: 2px solid var(--gold); border-left: 0; background: linear-gradient(#46505c, #20262d); box-shadow: 0 0 .1rem rgba(242,193,78,.45); }
+  .tile.bad { border-color: #7a342b; }
+  .bad > .sign { opacity: .6; }
+  .tile.far { border-color: #2c3239; background: #101316; }
+  .far > :is(.sign, .pips) { opacity: .3; }
+  .tile.all { border-color: #a5853a; }
+  .all > .sign svg { fill: var(--gold); }
+  .cost.slim { gap: .04rem; font-size: max(11px, .145rem); line-height: 1.2; }
+  .slim > span { gap: 1px; }
+  .slim .coin { display: none; }
+  .slim .item { width: 1.3em; height: 1.3em; }
+  .slim > span:first-child:not(.short) { color: var(--gold); }
+  .needs-forge { display: grid; place-items: center; width: .3rem; height: .21rem; border: 1px solid #e0604f; border-radius: 2px; background: #171a1f; }
+  .needs-forge img { width: .24rem; height: .19rem; object-fit: contain; }
+  .tile > .upgraded { position: absolute; right: .04rem; top: .03rem; display: flex; align-items: center; gap: 1px; color: var(--gold); font-size: max(10px, .13rem); font-weight: 700; line-height: 1; text-shadow: 0 0 2px #000, 0 0 3px #000; pointer-events: none; }
+  .upgraded svg { width: .15rem; height: .15rem; fill: var(--gold); filter: drop-shadow(0 0 2px #000); }
 
   #engineer-panel { height: .96rem; padding: .08rem .16rem 0; }
   #engineer-panel .wares { display: flex; justify-content: center; gap: .1rem; min-width: 5.6rem; }
@@ -252,6 +276,9 @@
   #tip > div { display: grid; gap: 3px; }
   #tip > div > b { color: var(--light); font-size: 1.12em; }
   #tip .plain, #tip .cost, #tip .recipe { color: var(--light); }
+  #tip .later { display: grid; gap: 1px; margin-top: 3px; padding-top: 4px; border-top: 1px solid #2c3239; }
+  #tip .then { display: flex; flex-wrap: wrap; gap: 0 .08rem; }
+  #tip .had { color: var(--gold); }
   #tip em { color: var(--gold); font-style: normal; font-weight: 600; }
   #tip em.warn, #tip .short { color: var(--red); }
   #tip .parts { display: flex; flex-wrap: wrap; gap: 2px 8px; }

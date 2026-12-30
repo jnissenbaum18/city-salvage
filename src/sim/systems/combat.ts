@@ -16,6 +16,8 @@ import { gapTo, SAME } from './geometry.ts'
 import { spill } from './inventory.ts'
 import { rewardBigMonster, rewardKill, rewardLoot, standingsOf } from './rewards.ts'
 import { damageOf, picked, rateOf, reachOf, slowsFor, splashOf } from './stats.ts'
+import { alsoShot, coverFriends } from './upgrades.ts'
+import { canSee } from './vision.ts'
 
 export { damageOf }
 
@@ -71,6 +73,18 @@ export function strike(world: World, attacker: Entity, victim: Entity): void {
       if (gapTo(world.map, victim, other) < splash) addHit(world, attacker, other.id, damage * TUNING.fight.splashShare, slows)
     }
   }
+  const { others, share } = alsoShot(world, attacker, victim, (other) =>
+    isEnemy(attacker, other) && inReach(world, attacker, other) && canSee(world.map, world.teams[attacker.team!], other) &&
+    // monsters nobody meant to wake
+    !(keepsToItself(other) && !keepsToItself(victim)))
+  for (const other of others) {
+    addHit(world, attacker, other.id, damage * share, slows, close ? 'close' : 'afar')
+    showShot(world, attacker, other)
+  }
+  showShot(world, attacker, victim)
+}
+
+function showShot(world: World, attacker: Entity, victim: Entity): void {
   world.happened.push({
     type: 'shot',
     from: { x: attacker.x, y: attacker.y },
@@ -160,6 +174,7 @@ export function landHits(world: World): void {
   world.hits = []
 
   const fallen: { victim: Entity; killer: Hit }[] = []
+  const hurt = new Set<Entity>()
   for (const [id, hits] of byVictim) {
     const victim = world.entities.get(id)
     if (!victim) continue
@@ -182,6 +197,7 @@ export function landHits(world: World): void {
       if (hit.slows && victim.shape === 'body') victim.slowUntil = world.tick + ticks(hit.slows)
       if (victim.health > SAME) {
         guardAfterHit(world, victim)
+        hurt.add(victim)
         continue
       }
       if (windSaves(world, victim)) break
@@ -191,6 +207,7 @@ export function landHits(world: World): void {
     }
     soundAlarm(world, victim)
   }
+  coverFriends(world, hurt)
   if (fallen.length === 0) return
 
   const standings = standingsOf(world)

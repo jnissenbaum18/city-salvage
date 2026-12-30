@@ -7,15 +7,18 @@ import { GOODS } from '../../sim/content/items.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from '../../sim/content/kinds.ts'
 import { BRANCHES, stepsOf, talentOf, TALENT_IDS } from '../../sim/content/talents.ts'
 import { TUNING } from '../../sim/content/tuning.ts'
+import { MOST_UPGRADES, UNIT_KINDS } from '../../sim/content/upgrades.ts'
 import { standingSpot } from '../../sim/map/paths.ts'
 import { canStand } from '../../sim/map/terrain.ts'
 import { joinArmy } from '../../sim/systems/formations.ts'
 import { whyNotPlace } from '../../sim/shared/placement.ts'
+import { boughtOf } from '../../sim/shared/upgrades.ts'
 import { centreOf, indexOf, tilesOf, tileUnder, type Dir, type Tile } from '../../sim/shared/tiles.ts'
 import { seconds, landHits } from '../../sim/systems/combat.ts'
 import { tickBigMonster } from '../../sim/systems/monsters.ts'
 import { halt } from '../../sim/systems/movement.ts'
 import { refreshHealth, roomFor } from '../../sim/systems/stats.ts'
+import { setUpgrades } from '../../sim/systems/upgrades.ts'
 import {
   addBody, addBuilding, championOf, isSolid, removeBuilding, spawnChampion,
   type Body, type Building, type Entity, type Player, type Team, type World,
@@ -283,6 +286,11 @@ export function actOn(world: World, act: DevAct): string | null {
     case 'swap': return each((player) => swap(player, act.slot))
     case 'gear': return each((player) => toggleGear(world, player, act.gear))
     case 'dropGear': return each((player) => dropGear(world, player, act.at))
+    case 'upgrade':
+      return each((player) => {
+        for (const kind of act.kind ? [act.kind] : UNIT_KINDS)
+          setUpgrades(world, player, kind, Math.max(0, Math.min(MOST_UPGRADES, boughtOf(player.upgrades, kind) + (act.take ? -1 : 1))))
+      })
     case 'picked': return treat(world, act.how, act.ids)
     case 'clear':
       clear(world, act.what)

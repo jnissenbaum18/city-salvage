@@ -23,7 +23,9 @@ import { bodyRole } from './look.ts'
 import { formersIn, formsWith, type Formed } from './formations.ts'
 import type { Motion } from './motion.ts'
 import type { Hold } from './order-options/style.ts'
-import { armyNumber, kindAt, panelForPicked, panelOfMenu, panelsFor, roleOf } from './panels.ts'
+import type { UnitKind } from '../sim/content/upgrades.ts'
+import { isUnitKind, upgraderFrom, whyNotUpgrade } from '../sim/shared/upgrades.ts'
+import { armyNumber, coreOpens, kindAt, panelForPicked, panelOfMenu, panelsFor, roleOf } from './panels.ts'
 import { extendDrag, preview, startPlacing, turnNow, turnPlacing, type Placing } from './placing.ts'
 import { thingAt, type Selection } from './selection.ts'
 import { soldiersIn } from './stance.ts'
@@ -417,6 +419,22 @@ export function createControls({ known, camera, motion, selection, send, say }: 
         selection.has(it.id) && it.built && buildingOf(it.kind).trains && (it.owner === player || (it.owner === null && it.team === team)))
       for (let i = 0; i < (several ? SEVERAL : 1); i++) send(place ? { type: 'train', kind, at: place.id } : { type: 'train', kind })
     },
+    /** The next one for this kind, from anywhere. */
+    upgrade(kind: UnitKind): void {
+      const now = playing()
+      if (!now) return
+      const why = whyNotUpgrade(upgraderFrom(now), kind)
+      if (why) say(why, true)
+      else send({ type: 'upgrade', kind })
+    },
+    /** Shift and a kind's number, while the list is open. False if it means something else. */
+    upgradeDigit(digit: number): boolean {
+      const now = playing()
+      const kind = now && menu === 'army' && !treeOpen && !shopOpen ? kindAt(roleOf(now.view), digit) : null
+      if (!kind || !isUnitKind(kind)) return false
+      controls.upgrade(kind)
+      return true
+    },
     /** R: turns what's being placed, and otherwise it's the ultimate. */
     pressR(pointer: Point | null): void {
       const now = playing()
@@ -607,8 +625,10 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       else selection.set([thing.id])
       lastClick = { kind: thing.wreck ? `wreck ${thing.kind}` : thing.kind, at: clicked }
       follow(now)
-      // the Core is where the Shop is
-      if (!add && thing.kind === 'core' && thing.team === now.view.you.team && panelsFor(roleOf(now.view)).includes('hero')) controls.toggleShop(true)
+      if (add || thing.kind !== 'core' || thing.team !== now.view.you.team) return
+      const opens = coreOpens(roleOf(now.view))
+      if (opens === 'shop') controls.toggleShop(true)
+      else if (opens === 'army') menu = 'army'
     },
     selectBox(from: Point, to: Point, add: boolean): void {
       const now = playing()

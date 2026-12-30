@@ -274,11 +274,27 @@ const boxOf = (kind: BodyKind): Box => {
   return role === 'champion' ? HERO : radius > 12 ? BIG : UNIT
 }
 
-export function drawBody(g: G, kind: BodyKind, look: Look, tier: number, marks: number, x: number, base: number, gear: readonly GearId[] = []): void {
+/** One gold diamond at its feet for each upgrade, as on its square beside training. */
+function upgradePips(g: G, kind: BodyKind, count: number): void {
+  const { radius } = bodyOf(kind)
+  const size = radius > 12 ? 4.6 : 3.6
+  for (let i = 0; i < count; i++) {
+    const x = (i - (count - 1) / 2) * size * 2.1
+    const y = Math.min(radius * 0.6 + size, 13)
+    const diamond = (by: number): void => polygon(g, [[x, y - by], [x + by, y], [x, y + by], [x - by, y]])
+    g.fillStyle = '#17130a'
+    diamond(size + 1.3)
+    g.fillStyle = GOLD
+    diamond(size)
+  }
+}
+
+export function drawBody(g: G, kind: BodyKind, look: Look, tier: number, marks: number, x: number, base: number, gear: readonly GearId[] = [], upgrades = 0): void {
   const shown = bodyOf(kind).role === 'champion' ? gradeOf(tier) : tier
-  const key = `${kind} ${look.color} ${shown} ${marks} ${[...gear].sort()}`
+  const key = `${kind} ${look.color} ${shown} ${marks} ${[...gear].sort()} ${upgrades}`
   stamp(g, key, boxOf(kind), 1.2, (to) => {
     PAINTERS[kind](to, look, (id) => hasMark(kind, marks, id), tier)
     drawGear(to, gear)
+    upgradePips(to, kind, upgrades)
   }, x, base)
 }

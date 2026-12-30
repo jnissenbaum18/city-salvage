@@ -26,7 +26,8 @@ import { inReach, isEnemy, keepsToItself, strike } from './combat.ts'
 import { gapTo, SAME, snap, wins } from './geometry.ts'
 import { handIn, pickUp, reachesInto, trade } from './inventory.ts'
 import { halt, type Trip } from './movement.ts'
-import { isBuilt, reachOf, speedOf } from './stats.ts'
+import { healOf, isBuilt, reachOf, speedOf } from './stats.ts'
+import { patientsOf } from './upgrades.ts'
 import { canSee } from './vision.ts'
 
 const FIGHT = TUNING.fight
@@ -299,6 +300,22 @@ function stepsBack(world: World, body: Body, target: Entity): boolean {
   return true
 }
 
+/** So many of them, the worst first. */
+function mostHurt(those: readonly Body[], count: number, forward: number): Body[] {
+  const left = [...those]
+  const found: Body[] = []
+  while (found.length < count && left.length) {
+    let worst = left[0]!
+    for (const other of left) {
+      const by = other.health / other.maxHealth - worst.health / worst.maxHealth
+      if (by < -SAME || (by <= SAME && wins(other, worst, forward))) worst = other
+    }
+    found.push(worst)
+    left.splice(left.indexOf(worst), 1)
+  }
+  return found
+}
+
 /** Heals whoever is most hurt in reach, walks to the hurt near by, and otherwise does as it's told. */
 function actHealer(world: World, body: Body, team: TeamId, trips: Trip[]): void {
   const { heal, radius } = bodyOf(body.kind)
@@ -315,8 +332,7 @@ function actHealer(world: World, body: Body, team: TeamId, trips: Trip[]): void 
     body.task = { do: 'attackMove', to: standingSpot(groundFor(world, body), at, radius, body) }
     body.errand = null
   }
-  let near: Body | null = null
-  let worst: number = rules.below
+  const inHand: Body[] = []
   let far: Body | null = null
   let farGap: number = rules.walksFor
   for (const other of world.entities.values()) {
@@ -324,24 +340,24 @@ function actHealer(world: World, body: Body, team: TeamId, trips: Trip[]): void 
     const share = other.health / other.maxHealth
     if (share >= rules.below) continue
     const gap = gapTo(world.map, body, other)
-    if (gap <= heal!.reach) {
-      if (share < worst - SAME || (near && share <= worst + SAME && wins(other, near, forward))) {
-        near = other
-        worst = share
-      }
-    } else if (gap < farGap - SAME || (far && gap <= farGap + SAME && wins(other, far, forward))) {
+    if (gap <= heal!.reach) inHand.push(other)
+    else if (gap < farGap - SAME || (far && gap <= farGap + SAME && wins(other, far, forward))) {
       if (body.task.do === 'hold') continue
       far = other
       farGap = gap
     }
   }
+  const patients = mostHurt(inHand, patientsOf(world, body), forward)
+  const [near] = patients
   if (near) {
     if (body.destination || body.errand) halt(body)
     body.facing = Math.atan2(near.y - body.y, near.x - body.x)
     if (body.readyAt > world.tick) return
     body.readyAt = world.tick + ticks(heal!.cooldown)
-    world.heals.push({ to: near.id, amount: heal!.amount })
-    world.happened.push({ type: 'healed', at: { x: near.x, y: near.y }, team })
+    for (const { id, x, y } of patients) {
+      world.heals.push({ to: id, amount: healOf(world, body) })
+      world.happened.push({ type: 'healed', at: { x, y }, team })
+    }
     return
   }
   if (far) {

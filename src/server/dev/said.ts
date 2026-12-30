@@ -23,6 +23,7 @@ export function said(act: DevAct): string {
     case 'swap': return `changed which ${act.slot.toUpperCase()} is used`
     case 'gear': return `gave or took ${GEAR[act.gear].name}`
     case 'dropGear': return 'took items'
+    case 'upgrade': return `${act.take ? 'took back' : 'gave'} an upgrade for ${act.kind ? `${bodyOf(act.kind).name}s` : 'every Unit'}`
     case 'ready': return 'made abilities ready'
     case 'quick': return `turned waiting for abilities ${act.on ? 'off' : 'on'}`
     case 'free': return `turned free buying ${act.on ? 'on' : 'off'}`

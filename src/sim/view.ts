@@ -4,7 +4,7 @@
 //   once seen     the ground: Nodes, rocks and Camp places, by tile
 //   by sight      whatever stands or moves, how built it is, what's on a Belt or the ground
 //   the Team's    its store of goods, what's inside its buildings, and its Players' Gear (which the other Team sees on a Champion in sight)
-//   the Player's  gold, XP, inventory, population, Rally points, and where they're going
+//   the Player's  gold, XP, inventory, population, Rally points, where they're going, and their army's upgrades (which everyone sees on a Unit in sight)
 
 import { TEAMS, ticks, type EntityId, type PlayerId, type Point, type Side, type TeamId } from './basics.ts'
 import { MADE, type AbilityKind, type Loadout, type Slot } from './content/abilities.ts'
@@ -19,6 +19,7 @@ import { TUNING } from './content/tuning.ts'
 import { worldSize, type Grid } from './map/shape.ts'
 import type { Land } from './map/types.ts'
 import type { Dir } from './shared/tiles.ts'
+import { boughtOf, type Upgrades } from './shared/upgrades.ts'
 import { formedAmong, inFormation } from './systems/formations.ts'
 import { toNextLevel } from './systems/rewards.ts'
 import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, speedOfJob, teamLevelOf } from './systems/stats.ts'
@@ -54,6 +55,8 @@ export type Seen = {
   together?: boolean
   /** The formation that counts for it now. The other Team's, only with enough of them in sight to tell. Army Units only. */
   formed?: FormationKind | null
+  /** Army Units only: how many upgrades it has. */
+  upgrades?: number
   /** Champions only. */
   gear?: GearId[]
   /** Buildings only. */
@@ -130,6 +133,7 @@ export type View = {
     /** With what was paid, which is nobody else's to know. */
     gear: Held[]
     gearReady: Partial<Record<GearWait, number>>
+    upgrades: Upgrades
     abilities: Loadout
     ready: Record<Slot, number>
   }
@@ -230,6 +234,7 @@ export function viewFor(world: World, id: PlayerId): View {
       destination: going ? rounded(going) : null,
       gear: player.gear.map((held) => ({ ...held })),
       gearReady: { ...player.gearReady },
+      upgrades: { ...player.upgrades },
       abilities: { ...player.abilities },
       ready: { ...player.ready },
     },
@@ -308,6 +313,7 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
       seen.formation = entity.formation
       seen.together = entity.together
     }
+    if (bodyOf(entity.kind).role === 'army') seen.upgrades = boughtOf(world.players.get(owner!)?.upgrades ?? {}, entity.kind)
     if (bodyOf(entity.kind).role === 'army') seen.formed = (team === to.id ? inFormation(world, entity) : formed.has(id)) ? entity.formation : null
     const player = owner === null || bodyOf(entity.kind).role !== 'champion' ? null : world.players.get(owner)
     if (player) Object.assign(seen, carriedBy(player))

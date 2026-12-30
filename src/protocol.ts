@@ -16,6 +16,7 @@ import { DIRS, type Dir, type Tile } from './sim/shared/tiles.ts'
 import type { CombatTest } from './sim/content/combat-test.ts'
 import { TUNING } from './sim/content/tuning.ts'
 import type { GameMap } from './sim/map/types.ts'
+import { UNIT_KINDS, type UnitKind } from './sim/content/upgrades.ts'
 import type { Order } from './sim/orders.ts'
 import type { View } from './sim/view.ts'
 import type { Sharing } from './sharing-state.ts'
@@ -108,6 +109,7 @@ const order = tagged<Order>({
   untrain: { from: id, job: whole(1, Number.MAX_SAFE_INTEGER) },
   rally: { to: point, at: maybe(id) },
   talent: { talent: oneOf<TalentId>(...TALENT_IDS) },
+  upgrade: { kind: oneOf<UnitKind>(...UNIT_KINDS) },
   buyGear: { gear },
   sellGear: { gear },
   pressGear: { button: oneOf<GearButton>('jump'), to: point },

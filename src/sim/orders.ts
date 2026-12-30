@@ -9,6 +9,7 @@ import { bodyOf, type BodyKind, type BuildingKind } from './content/kinds.ts'
 import type { Item } from './content/items.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
+import type { UnitKind } from './content/upgrades.ts'
 import { standingSpot } from './map/paths.ts'
 import { keepsFacing, marchTogether, rowsFor, wayTo } from './shared/sending.ts'
 import { abilityOn } from './shared/gear.ts'
@@ -22,6 +23,7 @@ import { halt, setOff, type Trip } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
 import { asSent, changeFormation, lags } from './systems/regroup.ts'
 import { buyGear, sellGear } from './systems/shop.ts'
+import { buyUpgrade } from './systems/upgrades.ts'
 import { canSee } from './systems/vision.ts'
 import { championOf, type Body, type Player, type World } from './world.ts'
 
@@ -51,6 +53,8 @@ export type Order =
   /** Without `at`, for the Core and all their Barracks. */
   | { type: 'rally'; to: Point; at?: EntityId }
   | { type: 'talent'; talent: TalentId }
+  /** The next one for this kind of their Units, from anywhere. */
+  | { type: 'upgrade'; kind: UnitKind }
   /** At the Shop, with every part it still lacks. */
   | { type: 'buyGear'; gear: GearId }
   | { type: 'sellGear'; gear: GearId }
@@ -192,6 +196,7 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
     case 'untrain': return untrain(world, player, order.from, order.job)
     case 'rally': return setRally(world, player, order.to, order.at)
     case 'talent': return buyTalent(world, player, order.talent)
+    case 'upgrade': return buyUpgrade(world, player, order.kind)
     case 'buyGear': return buyGear(world, player, order.gear)
     case 'sellGear': return sellGear(world, player, order.gear)
     case 'make': return make(world, player, order.kind, order.count)

@@ -145,7 +145,8 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     }
     if (event.repeat || event.altKey) return
     const digit = /^Digit([1-9])$/.exec(event.code)
-    if (digit) {
+    if (event.shiftKey && !event.ctrlKey && !event.metaKey && /^Digit\d$/.test(event.code) && controls.upgradeDigit(Number(event.code.slice(5)))) event.preventDefault()
+    else if (digit) {
       event.preventDefault()
       pressDigit(Number(digit[1]), event.ctrlKey || event.metaKey)
     } else {

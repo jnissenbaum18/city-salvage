@@ -98,7 +98,7 @@ export function offersFor(known: Known): Offer[] {
   }
   for (const { kind, key, only } of TRAIN_KEYS) {
     const { name, population = 0 } = bodyOf(kind)
-    const price = priceOf(picks, kind)
+    const price = priceOf(picks, kind, view.you.upgrades)
     offers.push({
       menu: 'army', kind, key, only: only === true, name, price,
       locked: whyUntrainable(picks, kind),

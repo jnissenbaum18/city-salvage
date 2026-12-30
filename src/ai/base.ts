@@ -5,11 +5,13 @@ import { GOODS, type Item } from '../sim/content/items.ts'
 import { BUILDING_KINDS, bodyOf, buildingOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import type { HeroKind } from '../sim/content/heroes.ts'
 import { BRANCHES, stepsOf, type Branch, type Talent } from '../sim/content/talents.ts'
+import { UNIT_KINDS, type UnitKind } from '../sim/content/upgrades.ts'
 import { areaCentre } from '../sim/map/shape.ts'
 import { whyNotPlace } from '../sim/shared/placement.ts'
 import { addPrice, priced, priceOf, repairPrice, whyShort, type Price } from '../sim/shared/prices.ts'
 import { dealFor, goalFor, nextToward, shopperFrom, whyNotGear, type Shopper } from '../sim/shared/shop.ts'
 import { stepsIn, whyLocked, whyNotBuy, whyUntrainable, type Picks } from '../sim/shared/talents.ts'
+import { upgraderFrom, whyNotUpgrade } from '../sim/shared/upgrades.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
 import { areaOf, centreOf, indexOf, tilesOf, type Tile } from '../sim/shared/tiles.ts'
 import type { Order } from '../sim/orders.ts'
@@ -340,6 +342,16 @@ export function buyAtShop(look: Look, saving: Price | null): Price | null {
   return GOODS.some((good) => shopper.goods[good] < price[good]) ? null : priced({ gold: price.gold + spareOf(look.mind) })
 }
 
+/** Once it has an army, and with gold to spare, so that training comes first: the next upgrade for the kind it has most of. */
+export function buyUpgrades({ known, send, army }: Look, saving: Price | null): void {
+  const size = (kind: UnitKind): number => army.filter((unit) => unit.kind === kind).length * (bodyOf(kind).population ?? 0)
+  if (saving || known.view.you.population < AI.upgrades.population) return
+  const upgrader = upgraderFrom(known)
+  const having = { ...upgrader, gold: upgrader.gold - AI.upgrades.spare }
+  const may = UNIT_KINDS.filter((kind) => size(kind) >= AI.upgrades.ofKind && !whyNotUpgrade(having, kind))
+  if (may.length) send({ type: 'upgrade', kind: may.reduce((best, kind) => (size(kind) > size(best) ? kind : best)) })
+}
+
 /** Trains with what isn't being saved. */
 export function trainUnits({ known, seconds, send, army }: Look, saving: Price | null): void {
   const { you, base } = known.view
@@ -364,7 +376,7 @@ export function trainUnits({ known, seconds, send, army }: Look, saving: Price |
     // at the Core it never waits behind anyone, so that a person isn't far down the queue
     const at = open ?? (core && !queue(core).some((job) => job.kind === kind) ? core : null)
     if (!at) continue
-    const price = priceOf(known.me.picks, kind)
+    const price = priceOf(known.me.picks, kind, you.upgrades)
     if (whyShort(you.gold, base, price)) continue
     if (you.population >= minimum && (you.gold - price.gold < keep.gold || GOODS.some((good) => price[good] > 0 && base[good] - price[good] < keep[good])))
       continue

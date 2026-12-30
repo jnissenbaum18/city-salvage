@@ -149,7 +149,7 @@ export function drawMatch(g: G, scene: Scene): void {
     const nod = orders.nod(entity.id, at, scene)
     if (nod) lean(g, at, nod)
     if (stats.attack && stats.role !== 'monster') weapon(g, at, nod?.angle ?? entity.facing, stats.role === 'champion')
-    const picture = (): void => drawBody(g, entity.kind as BodyKind, ownerLook(view, entity.team, entity.owner), entity.tier, entity.marks, at.x, at.y * SLANT, entity.gear)
+    const picture = (): void => drawBody(g, entity.kind as BodyKind, ownerLook(view, entity.team, entity.owner), entity.tier, entity.marks, at.x, at.y * SLANT, entity.gear, entity.upgrades)
     picture()
     const lit = orders.flash(entity.id, now)
     if (lit) {

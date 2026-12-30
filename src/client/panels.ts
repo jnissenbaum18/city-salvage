@@ -23,6 +23,9 @@ export const numberOf = (role: Branch | null, kind: BodyKind): number => (armyNu
 
 export const kindAt = (role: Branch | null, digit: number): BodyKind | null => ARMY_KINDS.find((kind) => numberOf(role, kind) === digit) ?? null
 
+/** What clicking your own Core opens besides picking it: the Hero's Shop, or the list where the Army trains and buys upgrades. */
+export const coreOpens = (role: Branch | null): 'shop' | 'army' | null => (panelsFor(role).includes('hero') ? 'shop' : role === 'army' ? 'army' : null)
+
 /** Where a menu opens. What you carry opens beside any of them. */
 export const panelOfMenu = (menu: MenuName): Branch | null => (menu === 'items' ? null : menu === 'army' ? 'army' : 'engineer')
 

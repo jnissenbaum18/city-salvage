@@ -6,6 +6,7 @@ import type { EntityId, PlayerId, Point, TeamId } from './sim/basics.ts'
 import { GEAR_IDS, type GearId } from './sim/content/gear.ts'
 import { HEROES, type HeroKind } from './sim/content/heroes.ts'
 import { BODY_KINDS, BUILDING_KINDS, type Kind } from './sim/content/kinds.ts'
+import { UNIT_KINDS, type UnitKind } from './sim/content/upgrades.ts'
 import { DIRS, type Dir } from './sim/shared/tiles.ts'
 
 /** Times the usual, on top of the match's own speed. */
@@ -39,6 +40,8 @@ export type DevAct =
   | { type: 'gear'; who: PlayerId[]; gear: GearId }
   /** Takes away the one in this place. Null is all of them. */
   | { type: 'dropGear'; who: PlayerId[]; at: number | null }
+  /** Gives the next upgrade for a kind of Unit, or takes the last back. Null is every kind. */
+  | { type: 'upgrade'; who: PlayerId[]; kind: UnitKind | null; take: boolean }
   /** Every ability, and whatever Gear waits for, can be used at once: now, or all the time. */
   | { type: 'ready'; who: PlayerId[] }
   | { type: 'quick'; who: PlayerId[]; on: boolean }
@@ -119,6 +122,7 @@ const ACTS: Parameters<typeof tagged<DevAct>>[0] = {
   swap: { who, slot: oneOf<'e' | 'r'>('e', 'r') },
   gear: { who, gear: oneOf<GearId>(...GEAR_IDS) },
   dropGear: { who, at: orNull(whole(0, 20)) },
+  upgrade: { who, kind: orNull(oneOf<UnitKind>(...UNIT_KINDS)), take: yes },
   ready: { who },
   quick: { who, on: yes },
   free: { who, on: yes },
