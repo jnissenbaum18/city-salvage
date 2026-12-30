@@ -35,11 +35,14 @@ type OnMap = {
 
 /** What a body was told to do. Only its owner is ever told. */
 export type Task =
-  | { do: 'idle' }
-  | { do: 'move'; to: Point; march?: number }
-  /** `march` is who it was sent with: only they share a search when they set off again. */
-  | { do: 'attackMove'; to: Point; march?: number }
+  /** In a row: how it stands there, and until when it goes back to its very place. */
+  | { do: 'idle'; facing?: number; tidyUntil?: number }
+  | { do: 'move'; to: Point; march?: number; facing?: number }
+  /** `march` is who it was sent with: only they share a search when they set off again. `facing` is how it stands once there. */
+  | { do: 'attackMove'; to: Point; march?: number; facing?: number }
   | { do: 'attack'; target: EntityId }
+  /** Keeps its place, and fights only what comes in reach. */
+  | { do: 'hold' }
   /** A Champion building or repairing. */
   | { do: 'work'; target: EntityId }
   /** A Champion carrying its inventory into a building. */

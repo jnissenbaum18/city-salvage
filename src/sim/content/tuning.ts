@@ -26,6 +26,36 @@ export const TUNING = {
   pushSideways: 0.3,
   /** A group sent somewhere stands this far apart. */
   formation: 30,
+  /** Friends keep this much between them, and that much where one stands above the other on the map, which is seen at a slant. */
+  elbowRoom: { beside: 5, above: 12 },
+  /** Pushing apart is worked out this many times a tick, so that a crowd comes apart as a pair does. */
+  pushes: 2,
+  /** A group sent to fight, or along a line somebody drew. */
+  rows: {
+    /** Whoever hits from this far stands behind those who don't. */
+    shootersReach: 100,
+    /** Between one and the next in a row, and between rows, from edge to edge. */
+    space: 12,
+    /** In a row that runs up the map, this share of their own widths more. */
+    upright: 0.35,
+    deep: 16,
+    /** Along a longer line than they need, they spread out to this and no further. */
+    widest: 70,
+    /** Without a line, how many times as wide as it's deep, about. */
+    wide: 1.6,
+    /** Sent no further than this, a group faces its Team's way. */
+    near: 40,
+    /** Anything shorter isn't a line. */
+    shortestLine: 40,
+    /** On an attack-move: whoever is ahead of its place slows for the others, down to this share of the pace, */
+    waits: 0.5,
+    /** which it's at once this far ahead. Whoever is behind goes as much faster, if it can. */
+    waitsWithin: 60,
+    /** Someone this much further behind than the first catches up at its own speed, and nobody waits for it. */
+    straggler: 200,
+    /** Once there, for this long they find their way back to their own places as others walk through. */
+    tidyFor: 8,
+  },
 
   fight: {
     /** How often a body looks for something to fight. */
@@ -47,7 +77,10 @@ export const TUNING = {
     returnBeyond: 60,
     returnWithin: 30,
     /** An attack-move is done this near its end. */
-    attackMoveWithin: 26,
+    attackMoveWithin: 5,
+    /** On Hold or new in a row, it walks back when pushed this far from its place, to this near. */
+    placeBeyond: 8,
+    placeWithin: 4,
     /** A chase is searched again no more often than this, once the target has moved this far. */
     chaseEvery: 0.2,
     chaseMoved: 24,

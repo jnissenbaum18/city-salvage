@@ -2,25 +2,13 @@
 
 import { distance, type Point } from '../basics.ts'
 import { bodyOf, buildingOf } from '../content/kinds.ts'
-import { worldSize, type Grid } from '../map/shape.ts'
+import type { Grid } from '../map/shape.ts'
 import type { Entity } from '../world.ts'
+
+export { snap } from '../shared/standing.ts'
 
 /** Near enough to equal. */
 export const SAME = 1e-6
-
-const FINE = 1024 // places in a pixel
-
-/**
- * Onto a very fine grid that is the same turned half round. Without it a rounding error in the last digit of a
- * float grows in a jostling crowd until mirrored fights come out different, and a Team is favored by arithmetic.
- */
-export function snap(grid: Grid, point: Point): void {
-  const { width, height } = worldSize(grid)
-  point.x = width / 2 + evenly(point.x - width / 2)
-  point.y = height / 2 + evenly(point.y - height / 2)
-}
-
-const evenly = (value: number): number => (Math.sign(value) * Math.round(Math.abs(value) * FINE)) / FINE
 
 /** From a point to the edge of a thing. */
 export function gapTo(grid: Grid, from: Point, thing: Entity): number {

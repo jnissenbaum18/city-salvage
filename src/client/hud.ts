@@ -17,6 +17,7 @@ import { createTrainingStrip } from './training.ts'
 import { TEAM_LOOK } from './look.ts'
 import type { Selection } from './selection.ts'
 import { createSides } from './sides.ts'
+import { holdButton, soldiersIn } from './stance.ts'
 import { createTree } from './tree.ts'
 import { waveNote, waveText } from './wave-marks.ts'
 
@@ -29,7 +30,7 @@ const listed = (counts: Counts): string =>
 function modeText(mode: Mode): string {
   if (!mode) return ''
   switch (mode.aim) {
-    case 'attackMove': return 'Click where to attack. Right-click cancels'
+    case 'attackMove': return 'Click where to attack, or drag a line. Right-click cancels'
     case 'cast': return 'Click where to aim. Right-click cancels'
     case 'rally': return 'Click where new Units should go'
     case 'put': return `Click a building that uses ${ITEM_NAMES[mode.item]}. They're marked green. Right-click puts it back`
@@ -251,11 +252,16 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     }
     const tick = Math.floor(view.tick / TICKS_PER_SECOND)
     const locked = chosen.some((entity) => entity.inside?.lockedUntil)
-    showSelected([chosen.map((e) => [e.id, e.health, e.maxHealth, e.built, e.inside]), view.you.player, locked ? tick : 0, bags.dragging(), chosen.length === 1 && controls.opened() ? view.base : null], (): Child[] => {
+    const soldiers = soldiersIn(view, selection.has)
+    const stance = (): Child => soldiers.length > 0 && holdButton(soldiers, () => {
+      controls.hold()
+      changed()
+    })
+    showSelected([chosen.map((e) => [e.id, e.health, e.maxHealth, e.built, e.inside, e.holding]), view.you.player, locked ? tick : 0, bags.dragging(), chosen.length === 1 && controls.opened() ? view.base : null], (): Child[] => {
       if (chosen.length > 1) {
         const counts = new Map<string, number>()
         for (const { kind } of chosen) counts.set(kindOf(kind).name, (counts.get(kindOf(kind).name) ?? 0) + 1)
-        return [el('h4', '', `${chosen.length} selected`), el('small', '', [...counts].map(([name, n]) => (n > 1 ? `${n} ${name}s` : name)).join(', '))]
+        return [el('h4', '', `${chosen.length} selected`), el('small', '', [...counts].map(([name, n]) => (n > 1 ? `${n} ${name}s` : name)).join(', ')), stance()]
       }
       const entity = chosen[0]!
       const stats = kindOf(entity.kind)
@@ -270,6 +276,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
         lines.push(el('small', '', `Being built: ${Math.round(entity.built * 100)}%. Right-click it with your Champion to help`))
         return lines
       }
+      lines.push(stance())
       const recipe = stats.shape === 'building' && entity.team === view.you.team ? recipeText(entity.kind as BuildingKind) : null
       if (recipe) lines.push(el('small', 'recipe', recipe))
       if (entity.inside && stats.shape === 'building' && stats.trains) lines.push(...queue(entity, entity.inside.jobs, view))

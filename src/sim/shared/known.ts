@@ -1,11 +1,12 @@
 // A View, arranged for asking about the map. The browser and the computer players both use it, and it knows nothing a View doesn't.
 
 import type { EntityId, PlayerId, Point, TeamId } from '../basics.ts'
-import { kindOf, type BuildingKind } from '../content/kinds.ts'
+import { buildingOf, kindOf, type BuildingKind } from '../content/kinds.ts'
 import type { GameMap } from '../map/types.ts'
 import type { PublicPlayer, Seen, View } from '../view.ts'
 import type { Site } from './placement.ts'
 import type { LineWorld } from './routes.ts'
+import { createTerrain, type Terrain } from './standing.ts'
 import { areaOf, indexOf, onGrid, tilesOf, type Dir, type Tile } from './tiles.ts'
 
 export type KnownStanding = {
@@ -33,6 +34,8 @@ export type Known = {
   standingOn(tile: number): KnownStanding | null
   site(): Site
   lines(): LineWorld
+  /** Where your Team can walk, as far as it knows. */
+  ground(): Terrain
 }
 
 export function knownFrom(view: View, map: GameMap): Known {
@@ -60,6 +63,7 @@ export function knownFrom(view: View, map: GameMap): Known {
   const champion = byId.get(view.you.champion) ?? null
   const standingOn = (tile: number): KnownStanding | null => standing.get(tile) ?? null
   let site: Site | null = null
+  let ground: Terrain | null = null
 
   return {
     view,
@@ -89,6 +93,10 @@ export function knownFrom(view: View, map: GameMap): Known {
       return site
     },
     lines: () => ({ map, team: view.you.team, standingOn }),
+    ground() {
+      const inTheWay = ({ kind, team, built }: KnownStanding): boolean => built && !buildingOf(kind).flat && !(buildingOf(kind).ownPass && team === view.you.team)
+      return (ground ??= createTerrain(map, buildings.filter(inTheWay).map((it) => areaOf(map, it.kind, it))))
+    },
   }
 }
 

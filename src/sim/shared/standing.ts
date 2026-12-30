@@ -1,0 +1,126 @@
+// Where a body can stand, and the nearest place to a point that it can. Rocks and buildings are solid. Nodes aren't: you walk through forests.
+
+import { distance, type Area, type Point } from '../basics.ts'
+import { worldSize, type Grid } from '../map/shape.ts'
+import type { GameMap } from '../map/types.ts'
+
+const SAME = 1e-6
+
+export type Terrain = Grid & {
+  /** 1 where nothing can stand, by tile index. */
+  solid: Uint8Array
+  /** 1 where there's nothing solid or off the map in any tile round this one, so any body can stand. */
+  roomy: Uint8Array
+}
+
+export const tileCount = (grid: Grid): number => grid.width * grid.height
+export const inMap = (grid: Grid, tx: number, ty: number): boolean => tx >= 0 && ty >= 0 && tx < grid.width && ty < grid.height
+export const tileIndex = (grid: Grid, tx: number, ty: number): number => ty * grid.width + tx
+
+export function tileAt(grid: Grid, { x, y }: Point): number {
+  const tx = Math.min(grid.width - 1, Math.max(0, Math.floor(x / grid.tile)))
+  const ty = Math.min(grid.height - 1, Math.max(0, Math.floor(y / grid.tile)))
+  return tileIndex(grid, tx, ty)
+}
+
+export const tileCentre = (grid: Grid, tile: number): Point => ({
+  x: ((tile % grid.width) + 0.5) * grid.tile,
+  y: (Math.floor(tile / grid.width) + 0.5) * grid.tile,
+})
+
+/** `buildings` are the ones standing on it besides the Cores, whose places are part of the map. */
+export function createTerrain(map: GameMap, buildings: readonly Area[] = []): Terrain {
+  const solid = new Uint8Array(tileCount(map))
+  for (const area of [...map.rocks, ...map.cores, ...buildings])
+    for (let y = area.y; y < area.y + area.h; y++)
+      for (let x = area.x; x < area.x + area.w; x++)
+        if (inMap(map, x, y)) solid[tileIndex(map, x, y)] = 1
+  return { width: map.width, height: map.height, tile: map.tile, solid, roomy: roomyTiles(map, solid) }
+}
+
+function roomyTiles(grid: Grid, solid: Uint8Array): Uint8Array {
+  const roomy = new Uint8Array(tileCount(grid))
+  for (let y = 1; y < grid.height - 1; y++) {
+    for (let x = 1; x < grid.width - 1; x++) {
+      let free = true
+      for (let ny = y - 1; ny <= y + 1 && free; ny++)
+        for (let nx = x - 1; nx <= x + 1 && free; nx++) if (solid[tileIndex(grid, nx, ny)]) free = false
+      if (free) roomy[tileIndex(grid, x, y)] = 1
+    }
+  }
+  return roomy
+}
+
+/** Whether a round body can be here without overlapping anything solid or leaving the map. */
+export function canStand(terrain: Terrain, { x, y }: Point, radius: number): boolean {
+  const { width, height, tile: size } = terrain
+  // most of the map, answered at once. Straight-line checks ask this thousands of times a tick
+  if (x >= 0 && y >= 0 && x < width * size && y < height * size && radius <= size && terrain.roomy[Math.floor(y / size) * width + Math.floor(x / size)]) return true
+  if (x < radius || y < radius || x > width * size - radius || y > height * size - radius) return false
+  for (let ty = Math.floor((y - radius) / size); ty <= Math.floor((y + radius) / size); ty++) {
+    for (let tx = Math.floor((x - radius) / size); tx <= Math.floor((x + radius) / size); tx++) {
+      if (!inMap(terrain, tx, ty) || !terrain.solid[tileIndex(terrain, tx, ty)]) continue
+      const dx = x - Math.max(tx * size, Math.min(x, (tx + 1) * size))
+      const dy = y - Math.max(ty * size, Math.min(y, (ty + 1) * size))
+      if (dx * dx + dy * dy < radius * radius) return false
+    }
+  }
+  return true
+}
+
+// Every tie is broken as seen by the walker, so that mirrored Orders give mirrored walks: one heading
+// backwards across the map is worked out on the map turned half round, and turned back.
+export const backwards = (from: Point, to: Point): boolean => to.x < from.x || (to.x === from.x && to.y < from.y)
+export const turnedTerrain = (terrain: Terrain): Terrain => ({ ...terrain, solid: terrain.solid.slice().reverse(), roomy: terrain.roomy.slice().reverse() })
+export const turner = (terrain: Terrain) => {
+  const { width, height } = worldSize(terrain)
+  return ({ x, y }: Point): Point => ({ x: width - x, y: height - y })
+}
+
+/** The nearest place to `wanted` that a body can stand. Of equally near ones, the nearest to the walker. */
+export function standingSpot(terrain: Terrain, wanted: Point, radius: number, walker: Point): Point {
+  if (backwards(walker, wanted)) {
+    const turn = turner(terrain)
+    return turn(spotForwards(turnedTerrain(terrain), turn(wanted), radius, turn(walker)))
+  }
+  return spotForwards(terrain, wanted, radius, walker)
+}
+
+function spotForwards(terrain: Terrain, wanted: Point, radius: number, walker: Point): Point {
+  const point = {
+    x: Math.min(worldSize(terrain).width - radius, Math.max(radius, wanted.x)),
+    y: Math.min(worldSize(terrain).height - radius, Math.max(radius, wanted.y)),
+  }
+  if (canStand(terrain, point, radius)) return point
+  let best = point
+  let bestAway = Infinity
+  let bestWalk = Infinity
+  for (let tile = 0; tile < tileCount(terrain); tile++) {
+    if (terrain.solid[tile]) continue
+    const centre = tileCentre(terrain, tile)
+    // most are too far along one axis alone, which is much cheaper to tell
+    if (Math.abs(centre.x - point.x) > bestAway + SAME || Math.abs(centre.y - point.y) > bestAway + SAME) continue
+    const away = distance(centre, point)
+    if (away > bestAway + SAME) continue
+    const walk = distance(centre, walker)
+    if (away >= bestAway - SAME && walk >= bestWalk - SAME) continue
+    best = centre
+    bestAway = away
+    bestWalk = walk
+  }
+  return best
+}
+
+const FINE = 1024 // places in a pixel
+
+/**
+ * Onto a very fine grid that is the same turned half round. Without it a rounding error in the last digit of a
+ * float grows in a jostling crowd until mirrored fights come out different, and a Team is favored by arithmetic.
+ */
+export function snap(grid: Grid, point: Point): void {
+  const { width, height } = worldSize(grid)
+  point.x = width / 2 + evenly(point.x - width / 2)
+  point.y = height / 2 + evenly(point.y - height / 2)
+}
+
+const evenly = (value: number): number => (Math.sign(value) * Math.round(Math.abs(value) * FINE)) / FINE

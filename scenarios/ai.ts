@@ -159,6 +159,22 @@ export const ai: Scenarios = {
     check('something happened', world.entities.size > 40)
   },
 
+  'and their armies walk in rows, by the same Orders as anyone': () => {
+    const setup = [bot(0), bot(1)]
+    const world = createWorld(3, setup)
+    const { run, sent } = play(world, setup, 3)
+    let rows = 0
+    for (let i = 0; i < 420 && rows < 3; i++) {
+      run(1)
+      const groups = new Map<number, number>()
+      for (const it of world.entities.values())
+        if (it.shape === 'body' && it.task.do === 'attackMove' && it.task.facing !== undefined) groups.set(it.task.march!, (groups.get(it.task.march!) ?? 0) + 1)
+      rows = Math.max(0, ...groups.values())
+    }
+    check(`several in rows: ${rows}`, rows >= 3)
+    check('nothing but what a person sends', sent.every(({ order }) => order.type !== 'attackMove' || Object.keys(order).every((key) => ['type', 'to', 'units'].includes(key))))
+  },
+
   'and build their bases mirrored: everything with Ports faces as its Team does': () => {
     // long enough for an Archer Tower, and a line that crosses another
     const { world } = (threeEach ??= playThreeEach())

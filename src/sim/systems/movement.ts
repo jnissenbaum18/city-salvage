@@ -7,6 +7,7 @@ import { clearWalk, findPath, findPaths, standingSpot } from '../map/paths.ts'
 import { canStand } from '../map/terrain.ts'
 import { footingFor, groundFor, type Body, type Errand, type World } from '../world.ts'
 import { snap } from './geometry.ts'
+import { pacesOf } from './marching.ts'
 import { speedOf } from './stats.ts'
 
 export type Trip = {
@@ -63,16 +64,18 @@ export function tickMovement(world: World): void {
   for (const entity of world.entities.values()) if (entity.shape === 'body') bodies.push(entity)
 
   const before = bodies.map(({ x, y }) => ({ x, y }))
-  for (const body of bodies) walk(world, body)
+  const paces = pacesOf(world, bodies)
+  const paceOf = (body: Body): number => paces.get(body) ?? speedOf(world, body)
+  for (const body of bodies) walk(world, body, paceOf(body))
   separate(world, bodies)
   for (const body of bodies) snap(world.map, body)
-  bodies.forEach((body, i) => noticeHeldUp(world, body, before[i]!))
+  bodies.forEach((body, i) => noticeHeldUp(world, body, before[i]!, paceOf(body)))
 }
 
 export { speedOf }
 
-function walk(world: World, body: Body): void {
-  let left = speedOf(world, body) * TICK
+function walk(world: World, body: Body, speed: number): void {
+  let left = speed * TICK
   while (left > 1e-6 && body.path.length > 0) {
     const next = body.path[0]!
     const away = distance(body, next)
@@ -116,31 +119,56 @@ function apart(world: World, a: Body, b: Body): number {
  */
 function separate(world: World, bodies: Body[]): void {
   const radii = bodies.map((body) => bodyOf(body.kind).radius)
-  const px = new Float64Array(bodies.length)
-  const py = new Float64Array(bodies.length)
+  const near = closePairs(bodies, radii)
+  for (let push = 0; push < TUNING.pushes; push++) pushApart(world, bodies, radii, near, push === 0)
+}
+
+/** Who could touch whom this tick, by place in the list, so that pushing more than once costs little more. */
+function closePairs(bodies: readonly Body[], radii: readonly number[]): number[] {
+  const { elbowRoom, pushes } = TUNING
+  const pairs: number[] = []
   for (let i = 0; i < bodies.length; i++) {
     const a = bodies[i]!
-    const ra = radii[i]!
     for (let j = i + 1; j < bodies.length; j++) {
       const b = bodies[j]!
-      const rb = radii[j]!
-      const room = ra + rb
-      const dx = b.x - a.x
-      if (dx >= room || dx <= -room) continue
-      const dy = b.y - a.y
-      if (dy >= room || dy <= -room) continue
-      const away = Math.hypot(dx, dy)
-      if (away >= room) continue
-      const ux = away > 0.01 ? dx / away : apart(world, a, b)
-      const uy = away > 0.01 ? dy / away : 0
-      const forA = (rb * rb) / (ra * ra + rb * rb)
-      const x = (room - away) * (ux + uy * TUNING.pushSideways)
-      const y = (room - away) * (uy - ux * TUNING.pushSideways)
-      px[i]! -= x * forA
-      py[i]! -= y * forA
-      px[j]! += x * (1 - forA)
-      py[j]! += y * (1 - forA)
+      // each push moves neither of them further than its own width
+      const room = (radii[i]! + radii[j]!) * pushes + elbowRoom.above
+      if (Math.abs(b.x - a.x) < room && Math.abs(b.y - a.y) < room) pairs.push(i, j)
     }
+  }
+  return pairs
+}
+
+function pushApart(world: World, bodies: readonly Body[], radii: readonly number[], pairs: readonly number[], sideways: boolean): void {
+  const px = new Float64Array(bodies.length)
+  const py = new Float64Array(bodies.length)
+  const { beside, above } = TUNING.elbowRoom
+  for (let n = 0; n < pairs.length; n += 2) {
+    const i = pairs[n]!
+    const j = pairs[n + 1]!
+    const a = bodies[i]!
+    const b = bodies[j]!
+    const ra = radii[i]!
+    const rb = radii[j]!
+    const friends = a.team !== null && a.team === b.team
+    const most = ra + rb + (friends ? above : 0)
+    const dx = b.x - a.x
+    if (dx >= most || dx <= -most) continue
+    const dy = b.y - a.y
+    if (dy >= most || dy <= -most) continue
+    const away = Math.hypot(dx, dy)
+    const room = friends && away > 0.01 ? ra + rb + beside + (above - beside) * (Math.abs(dy) / away) : ra + rb
+    if (away >= room) continue
+    const ux = away > 0.01 ? dx / away : apart(world, a, b)
+    const uy = away > 0.01 ? dy / away : 0
+    const forA = (rb * rb) / (ra * ra + rb * rb)
+    const aside = sideways ? TUNING.pushSideways : 0
+    const x = (room - away) * (ux + uy * aside)
+    const y = (room - away) * (uy - ux * aside)
+    px[i]! -= x * forA
+    py[i]! -= y * forA
+    px[j]! += x * (1 - forA)
+    py[j]! += y * (1 - forA)
   }
   bodies.forEach((body, i) => {
     const x = px[i]!
@@ -152,12 +180,12 @@ function separate(world: World, bodies: Body[]): void {
   })
 }
 
-function noticeHeldUp(world: World, body: Body, before: Point): void {
+function noticeHeldUp(world: World, body: Body, before: Point, speed: number): void {
   const goal = body.destination
   if (!goal) return
   const next = body.path[0] ?? goal
   const gained = distance(before, next) - distance(body, next)
-  const step = speedOf(world, body) * TICK
+  const step = speed * TICK
   body.heldUp = gained < step * TUNING.heldUpBelow ? body.heldUp + TICK : Math.max(0, body.heldUp - TICK * TUNING.heldUpRecovers)
   if (body.heldUp < TUNING.heldUpSeconds) return
   if (distance(body, goal) < TUNING.heldUpWithin && body.path.length <= 1) arrive(body)

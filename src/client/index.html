@@ -157,6 +157,11 @@
   #held { position: fixed; z-index: 5; left: 0; top: 0; width: 36px; height: 36px; pointer-events: none; }
   #held img { width: 34px; height: 34px; filter: drop-shadow(0 3px 3px rgba(0,0,0,.5)); }
   #selected small { font-size: 11px; }
+  .stance { position: relative; display: grid; place-items: center; width: 34px; height: 30px; margin-top: 3px; padding: 0; background: linear-gradient(#2b3037, #14171b); border: 1px solid #4a525c; border-radius: 3px; }
+  .stance svg { width: 19px; height: 19px; fill: #f1f3f5; }
+  .stance kbd { position: absolute; left: 2px; top: 1px; font-size: 9px; color: var(--dim); }
+  .stance.on { border: 2px solid #f2c14e; }
+  .stance.on svg { fill: #f2c14e; }
   #selected .recipe { color: #d5dbe5; }
   .jobs { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; margin-top: 2px; }
   span.job { max-width: 100%; overflow: hidden; border-radius: 3px; background: #2c3443; color: var(--dim); text-overflow: ellipsis; white-space: nowrap; }
@@ -356,6 +361,7 @@
   <p>Destroy the other Team's Core. Everyone picks a hero for their Champion in the lobby, each with its own abilities and Hero talents, and spends points in three Branches: Hero, Army and Engineer. Each Level gives a point.</p>
   <p><b>Earning.</b> Every item a building makes gives 5 XP, at every step of a chain, and no gold. A Gold Mine gives gold and 10 XP. Kills give gold and XP, and hits give nothing. The earner keeps half, and the other half is shared over the Team.</p>
   <p><b>Army.</b> Your Core trains Units from the start: one of each kind at a time, for the whole Team, so a second Grunt waits its turn. What's training shows above the minimap. Click it there, or click the Core, to cancel yours. A Barracks (K) trains more at once. New Units go to your Rally point (Y).</p>
+  <p><b>In a fight.</b> Sent to attack (A), a group stands in rows: tough Units in front, shooters behind, then Healers and siege engines. Or draw the front row with the right button held: down to face right, up to face left.</p>
   <p><b>Factories.</b> Put a Quarry on rock, then drag Belts from it to a Masonry, and from there to your Core. A Lumber Camp beside a forest and a Sawmill do the same for planks. Green arrows are inputs and orange are outputs. Build only on free tiles your Team can see, and never on a forest.</p>
   <p><b>Items.</b> What's in a building you remove goes into your inventory, which holds 20. If it doesn't fit, it can't be removed. <b>I</b> opens it. Click any of your Team's buildings to see inside it, and drag between the two: coal into a Smelter, say, or iron out of it. Your Champion carries it there. Or right-click a building to hand in everything it takes. What's in a destroyed building lands on the ground: right-click it to pick it up.</p>
   <p><b>Walls</b> are made of stone in your inventory (I), beside your Core or a Storage. Carry them, and drag to set them down anywhere near your Champion (L). Remove one that isn't damaged to take it up again.</p>
@@ -372,6 +378,8 @@
     <dt>1 / 2 / 3</dt><dd>Champion, army, Builders</dd>
     <dt>Ctrl+4 to 9</dt><dd>save a group</dd>
     <dt>A / S</dt><dd>attack-move, stop</dd>
+    <dt>H</dt><dd>hold: selected Units keep their place, and fight only what comes in reach</dd>
+    <dt>Right-drag</dt><dd>draw the line they stand along. After A, drag with the left button</dd>
     <dt>Y / X</dt><dd>Rally point, remove</dd>
     <dt>P</dt><dd>pause for everyone</dd>
     <dt>Space / F</dt><dd>find or follow your Champion</dd>

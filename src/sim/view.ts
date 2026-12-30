@@ -41,6 +41,8 @@ export type Seen = {
   /** How it looks: shared/looks.ts. */
   tier: number
   marks: number
+  /** Your own Units only: told to Hold. */
+  holding?: boolean
   /** Champions only. */
   gear?: Record<GearKind, number>
   /** Buildings only. */
@@ -276,6 +278,7 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
     ...lookOf(world, entity, levels),
   }
   if (entity.shape === 'body') {
+    if (owner === viewer) seen.holding = entity.task.do === 'hold'
     const player = owner === null || bodyOf(entity.kind).role !== 'champion' ? null : world.players.get(owner)
     if (player) seen.gear = { ...player.gear }
     return seen

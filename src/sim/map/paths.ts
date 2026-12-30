@@ -1,7 +1,9 @@
 // Finding a way round rocks and buildings.
 
 import { distance, type Point } from '../basics.ts'
-import { canStand, inMap, tileAt, tileCentre, tileCount, tileIndex, worldSize, type Terrain } from './terrain.ts'
+import { backwards, canStand, inMap, standingSpot, tileAt, tileCentre, tileCount, tileIndex, turnedTerrain, turner, type Terrain } from '../shared/standing.ts'
+
+export { standingSpot }
 
 const AROUND = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]] as const
 const SAME = 1e-6
@@ -15,49 +17,6 @@ export function clearWalk(terrain: Terrain, from: Point, to: Point, radius: numb
     if (!canStand(terrain, at, radius)) return false
   }
   return true
-}
-
-// Every tie is broken as seen by the walker, so that mirrored Orders give mirrored walks: one heading
-// backwards across the map is worked out on the map turned half round, and turned back.
-const backwards = (from: Point, to: Point): boolean => to.x < from.x || (to.x === from.x && to.y < from.y)
-const turnedTerrain = (terrain: Terrain): Terrain => ({ ...terrain, solid: terrain.solid.slice().reverse(), roomy: terrain.roomy.slice().reverse() })
-const turner = (terrain: Terrain) => {
-  const { width, height } = worldSize(terrain)
-  return ({ x, y }: Point): Point => ({ x: width - x, y: height - y })
-}
-
-/** The nearest place to `wanted` that a body can stand. Of equally near ones, the nearest to the walker. */
-export function standingSpot(terrain: Terrain, wanted: Point, radius: number, walker: Point): Point {
-  if (backwards(walker, wanted)) {
-    const turn = turner(terrain)
-    return turn(spotForwards(turnedTerrain(terrain), turn(wanted), radius, turn(walker)))
-  }
-  return spotForwards(terrain, wanted, radius, walker)
-}
-
-function spotForwards(terrain: Terrain, wanted: Point, radius: number, walker: Point): Point {
-  const point = {
-    x: Math.min(worldSize(terrain).width - radius, Math.max(radius, wanted.x)),
-    y: Math.min(worldSize(terrain).height - radius, Math.max(radius, wanted.y)),
-  }
-  if (canStand(terrain, point, radius)) return point
-  let best = point
-  let bestAway = Infinity
-  let bestWalk = Infinity
-  for (let tile = 0; tile < tileCount(terrain); tile++) {
-    if (terrain.solid[tile]) continue
-    const centre = tileCentre(terrain, tile)
-    // most are too far along one axis alone, which is much cheaper to tell
-    if (Math.abs(centre.x - point.x) > bestAway + SAME || Math.abs(centre.y - point.y) > bestAway + SAME) continue
-    const away = distance(centre, point)
-    if (away > bestAway + SAME) continue
-    const walk = distance(centre, walker)
-    if (away >= bestAway - SAME && walk >= bestWalk - SAME) continue
-    best = centre
-    bestAway = away
-    bestWalk = walk
-  }
-  return best
 }
 
 /**
