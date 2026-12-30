@@ -4,7 +4,7 @@ import type { Point } from '../sim/basics.ts'
 import { worldSize } from '../sim/map/shape.ts'
 import type { GameMap, Land } from '../sim/map/types.ts'
 import { isNode } from '../sim/shared/land.ts'
-import { paintDeposits, type Terrain } from './deposits.ts'
+import { paintDeposits } from './deposits.ts'
 import { SLANT } from './look.ts'
 
 type G = CanvasRenderingContext2D
@@ -32,7 +32,7 @@ export function paintBareLand(g: G, map: GameMap): void {
 }
 
 /** Everything found, tile by tile. A tile looks the same whatever has been found beside it, but for a Node's edges. */
-export function paintFound(g: G, finds: readonly Find[], tile: number, style: Terrain): void {
+export function paintFound(g: G, finds: readonly Find[], tile: number): void {
   // back to front, so what's nearer covers what's behind
   const pieces: { y: number; paint(): void }[] = []
   for (const { x, y, is } of finds) {
@@ -41,7 +41,7 @@ export function paintFound(g: G, finds: readonly Find[], tile: number, style: Te
   }
   // behind, since a mound stands up in front of it
   for (const find of finds) if (find.contested) paintEdges(g, find, tile, 4)
-  paintDeposits(g, finds, tile, style, false)
+  paintDeposits(g, finds, tile, false)
   pieces.sort((a, b) => a.y - b.y)
   for (const piece of pieces) piece.paint()
 }

@@ -5,7 +5,6 @@ import { worldSize } from '../sim/map/shape.ts'
 import type { GameMap } from '../sim/map/types.ts'
 import type { View } from '../sim/view.ts'
 import { isNode } from '../sim/shared/land.ts'
-import type { Terrain } from './deposits.ts'
 import { paintBareLand, paintFound, type Find } from './land.ts'
 import { paintBareSimpleLand, paintSimpleFound } from './land-simple.ts'
 import { SLANT } from './look.ts'
@@ -15,7 +14,7 @@ const REACH = 90
 /** What's new is painted in blocks this many tiles wide, so that two finds far apart don't cost all between them. */
 const BLOCK = 8
 
-export function createGround(map: GameMap, simple: boolean, style: Terrain) {
+export function createGround(map: GameMap, simple: boolean) {
   const world = worldSize(map)
   const layer = (): { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D } => {
     const canvas = document.createElement('canvas')
@@ -44,7 +43,7 @@ export function createGround(map: GameMap, simple: boolean, style: Terrain) {
     g.rect(left, top, right - left, bottom - top)
     g.clip()
     g.drawImage(bare.canvas, left, top, right - left, bottom - top, left, top, right - left, bottom - top)
-    ;(simple ? paintSimpleFound : paintFound)(g, near, map.tile, style)
+    ;(simple ? paintSimpleFound : paintFound)(g, near, map.tile)
     g.restore()
   }
 

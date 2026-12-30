@@ -13,7 +13,6 @@ import { createFog, type Fog } from './fog.ts'
 import { createHud } from './hud.ts'
 import { claimToken } from './identity.ts'
 import { listen } from './input.ts'
-import { terrainFrom } from './deposits.ts'
 import { createGround, type Ground } from './ground.ts'
 import { isSimple, useSimple } from './stamps.ts'
 import { createLobbyScreen } from './lobby-screen.ts'
@@ -124,7 +123,7 @@ function connect(): void {
     receive(state, message)
     known = state.view && state.map ? knownFrom(state.view, state.map) : null
     if (message.type === 'match') {
-      land = createGround(message.map, isSimple(), terrainFrom(location.search))
+      land = createGround(message.map, isSimple())
       fog = createFog(message.map)
       useMap(camera, message.map)
       hud.update(null, false)
@@ -198,7 +197,7 @@ settings.watch(() => hud.refresh(known))
 settings.watch(({ simpleGraphics }) => {
   if (simpleGraphics === isSimple()) return
   useSimple(simpleGraphics)
-  if (state.map && land) land = createGround(state.map, isSimple(), terrainFrom(location.search))
+  if (state.map && land) land = createGround(state.map, isSimple())
 })
 const { hear, sound } = createSound(settings)
 const askedOrders = askedFor(location.search)

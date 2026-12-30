@@ -474,12 +474,11 @@ function drawGhost(g: G, { known, mode }: Scene, at: Point): void {
   }
 }
 
-/** Each kind has a shape of its own as well as a color: gold a diamond, iron a peak, coal a pale-rimmed square, stone a plain one, and a wood three crowns. */
+/** Each kind has a shape of its own as well as a color: gold a diamond, stone a block, a wood three crowns, and the pits a rim, of iron's color or pale round the coal. */
 function drawNodeMark(g: G, kind: MapNode['kind'], x: number, y: number, wide: number, high: number): void {
   g.fillStyle = NODE_COLOR[kind]
   g.beginPath()
   if (kind === 'gold') for (const [px, py] of [[0.5, -0.15], [1.15, 0.5], [0.5, 1.15], [-0.15, 0.5]] as const) g.lineTo(x + px * wide, y + py * high)
-  else if (kind === 'iron') for (const [px, py] of [[0.5, -0.1], [1.05, 1], [-0.05, 1]] as const) g.lineTo(x + px * wide, y + py * high)
   else if (kind === 'forest') {
     for (const [px, py] of [[0.5, 0.3], [0.25, 0.7], [0.75, 0.7]] as const) {
       g.moveTo(x + px * wide, y + py * high)
@@ -487,7 +486,12 @@ function drawNodeMark(g: G, kind: MapNode['kind'], x: number, y: number, wide: n
     }
   } else g.rect(x, y, wide, high)
   g.fill()
-  if (kind !== 'coal') return
+  if (kind !== 'coal' && kind !== 'iron') return
+  if (kind === 'iron') {
+    g.fillStyle = '#43241d'
+    g.fillRect(x + 1.5, y + 1.5, wide - 3, high - 3)
+    return
+  }
   g.strokeStyle = '#b9bec8'
   g.lineWidth = 1
   g.strokeRect(x + 0.5, y + 0.5, wide - 1, high - 1)

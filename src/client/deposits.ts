@@ -1,10 +1,10 @@
 // How gold, iron, coal and stone lie in the ground, and how a wood stands on it: solid, in the tiles they take up.
 //
-//   a, pits     dug into the ground: a rim, a wall falling away under the far edge, and what's there on the floor
-//   b, mounds   rising out of it: a face toward you, and what's there breaking through the top
+//   iron and coal are pits, dug into the ground: a rim, a wall falling away under the far edge, and what's there on the floor
+//   gold and stone are mounds, rising out of it: a face toward you, and what's there breaking through the top
 //
 // Each kind has a shape of its own as well as a color: gold is round nuggets, iron slanting plates in bands, coal square
-// lumps in seams, and stone great cut blocks. Forests are the same in both. It's worked out tile by tile, so that a Node
+// lumps in seams, and stone great cut blocks. It's worked out tile by tile, so that a Node
 // can be painted as it's found: `edges` are the sides it's known to end at, and past the others it goes on, or may.
 
 import type { MapNode } from '../sim/map/types.ts'
@@ -14,9 +14,6 @@ import { SLANT } from './look.ts'
 type G = CanvasRenderingContext2D
 type At = readonly [number, number]
 type Deposit = Exclude<MapNode['kind'], 'forest'>
-export type Terrain = 'a' | 'b'
-
-export const terrainFrom = (search: string): Terrain => (new URLSearchParams(search).get('terrain') === 'b' ? 'b' : 'a')
 
 /** `earth` is what it lies in: lit, as it is, and in shade. The rest is the stuff itself, and the glint on it. */
 const LOOK: Record<Deposit, { lit: string; earth: string; shade: string; deep: string; stuff: string; dark: string; glint: string }> = {
@@ -73,12 +70,13 @@ function outline({ x, y, edges }: Find, tile: number, inset: number, rough: numb
 
 const moved = (points: readonly At[], dx: number, dy: number): At[] => points.map(([x, y]) => [x + dx, y + dy])
 
-/** One Node's pieces, back to front. */
-export function paintDeposits(g: G, finds: readonly Find[], tile: number, style: Terrain, simple: boolean): void {
+/** All of them, each kind back to front. */
+export function paintDeposits(g: G, finds: readonly Find[], tile: number, simple: boolean): void {
   const sorted = [...finds].sort((a, b) => a.y - b.y || a.x - b.x)
   const deposits = sorted.filter((it): it is Find & { is: Deposit } => it.is === 'gold' || it.is === 'iron' || it.is === 'coal' || it.is === 'rock')
-  if (style === 'a') paintPits(g, deposits, tile, simple)
-  else paintMounds(g, deposits, tile, simple)
+  const isPit = ({ is }: Find): boolean => is === 'iron' || is === 'coal'
+  paintPits(g, deposits.filter(isPit), tile, simple)
+  paintMounds(g, deposits.filter((it) => !isPit(it)), tile, simple)
   paintWoods(g, sorted.filter(({ is }) => is === 'forest'), tile, simple)
 }
 
@@ -173,9 +171,9 @@ function heap(g: G, { x, y, is, edges }: Find & { is: Deposit }, tile: number, u
     top + (bottom - top) * Math.max(0, Math.min(1, down + (corner(x, y, salt + 0.5) - 0.5) * 0.25)),
   ]
   const { stuff, dark, glint } = LOOK[is]
-  const there = (_: unknown, i: number): boolean => up > 0 || corner(x, y, i + 30) > BARE
+  const there = (_: unknown, i: number): boolean => corner(x, y, i + 30) > BARE
   if (is === 'gold') {
-    for (const [i, [px, py]] of [at(0.2, 0.15, 1), at(0.85, 0.3, 2), at(0.45, 0.6, 3), at(0.95, 0.95, 4), at(0.05, 0.95, 5)].filter(there).entries()) {
+    for (const [i, [px, py]] of [at(0.2, 0.15, 1), at(0.85, 0.3, 2), at(0.45, 0.6, 3), at(0.95, 0.95, 4), at(0.05, 0.95, 5)].entries()) {
       const size = 5 + corner(x, y, i + 6) * 3.5
       round(g, dark, px + 1, py + 1.5, size)
       round(g, stuff, px, py - 1, size * 0.88)
@@ -197,7 +195,7 @@ function heap(g: G, { x, y, is, edges }: Find & { is: Deposit }, tile: number, u
     }
   } else {
     // fewer and bigger, in courses as a mason would cut them
-    for (const [i, [px, py]] of [at(0.25, 0.25, 1), at(0.8, 0.45, 2), at(0.35, 0.95, 3)].filter(there).entries()) {
+    for (const [i, [px, py]] of [at(0.25, 0.25, 1), at(0.8, 0.45, 2), at(0.35, 0.95, 3)].entries()) {
       const half = 9 + corner(x, y, i + 6) * 4
       box(g, px, py, half, half * 0.85, stuff, dark, glint)
     }

@@ -28,12 +28,17 @@ function honest(world: World, view: View): void {
   same(`what's told to Team ${view.you.team}`, view.land, landOf(world.map).filter(({ tile }) => explored.has(tile)))
 }
 
-/** Open ground, with rocks in Blue's dark or without. */
-function withRocks(rocks: boolean) {
+/** What can stand in the way. */
+const SOLIDS = ['rocks', 'forest', 'gold', 'iron'] as const
+
+/** Open ground, with something solid in Blue's dark or without. */
+function withRocks(solid: boolean | (typeof SOLIDS)[number]) {
   const world = openWorld()
   const { width } = worldSize(world.map)
-  if (rocks) {
-    world.map.rocks = [{ x: 38, y: 18, w: 3, h: 14 }]
+  if (solid) {
+    const area = { x: 38, y: 18, w: 3, h: 14 }
+    if (solid === true || solid === 'rocks') world.map.rocks = [area]
+    else world.map.nodes = [{ ...area, kind: solid, contested: false }]
     refreshTerrain(world)
   }
   check('it is dark there', !world.teams[0].explored[25 * world.map.width + 38])
@@ -166,8 +171,8 @@ export const explored: Scenarios = {
     check(`one answer for all of it, not ${[...said].join(', ')}`, said.has("Your Team hasn't been there yet") && [...said].every((why) => !/[Rr]ock|vein|forest|iron|coal/.test(why!)))
   },
 
-  "a building's Order into the dark is answered alike with rocks there or without": () => {
-    const answers = (rocks: boolean): string => {
+  "a building's Order into the dark is answered alike with rocks or a Node there or without": () => {
+    const answers = (rocks: Parameters<typeof withRocks>[0]): string => {
       const { world, match } = withRocks(rocks)
       const heard: unknown[] = []
       world.players.get(BLUE)!.gold = 5000
@@ -181,20 +186,20 @@ export const explored: Scenarios = {
       }
       return JSON.stringify(heard)
     }
-    same('the same words', answers(true), answers(false))
+    for (const what of SOLIDS) same(`the same words over ${what}`, answers(what), answers(false))
   },
 
   'belts are routed as if the dark were open ground': () => {
-    const route = (rocks: boolean) => {
+    const route = (rocks: Parameters<typeof withRocks>[0]) => {
       const { match } = withRocks(rocks)
       const known = knownFrom(match.view(BLUE), match.mapFor(BLUE))
       return layBelts(known.lines(), Array.from({ length: 12 }, (_, i) => ({ x: 34 + i, y: 24 })), null)
     }
-    same('the same line', route(true), route(false))
+    for (const what of SOLIDS) same(`the same line over ${what}`, route(what), route(false))
   },
 
   'a walk into the dark is planned as if it were open, whatever is there': () => {
-    const walk = (rocks: boolean, type: 'move' | 'attackMove', to: Point) => {
+    const walk = (rocks: Parameters<typeof withRocks>[0], type: 'move' | 'attackMove', to: Point) => {
       const { world, match } = withRocks(rocks)
       put(champion(world, 0), { x: 900, y: 1000 })
       match.tick()
@@ -203,40 +208,44 @@ export const explored: Scenarios = {
       return { path: champion(world, 0).path, view: match.view(BLUE).you }
     }
     // past the rocks, and right onto them
-    for (const to of [{ x: 2300, y: 1000 }, { x: 1580, y: 1000 }]) for (const type of ['move', 'attackMove'] as const) same(`${type} to ${to.x}`, walk(true, type, to), walk(false, type, to))
+    for (const to of [{ x: 2300, y: 1000 }, { x: 1580, y: 1000 }]) for (const type of ['move', 'attackMove'] as const) for (const what of SOLIDS) same(`${type} to ${to.x} with ${what}`, walk(what, type, to), walk(false, type, to))
   },
 
-  'and turns aside once the rocks come into sight, and gets there': () => {
-    const { world, match } = withRocks(true)
-    const it = champion(world, 0)
-    put(it, { x: 900, y: 1000 })
-    match.tick()
-    const to = { x: 2300, y: 1000 }
-    match.send(BLUE, { type: 'move', to })
-    match.tick()
-    const straight = it.path.length
-    let turnedAt: number | null = null
-    for (let i = 0; i < 40 * 30 && distance(it, to) > 5; i++) {
+  'and turns aside once rocks or a Node come into sight, and gets there': () => {
+    for (const what of SOLIDS) {
+      const { world, match } = withRocks(what)
+      const it = champion(world, 0)
+      put(it, { x: 900, y: 1000 })
       match.tick()
-      if (turnedAt === null && it.path.length > straight) turnedAt = it.x
+      const to = { x: 2300, y: 1000 }
+      match.send(BLUE, { type: 'move', to })
+      match.tick()
+      const straight = it.path.length
+      let turnedAt: number | null = null
+      for (let i = 0; i < 40 * 30 && distance(it, to) > 5; i++) {
+        match.tick()
+        if (turnedAt === null && it.path.length > straight) turnedAt = it.x
+      }
+      check('it turned before it ran into them', turnedAt !== null && turnedAt < 1500)
+      check('it got there', distance(it, to) <= 5)
     }
-    check('it turned before it ran into them', turnedAt !== null && turnedAt < 1500)
-    check('it got there', distance(it, to) <= 5)
   },
 
-  'a click onto rocks nobody knew of ends beside them': () => {
-    const { world, match } = withRocks(true)
-    const it = champion(world, 0)
-    put(it, { x: 900, y: 1000 })
-    match.tick()
-    match.send(BLUE, { type: 'move', to: { x: 1580, y: 1000 } })
-    for (let i = 0; i < 30 * 30; i++) match.tick()
-    check('it stopped', it.task.do === 'idle' && it.path.length === 0)
-    check(`it is beside them, not at ${Math.round(it.x)},${Math.round(it.y)}`, distance(it, { x: 1580, y: 1000 }) < 120)
+  'a click onto rocks or a Node nobody knew of ends beside them': () => {
+    for (const what of SOLIDS) {
+      const { world, match } = withRocks(what)
+      const it = champion(world, 0)
+      put(it, { x: 900, y: 1000 })
+      match.tick()
+      match.send(BLUE, { type: 'move', to: { x: 1580, y: 1000 } })
+      for (let i = 0; i < 30 * 30; i++) match.tick()
+      check('it stopped', it.task.do === 'idle' && it.path.length === 0)
+      check(`it is beside them, not at ${Math.round(it.x)},${Math.round(it.y)}`, distance(it, { x: 1580, y: 1000 }) < 120)
+    }
   },
 
   'a line drawn in the dark previews where they will stand, and is the same whatever is there': () => {
-    const stand = (rocks: boolean) => {
+    const stand = (rocks: Parameters<typeof withRocks>[0]) => {
       const { world, match } = withRocks(rocks)
       const units = Array.from({ length: 8 }, (_, i) => addBody(world, i % 2 ? 'archer' : 'grunt', 0, BLUE, { x: 700, y: 900 + i * 25 }))
       match.tick()
@@ -248,7 +257,7 @@ export const explored: Scenarios = {
       same('the server puts them where the preview did', units.map(({ task }) => ('to' in task ? task.to : null)), shown)
       return shown
     }
-    same('the same places', stand(true), stand(false))
+    for (const what of SOLIDS) same(`the same places over ${what}`, stand(what), stand(false))
   },
 
   'computer players know no more than people: something in the dark changes none of their Orders': () => {
