@@ -133,6 +133,11 @@ export function staysHome({ mind, known }: Pick<Look, 'mind' | 'known'>): boolea
   return known.view.players.some((player) => player.team === you.team && player.id !== you.player)
 }
 
+export function isArmy(seen: Seen): boolean {
+  const stats = kindOf(seen.kind)
+  return stats.shape === 'body' && stats.role === 'army'
+}
+
 export const populationOf = (seen: Seen): number => (kindOf(seen.kind).shape === 'body' ? (bodyOf(seen.kind as BodyKind).population ?? 0) : 0)
 
 export function lookAround(mind: Mind, known: Known, atlas: Atlas, send: (order: Order) => void): Look {

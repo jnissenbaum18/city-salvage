@@ -9,20 +9,21 @@ import type { Match } from '../sim/match.ts'
 import type { View } from '../sim/view.ts'
 import { createRandom } from '../sim/random.ts'
 import { knownFrom } from '../sim/shared/known.ts'
+import { leadsUnits, mayDo, whyNotYours, type Role } from '../sim/shared/roles.ts'
 import { stepsIn } from '../sim/shared/talents.ts'
 import { atlasOf } from './atlas.ts'
-import { buildBase, buyAtShop, buyTalents, buyUpgrades, trainUnits } from './base.ts'
+import { buildBase, buyAtShop, buyTalents, buyUpgrades, trainBuilders, trainUnits } from './base.ts'
 import { createMind, createTeamMind, lookAround, type Mind, type TeamMind } from './mind.ts'
 import { AI, DIFFICULTY } from './tuning.ts'
 import { commandArmy, commandChampion } from './war.ts'
 
 export type { Difficulty }
 
-export type ComputerSetup = { team: TeamId; ai: boolean; lean?: Branch | null }
+export type ComputerSetup = { team: TeamId; ai: boolean; lean?: Branch | null; role?: Role | null }
 
 /** Computer players beside people always play roles. The setting gives roles to a Team without any (Peter's question 7 of 23 Dec). */
 export function playsRoles(players: readonly ComputerSetup[], team: TeamId, everyTeam: boolean): boolean {
-  return everyTeam || players.some((player) => player.team === team && !player.ai)
+  return everyTeam || players.some((player) => player.team === team && (!player.ai || player.role))
 }
 
 /** Difficulty is for a Team with no people. With people on both, every computer player is even. */
@@ -50,9 +51,10 @@ export function withComputers(
 ): Match {
   const teamMinds: Record<TeamId, TeamMind> = { 0: createTeamMind(), 1: createTeamMind() }
   const leans = new Map<PlayerId, Branch>()
+  for (const [id, { role }] of players.entries()) if (role) leans.set(id as PlayerId, role)
   for (const team of TEAMS) {
     const members = players.map((player, id) => ({ ...player, id: id as PlayerId })).filter((player) => player.team === team)
-    const bots = members.filter((player) => player.ai)
+    const bots = members.filter((player) => player.ai && !player.role)
     const random = createRandom((seed ^ 0x2c1b3c6d) + (alike ? 0 : team * 104729))
     const taken = new Set<Branch>(bots.flatMap((bot) => (bot.lean ? [bot.lean] : [])))
     for (const bot of bots) {
@@ -74,14 +76,16 @@ export function withComputers(
     const since = away.get(id)
     return since === undefined ? -1 : tick - since
   }
-  const plays = (id: PlayerId): boolean => players[id]!.ai || awayFor(id) >= ticks(AI.takeover.after)
+  const plays = (id: PlayerId): boolean => players[id]!.ai || awayFor(id) >= ticks(players[id]!.role ? AI.takeover.afterWithRole : AI.takeover.after)
   const placeOf = (id: PlayerId): number => players.slice(0, id).filter((player) => player.team === players[id]!.team).length
   const every = ticks(AI.thinkEvery)
   let tick = 0
 
   function leadOf(team: TeamId): PlayerId | null {
     const ids = players.map((_, id) => id as PlayerId).filter((id) => players[id]!.team === team && plays(id))
-    return ids.find((id) => leans.get(id) === 'engineer') ?? ids[0] ?? null
+    const engineer = ids.find((id) => leans.get(id) === 'engineer')
+    // with Roles nobody can stand in for a person who's the Engineer
+    return engineer ?? (players.some((player) => player.role) ? null : ids[0]) ?? null
   }
 
   function think(id: PlayerId): void {
@@ -110,13 +114,18 @@ export function withComputers(
     }
     const atlas = atlasOf(known)
     if (!atlas) return
-    const look = lookAround(mind, known, atlas, (order) => match.send(id, order))
+    const { role } = known.me
+    // whatever it thinks of, only its Role's is sent
+    const look = lookAround(mind, known, atlas, (order) => { if (!whyNotYours(role, order)) match.send(id, order) })
     if (players[id]!.ai || awayFor(id) >= ticks(AI.takeover.talentsAfter)) buyTalents(look)
-    const saving = buildBase(look)
-    const keeping = buyAtShop(look, saving)
-    trainUnits(look, keeping)
-    buyUpgrades(look, keeping)
-    commandArmy(look)
+    const saving = mayDo(role, 'build') ? buildBase(look) : null
+    if (role === 'engineer') trainBuilders(look)
+    const keeping = mayDo(role, 'buyGear') ? buyAtShop(look, saving) : saving
+    if (leadsUnits(role)) {
+      trainUnits(look, keeping)
+      buyUpgrades(look, keeping)
+      commandArmy(look)
+    }
     commandChampion(look)
   }
 

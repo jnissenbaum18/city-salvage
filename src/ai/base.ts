@@ -13,6 +13,7 @@ import { whyNotPlace } from '../sim/shared/placement.ts'
 import { addPrice, priced, priceOf, repairPrice, whyShort, type Price } from '../sim/shared/prices.ts'
 import type { GearId } from '../sim/content/gear.ts'
 import { dealFor, goalFor, nextToward, shopperFrom, whyNoPlace, whyNotGear, type Shopper } from '../sim/shared/shop.ts'
+import { mayDo, trainsAt, type Role } from '../sim/shared/roles.ts'
 import { stepsIn, whyLocked, whyNotBuy, whyUntrainable, type Picks } from '../sim/shared/talents.ts'
 import { upgraderFrom, whyNotUpgrade } from '../sim/shared/upgrades.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
@@ -25,17 +26,17 @@ import type { Look } from './mind.ts'
 import { AI } from './tuning.ts'
 
 export function buyTalents({ mind, known, send, enemies }: Look): void {
-  const { picks, hero } = known.me
+  const { picks, hero, role } = known.me
   let { points } = known.view.you
   const bought = [...picks]
   while (points > 0) {
     const planned = mind.steps.find((branch, i) => {
       const before = mind.steps.slice(0, i).filter((it) => it === branch).length
-      return before === stepsIn(bought, branch) && canBuyNext(hero, bought, Infinity, branch)
+      return before === stepsIn(bought, branch) && canBuyNext(hero, bought, Infinity, branch, role)
     })
     let branch: Branch | undefined = planned
     // the plan done, or all it could want isn't built yet
-    branch ??= BRANCHES.find((it) => canBuyNext(hero, bought, points, it))
+    branch ??= BRANCHES.find((it) => canBuyNext(hero, bought, points, it, role))
     if (!branch) return
     const step = stepsOf(hero, branch)[stepsIn(bought, branch)]!
     if (step.points > points) return
@@ -46,9 +47,9 @@ export function buyTalents({ mind, known, send, enemies }: Look): void {
   }
 }
 
-function canBuyNext(hero: HeroKind, picks: Picks, points: number, branch: Branch): boolean {
+function canBuyNext(hero: HeroKind, picks: Picks, points: number, branch: Branch, role: Role | null): boolean {
   const step = stepsOf(hero, branch)[stepsIn(picks, branch)]
-  return step !== undefined && step.options.some((talent) => whyNotBuy(hero, picks, points, talent.id) === null)
+  return step !== undefined && step.options.some((talent) => whyNotBuy(hero, picks, points, talent.id, role) === null)
 }
 
 /** It answers what the other Team has, and otherwise it's chance. */
@@ -108,7 +109,7 @@ export function buildBase(look: Look): Price | null {
   }
   if (view.tick < mind.planAt) return mind.saving
   if (mind.team.lead === you.player) {
-    const wreck = view.wrecks.find((it) => it.team === you.team && tilesOf(areaOf(known.map, it.kind, it)).every((tile) => known.canSee(indexOf(known.map, tile))) && !whyLocked(me.picks, it.kind) && !whyShort(you.gold, base, repairPrice(me.picks, it.kind)))
+    const wreck = view.wrecks.find((it) => it.team === you.team && tilesOf(areaOf(known.map, it.kind, it)).every((tile) => known.canSee(indexOf(known.map, tile))) && !whyLocked(me.picks, it.kind, me.role) && !whyShort(you.gold, base, repairPrice(me.picks, it.kind)))
     if (wreck) {
       send({ type: 'repair', targets: [wreck.id] })
       mind.planAt = view.tick + ticks(AI.planEvery)
@@ -215,6 +216,8 @@ function nextWish(look: Look): Wish | null {
   const place = mates.findIndex((player) => player.id === you.player)
   const lead = mind.team.lead === you.player
   const engineer = stepsIn(me.picks, 'engineer') > 0
+  // with Roles there are only those that a Belt feeds
+  const plainTowers = !whyLocked(me.picks, 'tower', me.role)
   const single = (kind: BuildingKind, at: Point, kept: ReadonlySet<number> = clear): Wish | null => {
     const first = openSpot(atlas, kind, at, kept)
     return first ? { is: 'single', kind, first } : null
@@ -287,7 +290,7 @@ function nextWish(look: Look): Wish | null {
     for (const [digger, refinery, nodeKind] of [['quarry', 'masonry', 'rock'], ['lumberCamp', 'sawmill', 'forest']] as const) {
       if (count(digger) > 0) continue
       // a Tower comes between the two lines
-      if (digger === 'lumberCamp' && count('tower') === 0 && view.base.stone >= 20) break
+      if (digger === 'lumberCamp' && plainTowers && count('tower') === 0 && view.base.stone >= 20) break
       const nodes = nodesByDistance(atlas, atlas.core, (node) => node.kind === nodeKind && distance(areaCentre(map, node), atlas.core) <= near)
       for (const node of nodes) {
         const works = search(`${digger} ${node.x} ${node.y}`, () => planDigger(atlas, digger, node, refinery))
@@ -298,7 +301,7 @@ function nextWish(look: Look): Wish | null {
     }
   }
   const towers = count('tower')
-  if (towers < Math.min(AI.build.mostTowers, Math.floor(seconds / AI.build.towerEvery) + 1) && view.base.stone >= priceOf(me.picks, 'tower').stone) {
+  if (plainTowers && towers < Math.min(AI.build.mostTowers, Math.floor(seconds / AI.build.towerEvery) + 1) && view.base.stone >= priceOf(me.picks, 'tower').stone) {
     const [ahead, aside] = TOWERS_AT[towers]!
     const wish = single('tower', fromHome(atlas, ahead, aside))
     if (wish) return wish
@@ -334,7 +337,7 @@ function nextWish(look: Look): Wish | null {
     for (const kind of ['fletcher', 'siegeWorks', 'gearworks', 'weaponsmith', 'steelworks', 'armorer', 'shellworks'] as const) {
       // siege parts are only for those who can use them
       if (kind === 'siegeWorks' && !mates.some(({ picks }) => picks.includes('catapults') || picks.includes('trebuchets'))) continue
-      if (count(kind) || whyLocked(me.picks, kind) || whyShort(you.gold, view.base, priceOf(me.picks, kind))) continue
+      if (count(kind) || whyLocked(me.picks, kind, me.role) || whyShort(you.gold, view.base, priceOf(me.picks, kind))) continue
       if (kind === 'shellworks' && count('cannonTower') === 0) {
         if (!count('smelter') || whyShort(you.gold, view.base, priceOf(me.picks, 'cannonTower'))) continue
         const spot = single('cannonTower', fromHome(atlas, 230, place % 2 ? 60 : -60))
@@ -428,17 +431,28 @@ export function buyUpgrades({ known, send, army }: Look, saving: Price | null): 
   if (may.length) send({ type: 'upgrade', kind: may.reduce((best, kind) => (size(kind) > size(best) ? kind : best)) })
 }
 
+/** With Roles, for an Engineer: a few Builders, so that the base goes up without its Champion. */
+export function trainBuilders({ known, mine, send }: Look): void {
+  const { you, base } = known.view
+  const core = known.buildings.find((it) => it.kind === 'core' && it.team === you.team)
+  const waiting = core?.seen?.inside?.jobs.filter((job) => job.by === you.player).length ?? 0
+  const has = mine.filter((it) => it.kind === 'builder').length
+  // the first Gold Mine pays for them
+  if (!core || has + waiting >= AI.build.builders || !known.buildings.some((it) => it.kind === 'goldMine' && it.owner === you.player)) return
+  if (!whyUntrainable(known.me.picks, 'builder') && !whyShort(you.gold, base, priceOf(known.me.picks, 'builder'))) send({ type: 'train', kind: 'builder', at: core.id })
+}
+
 /** Trains with what isn't being saved. */
 export function trainUnits({ known, seconds, send, army }: Look, saving: Price | null): void {
   const { you, base } = known.view
-  const barracks = known.buildings.filter((it) => it.kind === 'barracks' && it.owner === you.player)
+  const barracks = known.buildings.filter((it) => it.kind === 'barracks' && trainsAt(known.me, it))
   const queue = (it: KnownStanding): Inside['jobs'] => it.seen?.inside?.jobs ?? []
   const built = barracks.filter((it) => it.built).sort((a, b) => queue(a).length - queue(b).length)
   const open = built.reduce((sum, it) => sum + queue(it).length, 0) < AI.army.queued * built.length ? built[0] : undefined
   // the Core is for before its first Barracks is up, and for gold to spare
   const core = built.length === 0 || you.gold > AI.army.atCoreWith ? known.buildings.find((it) => it.kind === 'core' && it.team === you.team) : undefined
   // but that Barracks, and what it's saving for, come before any Unit
-  const first = barracks.length === 0
+  const first = barracks.length === 0 && mayDo(known.me.role, 'build')
   const keep = first ? priceOf(known.me.picks, 'barracks') : (saving ?? priced({ gold: 0 }))
   if (first && saving) addPrice(keep, saving)
   const room = you.populationRoom - you.population

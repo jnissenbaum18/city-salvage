@@ -15,8 +15,9 @@ export const AI = {
   /**
    * For someone who dropped out. A reload costs nothing, so it waits before it plays for them, and before it spends
    * their points, which can't be taken back, as long as they have to come back.
+   * With Roles nobody else can do their job, but it's theirs for a whole minute (Peter, 30 Dec).
    */
-  takeover: { after: 10, talentsAfter: 60 },
+  takeover: { after: 10, afterWithRole: 60, talentsAfter: 60 },
   /** Looks for somewhere to put things no more often than this. */
   planEvery: 2,
   /** A factory job with no way to do it isn't searched for again this soon: the search is the slowest thing it does. */
@@ -66,6 +67,8 @@ export const AI = {
     houseWhenRoom: 4,
     houseUntil: 40,
     barracksWith: 420,
+    /** With Roles, an Engineer keeps this many Builders. */
+    builders: 2,
     mostBarracks: [4, 4, 3, 3, 2],
     mostTowers: 5,
     towerEvery: 100,

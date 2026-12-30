@@ -5,6 +5,7 @@ import { distance, type Point } from '../sim/basics.ts'
 import { SHOP } from '../sim/content/gear.ts'
 import { RELICS } from '../sim/content/relics.ts'
 import { worldSize } from '../sim/map/shape.ts'
+import { takesRelics } from '../sim/shared/roles.ts'
 import type { Seen, SeenRelic } from '../sim/view.ts'
 import { fromHome } from './atlas.ts'
 import { isChampion } from './heroes.ts'
@@ -63,7 +64,7 @@ function worthGoing(look: Look, champion: Seen): SeenRelic | null {
   const { known, atlas, mind, seconds } = look
   const { view } = known
   const middle = worldSize(known.map).width / 2
-  const mates = view.players.filter((player) => player.team === view.you.team && player.id !== view.you.player && (player.ai || !player.connected))
+  const mates = view.players.filter((player) => player.team === view.you.team && player.id !== view.you.player && (player.ai || !player.connected) && takesRelics(player.role))
     .flatMap((player) => view.entities.find((it) => it.owner === player.id && isChampion(it) && (it.gear?.length ?? 0) + (it.relics ?? 0) < SHOP.holds) ?? [])
   let best: SeenRelic | null = null
   for (const relic of view.relics) {
