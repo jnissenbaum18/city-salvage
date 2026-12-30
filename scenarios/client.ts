@@ -1,4 +1,4 @@
-import { createCamera, insideMap, lookAt, toScreen, toWorld, useMap } from '../src/client/camera.ts'
+import { createCamera, insideMap, lookAt, toScreen, toWorld, useMap, WIDEST, widestFor, zoomAt } from '../src/client/camera.ts'
 import { createControls } from '../src/client/controls.ts'
 import { ABILITY_ICONS } from '../src/client/ability-pictures.ts'
 import { troopsOf } from '../src/client/army-panel.ts'
@@ -159,6 +159,25 @@ export const client: Scenarios = {
         }
       }
     }
+  },
+
+  'nobody sees more than so many tiles however big their window, and the Hero player less than the others': () => {
+    const { map } = createWorld(4, [person(0), person(1)])
+    const seen = (role: 'hero' | 'army' | 'engineer' | null, width: number, height: number) => {
+      const camera = { ...createCamera(), width, height, widest: widestFor(role) * map.tile }
+      useMap(camera, map)
+      for (let i = 0; i < 40; i++) zoomAt(camera, { x: width / 3, y: height / 3 }, 0.89)
+      const [from, to] = [toWorld(camera, { x: 0, y: 0 }), toWorld(camera, { x: width, y: height })]
+      return { across: (to.x - from.x) / map.tile, down: (to.y - from.y) / map.tile }
+    }
+    for (const [width, height] of [[1030, 458], [1280, 720], [2560, 1440], [3440, 1440]] as const) {
+      const [hero, army] = [seen('hero', width, height), seen('army', width, height)]
+      same(`the Hero player at ${width}`, Math.round(hero.across * 10) / 10, WIDEST.hero)
+      same(`the Army player at ${width}`, Math.round(army.across * 10) / 10, WIDEST.others)
+      same('and an Engineer, or anyone without a Role', [seen('engineer', width, height), seen(null, width, height)], [army, army])
+      check('not the whole map', army.across < map.width * 0.6 && army.down < map.height)
+    }
+    check('a tall window sees no more', seen('army', 900, 1400).down <= WIDEST.others)
   },
 
   'choosing a building closes the Build menu, by click or by letter, and keeps placing': () => {
