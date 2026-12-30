@@ -111,7 +111,7 @@ ${fmap}
 <p>“Strong against” and “weak to” mean at least 30% extra damage. “Shrugs off” means it takes two thirds or less.</p>
 <div class="wide"><table>${th('','Unit','Cost','Popu&shy;lation','Health','Strong against','Weak to','Shrugs off','Unlocked by')}${TRAINABLE.map(unitRow).join('')}</table></div>
 <p><b>The Trebuchet</b> is a late Army talent, chosen instead of Levies. It outranges everything a base can shoot with, and never aims at Units. It throws further than it sees, so someone has to go ahead and look.</p>
-<p>Population starts at 8. Houses, team levels and the Horde talent raise it.</p>
+<p>Population starts at 16 for someone alone, and 8 for each player in a team. Houses, team levels and the Horde talent raise it.</p>
 
 <h2 id="damage">What can be damaged</h2>
 <div class="two"><div class="box yes"><h4>Can be hurt or destroyed</h4><ul><li><b>Every building</b>, belts, walls and unfinished sites included</li><li><b>Heroes, Units, Builders and turrets</b></li><li><b>Monsters</b>: they fight back, then go home and heal if led too far</li><li><b>The Core</b>: Builders can repair it, but losing it loses the match</li></ul></div><div class="box no"><h4>Can’t be hurt</h4><ul><li><b>Your own side.</b> There’s no friendly fire</li><li><b>Resource patches, forests and rocks</b></li><li><b>Wreckage and items on the ground</b></li><li><b>Traps</b>: enemies can’t even see them</li><li><b>Belts, by bursts and flying shots</b>, which pass over them. Aimed attacks and area abilities do hit them</li></ul></div></div>

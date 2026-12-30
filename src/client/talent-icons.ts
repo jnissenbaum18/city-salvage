@@ -97,7 +97,7 @@ export const TALENT_ICONS: Readonly<Record<TalentId, Icon>> = {
   extraParts: { body: 'turret' }, toughCasing: { body: 'turret' }, overclock: { sign: 'spark' }, shockMine: { sign: 'mine' }, widePulse: { sign: 'waves' }, rapidTurrets: { body: 'turret' },
   mortar: { body: 'mortar' }, magneticStorm: { sign: 'storm' }, foreman: { sign: 'gear' }, fieldEngineer: { sign: 'wrench' }, failSafe: { sign: 'burst' },
 
-  drill: { body: 'grunt' }, looters: { sign: 'coins' }, giants: { body: 'giant' }, archers: { body: 'archer' }, outriders: { body: 'outrider' }, shieldbearers: { body: 'shieldbearer' },
+  drill: { body: 'grunt' }, looters: { sign: 'coins' }, giants: { body: 'giant' }, outriders: { body: 'outrider' }, shieldbearers: { body: 'shieldbearer' },
   horde: { body: 'grunt', two: true }, elite: { body: 'grunt' }, healers: { body: 'healer' }, catapults: { body: 'catapult' }, levies: { body: 'grunt' }, trebuchets: { body: 'trebuchet' },
   massTraining: { building: 'barracks' }, raiders: { body: 'grunt' },
 

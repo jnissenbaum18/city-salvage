@@ -85,7 +85,7 @@ export const client: Scenarios = {
     const it = yard()
     it.learn(BLUE, 'drill')
     const known = knownFrom(it.match.view(BLUE), it.world.map)
-    same('Army', [1, 2, 3].map((choice) => talentByNumber(known, 'army', choice)), ['giants', 'archers', null])
+    same('Army', [1, 2, 3].map((choice) => talentByNumber(known, 'army', choice)), ['giants', null, null])
     same('Engineer', [1, 2].map((choice) => talentByNumber(known, 'engineer', choice)), ['bigCrew', 'thrifty'])
   },
 
@@ -373,7 +373,6 @@ export const client: Scenarios = {
     const next = () => places().map((place) => { const now = nextOut(place, it.player().id); return now && [now.entry.kind, now.more] })
     same('nothing yet', places().map(({ at, name, entries }) => [at, name, entries]), [[core, 'Core', []]])
     same('idle', next(), [null])
-    it.learn(0, 'archers')
     const barracks = it.stand('barracks', it.spot(1, 0)).id
     it.stand('barracks', it.spot(1, 5), 0, 1)
     for (const kind of ['grunt', 'grunt', 'archer', 'grunt'] as const) it.ask({ type: 'train', kind, at: core })

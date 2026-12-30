@@ -12,7 +12,7 @@ import type { Picks } from './talents.ts'
 const ARMY: readonly TalentId[] = ['drill', 'looters', 'elite', 'raiders', 'horde']
 const BUILDERS: readonly TalentId[] = ['bigCrew', 'thrifty', 'underpass', 'salvageCrews', 'masterBuilder', 'steelworks']
 const BARRACKS: readonly TalentId[] = [
-  'drill', 'giants', 'archers', 'outriders', 'shieldbearers', 'healers', 'catapults', 'massTraining', 'levies', 'trebuchets', 'forwardBase',
+  'drill', 'giants', 'outriders', 'shieldbearers', 'healers', 'catapults', 'massTraining', 'levies', 'trebuchets', 'forwardBase',
 ]
 
 function forBody(kind: BodyKind): readonly TalentId[] {

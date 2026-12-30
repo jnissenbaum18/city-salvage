@@ -145,7 +145,7 @@ function barracks(g: G, { color, dark }: Look, has: Has): void {
     for (let i = 0; i < 7; i++) polygon(g, [[-52 + i * 16, 36], [-42 + i * 16, 36], [-47 + i * 16, 14]])
   }
   const trains: [TalentId, string][] = [
-    ['giants', '#d9b48c'], ['archers', '#6fbf5b'], ['outriders', '#7a5634'], ['shieldbearers', IRON], ['healers', '#8dffb6'], ['catapults', '#ff9d5c'],
+    ['giants', '#d9b48c'], ['outriders', '#7a5634'], ['shieldbearers', IRON], ['healers', '#8dffb6'], ['catapults', '#ff9d5c'],
   ]
   // a great shield on the wall for each kind of Unit it has unlocked
   trains

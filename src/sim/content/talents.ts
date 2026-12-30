@@ -14,7 +14,7 @@ export type TalentId =
   | 'longBarrel' | 'heavyRounds' | 'vault' | 'quickstep' | 'quickReload' | 'wideSnare' | 'barrage' | 'deadeye' | 'bigGame' | 'headhunter' | 'spotter'
   | 'gentleHands' | 'thornStaff' | 'quicken' | 'lifeline' | 'deepMire' | 'echo' | 'sanctuary' | 'secondDawn' | 'fieldMedic' | 'swiftRecovery' | 'selfless'
   | 'extraParts' | 'toughCasing' | 'overclock' | 'shockMine' | 'widePulse' | 'rapidTurrets' | 'mortar' | 'magneticStorm' | 'foreman' | 'fieldEngineer' | 'failSafe'
-  | 'drill' | 'looters' | 'giants' | 'archers' | 'outriders' | 'shieldbearers' | 'horde' | 'elite' | 'healers' | 'catapults' | 'massTraining' | 'raiders' | 'levies' | 'trebuchets'
+  | 'drill' | 'looters' | 'giants' | 'outriders' | 'shieldbearers' | 'horde' | 'elite' | 'healers' | 'catapults' | 'massTraining' | 'raiders' | 'levies' | 'trebuchets'
   | 'bigCrew' | 'thrifty' | 'underpass' | 'fastWorks' | 'deepMines' | 'strongWalls' | 'frostTowers' | 'salvageCrews' | 'masterBuilder' | 'forwardBase' | 'steelworks'
 
 export type Talent = {
@@ -161,7 +161,6 @@ const SHARED: Readonly<Record<Exclude<Branch, 'hero'>, readonly Step[]>> = {
     ] },
     { points: 1, options: [
       { id: 'giants', name: 'Giants', about: 'A new Unit. Slow and strong, breaks Towers. Weak to Archers' },
-      { id: 'archers', name: 'Archers', about: 'A new Unit. Beats Giants and Champions from far. Weak to Grunts' },
     ] },
     { points: 1, options: [
       { id: 'outriders', name: 'Outriders', about: 'A new Unit. Fast riders that hunt Belts, factories and Builders. Weak to Towers' },

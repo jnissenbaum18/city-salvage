@@ -35,7 +35,6 @@ function counter(players: readonly PublicPlayer[]): string | null {
   if (top === 'hero') return "A strong Champion: don't fight it alone"
   if (top === 'engineer') return 'Towers and gold: break them early'
   if (picks.includes('giants')) return 'Giants break Towers. Archers beat them'
-  if (picks.includes('archers')) return 'Archers hurt Champions and Giants. Grunts beat them'
   return 'Many Grunts: use Towers, Slam and Brawler'
 }
 

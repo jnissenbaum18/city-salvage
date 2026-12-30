@@ -1,6 +1,8 @@
 // Numbers for the rules themselves. Provisional numbers belong here, never inside a rule.
 // Distances are pixels and times are seconds.
 
+import type { BodyKind } from './kinds.ts'
+
 export const TUNING = {
   maxTeamSize: 5,
 
@@ -8,8 +10,8 @@ export const TUNING = {
   spawnAhead: 130,
   /** ...and this far along the other axis, by its place in the Team. Mirrored for the second Team. */
   spawnAside: [-40, -100, 20, -160, 80],
-  /** The Grunts each Player starts with, in a short row ahead of their Champion. */
-  startingGrunts: { count: 2, ahead: 170, spacing: 24, firstAside: 40 },
+  /** One army for a Team, whatever its size (shared/starting.ts). In rows: the front one is this far ahead of the Core, and this wide. */
+  startingArmy: { units: [{ kind: 'grunt', count: 6 }, { kind: 'archer', count: 4 }] satisfies readonly { kind: BodyKind; count: number }[], ahead: 230, aside: -40, wide: 220 },
   /** For each Player after the first, the Core has this much more health. */
   coreForEachTeammate: 0.2,
 
@@ -177,7 +179,8 @@ export const TUNING = {
     messageBurst: 240,
     messagesATick: 4,
   },
-  population: { start: 8, eachTeamLevel: 3, house: 4, houseForTeammates: 0.5, horde: 12 },
+  /** At the start: room for one army in a Team, but at least this much for each Player. */
+  population: { start: 16, atLeast: 8, eachTeamLevel: 3, house: 4, houseForTeammates: 0.5, horde: 12 },
   prices: { thrifty: 0.75, masterBuilder: 0.7, drill: 0.8 },
 
   building: {
