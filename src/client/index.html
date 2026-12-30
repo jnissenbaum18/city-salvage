@@ -483,6 +483,19 @@
   .lobby-note { margin: 5px 0 0; color: var(--dim); font-size: 11px; }
   .invite { user-select: text; overflow-wrap: anywhere; }
 
+  /* inviting friends: in the lobby, in the Menu, and news of the link during a match */
+  .sharing { margin-top: 6px; padding: 5px 8px; border-radius: 4px; background: #18202f; user-select: text; }
+  #menu .sharing { margin: 7px 0; }
+  .sharing p, #link-news p { margin: 3px 0 0; color: var(--dim); font-size: 11px; overflow-wrap: anywhere; }
+  .sharing p.warn, #link-news p.warn { color: var(--red); }
+  .share-row { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+  .share-row + .share-row { margin-top: 4px; }
+  .share-row button.copied { border-color: #5cc98a; background: #244a38; }
+  .share-row .apart { margin-left: auto; }
+  .share-row .who-back { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #link-news { position: fixed; z-index: 1; right: 4px; top: calc(var(--bar) + 3px); width: 224px; max-height: calc(100% - var(--bar) - 165px); overflow: auto; padding: 5px 7px; border-radius: 5px; border-left: 3px solid var(--gold); background: rgba(22,29,43,.96); font-size: 11px; }
+  #link-news .close { float: right; padding: 0 5px; }
+
   @media (max-width: 900px) {
     /* no room beside the panel, so tips go above, and a pair's meet in the middle */
     #tree .talent .tip { left: calc(50% - 30cqw); top: auto; bottom: calc(100% + 8px); translate: 0; }
@@ -571,6 +584,7 @@
 </div>
 <div id="messages" class="in-match"><span id="mode"></span><div id="notes" role="status"></div></div>
 <div id="paused" class="sheet" hidden>Paused <kbd>P</kbd></div>
+<div id="link-news" role="status" hidden></div>
 <div id="over" hidden>
   <div class="box">
     <h1 id="over-title"></h1>

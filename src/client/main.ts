@@ -26,6 +26,7 @@ import { createMotion } from './motion.ts'
 import { askedFor, createOrderMarks } from './order-options/index.ts'
 import { createOrderPicker } from './order-options/picker.ts'
 import { createSelection } from './selection.ts'
+import { createSharing } from './sharing.ts'
 import { createSettings } from './settings.ts'
 import { createSound } from './sound.ts'
 import { createState, receive } from './state.ts'
@@ -59,6 +60,9 @@ const asked = params.get('team')
 const preferred: TeamId | null = asked === 'blue' ? 0 : asked === 'red' ? 1 : null
 const name = params.get('name')?.trim().slice(0, 24) || (preferred === null ? 'Player' : TEAM_LOOK[preferred].name)
 
+/** In a link the host sent to you alone. It's used once, and this browser is remembered after that. */
+let back = params.get('back')?.slice(0, 64) || null
+
 // Each Team's link is a different person, so both can be played side by side.
 let token = ''
 
@@ -75,7 +79,8 @@ let known: Known | null = null
 const send = (message: ToServer): void => {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
 }
-const updateLobby = createLobbyScreen(lobbyBox, send)
+const sharing = createSharing(find('menu'), find('link-news'), room, send)
+const updateLobby = createLobbyScreen(lobbyBox, send, sharing.inLobby)
 const effects = createEffects()
 const selection = createSelection()
 const controls = createControls({
@@ -116,7 +121,7 @@ function connect(): void {
   ws.onopen = () => {
     problem.textContent = ''
     const known = state.lobby?.members.find((m) => m.id === state.you)?.name
-    send({ type: 'join', room, token, name: known ?? name, team: preferred })
+    send({ type: 'join', room, token, name: known ?? name, team: preferred, ...(back && { back }) })
   }
   ws.onmessage = (event) => {
     const message = JSON.parse(String(event.data)) as ToClient
@@ -145,7 +150,14 @@ function connect(): void {
       })
     }
     problem.textContent = state.refused ?? state.notice ?? ''
+    if (message.type === 'joined' && back) {
+      // out of the address bar, which people copy to invite others
+      back = null
+      params.delete('back')
+      history.replaceState(null, '', `?${params}`)
+    }
     if (message.type === 'joined' || message.type === 'lobby') updateLobby(state)
+    if (message.type === 'joined' || message.type === 'lobby' || message.type === 'sharing') sharing.update(state)
     // the side-by-side page waits for this, so that Blue is the host
     if (message.type === 'joined' && parent !== window) parent.postMessage('joined', location.origin)
     dev.update()
@@ -154,7 +166,7 @@ function connect(): void {
   }
   ws.onclose = () => {
     if (state.refused) return
-    problem.textContent = 'Connection lost. Trying again…'
+    problem.textContent = `Connection lost. Trying again…${location.protocol === 'https:' ? ' If the host sends you a new link, open that.' : ''}`
     setTimeout(connect, 1000)
   }
 }

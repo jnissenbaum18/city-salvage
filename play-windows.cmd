@@ -1,6 +1,6 @@
 @echo off
-rem Double-click to play in dev mode. What it does is in tools\play-dev.mjs.
-title Hero, Army, Factory: dev mode
+rem Double-click to play. What it does is in tools\play.mjs.
+title Hero, Army, Factory
 cd /d "%~dp0"
 where node >nul 2>nul
 if errorlevel 1 (
@@ -10,5 +10,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-node tools\play-dev.mjs %*
+node tools\play.mjs %*
 if errorlevel 1 pause

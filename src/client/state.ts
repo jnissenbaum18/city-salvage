@@ -4,6 +4,7 @@ import { applyChanges } from '../changes.ts'
 import type { DevState } from '../dev-messages.ts'
 import type { ToClient } from '../protocol.ts'
 import type { LobbyState } from '../lobby-state.ts'
+import type { Sharing } from '../sharing-state.ts'
 import type { GameMap } from '../sim/map/types.ts'
 import type { View } from '../sim/view.ts'
 
@@ -14,11 +15,13 @@ export type State = {
   view: View | null
   notice: string | null
   refused: string | null
-  /** Only in dev mode. */
+  /** Null until somebody in this match uses dev mode. */
   dev: DevState | null
+  /** Only known at the computer running the game. */
+  sharing: Sharing | null
 }
 
-export const createState = (): State => ({ you: null, lobby: null, map: null, view: null, notice: null, refused: null, dev: null })
+export const createState = (): State => ({ you: null, lobby: null, map: null, view: null, notice: null, refused: null, sharing: null, dev: null })
 
 export function receive(state: State, message: ToClient): void {
   switch (message.type) {
@@ -27,6 +30,11 @@ export function receive(state: State, message: ToClient): void {
       state.map = null
       state.view = null
       state.dev = null
+      state.sharing = null
+      return
+    case 'sharing':
+      state.notice = null
+      state.sharing = message.sharing
       return
     case 'lobby':
       state.notice = null // whatever was wrong has been changed

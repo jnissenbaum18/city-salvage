@@ -488,4 +488,4 @@ export const dev: Scenarios = {
 /** A real map: factories need something to dig. */
 const startWorld = (): World => createWorld(7, [person(0), person(1)])
 
-const devServer = () => startServer((players) => openWorld(players), devMatch)
+const devServer = () => startServer((players) => openWorld(players), null, devMatch)

@@ -1,6 +1,7 @@
 // Pretend browsers, connected to the real server and rules in memory.
 
 import type { ToClient, ToServer } from '../src/protocol.ts'
+import type { OpenLink } from '../src/sharing-state.ts'
 import { createServer, TICKS_PER_UPDATE, type Connection } from '../src/server/server.ts'
 import { distance, type EntityId, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
 import { isHero } from '../src/sim/content/heroes.ts'
@@ -13,7 +14,7 @@ import { createState, receive } from '../src/client/state.ts'
 
 const WORLD = worldSize(MAP)
 
-export type Scenarios = Record<string, () => void>
+export type Scenarios = Record<string, () => void | Promise<void>>
 
 export function check(what: string, ok: boolean): void {
   if (!ok) throw new Error(`Expected: ${what}`)
@@ -68,23 +69,24 @@ export const put = (at: Body, to: Point): void => {
 export const MIDDLE: Point = { x: WORLD.width / 2, y: WORLD.height / 2 }
 export const away = distance
 
-export function startServer(makeWorld: (players: PlayerSetup[]) => World = (players) => openWorld(players), start: (world: World) => Match = matchFrom) {
+export function startServer(makeWorld: (players: PlayerSetup[]) => World = (players) => openWorld(players), openLink: OpenLink | null = null, start: (world: World) => Match = matchFrom) {
   const worlds: World[] = []
   const server = createServer((asked) => {
     const players = asked.map(({ hero, ...player }) => ({ ...player, hero: hero ?? 'champion' }))
     const world = makeWorld(players)
     worlds.push(world)
     return start(world)
-  })
+  }, openLink)
   const run = (ticks: number): void => { for (let i = 0; i < ticks; i++) server.step() }
 
-  function connect(name: string, team: TeamId | null = null, room = 'room', token = `secret-${name}`) {
+  function connect(name: string, team: TeamId | null = null, room = 'room', token = `secret-${name}`, { back, from }: { back?: string; from?: Connection['from'] } = {}) {
     const state = createState()
     /** Exactly what went over the wire. */
     const wire: string[] = []
     const messages: ToClient[] = []
     let closed = false
     const connection: Connection = {
+      from,
       send(text) {
         wire.push(text)
         const message = JSON.parse(text) as ToClient
@@ -95,7 +97,7 @@ export function startServer(makeWorld: (players: PlayerSetup[]) => World = (play
     }
     const say = (message: ToServer) => server.receive(connection, JSON.stringify(message))
     const raw = (text: string) => server.receive(connection, text)
-    say({ type: 'join', room, token, name, team })
+    say({ type: 'join', room, token, name, team, ...(back && { back }) })
     return {
       state, wire, messages, say, raw,
       get closed() { return closed },

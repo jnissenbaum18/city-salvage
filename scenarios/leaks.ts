@@ -530,7 +530,7 @@ export const leaks: Scenarios = {
   'nothing on ground a Team has not explored crosses the wire, over whole computer matches, even to someone who comes back': () => {
     for (const [seed, size, minutes] of [[31, 1, 8], [32, 3, 4]] as const) {
       const setup = Array.from({ length: size }).flatMap((_, i) => TEAMS.map((team) => ({ ...person(team), ai: i > 0 })))
-      const game = startServer(() => createWorld(seed, setup), (world) => withComputers(matchFrom(world), setup.map(({ team }) => ({ team, ai: true })), 'normal', seed))
+      const game = startServer(() => createWorld(seed, setup), null, (world) => withComputers(matchFrom(world), setup.map(({ team }) => ({ team, ai: true })), 'normal', seed))
       const { blue, red, world } = game.duel()
       const truth = new Map(landOf(world.map).map((it) => [it.tile, JSON.stringify(it)]))
       const { width, height, tile, cores } = world.map
