@@ -28,6 +28,8 @@ const MOST = 4
 const LEAN_MS = 260
 const BLIP_MS = 700
 const FLASH_MS = 240
+/** About as long as the server takes to answer. */
+const ASKING_MS = 200
 
 /** What a frame has to hand. */
 type Around = { known: Known; motion: Motion; camera: { zoom: number }; now: number }
@@ -76,7 +78,9 @@ export function createOrderMarks(chosen: () => number, play: (noises: readonly N
     ground(g: G, around: Around): void {
       const look = lookAt(g, around)
       const { destination } = around.known.view.you
-      if (destination && chosen() !== 0) style().destination?.(look, destination)
+      // what's just been asked for shows the place itself, and the server still says the one before
+      const asking = latest && (latest.held || ageOf(latest, around.now) < ASKING_MS)
+      if (destination && !asking && chosen() !== 0) style().destination?.(look, destination)
       if (hovered && !live.some(({ target }) => target && target.id === hovered?.target?.id)) style().hover?.(look, hovered)
       each(g, around, 'ground')
     },
