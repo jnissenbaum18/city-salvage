@@ -6,9 +6,11 @@ import { bodyOf, buildingOf, kindOf, type BodyKind, type Kind } from '../content
 import type { Gain } from '../content/relics.ts'
 import { TUNING } from '../content/tuning.ts'
 import type { TalentId } from '../content/talents.ts'
+import { rowOf } from '../shared/formation.ts'
 import { marksOn } from '../shared/looks.ts'
 import { gainOf } from '../shared/relics.ts'
 import { trainingSpeed } from '../shared/training.ts'
+import { effectsOn } from './formations.ts'
 import type { Body, Building, Entity, Job, Player, Team, World } from '../world.ts'
 
 const GROWTH = TUNING.growth
@@ -131,6 +133,7 @@ export function rateOf(world: World, thing: Entity): number {
   let rate = thing.cryUntil > world.tick ? ABILITIES.warCry.haste : 1
   if (thing.rageUntil > world.tick) rate *= ABILITIES.rage.rate
   const { role } = bodyOf(thing.kind)
+  if (rowOf(thing.kind) === 'shooters') rate *= effectsOn(world, thing).shootersRate ?? 1
   if (role === 'turret' && picked(world, thing, 'rapidTurrets')) rate *= GROWTH.rapidTurrets
   if (role === 'champion') rate *= 1 + relicGain(world, thing, 'rate')
   return rate
@@ -143,6 +146,7 @@ export function speedOf(world: World, body: Body): number {
   if (role === 'champion' && picked(world, body, 'dash')) now *= GROWTH.dashSpeed
   if (role === 'champion') now *= 1 + relicGain(world, body, 'speed')
   if (role === 'army' && picked(world, body, 'raiders')) now *= GROWTH.raidersSpeed
+  now *= effectsOn(world, body).speed ?? 1
   if (body.cryUntil > world.tick) now *= ABILITIES.warCry.haste
   if (body.slowUntil > world.tick) now *= TUNING.fight.slowedSpeed
   return now

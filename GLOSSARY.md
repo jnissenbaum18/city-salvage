@@ -129,12 +129,20 @@ What an Army player tells Units so that they keep their place and fight only wha
 _Avoid_: stand ground, guard, stance
 
 **Row**:
-Where a kind of Unit stands in a group sent to fight, from what it does: the front row (tough and fighting close), shooters, helpers (Healers), then siege engines.
-_Avoid_: rank, formation
+Where a kind of Unit stands in a group sent to fight or marching Together, from what it does: the front row (tough and fighting close), shooters, helpers (Healers), then siege engines.
+_Avoid_: rank, Formation (that's how close they stand)
 
 **Line**:
 Where the front row is told to stand, drawn on the ground. They face left of the way it was drawn.
 _Avoid_: formation, wall (that's a building)
+
+**Formation**:
+How close and how deep army Units stand, with what that helps and costs: Wide, Tight or Loose. Each Unit has its own, and it counts only Together, with six near each other.
+_Avoid_: stance, Row (that's a kind's place in the group)
+
+**Together, Free**:
+How army Units march: Together at the slowest one's speed, keeping their Rows and their Formation, or Free, each at its own speed with no Formation.
+_Avoid_: grouped, scatter
 
 **Rally point**:
 Where a Player's new army Units go and fight what they meet. Each Player has one, which their Units from the Core go to as well, and may set another for a single Barracks.

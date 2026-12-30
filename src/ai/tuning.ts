@@ -79,6 +79,13 @@ export const AI = {
     useBelow: 0.5,
     useWithin: 260,
   },
+  formations: {
+    /** What bursts from this far or further is worth standing Loose for, once it's this near. */
+    burstsFrom: 100,
+    burstsWithin: 460,
+    /** It stays in a formation at least this many seconds. */
+    keepsFor: 12,
+  },
   army: {
     defendRound: 190,
     smallRaid: 5,

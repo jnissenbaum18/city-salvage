@@ -64,6 +64,8 @@ export type Mind = {
   waves: number
   nextAttack: number
   joined: number
+  /** When it may next change its army's formation. */
+  formAt: number
   healing: boolean
   /** Where each of its bodies was, last look. */
   stood: Map<EntityId, Point>
@@ -88,6 +90,7 @@ export function createMind(id: PlayerId, map: GameMap, random: Random, lean: Bra
     waves: 0,
     nextAttack: AI.army.firstAttack * pace,
     joined: 0,
+    formAt: 0,
     healing: false,
     stood: new Map(),
     scoutAt: AI.champion.scoutEvery,

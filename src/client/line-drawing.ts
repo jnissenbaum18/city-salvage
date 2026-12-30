@@ -1,6 +1,7 @@
 // Drawing the line a group stands along: the press sends them there at once, as it always has, and dragging on from it redraws where they stand.
 
 import type { EntityId, Point } from '../sim/basics.ts'
+import { STARTING_FORMATION } from '../sim/content/formations.ts'
 import { bodyOf, type BodyKind } from '../sim/content/kinds.ts'
 import type { Order } from '../sim/orders.ts'
 import { isLine, standInRows } from '../sim/shared/formation.ts'
@@ -45,8 +46,8 @@ export type Standing = { kind: BodyKind; at: Point }
 /** Who would go, as the server decides it: Builders don't attack. One alone has no line to stand in. */
 export function marchers(known: Known, units: readonly EntityId[], type: LineOrder) {
   const going = units.flatMap((id) => {
-    const { kind, x, y } = known.byId.get(id) ?? {}
-    return kind !== undefined && (type === 'move' || bodyOf(kind as BodyKind).role !== 'builder') ? [{ id, kind: kind as BodyKind, x: x!, y: y! }] : []
+    const { kind, x, y, formation = STARTING_FORMATION } = known.byId.get(id) ?? {}
+    return kind !== undefined && (type === 'move' || bodyOf(kind as BodyKind).role !== 'builder') ? [{ id, kind: kind as BodyKind, x: x!, y: y!, formation }] : []
   })
   return going.length > 1 ? going : []
 }

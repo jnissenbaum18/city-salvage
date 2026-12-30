@@ -290,7 +290,7 @@ export const combat: Scenarios = {
     match.send(BLUE, { type: 'move', to: at(0, 150), units: group.map((g) => g.id) })
     run(match, 9)
     group.forEach((a, i) => { for (const b of group.slice(i + 1)) check('spaced', away(a, b) > 20) })
-    for (const a of group) check('there', away(a, at(0, 150)) < 75)
+    for (const a of group) check('there', away(a, at(0, 150)) < 120)
   },
 
   'different Units can be ordered in the same tick': () => {

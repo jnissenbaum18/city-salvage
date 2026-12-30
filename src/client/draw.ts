@@ -20,6 +20,7 @@ import { abilityOf, type Mark, type Mode } from './controls.ts'
 import type { Backdrop } from './backdrop.ts'
 import type { Effects } from './effects.ts'
 import type { Fog } from './fog.ts'
+import { drawFormations, type Formed } from './formations.ts'
 import type { SelectionBox } from './input.ts'
 import { drawItem } from './item-shapes.ts'
 import type { DrawnLine } from './line-drawing.ts'
@@ -48,6 +49,7 @@ export type Scene = {
   selection: Selection
   mode: Mode
   mark: Mark | null
+  formed: Formed | null
   line: DrawnLine | null
   box: SelectionBox | null
   pointer: Point | null
@@ -142,6 +144,7 @@ export function drawMatch(g: G, scene: Scene): void {
   drawFlying(g, scene)
   scene.effects.draw(g, now)
   for (const { entity, at } of [...flat, ...tall]) drawAbove(g, entity, at, scene)
+  drawFormations(g, view, motion, scene.formed, now)
   drawBigMonsterDue(g, scene)
   drawWaveDue(g, known, now)
   drawRally(g, scene)

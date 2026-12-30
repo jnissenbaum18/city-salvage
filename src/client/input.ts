@@ -173,6 +173,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     else if (code === 'KeyR') controls.pressR(aim)
     else if (Object.hasOwn(CAST_KEYS, code)) controls.castAt(CAST_KEYS[code]!, aim)
     else if (code === 'KeyH' && controls.holdKey()) return true
+    else if (!shift && /^Key[A-Z]$/.test(code) && controls.formationKey(code.slice(3).toLowerCase())) return true
     else if (/^Key[A-Z]$/.test(code) && controls.letter(code.slice(3).toLowerCase(), shift)) return true
     else if (code === 'KeyF') camera.follow = !camera.follow
     else if (code === 'KeyS') controls.stop()

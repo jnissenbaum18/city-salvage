@@ -9,6 +9,7 @@ import { TEAMS, ticks, type EntityId, type PlayerId, type Point, type Side, type
 import { MADE, type AbilityKind, type Loadout, type Slot } from './content/abilities.ts'
 import type { HeroKind } from './content/heroes.ts'
 import type { CombatTest } from './content/combat-test.ts'
+import type { FormationKind } from './content/formations.ts'
 import { eachGood, type Counts, type Good, type Item } from './content/items.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
 import type { Held, RelicId } from './content/relics.ts'
@@ -17,11 +18,12 @@ import { TUNING } from './content/tuning.ts'
 import { worldSize, type Grid } from './map/shape.ts'
 import type { GearKind } from './shared/prices.ts'
 import type { Dir } from './shared/tiles.ts'
+import { formedAmong, inFormation } from './systems/formations.ts'
 import { toNextLevel } from './systems/rewards.ts'
 import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, speedOfJob, teamLevelOf } from './systems/stats.ts'
 import { canSee, canSeePoint } from './systems/vision.ts'
 import { waveNews, type WaveNews } from './systems/waves.ts'
-import { championOf, type Building, type Entity, type Happening, type Player, type Team, type Told, type Witnessed, type World } from './world.ts'
+import { championOf, type Body, type Building, type Entity, type Happening, type Player, type Team, type Told, type Witnessed, type World } from './world.ts'
 
 /** An entity as seen. No task, path, target or cooldown: nothing its owner alone should know. */
 export type Seen = {
@@ -44,6 +46,11 @@ export type Seen = {
   marks: number
   /** Your own Units only: told to Hold. */
   holding?: boolean
+  /** Your own army Units only: their formation, and whether they march Together. */
+  formation?: FormationKind
+  together?: boolean
+  /** The formation that counts for it now. The other Team's, only with enough of them in sight to tell. Army Units only. */
+  formed?: FormationKind | null
   /** Champions only. */
   gear?: Record<GearKind, number>
   relics?: RelicId[]
@@ -174,9 +181,9 @@ export function viewFor(world: World, id: PlayerId): View {
   const rounded = roundedOn(world.map)
   const levels = { 0: teamLevelOf(world.teams[0]), 1: teamLevelOf(world.teams[1]) }
 
-  const entities: Seen[] = []
-  for (const entity of world.entities.values())
-    if (entity.team === team.id || canSee(map, team, entity)) entities.push(asSeen(world, entity, team, id, levels))
+  const inSight = [...world.entities.values()].filter((entity) => entity.team === team.id || canSee(map, team, entity))
+  const formed = formedAmong(world, inSight.filter((it): it is Body => it.shape === 'body' && it.team !== team.id))
+  const entities = inSight.map((entity) => asSeen(world, entity, team, id, levels, formed))
   entities.sort((a, b) => a.id - b.id)
 
   const remembered: KnownBuilding[] = []
@@ -274,7 +281,7 @@ export function viewFor(world: World, id: PlayerId): View {
 
 const carriedBy = ({ gear, relics }: Player): { gear: Record<GearKind, number>; relics: RelicId[] } => ({ gear: { ...gear }, relics: relics.map(({ relic }) => relic) })
 
-function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels: Record<TeamId, number>): Seen {
+function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels: Record<TeamId, number>, formed: ReadonlySet<EntityId>): Seen {
   const rounded = roundedOn(world.map)
   const { id, kind, team, owner } = entity
   const body = entity.shape === 'body' ? entity : null
@@ -292,6 +299,11 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
   }
   if (entity.shape === 'body') {
     if (owner === viewer) seen.holding = entity.task.do === 'hold'
+    if (owner === viewer && bodyOf(entity.kind).role === 'army') {
+      seen.formation = entity.formation
+      seen.together = entity.together
+    }
+    if (bodyOf(entity.kind).role === 'army') seen.formed = (team === to.id ? inFormation(world, entity) : formed.has(id)) ? entity.formation : null
     const player = owner === null || bodyOf(entity.kind).role !== 'champion' ? null : world.players.get(owner)
     if (player) Object.assign(seen, carriedBy(player))
     return seen

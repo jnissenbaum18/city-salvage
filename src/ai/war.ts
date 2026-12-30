@@ -9,6 +9,7 @@ import { areaCentre, worldSize } from '../sim/map/shape.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
 import type { Seen } from '../sim/view.ts'
 import { fromHome } from './atlas.ts'
+import { form, formOuting } from './formations.ts'
 import { isChampion, useAbilities, useRelics } from './heroes.ts'
 import { populationOf, staysHome, type Look } from './mind.ts'
 import { AI } from './tuning.ts'
@@ -125,6 +126,9 @@ export function commandArmy(look: Look): void {
   for (const id of mind.out) if (!known.byId.has(id)) mind.out.delete(id)
   const outing = army.filter((unit) => mind.out.has(unit.id))
   const atHome = army.filter((unit) => !mind.out.has(unit.id))
+  formOuting(look, outing)
+  // back from a retreat
+  form(look, atHome.filter(look.idle), null, true)
   // siege engines wait at home for an attack on a base: they're no use against a raid or a monster, or alone
   const engines = atHome.filter(breaksBases)
   const resting = atHome.filter((unit) => !breaksBases(unit))
@@ -193,6 +197,7 @@ export function commandArmy(look: Look): void {
     mind.monster = monster
     const target = mind.monster ? middle : attackTarget(look, resting[0]!)
     const close = { x: target.x - atlas.forward * rules.shortBy, y: target.y }
+    form(look, going, null, true)
     send({ type: 'attackMove', to: monster ? close : roundMonster(look, going[0]!, close), units: going.map((unit) => unit.id) })
     return
   }
@@ -211,6 +216,7 @@ export function commandArmy(look: Look): void {
   if (outing.reduce((sum, unit) => sum + fighting(unit), 0) < mind.sent * alone) {
     if (mind.monster) mind.wary += big.wary
     mind.monster = false
+    form(look, outing, null, false)
     send({ type: 'move', to: known.view.you.rally, units: outing.map((unit) => unit.id) })
     mind.out.clear()
     return

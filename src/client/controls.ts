@@ -4,6 +4,7 @@ import { TICKS_PER_SECOND, type EntityId, type Point } from '../sim/basics.ts'
 import { ABILITIES, type AbilityKind, type Slot } from '../sim/content/abilities.ts'
 import { ITEMS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { buildingOf, placedBy, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
+import type { FormationKind } from '../sim/content/formations.ts'
 import { RELICS, type RelicId } from '../sim/content/relics.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
@@ -17,6 +18,7 @@ import type { Seen, View } from '../sim/view.ts'
 import { FIRST_GROUP, GROUPS, holdsThings, mayHandIn, MENU_KEYS, offersFor, RELIC_KEYS, WALL_KEY, type GroupId, type MenuName } from './commands.ts'
 import { createLineDrawing, marchers, orderFor, type DrawnLine, type LineOrder } from './line-drawing.ts'
 import { bodyRole } from './look.ts'
+import { formersIn, formsWith, type Formed } from './formations.ts'
 import type { Motion } from './motion.ts'
 import { panelForPicked, panelOfMenu, panelsFor, roleOf } from './panels.ts'
 import { extendDrag, preview, startPlacing, turnNow, turnPlacing, type Placing } from './placing.ts'
@@ -61,6 +63,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
   let treeOpen = false
   let shopOpen = false
   let mark: Mark | null = null
+  let formed: Formed | null = null
   let lastClick = { kind: '', at: 0 }
   /** Asked for in this drag. */
   let removed: Set<EntityId> | null = null
@@ -196,6 +199,8 @@ export function createControls({ known, camera, motion, selection, send, say }: 
   const controls = {
     mode: (): Mode => mode,
     mark: (): Mark | null => mark,
+    /** The last change of formation, for the mark on the ground. */
+    formed: (): Formed | null => formed,
     /** The line being drawn. */
     line: (): DrawnLine | null => drawing.line(),
     menu: (): MenuName | null => menu,
@@ -587,6 +592,37 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       const now = playing()
       if (!now || menu || soldiersIn(now.view, selection.has).length === 0) return false
       controls.hold()
+      return true
+    },
+    /** For the army Units picked, or all of them. Choosing one brings them Together too. */
+    form(formation: FormationKind): void {
+      const now = playing()
+      if (!now) return
+      const all = formersIn(now.view, selection.has)
+      const units = all.map((it) => it.id)
+      if (!units.length || all.every((it) => it.formation === formation && it.together)) return
+      send({ type: 'formation', formation, together: true, units })
+      formed = { sign: formation, units, since: performance.now() }
+    },
+    /** Free only if they're all Together, so that a mixed group comes Together first. */
+    toggleTogether(): void {
+      const now = playing()
+      if (!now) return
+      const all = formersIn(now.view, selection.has)
+      const units = all.map((it) => it.id)
+      if (!units.length) return
+      const together = !all.every((it) => it.together)
+      send({ type: 'formation', together, units })
+      formed = { sign: together ? 'together' : 'free', units, since: performance.now() }
+    },
+    /** Z, X, C and F. False when they mean something else: with no army Units picked, or for whoever is building. */
+    formationKey(key: string): boolean {
+      const now = playing()
+      const to = now && formsWith(now.view, selection.has, key)
+      if (!to || menu === 'build' || menu === 'factory' || mode?.aim === 'place' || mode?.aim === 'remove') return false
+      if (menu === 'army' && offersFor(now).some((offer) => offer.menu === menu && offer.key === key && !offer.locked)) return false
+      if (to === 'together') controls.toggleTogether()
+      else controls.form(to)
       return true
     },
     /** From a key: at the pointer, at once. */

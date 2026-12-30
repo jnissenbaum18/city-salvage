@@ -257,6 +257,7 @@ function frame(now: number): void {
     known, viewAt, land, fog, backdrop, camera, motion, effects, selection, now,
     mode: controls.mode(),
     mark: controls.mark(),
+    formed: controls.formed(),
     line: controls.line(),
     box: input.box(),
     pointer: input.aiming(),

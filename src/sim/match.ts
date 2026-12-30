@@ -12,6 +12,7 @@ import { tickChampions, tickMedics, tickRaiders } from './systems/champions.ts'
 import { landHits } from './systems/combat.ts'
 import { tickEconomy } from './systems/economy.ts'
 import { tickFactory } from './systems/factory.ts'
+import { tickFormations } from './systems/formations.ts'
 import { fillCamp, tickBigMonster, tickCamps, tickMonsters } from './systems/monsters.ts'
 import { setOff, tickMovement } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
@@ -98,6 +99,7 @@ export function matchFrom(world: World): Match {
       waiting.clear()
       tickEconomy(world)
       tickFactory(world)
+      tickFormations(world)
 
       // everyone decides from where everything stood, then everyone moves, then every hit lands
       const trips = tickBehavior(world)
