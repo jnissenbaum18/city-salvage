@@ -9,6 +9,7 @@ import { BRANCHES, stepsOf, talentOf, TALENT_IDS } from '../../sim/content/talen
 import { TUNING } from '../../sim/content/tuning.ts'
 import { standingSpot } from '../../sim/map/paths.ts'
 import { canStand } from '../../sim/map/terrain.ts'
+import { joinArmy } from '../../sim/systems/formations.ts'
 import { whyNotPlace } from '../../sim/shared/placement.ts'
 import { centreOf, indexOf, tilesOf, tileUnder, type Dir, type Tile } from '../../sim/shared/tiles.ts'
 import { seconds, landHits } from '../../sim/systems/combat.ts'
@@ -72,7 +73,7 @@ export function addBodies(world: World, kind: BodyKind, owners: readonly Player[
     if (monster) addBody(world, kind, null, null, at, health * grown(world))
     else {
       const owner = owners[i % owners.length]!
-      addBody(world, kind, owner.team, owner.id, at)
+      joinArmy(world, addBody(world, kind, owner.team, owner.id, at))
     }
   })
   return null

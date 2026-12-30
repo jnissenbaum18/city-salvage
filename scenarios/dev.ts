@@ -267,6 +267,14 @@ export const dev: Scenarios = {
     same('big monster', it.of('bigMonster', null).length, 1)
   },
 
+  'Units it adds come in the formation the army is in': () => {
+    const it = playing()
+    it.act({ type: 'add', kind: 'grunt', who: [ME], to: SPOT, count: 2, dir: 0 })
+    for (const unit of it.of('grunt')) if (unit.shape === 'body') unit.formation = 'tight'
+    it.act({ type: 'add', kind: 'archer', who: [ME], to: SPOT, count: 6, dir: 0 })
+    same('Tight', it.of('archer').map((unit) => unit.shape === 'body' && unit.formation), Array(6).fill('tight'))
+  },
+
   'the whole map is in sight for one Team, explored too, until it is turned off': () => {
     const it = playing()
     const seen = (): number => it.match.view(ME).visible.length
