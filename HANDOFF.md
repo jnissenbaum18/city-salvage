@@ -5,7 +5,7 @@
 **Everything built up to 29 Dec is in `main`,** including the first four pieces of the 3v3 demo: training at the Core, waves, a bigger map and the talent tree. Peter played those four on 29 Dec and approved merging them. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
 1. **Start from `main`.** Two branches are open: `internet-hosting` ([PR 45](https://github.com/jnissenbaum18/city-salvage/pull/45)), which waits for Peter and James to finish a match on it, and `hero-shop`, the Hero's shop, being built.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (SCENARIOS, about four minutes). Needs Node 22.18 or later.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (431, about four minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`. From two computers: `npm run host`, which prints the links.
 4. **Next: the 3v3 demo, one Role each.** Peter and James played together over the internet on 29 Dec, had a great time, and agreed on this. **Read [the plan](docs/feedback/2026-12-29-3v3-demo-plan.md), then take a ticket from [the milestone](https://github.com/jnissenbaum18/city-salvage/milestone/1)** that's assigned to the person you work for and isn't blocked. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
