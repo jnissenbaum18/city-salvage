@@ -25,7 +25,7 @@ export const CONTENT: Readonly<Record<string, object>> = {
   // before abilities.ts, which lists the buttons' abilities too: they're written in gear.ts
   'gear.ts': gear, 'kinds.ts': kinds, 'abilities.ts': abilities, 'items.ts': items, 'waves.ts': waves, 'formations.ts': formations, 'tuning.ts': tuning,
 }
-export const NOT_TUNED: readonly string[] = ['map.ts', 'combat-test.ts', 'heroes.ts', 'talents.ts']
+export const NOT_TUNED: readonly string[] = ['camps.ts', 'map.ts', 'combat-test.ts', 'heroes.ts', 'talents.ts']
 
 /** Only the numbers that differ from the usual, by path. */
 export type Numbers = Readonly<Record<string, number>>

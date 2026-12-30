@@ -5,10 +5,9 @@ import { CAMPS } from '../sim/content/camps.ts'
 import { FORMATIONS } from '../sim/content/formations.ts'
 import { countOf, type Item } from '../sim/content/items.ts'
 import { againstKind, BODY_KINDS, BUILDING_KINDS, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from '../sim/content/kinds.ts'
-import type { CampKind } from '../sim/content/map.ts'
 import { TALENT_IDS, type TalentId } from '../sim/content/talents.ts'
 import { TUNING } from '../sim/content/tuning.ts'
-import type { GameMap, Land, MapNode } from '../sim/map/types.ts'
+import type { Camp, GameMap, Land, MapNode } from '../sim/map/types.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { itemsHeld, whyNotRemove } from '../sim/shared/removal.ts'
 import { damageBy, healthOf, isTower, monsterDamage, rateBy, reachBy, speedBy, splashBy, type Strong } from '../sim/shared/strength.ts'
@@ -141,7 +140,7 @@ export function userOf(node: NodeKind): { kind: BuildingKind; item: Item | null 
 
 /** Something of the ground that was clicked, and the tile it was clicked on. A Camp's is its middle. */
 export type Spot = { tile: number; is: Land['is'] }
-export const isCamp = (is: Land['is']): is is CampKind => Object.hasOwn(CAMPS, is)
+export const isCamp = (is: Land['is']): is is Camp['kind'] => Object.hasOwn(CAMPS, is)
 
 /** A Camp is this many tiles across, to click on. */
 const CAMP_ACROSS = 3
@@ -178,7 +177,7 @@ export function patchOf(map: GameMap, { tile, is }: Spot): ReadonlySet<number> {
 }
 
 /** What clearing a Camp pays your Team. */
-export function campWorth(camp: CampKind): Worth {
+export function campWorth(camp: Camp['kind']): Worth {
   const each = CAMPS[camp].map(worthOf)
   return { gold: each.reduce((sum, { gold }) => sum + gold, 0), xp: each.reduce((sum, { xp }) => sum + xp, 0) }
 }
