@@ -174,8 +174,11 @@
   .troop > img { width: 90%; height: 76%; margin-bottom: .1rem; }
   .troop > .sign { width: 46%; height: 46%; }
   .troop > .meter ~ *, .troop > .count { bottom: .09rem; }
-  .orders { display: flex; flex: none; gap: .06rem; }
-  .tile.order { width: .54rem; height: .54rem; }
+  .orders { display: grid; grid-template-columns: repeat(4, auto); flex: none; gap: .04rem .06rem; }
+  .tile.order { width: .46rem; height: .44rem; }
+  .order > .sign { translate: .03rem .03rem; }
+  .tile.some { border-color: #a5853a; }
+  .tile.works svg { fill: var(--gold); }
   .places-box { display: flex; flex-direction: column; align-items: flex-end; margin-left: auto; min-width: 0; }
   #places { --tl: var(--cut); display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: .08rem; width: max-content; max-width: 2.94rem; padding: .14rem; }
   .place .rising { position: absolute; inset: 0; background: linear-gradient(0deg, transparent calc(var(--done) * 100%), rgba(5,6,8,.6) 0); pointer-events: none; }
@@ -536,6 +539,7 @@
   <p><b>Earning.</b> Every item a building makes gives 5 XP, at every step of a chain, and no gold. A Gold Mine gives gold and 10 XP. Kills give gold and XP, and hits give nothing. The earner keeps half, and the other half is shared over the Team.</p>
   <p><b>Army.</b> Your Core trains Units from the start: one of each kind at a time, for the whole Team, so a second Grunt waits its turn. Every place that trains is at the bottom right of the Army panel (V), with a gold plus when it's idle. Click one to train there, or to cancel yours. A Barracks (K) trains more at once. New Units go to your Rally point (Y).</p>
   <p><b>In a fight.</b> Sent to attack (A), a group stands in rows: tough Units in front, shooters behind, then Healers and siege engines. Or draw the front row with the right button held: down to face right, up to face left.</p>
+  <p><b>Formations.</b> Wide (Z) shoots faster, Tight (X) is tougher and slower, Loose (C) is hard to hit with bursts. They need 6 Units near each other. Together, a group marches as fast as its slowest. Free (F), each goes at its own speed without its formation: use it to retreat.</p>
   <p><b>Factories.</b> Put a Quarry on rock, then drag Belts from it to a Masonry, and from there to your Core. A Lumber Camp beside a forest and a Sawmill do the same for planks. Green arrows are inputs and orange are outputs. Build only on free tiles your Team can see, and never on a forest.</p>
   <p><b>Items.</b> What's in a building you remove goes into your inventory, which holds 20. If it doesn't fit, it can't be removed. <b>I</b> opens it. Click any of your Team's buildings to see inside it, and drag between the two: coal into a Smelter, say, or iron out of it. Your Champion carries it there. Or right-click a building to hand in everything it takes. What's in a destroyed building lands on the ground: right-click it to pick it up.</p>
   <p><b>Walls</b> are made of stone in your inventory (I), beside your Core or a Storage. Carry them, and drag to set them down anywhere near your Champion (L). Remove one that isn't damaged to take it up again.</p>
@@ -556,6 +560,8 @@
     <dt>Ctrl+4 to 9</dt><dd>save a group</dd>
     <dt>A / S</dt><dd>attack-move, stop</dd>
     <dt>H</dt><dd>hold: selected Units keep their place, and fight only what comes in reach</dd>
+    <dt>Z / X / C</dt><dd>with army Units selected: Wide, Tight, Loose</dd>
+    <dt>F</dt><dd>with army Units selected: march Together, or Free</dd>
     <dt>Right-drag</dt><dd>draw the line they stand along. After A, drag with the left button</dd>
     <dt>Y / X</dt><dd>Rally point, remove</dd>
     <dt>P</dt><dd>pause for everyone</dd>

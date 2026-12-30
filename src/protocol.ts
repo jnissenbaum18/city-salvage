@@ -6,6 +6,7 @@ import { devAct, type DevAct, type DevState } from './dev-messages.ts'
 import { listOf, maybe, number, object, oneOf, orNull, tagged, text, whole, type Check } from './checks.ts'
 import type { EntityId, PlayerId, Point, TeamId } from './sim/basics.ts'
 import { SLOTS, type Slot } from './sim/content/abilities.ts'
+import { FORMATION_KINDS, type FormationKind } from './sim/content/formations.ts'
 import { HEROES, type HeroKind } from './sim/content/heroes.ts'
 import { ITEMS, type Item } from './sim/content/items.ts'
 import { GEAR_IDS, type GearButton, type GearId } from './sim/content/gear.ts'
@@ -87,6 +88,7 @@ const order = tagged<Order>({
   attack: { target: id, units },
   stop: { units },
   hold: { units },
+  formation: { formation: maybe(oneOf<FormationKind>(...FORMATION_KINDS)), together: maybe(oneOf<boolean>(true, false)), units: listOf(id, MOST_UNITS) },
   cast: { slot: oneOf<Slot>(...SLOTS), to: point },
   build: { kind: building, first: tile, dir },
   line: { kind: building, path: listOf(tile, LONGEST_LINE), turn: orNull(dir) },

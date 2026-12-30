@@ -2,6 +2,7 @@
 // Holding the button moves it about, and letting go sends them.
 
 import type { Point } from '../../sim/basics.ts'
+import { STARTING_FORMATION } from '../../sim/content/formations.ts'
 import { bodyOf, type BodyKind } from '../../sim/content/kinds.ts'
 import { TUNING } from '../../sim/content/tuning.ts'
 import { standInRows } from '../../sim/shared/formation.ts'
@@ -21,7 +22,7 @@ function placesFor({ known }: Look, mark: Mark): Place[] {
   if (!places) {
     const members = mark.goes.flatMap((id) => {
       const seen = known.byId.get(id)
-      return seen ? [{ kind: seen.kind as BodyKind, x: seen.x, y: seen.y }] : []
+      return seen ? [{ kind: seen.kind as BodyKind, x: seen.x, y: seen.y, formation: seen.formation ?? STARTING_FORMATION }] : []
     })
     const core = known.map.cores.find(({ team }) => team === known.view.you.team)!
     const { places: at } = standInRows(known.ground(), members, mark.at, undefined, core.x < known.map.width / 2 ? 1 : -1)

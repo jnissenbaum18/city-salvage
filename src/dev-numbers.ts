@@ -5,6 +5,7 @@
 // The page puts them in place too, or its tooltips and previews would be wrong.
 
 import * as abilities from './sim/content/abilities.ts'
+import * as formations from './sim/content/formations.ts'
 import * as gear from './sim/content/gear.ts'
 import { GEAR } from './sim/content/gear.ts'
 import * as items from './sim/content/items.ts'
@@ -22,7 +23,7 @@ import { WAVES } from './sim/content/waves.ts'
  */
 export const CONTENT: Readonly<Record<string, object>> = {
   // before abilities.ts, which lists the buttons' abilities too: they're written in gear.ts
-  'gear.ts': gear, 'kinds.ts': kinds, 'abilities.ts': abilities, 'items.ts': items, 'waves.ts': waves, 'tuning.ts': tuning,
+  'gear.ts': gear, 'kinds.ts': kinds, 'abilities.ts': abilities, 'items.ts': items, 'waves.ts': waves, 'formations.ts': formations, 'tuning.ts': tuning,
 }
 export const NOT_TUNED: readonly string[] = ['map.ts', 'combat-test.ts', 'heroes.ts', 'talents.ts']
 
@@ -56,7 +57,7 @@ const FIXED = [
 ]
 
 /** Used as counts or steps, so halves make no sense. */
-const COUNTS = /\.(cost|prices|from|goods)\.|\.(amount|holds|each|most|first|count|across|population|pushes|queue|burns|withoutForge|bolts|bigCrew|thrifty|masterBuilder|start|house|horde|eachTeamLevel|loot)$/
+const COUNTS = /\.(cost|prices|from|goods)\.|\.(amount|holds|each|most|first|count|across|population|pushes|queue|burns|withoutForge|bolts|bigCrew|thrifty|masterBuilder|start|house|horde|eachTeamLevel|loot|needs)$/
 /** Shares and multipliers that happen to have the names of counts. */
 const PARTS = /^TUNING\.(prices|training\.drill|monsters|income|xp|factory|champion)\b/
 
@@ -66,6 +67,9 @@ function limitsOf(path: string, usual: number): { low: number; high: number } {
   if (/^aside$|Aside$/.test(name)) return { low: -2000, high: 2000 }
   if (name === 'radius' && path.startsWith('BODIES.')) return { low: 3, high: 20 }
   if (name === 'girth') return { low: 3, high: 100 }
+  // how wide for how deep, which places are divided by
+  if (/^FORMATIONS\.\w+\.spacing\.wide$/.test(path)) return { low: 0.2, high: 20 }
+  if (path.startsWith('FORMATIONS.') && path.includes('.spacing.')) return { low: 0, high: 300 }
   if (name === 'pushes') return { low: 1, high: 8 }
   if (name === 'across') return { low: 1, high: 40 }
   // each of these makes Units or monsters, without end
@@ -78,7 +82,7 @@ function limitsOf(path: string, usual: number): { low: number; high: number } {
   if (/^(BUILDINGS|ABILITIES)\./.test(path) && /^(amount|holds|each|most|bolts)$/.test(name)) return { low: 1, high: 100 }
   if (/^TUNING\.training\.(bigCrew|thrifty|masterBuilder)$/.test(path)) return { low: 0, high: 60 }
   if (name === 'speed' && path.startsWith('BODIES.')) return { low: 0, high: 600 }
-  if (/speed$|^rate$/i.test(name) && usual < 5) return { low: 0.05, high: 10 }
+  if (/speed$|rate$/i.test(name) && usual < 5) return { low: 0.05, high: 10 }
   if (name === 'beltTilesPerSecond') return { low: 0.1, high: 30 }
   if (/^(reach|sight|travel|place|jump|distance|range)$/.test(name)) return { low: 0, high: 2500 }
   if (/health$/i.test(name)) return { low: usual > 5 ? 1 : 0.01, high: usual > 5 ? 100_000 : 100 }
@@ -92,7 +96,10 @@ const capital = (text: string): string => text[0]!.toUpperCase() + text.slice(1)
 const words = (name: string): string => name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
 const SMALL: Record<string, string> = {
   attack: '', makes: '', cooldown: 'cooldown', gains: '', time: 'seconds to make', xp: 'XP', sooner: 'shorter waits',
-  effects: '', opener: 'first attack', rest: 'left alone', stride: 'walk after an ability', leech: 'healing from attacks', followUp: 'attack after an ability', guard: 'barrier when low',
+  effects: '', spacing: '', space: 'space between Units', deep: 'space between rows', widest: 'most space along a line', wide: 'times as wide as deep',
+  shootersRate: 'shooters hit, times as fast', takesClose: 'damage from up close, times', takesAfar: 'damage from afar, times',
+  needs: 'Units it needs', nudge: 'sent less than this, they keep facing',
+  opener: 'first attack', rest: 'left alone', stride: 'walk after an ability', leech: 'healing from attacks', followUp: 'attack after an ability', guard: 'barrier when low',
 }
 /** A button's ability is said with the Gear that has it. */
 const wearers = (ability: string): string => Object.values(GEAR).filter(({ button }) => button?.ability === ability).map(({ name }) => name).join(' and ')
@@ -141,14 +148,14 @@ for (const [name, exported] of Object.entries(CONTENT)) {
     else if (table === 'WAVES') collect(value, table, { file, kind: null, name: 'Waves', from: 1 })
     else {
       // numbers of its own
-      const called = capital(words(table.toLowerCase().replace('_', ' ')))
+      const called = table === 'FORMING' ? 'Formations' : capital(words(table.toLowerCase().replace('_', ' ')))
       for (const [key, it] of Object.entries(value)) if (typeof it === 'number') note(value as Holder, key, `${table}.${key}`, { file, kind: null, name: called, from: 1 })
       // a line each, said by its own name if it has one
       for (const [key, line] of Object.entries(value)) {
         const { name: called, talent, item } = (line ?? {}) as Record<string, unknown>
         const own = called ?? talent ?? item
         const kind = table === 'BODIES' || table === 'BUILDINGS' ? (key as Kind) : null
-        const by = table === 'GEAR_ABILITIES' ? `${wearers(key)}, ${String(called).toLowerCase()}` : typeof own === 'string' ? (own === called ? own : words(own)) : `${words(table)} ${/^\d+$/.test(key) ? Number(key) + 1 : words(key)}`
+        const by = table === 'FORMATIONS' ? `${key} formation` : table === 'GEAR_ABILITIES' ? `${wearers(key)}, ${String(called).toLowerCase()}` : typeof own === 'string' ? (own === called ? own : words(own)) : `${words(table)} ${/^\d+$/.test(key) ? Number(key) + 1 : words(key)}`
         collect(line, `${table}.${key}`, { file, kind, name: capital(by), from: 2 })
       }
     }

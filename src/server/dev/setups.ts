@@ -4,6 +4,7 @@ import { atlasOf, openSpot } from '../../ai/atlas.ts'
 import { buildBase } from '../../ai/base.ts'
 import { createMind, createTeamMind, lookAround } from '../../ai/mind.ts'
 import { TEAMS, ticks, type Point, type TeamId } from '../../sim/basics.ts'
+import { STARTING_FORMATION } from '../../sim/content/formations.ts'
 import { abilitiesFor } from '../../sim/content/heroes.ts'
 import { GOODS } from '../../sim/content/items.ts'
 import type { BodyKind } from '../../sim/content/kinds.ts'
@@ -71,7 +72,7 @@ function quiet(world: World): void {
 function addInRows(world: World, owner: Player, kinds: readonly BodyKind[], at: Point): void {
   const { forward } = world.teams[owner.team]
   // as if they had come from home, so that they face the other Team
-  const members = kinds.map((kind, i) => ({ kind, x: at.x - forward * 500, y: at.y + i - (kinds.length - 1) / 2 }))
+  const members = kinds.map((kind, i) => ({ kind, formation: STARTING_FORMATION, x: at.x - forward * 500, y: at.y + i - (kinds.length - 1) / 2 }))
   const { places, facing } = standInRows(world.terrain, members, at, undefined, forward)
   kinds.forEach((kind, i) => { addBody(world, kind, owner.team, owner.id, places[i]!).facing = facing })
 }

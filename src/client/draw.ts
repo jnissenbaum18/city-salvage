@@ -23,6 +23,7 @@ import type { Effects } from './effects.ts'
 import type { Fog } from './fog.ts'
 import type { Ground } from './ground.ts'
 import { isNode } from './land.ts'
+import { drawFormations, type Formed } from './formations.ts'
 import type { SelectionBox } from './input.ts'
 import { GEAR_PICTURES } from './gear-pictures.ts'
 import { drawItem } from './item-shapes.ts'
@@ -53,6 +54,7 @@ export type Scene = {
   selection: Selection
   mode: Mode
   orders: OrderMarks
+  formed: Formed | null
   line: DrawnLine | null
   box: SelectionBox | null
   pointer: Point | null
@@ -165,6 +167,7 @@ export function drawMatch(g: G, scene: Scene): void {
   scene.effects.draw(g, now)
   orders.above(g, scene)
   for (const { entity, at } of [...flat, ...tall]) drawAbove(g, entity, at, scene)
+  drawFormations(g, view, motion, scene.formed, now)
   drawBigMonsterDue(g, scene)
   drawWaveDue(g, known, now)
   drawRally(g, scene)

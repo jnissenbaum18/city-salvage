@@ -7,6 +7,11 @@ import { drawBuilding } from './building-shapes.ts'
 import { heightOf, SLANT, type Look } from './look.ts'
 import { inDetail, isSimple } from './stamps.ts'
 
+/** People in a formation, from above. */
+const dots = (radius: number, ...at: readonly (readonly [number, number])[]): string =>
+  at.map(([x, y]) => `M${x - radius} ${y}a${radius} ${radius} 0 1 1 ${radius * 2} 0a${radius} ${radius} 0 1 1 ${-radius * 2} 0z`).join('')
+const arrows = (...at: readonly (readonly [number, number])[]): string => at.map(([x, y]) => `M${x} ${y}l3.500 4.500h-2v7h-3v-7h-2z`).join('')
+
 /** Drawn in a square of 24, filled with one color. */
 export const SIGNS = {
   heart: 'M12 21 3.500 12.500a5.300 5.300 0 0 1 7.500-7.500l1 1 1-1a5.300 5.300 0 0 1 7.500 7.500z',
@@ -75,6 +80,11 @@ export const SIGNS = {
   bin: 'M9 2h6l1 2h5v2.500H3V4h5zM5 8h14l-1.200 14H6.200z',
   flag: 'M5 2h2v20H5zM8.500 3H20l-3.500 4.500L20 12H8.500z',
   stop: 'M8 2h8l6 6v8l-6 6H8l-6-6V8z',
+  wide: dots(2.1, [2.600, 8.500], [7.300, 8.500], [12, 8.500], [16.700, 8.500], [21.400, 8.500], [4.950, 15.500], [9.650, 15.500], [14.350, 15.500], [19.050, 15.500]),
+  tight: dots(2.700, [6.200, 6.200], [12, 6.200], [17.800, 6.200], [6.200, 12], [12, 12], [17.800, 12], [6.200, 17.800], [12, 17.800], [17.800, 17.800]),
+  loose: dots(2.300, [3.500, 3.500], [20.500, 3.500], [12, 12], [3.500, 20.500], [20.500, 20.500]),
+  together: `${arrows([4.500, 4], [12, 4], [19.500, 4])}M1.500 18h21v2.500h-21z`,
+  free: arrows([4.500, 11], [12, 2], [19.500, 7]),
   lock: 'M7 10V7a5 5 0 0 1 10 0v3h2v12H5V10zM9.500 10h5V7a2.500 2.500 0 0 0-5 0z',
   menu: 'M3 5h18v2.500H3zM3 10.800h18v2.500H3zM3 16.600h18v2.500H3z',
   pause: 'M6 4h4v16H6zM14 4h4v16h-4z',

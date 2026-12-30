@@ -7,6 +7,7 @@ import { createMotion } from '../src/client/motion.ts'
 import { createSelection } from '../src/client/selection.ts'
 import { parseToServer } from '../src/protocol.ts'
 import { TICKS_PER_SECOND, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
+import { FORMATION_KINDS, FORMATIONS } from '../src/sim/content/formations.ts'
 import { BODIES, bodyOf, TRAINABLE, type BodyKind } from '../src/sim/content/kinds.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
@@ -126,7 +127,7 @@ export const army: Scenarios = {
     check('siege engines last', rows.get('siege')!.on < rows.get('helpers')!.back)
   },
 
-  "a group on its way to fight goes at its front's pace, and doesn't wait for someone far behind or slow": () => {
+  "a group on its way to fight goes at its slowest one's pace, and doesn't wait for someone far behind or slow": () => {
     const { world, match, run } = field()
     const units = crowd(world, 0, at(-600), 8, ['giant', 'archer', 'outrider', 'archer'])
     const late = addBody(world, 'grunt', 0, BLUE, at(-1100))
@@ -140,9 +141,10 @@ export const army: Scenarios = {
     check('the late one catches up', late.x - at(-1100).x > BODIES.grunt.speed * 8)
   },
 
-  'only walking, a group goes as it always did: each at its own speed': () => {
+  'marching Free, a group goes each at its own speed': () => {
     const { world, match, run } = field()
     const [slow, fast] = [addBody(world, 'giant', 0, BLUE, at(-300)), addBody(world, 'outrider', 0, BLUE, at(-300, 60))]
+    slow.together = fast.together = false
     match.send(BLUE, { type: 'move', to: at(600), units: ids([slow, fast]) })
     run(3)
     near('the Giant', slow.x - at(-300).x, BODIES.giant.speed * 3, 6)
@@ -176,7 +178,7 @@ export const army: Scenarios = {
     const [short, long, longest, off] = [wide(90), wide(400), wide(900), wide(1200)]
     check(`${short} < ${long} < ${longest}`, short! < 100 && long! > 380 && long! < 410 && longest! > long!)
     near('no wider still', off!, longest!, 2)
-    check('never too far apart', longest! <= 9 * (BODIES.grunt.radius * 2 + TUNING.rows.widest) * 1.4)
+    check('never too far apart', longest! <= 9 * (BODIES.grunt.radius * 2 + FORMATIONS.wide.spacing.widest) * 1.4)
   },
 
   'the preview shows where the server really puts them, among rocks and buildings too': () => {
@@ -189,6 +191,8 @@ export const army: Scenarios = {
       addBuilding(world, 'house', 0, blue, { x: core.x + 240, y: core.y })
       addBuilding(world, 'wall', 0, blue, { x: core.x + 340, y: core.y + 20 })
       const units = MIXED.map((kind, i) => addBody(world, kind, 0, blue, { x: core.x + 130 + (i % 4) * 30, y: core.y + 60 + Math.floor(i / 4) * 30 }))
+      // all in one formation, or some in each
+      units.forEach((unit, i) => { unit.formation = FORMATION_KINDS[(seed < 6 ? seed : i) % 3]! })
       const match = matchFrom(world)
       for (let i = 0; i < 12; i++) {
         const known = knownFrom(match.view(blue), world.map)

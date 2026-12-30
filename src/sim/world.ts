@@ -3,6 +3,7 @@
 import { TEAMS, ticks, type Area, type EntityId, type PlayerId, type Point, type Side, type TeamId } from './basics.ts'
 import { type AbilityKind, type Loadout, type MadeKind, type Slot } from './content/abilities.ts'
 import { COMBAT_TEST, type CombatTest } from './content/combat-test.ts'
+import { STARTING_FORMATION, type FormationKind } from './content/formations.ts'
 import { abilitiesFor, HERO, type HeroKind } from './content/heroes.ts'
 import { eachGood, type Counts, type Good, type Item } from './content/items.ts'
 import { bodyOf, buildingOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
@@ -42,7 +43,8 @@ export type Task =
   | { do: 'move'; to: Point; march?: number; facing?: number }
   /** `march` is who it was sent with: only they share a search when they set off again. `facing` is how it stands once there. */
   | { do: 'attackMove'; to: Point; march?: number; facing?: number }
-  | { do: 'attack'; target: EntityId }
+  /** `march` as above, and `lag` is how much further it had to go than the first of them. */
+  | { do: 'attack'; target: EntityId; march?: number; lag?: number }
   /** Keeps its place, and fights only what comes in reach. */
   | { do: 'hold' }
   /** A Champion building or repairing. */
@@ -53,6 +55,9 @@ export type Task =
   | { do: 'trade'; target: EntityId; moves: Move[] }
   /** A Champion picking up what lies on the ground round a place. */
   | { do: 'pickUp'; to: Point }
+
+/** How it was last sent to stand in rows. `to` and `from` are that Order's, or null once it has no place of its own there. */
+export type Rows = { march: number; ahead: Point; to: Point | null; from?: Point }
 
 /** Why it's walking where it's walking. */
 export type Errand = 'task' | 'chase' | 'home' | 'job'
@@ -67,6 +72,13 @@ export type Body = OnMap & {
   facing: number
 
   task: Task
+  /** Army Units': systems/formations.ts. Its owner's choice, and whether it marches with the others or at its own speed. */
+  formation: FormationKind
+  together: boolean
+  /** The tick its formation begins to count, and until when it does while enough of them are near. */
+  formsAt: number
+  formedUntil: number
+  rows: Rows | null
   errand: Errand | null
   /** Where its path ends. */
   destination: Point | null
@@ -298,6 +310,8 @@ export type Hit = {
   byKind: Kind
   /** Seconds it slows what it hits. */
   slows?: number
+  /** An ordinary attack, and how it came. Splash, bursts and abilities have none. */
+  way?: 'close' | 'afar'
   /** It's what Spikes gave back, which they don't do again. */
   spiked?: true
 }
@@ -506,6 +520,11 @@ export function addBody(world: World, kind: BodyKind, team: Side, owner: PlayerI
     ...fresh(world, at, maxHealth ?? bodyOf(kind).health),
     facing: forward > 0 ? 0 : Math.PI,
     task: { do: 'idle' },
+    formation: STARTING_FORMATION,
+    together: true,
+    formsAt: 0,
+    formedUntil: 0,
+    rows: null,
     errand: null,
     destination: null,
     path: [],

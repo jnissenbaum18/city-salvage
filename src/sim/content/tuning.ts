@@ -30,29 +30,24 @@ export const TUNING = {
   elbowRoom: { beside: 5, above: 12 },
   /** Pushing apart is worked out this many times a tick, so that a crowd comes apart as a pair does. */
   pushes: 2,
-  /** A group sent to fight, or along a line somebody drew. */
+  /** A group sent to fight, marching Together, or along a line somebody drew. How close they stand is in formations.ts. */
   rows: {
     /** Whoever hits from this far stands behind those who don't. */
     shootersReach: 100,
-    /** Between one and the next in a row, and between rows, from edge to edge. */
-    space: 12,
     /** In a row that runs up the map, this share of their own widths more. */
     upright: 0.35,
-    deep: 16,
-    /** Along a longer line than they need, they spread out to this and no further. */
-    widest: 70,
-    /** Without a line, how many times as wide as it's deep, about. */
-    wide: 1.6,
     /** Sent no further than this, a group faces its Team's way. */
     near: 40,
     /** Anything shorter isn't a line. */
     shortestLine: 40,
-    /** On an attack-move: whoever is ahead of its place slows for the others, down to this share of the pace, */
+    /** On the way: whoever is ahead of its place slows for the others, down to this share of the pace, */
     waits: 0.5,
     /** which it's at once this far ahead. Whoever is behind goes as much faster, if it can. */
     waitsWithin: 60,
     /** Someone this much further behind than the first catches up at its own speed, and nobody waits for it. */
     straggler: 200,
+    /** Sent to attack one thing, they go Together until it's this near. */
+    breaksOff: 250,
     /** Once there, for this long they find their way back to their own places as others walk through. */
     tidyFor: 8,
   },

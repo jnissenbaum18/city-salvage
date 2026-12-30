@@ -11,6 +11,7 @@ import { championOf, leaveWreck, removeBuilding, type Entity, type Hit, type Wor
 import { championFell } from './champions.ts'
 import { guardAfterHit, healFromAttack, resetOnKill, specialAttack } from './gear.ts'
 import { failSafe } from './turrets.ts'
+import { effectsOn } from './formations.ts'
 import { gapTo, SAME } from './geometry.ts'
 import { spill } from './inventory.ts'
 import { rewardBigMonster, rewardKill, rewardLoot, standingsOf } from './rewards.ts'
@@ -55,11 +56,13 @@ export function strike(world: World, attacker: Entity, victim: Entity): void {
   if (attacker.shape === 'body') attacker.struckAt = world.tick
   const slows = Math.max(slowsFor(world, attacker) ?? 0, special.slows) || undefined
   if (victim.shape === 'building') damage *= attack.againstBuildings ?? 1
-  addHit(world, attacker, victim.id, damage, slows)
+  const splash = splashOf(world, attacker)
+  const close = attack.reach < TUNING.rows.shootersReach
+  // what bursts where it lands is no ordinary shot
+  addHit(world, attacker, victim.id, damage, slows, close ? 'close' : splash ? undefined : 'afar')
   if (raging) attacker.health = Math.min(attacker.maxHealth, attacker.health + damage * ABILITIES.rage.heal)
   healFromAttack(world, attacker, damage)
 
-  const splash = splashOf(world, attacker)
   if (splash) {
     for (const other of world.entities.values()) {
       if (other === victim || !isEnemy(attacker, other) || isFlat(other)) continue
@@ -80,9 +83,10 @@ export function strike(world: World, attacker: Entity, victim: Entity): void {
   })
 }
 
-function addHit(world: World, attacker: Entity, victim: EntityId, amount: number, slows?: number): void {
+function addHit(world: World, attacker: Entity, victim: EntityId, amount: number, slows?: number, way?: Hit['way']): void {
   const hit: Hit = { victim, amount, team: attacker.team, player: attacker.owner, by: attacker.id, byKind: attacker.kind }
   if (slows !== undefined) hit.slows = slows
+  if (way) hit.way = way
   world.hits.push(hit)
 }
 
@@ -96,6 +100,7 @@ function damageTaken(world: World, victim: Entity, hit: Hit): number {
     return amount * (byChampion && picked(world, { owner: hit.player }, 'siegebreaker') ? growth.siegebreaker : 1)
   }
   const { role } = bodyOf(victim.kind)
+  if (hit.way) amount *= (hit.way === 'close' ? effectsOn(world, victim).takesClose : effectsOn(world, victim).takesAfar) ?? 1
   if (victim.domeUntil > world.tick) amount *= growth.domeTakes
   if (byChampion && role === 'monster' && (picked(world, { owner: hit.player }, 'hunter') || picked(world, { owner: hit.player }, 'bigGame'))) amount *= growth.hunterDamage
   if (byChampion && role === 'champion' && picked(world, { owner: hit.player }, 'headhunter')) amount *= growth.headhunter

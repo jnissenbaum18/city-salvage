@@ -8,7 +8,7 @@ import { MAP } from '../src/sim/content/map.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
 import { isMade, MADE } from '../src/sim/content/abilities.ts'
 import { HEROES, isHero } from '../src/sim/content/heroes.ts'
-import { buildingOf, kindOf } from '../src/sim/content/kinds.ts'
+import { bodyOf, buildingOf, kindOf, type BodyKind } from '../src/sim/content/kinds.ts'
 import { tileCentre, tileCount } from '../src/sim/map/terrain.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { matchFrom } from '../src/sim/match.ts'
@@ -338,16 +338,20 @@ export const leaks: Scenarios = {
     const { blue, red, world } = game.duel()
     put(champion(world, 0), MIDDLE)
     put(champion(world, 1), { x: MIDDLE.x + 100, y: MIDDLE.y })
+    const theirs = addBody(world, 'grunt', 1, red.view.you.player, { x: MIDDLE.x + 100, y: MIDDLE.y + 60 })
     red.say({ type: 'order', order: { type: 'move', to: { x: MIDDLE.x + 123, y: MIDDLE.y + 177 } } })
     game.update()
     check('Blue can see Red', blue.sees(champion(world, 1).id))
     same('Blue has no destination', blue.view.you.destination, null)
+    check("and Red's Grunt", blue.sees(theirs.id))
     check('Red has its own', red.view.you.destination !== null)
     const shared = ['barrier', 'facing', 'hasted', 'health', 'id', 'kind', 'marks', 'maxHealth', 'owner', 'slowed', 'team', 'tier', 'x', 'y']
     for (const seen of blue.view.entities) {
       const building = kindOf(seen.kind).shape === 'building'
-      const mine = seen.owner === blue.view.you.player ? ['holding'] : []
-      const more = !building ? [...mine, ...(isHero(seen.kind) ? ['gear'] : [])] : seen.team === blue.view.you.team ? ['built', 'dir', 'inside'] : ['built', 'dir']
+      // whether its formation counts is for everyone who sees enough of it, but the setting is its owner's
+      const army = !building && bodyOf(seen.kind as BodyKind).role === 'army'
+      const mine = seen.owner === blue.view.you.player ? ['holding', ...(army ? ['formation', 'together'] : [])] : []
+      const more = !building ? [...mine, ...(army ? ['formed'] : []), ...(isHero(seen.kind) ? ['gear'] : [])] : seen.team === blue.view.you.team ? ['built', 'dir', 'inside'] : ['built', 'dir']
       same('only public fields', Object.keys(seen).sort(), [...shared, ...more].sort())
     }
   },
