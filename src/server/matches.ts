@@ -19,8 +19,11 @@ export function setUpPlayers(players: readonly MatchPlayer[], difficulty: Diffic
     player.ai ? { ...player, income: DIFFICULTY[levelFor(players, player.team, difficulty)].income } : player)
 }
 
+export const castFor = (aiSeed: number, players: readonly MatchPlayer[], { difficulty }: MatchOptions) =>
+  pickHeroes(setUpPlayers(players, difficulty), createRandom(aiSeed ^ 0x51f15e))
+
 /** `aiSeed` is apart from the map's, which a map can give away. */
 export function startMatch(seed: number, aiSeed: number, players: readonly MatchPlayer[], options: MatchOptions, secret?: Secret): Match {
-  const setup = pickHeroes(setUpPlayers(players, options.difficulty), createRandom(aiSeed ^ 0x51f15e))
+  const setup = castFor(aiSeed, players, options)
   return withComputers(createMatch(seed, setup, secret, options.test), setup, options.difficulty, aiSeed, false, options.roles)
 }

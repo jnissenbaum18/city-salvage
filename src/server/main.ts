@@ -3,11 +3,13 @@
 
 import { randomInt } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { createServer as createHttpServer } from 'node:http'
+import { createServer as createHttpServer, type IncomingMessage } from 'node:http'
 import { extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WebSocketServer } from 'ws'
 import { TICKS_PER_SECOND } from '../sim/basics.ts'
+import { startDevMatch } from './dev/match.ts'
+import { fromHere, whyNotDev } from './dev/only-here.ts'
 import { startMatch } from './matches.ts'
 import { createServer, type Connection } from './server.ts'
 
@@ -17,6 +19,13 @@ const BEHIND_BYTES = 256 * 1024
 const PORT = Number(process.env['PORT'] ?? 8080)
 // This computer only, until security is planned (HANDOFF.md). HOST=0.0.0.0 lets the network in, and npm run host does that.
 const HOST = process.env['HOST'] ?? '127.0.0.1'
+/** Dev mode: `npm run dev-mode`. Anyone who can reach the server can then change anything, so it's for this computer alone. */
+const DEV = process.argv.includes('--dev')
+const whyNot = DEV ? whyNotDev(HOST) : null
+if (whyNot) {
+  console.error(whyNot)
+  process.exit(1)
+}
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 
 // What a browser may fetch, and nothing else.
@@ -33,7 +42,7 @@ const TYPES: Record<string, string> = {
 }
 
 const game = createServer((players, options) =>
-  startMatch(randomInt(2 ** 31), randomInt(2 ** 31), players, options, () => randomInt(1, 2_000_000_000)))
+  (DEV ? startDevMatch : startMatch)(randomInt(2 ** 31), randomInt(2 ** 31), players, options, () => randomInt(1, 2_000_000_000)))
 
 // Read once, as the server starts. A newer build would speak of Orders this server doesn't know, and they'd do nothing.
 const bodies = new Map<string, Buffer>()
@@ -59,7 +68,7 @@ const http = createHttpServer((request, response) => {
 })
 
 // Every message is small. Anything bigger closes that one connection.
-const sockets = new WebSocketServer({ server: http, path: '/play', maxPayload: 16 * 1024, perMessageDeflate: { threshold: 512 } })
+const sockets = new WebSocketServer({ server: http, path: '/play', maxPayload: 16 * 1024, perMessageDeflate: { threshold: 512 }, ...(DEV && { verifyClient: ({ req }: { req: IncomingMessage }) => fromHere(req.headers) }) })
 sockets.on('error', (error) => { console.error('Server failed:', error.message); process.exit(1) })
 sockets.on('connection', (socket) => {
   // tunnels close what's quiet, and a computer that drops off the network never says so
@@ -101,6 +110,7 @@ setInterval(() => {
 
 http.listen(PORT, HOST, () => {
   console.log(`Hero, Army, Factory on http://localhost:${PORT}`)
-  console.log('To play from two computers: npm run host')
+  if (DEV) console.log('Dev mode: press ` in a match for the dev panel. This computer only')
+  else console.log('To play from two computers: npm run host')
   console.log(`Both Teams side by side: http://localhost:${PORT}/both`)
 })

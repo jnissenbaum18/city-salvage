@@ -2,6 +2,7 @@
 
 import { DIFFICULTIES, type Difficulty } from './difficulty.ts'
 import type { Changes } from './changes.ts'
+import { devAct, type DevAct, type DevState } from './dev-messages.ts'
 import { listOf, maybe, number, object, oneOf, orNull, tagged, text, whole, type Check } from './checks.ts'
 import type { EntityId, PlayerId, Point, TeamId } from './sim/basics.ts'
 import { SLOTS, type Slot } from './sim/content/abilities.ts'
@@ -48,6 +49,8 @@ export type ToServer =
   /** Host only. */
   | { type: 'end' }
   | { type: 'order'; order: Order }
+  /** Only a match in dev mode takes any notice (dev-messages.ts). */
+  | { type: 'dev'; act: DevAct }
 
 export type ToClient =
   | { type: 'joined'; you: number }
@@ -59,6 +62,8 @@ export type ToClient =
   | { type: 'view'; view: View }
   | { type: 'changes'; changes: Changes }
   | { type: 'notice'; text: string }
+  /** Only in dev mode: what's on, and for whoever asked, why not and where to look. */
+  | { type: 'dev'; dev: DevState; why?: string; look?: Point }
   /** The connection closes after this, and shouldn't be retried. */
   | { type: 'refused'; reason: string }
 
@@ -121,6 +126,7 @@ const toServer: Check<ToServer> = tagged<ToServer>({
   start: {},
   end: {},
   order: { order },
+  dev: { act: devAct },
 })
 
 /** Null for anything malformed. */

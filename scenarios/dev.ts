@@ -1,0 +1,377 @@
+// Dev mode: what its panel can do, and that nobody without it can do any of it.
+
+import { readdirSync } from 'node:fs'
+import { allowed, CONTENT, findNumbers, GAME_NUMBERS, NOT_TUNED, numberAt, numbersAsText, withNumbers } from '../src/dev-numbers.ts'
+import type { DevAct } from '../src/dev-messages.ts'
+import { devMatch, startDevMatch } from '../src/server/dev/match.ts'
+import { fromHere, whyNotDev } from '../src/server/dev/only-here.ts'
+import { startMatch } from '../src/server/matches.ts'
+import { TEAMS, ticks, type PlayerId, type Point } from '../src/sim/basics.ts'
+import { HEROES, isHero } from '../src/sim/content/heroes.ts'
+import { GOODS } from '../src/sim/content/items.ts'
+import { BODY_KINDS, bodyOf, BUILDING_KINDS, buildingOf, type Kind } from '../src/sim/content/kinds.ts'
+import { RELIC_IDS } from '../src/sim/content/relics.ts'
+import { TUNING } from '../src/sim/content/tuning.ts'
+import { centreOf } from '../src/sim/shared/tiles.ts'
+import { teamLevelOf } from '../src/sim/systems/stats.ts'
+import { createWorld, type World } from '../src/sim/world.ts'
+import { champion, check, near, openWorld, person, put, same, startServer, type Scenarios } from './harness.ts'
+
+const ME = 0 as PlayerId
+const FOE = 1 as PlayerId
+const SPOT: Point = { x: 1200, y: 800 }
+
+function playing(world: World = openWorld()) {
+  const match = devMatch(world)
+  const act = (it: DevAct) => match.dev.act(ME, it)
+  return {
+    world, match, act,
+    run: (seconds: number): void => { for (let i = 0; i < ticks(seconds); i++) match.tick() },
+    of: (kind: Kind, team: number | null = 0) => [...world.entities.values()].filter((it) => it.kind === kind && it.team === team),
+    ok: (it: DevAct): void => same(JSON.stringify(it), act(it).why, null),
+  }
+}
+
+export const dev: Scenarios = {
+  'every number in the content files can be found, but for the files left out on purpose': () => {
+    const files = readdirSync(new URL('../src/sim/content/', import.meta.url))
+    same('files', files.filter((file) => !(file in CONTENT) && !NOT_TUNED.includes(file)), [])
+    for (const path of ['BODIES.grunt.health', 'BUILDINGS.tower.attack.damage', 'RELICS.whetstone.gains.damage', 'ABILITIES.drink.cooldown', 'WAVES.every', 'TUNING.shop.sellsFor'])
+      check(path, numberAt(path) !== undefined)
+    for (const it of GAME_NUMBERS) same(`${it.path} may stay as it is`, allowed(it, it.usual), it.usual)
+    same('paths', new Set(GAME_NUMBERS.map(({ path }) => path)).size, GAME_NUMBERS.length)
+  },
+
+  'part of a name finds a number': () => {
+    same('grunt hea', findNumbers('grunt hea')[0]?.path, 'BODIES.grunt.health')
+    same('whet dam', findNumbers('whet dam')[0]?.path, 'RELICS.whetstone.gains.damage')
+    same('nothing typed', findNumbers('  '), [])
+  },
+
+  'a changed number counts at once, and only in its own match': () => {
+    const usual = bodyOf('grunt').health
+    const one = playing()
+    const other = playing()
+    one.act({ type: 'add', kind: 'grunt', who: [ME], to: SPOT, count: 1, dir: 0 })
+    other.act({ type: 'add', kind: 'grunt', who: [ME], to: SPOT, count: 1, dir: 0 })
+    one.act({ type: 'numbers', to: [{ path: 'BODIES.grunt.health', value: usual * 2 }] })
+    same('one standing', one.of('grunt')[0]!.maxHealth, usual * 2)
+    same('the other match', other.of('grunt')[0]!.maxHealth, usual)
+    one.run(1)
+    other.run(1)
+    one.act({ type: 'add', kind: 'grunt', who: [ME], to: SPOT, count: 1, dir: 0 })
+    same('a new one', one.of('grunt')[1]!.maxHealth, usual * 2)
+    same('the rules between ticks', bodyOf('grunt').health, usual)
+    same('listed', one.match.dev.state(ME).numbers, { 'BODIES.grunt.health': usual * 2 })
+    check('to paste', numbersAsText({ 'BODIES.grunt.health': usual * 2 }).includes(`${usual} -> ${usual * 2}  (BODIES.grunt.health in src/sim/content/kinds.ts)`))
+    one.act({ type: 'numbers', to: [{ path: 'BODIES.grunt.health', value: null }] })
+    same('put back', [one.of('grunt')[0]!.maxHealth, one.match.dev.state(ME).numbers], [usual, {}])
+  },
+
+  'numbers are put back even when something fails while they are in place': () => {
+    const usual = TUNING.xp.eachItem
+    try {
+      withNumbers({ 'TUNING.xp.eachItem': 50 }, () => { throw new Error('on purpose') })
+    } catch { /* as it should */ }
+    same('put back', TUNING.xp.eachItem, usual)
+  },
+
+  'a number that would break the match is brought inside its limits': () => {
+    const it = playing()
+    it.act({ type: 'numbers', to: [{ path: 'BODIES.grunt.health', value: -5 }, { path: 'TUNING.maxTeamSize', value: 9 }, { path: 'BODIES.__proto__.x', value: 9 }, { path: 'WAVES.every', value: 0 }] })
+    same('taken', it.match.dev.state(ME).numbers, { 'BODIES.grunt.health': 1, 'WAVES.every': 5 })
+  },
+
+  'any Unit or monster can be added where you point, for either Team': () => {
+    const it = playing()
+    for (const kind of BODY_KINDS) {
+      const { role } = bodyOf(kind)
+      if (role === 'champion') continue
+      const team = role === 'monster' ? null : 1
+      it.ok({ type: 'add', kind, who: [FOE], to: SPOT, count: 3, dir: 0 })
+      same(kind, it.of(kind, team).length, kind === 'bigMonster' ? 1 : 3)
+      for (const thing of it.of(kind, team)) check(`${kind} is where you pointed`, Math.hypot(thing.x - SPOT.x, thing.y - SPOT.y) < 120)
+    }
+    it.run(5)
+  },
+
+  'any building can be added, finished, where it could stand': () => {
+    for (const kind of BUILDING_KINDS) {
+      if (kind === 'core') continue
+      const it = playing()
+      const { on, beside, size } = buildingOf(kind)
+      const first = { x: 30, y: 20 }
+      it.world.map.nodes = on ? [{ kind: on, contested: false, ...first, w: 4, h: 3 }] : beside ? [{ kind: beside, contested: false, x: first.x + size, y: first.y, w: 4, h: 3 }] : []
+      it.world.map.rocks = [] // so that the map is surveyed again
+      const to = centreOf(it.world.map, kind, first)
+      it.ok({ type: 'add', kind, who: [FOE], to, count: 1, dir: 0 })
+      same(kind, it.of(kind, 1).map((thing) => thing.shape === 'building' && [thing.built, thing.x, thing.y]), [[1, to.x, to.y]])
+      if (!buildingOf(kind).flat) check('not on top of another', it.act({ type: 'add', kind, who: [ME], to, count: 1, dir: 0 }).why !== null)
+      it.run(1)
+    }
+  },
+
+  'gold, goods, points, Levels, talents and items are given, and taken back': () => {
+    const it = playing()
+    const me = it.world.players.get(ME)!
+    const team = it.world.teams[0]
+    const who = [ME]
+    const gold = me.gold
+    it.ok({ type: 'gold', who, more: 500 })
+    same('gold', me.gold, gold + 500)
+    it.ok({ type: 'goods', who, full: true })
+    check('goods', GOODS.every((good) => team.goods[good] === TUNING.room.base))
+    const health = champion(it.world, 0).maxHealth
+    it.ok({ type: 'level', who, level: 10 })
+    same('Level and points', [me.level, me.points], [10, 10])
+    check('it grew', champion(it.world, 0).maxHealth > health)
+    it.ok({ type: 'teamLevel', who, level: 3 })
+    same('Team level', teamLevelOf(team), 3)
+    it.ok({ type: 'talents', who, all: true })
+    check('E and R', me.abilities.e !== null && me.abilities.r !== null)
+    const { e } = me.abilities
+    it.ok({ type: 'swap', who, slot: 'e' })
+    check('the other E', me.abilities.e !== null && me.abilities.e !== e)
+    it.run(1)
+    it.ok({ type: 'talents', who, all: false })
+    same('none, and the points back', [me.picks, me.points, me.abilities.e], [[], 10, null])
+    for (const relic of RELIC_IDS) {
+      it.ok({ type: 'relic', who, relic })
+      same(relic, me.relics.map((held) => held.relic), [relic])
+      it.ok({ type: 'relic', who, relic })
+    }
+    it.ok({ type: 'relic', who, relic: null })
+    same('all it can hold', me.relics.length, Math.min(TUNING.shop.holds, RELIC_IDS.length))
+    it.ok({ type: 'gear', who, level: 4 })
+    same('Gear', me.gear, { weapon: 4, armor: 4 })
+    same('the other Team', [it.world.players.get(FOE)!.level, it.world.players.get(FOE)!.relics], [1, []])
+  },
+
+  'a Champion can be another hero, and come here at once, even while it is down': () => {
+    const it = playing()
+    for (const hero of HEROES) {
+      it.ok({ type: 'hero', who: [ME], hero })
+      same('kind', champion(it.world, 0).kind, hero)
+      it.ok({ type: 'talents', who: [ME], all: true })
+      it.run(0.5)
+    }
+    it.ok({ type: 'picked', how: 'kill', ids: [champion(it.world, 0).id] })
+    check('down', it.world.players.get(ME)!.respawnAt !== null)
+    it.ok({ type: 'bring', who: [ME], to: SPOT })
+    near('here', Math.hypot(champion(it.world, 0).x - SPOT.x, champion(it.world, 0).y - SPOT.y), 0, 5)
+    same('back', it.world.players.get(ME)!.respawnAt, null)
+  },
+
+  "whatever's picked is healed, hurt, killed or removed, and nobody is paid": () => {
+    const it = playing()
+    it.act({ type: 'add', kind: 'giant', who: [FOE], to: SPOT, count: 1, dir: 0 })
+    const giant = it.of('giant', 1)[0]!
+    const ids = [giant.id]
+    const before = it.world.players.get(ME)!.gold
+    it.ok({ type: 'picked', how: 'hurt', ids })
+    near('hurt', giant.health, giant.maxHealth * 0.75, 0.01)
+    for (let i = 0; i < 9; i++) it.act({ type: 'picked', how: 'hurt', ids })
+    check('hurting never kills', it.of('giant', 1).length === 1 && giant.health > 0)
+    it.ok({ type: 'picked', how: 'heal', ids })
+    same('healed', giant.health, giant.maxHealth)
+    it.ok({ type: 'picked', how: 'kill', ids })
+    same('killed', it.of('giant', 1), [])
+    same('gold', it.world.players.get(ME)!.gold, before)
+    const core = it.world.teams[1].core
+    check('a Core stays', it.act({ type: 'picked', how: 'remove', ids: [core] }).why !== null && it.world.entities.has(core))
+    it.act({ type: 'add', kind: 'bigMonster', who: [], to: SPOT, count: 1, dir: 0 })
+    it.act({ type: 'picked', how: 'remove', ids: [it.world.bigMonster.id!] })
+    same('the big monster can come back', it.world.bigMonster.id, null)
+    it.run(1)
+  },
+
+  'a wave and the big monster come when asked': () => {
+    const it = playing()
+    it.ok({ type: 'wave' })
+    it.ok({ type: 'bigMonster' })
+    it.match.tick()
+    same('waves sent', it.world.waves.sent, 1)
+    same('big monster', it.of('bigMonster', null).length, 1)
+  },
+
+  'the whole map is in sight for one Team, explored too, until it is turned off': () => {
+    const it = playing()
+    const seen = (): number => it.match.view(ME).visible.length
+    const usual = seen()
+    const tiles = it.world.map.width * it.world.map.height
+    it.ok({ type: 'sight', all: true })
+    it.run(1)
+    same('in sight', [seen(), it.match.view(ME).explored.length], [tiles, tiles])
+    check("the other Team's too", it.match.view(ME).entities.some((thing) => thing.id === champion(it.world, 1).id))
+    check('and the other Team sees what it did', it.match.view(FOE).visible.length < tiles)
+    it.ok({ type: 'sight', all: false })
+    it.run(1)
+    same('back', seen(), usual)
+  },
+
+  'speed is times the usual, and computer players can be frozen': () => {
+    const it = playing()
+    it.ok({ type: 'speed', speed: 4 })
+    it.run(1)
+    same('ticks', it.world.tick, 120)
+    it.ok({ type: 'speed', speed: 0.25 })
+    it.run(4)
+    same('ticks', it.world.tick, 150)
+    const match = startDevMatch(3, 4, [person(0), { ...person(1), ai: true }], { test: 'off', difficulty: 'normal', roles: false })
+    match.dev.act(ME, { type: 'sight', all: true })
+    // Builders go on by themselves, and what's trained walks out: only what's sent stops
+    const theirs = () => match.view(ME).entities.filter((thing) => thing.team === 1 && isHero(thing.kind)).map(({ id, x, y }) => [id, x, y])
+    for (let i = 0; i < 90; i++) match.tick()
+    match.dev.act(ME, { type: 'freeze', frozen: true })
+    for (let i = 0; i < 30; i++) match.tick()
+    const stood = theirs()
+    for (let i = 0; i < 150; i++) match.tick()
+    same('stood still', theirs(), stood)
+    match.dev.act(ME, { type: 'freeze', frozen: false })
+    for (let i = 0; i < 600; i++) match.tick()
+    check('playing again', JSON.stringify(theirs()) !== JSON.stringify(stood))
+  },
+
+  'abilities never wait and gold never runs out, until turned off': () => {
+    const it = playing()
+    const me = it.world.players.get(ME)!
+    const had = [me.gold, { ...it.world.teams[0].goods }]
+    it.ok({ type: 'quick', who: [ME], on: true })
+    it.ok({ type: 'free', who: [ME], on: true })
+    const core = it.world.entities.get(it.world.teams[0].core)!
+    put(champion(it.world, 0), { x: core.x + 130, y: core.y })
+    it.match.send(ME, { type: 'cast', slot: 'q', to: SPOT })
+    it.match.send(ME, { type: 'buyRelic', relic: RELIC_IDS[0]! })
+    it.match.tick()
+    same('ready again', me.ready.q, 0)
+    same('bought', me.relics.length, 1)
+    check('still rich', me.gold > 10_000)
+    it.ok({ type: 'quick', who: [ME], on: false })
+    it.ok({ type: 'free', who: [ME], on: false })
+    same('what they had', [me.gold, it.world.teams[0].goods], had)
+    it.match.send(ME, { type: 'cast', slot: 'q', to: SPOT })
+    it.match.tick()
+    check('waiting', me.ready.q > it.world.tick)
+    it.ok({ type: 'ready', who: [ME] })
+    same('ready', me.ready.q, 0)
+  },
+
+  'practice targets stand still, never hit back, and are whole again once left alone': () => {
+    const it = playing()
+    put(champion(it.world, 0), SPOT)
+    for (const target of ['champion', 'crowd', 'siege'] as const) it.ok({ type: 'practice', target })
+    same('there', [it.of('grunt', 1).length, it.of('catapult', 1).length, it.match.dev.state(ME).targets], [12, 1, 14])
+    const foe = champion(it.world, 1)
+    const at = { x: foe.x, y: foe.y }
+    const mine = champion(it.world, 0)
+    put(mine, { x: foe.x - 60, y: foe.y })
+    it.match.send(ME, { type: 'attack', target: foe.id })
+    it.run(3)
+    check('hurt', foe.health < foe.maxHealth)
+    check('nobody hit back', mine.health === mine.maxHealth)
+    near('still there', Math.hypot(foe.x - at.x, foe.y - at.y), 0, 5)
+    it.match.send(ME, { type: 'move', to: { x: at.x - 700, y: at.y } })
+    it.run(7)
+    same('whole again', foe.health, foe.maxHealth)
+    it.ok({ type: 'practice', target: null })
+    same('gone', [it.of('grunt', 1).length, it.match.dev.state(ME).targets], [0, 0])
+  },
+
+  'the meter counts the damage really done, whose it was, and health got back': () => {
+    const it = playing()
+    it.act({ type: 'practice', target: 'champion' })
+    const foe = champion(it.world, 1)
+    const mine = champion(it.world, 0)
+    put(mine, { x: foe.x - 60, y: foe.y })
+    foe.maxHealth = foe.health = 5000
+    it.match.send(ME, { type: 'attack', target: foe.id })
+    it.run(3)
+    const { total, rate } = it.match.dev.state(ME).meter
+    near('all it lost', total.champion, 5000 - foe.health, 1)
+    check('each second', rate.champion > 0 && total.units === 0)
+    same('not theirs', it.match.dev.state(FOE).meter.total.champion, 0)
+    near('what they took', it.match.dev.state(FOE).meter.total.taken, total.champion, 1)
+    it.act({ type: 'relic', who: [ME], relic: 'flask' })
+    it.act({ type: 'picked', how: 'hurt', ids: [mine.id] })
+    it.act({ type: 'picked', how: 'hurt', ids: [mine.id] })
+    const before = mine.health
+    it.match.send(ME, { type: 'useRelic', relic: 'flask', to: mine })
+    it.run(0.5)
+    near('healed', it.match.dev.state(ME).meter.total.healed, mine.health - before, 1)
+    it.act({ type: 'clearMeter' })
+    same('cleared', it.match.dev.state(ME).meter.total.champion, 0)
+  },
+
+  'two mixed armies stand face to face, and fight when told': () => {
+    const it = playing()
+    const { look } = it.act({ type: 'setup', setup: 'armies' })
+    const armies = () => TEAMS.map((team) => [...it.world.entities.values()].filter((thing) => thing.team === team && thing.shape === 'body' && bodyOf(thing.kind).role === 'army').length)
+    const [mine, theirs] = armies()
+    check('as many each', mine === theirs && mine! > 20)
+    check('where to look', look !== undefined)
+    it.run(5)
+    same('nobody has died', armies(), [mine, theirs])
+    it.act({ type: 'attack', who: [FOE] })
+    it.run(12)
+    check('they fought', armies().some((left) => left < mine!))
+  },
+
+  'a big base comes with its factories running': () => {
+    const it = playing(startWorld())
+    it.act({ type: 'setup', setup: 'base' })
+    const made = it.world.players.get(ME)!.stats.made
+    check('it makes things', made > 0)
+    for (const kind of ['quarry', 'masonry', 'lumberCamp', 'sawmill', 'smelter', 'tower', 'barracks', 'wall', 'house'] as const) check(kind, it.of(kind).length > 0)
+    it.run(20)
+    check('and goes on', it.world.players.get(ME)!.stats.made > made)
+    same('talents are as they were', it.world.players.get(ME)!.picks, [])
+  },
+
+  'a late match has bases, Levels and armies on both sides, and can be played on': () => {
+    const it = playing(startWorld())
+    it.act({ type: 'setup', setup: 'late' })
+    check('twenty minutes in', it.world.tick >= ticks(20 * 60))
+    for (const player of it.world.players.values()) check('Level, talents and items', player.level > 9 && player.picks.length > 8 && player.relics.length > 0)
+    for (const team of TEAMS) check('base and army', it.of('smelter', team).length > 0 && it.of('trebuchet', team).length > 0)
+    it.run(20)
+  },
+
+  'the panel works while paused, and after coming back': () => {
+    const game = devServer()
+    const me = game.connect('Me', 0)
+    me.say({ type: 'start' })
+    me.say({ type: 'pause', paused: true })
+    const sent = me.wire.length
+    me.say({ type: 'dev', act: { type: 'gold', who: [ME], more: 500 } })
+    check('told at once', me.wire.length > sent && me.view.you.gold >= 700)
+    me.say({ type: 'dev', act: { type: 'freeze', frozen: true } })
+    me.leave()
+    const again = game.connect('Me', 0)
+    check('told what is on', again.wire.some((text) => text.includes('"frozen":true')))
+  },
+
+  'only a page opened at this computer may use it, and never with the network let in': () => {
+    same('this computer', ['127.0.0.1', 'localhost', '::1'].map(whyNotDev), [null, null, null])
+    for (const host of ['0.0.0.0', '::', '192.168.1.5']) check(host, whyNotDev(host) !== null)
+    check('here', fromHere({ host: 'localhost:8090', origin: 'http://localhost:8090' }) && fromHere({ host: '127.0.0.1:8090' }))
+    check('down a tunnel', !fromHere({ host: 'some-words.trycloudflare.com', origin: 'https://some-words.trycloudflare.com' }))
+    check("another site's page", !fromHere({ host: 'localhost:8090', origin: 'https://example.com' }))
+    check('a name that only looks like it', !fromHere({ host: 'localhost.example.com' }) && !fromHere({}))
+  },
+
+  'a match started in dev mode, and left alone, goes just as a normal one does': () => {
+    const players = [person(0), { ...person(1), ai: true }]
+    const options = { test: 'off', difficulty: 'normal', roles: false } as const
+    const [normal, tried] = [startMatch(5, 6, players, options), startDevMatch(5, 6, players, options)]
+    for (let i = 0; i < 900; i++) {
+      normal.tick()
+      tried.tick()
+    }
+    for (const player of [ME, FOE]) same(`View of ${player}`, tried.view(player), normal.view(player))
+  },
+}
+
+/** A real map: factories need something to dig. */
+const startWorld = (): World => createWorld(7, [person(0), person(1)])
+
+const devServer = () => startServer((players) => openWorld(players), devMatch)
