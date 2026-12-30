@@ -11,6 +11,7 @@ import { needsForge, relicPrice, shopperFrom, whyNotGear, whyNotRelic, whyNotSel
 import { priceText } from './commands.ts'
 import { button, createPanel, el, type Child } from './dom.ts'
 import { ownerLook, type Look } from './look.ts'
+import { costRow } from './pieces.ts'
 import { gearName, gearPicture, relicAbout, relicKey, relicLabel, relicPicture } from './relic-pictures.ts'
 import { isSimple } from './stamps.ts'
 import { buildingPicture, signOf, type Sign } from './talent-icons.ts'
@@ -34,13 +35,8 @@ export function createShop(box: HTMLElement, send: (order: Order) => void, close
   const show = createPanel(box)
 
   /** What's missing of it is red. */
-  function cost(price: Price, { gold, goods }: Shopper, more: Child = null): HTMLElement {
-    const made = el('span', 'cost')
-    for (const part of ['gold', ...GOODS] as const) {
-      if (!price[part]) continue
-      const short = (part === 'gold' ? gold : goods[part]) < price[part]
-      made.append(el('span', short ? 'short' : '', el('i', `icon ${part}`), String(price[part])))
-    }
+  function cost(price: Price, shopper: Shopper, more: Child = null): HTMLElement {
+    const made = costRow(price, shopper)
     if (more) made.append(more)
     return made
   }
@@ -103,7 +99,7 @@ export function createShop(box: HTMLElement, send: (order: Order) => void, close
       const why = whyNotSell(shopper)
       const face = el('span', 'face')
       face.append(relicPicture(held.relic))
-      const gives = el('span', 'cost', el('span', '', el('i', 'icon gold'), `+${worthOf(held)}`))
+      const gives = el('span', 'cost', el('span', '', el('i', 'coin'), `+${worthOf(held)}`))
       const made = tile(why ? 'far' : 'can', name, `sell for ${worthOf(held)} gold`, () => send({ type: 'sellRelic', relic: held.relic }), face, gives,
         tip(`Sell ${name}`, `Gives back ${worthOf(held)} gold`, '', why))
       made.dataset['held'] = held.relic

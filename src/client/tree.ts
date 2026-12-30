@@ -1,18 +1,16 @@
 // The talent tree: a choice in each row, with your way through it lit. The match runs on behind it.
 
 import { kindOf } from '../sim/content/kinds.ts'
-import { BRANCHES, BRANCH_NAMES, stepsOf, type Branch, type TalentId } from '../sim/content/talents.ts'
+import { BRANCH_NAMES, stepsOf, type Branch, type TalentId } from '../sim/content/talents.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { stepsIn, whyNotBuy, type Picks } from '../sim/shared/talents.ts'
 import { button, createPanel, el } from './dom.ts'
 import { ownerLook, type Look } from './look.ts'
+import { panelsFor, roleOf } from './panels.ts'
 import { isSimple } from './stamps.ts'
 import { signOf, svg, talentPicture, type Sign } from './talent-icons.ts'
 import { NEW, TALENT_LABELS } from './talent-labels.ts'
 import { lineOf, placesOf, TILE, TREE_WIDTH, treeHeight, type Lit, type Point } from './tree-shape.ts'
-
-/** The trees a Player may look at: their own Role's, or all three in a match without Roles. */
-export const treesFor = (role: Branch | null): readonly Branch[] => (role ? [role] : BRANCHES)
 
 export type TalentState = 'got' | 'gone' | 'can' | 'next' | 'far'
 
@@ -29,7 +27,7 @@ export function talentByNumber(known: Known, branch: Branch, choice: number): Ta
   return stepsOf(known.me.hero, branch)[stepsIn(known.me.picks, branch)]?.options[choice - 1]?.id ?? null
 }
 
-const BRANCH_SIGN: Record<Branch, Sign> = { hero: 'sword', army: 'crowd', engineer: 'gear' }
+export const BRANCH_SIGN: Record<Branch, Sign> = { hero: 'sword', army: 'crowd', engineer: 'gear' }
 const counted = (points: number): string => `${points} point${points === 1 ? '' : 's'}`
 
 function labelOf(id: TalentId): HTMLElement {
@@ -51,7 +49,7 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, close:
 
   /** The one being looked at. It opens on the one you've put the most into. */
   function branchOf(known: Known): Branch {
-    const may = treesFor(null)
+    const may = panelsFor(roleOf(known.view))
     if (shown === null || !may.includes(shown)) {
       const { picks } = known.me
       shown = may.reduce((best, branch) => (stepsIn(picks, branch) > stepsIn(picks, best) ? branch : best))
@@ -111,7 +109,7 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, close:
   }
 
   function tabs(known: Known, now: Branch): HTMLElement | null {
-    const may = treesFor(null)
+    const may = panelsFor(roleOf(known.view))
     if (may.length < 2) return null
     return el('nav', '', ...may.map((branch) => {
       const name = branch === 'hero' ? `${BRANCH_NAMES.hero}: ${kindOf(known.me.hero).name}` : BRANCH_NAMES[branch]

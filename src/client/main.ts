@@ -17,8 +17,10 @@ import { paintLand } from './land.ts'
 import { paintSimpleLand } from './land-simple.ts'
 import { isSimple, useSimple } from './stamps.ts'
 import { createLobbyScreen } from './lobby-screen.ts'
-import { bodyRole, TEAM_LOOK } from './look.ts'
-import { el } from './dom.ts'
+import { TEAM_LOOK } from './look.ts'
+import { keyOf } from './pieces.ts'
+import { signOf } from './talent-icons.ts'
+import { tipped } from './tips.ts'
 import { createMenu } from './menu.ts'
 import { createPopover } from './popover.ts'
 import { createMotion } from './motion.ts'
@@ -41,16 +43,11 @@ const g = canvas.getContext('2d', { alpha: false })!
 const miniG = minimap.getContext('2d', { alpha: false })!
 const MINIMAP_EVERY_MS = 100
 const lobbyBox = find('lobby')
-const status = find('status')
-const levels = find('levels')
-const sight = find('sight')
 const problem = find('problem')
 const endButton = find<HTMLButtonElement>('end')
-const levelText = el('b')
-const xpFill = el('i')
-const teamLevelText = el('span', 'amount team-level')
-levels.append(levelText, el('span', 'xp', xpFill), teamLevelText)
-const teams = createPopover(find<HTMLButtonElement>('teams-button'), find('teams'))
+const teamsButton = find<HTMLButtonElement>('teams-button')
+const menuButton = find<HTMLButtonElement>('menu-button')
+const teams = createPopover(teamsButton, find('teams'))
 const help = find('help')
 const helpButton = find<HTMLButtonElement>('help-button')
 const helpClose = find<HTMLButtonElement>('help-close')
@@ -95,6 +92,12 @@ const hud = createHud({
   again: () => send({ type: 'start' }),
   lobby: () => send({ type: 'end' }),
   changed: () => hud.refresh(known),
+  look: (at) => {
+    camera.follow = false
+    lookAt(camera, at)
+  },
+  teams: () => teams.open(),
+  hints: () => settings.get().hints,
 })
 
 const groundFor = (map: GameMap): HTMLCanvasElement => (isSimple() ? paintSimpleLand(map) : paintLand(map))
@@ -159,22 +162,10 @@ function showPanels(): void {
   const paused = view !== null && lobby?.paused === true
   pausedNote.hidden = !paused
   if (!view) return
-  pauseButton.textContent = paused ? '▶' : '❚❚'
+  pauseButton.replaceChildren(signOf(paused ? 'play' : 'pause'), keyOf('p'))
+  tipped(pauseButton, paused ? 'Carry on' : 'Pause for everyone')
   speedButton.textContent = `${lobby?.speed ?? 1}×`
   speedButton.hidden = view.players.filter((player) => !player.ai).length > 1
-  status.textContent = TEAM_LOOK[view.you.team].name
-  status.style.color = TEAM_LOOK[view.you.team].color
-  const level = view.players.find((p) => p.id === view.you.player)?.level ?? 1
-  const { xp, nextLevel } = view.you
-  const teamLevel = view.teamLevels[view.you.team]
-  levelText.textContent = `Lv ${level}`
-  xpFill.style.width = `${nextLevel === null ? 100 : (xp / nextLevel) * 100}%`
-  teamLevelText.textContent = `Team ${teamLevel}`
-  levels.title = `Level ${level}: ${nextLevel === null ? 'the highest' : `${xp} of ${nextLevel} XP to the next`}. Team level ${teamLevel}`
-  const enemies = view.entities.filter((e) => e.team !== null && e.team !== view.you.team && bodyRole(e.kind) !== null).length
-  sight.hidden = enemies === 0
-  sight.textContent = `! ${enemies}`
-  sight.title = `Enemies in sight: ${enemies}`
 }
 
 function centreOnChampion(): void {
@@ -190,8 +181,8 @@ function findChampion(): void {
 }
 
 const settings = createSettings()
-const menu = createMenu(find<HTMLButtonElement>('menu-button'), find('menu'), find<HTMLInputElement>('edge-scrolling'), find<HTMLInputElement>('sound'), find<HTMLInputElement>('hints'), find<HTMLInputElement>('simple-graphics'), settings)
-settings.watch(({ hints }) => { find('todo').style.display = hints ? '' : 'none' })
+const menu = createMenu(menuButton, find('menu'), find<HTMLInputElement>('edge-scrolling'), find<HTMLInputElement>('sound'), find<HTMLInputElement>('hints'), find<HTMLInputElement>('simple-graphics'), settings)
+settings.watch(() => hud.refresh(known))
 settings.watch(({ simpleGraphics }) => {
   if (simpleGraphics === isSimple()) return
   useSimple(simpleGraphics)
@@ -222,7 +213,18 @@ const input = listen(canvas, minimap, camera, {
   buy: (choice) => { if (known) hud.buy(known, choice) },
   changed: () => hud.refresh(known),
 })
-helpButton.onclick = () => { help.hidden = !help.hidden }
+menuButton.append(signOf('menu'))
+tipped(menuButton, 'Menu')
+teamsButton.prepend(signOf('crowd'))
+tipped(teamsButton, 'Both Teams, and gifts')
+teamsButton.addEventListener('click', menu.close)
+tipped(speedButton, 'Game speed, when you play alone')
+helpButton.append(signOf('ask'), keyOf('F1'))
+tipped(helpButton, 'How to play')
+helpButton.onclick = () => {
+  menu.close()
+  help.hidden = !help.hidden
+}
 helpClose.onclick = () => { help.hidden = true }
 endButton.onclick = () => {
   send({ type: 'end' })

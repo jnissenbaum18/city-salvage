@@ -9,6 +9,7 @@ import { el } from './dom.ts'
 import { itemPicture } from './item-shapes.ts'
 import { block, dot, polygon, stroke, type G } from './paint.ts'
 import { signOf, type Sign } from './talent-icons.ts'
+import { tipped } from './tips.ts'
 
 type Picture = { sign: Sign; color: string; paint(g: G, color: string): void }
 
@@ -109,14 +110,12 @@ export function carriedRow({ gear, relics = [] }: { gear?: Record<GearKind, numb
   for (const kind of ['weapon', 'armor'] as const) {
     if (!gear?.[kind]) continue
     const piece = el('span', '', gearPicture(kind), el('b', '', String(gear[kind])))
-    piece.title = `${gearName(kind)} ${gear[kind]}`
-    made.append(piece)
+    made.append(tipped(piece, `${gearName(kind)} ${gear[kind]}`))
   }
   for (const relic of relics) {
     const piece = el('span')
     piece.append(relicPicture(relic))
-    piece.title = `${RELICS[relic].name}: ${relicAbout(relic)}`
-    made.append(piece)
+    made.append(tipped(piece, RELICS[relic].name, () => [el('span', '', relicAbout(relic))]))
   }
   return made.childElementCount ? made : null
 }

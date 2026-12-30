@@ -147,7 +147,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
 
   function pressDigit(digit: number, save: boolean): void {
     if (!save && controls.treeOpen()) hands.buy(digit)
-    else if (digit >= 4) controls.group(digit, save)
+    else if (digit >= 4) controls.savedGroup(digit, save)
     else if (save) return
     else if (digit === 1) controls.selectChampion()
     else if (digit === 2) controls.selectArmy()

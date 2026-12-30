@@ -67,6 +67,15 @@ export const SIGNS = {
   flask: 'M9 1h6v2.500h-1V9l6 10.500c1 2-.5 3.500-2 3.500H6c-1.500 0-3-1.500-2-3.500L10 9V3.500H9zM9.500 13 7 18h10l-2.500-5z',
   gem: 'M6.500 3h4L7 9H1.500zM12 3l4 6H8zM13.500 3h4l5 6H17zM1.500 10.500H7L11 20zM8.500 10.500h7L12 21zM17 10.500h5.500L13 20z',
   scrap: 'M3 5h7l-1.500 2.500L12 11l-2 2-3.500-3.500L4 11zM21 19h-7l1.500-2.500L12 13l2-2 3.500 3.500L20 13zM14 3h7v5h-7zM3 16h7v5H3z',
+  bag: 'M8 7a4 4 0 0 1 8 0h3l2 15H3L5 7zM10 7h4a2 2 0 0 0-4 0zM8 11h8v2.500H8z',
+  bin: 'M9 2h6l1 2h5v2.500H3V4h5zM5 8h14l-1.200 14H6.200z',
+  flag: 'M5 2h2v20H5zM8.500 3H20l-3.500 4.500L20 12H8.500z',
+  stop: 'M8 2h8l6 6v8l-6 6H8l-6-6V8z',
+  lock: 'M7 10V7a5 5 0 0 1 10 0v3h2v12H5V10zM9.500 10h5V7a2.500 2.500 0 0 0-5 0z',
+  menu: 'M3 5h18v2.500H3zM3 10.800h18v2.500H3zM3 16.600h18v2.500H3z',
+  pause: 'M6 4h4v16H6zM14 4h4v16h-4z',
+  play: 'M6 3l15 9-15 9z',
+  ask: 'M12 2a6 6 0 0 1 6 6c0 4-4.500 4.500-4.500 8h-3c0-5 4.500-5 4.500-8a3 3 0 0 0-6 0H6a6 6 0 0 1 6-6zM10.500 18h3v3.500h-3z',
 } as const
 export type Sign = keyof typeof SIGNS
 
@@ -138,6 +147,7 @@ function sizeOf(kind: BuildingKind): number {
   return stats.shape === 'building' ? stats.size : 1
 }
 
+export const bodyPicture = (body: BodyKind, look: Look): string => pictureOf({ body }, look)
 export const buildingPicture = (building: BuildingKind, look: Look): string => pictureOf({ building }, look)
 
 export function talentPicture(id: TalentId, look: Look): Element {

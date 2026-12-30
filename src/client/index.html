@@ -9,14 +9,17 @@
   * { box-sizing: border-box; }
   /* an id's display would beat [hidden] */
   [hidden] { display: none !important; }
-  :root { --bar: 30px; --map-h: clamp(72px, 19vh, 160px); --dim: #a9b4c6; --ink: #161d2b; --gold: #ffd23f; --red: #ff9d8d; --panel: rgba(22,29,43,.86); }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #131a24; color: #eef1f6; font: 12px/1.25 system-ui, sans-serif; user-select: none; }
+  /* a big root size, because browsers have a smallest font */
+  html { font-size: clamp(70px, min(6.25vw, 11.111vh), 130px); }
+  :root { --bar: .46rem; --dim: #a9b1bb; --ink: #17130a; --light: #f1f3f5; --gold: #f2c14e; --red: #ff6b57; --line: #5b6470; --edge: #4a525c; --face: linear-gradient(#2b3037, #14171b); --dark: linear-gradient(#262b31, #101316); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #131a24; color: #eef1f6; user-select: none; }
+  body { font: 12px/1.25 Bahnschrift, 'Avenir Next Condensed', system-ui, sans-serif; font-stretch: semi-condensed; font-variant-numeric: tabular-nums; }
   canvas { display: block; }
   #map { position: fixed; inset: 0; width: 100%; height: 100%; }
   button, select, input { font: inherit; color: inherit; background: #2b3850; border: 1px solid #3a475e; border-radius: 4px; padding: 2px 6px; }
   button { cursor: pointer; white-space: nowrap; }
   button:hover { border-color: #6b7f9f; }
-  kbd { font: 700 11px system-ui, sans-serif; }
+  kbd { font-family: inherit; font-size: 11px; font-weight: 700; }
   .in-match { display: none; }
   .playing .in-match { display: flex; }
   .playing #before { display: none; }
@@ -25,154 +28,250 @@
   .warn { color: var(--red); }
   h4 { margin: 0 0 2px; font-size: 12px; }
 
-  /* one thin bar, that never wraps */
-  #top { position: fixed; z-index: 1; left: 0; right: 0; top: 0; height: var(--bar); gap: 9px; align-items: center; padding: 0 58px 0 8px; background: var(--panel); white-space: nowrap; overflow: hidden; }
-  #top button { height: 22px; padding: 0 6px; flex: none; }
-  #stores, #levels { display: flex; align-items: center; gap: 9px; }
-  .amount { color: var(--dim); }
-  .amount b { color: #eef1f6; font-size: 13px; }
+  /* ---- the match: dark panels at the edges. 1rem is 100 pixels at 1600 by 900, and 70 in the smallest window.
+     Gold is something you can do, and red is trouble or something missing */
+  .plate { --tl: 0px; --tr: 0px; --br: 0px; --bl: 0px; --cut: .14rem; position: relative; isolation: isolate; pointer-events: none; }
+  .plate::before, .plate::after { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--line); clip-path: polygon(var(--tl) 0, calc(100% - var(--tr)) 0, 100% var(--tr), 100% calc(100% - var(--br)), calc(100% - var(--br)) 100%, var(--bl) 100%, 0 calc(100% - var(--bl)), 0 var(--tl)); }
+  .plate::before { pointer-events: auto; }
+  .plate::after { inset: 1px; background: var(--dark); }
+  .plate :is(button, .slots, [data-tip]), #crew [data-tip] { pointer-events: auto; }
+
+  .tile { position: relative; display: grid; place-items: center; flex: none; width: .6rem; height: .6rem; padding: 0; background: var(--face); border: 1px solid var(--edge); border-radius: 3px; color: var(--light); }
+  button.tile:hover { filter: brightness(1.2); border-color: #a9b1bb; }
+  .tile > img { width: 84%; height: 84%; object-fit: contain; pointer-events: none; }
+  .sign { display: grid; place-items: center; width: 52%; height: 52%; pointer-events: none; }
+  .sign svg, .tile > svg { width: 100%; height: 100%; fill: var(--light); }
+  .tile > svg { width: 58%; height: 58%; }
+  .tile > kbd { position: absolute; left: .04rem; top: .02rem; font-size: max(11px, .14rem); line-height: 1.15; text-shadow: 0 0 3px #000, 0 1px 2px #000; pointer-events: none; }
+  .tile > .count { position: absolute; right: .04rem; bottom: .02rem; font-size: max(11px, .17rem); line-height: 1.1; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 2px #000; pointer-events: none; }
+  .tile > .wait { position: absolute; inset: 0; display: grid; place-items: center; font-size: .3rem; text-shadow: 0 0 4px #000, 0 2px 3px #000; pointer-events: none; }
+  .tile.on { border: 2px solid var(--gold); }
+  .tile.none { border-color: #343a42; background: #0b0d10; }
+  .tile.none > :is(img, .sign) { opacity: .28; }
+  .tile.locked { border-color: #2c3239; background: #101316; }
+  .tile.locked > img { opacity: .3; filter: grayscale(1); }
+  .tile.lacks { border-color: #7a342b; }
+  .tile.lacks > img:first-child { filter: grayscale(1) brightness(.6); }
+  .tile.lacks > .sign svg { fill: var(--red); }
+  .tile.lacks > .item { position: absolute; right: .02rem; bottom: .02rem; width: .24rem; height: .24rem; }
+  .tile.down > img { filter: grayscale(1) brightness(.5); }
+  .item.dark { filter: brightness(2); }
+  .coin { display: inline-block; flex: none; width: .18rem; height: .18rem; border-radius: 50%; background: var(--gold); box-shadow: inset 0 0 0 .02rem #b9831a; }
+
+  .meter { position: relative; display: block; height: .06rem; background: #08090b; border-radius: 2px; overflow: hidden; pointer-events: none; }
+  .meter i { display: block; height: 100%; background: #58c26b; }
+  .meter.low i, .meter.enemy i { background: var(--red); }
+  .meter.going i { background: var(--gold); }
+  .tile > .meter { position: absolute; left: .04rem; right: .04rem; bottom: .04rem; }
+  .cost { display: flex; align-items: center; gap: .08rem; font-weight: 700; white-space: nowrap; }
+  .cost > span { display: flex; align-items: center; gap: 3px; }
+  .cost .item { width: 1.45em; height: 1.45em; }
+  .cost .coin { width: .95em; height: .95em; }
+  .cost .short, .warn { color: var(--red); }
+  .recipe { display: flex; align-items: center; gap: 5px; }
+  .recipe > span { display: flex; align-items: center; }
+  .recipe .item { width: 1.8em; height: 1.8em; }
+  .recipe .sign { width: 1.1em; height: 1.1em; opacity: .7; }
+
+  /* the top edge. The clock is in the middle until the goods need the room */
+  #top { position: fixed; z-index: 1; inset: 0 0 auto; align-items: flex-start; pointer-events: none; font-size: max(12px, .18rem); font-weight: 600; white-space: nowrap; }
+  #top > .end { flex: 1 1 0; min-width: min-content; display: flex; }
+  #strip { --br: var(--cut); display: flex; align-items: center; gap: .16rem; height: .4rem; padding: 0 .24rem 0 .14rem; }
+  .amount { display: flex; align-items: center; gap: .05rem; }
+  .amount b { font-weight: 600; }
+  .amount img { width: .25rem; height: .25rem; object-fit: contain; }
+  .amount.none { opacity: .45; }
   .amount.full b { color: var(--red); }
-  .icon { display: inline-block; width: 9px; height: 9px; margin-right: 4px; flex: none; }
-  .icon.gold { border-radius: 50%; background: var(--gold); }
-  .icon.stone { background: #dfe3ea; }
-  .icon.planks { height: 5px; width: 11px; margin-bottom: 2px; background: #e9b872; }
-  .icon.steel { background: #7fb0d8; transform: rotate(45deg) scale(.8); }
-  .icon.iron { height: 6px; background: #8f9aa8; }
-  .icon.weapons { width: 3px; height: 11px; margin: 0 7px 0 3px; background: #e4e9f2; transform: rotate(40deg); }
-  .icon.plates { border-radius: 1px 1px 5px 5px; background: #6f8fd0; }
-  .icon.parts { border: 3px solid #a8764a; background: none; border-radius: 50%; }
-  .icon.pop { border-radius: 5px 5px 0 0; height: 8px; background: #f0c9a0; }
-  .icon.monster { border-radius: 50%; background: #a77fdc; }
-  #levels { gap: 4px; }
-  .xp { width: 46px; height: 5px; background: #0f1520; border-radius: 3px; overflow: hidden; }
-  .xp i { display: block; height: 100%; background: var(--gold); }
-  #talents.points { background: var(--gold); color: var(--ink); font-weight: 700; }
-  #sight { padding: 2px 6px; border-radius: 4px; background: #a0261c; font-weight: 700; }
-  #boost { color: var(--gold); }
-  #wave { color: #ff8f3c; }
-  #wave:empty { display: none; }
-  .spring { flex: 1; min-width: 0; }
-  #teams-button { display: flex; gap: 3px; align-items: center; }
+  #time { --bl: var(--cut); --br: var(--cut); display: grid; grid-template-columns: 1fr auto 1fr; gap: .14rem; align-items: center; justify-items: center; min-width: 3rem; height: .46rem; margin: 0 .06rem; padding: 0 .16rem; }
+  #time::before { background: linear-gradient(var(--line) 60%, var(--team, var(--line)) 60%); }
+  #time::after { inset: 0 1px 2px; }
+  #clock { font-size: .26rem; font-weight: 700; }
+  #wave, #big-monster { display: flex; align-items: center; gap: .06rem; }
+  .pack { display: flex; }
+  .pack img { width: .24rem; height: .24rem; object-fit: contain; }
+  .pack img + img { margin-left: -.09rem; }
+  #big-monster img { width: .34rem; height: .34rem; object-fit: contain; }
+  #time b { font-weight: 600; }
+  .soon b { color: var(--red); }
+  #time > .last { display: flex; align-items: center; gap: .12rem; }
+  .boost { display: flex; align-items: center; gap: 2px; color: var(--gold); }
+  .boost .sign { width: .16rem; height: .16rem; }
+  .boost svg { fill: var(--gold); }
+  .square { display: grid; place-items: center; width: max(28px, .4rem); height: max(28px, .4rem); padding: 0; background: var(--face); border: 1px solid var(--edge); border-radius: 3px; }
+  .square svg { width: 55%; height: 55%; fill: var(--light); }
+  .square:hover { filter: brightness(1.2); border-color: #a9b1bb; }
+  #menu-button { position: fixed; z-index: 4; right: .08rem; top: .08rem; }
+
+  /* the bottom edge: the minimap, what you do most, and what's picked or training. Only what's drawn takes clicks */
+  #bottom { position: fixed; z-index: 1; inset: auto 0 0; align-items: flex-end; pointer-events: none; }
+  #bottom > .end { flex: 1 1 0; min-width: min-content; display: flex; align-items: flex-end; }
+  #crew { position: absolute; left: .1rem; bottom: 1.8rem; display: flex; flex-wrap: wrap-reverse; gap: .1rem; max-width: 3.7rem; }
+  #crew .tile { width: .52rem; height: .52rem; }
+  #crew .on { border-color: var(--gold); }
+  #crew .count { bottom: .03rem; }
+  .tile.alert { background: linear-gradient(#d9402c, #8e1f12); border-color: #ff9a8b; }
+  .tile.spotted { border-color: #ff9a8b; }
+  .tile.spotted svg { fill: var(--red); }
+  .tile.next { border-color: var(--gold); box-shadow: 0 0 .1rem rgba(242,193,78,.5); }
+  .tile.next .more { position: absolute; right: -.07rem; top: -.07rem; width: .22rem; height: .22rem; border-radius: 50%; background: var(--gold); color: #17130a; font-size: .2rem; line-height: .21rem; text-align: center; }
+  #mapbox { --tr: var(--cut); width: 2.58rem; height: 1.68rem; flex: none; }
+  #minimap { position: absolute; left: .08rem; bottom: .08rem; width: 2.42rem; height: 1.5125rem; cursor: crosshair; pointer-events: auto; clip-path: polygon(0 0, calc(100% - .1rem) 0, 100% .1rem, 100% 100%, 0 100%); }
+  #tabs { display: grid; gap: .04rem; flex: none; margin: 0 .06rem .06rem; }
+  #tabs .tile { width: .36rem; height: .36rem; pointer-events: auto; }
+  #tabs .tile:not(.on) .sign { opacity: .6; }
+  #tabs kbd { font-size: max(9px, .11rem); }
+  #tabs .sign { translate: .03rem .03rem; }
+  #middle { display: flex; flex: 0 1 auto; align-items: flex-end; gap: .08rem; min-width: 0; }
+  #deck { --tl: var(--cut); --tr: var(--cut); min-width: 0; }
+  #point { position: absolute; left: .16rem; bottom: calc(100% + .06rem); }
+  #deck[data-panel=hero] #point { left: 2.49rem; }
+  .tile.point { width: .4rem; height: .4rem; background: linear-gradient(#ffdb7d, #d99a26); border-color: #fff0c2; box-shadow: 0 0 .16rem rgba(242,193,78,.75); }
+  .tile.point svg { fill: #17130a; }
+
+  #hero-panel { display: flex; gap: .12rem; align-items: flex-start; height: 1.2rem; padding: .12rem .16rem; }
+  .tile.portrait { width: .88rem; height: .96rem; }
+  .portrait > .level { position: absolute; left: -.06rem; bottom: -.06rem; display: grid; place-items: center; width: .32rem; height: .32rem; border-radius: 50%; background: conic-gradient(var(--gold) calc(var(--share) * 360deg), #3a3f46 0); }
+  .level i { display: grid; place-items: center; width: .25rem; height: .25rem; border-radius: 50%; background: #101316; font-size: .16rem; font-style: normal; }
+  .abilities { display: flex; gap: .06rem; }
+  .tile.ability { width: .74rem; height: .74rem; border-color: #c9d0d8; overflow: hidden; }
+  .ability > .sign { width: 56%; height: 56%; }
+  .ability.q { background: radial-gradient(circle at 50% 30%, #2f78c4, #12355f); }
+  .ability.w { background: radial-gradient(circle at 50% 30%, #b8791f, #54340a); }
+  .ability.e { background: radial-gradient(circle at 50% 30%, #2d9484, #0e423a); }
+  .ability.r { background: radial-gradient(circle at 50% 30%, #c04a2c, #561a0d); }
+  .ability.none { border-color: #343a42; background: #0b0d10; }
+  .ability.waits { border-color: #2c3239; }
+  .ability.on { border-color: var(--gold); box-shadow: 0 0 .12rem var(--gold); }
+  .ability > kbd, .holds kbd { z-index: 1; }
+  .veil { position: absolute; inset: 0; background: conic-gradient(transparent calc(360deg - var(--left, 0) * 360deg), rgba(5,6,8,.78) 0); pointer-events: none; }
+  .waits > :is(.sign, svg, img) { opacity: .5; }
+  .waits .wait:empty ~ .veil { display: none; }
+  .health { position: relative; margin-top: .06rem; }
+  .health .meter { height: .18rem; }
+  .health .meter i { background: linear-gradient(#6bd67d, #349a48); }
+  .health .meter.low i { background: linear-gradient(#ff8d7a, #b5301f); }
+  .health b { position: absolute; inset: 0; font-size: max(11px, .15rem); line-height: .18rem; text-align: center; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+  .holds { display: grid; grid-template-columns: repeat(4, .46rem); gap: .04rem; margin-left: .06rem; }
+  .holds .tile { width: .46rem; height: .46rem; }
+  .holds .wait { font-size: .22rem; }
+  .holds kbd { font-size: max(9px, .12rem); }
+  #purse { --tl: var(--cut); --tr: var(--cut); display: flex; flex: none; gap: .06rem; padding: .08rem .14rem .06rem; }
+  #purse .tile { width: .5rem; height: .5rem; }
+  #purse .shop { display: flex; align-items: center; justify-content: center; gap: .06rem; width: auto; padding: 0 .12rem 0 .18rem; font-size: .2rem; }
+  #purse .shop.can { border-color: var(--gold); box-shadow: 0 0 .12rem rgba(242,193,78,.6); }
+
+  #army-panel { display: flex; align-items: center; gap: .18rem; height: 1.04rem; padding: 0 .16rem; }
+  .troops { display: flex; gap: .06rem; min-width: 0; }
+  .tile.troop { flex: 0 1 .76rem; min-width: .4rem; width: auto; height: .76rem; }
+  .troop > img { width: 90%; height: 76%; margin-bottom: .1rem; }
+  .troop > .sign { width: 46%; height: 46%; }
+  .troop > .meter ~ *, .troop > .count { bottom: .09rem; }
+  .orders { display: flex; flex: none; gap: .06rem; }
+  .tile.order { width: .54rem; height: .54rem; }
+  .places-box { display: flex; flex-direction: column; align-items: flex-end; margin-left: auto; min-width: 0; }
+  #places { --tl: var(--cut); display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: .08rem; max-width: 3.68rem; padding: .14rem; }
+  .place .rising { position: absolute; inset: 0; background: linear-gradient(0deg, transparent calc(var(--done) * 100%), rgba(5,6,8,.6) 0); pointer-events: none; }
+  .tile.idle { border-color: var(--gold); box-shadow: 0 0 .12rem rgba(242,193,78,.6); }
+  .idle svg { fill: var(--gold); }
+  .place.on { box-shadow: 0 0 0 2px #fff; }
+  .ware { display: flex; flex-direction: column; align-items: center; gap: .02rem; }
+  .ware .tile { width: .64rem; height: .64rem; }
+  .ware .gold { color: var(--gold); font-size: max(11px, .16rem); font-weight: 700; line-height: 1.1; }
+  .ware .gold.short { color: #a9b1bb; }
+  #train-list { --tl: var(--cut); display: grid; grid-template-columns: repeat(5, .64rem); gap: .08rem .06rem; margin-bottom: .04rem; padding: .12rem; }
+
+  #engineer-panel { height: .96rem; padding: .08rem .16rem 0; }
+  #engineer-panel .wares { display: flex; justify-content: center; gap: .1rem; min-width: 5.6rem; }
+  .groups { --tl: var(--cut); --tr: var(--cut); position: absolute; left: 50%; bottom: calc(100% - 1px); translate: -50% 0; display: flex; gap: .06rem; padding: .06rem .16rem; }
+  .groups .tile { width: .44rem; height: .44rem; }
+  .groups .tile:not(.on) > img { opacity: .72; }
+  .groups .gap { width: .1rem; }
+  .groups kbd { font-size: max(9px, .12rem); }
+
+  /* what's picked and what's carried, over what's training */
+  #picked { --tl: var(--cut); display: flex; flex-direction: column; gap: .08rem; max-width: 3.9rem; margin-bottom: .04rem; padding: .12rem .14rem; }
+  #picked .row { display: flex; align-items: center; gap: .1rem; }
+  .who-is { display: grid; gap: .05rem; }
+  .tile.face { width: .64rem; height: .64rem; border: 0; background: none; }
+  .face.wreck > img { filter: grayscale(1) brightness(.6); }
+  .tile.small { width: .32rem; height: .32rem; }
+  .small .count { right: -.05rem; bottom: -.05rem; }
+  .tile.repair { display: flex; align-items: center; gap: .08rem; width: auto; height: .48rem; padding: 0 .12rem; border-color: var(--gold); }
+  .repair > .sign { width: .24rem; height: .24rem; }
+  .jobs { display: flex; flex-wrap: wrap; gap: .05rem; }
+  .tile.job { width: .44rem; height: .44rem; }
+  button.job:hover::after { content: '✕'; position: absolute; inset: 0; display: grid; place-items: center; background: rgba(142,31,18,.75); font-size: .24rem; }
+  .job.theirs > img, .job.waiting > img { opacity: .5; }
+  .job > .count { font-size: max(10px, .14rem); }
+  .contents { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .06rem; }
+  .part { display: flex; align-items: center; gap: .06rem; }
+  .part > .sign { width: .2rem; height: .2rem; opacity: .7; }
+  .slots { display: flex; flex-wrap: wrap; gap: .03rem; }
+  .slots.grid { display: grid; grid-template-columns: repeat(5, .4rem); border-radius: 3px; }
+  .slot { position: relative; display: grid; place-items: center; width: .4rem; height: .4rem; padding: 0; border: 1px solid var(--edge); border-radius: 3px; background: var(--face); cursor: grab; }
+  .slot img { width: 80%; height: 80%; pointer-events: none; }
+  .slot b, #held b { position: absolute; right: .03rem; bottom: 0; font-size: max(11px, .14rem); line-height: 1.15; text-shadow: 0 0 2px #000, 0 0 3px #000, 1px 1px 1px #000; pointer-events: none; }
+  .slot.none, .slot.empty { cursor: default; border-color: #343a42; background: #0b0d10; }
+  .slot.empty img { opacity: .4; }
+  .slot.empty b { color: #8b939d; }
+  .slot.full b, .slot.held { color: var(--gold); border-color: var(--gold); }
+  .slot.wrong { border-color: var(--red); box-shadow: 0 0 .08rem var(--red); }
+  .slot.here, .slots.grid.here { outline: 2px solid #6dff9c; }
+  .fire { flex-basis: 100%; height: .06rem; border-radius: 2px; background: #08090b; overflow: hidden; }
+  .fire i { display: block; height: 100%; background: linear-gradient(90deg, #ff5a2c, #ffc04a); }
+  #bag { --tl: var(--cut); margin-bottom: .04rem; padding: .1rem .14rem; }
+  #bag .head { display: flex; align-items: center; gap: .06rem; margin-bottom: .07rem; font-size: max(12px, .15rem); }
+  #bag .head > .sign { width: .22rem; height: .22rem; }
+  #bag .head > b { margin-right: auto; }
+  .make { display: flex; align-items: center; gap: 2px; height: .3rem; padding: 0 .06rem; background: var(--face); border-color: var(--gold); border-radius: 3px; font-weight: 700; }
+  .make.lacks { border-color: #7a342b; color: #a9b1bb; }
+  .make img { width: .2rem; height: .2rem; }
+  #held { position: fixed; z-index: 5; left: 0; top: 0; width: 36px; height: 36px; pointer-events: none; }
+  #held img { width: 34px; height: 34px; filter: drop-shadow(0 3px 3px rgba(0,0,0,.5)); }
+  .carried { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-height: 16px; }
+  .carried span { display: flex; align-items: center; }
+  .carried :is(svg, img) { width: 16px; height: 16px; }
+  .carried b { font-size: 11px; }
+
+  /* placing and removing get the map */
+  .placing #bottom, .placing #teams { display: none; }
+
+  /* every name, price and why */
+  #tip { position: fixed; z-index: 6; left: 0; top: 0; max-width: max(200px, 2.5rem); padding: max(7px, .1rem) max(9px, .13rem); background: #0d0f12; border: 1px solid var(--line); border-radius: 3px; box-shadow: 0 8px 24px rgba(0,0,0,.6); color: #b7bfc9; font-size: max(12.5px, .155rem); font-weight: 500; line-height: 1.32; pointer-events: none; }
+  #tip > div { display: grid; gap: 3px; }
+  #tip > div > b { color: var(--light); font-size: 1.12em; }
+  #tip .plain, #tip .cost, #tip .recipe { color: var(--light); }
+  #tip em { color: var(--gold); font-style: normal; font-weight: 600; }
+  #tip em.warn, #tip .short { color: var(--red); }
+  #tip :is(.maker, .line) { display: flex; align-items: center; gap: 5px; }
+  #tip :is(.maker, .line) img { width: 1.7em; height: 1.7em; object-fit: contain; }
+
+  #messages { position: fixed; z-index: 1; left: 50%; top: calc(var(--bar) + 4px); transform: translateX(-50%); flex-direction: column; align-items: center; gap: 2px; max-width: 46%; pointer-events: none; }
+  #notes div, #mode { margin-bottom: 3px; padding: 3px 10px; background: rgba(16,19,22,.88); border: 1px solid var(--edge); border-radius: 3px; font-size: max(12px, .15rem); text-align: center; }
+  #notes .bad { border-color: var(--red); color: #ffc2b8; }
+  #mode { border-color: var(--gold); color: var(--gold); font-weight: 700; }
+  #mode:empty { display: none; }
+
+  /* who's playing, when asked */
+  .sheet { background: linear-gradient(rgba(38,43,49,.98), rgba(16,19,22,.99)); border: 1px solid var(--line); border-radius: 3px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+  #teams { position: fixed; z-index: 2; right: .08rem; top: calc(.12rem + max(28px, .4rem)); width: 290px; max-height: calc(100% - var(--bar) - 20px); overflow: auto; padding: 8px 11px; font-size: 13px; }
+  #teams > div + div { margin-top: 9px; }
+  .who { display: flex; gap: 6px; align-items: center; min-height: 23px; }
+  .who b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who em { font-style: normal; }
+  .who small { color: var(--dim); }
+  .who .give { display: flex; align-items: center; gap: 3px; padding: 1px 5px; background: var(--face); border-color: var(--gold); }
+  .who .give .coin { width: 10px; height: 10px; }
+  .swatch { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  #teams p { margin: 4px 0 0; }
+  #mates .carried { padding-left: 13px; }
   #team-dots { display: flex; gap: 2px; align-items: center; }
   .dot { width: 7px; height: 7px; border-radius: 50%; }
   .dot.down { opacity: .25; }
   .dot.apart { margin-left: 4px; }
-  #menu-button { position: fixed; z-index: 4; right: 4px; top: 4px; height: 22px; padding: 0 7px; }
-
-  /* who's playing, when asked */
-  #teams { position: fixed; z-index: 2; right: 4px; top: calc(var(--bar) + 3px); width: 270px; max-height: calc(100% - var(--bar) - 8px); overflow: auto; padding: 5px 8px; border-radius: 5px; background: rgba(22,29,43,.96); }
-  #teams > div + div { margin-top: 7px; }
-  .who { display: flex; gap: 5px; align-items: center; min-height: 20px; }
-  .who b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .who em { font-style: normal; }
-  .who small, #selected small, #todo small { color: var(--dim); }
-  .who .give { padding: 0 4px; font-size: 11px; }
-  .swatch { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-  #teams p { margin: 3px 0 0; }
-
-  /* the one next thing to do */
-  #todo { position: fixed; left: 4px; top: calc(var(--bar) + 3px); flex-direction: column; align-items: flex-start; gap: 2px; max-width: 270px; }
-  #todo button { padding: 2px 7px; border: 0; border-left: 3px solid var(--gold); background: var(--panel); text-align: left; white-space: normal; }
-  #todo button.bad { border-left-color: #e0604f; }
-  #todo small { display: block; }
-
-  /* one thin row along the bottom */
-  #minimap { position: fixed; left: 4px; bottom: 4px; height: var(--map-h); width: calc(var(--map-h) * 1.6); border: 1px solid #3a475e; cursor: crosshair; }
-  /* what's training, above the minimap and no wider */
-  #training { position: fixed; left: 4px; bottom: calc(var(--map-h) + 8px); width: calc(var(--map-h) * 1.6); min-width: 132px; max-width: 170px; flex-direction: column; gap: 2px; pointer-events: none; }
-  #training > small { align-self: flex-start; padding: 0 5px; border-radius: 3px; background: var(--panel); color: #d5dbe5; font-size: 10px; line-height: 13px; }
-  .training { position: relative; display: flex; gap: 4px; align-items: center; height: 26px; padding: 0 5px 2px 2px; border: 0; border-left: 3px solid; border-radius: 3px; background: var(--panel); overflow: hidden; pointer-events: auto; font-size: 11px; }
-  .training:hover { background: #2b3850; }
-  .training img { flex: none; width: 24px; height: 24px; }
-  .training span { flex: 1; min-width: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; }
-  .training.theirs span { color: var(--dim); font-style: italic; }
-  .training em { flex: none; color: var(--dim); font-style: normal; }
-  .training i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); transition: width 1s linear; }
-  .training.theirs i { background: var(--dim); }
-  @media (min-height: 780px) {
-    #training { max-width: 230px; }
-    #training > small { font-size: 12px; line-height: 16px; }
-    .training { height: 36px; gap: 6px; padding-bottom: 4px; font-size: 14px; }
-    .training img { width: 32px; height: 32px; }
-    .training i { height: 4px; }
-  }
-  #dock { position: fixed; left: calc(var(--map-h) * 1.6 + 10px); bottom: 4px; gap: 6px; align-items: stretch; height: 34px; }
-  #champion { cursor: pointer; width: 100px; padding: 2px 5px; border-radius: 4px; background: var(--panel); }
-  .bar { position: relative; height: 14px; margin-bottom: 2px; background: #0f1520; border-radius: 3px; overflow: hidden; }
-  #health-fill { height: 100%; background: #3f9a68; }
-  #health-text { position: absolute; inset: 0; text-align: center; font: 700 10px/14px system-ui, sans-serif; white-space: nowrap; }
-  #carrying { display: block; color: var(--dim); font-size: 10px; }
-  #carrying.full { color: var(--red); }
-  #abilities, #commands { display: flex; gap: 2px; }
-  #abilities button, .command { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 42px; padding: 0; line-height: 1.1; overflow: hidden; }
-  #abilities button { position: relative; }
-  #abilities b, .command b { max-width: 100%; font-size: 10px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
-  #abilities small { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(15,21,32,.82); font-size: 14px; font-weight: 700; }
-  #abilities small:empty { display: none; }
-  #abilities .aiming, .command.on { background: var(--gold); color: var(--ink); opacity: 1; }
-  #offers { position: fixed; left: calc(var(--map-h) * 1.6 + 10px); bottom: 42px; max-width: min(690px, calc(100% - var(--map-h) * 1.6 - 14px)); flex-wrap: wrap; gap: 2px; }
-  /* room for what's selected */
-  #offers.beside { max-width: min(690px, calc(100% - var(--map-h) * 1.6 - 226px)); }
-  .offer { display: flex; gap: 4px; align-items: center; height: 22px; padding: 0 5px; font-size: 11px; }
-  .offer.off { opacity: 1; color: #76839a; }
-  .price { display: flex; align-items: center; color: var(--dim); }
-  .price .icon { width: 7px; height: 7px; margin: 0 2px 0 3px; }
-  .price .icon.planks, .price .icon.iron { height: 4px; }
-  .price .icon.weapons { width: 3px; height: 9px; margin: 0 4px 0 5px; }
-  .price .icon.parts { border-width: 2px; }
-  #offer-about { flex-basis: 100%; min-height: 18px; padding: 2px 6px; border-radius: 4px; background: var(--panel); color: #d5dbe5; font-size: 11px; }
-
-  /* only for what isn't simply your Champion */
-  #bags { position: fixed; right: 4px; bottom: 42px; gap: 4px; align-items: flex-end; pointer-events: none; }
-  #bags > div { pointer-events: auto; display: flex; flex-direction: column; align-items: flex-start; padding: 4px 7px 5px; border-radius: 4px; background: var(--panel); }
-  #bag, #selected.open { background: rgba(22,29,43,.96) !important; }
-  #selected { max-width: 200px; max-height: 110px; overflow: auto; }
-  #selected.open { width: 206px; max-width: 206px; max-height: none; }
-
-  /* what's carried, and what's in a building: grids of slots */
-  .slots { display: flex; flex-wrap: wrap; gap: 2px; }
-  .slots.grid { display: grid; grid-template-columns: repeat(5, 34px); padding: 2px; margin: 0 -2px; border-radius: 4px; }
-  .slot { position: relative; width: 34px; height: 34px; padding: 0; border: 1px solid #59657a; border-radius: 3px; background: #46505f; box-shadow: inset 0 2px 4px rgba(0,0,0,.45); cursor: grab; }
-  .slot img { position: absolute; left: 3px; top: 2px; width: 27px; height: 27px; pointer-events: none; }
-  .slot b, #held b { position: absolute; right: 2px; bottom: 0; font-size: 11px; line-height: 13px; text-shadow: 0 0 2px #000, 0 0 3px #000, 1px 1px 1px #000; pointer-events: none; }
-  .slot.none, .slot.none:hover { cursor: default; border-color: #3b4557; background: #2c3443; }
-  .slot.empty { cursor: default; background: #2c3443; }
-  .slot.empty img { opacity: .45; }
-  .slot.empty b { color: #8b97ab; }
-  .slot.full b { color: var(--gold); }
-  .slot.held { border-color: var(--gold); background: #6a6232; }
-  .slot.here, .slots.grid.here { outline: 2px solid #6dff9c; }
-  .part { display: flex; gap: 5px; align-items: center; margin-top: 3px; }
-  .part > span { flex: none; width: 26px; color: var(--dim); font-size: 11px; }
-  .part:only-child { flex-direction: column; align-items: flex-start; gap: 2px; }
-  .part:only-child > span { width: auto; }
-  .fire { width: 100%; height: 5px; margin-top: 5px; border-radius: 3px; background: #0f1520; overflow: hidden; }
-  .fire i { display: block; height: 100%; background: linear-gradient(90deg, #ff5a2c, #ffc04a); }
-  .makers { display: flex; gap: 3px; margin: 4px 0 2px; }
-  .makers .make { padding: 1px 4px; font-size: 10px; }
-  .makers small, #bag .hint { color: var(--dim); font-size: 10px; }
-  #bag .hint { max-width: 182px; }
-  #bag h4 small { color: var(--dim); font-weight: 500; }
-  #bag h4 small.warn { color: var(--red); }
-  #held { position: fixed; z-index: 5; left: 0; top: 0; width: 36px; height: 36px; pointer-events: none; }
-  #held img { width: 34px; height: 34px; filter: drop-shadow(0 3px 3px rgba(0,0,0,.5)); }
-  #selected small { font-size: 11px; }
-  #selected .recipe { color: #d5dbe5; }
-  .jobs { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; margin-top: 2px; }
-  span.job { max-width: 100%; overflow: hidden; border-radius: 3px; background: #2c3443; color: var(--dim); text-overflow: ellipsis; white-space: nowrap; }
-  .job, .repair { padding: 1px 4px; font-size: 11px; }
-
-  /* placing and removing get the map */
-  .placing #dock, .placing #bags, .placing #todo, .placing #offers, .placing #teams, .placing #minimap, .placing #training { display: none; }
-
-  #messages { position: fixed; left: 50%; top: calc(var(--bar) + 3px); transform: translateX(-50%); flex-direction: column; align-items: center; gap: 2px; max-width: 46%; pointer-events: none; }
-  #notes div, #mode { padding: 2px 8px; border-radius: 4px; background: rgba(22,29,43,.8); margin-bottom: 2px; font-size: 11px; text-align: center; }
-  #notes .bad { background: rgba(160,38,28,.88); }
-  #mode { background: var(--gold); color: var(--ink); font-weight: 700; }
-  #mode:empty { display: none; }
 
   /* one talent tree, as tall as there's room for. Only pictures and numbers: the words are in the tips */
-  #help { position: fixed; z-index: 2; left: 50%; top: calc(var(--bar) + 3px); transform: translateX(-50%); width: min(860px, calc(100% - 8px)); max-height: calc(100% - var(--bar) - 7px); overflow: auto; padding: 5px 8px; background: rgba(25,33,48,.97); border: 1px solid #3a475e; border-radius: 6px; }
+  #help { position: fixed; z-index: 2; left: 50%; top: calc(var(--bar) + 3px); transform: translateX(-50%); width: min(860px, calc(100% - 8px)); max-height: calc(100% - var(--bar) - 7px); overflow: auto; padding: 8px 12px; }
   #tree { position: fixed; z-index: 2; left: 50%; top: calc(var(--bar) + 3px); transform: translateX(-50%); padding: 4px 58px; background: linear-gradient(rgba(38,43,49,.97), rgba(16,19,22,.98)); border: 1px solid #5b6470; border-radius: 3px; }
   #tree button { position: relative; display: grid; place-items: center; padding: 0; background: linear-gradient(#2b3037, #14171b); border: 1px solid #4a525c; border-radius: 3px; }
   #tree button svg { width: 58%; height: 58%; fill: #f1f3f5; }
@@ -201,7 +300,7 @@
   #tree .talent.gone > :is(svg, img, .two) { opacity: .22; filter: grayscale(1); }
   .tree kbd { position: absolute; left: -7px; top: -7px; min-width: 17px; padding: 1px 0; border-radius: 3px; background: #0d0f12; border: 1px solid #a9b1bb; font-size: 12px; line-height: 14px; text-align: center; }
   .tree .row { display: contents; }
-  .tree .price { position: absolute; display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; translate: -50% -50%; rotate: 45deg; background: #171a1f; border: 1px solid #5b6470; color: #a9b1bb; font: 700 13px/1 system-ui, sans-serif; }
+  .tree .price { position: absolute; display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; translate: -50% -50%; rotate: 45deg; background: #171a1f; border: 1px solid #5b6470; color: #a9b1bb; font-size: 13px; font-weight: 700; line-height: 1; }
   .tree .price span { display: block; rotate: -45deg; }
   .tree .price.can { background: #f2c14e; border-color: #ffe9b0; color: #17130a; }
   .tree .two { display: flex; justify-content: center; }
@@ -242,7 +341,7 @@
   #shop .face { position: relative; display: grid; place-items: center; width: var(--ware); height: var(--ware); background: linear-gradient(#2b3037, #14171b); border: 1px solid #4a525c; border-radius: 3px; }
   #shop .face > svg { width: 56%; height: 56%; margin-bottom: 8%; }
   #shop .face > img { width: 74%; height: 74%; margin-bottom: 6%; }
-  #shop .face > i { position: absolute; right: 3px; top: 1px; font: 700 14px/1.1 system-ui, sans-serif; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+  #shop .face > i { position: absolute; right: 3px; top: 1px; font-size: 14px; font-weight: 700; line-height: 1.1; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
   #shop .can .face { border: 2px solid #f2c14e; background: linear-gradient(#46505c, #20262d); }
   #shop .far .face > :is(svg, img) { opacity: .55; }
   #shop .got .face { border-color: #2c3239; background: #101316; }
@@ -255,11 +354,8 @@
   #shop .label { position: absolute; left: 50%; top: calc(100% - 7px); translate: -50% 0; display: flex; align-items: center; gap: 3px; padding: 0 4px; background: #0d0f12; border: 1px solid #4a525c; border-radius: 3px; font-size: 11px; line-height: 1.3; white-space: nowrap; }
   #shop .label svg { width: 1em; height: 1em; fill: #f1f3f5; }
   #shop .label u { padding: 0 3px; border-radius: 2px; background: #4a525c; font-weight: 700; text-decoration: none; }
-  #shop .cost { display: flex; justify-content: center; gap: 6px; height: 15px; font: 600 12px/15px system-ui, sans-serif; white-space: nowrap; }
-  #shop .cost > span { display: flex; align-items: center; }
-  #shop .cost .icon { width: 8px; height: 8px; margin: 0 3px 0 0; }
-  #shop .cost .icon.weapons { width: 3px; height: 10px; margin: 0 5px 0 2px; }
-  #shop .cost .icon:is(.planks, .iron) { height: 5px; }
+  #shop .cost { display: flex; justify-content: center; gap: 6px; height: 15px; font-size: 12px; font-weight: 600; line-height: 15px; white-space: nowrap; }
+  #shop .cost .item { margin: -4px 0; }
   #shop .cost .short { color: var(--red); }
   #shop .forge { height: 17px; margin-top: -1px; border: 1px solid #e0604f; border-radius: 2px; }
   #shop .forge img { width: 17px; height: 15px; object-fit: contain; }
@@ -275,21 +371,6 @@
   #shop .tip em { margin-top: 3px; color: var(--red); font-style: normal; font-weight: 600; }
   #shop :is(.ware, .place):hover > .tip, #shop .ware:focus-visible > .tip { display: block; }
 
-  /* what's held, beside the abilities, on a teammate and on whoever's selected */
-  #relics { display: flex; gap: 2px; }
-  .relic { position: relative; display: grid; place-items: center; width: 30px; padding: 0; border-radius: 4px; background: var(--panel); }
-  button.relic { background: #2b3850; }
-  .relic svg { width: 19px; height: 19px; }
-  .relic kbd { position: absolute; right: 1px; bottom: 0; font-size: 10px; line-height: 12px; text-shadow: 0 0 2px #000, 0 0 3px #000; }
-  .relic small { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 3px; background: rgba(15,21,32,.82); font-size: 14px; font-weight: 700; }
-  .relic.aiming { outline: 2px solid var(--gold); opacity: 1; }
-  .command.can { border-color: var(--gold); }
-  .carried { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-height: 16px; }
-  .carried span { display: flex; align-items: center; }
-  .carried :is(svg, img) { width: 15px; height: 15px; }
-  .carried b { font-size: 11px; }
-  #mates .carried { padding-left: 13px; }
-
   #help h2 { margin: 0 0 4px; font-size: 14px; }
   #help p { margin: 0 0 5px; }
   #help-keys { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 2px 10px; }
@@ -297,15 +378,18 @@
   #help-keys dd { margin: 0; }
   #help-close { float: right; }
 
-  #paused { position: fixed; z-index: 2; left: 50%; top: 40%; transform: translateX(-50%); padding: 8px 16px; border-radius: 6px; background: rgba(22,29,43,.94); font-size: 15px; font-weight: 700; pointer-events: none; }
+  #paused { position: fixed; z-index: 2; left: 50%; top: 36%; transform: translateX(-50%); padding: 10px 20px; border-color: var(--gold); color: var(--gold); font-size: 17px; font-weight: 700; pointer-events: none; }
   #over { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; padding: 8px; overflow: auto; background: rgba(8,12,20,.72); }
   #over table { border-collapse: collapse; margin: 8px 0; }
   #over td, #over th { padding: 2px 9px 2px 0; text-align: left; }
-  #menu { position: fixed; right: 4px; top: calc(var(--bar) + 3px); z-index: 4; width: min(260px, calc(100% - 8px)); padding: 7px 10px; background: #1f293b; border: 1px solid #3a475e; border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
-  #menu h2 { margin: 0 0 4px; font-size: 13px; }
-  #menu label { display: flex; gap: 7px; align-items: center; min-height: 22px; cursor: pointer; }
-  #menu input { margin: 0; }
-  #menu p { margin: 5px 0; }
+  #menu { position: fixed; right: .08rem; top: calc(.12rem + max(28px, .4rem)); z-index: 4; width: 210px; padding: 9px 12px; font-size: 13px; }
+  #menu label { display: flex; gap: 8px; align-items: center; min-height: 25px; cursor: pointer; }
+  #menu input { margin: 0; accent-color: var(--gold); }
+  #game { gap: 5px; margin-bottom: 7px; }
+  #game button { position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 40px; height: 38px; padding: 0 7px; background: var(--face); border-color: var(--edge); border-radius: 3px; font-weight: 700; }
+  #game button:hover { border-color: #a9b1bb; }
+  #game svg { width: 19px; height: 19px; fill: var(--light); }
+  #game kbd { position: absolute; left: 3px; top: 1px; font-size: 10px; }
   #problem { position: fixed; z-index: 3; left: 50%; top: calc(var(--bar) + 3px); transform: translateX(-50%); padding: 4px 10px; border-radius: 4px; background: #a0261c; }
   #problem:empty { display: none; }
 
@@ -347,83 +431,58 @@
     #tree .talent .tip.high { top: calc(100% + 20px); bottom: auto; }
       #tree nav .tip { right: auto; left: calc(100% + 9px); }
   }
-  @media (max-width: 1000px) {
-    /* room for six Relics in the dock */
-    #abilities button, .command { width: 34px; }
-    .relic { width: 24px; }
-  }
   @media (max-width: 840px) {
     #shop .tip, #shop .yours .tip, #shop .place .tip { left: auto; right: -50px; top: auto; bottom: 0; }
-  }
-  @media (max-width: 1120px) {
-    #team-dots { display: none; }
-    /* too narrow for the Team's name, so just its color */
-    #status { flex: none; width: 9px; height: 16px; border-radius: 2px; background: currentColor; font-size: 0; }
-  }
-  @media (max-width: 940px) {
-    #top { gap: 6px; }
-    #stores { gap: 6px; }
-    .room, .xp, #talents kbd { display: none; }
-  }
-  @media (max-width: 860px) {
-    #top { gap: 5px; }
-    #boost, .who em { display: none; }
-    #champion { width: 66px; }
-    #abilities button, .command { width: 25px; }
-    #abilities b, .command b, #carrying .word { display: none; }
     #help-keys { grid-template-columns: auto 1fr; }
-  }
-  @media (max-width: 780px) {
-    .team-level, #big-monster { display: none; }
-  }
-  @media (max-width: 680px) {
-    #levels { display: none; }
   }
 </style>
 </head>
 <body>
 <canvas id="map"></canvas>
 <header id="top" class="in-match">
-  <b id="status"></b>
-  <span id="stores"></span>
-  <span id="levels"></span>
-  <button id="talents"></button>
-  <b id="sight" hidden></b>
-  <span class="spring"></span>
-  <span id="boost"></span>
-  <b id="wave" title="Monsters coming for your base. The minimap shows where from"></b>
-  <span id="big-monster" class="amount"><i class="icon monster"></i><b></b></span>
-  <b id="clock"></b>
-  <button id="teams-button" title="Both Teams, and gifts" aria-expanded="false" aria-controls="teams"><span class="word">Teams</span><span id="team-dots"></span></button>
-  <button id="pause" title="Pause for everyone (P)">❚❚</button>
-  <button id="speed" title="Game speed, when you play alone">1×</button>
-  <button id="help-button" title="Help (F1)">?</button>
+  <div class="end"><div id="strip" class="plate panel" data-tips="below"></div></div>
+  <div id="time" class="plate panel" data-tips="below"><span id="wave"></span><b id="clock"></b><span class="last"><span id="big-monster"></span><span id="boost"></span></span></div>
+  <div class="end"></div>
 </header>
-<aside id="teams" class="panel" hidden><div id="foes"></div><div id="mates"></div></aside>
-<div id="todo" class="in-match"></div>
-<canvas id="minimap" class="in-match" width="208" height="130"></canvas>
-<div id="training" class="in-match" hidden></div>
-<div id="offers" class="in-match panel" hidden></div>
-<footer id="dock" class="in-match panel">
-  <div id="champion"><div class="bar"><div id="health-fill"></div><span id="health-text"></span></div><span id="carrying"></span></div>
-  <div id="abilities"></div>
-  <div id="relics" hidden></div>
-  <div id="commands"></div>
+<aside id="teams" class="panel sheet" data-tips="left" hidden><div id="foes"></div><div id="mates"></div></aside>
+<footer id="bottom" class="in-match">
+  <div id="crew" data-tips="above"></div>
+  <div class="end">
+    <div id="mapbox" class="plate panel"><canvas id="minimap" width="240" height="150"></canvas></div>
+    <nav id="tabs" class="panel" data-tips="above"></nav>
+  </div>
+  <div id="middle">
+    <div id="deck" class="plate panel" data-tips="above">
+      <div id="point"></div>
+      <div id="hero-panel"></div>
+      <div id="army-panel" hidden></div>
+      <div id="engineer-panel" hidden></div>
+    </div>
+    <div id="purse" class="plate panel" data-tips="above" hidden></div>
+  </div>
+  <div class="end">
+    <div class="places-box">
+      <div id="bag" class="plate panel" data-tips="left" hidden></div>
+      <div id="picked" class="plate panel" data-tips="left" hidden></div>
+      <div id="train-list" class="plate panel" data-tips="left" hidden></div>
+      <div id="places" class="plate panel" data-tips="above" hidden></div>
+    </div>
+  </div>
 </footer>
-<div id="bags" class="in-match"><div id="bag" class="panel" hidden></div><div id="selected" class="panel" hidden></div></div>
 <div id="tree" class="panel" hidden></div>
 <div id="shop" class="panel" hidden></div>
-<div id="help" class="panel" hidden>
+<div id="help" class="panel sheet" hidden>
   <button id="help-close">Close</button>
   <h2>How to play</h2>
   <p>Destroy the other Team's Core. Everyone picks a hero for their Champion in the lobby, each with its own abilities and Hero talents, and spends points in three Branches: Hero, Army and Engineer. Each Level gives a point.</p>
+  <p><b>The screen.</b> Point at any picture to read what it is. Gold is something you can do, and red is trouble or something missing. The tabs beside the minimap bring up your Champion (1), army (V) or buildings (B).</p>
   <p><b>Earning.</b> Every item a building makes gives 5 XP, at every step of a chain, and no gold. A Gold Mine gives gold and 10 XP. Kills give gold and XP, and hits give nothing. The earner keeps half, and the other half is shared over the Team.</p>
-  <p><b>Army.</b> Your Core trains Units from the start: one of each kind at a time, for the whole Team, so a second Grunt waits its turn. What's training shows above the minimap. Click it there, or click the Core, to cancel yours. A Barracks (K) trains more at once. New Units go to your Rally point (Y).</p>
+  <p><b>Army.</b> Your Core trains Units from the start: one of each kind at a time, for the whole Team, so a second Grunt waits its turn. Every place that trains is at the bottom right of the Army panel (V), with a gold plus when it's idle. Click one to train there, or to cancel yours. A Barracks (K) trains more at once. New Units go to your Rally point (Y).</p>
   <p><b>Factories.</b> Put a Quarry on rock, then drag Belts from it to a Masonry, and from there to your Core. A Lumber Camp beside a forest and a Sawmill do the same for planks. Green arrows are inputs and orange are outputs. Build only on free tiles your Team can see, and never on a forest.</p>
   <p><b>Items.</b> What's in a building you remove goes into your inventory, which holds 20. If it doesn't fit, it can't be removed. <b>I</b> opens it. Click any of your Team's buildings to see inside it, and drag between the two: coal into a Smelter, say, or iron out of it. Your Champion carries it there. Or right-click a building to hand in everything it takes. What's in a destroyed building lands on the ground: right-click it to pick it up.</p>
   <p><b>Walls</b> are made of stone in your inventory (I), beside your Core or a Storage. Carry them, and drag to set them down anywhere near your Champion (L). Remove one that isn't damaged to take it up again.</p>
   <p><b>More factory.</b> A Splitter shares a line out. An Underpass lets two lines cross. A Fletcher makes arrows for Archer Towers. Destroyed buildings leave Wreckage: click it and press Repair, or right-click it with your Champion.</p>
-  <p><b>Metal.</b> An Iron Mine and a Coal Pit feed a Smelter, which makes iron. From there: a Weaponsmith (weapons), a Gearworks then a Siege Works (siege parts), a Shellworks (shells for Cannon Towers), or a Steelworks then an Armorer (armor plates). Machines that work metal burn coal or logs, and stop without either. A log burns half as long. Point at one in the Factory menu to see what it takes and where it goes.</p>
+  <p><b>Metal.</b> An Iron Mine and a Coal Pit feed a Smelter, which makes iron. From there: a Weaponsmith (weapons), a Gearworks then a Siege Works (siege parts), a Shellworks (shells for Cannon Towers), or a Steelworks then an Armorer (armor plates). Machines that work metal burn coal or logs, and stop without either. A log burns half as long. Point at one in the bar of buildings (D) to see what it takes and where it goes.</p>
   <p><b>The shop</b> (0) is at your Core. Your Champion buys there while it's beside the Core, or down. <b>Relics</b> cost gold. You can hold six, one of each, and sell one for half. Three have an ability of their own. <b>Gear</b>, the sword and armor, has its own places and can't be sold. Level 2 and up needs a Forge, and iron and what it becomes.</p>
   <p><b>The big monster</b> comes to the middle at 3:00, and again 3 minutes after it dies. Whoever kills it gets gold, XP, goods, a damage boost and, for a minute, 30% more damage to buildings, and a Trophy for good if a Champion is near. Giants, Outriders, Shieldbearers, Catapults and Trebuchets need made goods too: your Team starts with a few. <b>Trebuchets</b> break a base from beyond its Towers, but throw further than they see.</p>
   <p><b>Waves</b> of monsters set out for both bases at 4:00 and every 4 minutes after, more and stronger each time. You are told 30 seconds before, and the minimap shows where yours comes from. They break what is near their way, though never Belts, and then your Core. Kills pay as any monster does.</p>
@@ -432,7 +491,7 @@
     <dt>Q W E R</dt><dd>abilities, toward the mouse</dd>
     <dt>Shift+Q W E</dt><dd>the abilities of the Relics you hold</dd>
     <dt>R while placing</dt><dd>turns what you're placing</dd>
-    <dt>B / D / V / I</dt><dd>Build, Factory, Army and what you carry. Their letters work while open</dd>
+    <dt>B / D / V / I</dt><dd>buildings, factory, training and what you carry. Their letters work while open</dd>
     <dt>Tab</dt><dd>talents. 1 or 2 buys while it's open</dd>
     <dt>0</dt><dd>the shop</dd>
     <dt>1 / 2 / 3</dt><dd>Champion, army, Builders</dd>
@@ -445,7 +504,7 @@
   </dl>
 </div>
 <div id="messages" class="in-match"><span id="mode"></span><div id="notes" role="status"></div></div>
-<div id="paused" hidden>Paused. Anyone playing can carry on with P.</div>
+<div id="paused" class="sheet" hidden>Paused <kbd>P</kbd></div>
 <div id="over" hidden>
   <div class="box">
     <h1 id="over-title"></h1>
@@ -460,16 +519,21 @@
     <div id="lobby"></div>
   </div>
 </main>
-<button id="menu-button" aria-expanded="false" aria-controls="menu">Menu</button>
-<aside id="menu" hidden>
-  <h2>Settings</h2>
-  <label><input id="edge-scrolling" type="checkbox"> Edge scrolling</label>
+<button id="menu-button" class="square" aria-expanded="false" aria-controls="menu"></button>
+<aside id="menu" class="sheet" data-tips="left" hidden>
+  <div id="game" class="in-match">
+    <button id="pause"></button>
+    <button id="speed">1×</button>
+    <button id="help-button"></button>
+    <button id="teams-button" aria-expanded="false" aria-controls="teams"><span id="team-dots"></span></button>
+  </div>
+  <label title="Rest the mouse at a window edge to scroll. F follows your Champion again"><input id="edge-scrolling" type="checkbox"> Edge scrolling</label>
   <label><input id="sound" type="checkbox"> Sound</label>
   <label><input id="hints" type="checkbox"> What to do next</label>
   <label title="Flat colors, without shading, shadows or dark edges"><input id="simple-graphics" type="checkbox"> Simple graphics</label>
-  <p class="note">Rest the mouse at a window edge to scroll. F follows your Champion again.</p>
   <button id="end" hidden>End match</button>
 </aside>
+<div id="tip" role="tooltip" hidden></div>
 <div id="problem" role="status"></div>
 <script type="module" src="/client.js"></script>
 </body>

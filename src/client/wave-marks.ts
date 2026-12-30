@@ -9,25 +9,23 @@ import { label, type G } from './paint.ts'
 
 const COLOR = '#ff8f3c'
 
-const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-
 /** Seconds until the wave that's coming sets out, 0 once it has, or null if none is. */
 function dueIn({ tick, wave }: View): number | null {
   return wave.coming && Math.max(0, Math.ceil((wave.coming.at - tick) / TICKS_PER_SECOND))
 }
 
-/** For the top bar, and only around a wave. */
-export function waveText(view: View): string {
+/** For the clock: seconds until the next sets out, 0 while one is on its way to you, and whether that's soon. */
+export function waveClock(view: View): { left: number; soon: boolean } {
   const due = dueIn(view)
-  return due === null ? '' : due > 0 ? `Wave ${clock(due)}` : 'Wave coming'
+  return due === null ? { left: Math.max(0, Math.ceil((view.wave.at - view.tick) / TICKS_PER_SECOND)), soon: false } : { left: due, soon: true }
 }
 
 /** What to say when a View differs from the one before. */
 export function waveNote(before: View, view: View): string | null {
   const [was, now] = [dueIn(before), dueIn(view)]
   if (now === null) return null
-  if (was === null && now > 0) return `Monsters set out for your base in ${now} seconds. The minimap shows where from`
-  if (was !== null && was > 0 && now === 0) return 'A wave of monsters is on its way to your base'
+  if (was === null && now > 0) return `Monsters set out for your base in ${now}s`
+  if (was !== null && was > 0 && now === 0) return 'Monsters are on their way to your base'
   return null
 }
 

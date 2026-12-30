@@ -1,7 +1,7 @@
 // The Build, Factory and Army menus, and their letters.
 
 import type { PlayerId } from '../sim/basics.ts'
-import { GOODS, isGood, ITEMS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
+import { GOODS, isGood, ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { bodyOf, BUILDING_KINDS, buildingOf, takesItem, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import type { RelicId } from '../sim/content/relics.ts'
 import type { Known } from '../sim/shared/known.ts'
@@ -46,6 +46,19 @@ export const FACTORY_KEYS: readonly Key<BuildingKind>[] = [
   { kind: 'siegeWorks', key: 'z', only: true },
 ]
 
+/** The bar of buildings, a part at a time: every building is in one, beside others of its menu. */
+export const GROUPS = {
+  homes: { menu: 'build', name: 'Gold, homes and army', kinds: ['goldMine', 'house', 'barracks', 'storage', 'forge'] },
+  towers: { menu: 'build', name: 'Towers', kinds: ['tower', 'archerTower', 'cannonTower'] },
+  belts: { menu: 'factory', name: 'Belts', kinds: ['belt', 'splitter', 'underpass'] },
+  digs: { menu: 'factory', name: 'Dig and chop', kinds: ['quarry', 'lumberCamp', 'ironMine', 'coalPit'] },
+  makes: { menu: 'factory', name: 'Make things', kinds: ['masonry', 'sawmill', 'fletcher', 'smelter', 'gearworks', 'steelworks', 'weaponsmith', 'armorer', 'siegeWorks', 'shellworks'] },
+} as const satisfies Record<string, { menu: MenuName; name: string; kinds: readonly BuildingKind[] }>
+export type GroupId = keyof typeof GROUPS
+export const GROUP_IDS = Object.keys(GROUPS) as GroupId[]
+/** Where each menu opens. */
+export const FIRST_GROUP = { build: 'homes', factory: 'digs' } as const satisfies Partial<Record<MenuName, GroupId>>
+
 /** The letters that open them. */
 export const MENU_KEYS: Readonly<Record<string, MenuName>> = { b: 'build', d: 'factory', v: 'army', i: 'items' }
 /** Takes Walls in hand. */
@@ -56,7 +69,7 @@ export const RELIC_KEYS: Readonly<Partial<Record<RelicId, 'q' | 'w' | 'e'>>> = {
 
 export const TRAIN_KEYS: readonly Key<BodyKind>[] = [
   { kind: 'grunt', key: 'z' },
-  { kind: 'giant', key: 'b', only: true },
+  { kind: 'giant', key: 'g', only: true },
   { kind: 'archer', key: 'b', only: true },
   { kind: 'outrider', key: 'o', only: true },
   { kind: 'shieldbearer', key: 's', only: true },
@@ -115,16 +128,11 @@ export function priceText(price: Price): string {
   return (price.gold ? [`${price.gold} gold`, ...parts] : parts).join(', ')
 }
 
-const some = (count: number, item: Item): string => (count > 1 ? `${count} ${ITEM_NAMES[item]}` : ITEM_NAMES[item])
-
-/** What it turns into what, from the recipe itself: "iron + planks → weapons, burning coal". */
-export function recipeText(kind: BuildingKind): string | null {
+/** How fast it works, and what it burns: "Every 2.6s. Burns a coal every 4, or a log every 2". */
+export function paceText(kind: BuildingKind): string | null {
   const { makes } = buildingOf(kind)
   if (!makes) return null
-  const from = ITEMS.filter((item) => makes.from[item]).map((item) => some(makes.from[item]!, item))
-  const made = some(makes.amount, makes.item)
-  const turned = from.length ? `${from.join(' + ')} → ${made}` : `Makes ${made}`
-  return `${turned}, every ${makes.seconds}s${makes.burns ? `, burning a coal every ${makes.burns} or a log every ${makes.burns / 2}` : ''}`
+  return `Every ${makes.seconds}s.${makes.burns ? ` Burns a coal every ${makes.burns}, or a log every ${makes.burns / 2}` : ''}`
 }
 
 /** Whether it has an inside to open. Only your Team's buildings show theirs. */

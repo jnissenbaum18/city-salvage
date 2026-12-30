@@ -2,7 +2,7 @@
 
 import { TICK, TICKS_PER_SECOND, type Point } from '../sim/basics.ts'
 import { ABILITIES, furthestOf, isMade, MADE } from '../sim/content/abilities.ts'
-import { FUELS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
+import type { Item } from '../sim/content/items.ts'
 import { buildingOf, kindOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre, worldSize } from '../sim/map/shape.ts'
@@ -29,6 +29,7 @@ import { dot, flag, label, shadow, stroke, type G } from './paint.ts'
 import { preview } from './placing.ts'
 import type { Selection } from './selection.ts'
 import { beginFrame, isSimple } from './stamps.ts'
+import { whatsWrong } from './stopped.ts'
 import { drawWaveDue, drawWaveOnMinimap } from './wave-marks.ts'
 
 export type Scene = {
@@ -296,7 +297,7 @@ function drawAbove(g: G, entity: Seen, at: Point, { known, selection }: Scene): 
   }
   if (building && !site && entity.owner === view.you.player) {
     const wrong = whatsWrong(entity)
-    if (wrong) label(g, wrong, at.x, top - 6, '#ffcf6e', 11)
+    if (wrong) label(g, wrong.why, at.x, top - 6, '#ffcf6e', 11)
   }
   if (building) drawTraining(g, view, entity, top - 2)
   if (!champion) return
@@ -304,19 +305,6 @@ function drawAbove(g: G, entity: Seen, at: Point, { known, selection }: Scene): 
   if (!owner) return
   label(g, owner.connected || owner.ai ? owner.name : `${owner.name} (away)`, at.x, top - 5)
   label(g, String(owner.level), at.x - 31, top + 6, '#ffe27a', 13)
-}
-
-function whatsWrong(entity: Seen): string | null {
-  const { makes, takes, shoots } = buildingOf(entity.kind as BuildingKind)
-  const { inside } = entity
-  if (shoots && inside && !inside.stock[shoots]) return `No ${ITEM_NAMES[shoots]}`
-  if (!makes || !inside || inside.busy) return null
-  if (inside.ready + makes.amount > makes.holds) return 'No Belt at its output, or it is full'
-  if (!takes) return null
-  const spare = (item: Item): number => (inside.stock[item] ?? 0) - (makes.from[item] ?? 0)
-  const short = takes.items.filter((item) => spare(item) < 0).map((item) => ITEM_NAMES[item])
-  if (makes.burns && inside.fuel === 0 && !FUELS.some(({ item }) => spare(item) > 0)) short.push('something to burn')
-  return short.length ? `Waiting for ${short.join(' and ')}` : null
 }
 
 function drawFlying(g: G, { known, viewAt, now }: Scene): void {
