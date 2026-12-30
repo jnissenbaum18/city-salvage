@@ -23,7 +23,7 @@ Who a Champion is: Captain, Bulwark, Longshot, Mender or Tinker. Picked in the L
 _Avoid_: class, character
 
 **Role**:
-The one part of the game a Player has in a 3v3 with strict Roles: Hero, Army or Engineer. Agreed 29 Dec 2026, not built yet. Only the Hero player has a Champion.
+The one part of the game a Player has in a 3v3 with strict Roles: Hero, Army or Engineer. It says which Orders they may give, and which Branch they buy from. In a match without Roles, anyone does anything. In the end only the Hero player will have a Champion: for now all three do.
 _Avoid_: Class, Branch (that's a talent tree)
 
 **Barrier**:
@@ -73,13 +73,13 @@ The person who may change seats and start or end the match. It passes on when th
 _Avoid_: Server, owner
 
 **Seat**:
-One of a Team's five places in the Lobby: open, AI or closed. A Seat becomes a Player when the match starts.
+One of a Team's five places in the Lobby: open, AI or closed. In a 3v3 with Roles there are three, one for each Role. A Seat becomes a Player when the match starts.
 _Avoid_: Slot
 
 ### Progression
 
 **Branch**:
-One of the three talent trees: Hero, Army or Engineer. A Player can mix them. Each hero has a Hero Branch of its own.
+One of the three talent trees: Hero, Army or Engineer. A Player can mix them, except with Roles: then they have only their own. Each hero has a Hero Branch of its own.
 _Avoid_: Class, role, Suit
 
 **Step**:
@@ -137,7 +137,7 @@ A Unit that builds and repairs by itself for the whole Team, and can't fight.
 _Avoid_: Worker, Engineer (that's the Branch)
 
 **Population**:
-How much army and how many Builders a Player has room for. What they've ordered and is still in a Queue counts too.
+How much army and how many Builders a Player has room for. What they've ordered and is still in a Queue counts too. With Roles, all the room is the Army player's, and Builders need none.
 _Avoid_: Supply, Unit cap
 
 **Hold**:
@@ -227,7 +227,7 @@ A factory building's fixed input or output tile.
 _Avoid_: Socket, slot
 
 **Tower**:
-The free-firing defense. It doesn't include the Archer Tower: name both when a rule covers both.
+The free-firing defense. It doesn't include the Archer Tower: name both when a rule covers both. There's none in a 3v3 with Roles.
 _Avoid_: Turret
 
 **Archer Tower**:

@@ -102,7 +102,7 @@ export const client: Scenarios = {
   'the talent tree shows what you have, gave up, can buy, are short for, and have to wait for': () => {
     const it = yard()
     const picks = ['drill'] as const
-    const state = (id: Parameters<typeof stateOf>[1], step: number, points: number) => stateOf(picks, id, step, 1, whyNotBuy(it.player().hero, picks, points, id))
+    const state = (id: Parameters<typeof stateOf>[1], step: number, points: number) => stateOf(picks, id, step, 1, whyNotBuy(it.player().hero, picks, points, id, null))
     same('states', [state('drill', 0, 1), state('looters', 0, 1), state('giants', 1, 1), state('giants', 1, 0), state('outriders', 2, 9)], ['got', 'gone', 'can', 'next', 'far'])
   },
 

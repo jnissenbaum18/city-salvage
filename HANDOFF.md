@@ -5,7 +5,7 @@
 **Everything built up to 30 Dec is in `main`.** That's the first part of the 3v3 demo and the second, listed under [Done](#done): the Hero's items, Relics, army upgrades, formations, a map that starts black, solid terrain, dev mode and Invite friends. Peter approved the merge on 30 Dec. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
 1. **Start from `main`.** Not in it yet: bigger maps with resources further from the Core (Peter's choice, 30 Dec: 96 by 60 and 136 by 85 tiles). They're held back because computer Teams don't expand to new gold on the large one. **Still open in what is in it:** the Shop's seven smaller items, and a whole match over the internet through Invite friends.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (763, about five to twenty minutes). Needs Node 22.18 or later.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (786, about five to twenty minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`, then http://localhost:8080. **To play with someone else,** press Invite friends in the Lobby for a link that works over the internet, or use `npm run host` on the same network. **To set up any situation:** Esc, Menu, Dev mode. Everyone in the match can use it.
 4. **Next: the 3v3 demo, one Role each.** Peter and James played together over the internet on 29 Dec, had a great time, and agreed on this. **Read [the plan](docs/feedback/2026-12-29-3v3-demo-plan.md), then take a ticket from [the milestone](https://github.com/jnissenbaum18/city-salvage/milestone/1)** that's assigned to the person you work for and isn't blocked. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
@@ -36,11 +36,23 @@
 | Resources to find | `find-resources` | Only one gold vein and one forest are known at the start. Computer Teams look for the rest, and build a Storage toward what's out of reach. They lay a long line in parts as they walk along it, or they never saw both ends at once | **Not yet** |
 | Team requests | `dev-in-game` | Asking teammates for goods, gold or defense with Alt-click or a button, and answering On it or Can't. [What it built](#what-team-requests-built) | **Not yet** |
 
+### What strict Roles built
+
+Ticket 26, 30 Dec, on `strict-roles`. The Lobby has "3v3 Roles" beside today's game, which is still the one it opens with and plays as before.
+
+- **One table says whose job each Order is:** `RULES` in `src/sim/shared/roles.ts`. The server refuses the rest before anything happens (`applyOrder`), and the browser and AI ask the same functions. `scenarios/roles.ts` has every Order type, and doesn't compile without a new one.
+- **`role` is on the Player, and public in the View.** It's null in today's game. Test it through `shared/roles.ts` (`mayDo`, `trains`, `leadsUnits`, `trainsAt`), so that null stays "anyone does anything".
+- **One army:** the Army player has all the starting Units and all the room, trains at every Barracks the Engineer builds, and their training talents work there. Builders need no room.
+- **Towers:** Archer Towers and Cannon Towers, loaded only by Belt. Taking ammunition out by hand is allowed. The plain Tower isn't in this game.
+- **AI takes over a Role after a minute away** (`AI.takeover.afterWithRole`). In today's game it already did, after 10 seconds.
+- **Army and Engineer still have a Champion** until tickets 27 and 28. It's the Captain, and can only walk and fight: no abilities, Gear or Relics. To take it out, start at `setupMatch` (`server/lobby.ts`) and `createWorld`.
+- **Known, for tickets 32 and 40:** an AI Hero with four pieces of Gear and an AI Engineer with a finished factory pile up gold they've no use for, and don't give it away. AI doesn't answer Requests. Nobody can ask for a building, such as a House: Requests are for gold, goods and defense.
+
 ### What team requests built
 
 [Ticket 76](https://github.com/jnissenbaum18/city-salvage/issues/76), 30 Dec, on `team-requests`. Alt-click what you're short of, or press the gold button on it, and teammates see who needs what at the left edge. Alt-click the ground, a building, a Belt or the minimap to ask for defense there.
 
-- **The rules are `systems/requests.ts`,** the numbers `TUNING.requests`, and who may answer `helpersOf` in `shared/requests.ts`. That's the one place to change when Players have Roles. Until then it's every other person on the Team.
+- **The rules are `systems/requests.ts`,** the numbers `TUNING.requests`, and who may answer `helpersOf` in `shared/requests.ts`. With Roles it's whoever's job it is: goods from the Engineer, defense from the Hero and Army, gold from anyone. Without, it's every other person on the Team.
 - **A Request is never free text.** What it's for is named (`Purpose`), so nobody can put words on a teammate's screen.
 - **What the numbers mean:** what's in Team storage counts once, for everyone asking for that good. Two people who want the same building want one.
 - **What makes a good, and what's still to be built,** are read from the recipes in `content/kinds.ts`.
@@ -281,10 +293,11 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 
 | Decision | Who | Has Peter seen it? |
 |---|---|---|
-| **3v3 with strict Roles:** one Hero, one Army and one Engineer player a Team, each doing only that. Not built yet, like the next two | Peter and James, 29 Dec | Yes |
-| Only the Hero player has a Champion. The Engineer trains workers at the Core | Peter and James, 29 Dec | Yes |
-| Only the Engineer builds, and can't build Towers. What defends a base instead is [open](https://github.com/jnissenbaum18/city-salvage/issues/42) | Peter and James, 29 Dec | Yes |
-| **The interface style:** dark panels fixed to the edges, icons and numbers, as few words as possible, and details in tooltips. [Pictures and why](docs/research/2026-12-29-role-interfaces.md). The match screen and the talent tree use it. `roleOf` in `src/client/panels.ts` is the one place to change once Players have Roles | Peter, 29 Dec | Yes |
+| **3v3 with strict Roles:** one Hero, one Army and one Engineer player a Team, each doing only that. Built: see [What strict Roles built](#what-strict-roles-built) | Peter and James, 29 Dec | Yes |
+| Only the Hero player has a Champion (not built yet: tickets 27 and 28). The Engineer trains workers at the Core | Peter and James, 29 Dec | Yes |
+| Only the Engineer builds. **They can build Towers after all,** the ones that use arrows and shells, and only Belts may load those. The Tower that needs nothing isn't in the 3v3. This replaces "no Towers" of 29 Dec. What else defends a base is still [open](https://github.com/jnissenbaum18/city-salvage/issues/42) | Peter, 30 Dec | Yes |
+| **The 3v3 Lobby:** first come, first served, and AI plays the Roles nobody takes. Gold is each player's own. All the room is the Army's. When someone has been away a minute, AI plays their Role until they're back | Peter, 30 Dec | Yes |
+| **The interface style:** dark panels fixed to the edges, icons and numbers, as few words as possible, and details in tooltips. [Pictures and why](docs/research/2026-12-29-role-interfaces.md). The match screen and the talent tree use it. With Roles you see only your own Role's panel, menus and keys | Peter, 29 Dec | Yes |
 | **The talent tree:** a choice in each row like other games, a tiny label such as "+30%" or "NEW" under each, and pointing at one of a pair explains both. In 3v3 you see only your own Role's | Peter, 29 Dec | Yes |
 | **The Hero's items:** only for the Hero, crafted in tiers from smaller ones, with 4 places. Sword and armor become items. A first set of 3 basic, 4 middle and 3 top items, about 10 top ones later. A top item needs a strong Relic in the Core or 20 steel, and the Shop suggests a path. Built: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/36). The three top items are agreed for now. The seven others are a first draft Peter never chose. The layout is the one they picked on 30 Dec: three shelves with the best on top, and beside them the piece you clicked with what it goes into over it and what it's made of under it. A piece is bought only once its parts are held. The last basic part comes along with it when there's no place left to hold it in: without that, 4 places never had room for making a third top one, and Peter wants 4 places and three to be possible. An upgrade keeps every ability of its parts and of theirs, and the Shop spells each out by the name of the piece it came from | Peter, 30 Dec | Yes |
 | **Relics:** only strong Camps drop them, at most 3 a match, and maybe one weak Camp has a weak one. The Hero carries it home in a free place and drops it for anyone when they die. In the Core it counts for every Hero on the Team, for good. Built: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/37) | Peter, 30 Dec | Yes |

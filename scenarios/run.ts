@@ -25,6 +25,7 @@ import { map } from './map.ts'
 import { movement } from './movement.ts'
 import { network } from './network.ts'
 import { sharing } from './sharing.ts'
+import { roles } from './roles.ts'
 import { relics } from './relics.ts'
 import { requests } from './requests.ts'
 import { rewards } from './rewards.ts'
@@ -39,7 +40,7 @@ import { waves } from './waves.ts'
 const only = process.argv[2]
 let passed = 0
 let failed = 0
-for (const [group, scenarios] of Object.entries({ Lobby: lobby, Map: map, Movement: movement, 'Solid ground': terrain, Vision: vision, 'Black map': explored, Combat: combat, 'Starting army': starting, Rewards: rewards, Economy: economy, Building: building, Factory: factory, Works: works, Chains: chains, Carried: carried, Content: content, Army: army, Formations: formations, Heroes: heroes, Shop: shop, Relics: relics, Requests: requests, Upgrades: upgrades, Waves: waves, AI: ai, Fairness: fairness, 'PvP guard': leaks, Network: network, Sharing: sharing, Hosting: hosting, Client: client, Details: details, 'Dev mode': dev, Boundaries: boundaries })) {
+for (const [group, scenarios] of Object.entries({ Lobby: lobby, Map: map, Movement: movement, 'Solid ground': terrain, Vision: vision, 'Black map': explored, Combat: combat, 'Starting army': starting, Rewards: rewards, Economy: economy, Building: building, Factory: factory, Works: works, Chains: chains, Carried: carried, Content: content, Army: army, Formations: formations, Heroes: heroes, Shop: shop, Relics: relics, Requests: requests, Roles: roles, Upgrades: upgrades, Waves: waves, AI: ai, Fairness: fairness, 'PvP guard': leaks, Network: network, Sharing: sharing, Hosting: hosting, Client: client, Details: details, 'Dev mode': dev, Boundaries: boundaries })) {
   if (only && !group.includes(only)) continue
   console.log(`\n${group}`)
   for (const [name, play] of Object.entries(scenarios)) {
