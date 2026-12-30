@@ -139,6 +139,14 @@ function closePairs(bodies: readonly Body[], radii: readonly number[]): number[]
   return pairs
 }
 
+/** Whether both are on their way somewhere, not after an enemy, and against each other. */
+function passEachOther(a: Body, b: Body): boolean {
+  if (a.errand === 'chase' || b.errand === 'chase') return false
+  const toA = a.path[0]
+  const toB = b.path[0]
+  return !!toA && !!toB && (toA.x - a.x) * (toB.x - b.x) + (toA.y - a.y) * (toB.y - b.y) < 0
+}
+
 function pushApart(world: World, bodies: readonly Body[], radii: readonly number[], pairs: readonly number[], sideways: boolean): void {
   const px = new Float64Array(bodies.length)
   const py = new Float64Array(bodies.length)
@@ -150,7 +158,11 @@ function pushApart(world: World, bodies: readonly Body[], radii: readonly number
     const b = bodies[j]!
     const ra = radii[i]!
     const rb = radii[j]!
-    const friends = a.team !== null && a.team === b.team
+    const team = a.team !== null && a.team === b.team
+    const passing = team && passEachOther(a, b)
+    // they squeeze past, or a lane one tile wide would jam
+    if (passing && !sideways) continue
+    const friends = team && !passing
     const most = ra + rb + (friends ? above : 0)
     const dx = b.x - a.x
     if (dx >= most || dx <= -most) continue

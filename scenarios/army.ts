@@ -332,6 +332,23 @@ export const army: Scenarios = {
     }
   },
 
+  'but friends going opposite ways squeeze past each other in a lane one tile wide': () => {
+    const { world, match, run } = field()
+    const { tile } = world.map
+    const [x, y] = [Math.round(MIDDLE.x / tile), Math.round(MIDDLE.y / tile)]
+    world.map.rocks = [{ x: x - 5, y: y - 6, w: 10, h: 6 }, { x: x - 5, y: y + 1, w: 10, h: 6 }]
+    refreshTerrain(world)
+    const lane = (y + 0.5) * tile
+    const line = (side: number): Body[] =>
+      Array.from({ length: 6 }, (_, i) => addBody(world, i % 3 ? 'grunt' : 'shieldbearer', 0, BLUE, { x: x * tile + side * (240 + i * 30), y: lane }))
+    const [east, west] = [line(-1), line(1)]
+    match.send(BLUE, { type: 'move', to: { x: x * tile + 320, y: lane }, units: ids(east) })
+    match.send(BLUE, { type: 'move', to: { x: x * tile - 320, y: lane }, units: ids(west) })
+    run(16)
+    const through = east.filter((it) => it.x > (x + 5) * tile).length + west.filter((it) => it.x < (x - 5) * tile).length
+    same('everyone is through', through, 12)
+  },
+
   'the same battle turned half round comes out the same: rows, lines and Hold favor neither Team': () => {
     const { width, height } = worldSize(openWorld().map)
     const turn = ({ x, y }: Point): Point => ({ x: width - x, y: height - y })
