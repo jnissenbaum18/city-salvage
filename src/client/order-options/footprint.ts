@@ -5,7 +5,7 @@ import type { Point } from '../../sim/basics.ts'
 import { STARTING_FORMATION } from '../../sim/content/formations.ts'
 import { bodyOf, type BodyKind } from '../../sim/content/kinds.ts'
 import { TUNING } from '../../sim/content/tuning.ts'
-import { standInRows } from '../../sim/shared/formation.ts'
+import { rowsFor } from '../../sim/shared/sending.ts'
 import type { Mark } from '../controls.ts'
 import type { G } from '../paint.ts'
 import { arrow, arrowWith, no, reticle } from './cursors.ts'
@@ -14,22 +14,25 @@ import { circle, COLOR, colorOf, corners, edged, fade, flat, NO, placeOf, settle
 const LASTS = 1100
 
 type Place = { at: Point; radius: number }
-const worked = new WeakMap<Mark, Place[]>()
+const worked = new WeakMap<Mark, { places: Place[] | null }>()
 
-/** Where each will stand to fight: the rule the server uses, so it's asked only once, at the press. */
-function placesFor({ known }: Look, mark: Mark): Place[] {
-  let places = worked.get(mark)
-  if (!places) {
+/** Where each will stand in rows, or null if they go in a square: the rule the server uses, asked only once, at the press. */
+export function placesFor({ known }: Pick<Look, 'known'>, mark: Mark): Place[] | null {
+  let found = worked.get(mark)
+  if (!found) {
     const members = mark.goes.flatMap((id) => {
       const seen = known.byId.get(id)
-      return seen ? [{ kind: seen.kind as BodyKind, x: seen.x, y: seen.y, formation: seen.formation ?? STARTING_FORMATION }] : []
+      return seen ? [{ kind: seen.kind as BodyKind, x: seen.x, y: seen.y, formation: seen.formation ?? STARTING_FORMATION, together: seen.together ?? true, ahead: seen.ahead ?? null }] : []
     })
     const core = known.map.cores.find(({ team }) => team === known.view.you.team)!
-    const { places: at } = standInRows(known.ground(), members, mark.at, undefined, core.x < known.map.width / 2 ? 1 : -1)
-    places = members.map(({ kind }, i) => ({ at: at[i]!, radius: bodyOf(kind).radius }))
-    worked.set(mark, places)
+    const type = mark.kind === 'attackMove' ? 'attackMove' : 'move'
+    const rows = rowsFor(known.ground(), members, { type, to: mark.at }, core.x < known.map.width / 2 ? 1 : -1)
+    // one alone just stands there
+    const at = rows?.places ?? (members.length < 2 ? members.map(() => mark.at) : null)
+    found = { places: at && members.map(({ kind }, i) => ({ at: at[i]!, radius: bodyOf(kind).radius })) }
+    worked.set(mark, found)
   }
-  return places
+  return found.places
 }
 
 function print(g: G, radius: number, color: string, filled: number): void {
@@ -72,11 +75,12 @@ export const footprint: OrderStyle = {
       return
     }
     const alpha = mark.held ? 1 : fade(age, goes.length > 1 ? 650 : 260, goes.length > 1 ? LASTS : 520)
-    if (goes.length < 2 || mark.kind === 'attackMove') {
-      for (const { at, radius } of placesFor(look, mark)) flat(look, at, alpha, 1, (g) => print(g, (radius + 4) * grown, color, 0.25))
+    const places = placesFor(look, mark)
+    if (places) {
+      for (const { at, radius } of places) flat(look, at, alpha, 1, (g) => print(g, (radius + 4) * grown, color, 0.25))
       return
     }
-    // a plain move ends in a square, and which of them stands where in it only the server works out
+    // marching Free, a move ends in a square, and which of them stands where in it only the server works out
     const across = Math.ceil(Math.sqrt(goes.length))
     const deep = Math.ceil(goes.length / across)
     const half = { x: (across * TUNING.formation) / 2, y: (deep * TUNING.formation) / 2 }

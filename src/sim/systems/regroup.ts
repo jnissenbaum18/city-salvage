@@ -1,4 +1,4 @@
-// Changing formation, and which way a group in rows faces when it's sent on.
+// Changing formation.
 //
 // Nobody walks further than they have to: a new formation goes where the old one stands or is going, facing as it did,
 // and whoever is fighting goes on fighting.
@@ -7,50 +7,13 @@ import { distance, ticks, type Point, type TeamId } from '../basics.ts'
 import { FORMING, type FormationKind } from '../content/formations.ts'
 import { TUNING } from '../content/tuning.ts'
 import { gathered, standInRows } from '../shared/formation.ts'
+import { even, facingOf, type Sent } from '../shared/sending.ts'
 import type { Body, Rows, World } from '../world.ts'
 import { isArmy } from './formations.ts'
 import { halt, setOff, type Trip } from './movement.ts'
 
-/** Sums of these come out the same in any order, and opposite for the other Team. */
-const even = (value: number): number => (Math.sign(value) * Math.round(Math.abs(value) * 1024)) / 1024
-
-/** From the middle of a group to a place: how far, and which way. */
-export function wayTo(bodies: readonly Body[], to: Point): { far: number; way: Point } {
-  let x = 0
-  let y = 0
-  for (const body of bodies) {
-    x += even(to.x - body.x)
-    y += even(to.y - body.y)
-  }
-  const all = Math.hypot(x, y)
-  return { far: all / bodies.length, way: all > 0 ? { x: x / all, y: y / all } : { x: 0, y: 0 } }
-}
-
-/** The way their rows face, if most of them stand in rows and those agree. */
-function facing(bodies: readonly Body[]): Point | undefined {
-  let x = 0
-  let y = 0
-  let count = 0
-  for (const { rows } of bodies) {
-    if (!rows) continue
-    x += even(rows.ahead.x)
-    y += even(rows.ahead.y)
-    count++
-  }
-  const all = Math.hypot(x, y)
-  return count * 2 > bodies.length && all > count * 0.9 ? { x: x / all, y: y / all } : undefined
-}
-
-/**
- * The way they go on facing, or nothing if they turn to where they're going. A nudge never turns them, and nor does
- * walking back: turning round would have everyone change places, and leave the shooters nearest whoever they're leaving.
- */
-export function keepsFacing(bodies: readonly Body[], to: Point, fighting: boolean): Point | undefined {
-  const ahead = facing(bodies)
-  if (!ahead) return undefined
-  const { far, way } = wayTo(bodies, to)
-  return far <= FORMING.nudge || (!fighting && way.x * ahead.x + way.y * ahead.y < -0.2) ? ahead : undefined
-}
+/** As the shared rules ask for it. */
+export const asSent = (body: Body): Sent => ({ kind: body.kind, x: body.x, y: body.y, formation: body.formation, together: body.together, ahead: body.rows?.ahead ?? null })
 
 export function changeFormation(world: World, team: TeamId, bodies: readonly Body[], formation: FormationKind | undefined, together: boolean | undefined): void {
   const army = bodies.filter(isArmy)
@@ -87,7 +50,7 @@ function reform(world: World, team: TeamId, bodies: readonly Body[]): void {
   })
   for (const some of gathered(standing.map(({ post }) => post), FORMING.near)) {
     const group = some.map((i) => standing[i]!)
-    groups.push({ bodies: group, to: middleOf(world, group.map(({ post }) => post)), ahead: facing(group) ?? { x: forward, y: 0 } })
+    groups.push({ bodies: group, to: middleOf(world, group.map(({ post }) => post)), ahead: facingOf(group.map(asSent)) ?? { x: forward, y: 0 } })
   }
 
   const trips: Trip[] = []

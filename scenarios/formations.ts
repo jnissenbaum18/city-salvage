@@ -1,8 +1,9 @@
 // Formations: how a group stands, what that does for it, and marching Together or Free.
 
 import { createCamera, useMap } from '../src/client/camera.ts'
-import { createControls } from '../src/client/controls.ts'
+import { createControls, type Mark } from '../src/client/controls.ts'
 import { effectsOf, formationState, FORMATION_KEYS } from '../src/client/formations.ts'
+import { placesFor } from '../src/client/order-options/footprint.ts'
 import { createMotion } from '../src/client/motion.ts'
 import { createSelection } from '../src/client/selection.ts'
 import { formOuting } from '../src/ai/formations.ts'
@@ -510,6 +511,37 @@ export const formations: Scenarios = {
     for (const order of sent) match.send(BLUE, order)
     run(3)
     same('one', [state().in.wide, state().together], [{ share: 'all', count: 12, works: 12 }, 'all'])
+  },
+
+  'a right-click shows the places the server then gives them, in every formation, there and back': () => {
+    for (const kind of FORMATION_KINDS) for (const seed of [1, 2, 3]) {
+      const { world, match, run, form } = field()
+      const random = createRandom(seed + 70)
+      const units = crowd(world, 0, at(-300), 14, ['grunt', 'archer', 'shieldbearer', 'healer', 'catapult'])
+      form(units, kind)
+      run(2)
+      // a walk, on a little, on, back the way they came, and to a fight
+      const orders = [['move', at(200, 60)], ['move', at(240, 40)], ['move', at(500, -300)], ['move', at(-100, 0)], ['attackMove', at(100, 300)]] as const
+      orders.forEach(([type, to], step) => {
+        const known = knownFrom(match.view(BLUE), world.map)
+        const mark = { kind: type, at: to, clicked: to, target: null, goes: ids(units), cant: false, since: 0, held: false, after: false } as unknown as Mark
+        const shown = placesFor({ known }, mark)!
+        match.send(BLUE, { type, to, units: ids(units) })
+        match.tick()
+        units.forEach(({ task }, i) => {
+          if (task.do !== type) throw new Error('not sent')
+          // the browser is told where they are to the nearest pixel or so, so two of a kind may be told apart differently
+          const nearest = Math.min(...shown.filter((_, n) => units[n]!.kind === units[i]!.kind).map((place) => away(place.at, task.to)))
+          check(`${kind}, ${seed}, step ${step}: ${nearest}`, nearest < 3)
+        })
+        run(random.whole(1, 8))
+      })
+    }
+    const { world, match, run, form } = field()
+    const units = crowd(world, 0, MIDDLE, 9)
+    form(units, undefined, false)
+    run(1)
+    same('Free, a square', placesFor({ known: knownFrom(match.view(BLUE), world.map) }, { kind: 'move', at: at(200), goes: ids(units) } as unknown as Mark), null)
   },
 
   'a tooltip says what the rules do, in their own numbers': () => {

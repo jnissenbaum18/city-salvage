@@ -10,18 +10,17 @@ import type { Item } from './content/items.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { standingSpot } from './map/paths.ts'
-import { standInRows } from './shared/formation.ts'
+import { keepsFacing, marchTogether, rowsFor, wayTo } from './shared/sending.ts'
 import { abilityOn } from './shared/gear.ts'
 import type { Dir, Tile } from './shared/tiles.ts'
 import { cast, moves, pressGear } from './systems/abilities.ts'
 import { build, buildLine, clearWreck, needsWork, remove, repair } from './systems/building.ts'
 import { buyTalent, gift, setRally, train, untrain } from './systems/economy.ts'
 import { make, reachesInto, trade } from './systems/inventory.ts'
-import { isArmy } from './systems/formations.ts'
 import { snap, wins } from './systems/geometry.ts'
 import { halt, setOff, type Trip } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
-import { changeFormation, keepsFacing, lags, wayTo } from './systems/regroup.ts'
+import { asSent, changeFormation, lags } from './systems/regroup.ts'
 import { buyGear, sellGear } from './systems/shop.ts'
 import { canSee } from './systems/vision.ts'
 import { championOf, type Body, type Player, type World } from './world.ts'
@@ -154,7 +153,7 @@ export function applyOrder(world: World, from: PlayerId, order: Order): void {
       if (!seen && !team.remembered.has(order.target)) return
       const at = seen ? target : team.remembered.get(order.target)!
       const far = marchTogether(bodies) ? lags(bodies, at) : null
-      const ahead = keepsFacing(bodies, at, true) ?? wayTo(bodies, at).way
+      const ahead = keepsFacing(bodies.map(asSent), at, true) ?? wayTo(bodies, at).way
       const march = ++world.marches
       bodies.forEach((body, i) => {
         tell(body, far ? { do: 'attack', target: order.target, march, lag: far[i]! } : { do: 'attack', target: order.target })
@@ -262,13 +261,10 @@ function tell(body: Body, task: Body['task']): void {
   body.lookAt = 0
 }
 
-const marchTogether = (bodies: readonly Body[]): boolean => bodies.filter((body) => body.together && isArmy(body)).length > 1
-
 /** Sends a group off, each to a place of its own: in rows to fight, Together or along a line, and otherwise in a square. */
 function march(world: World, team: TeamId, bodies: Body[], { type, to, from }: Extract<Order, { type: 'move' | 'attackMove' }>): void {
   const { forward, ground } = world.teams[team]
-  const inRows = type === 'attackMove' || from !== undefined || marchTogether(bodies)
-  const rows = inRows ? standInRows(ground, bodies, to, from, forward, from ? undefined : keepsFacing(bodies, to, type === 'attackMove')) : null
+  const rows = rowsFor(ground, bodies.map(asSent), { type, to, from }, forward)
   const places = rows?.places ?? inSquare(world, team, bodies, to)
   const march = ++world.marches
   const trips = bodies.map((body, i): Trip => {

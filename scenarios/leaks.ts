@@ -350,7 +350,7 @@ export const leaks: Scenarios = {
       const building = kindOf(seen.kind).shape === 'building'
       // whether its formation counts is for everyone who sees enough of it, but the setting is its owner's
       const army = !building && bodyOf(seen.kind as BodyKind).role === 'army'
-      const mine = seen.owner === blue.view.you.player ? ['holding', ...(army ? ['formation', 'together'] : [])] : []
+      const mine = seen.owner === blue.view.you.player ? ['holding', 'ahead', ...(army ? ['formation', 'together'] : [])] : []
       const more = !building ? [...mine, ...(army ? ['formed'] : []), ...(isHero(seen.kind) ? ['gear'] : [])] : seen.team === blue.view.you.team ? ['built', 'dir', 'inside'] : ['built', 'dir']
       same('only public fields', Object.keys(seen).sort(), [...shared, ...more].sort())
     }

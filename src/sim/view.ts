@@ -47,6 +47,8 @@ export type Seen = {
   marks: number
   /** Your own Units only: told to Hold. */
   holding?: boolean
+  /** Your own bodies only: the way the rows it was last sent in face. */
+  ahead?: Point | null
   /** Your own army Units only: their formation, and whether they march Together. */
   formation?: FormationKind
   together?: boolean
@@ -298,7 +300,10 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
     ...lookOf(world, entity, levels),
   }
   if (entity.shape === 'body') {
-    if (owner === viewer) seen.holding = entity.task.do === 'hold'
+    if (owner === viewer) {
+      seen.holding = entity.task.do === 'hold'
+      seen.ahead = entity.rows?.ahead ?? null
+    }
     if (owner === viewer && bodyOf(entity.kind).role === 'army') {
       seen.formation = entity.formation
       seen.together = entity.together
