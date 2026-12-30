@@ -89,6 +89,8 @@ export type BuildingStats = Common & {
   takes?: { items: readonly Item[]; each: number }
   /** It fires only while it holds these, one a shot. */
   shoots?: Item
+  /** It trains Units: one after another, or the first of each kind at once. */
+  trains?: 'inTurn' | 'eachKind'
 }
 
 export const BODIES = {
@@ -200,8 +202,8 @@ export const BODIES = {
 
 export const BUILDINGS = {
   core: {
-    shape: 'building', name: 'Core', health: 3200, size: 4, sight: 420, priority: 60, value: 0,
-    about: 'Lose this and you lose the match. Belts can end here.',
+    shape: 'building', name: 'Core', health: 3200, size: 4, sight: 420, priority: 60, value: 0, trains: 'eachKind',
+    about: 'Lose this and you lose the match. Belts can end here. It trains one of each kind of Unit at a time, for the whole Team.',
     attack: { damage: 34, cooldown: 0.8, reach: 306 },
   },
   tower: {
@@ -217,8 +219,8 @@ export const BUILDINGS = {
   },
   barracks: {
     shape: 'building', name: 'Barracks', health: 800, size: 3, sight: 170, priority: 260, value: 110,
-    cost: { gold: 110 }, time: 10,
-    about: 'Trains your Units. More Barracks train more at once.',
+    cost: { gold: 110 }, time: 10, trains: 'inTurn',
+    about: 'Trains your Units, one after another. With your Core and more Barracks, more train at once.',
   },
   house: {
     shape: 'building', name: 'House', health: 320, size: 2, sight: 170, priority: 260, value: 50,
@@ -373,7 +375,7 @@ const KINDS: Record<Kind, BodyStats | BuildingStats> = { ...BODIES, ...BUILDINGS
 
 export const BODY_KINDS = Object.keys(BODIES) as BodyKind[]
 export const BUILDING_KINDS = Object.keys(BUILDINGS) as BuildingKind[]
-/** What a Barracks trains. */
+/** What a Core and a Barracks train. */
 export const TRAINABLE = BODY_KINDS.filter((kind) => kindOf(kind).cost !== undefined)
 
 export function kindOf(kind: Kind): BodyStats | BuildingStats {

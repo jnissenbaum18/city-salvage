@@ -80,6 +80,8 @@ export const AI = {
     minimum: 3,
     minimumEachMinute: 1.3,
     queued: 2,
+    /** With a Barracks up, it trains at the Core as well from this much gold. */
+    atCoreWith: 420,
     /** Siege engines set the pace: the rest stay this far ahead of them, to see for them and to be hit first. */
     escort: 170,
     /** An army going elsewhere stays this far from the big monster. */
@@ -97,6 +99,13 @@ export const AI = {
     lateCore: 600,
     /** Population it wants for the big monster, and for each one that has fallen. */
     bigMonster: { base: 8, each: 4, wary: 10, healthy: 0.6 },
+  },
+  waves: {
+    /** A monster this near a Camp belongs to it. */
+    atCamp: 120,
+    /** It waits for a wave this far from its Core, and this near counts as there. */
+    meet: 260,
+    gathered: 150,
   },
   /** For teammates, and for every Team if the Lobby says so. */
   roles: {

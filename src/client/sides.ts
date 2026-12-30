@@ -129,7 +129,8 @@ function whatNext(known: Known, seconds: number): Tip[] {
   if (you.points > 0 && me.picks.length === 0) tips.push({ what: 'Choose your first talent', how: 'Press Tab. Engineer unlocks factories, Army and Hero help you fight' })
 
   if (!has('goldMine')) tips.push({ what: 'Build a Gold Mine', how: 'Press G and click a gold vein near your Core' })
-  else if (!myBarracks) tips.push({ what: 'Build a Barracks', how: 'Press K. Then Z trains Grunts' })
+  else if (army < 3 && seconds < 400) tips.push({ what: 'Train Grunts at your Core', how: 'Press Z. It trains one of each kind at a time' })
+  else if (!myBarracks) tips.push({ what: 'Build a Barracks', how: 'Press K. It trains more Units, beside what your Core does' })
   else if (army < 5 && seconds < 400) tips.push({ what: 'Train Grunts', how: 'Press Z a few times. Shift+Z trains five' })
   else if (you.points > 0 && seconds > 60) tips.push({ what: 'You have a point to spend', how: 'Press Tab' })
 
@@ -141,7 +142,7 @@ function whatNext(known: Known, seconds: number): Tip[] {
     else if (!has('weaponsmith') && !has('gearworks') && !has('shellworks') && !has('steelworks'))
       tips.push({ what: 'Make something of your iron', how: 'A Weaponsmith for the army, a Shellworks for Cannon Towers, or a Gearworks. Split your coal to it too' })
   }
-  if (myBarracks && you.population >= you.populationRoom - 1) tips.push({ what: "You're out of room", how: 'H: a House adds 4 population' })
+  if (you.population >= you.populationRoom - 1) tips.push({ what: "You're out of room", how: 'H: a House adds 4 population' })
   if (base.stone >= base.room || base.planks >= base.room) tips.push({ what: 'Storage is full', how: 'Spend stone and planks, or build Storage' })
   return tips.slice(0, 3)
 }

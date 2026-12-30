@@ -37,7 +37,7 @@ export const TUNING = {
     /** An Army Unit not attack-moving leaves monsters alone unless they're this near, or were hit this recently. */
     monsterNear: 110,
     monsterHitWithin: 4,
-    /** Towers and the Core leave monsters alone unless they were hit this recently. */
+    /** Towers and the Core leave monsters alone unless they were hit this recently, or are a wave's. */
     towerMonsterHitWithin: 3,
     /** How far an idle body chases from where it was left, then how long before it looks again. */
     leash: 330,
@@ -173,7 +173,8 @@ export const TUNING = {
     selfRepair: { share: 0.02, after: 4 },
   },
   factory: { beltTilesPerSecond: 3.2, quickPieces: 2, fastWorks: 1.6 },
-  training: { drill: 1.3, exit: 78, levySeconds: 30, bigCrew: 3, thrifty: 1, masterBuilder: 2, queue: 30 },
+  /** `exit` is how far outside its building a new Unit stands. */
+  training: { drill: 1.3, exit: 18, levySeconds: 30, bigCrew: 3, thrifty: 1, masterBuilder: 2, queue: 30 },
 
   growth: {
     championHealth: 0.08,

@@ -21,9 +21,10 @@ function twins(world: World): (entity: Entity) => string | null {
   }
 }
 
-export function mirroredMatch(seed: number, size: number, test: 'off' | 'dash' | 'warCry', seconds: number, heroes: readonly HeroKind[] = ['champion']): World {
+export function mirroredMatch(seed: number, size: number, test: 'off' | 'dash' | 'warCry', seconds: number, heroes: readonly HeroKind[] = ['champion'], prepare: (world: World) => void = () => {}): World {
   const setup = ([0, 1] as const).flatMap((team) => Array.from({ length: size }, (_, i) => ({ ...person(team), hero: heroes[(seed + i) % heroes.length]! })))
   const world = createWorld(seed, setup, undefined, test)
+  prepare(world)
   const match = matchFrom(world)
   const random = createRandom(seed + 400)
   const { width, height } = worldSize(world.map)
@@ -94,5 +95,13 @@ export const fairness: Scenarios = {
 
   'and in a normal match': () => {
     for (let seed = 20; seed < 24; seed++) mirroredMatch(seed, 2, 'off', 60)
+  },
+
+  'and with waves on both bases, small and big': () => {
+    for (let seed = 30; seed < 36; seed++) {
+      const world = mirroredMatch(seed, 1 + (seed % 3), seed % 2 ? 'dash' : 'off', 70, HEROES, (it) => { it.waves = { nextAt: 5 * 30, sent: seed - 30 } })
+      same(`map ${seed}: it came`, world.waves.sent, seed - 29)
+      check(`map ${seed}: and did something`, [...world.entities.values()].some((it) => it.shape === 'building' && it.hitBy !== null) || world.winner !== null)
+    }
   },
 }
