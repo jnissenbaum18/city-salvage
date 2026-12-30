@@ -65,7 +65,7 @@ export const SIGNS = {
 } as const
 export type Sign = keyof typeof SIGNS
 
-type Icon = { sign: Sign } | { body: BodyKind } | { building: BuildingKind }
+type Icon = { sign: Sign } | { body: BodyKind; two?: true } | { building: BuildingKind }
 
 export const TALENT_ICONS: Readonly<Record<TalentId, Icon>> = {
   brawler: { sign: 'cleave' }, sharpshooter: { sign: 'aim' }, dash: { sign: 'dash' }, warCry: { sign: 'shout' }, earthquake: { sign: 'quake' }, tripleBolt: { sign: 'three' },
@@ -80,15 +80,15 @@ export const TALENT_ICONS: Readonly<Record<TalentId, Icon>> = {
   gentleHands: { sign: 'plus' }, thornStaff: { sign: 'thorn' }, quicken: { sign: 'faster' }, lifeline: { sign: 'pulse' }, deepMire: { sign: 'drops' }, echo: { sign: 'three' },
   sanctuary: { sign: 'haven' }, secondDawn: { sign: 'sun' }, fieldMedic: { sign: 'waves' }, swiftRecovery: { sign: 'glass' }, selfless: { sign: 'hearts' },
 
-  extraParts: { body: 'turret' }, toughCasing: { sign: 'shield' }, overclock: { sign: 'spark' }, shockMine: { sign: 'mine' }, widePulse: { sign: 'waves' }, rapidTurrets: { sign: 'faster' },
+  extraParts: { body: 'turret' }, toughCasing: { body: 'turret' }, overclock: { sign: 'spark' }, shockMine: { sign: 'mine' }, widePulse: { sign: 'waves' }, rapidTurrets: { body: 'turret' },
   mortar: { body: 'mortar' }, magneticStorm: { sign: 'storm' }, foreman: { sign: 'gear' }, fieldEngineer: { sign: 'wrench' }, failSafe: { sign: 'burst' },
 
-  drill: { sign: 'ranks' }, looters: { sign: 'coins' }, giants: { body: 'giant' }, archers: { body: 'archer' }, outriders: { body: 'outrider' }, shieldbearers: { body: 'shieldbearer' },
-  horde: { sign: 'crowd' }, elite: { sign: 'star' }, healers: { body: 'healer' }, catapults: { body: 'catapult' }, levies: { body: 'grunt' }, trebuchets: { body: 'trebuchet' },
-  massTraining: { sign: 'twice' }, raiders: { sign: 'boot' },
+  drill: { body: 'grunt' }, looters: { sign: 'coins' }, giants: { body: 'giant' }, archers: { body: 'archer' }, outriders: { body: 'outrider' }, shieldbearers: { body: 'shieldbearer' },
+  horde: { body: 'grunt', two: true }, elite: { body: 'grunt' }, healers: { body: 'healer' }, catapults: { body: 'catapult' }, levies: { body: 'grunt' }, trebuchets: { body: 'trebuchet' },
+  massTraining: { building: 'barracks' }, raiders: { body: 'grunt' },
 
   bigCrew: { body: 'builder' }, thrifty: { sign: 'coins' }, underpass: { building: 'underpass' }, fastWorks: { sign: 'gear' }, deepMines: { building: 'goldMine' },
-  strongWalls: { building: 'tower' }, frostTowers: { sign: 'frost' }, steelworks: { building: 'steelworks' }, masterBuilder: { sign: 'hammer' }, forwardBase: { building: 'barracks' }, salvageCrews: { sign: 'scrap' },
+  strongWalls: { building: 'tower' }, frostTowers: { building: 'tower' }, steelworks: { building: 'steelworks' }, masterBuilder: { body: 'builder' }, forwardBase: { building: 'barracks' }, salvageCrews: { sign: 'scrap' },
 }
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -139,5 +139,9 @@ export function talentPicture(id: TalentId, look: Look): Element {
   const img = document.createElement('img')
   img.alt = ''
   img.src = pictureOf(icon, look)
-  return img
+  if (!('two' in icon)) return img
+  const both = document.createElement('span')
+  both.className = 'two'
+  both.append(img, img.cloneNode())
+  return both
 }

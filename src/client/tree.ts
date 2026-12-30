@@ -1,4 +1,4 @@
-// The talent tree, drawn as one. It grows from its roots, each choice is a fork, and what's bought is lit. The match runs on behind it.
+// The talent tree: a choice in each row, with your way through it lit. The match runs on behind it.
 
 import { kindOf } from '../sim/content/kinds.ts'
 import { BRANCHES, BRANCH_NAMES, stepsOf, type Branch, type TalentId } from '../sim/content/talents.ts'
@@ -12,7 +12,8 @@ import { itemPicture } from './item-shapes.ts'
 import { ownerLook, type Look } from './look.ts'
 import { isSimple } from './stamps.ts'
 import { signOf, svg, talentPicture, type Sign } from './talent-icons.ts'
-import { boughLine, boughOf, forksOf, TREE_WIDTH, treeHeight, trunkLine, trunkOf, type Point } from './tree-shape.ts'
+import { NEW, TALENT_LABELS } from './talent-labels.ts'
+import { lineOf, placesOf, TILE, TREE_WIDTH, treeHeight, type Lit, type Point } from './tree-shape.ts'
 
 /** The trees a Player may look at: their own Role's, or all three in a match without Roles. */
 export const treesFor = (role: Branch | null): readonly Branch[] => (role ? [role] : BRANCHES)
@@ -35,14 +36,17 @@ export function talentByNumber(known: Known, branch: Branch, choice: number): Ta
 const BRANCH_SIGN: Record<Branch, Sign> = { hero: 'sword', army: 'crowd', engineer: 'gear' }
 const counted = (points: number): string => `${points} point${points === 1 ? '' : 's'}`
 
-/** Leaves round the end of a bough. They stay the same through rebuilding. */
-function leaves({ x, y }: Point, seed: number): SVGElement[] {
-  return Array.from({ length: 26 }, (_, i) => {
-    const angle = i * 2.4 + seed
-    const far = 20 + ((i * 7 + seed * 5) % 24)
-    const at = { x: x + Math.cos(angle) * far * 1.15, y: y + Math.sin(angle) * far * 0.85 }
-    return svg('ellipse', { cx: '0', cy: '0', rx: '10', ry: '5', opacity: String(0.7 + (i % 4) * 0.1), transform: `translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) rotate(${Math.round((angle * 180) / Math.PI + 25)})` })
-  })
+function labelOf(id: TalentId): HTMLElement {
+  const { key, text, signs = [] } = TALENT_LABELS[id]
+  const made = el('span', `label${text === NEW ? ' new' : ''}`, key ? el('u', '', key) : null, el('b', '', text))
+  made.append(...signs.map(signOf))
+  return made
+}
+
+function place(made: HTMLElement, { x, y }: Point, height: number): HTMLElement {
+  made.style.left = `${(x / TREE_WIDTH) * 100}%`
+  made.style.top = `${(y / height) * 100}%`
+  return made
 }
 
 export function createTree(box: HTMLElement, buy: (id: TalentId) => void, buyGear: (gear: GearKind) => void, close: () => void) {
@@ -65,51 +69,48 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, buyGea
     const steps = stepsOf(hero, branch)
     const done = stepsIn(picks, branch)
     const height = treeHeight(steps.length)
-    const forks = forksOf(steps.map(({ options }) => options.length))
-    const foliage: SVGElement[] = []
-    const wood: SVGElement[] = [svg('path', { d: trunkOf(steps.length), class: 'wood' })]
-    const lit: SVGElement[] = []
-    const talents: HTMLElement[] = []
-    const place = (made: HTMLElement, { x, y }: Point): HTMLElement => {
-      made.style.left = `${(x / TREE_WIDTH) * 100}%`
-      made.style.top = `${(y / height) * 100}%`
-      return made
-    }
+    const places = placesOf(steps.map(({ options }) => options.length))
+    const lines: Record<Lit, SVGElement[]> = { dark: [], open: [], path: [] }
+    const rows: HTMLElement[] = []
 
     steps.forEach(({ points: price, options }, step) => {
-      const { at, boughs } = forks[step]!
+      const row = el('div', 'row')
       options.forEach((talent, option) => {
-        const { from, end } = boughs[option]!
+        const at = places[step]![option]!
         const why = whyNotBuy(hero, picks, points, talent.id)
         const state = stateOf(picks, talent.id, step, done, why)
-        foliage.push(svg('g', { class: `leaves ${state}` }, ...leaves(end, step * 1.7 + option)))
-        if (options.length > 1) wood.push(svg('path', { d: boughOf(from, end), class: `wood ${state}` }))
-        if (state === 'got') lit.push(svg('path', { d: trunkLine(steps.length, from) + (options.length > 1 ? boughLine(from, end) : '') }))
+        steps[step - 1]?.options.forEach((before, i) => {
+          const from = places[step - 1]![i]!
+          const lit = lineOf(picks.includes(before.id), state === 'got', step === done)
+          lines[lit].push(svg('line', { x1: String(from.x), y1: String(from.y), x2: String(at.x), y2: String(at.y), class: lit }))
+        })
 
-        const note = state === 'got' ? null : el('em', '', state === 'gone' ? 'You chose the other one' : state === 'far' ? 'Buy the one below it first' : state === 'next' ? `Needs ${counted(price)}` : counted(price))
-        const tip = el('span', `tip${end.x < TREE_WIDTH / 2 - 20 ? ' left' : ''}`, el('b', '', talent.name), el('span', '', talent.about), note)
+        const note = state === 'got' ? null : el('em', '', state === 'gone' ? 'You chose the other one' : state === 'far' ? 'Choose from the row above first' : state === 'next' ? `Needs ${counted(price)}` : counted(price))
+        const side = options.length === 1 ? ' middle' : at.x < TREE_WIDTH / 2 ? ' left' : ''
         const made = button(`talent ${state}`, () => buy(talent.id))
-        made.append(talentPicture(talent.id, look), tip)
+        made.append(talentPicture(talent.id, look), labelOf(talent.id), el('span', `tip${side}${step < 2 ? ' high' : ''}`, el('b', '', talent.name), el('span', '', talent.about), note))
         if (step === done) made.append(el('kbd', '', String(option + 1)))
         made.dataset['talent'] = talent.id
         made.setAttribute('aria-label', `${talent.name}: ${talent.about}. ${note?.textContent ?? 'Bought'}`)
-        talents.push(place(made, end))
+        row.append(place(made, at, height))
       })
-      if (step >= done) {
-        const cost = place(el('span', `cost${step === done && points >= price ? ' can' : ''}`, String(price)), options.length > 1 ? at : { x: at.x + 40, y: at.y + 18 })
-        cost.setAttribute('aria-hidden', 'true')
-        talents.push(cost)
-      }
+      const middle = places[step]![0]!
+      if (step >= done) row.append(place(el('i', `price${step === done && points >= price ? ' can' : ''}`, el('span', '', String(price))), { x: TREE_WIDTH / 2 + (options.length === 1 ? TILE : 0), y: middle.y }, height))
+      rows.push(row)
     })
 
-    const left = place(el('b', `points${points ? ' some' : ''}`, String(points)), { x: TREE_WIDTH / 2, y: height - 34 })
-    left.title = `${counted(points)} to spend. Each Level gives one`
     const made = el('div', 'tree')
     made.style.setProperty('--shape', String(TREE_WIDTH / height))
-    made.append(
-      svg('svg', { viewBox: `0 0 ${TREE_WIDTH} ${height}`, 'aria-hidden': 'true' }, ...foliage, ...wood, svg('g', { class: 'lit' }, ...lit)),
-      ...talents, left,
-    )
+    made.style.setProperty('--tile', `${(TILE / TREE_WIDTH) * 100}cqw`)
+    // the lit ones last, so that no dark one crosses them
+    made.append(svg('svg', { viewBox: `0 0 ${TREE_WIDTH} ${height}`, 'aria-hidden': 'true' }, ...lines.dark, ...lines.open, ...lines.path), ...rows)
+    return made
+  }
+
+  function pointsLeft({ view }: Known): HTMLElement {
+    const { points } = view.you
+    const made = el('b', `points${points ? ' some' : ''}`, el('span', '', String(points)))
+    made.title = `${counted(points)} to spend. Each Level gives one`
     return made
   }
 
@@ -122,7 +123,7 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, buyGea
         shown = branch
         draw(known)
       })
-      made.append(signOf(BRANCH_SIGN[branch]), el('span', 'tip below', el('b', '', name)))
+      made.append(signOf(BRANCH_SIGN[branch]), el('span', 'tip', el('b', '', name)))
       made.setAttribute('aria-label', name)
       made.setAttribute('aria-pressed', String(branch === now))
       return made
@@ -164,7 +165,7 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, buyGea
       const shut = button('close', close, '✕')
       shut.title = 'Close (Tab)'
       shut.setAttribute('aria-label', 'Close')
-      return [tabs(known, branch), shut, tree(known, branch, look), branch === 'hero' ? gear(known) : null]
+      return [pointsLeft(known), tabs(known, branch), shut, tree(known, branch, look), branch === 'hero' ? gear(known) : null]
     })
     // someone using the keyboard stays where they were
     if (focused && !box.contains(document.activeElement)) box.querySelector<HTMLElement>(`[data-talent="${focused}"]`)?.focus()
