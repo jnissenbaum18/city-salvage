@@ -1,6 +1,7 @@
 // One frame of the match. It can only draw what's in the View, and your own clicks and selection.
 
 import { TICK, TICKS_PER_SECOND, type Point } from '../sim/basics.ts'
+import type { MapNode } from '../sim/map/types.ts'
 import { ABILITIES, furthestOf, isMade, MADE } from '../sim/content/abilities.ts'
 import type { Item } from '../sim/content/items.ts'
 import { buildingOf, kindOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
