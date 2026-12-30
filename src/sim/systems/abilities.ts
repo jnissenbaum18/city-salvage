@@ -214,6 +214,14 @@ function hitByAbility(world: World, victim: Entity, damage: number, team: TeamId
 /** Whoever used it, and how strong it was then. */
 type From = Pick<Zone, 'team' | 'player' | 'by' | 'byKind' | 'damage' | 'health'>
 
+/** Whether a nearer one taunted it this same tick, so that a monster between two Teams doesn't go to whoever is listed last. */
+function tauntedNearer(world: World, body: Body, from: From, until: number): boolean {
+  if (body.tauntUntil !== until || body.tauntedBy === null) return false
+  const before = world.entities.get(body.tauntedBy)
+  const now = world.entities.get(from.by)
+  return before !== undefined && now !== undefined && distance(body, before) < distance(body, now) - SAME
+}
+
 /** What an ability does to one friend or enemy. Nothing moves until everyone has been decided: pushes are added up. */
 function affect(world: World, made: Made, from: From, at: Point, other: Entity, pushes: Map<Body, Point>): void {
   const until = (seconds: number): number => world.tick + ticks(seconds)
@@ -223,7 +231,7 @@ function affect(world: World, made: Made, from: From, at: Point, other: Entity, 
     if (made.slow) other.slowUntil = Math.max(other.slowUntil, until(made.slow))
     if (made.stun) other.stunUntil = Math.max(other.stunUntil, until(made.stun))
     const { role, attack } = bodyOf(other.kind)
-    if (made.taunt && attack && (role === 'army' || role === 'monster')) {
+    if (made.taunt && attack && (role === 'army' || role === 'monster') && !tauntedNearer(world, other, from, until(made.taunt))) {
       other.tauntedBy = from.by
       other.tauntUntil = until(made.taunt)
     }

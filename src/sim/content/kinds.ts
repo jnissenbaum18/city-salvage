@@ -138,7 +138,7 @@ export const BODIES = {
   },
   archer: {
     shape: 'body', role: 'army', name: 'Archer', health: 95, speed: 88, radius: 9, sight: 260, value: 55,
-    population: 1, cost: { gold: 45, planks: 3 }, time: 9, needs: 'archers', kites: true,
+    population: 1, cost: { gold: 45 }, time: 9, kites: true,
     about: 'Shoots from far and steps back from the slow. Beats Giants and Champions. Grunts that reach it beat it.',
     attack: { damage: 13, cooldown: 1.2, reach: 189.5, against: { giant: 2, champion: 1.4, shieldbearer: 0.33 } },
   },

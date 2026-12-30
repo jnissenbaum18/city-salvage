@@ -17,8 +17,10 @@ import { standingSpot } from './map/paths.ts'
 import { areaCentre, createTerrain, tileCount, worldSize, type Terrain } from './map/terrain.ts'
 import type { GameMap, Land } from './map/types.ts'
 import { createRandom } from './random.ts'
+import { standInRows } from './shared/formation.ts'
 import { landOf, mapWith, startOf } from './shared/land.ts'
 import { priced, type Price } from './shared/prices.ts'
+import { startingUnits } from './shared/starting.ts'
 import { areaOf, indexOf, onGrid, tilesOf, type Dir } from './shared/tiles.ts'
 import { isBuilt, lookOf, maxHealthOf, refreshHealth } from './systems/stats.ts'
 
@@ -464,11 +466,8 @@ export function createWorld(
     }
     world.players.set(id, player)
     spawnChampion(world, player)
-
-    const row = TUNING.startingGrunts
-    const aside = TUNING.spawnAside[place]! + (place === 0 ? row.firstAside : 0)
-    for (let i = 0; i < row.count; i++) addBody(world, 'grunt', team, id, fromCore(world, team, row.ahead + i * row.spacing, aside))
   })
+  for (const id of TEAMS) addStartingArmy(world, id)
 
   if (test !== 'off') setUpCombatTest(world)
 
@@ -484,6 +483,19 @@ export function fromCore(world: World, team: TeamId, ahead: number, aside: numbe
   const { core, forward } = world.teams[team]
   const at = world.entities.get(core)!
   return { x: at.x + forward * ahead, y: at.y + forward * aside }
+}
+
+/** A Team's stands together, Grunts in front and Archers behind, each Player's as near their own Champion as the rows allow. */
+function addStartingArmy(world: World, team: TeamId): void {
+  const { ahead, aside, wide } = TUNING.startingArmy
+  const { footing, forward, size } = world.teams[team]
+  const units = [...world.players.values()].filter((player) => player.team === team).flatMap((player) => {
+    const from = fromCore(world, team, ahead, TUNING.spawnAside[player.place]!)
+    return startingUnits(size, player.place).map((kind) => ({ kind, formation: STARTING_FORMATION, owner: player.id, ...from }))
+  })
+  const end = (side: number): Point => fromCore(world, team, ahead, aside + (side * wide) / 2)
+  const { places } = standInRows(footing, units, end(1), end(-1), forward)
+  units.forEach(({ kind, owner }, i) => addBody(world, kind, team, owner, places[i]!))
 }
 
 function setUpCombatTest(world: World): void {

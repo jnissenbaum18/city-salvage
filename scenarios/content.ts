@@ -29,12 +29,13 @@ function killBigMonster(it: Yard, team: 0 | 1 = 0): void {
 export const content: Scenarios = {
   'there are eight army Units, and a Hero Branch of 11 talents for each hero': () => {
     same('eight', BODY_KINDS.filter((kind) => bodyOf(kind).role === 'army').length, 8)
-    same('talents', TALENT_IDS.length, 25 + 11 * HEROES.length)
+    same('talents', TALENT_IDS.length, 24 + 11 * HEROES.length)
   },
 
-  'each Unit past the Grunt needs its talent': () => {
+  'each Unit past the Grunt and the Archer needs its talent': () => {
     for (const kind of BODY_KINDS) {
-      const { needs } = bodyOf(kind)
+      const { needs, role } = bodyOf(kind)
+      if (role === 'army') same(`${kind} needs one`, needs === undefined, kind === 'grunt' || kind === 'archer')
       if (!needs) continue
       const it = yard()
       it.stand('barracks', it.spot(1, 0))

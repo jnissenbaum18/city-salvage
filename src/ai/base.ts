@@ -54,13 +54,6 @@ function choose(options: readonly Talent[], theirs: readonly string[], enemiesSe
   switch (first.id) {
     case 'bigCrew': return first
     case 'masterBuilder': return first
-    case 'giants':
-      if (theirs.includes('giants')) return second
-      if (theirs.includes('archers') || theirs.includes('strongWalls')) return first
-      break
-    case 'outriders':
-      if (theirs.includes('archers')) return second
-      break
     case 'healers':
       if (theirs.includes('strongWalls') || theirs.includes('frostTowers')) return second
       break

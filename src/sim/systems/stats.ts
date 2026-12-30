@@ -9,6 +9,7 @@ import type { TalentId } from '../content/talents.ts'
 import { rowOf } from '../shared/formation.ts'
 import { marksOn } from '../shared/looks.ts'
 import { effectOf, gainOf } from '../shared/gear.ts'
+import { startingRoom } from '../shared/starting.ts'
 import { trainingSpeed } from '../shared/training.ts'
 import { effectsOn } from './formations.ts'
 import type { Body, Building, Entity, Job, Player, Team, World } from '../world.ts'
@@ -172,7 +173,7 @@ export function roomFor(world: World, team: Team): number {
 
 export function populationRoom(world: World, player: Player): number {
   const rules = TUNING.population
-  let room = rules.start + rules.eachTeamLevel * (teamLevelOf(world.teams[player.team]) - 1)
+  let room = startingRoom(world.teams[player.team].size) + rules.eachTeamLevel * (teamLevelOf(world.teams[player.team]) - 1)
   if (player.picks.includes('horde')) room += rules.horde
   for (const thing of world.entities.values())
     if (thing.kind === 'house' && thing.shape === 'building' && thing.team === player.team && isBuilt(thing))
