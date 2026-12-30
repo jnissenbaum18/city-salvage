@@ -4,6 +4,7 @@ import type { EntityId, PlayerId, Point, TeamId } from '../basics.ts'
 import { buildingOf, kindOf, type BuildingKind } from '../content/kinds.ts'
 import type { GameMap } from '../map/types.ts'
 import type { PublicPlayer, Seen, View } from '../view.ts'
+import { mapWith } from './land.ts'
 import type { Site } from './placement.ts'
 import type { LineWorld } from './routes.ts'
 import { createTerrain, type Terrain } from './standing.ts'
@@ -25,11 +26,13 @@ export type KnownStanding = {
 
 export type Known = {
   view: View
+  /** With what the Team has found on it so far. */
   map: GameMap
   me: PublicPlayer
   byId: ReadonlyMap<EntityId, Seen>
   buildings: readonly KnownStanding[]
   champion: Seen | null
+  explored(tile: number): boolean
   canSee(tile: number): boolean
   standingOn(tile: number): KnownStanding | null
   site(): Site
@@ -38,7 +41,11 @@ export type Known = {
   ground(): Terrain
 }
 
-export function knownFrom(view: View, map: GameMap): Known {
+/** `start` is the map before anyone looked. Only its size and their own Core are read, whatever it holds. */
+export function knownFrom(view: View, start: GameMap): Known {
+  const map = mapWith(start, view.you.team, view.land)
+  const explored = new Uint8Array(map.width * map.height)
+  for (const tile of view.explored) explored[tile] = 1
   const visible = new Uint8Array(map.width * map.height)
   for (const tile of view.visible) visible[tile] = 1
   const byId = new Map<EntityId, Seen>()
@@ -72,6 +79,7 @@ export function knownFrom(view: View, map: GameMap): Known {
     byId,
     buildings,
     champion,
+    explored: (tile) => explored[tile] === 1,
     canSee: (tile) => visible[tile] === 1,
     standingOn,
     site() {
@@ -87,6 +95,7 @@ export function knownFrom(view: View, map: GameMap): Known {
         core,
         storages: own.filter((it) => it.kind === 'storage' && it.built),
         champion,
+        explored: (tile) => explored[tile] === 1,
         canSee: (tile) => visible[tile] === 1,
         standingOn,
       }

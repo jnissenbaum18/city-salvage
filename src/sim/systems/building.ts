@@ -30,7 +30,7 @@ export function siteFor(world: World, player: Player): Site {
   for (const thing of world.entities.values())
     if (thing.team === team.id && thing.kind === 'storage' && thing.shape === 'building' && isBuilt(thing)) storages.push(thing)
   return {
-    map: world.map,
+    map: team.map,
     team: team.id,
     player: player.id,
     picks: player.picks,
@@ -38,6 +38,7 @@ export function siteFor(world: World, player: Player): Site {
     core: world.entities.get(team.core) ?? null,
     storages,
     champion: championOf(world, player.id),
+    explored: (tile) => team.explored[tile] === 1,
     canSee: (tile) => team.visible[tile] === 1,
     standingOn: (tile) => world.standing[tile] ?? null,
   }
@@ -47,7 +48,7 @@ export function siteFor(world: World, player: Player): Site {
 function lineWorldFor(world: World, player: Player): LineWorld {
   const team = world.teams[player.team]
   return {
-    map: world.map,
+    map: team.map,
     team: team.id,
     standingOn(tile) {
       const thing = world.standing[tile]

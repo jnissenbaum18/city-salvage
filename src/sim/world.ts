@@ -14,8 +14,9 @@ import { WAVES } from './content/waves.ts'
 import { generateMap } from './map/generate.ts'
 import { standingSpot } from './map/paths.ts'
 import { areaCentre, createTerrain, tileCount, worldSize, type Terrain } from './map/terrain.ts'
-import type { GameMap } from './map/types.ts'
+import type { GameMap, Land } from './map/types.ts'
 import { createRandom } from './random.ts'
+import { landOf, mapWith, startOf } from './shared/land.ts'
 import { priced, type GearKind, type Price } from './shared/prices.ts'
 import { areaOf, indexOf, onGrid, tilesOf, type Dir } from './shared/tiles.ts'
 import { isBuilt, lookOf, maxHealthOf, refreshHealth } from './systems/stats.ts'
@@ -234,6 +235,12 @@ export type Team = {
   visible: Uint8Array
   /** By tile: 1 where it has ever seen. */
   explored: Uint8Array
+  /** What it has found on the ground it has explored, in the order of the tiles. A new list each time there's more. */
+  land: readonly Land[]
+  /** By tile: 1 where that's in `land`. */
+  found: Uint8Array
+  /** The map as this Team knows it, from `land`. */
+  map: GameMap
   /** The other Team's buildings, as last seen. */
   remembered: Map<EntityId, Remembered>
   /** The ground as this Team knows it. Paths are found on this, so that a walk can't give away what it hasn't seen. */
@@ -368,6 +375,7 @@ export function createWorld(
     if (!area) throw new Error(`No Core for team ${id}`)
     const size = sizeOf(id)
     if (size > TUNING.maxTeamSize) throw new Error(`Team ${id} is too big`)
+    const known = startOf(map, id)
     const more = 1 + TUNING.goodsForEachTeammate * Math.max(0, size - 1)
     teams[id] = {
       id,
@@ -382,8 +390,11 @@ export function createWorld(
       forward: areaCentre(map, area).x < middle ? 1 : -1,
       visible: new Uint8Array(tileCount(map)),
       explored: new Uint8Array(tileCount(map)),
+      land: [],
+      found: new Uint8Array(tileCount(map)),
+      map: known,
       remembered: new Map(),
-      ground: terrain,
+      ground: createTerrain(known),
       footing: terrain,
       events: [],
       alarmAt: 0,
@@ -410,10 +421,8 @@ export function createWorld(
     core.health = core.maxHealth
     team.core = core.id
   }
-  // where both Cores are is public
-  for (const id of TEAMS) {
-    for (const other of TEAMS) if (other !== id) remember(world, teams[id], world.entities.get(teams[other].core) as Building)
-  }
+  // the same round either Core, on every map: enough to begin with
+  for (const id of TEAMS) explore(map, teams[id], world.entities.get(teams[id].core)!, TUNING.start.explored)
 
   const places: Record<TeamId, number> = { 0: 0, 1: 0 }
   setup.forEach(({ name, team, ai, income = 1, hero = 'champion' }, index) => {
@@ -631,7 +640,34 @@ export function refreshGround(world: World, team: Team): void {
     if (thing.shape === 'building' && thing.team === team.id && isSolid(thing) && !buildingOf(thing.kind).ownPass) known.push(footprint(world.map, thing))
   for (const seen of team.remembered.values())
     if (seen.built && !buildingOf(seen.kind).flat) known.push(footprint(world.map, seen))
-  team.ground = createTerrain(world.map, known)
+  team.ground = createTerrain(team.map, known)
+}
+
+/** Marks every tile whose centre is inside this radius as explored, and as in sight if asked. */
+export function explore(map: GameMap, team: Team, at: Point, radius: number, inSight = false): void {
+  const size = map.tile
+  const right = Math.min(map.width - 1, Math.floor((at.x + radius) / size))
+  const bottom = Math.min(map.height - 1, Math.floor((at.y + radius) / size))
+  for (let y = Math.max(0, Math.floor((at.y - radius) / size)); y <= bottom; y++) {
+    for (let x = Math.max(0, Math.floor((at.x - radius) / size)); x <= right; x++) {
+      const dx = (x + 0.5) * size - at.x
+      const dy = (y + 0.5) * size - at.y
+      if (dx * dx + dy * dy >= radius * radius) continue
+      const tile = indexOf(map, { x, y })
+      if (inSight) team.visible[tile] = 1
+      team.explored[tile] = 1
+    }
+  }
+}
+
+/** Adds what lies on ground explored since, however it came to be explored. Gives the new part. */
+export function findLand(world: World, team: Team): Land[] {
+  const more = landOf(world.map).filter(({ tile }) => team.explored[tile] && !team.found[tile])
+  if (more.length === 0) return more
+  for (const { tile } of more) team.found[tile] = 1
+  team.land = [...team.land, ...more].sort((a, b) => a.tile - b.tile)
+  team.map = mapWith(world.map, team.id, team.land)
+  return more
 }
 
 /** The ground something finds its way on. Monsters know theirs. */

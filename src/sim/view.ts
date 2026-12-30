@@ -1,6 +1,7 @@
 // What a Player may know, and the only place that decides it (ADR 0002). Whatever isn't put in here never leaves the server.
 //
 //   public        Levels, Team levels, talents, Champion deaths
+//   once seen     the ground: Nodes, rocks and Camp places, by tile
 //   by sight      whatever stands or moves, how built it is, what's on a Belt or the ground
 //   the Team's    its store of goods, what's inside its buildings, and its Players' Gear and Relics (which the other Team sees on a Champion in sight)
 //   the Player's  gold, XP, inventory, population, Rally points, and where they're going
@@ -15,6 +16,7 @@ import type { Held, RelicId } from './content/relics.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { worldSize, type Grid } from './map/shape.ts'
+import type { Land } from './map/types.ts'
 import type { GearKind } from './shared/prices.ts'
 import type { Dir } from './shared/tiles.ts'
 import { toNextLevel } from './systems/rewards.ts'
@@ -153,6 +155,8 @@ export type View = {
   /** Tiles, in order. */
   visible: number[]
   explored: number[]
+  /** What lies on the ground it has explored, in the order of the tiles. The same list until there's more. */
+  land: readonly Land[]
 }
 
 /** To whole pixels, halves away from the middle: a plain round goes one way, and would favor a Team by a pixel. */
@@ -269,6 +273,7 @@ export function viewFor(world: World, id: PlayerId): View {
     },
     visible: tilesSet(team.visible),
     explored: tilesSet(team.explored),
+    land: team.land,
   }
 }
 

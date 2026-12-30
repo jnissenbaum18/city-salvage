@@ -1,4 +1,4 @@
-// Footprints, Ports and what each tile of a map is. All public, so the browser works them out the same way.
+// Footprints, Ports and what each tile of a map is. The browser works them out the same way, of the map its Team knows.
 
 import type { Area, Point } from '../basics.ts'
 import { buildingOf, type BuildingKind } from '../content/kinds.ts'
@@ -77,6 +77,11 @@ export type Survey = {
 }
 
 const surveys = new WeakMap<GameMap, { rocks: Area[]; survey: Survey }>()
+
+/** For a map put together from what has been seen of it, tile by tile. */
+export function setSurvey(map: GameMap, survey: Survey): void {
+  surveys.set(map, { rocks: map.rocks, survey })
+}
 
 export function surveyOf(map: GameMap): Survey {
   const known = surveys.get(map)

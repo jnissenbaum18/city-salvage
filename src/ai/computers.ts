@@ -32,7 +32,7 @@ export function levelFor(players: readonly ComputerSetup[], team: TeamId, diffic
 
 /** Ids are scattered, so everything is listed by where it is as the Team faces: both Teams then read a mirrored View alike. */
 function asFaced(view: View, map: GameMap): View {
-  const core = map.cores.find((it) => it.team === view.you.team)!
+  const core = map.cores[0]!
   const forward = core.x < map.width / 2 ? 1 : -1
   const order = (a: Point, b: Point): number => (a.x - b.x) * forward || (a.y - b.y) * forward
   return { ...view, entities: [...view.entities].sort(order), remembered: [...view.remembered].sort(order), wrecks: [...view.wrecks].sort(order) }
@@ -87,7 +87,8 @@ export function withComputers(
   function think(id: PlayerId): void {
     const view = match.view(id)
     if (view.result) return
-    const known = knownFrom(asFaced(view, match.map), match.map)
+    const start = match.mapFor(id)
+    const known = knownFrom(asFaced(view, start), start)
     let mind = minds.get(id)
     if (!mind) {
       const place = placeOf(id)
@@ -96,7 +97,7 @@ export function withComputers(
       const lean = leans.get(id) ?? BRANCHES.reduce((best, branch) => (stepsIn(known.me.picks, branch) > stepsIn(known.me.picks, best) ? branch : best))
       const team = players[id]!.team
       const pace = DIFFICULTY[levelFor(players, team, difficulty)].pace
-      mind = createMind(id, match.map, random, lean, pace, playsRoles(players, team, rolesForEveryTeam), teamMinds[team])
+      mind = createMind(id, random, lean, pace, playsRoles(players, team, rolesForEveryTeam), teamMinds[team])
       const alone = players.filter((player) => player.team === team).length === 1
       mind.steps = [...AI.leans[alone ? 'alone' : 'inTeam'][lean]]
       minds.set(id, mind)

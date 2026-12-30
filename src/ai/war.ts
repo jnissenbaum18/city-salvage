@@ -1,4 +1,5 @@
-// A computer player's army and Champion. It fights what its Team can see, and attacks what it last saw or the Core, whose place is public.
+// A computer player's army and Champion. It fights what its Team can see, and attacks what it last saw or the Core. Until that's found,
+// it takes it to be opposite its own, as a person would.
 
 import { distance, type Point } from '../sim/basics.ts'
 import { ABILITIES } from '../sim/content/abilities.ts'
@@ -9,6 +10,7 @@ import { areaCentre, worldSize } from '../sim/map/shape.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
 import type { Seen } from '../sim/view.ts'
 import { fromHome } from './atlas.ts'
+import { placeToLook } from './explore.ts'
 import { isChampion, useAbilities, useRelics } from './heroes.ts'
 import { populationOf, staysHome, type Look } from './mind.ts'
 import { AI } from './tuning.ts'
@@ -16,9 +18,11 @@ import { meetWave, waitForWave } from './waves.ts'
 
 const SAME = 1e-6
 
-function enemyCore({ known }: Look): Point {
-  const { map, view } = known
-  return areaCentre(map, map.cores.find((core) => core.team !== view.you.team)!)
+function enemyCore({ known, atlas }: Look): Point {
+  const found = known.buildings.find((it) => it.kind === 'core' && it.team !== known.view.you.team)
+  if (found) return { x: found.x, y: found.y }
+  const { width, height } = worldSize(known.map)
+  return { x: width - atlas.core.x, y: height - atlas.core.y }
 }
 
 /** The nearest of their buildings worth breaking, or late on their Core. With `round`, only those that near their Core. */
@@ -294,11 +298,14 @@ export function commandChampion(look: Look): void {
       if (distance(champion!, { x: world.width / 2, y: world.height / 2 }) < rules.nearby) mind.scoutAt = seconds + rules.scoutEvery
       else return { x: world.width / 2, y: world.height / 2 }
     }
-    return campToHunt(look, champion!, known.me.level >= rules.bruteFromLevel) ?? you.rally
+    const camp = campToHunt(look, champion!, known.me.level >= rules.bruteFromLevel)
+    const unseen = placeToLook(look, champion!)
+    if (camp && unseen) return distance(camp, champion!) < distance(unseen, champion!) ? camp : unseen
+    return camp ?? unseen ?? you.rally
   }
 }
 
-/** The nearest Camp on its side that may have monsters. */
+/** The nearest Camp it has found on its side that may have monsters. */
 function campToHunt(look: Look, from: Point, brute: boolean): Point | null {
   const { mind, known, atlas, seconds } = look
   const { map, view } = known
@@ -307,12 +314,13 @@ function campToHunt(look: Look, from: Point, brute: boolean): Point | null {
   const home = staysHome(look)
   let best: Point | null = null
   let bestAway = Infinity
-  map.camps.forEach((camp, index) => {
+  map.camps.forEach((camp) => {
+    const index = camp.y * map.width + camp.x
     const at = areaCentre(map, { x: camp.x, y: camp.y, w: 1, h: 1 })
     if ((at.x - world.width * (forward > 0 ? 0.55 : 0.45)) * forward > 0) return
     if (home && distance(at, atlas.core) >= AI.roles.engineerCamps) return
     const monsters = view.entities.some((it) => it.team === null && distance(it, at) < TUNING.monsters.leash)
-    if (!monsters && known.canSee(camp.y * map.width + camp.x)) mind.team.camps.set(index, seconds + TUNING.monsters.campBack)
+    if (!monsters && known.canSee(index)) mind.team.camps.set(index, seconds + TUNING.monsters.campBack)
     else if (monsters) mind.team.camps.delete(index)
     if ((mind.team.camps.get(index) ?? 0) > seconds) return
     if (camp.kind === 'brute' && !brute) return

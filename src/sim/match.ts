@@ -3,7 +3,9 @@
 import { TEAMS, type PlayerId } from './basics.ts'
 import type { CombatTest } from './content/combat-test.ts'
 import { TUNING } from './content/tuning.ts'
+import type { Grid } from './map/shape.ts'
 import type { GameMap } from './map/types.ts'
+import { startOf } from './shared/land.ts'
 import { applyOrder, movesChampion, orderKey, withoutOverruled, type Order } from './orders.ts'
 import { tickFlying } from './systems/abilities.ts'
 import { tickBehavior } from './systems/behavior.ts'
@@ -26,8 +28,10 @@ import { championOf, createWorld, type PlayerSetup, type Secret, type World } fr
 const MOST_ORDERS_A_TICK = 16
 
 export type Match = {
-  /** Public to both Teams. */
-  map: GameMap
+  /** How big the map is: public, unlike what's on it. */
+  grid: Grid
+  /** The map as a Player's Team knows it before looking. What they find is in their View. */
+  mapFor(player: PlayerId): GameMap
   /** Carried out on the next tick. Of Orders to the same Units, only the latest in a tick counts. */
   send(player: PlayerId, order: Order): void
   setConnected(player: PlayerId, connected: boolean): void
@@ -47,7 +51,8 @@ export function matchFrom(world: World): Match {
   const waiting = new Map<PlayerId, Map<string, Order>>()
   tickVision(world)
   return {
-    map: world.map,
+    grid: { width: world.map.width, height: world.map.height, tile: world.map.tile },
+    mapFor: (player) => startOf(world.map, world.players.get(player)!.team),
     send(player, order) {
       if (!world.players.has(player) || world.winner !== null) return
       let orders = waiting.get(player)

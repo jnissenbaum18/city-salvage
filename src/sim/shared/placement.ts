@@ -15,6 +15,7 @@ export type Standing = { kind: BuildingKind; team: TeamId; owner: PlayerId | nul
 
 /** What one Player knows that matters for building. */
 export type Site = {
+  /** As its Team knows it. */
   map: GameMap
   team: TeamId
   player: PlayerId
@@ -24,6 +25,7 @@ export type Site = {
   /** Its Team's finished Storages. */
   storages: readonly Point[]
   champion: Point | null
+  explored(tile: number): boolean
   canSee(tile: number): boolean
   standingOn(tile: number): Standing | null
 }
@@ -79,6 +81,7 @@ export function whyNotPlace(site: Site, kind: BuildingKind, first: Tile): string
   const survey = surveyOf(map)
   for (const tile of tiles) {
     const index = indexOf(map, tile)
+    if (!site.explored(index)) return "Your Team hasn't been there yet"
     if (survey.rock[index]) return 'Rocks are in the way'
     const node = survey.node[index]
     if (on) {

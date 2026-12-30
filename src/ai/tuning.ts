@@ -118,6 +118,23 @@ export const AI = {
     meet: 260,
     gathered: 150,
   },
+  /** Going to see what's there. Distances are in pixels. */
+  explore: {
+    /** It looks at the map in squares this many tiles wide. One is done with once this share of it has been seen. */
+    square: 5,
+    enough: 0.6,
+    /** How much more it wants to know what's near home than what's near its Champion. */
+    homeFirst: 0.8,
+    /** It goes no further past the middle than this share of a side: an army sees the rest. */
+    past: 0.1,
+    /** Whoever builds the base stays this near it. */
+    engineer: 720,
+    /** Teammates look this far apart, unless what's left is this much nearer. */
+    apart: 400,
+    crowded: 600,
+    /** Seconds before it gives a place up. */
+    giveUpAfter: 45,
+  },
   /** For teammates, and for every Team if the Lobby says so. */
   roles: {
     engineerHomeUntil: 840,

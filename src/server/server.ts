@@ -116,7 +116,7 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
   }
 
   function showMatch(client: Client, match: Match, player: PlayerId): void {
-    send(client, { type: 'match', map: match.map })
+    send(client, { type: 'match', map: match.mapFor(player) })
     client.sent = match.view(player)
     send(client, { type: 'view', view: client.sent })
   }
@@ -204,7 +204,7 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
         return
       }
       const { order } = message
-      if ('to' in order && !onMap(playing.match.map, order.to)) return
+      if ('to' in order && !onMap(playing.match.grid, order.to)) return
       playing.match.send(player, order)
       return
     }

@@ -31,6 +31,8 @@ export type Changes = {
   /** Tiles that left it. */
   hidden?: number[]
   explored?: number[]
+  /** What was found on the ground. It only ever adds. */
+  land?: View['land']
 }
 
 export function changesBetween(before: View, after: View): Changes {
@@ -74,6 +76,11 @@ export function changesBetween(before: View, after: View): Changes {
   if (shown.length) changes.shown = shown
   if (hidden.length) changes.hidden = hidden
   if (explored.length) changes.explored = explored
+  if (before.land !== after.land) {
+    const had = new Set(before.land.map(({ tile }) => tile))
+    const land = after.land.filter(({ tile }) => !had.has(tile))
+    if (land.length) changes.land = land
+  }
   return changes
 }
 
@@ -102,6 +109,7 @@ export function applyChanges(before: View, changes: Changes): View {
     result: changes.result ?? before.result,
     visible: edited(before.visible, changes.shown, changes.hidden),
     explored: edited(before.explored, changes.explored),
+    land: changes.land ? [...before.land, ...changes.land].sort((a, b) => a.tile - b.tile) : before.land,
   }
 }
 
