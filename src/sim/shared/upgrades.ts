@@ -23,14 +23,13 @@ export const nextUpgrade = (upgrades: Upgrades, kind: UnitKind): Upgrade | null 
 
 type Share = { [K in keyof UpgradeEffects]-?: NonNullable<UpgradeEffects[K]> extends number ? K : never }[keyof UpgradeEffects]
 
-/** All that's been bought of one number, added up. */
-export function shareOf(upgrades: Upgrades, kind: Kind, share: Share): number {
-  if (!isUnitKind(kind)) return 0
-  const all = upgradesOf(kind)
-  let sum = 0
-  for (let i = boughtOf(upgrades, kind) - 1; i >= 0; i--) sum += all[i]!.does[share] ?? 0
-  return sum
+/** What the first so many of a kind's upgrades add to one number. */
+export function sumOf(kind: Kind, bought: number, share: Share): number {
+  return isUnitKind(kind) ? upgradesOf(kind).slice(0, bought).reduceRight((sum, { does }) => sum + (does[share] ?? 0), 0) : 0
 }
+
+/** All that's been bought of one number, added up. */
+export const shareOf = (upgrades: Upgrades, kind: Kind, share: Share): number => sumOf(kind, boughtOf(upgrades, kind), share)
 
 /** One of the special ones, if it's been bought. */
 export function specialOf<K extends 'arrows' | 'patients' | 'cover'>(upgrades: Upgrades, kind: Kind, special: K): UpgradeEffects[K] | undefined {

@@ -18,6 +18,7 @@ import type { Branch } from '../sim/content/talents.ts'
 import { insideMap, toWorld, type Camera } from './camera.ts'
 import type { Seen, View } from '../sim/view.ts'
 import { FIRST_GROUP, GROUPS, holdsThings, mayHandIn, MENU_KEYS, offersFor, GEAR_KEYS, WALL_KEY, type GroupId, type MenuName } from './commands.ts'
+import { spotAt } from './details.ts'
 import { createLineDrawing, marchers, orderFor, type DrawnLine, type LineOrder } from './line-drawing.ts'
 import { bodyRole } from './look.ts'
 import { formersIn, formsWith, type Formed } from './formations.ts'
@@ -341,7 +342,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
         mode = null
         removed = null
       } else if (menu) menu = null
-      else if (selection.ids().some((id) => id !== known()?.view.you.champion)) selection.set([])
+      else if (selection.ids().some((id) => id !== known()?.view.you.champion) || selection.spot()) selection.set([])
       else return false
       return true
     },
@@ -609,8 +610,8 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       const now = playing()
       if (!now) return
       const thing = under(now, pointer)
-      if (!thing?.seen) {
-        if (!add) selection.set([])
+      if (!thing) {
+        if (!add) selection.setSpot(spotAt(now, place(pointer)))
         return
       }
       const mine = thing.wreck ? thing.team === now.view.you.team : thing.owner === now.view.you.player

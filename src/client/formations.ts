@@ -46,7 +46,7 @@ export function formationState(view: View, has: (id: EntityId) => boolean): Form
   return { count: all.length, in: { wide: each('wide'), tight: each('tight'), loose: each('loose') }, together }
 }
 
-const NAMES = { wide: 'Wide', tight: 'Tight', loose: 'Loose' } as const satisfies Record<FormationKind, string>
+export const FORMATION_NAMES = { wide: 'Wide', tight: 'Tight', loose: 'Loose' } as const satisfies Record<FormationKind, string>
 /** What its shape does by itself. The numbers are read from the rules. */
 const SHAPES: Record<FormationKind, { helps?: string; costs?: string; loses: string }> = {
   wide: { costs: 'Thin, so it breaks in the middle', loses: 'Tight, once that gets to it' },
@@ -89,7 +89,7 @@ export function formationTiles(state: FormationState, controls: Controls, taken:
     const { share, count, works } = state.in[kind]
     // Free, they have the setting and nothing from it
     const lit = share === 'all' && state.together === 'all' ? 'on' : share === 'none' ? '' : 'some'
-    return make(kind, NAMES[kind], kind, `${lit} ${works ? 'works' : ''}`, () => controls.form(kind), () => {
+    return make(kind, FORMATION_NAMES[kind], kind, `${lit} ${works ? 'works' : ''}`, () => controls.form(kind), () => {
       const { helps, costs } = effectsOf(kind)
       return [
         ...helps.map((text) => el('span', 'plain', `+ ${text}`)),

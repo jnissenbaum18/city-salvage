@@ -233,6 +233,34 @@
   .small .count { right: -.05rem; bottom: -.05rem; }
   .tile.repair { display: flex; align-items: center; gap: .08rem; width: auto; height: .48rem; padding: 0 .12rem; border-color: var(--gold); }
   .repair > .sign { width: .24rem; height: .24rem; }
+  /* how strong it is, what makes it so, what beats it, and what it pays */
+  .numbers { display: grid; grid-template-columns: auto auto; gap: .03rem .14rem; font-size: max(12px, .16rem); font-weight: 700; }
+  .number, .pay { display: flex; align-items: center; gap: .05rem; }
+  :is(.number, .pay) .sign { width: .16rem; height: .16rem; opacity: .75; }
+  .number.has b { color: #7be39a; }
+  .pay { font-size: max(12px, .16rem); padding-left: .1rem; border-left: 1px solid #343a42; }
+  .pay .sign { margin-left: .06rem; }
+  .boosts, .matchups, .rivals { display: flex; flex-wrap: wrap; align-items: center; gap: .04rem; }
+  .matchups { gap: .05rem .14rem; }
+  .tile.boost-tile { width: .3rem; height: .3rem; }
+  .boost-tile .count { font-size: max(10px, .12rem); }
+  .tile.rival { width: .28rem; height: .28rem; border-color: #3f7d52; }
+  .rivals > .sign { width: .16rem; height: .16rem; }
+  .good > .sign svg { fill: #7be39a; }
+  .bad > .sign { rotate: 180deg; }
+  .bad > .sign svg { fill: var(--red); }
+  .bad .rival { border-color: #7a342b; }
+  .tile.remove { display: flex; align-items: center; gap: .07rem; width: auto; min-width: .36rem; height: .36rem; padding: 0 .08rem; }
+  .remove > .sign { width: .2rem; height: .2rem; }
+  .remove.lacks > b { color: var(--red); }
+  .recalled > img { opacity: .5; }
+  .recalled > .sign { position: absolute; right: 0; bottom: 0; width: .22rem; height: .22rem; }
+  .face > .item { width: 74%; height: 74%; }
+  .face > .coin { width: .34rem; height: .34rem; }
+  .uses > .sign { width: .2rem; height: .2rem; opacity: .7; }
+  .tile.small-item { width: .4rem; height: .4rem; border: 0; background: none; }
+  .small-item > .coin { width: .26rem; height: .26rem; }
+  .endless { font-size: .3rem; line-height: 1; color: #7be39a; }
   .jobs { display: flex; flex-wrap: wrap; gap: .05rem; }
   .tile.job { width: .44rem; height: .44rem; }
   button.job:hover::after { content: '✕'; position: absolute; inset: 0; display: grid; place-items: center; background: rgba(142,31,18,.75); font-size: .24rem; }
@@ -275,6 +303,8 @@
   #tip { position: fixed; z-index: 6; left: 0; top: 0; max-width: max(200px, 2.5rem); padding: max(7px, .1rem) max(9px, .13rem); background: #0d0f12; border: 1px solid var(--line); border-radius: 3px; box-shadow: 0 8px 24px rgba(0,0,0,.6); color: #b7bfc9; font-size: max(12.5px, .155rem); font-weight: 500; line-height: 1.32; pointer-events: none; }
   #tip > div { display: grid; gap: 3px; }
   #tip > div > b { color: var(--light); font-size: 1.12em; }
+  #tip .has { color: #7be39a; }
+  #tip .gives { display: flex; gap: .08rem; align-items: center; }
   #tip .plain, #tip .cost, #tip .recipe { color: var(--light); }
   #tip .later { display: grid; gap: 1px; margin-top: 3px; padding-top: 4px; border-top: 1px solid #2c3239; }
   #tip .then { display: flex; flex-wrap: wrap; gap: 0 .08rem; }
@@ -580,14 +610,15 @@
   <h2>How to play</h2>
   <p>Destroy the other Team's Core. Everyone picks a hero for their Champion in the lobby, each with its own abilities and Hero talents, and spends points in three Branches: Hero, Army and Engineer. Each Level gives a point.</p>
   <p><b>The screen.</b> Point at any picture to read what it is. Gold is something you can do, and red is trouble or something missing. The tabs beside the minimap bring up your Champion (1), army (V) or buildings (B).</p>
+  <p><b>Finding out.</b> Click anything to see how strong it is, what it's good and bad against, and what it pays: Units, buildings, monsters, Camps, and the ground, which says which building uses it. Green numbers are higher than they began, and point at one to see why.</p>
   <p><b>Exploring.</b> The map is black where your Team hasn't been, and different every match. Dark ground has been seen before, and shows what was there then. You can send Units into the black: they find their way as they go.</p>
   <p><b>Earning.</b> Every item a building makes gives 5 XP, at every step of a chain, and no gold. A Gold Mine gives gold and 10 XP. Kills give gold and XP, and hits give nothing. The earner keeps half, and the other half is shared over the Team.</p>
   <p><b>Army.</b> Your Core trains Units from the start: one of each kind at a time, for the whole Team, so a second Grunt waits its turn. Every place that trains is at the bottom right of the Army panel (V), with a gold plus when it's idle. Click one to train there, or to cancel yours. A Barracks (K) trains more at once. New Units go to your Rally point (Y).</p>
   <p><b>In a fight.</b> Sent to attack (A), a group stands in rows: tough Units in front, shooters behind, then Healers and siege engines. Or draw the front row with the right button held: down to face right, up to face left.</p>
   <p><b>Formations.</b> Wide (Z) shoots faster, Tight (X) is tougher and slower, Loose (C) is hard to hit with bursts. They need 6 Units near each other. Together, a group marches as fast as its slowest. Free (F), each goes at its own speed without its formation: use it to retreat.</p>
   <p><b>Factories.</b> Put a Quarry on rock, then drag Belts from it to a Masonry, and from there to your Core. A Lumber Camp beside a forest and a Sawmill do the same for planks. Green arrows are inputs and orange are outputs. Build only on free tiles your Team can see, and never on a forest. Rock, forests, gold, iron and coal are solid ground: everyone walks around them.</p>
-  <p><b>Items.</b> What's in a building you remove goes into your inventory, which holds 20. If it doesn't fit, it can't be removed. <b>I</b> opens it. Click any of your Team's buildings to see inside it, and drag between the two: coal into a Smelter, say, or iron out of it. Your Champion carries it there. Or right-click a building to hand in everything it takes. What's in a destroyed building lands on the ground: right-click it to pick it up.</p>
-  <p><b>Walls</b> are made of stone in your inventory (I), beside your Core or a Storage. Carry them, and drag to set them down anywhere near your Champion (L). Remove one that isn't damaged to take it up again.</p>
+  <p><b>Items.</b> What's in a building you remove goes into your Backpack, which holds 20. If it doesn't fit, it can't be removed. <b>I</b> opens it. What your Core holds is <b>Team storage</b>, for all of you. Click any of your Team's buildings to see inside it, and drag between the two: coal into a Smelter, say, or iron out of it. Your Champion carries it there. Or right-click a building to hand in everything it takes. What's in a destroyed building lands on the ground: right-click it to pick it up.</p>
+  <p><b>Walls</b> are made of stone in your Backpack (I), beside your Core or a Storage. Carry them, and drag to set them down anywhere near your Champion (L). Remove one that isn't damaged to take it up again.</p>
   <p><b>More factory.</b> A Splitter shares a line out. An Underpass lets two lines cross. A Fletcher makes arrows for Archer Towers. Destroyed buildings leave Wreckage: click it and press Repair, or right-click it with your Champion.</p>
   <p><b>Metal.</b> An Iron Mine and a Coal Pit feed a Smelter, which makes iron. From there: a Weaponsmith (weapons), a Gearworks then a Siege Works (siege parts), a Shellworks (shells for Cannon Towers), or a Steelworks then an Armorer (armor plates). Machines that work metal burn coal or logs, and stop without either. A log burns half as long. Point at one in the bar of buildings (D) to see what it takes and where it goes.</p>
   <p><b>The shop</b> (0) is at your Core. Your Champion buys there while it's beside the Core, or down. It sells <b>Gear</b>. Two pieces make a better one: what you hold is used up, and you pay the rest. Your Champion holds four, and sells one for half its gold. A star marks what suits your hero, and a gold plus the next part to buy for it. Click another star to go for that instead. The better pieces cost goods too, and the best need a Forge.</p>
@@ -598,7 +629,7 @@
     <dt>Q W E R</dt><dd>abilities, toward the mouse</dd>
     <dt>Shift+Q</dt><dd>jump, with Gear that has one</dd>
     <dt>R while placing</dt><dd>turns what you're placing</dd>
-    <dt>B / D / V / I</dt><dd>buildings, factory, training and what you carry. Their letters work while open</dd>
+    <dt>B / D / V / I</dt><dd>buildings, factory, training and your Backpack. Their letters work while open</dd>
     <dt>Tab</dt><dd>talents. 1 or 2 buys while it's open</dd>
     <dt>0</dt><dd>the shop</dd>
     <dt>1 / 2 / 3</dt><dd>Champion, army, Builders</dd>

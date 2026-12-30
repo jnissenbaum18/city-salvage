@@ -3,7 +3,7 @@
 //   drag           moves all of it: between the two, or onto any building on the map. A Wall onto the ground sets one down
 //   right-drag     half of it
 //   shift-click    sends it to the open building
-//   click          from your inventory, takes it in hand. From a building, takes it out
+//   click          from your Backpack, takes it in hand. From a building, takes it out
 //
 // The panels are rebuilt as Views come, so a press is remembered here and not by the slot it began on.
 
@@ -39,7 +39,7 @@ export function contentsOf(entity: Seen, view: Known['view']): Contents {
   if (!inside || (entity.built ?? 1) < 1) return []
   const kind = entity.kind as BuildingKind
   if (kind === 'core' || kind === 'storage')
-    return [{ title: "Your Team's store", slots: GOODS.map((item) => ({ item, count: view.base[item], most: view.base.room })) }]
+    return [{ title: 'Team storage', slots: GOODS.map((item) => ({ item, count: view.base[item], most: view.base.room })) }]
   const { takes, makes } = buildingOf(kind)
   const place = (item: Item) => ({ item, count: inside.stock[item] ?? 0, most: takes!.each })
   const parts: Contents = []
@@ -63,7 +63,7 @@ export function createBags({ controls, send, changed }: Uses) {
   cursor.hidden = true
   document.body.append(cursor)
   let held: Held | null = null
-  /** How many more would fit in your inventory. */
+  /** How many more would fit in your Backpack. */
   let space = 0
 
   const dragging = (): Held | null => (held?.moved ? held : null)
@@ -190,7 +190,7 @@ export function createBags({ controls, send, changed }: Uses) {
       const made: Child[] = parts.map(({ title, slots }) => {
         const places = slots.map(({ item, count, most }) => {
           const place = slot('building', item, count, capital(ITEM_NAMES[item]), () => [
-            el('span', '', `${count} of ${most}`),
+            el('span', '', `${title === 'Team storage' ? 'Team storage: ' : ''}${count} of ${most}`),
             title === 'Fuel' ? el('span', '', 'Coal or logs, to burn') : null,
             count > 0 && doing('Click or drag to take it. Right-drag: half'),
           ], most)
@@ -228,7 +228,7 @@ export function createBags({ controls, send, changed }: Uses) {
           if (!item) return slot('bag', null, 0, '', () => [])
           const kind = placedBy(item)
           const made = slot('bag', item, inventory[item]!, capital(ITEM_NAMES[item]), () => [
-            el('span', '', kind ? 'Click, then drag on the map near your Champion to set them down' : `For: ${usedBy(item).join(', ') || 'your store'}`),
+            el('span', '', kind ? 'Click, then drag on the map near your Champion to set them down' : `For: ${usedBy(item).join(', ') || 'Team storage'}`),
             doing(kind ? WALL_KEY.toUpperCase() : open ? 'Drag it over, or Shift-click. Right-drag: half' : 'Drag it onto a building that uses it'),
           ])
           if (mode?.aim === 'put' && mode.item === item) made.classList.add('held')

@@ -1,28 +1,36 @@
-// What's picked, at the bottom right: a building's recipe, fire, queue and why it stopped, Wreckage to repair, or whoever you clicked.
+// What's picked, at the bottom right: how strong it is and what beats it, what it pays, a building's recipe, fire and queue,
+// Wreckage to repair, an enemy building as last seen, or the patch of ground that was clicked.
 // Your Champion, army and Builders have places of their own, so they're only here one at a time.
 
 import { TICKS_PER_SECOND, type PlayerId } from '../sim/basics.ts'
-import { bodyOf, buildingOf, kindOf, type BuildingKind, type Kind } from '../sim/content/kinds.ts'
+import { CAMPS } from '../sim/content/camps.ts'
+import { HERO } from '../sim/content/heroes.ts'
+import { ITEM_NAMES } from '../sim/content/items.ts'
+import { buildingOf, kindOf, type Kind } from '../sim/content/kinds.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
-import { addPrice, priced, repairPrice } from '../sim/shared/prices.ts'
-import type { Seen } from '../sim/view.ts'
+import { whyLocked } from '../sim/shared/talents.ts'
+import { addPrice, priced, priceOf, repairPrice, type Price } from '../sim/shared/prices.ts'
+import { TUNING } from '../sim/content/tuning.ts'
+import type { Seen, View } from '../sim/view.ts'
 import type { Bags } from './bags.ts'
-import { queueOf } from './commands.ts'
+import { queueOf, usedBy } from './commands.ts'
 import type { Controls } from './controls.ts'
+import { boostRow, matchupRow, numberRow, payFor, payForCamp, pictureOf } from './detail-rows.ts'
+import { campWorth, isCamp, mayRemove, removes, userOf, whyItStays, type Spot } from './details.ts'
 import { createPanel, el, find, type Child } from './dom.ts'
-import { bodyRole, ownerLook, sideLook, type Look } from './look.ts'
-import { costRow, meter, picture, sign, tile } from './pieces.ts'
+import { bodyRole, ownerLook, sideLook } from './look.ts'
+import { capital, costRow, itemIcon, meter, picture, sign, tile } from './pieces.ts'
 import { carriedRow } from './gear-pictures.ts'
 import type { Selection } from './selection.ts'
 import { isSimple } from './stamps.ts'
 import { whatsWrong } from './stopped.ts'
-import { bodyPicture, buildingPicture } from './talent-icons.ts'
-import { doing, tipped } from './tips.ts'
+import { buildingPicture } from './talent-icons.ts'
+import { doing, problem, tipped } from './tips.ts'
 
 type Uses = { controls: Controls; selection: Selection; bags: Bags; send(order: Order): void }
 
-const pictureOf = (kind: Kind, look: Look): HTMLImageElement => picture(bodyRole(kind) === null ? buildingPicture(kind as BuildingKind, look) : bodyPicture(kind as Parameters<typeof bodyOf>[0], look))
+const NODE_NAMES = { gold: 'Gold vein', rock: 'Rock', forest: 'Forest', iron: 'Iron ore', coal: 'Coal' } as const
 
 export function createPicked({ controls, selection, bags, send }: Uses) {
   const box = find('picked')
@@ -33,13 +41,16 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
     const first = wrecks[0]!
     const face = tile('face wreck', null, picture(buildingPicture(first.kind, sideLook(first.team))), wrecks.length > 1 && el('b', 'count', String(wrecks.length)))
     const name = wrecks.length === 1 ? `Wreckage: ${buildingOf(first.kind).name}` : `${wrecks.length} pieces of Wreckage`
-    tipped(face, name, () => [ours.length > 0 && el('span', '', 'Repair it, or clear it with X')])
+    tipped(face, name, () => [ours.length > 0 && el('span', '', 'Repair it, or clear it away')])
     if (!ours.length) return [face]
     const total = priced({ gold: 0 })
     for (const { kind } of ours) addPrice(total, repairPrice(me.picks, kind))
     const has = { gold: view.you.gold, goods: view.base }
     const repair = tile('repair', () => send({ type: 'repair', targets: ours.map((wreck) => wreck.id) }), sign('wrench'), costRow(total, has))
-    return [el('div', 'row', face, tipped(repair, 'Repair', () => [costRow(total, has), el('span', '', 'Or right-click it with your Champion')]))]
+    const clear = removes(view) && tipped(tile('remove', () => ours.forEach((wreck) => send({ type: 'clearWreck', target: wreck.id })), sign('bin')), 'Clear away', () => [
+      el('span', '', 'Wreckage gives nothing back'), doing('X clears several'),
+    ])
+    return [el('div', 'row', face, tipped(repair, 'Repair', () => [costRow(total, has), el('span', '', 'Or right-click it with your Champion')]), clear)]
   }
 
   /** What it trains and what waits. Click one of yours to cancel it, the last first. */
@@ -63,6 +74,63 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
       }))
   }
 
+  /** What removing it gives back, and red with why while it can't go. */
+  function removeButton(known: Known, entity: Seen): HTMLElement | null {
+    if (!mayRemove(known.view, entity) || !removes(known.view)) return null
+    const why = whyItStays(known, entity)
+    const { back } = entity.inside ?? {}
+    const { item, name } = buildingOf(entity.kind as Parameters<typeof buildingOf>[0])
+    const price: Price | null = back ? priced(back) : null
+    const whole = item !== undefined && ((entity.built ?? 1) < 1 || entity.health >= entity.maxHealth * TUNING.building.repairBelow)
+    const locked = entity.inside?.lockedUntil ? Math.max(0, Math.ceil((entity.inside.lockedUntil - known.view.tick) / TICKS_PER_SECOND)) : 0
+    // the server says why not, if it's clicked all the same
+    const made = tile(`remove ${why ? 'lacks' : ''}`, () => send({ type: 'remove', target: entity.id }), sign('bin'),
+      locked ? el('b', '', `${locked}s`) : price ? costRow(price, null) : whole ? el('span', 'cost', itemIcon(item)) : null)
+    return tipped(made, `Remove the ${name}`, () => [
+      problem(why),
+      price ? el('span', 'gives', 'Gives back', costRow(price, null)) : whole ? el('span', '', `The ${name} goes back in your Backpack`) : el('span', '', 'Gives nothing back'),
+      doing('X removes several'),
+    ])
+  }
+
+  /** An enemy building out of sight: what it is, and nothing of how it's doing. */
+  function recalled(known: Known, { kind, team, built }: View['remembered'][number]): Child[] {
+    const stats = buildingOf(kind)
+    const face = tipped(tile('face recalled', null, pictureOf(kind, sideLook(team)), sign('eye')), `Enemy ${stats.name}`, () => [
+      el('span', '', "As your Team last saw it. It's out of sight now"), !built && el('span', '', 'It was still going up'), el('span', '', stats.about ?? ''),
+    ])
+    return [el('div', 'row', face, payFor(known.view, kind)), matchupRow(known, kind, team)]
+  }
+
+  /** Part of the map: what it's for. */
+  function ground({ view, me }: Known, { tile: at, is }: Spot): Child[] {
+    const look = ownerLook(view, view.you.team, me.id)
+    if (isCamp(is)) {
+      const members = CAMPS[is]
+      const kinds = [...new Set(members)]
+      const face = tipped(tile('face', null, pictureOf(kinds[0]!, sideLook(null))), 'Camp', () => [
+        el('span', '', kinds.map((kind) => `${members.filter((it) => it === kind).length} ${kindOf(kind).name}${members.filter((it) => it === kind).length > 1 ? 's' : ''}`).join(' and ')),
+        el('span', '', `They come back ${TUNING.monsters.campBack}s after it's cleared, if nobody is near`),
+      ])
+      return [el('div', 'row', face, el('div', 'jobs', ...kinds.map((kind) => tipped(
+        tile('job', null, pictureOf(kind, sideLook(null)), el('b', 'count', String(members.filter((it) => it === kind).length))), kindOf(kind).name))), payForCamp(campWorth(is)))]
+    }
+    if (is === 'rocks') return [el('div', 'row', tipped(tile('face', null, sign('rubble')), 'Boulders', () => [el('span', '', 'In the way. Nobody can use or clear them')]))]
+    const { kind, item } = userOf(is)
+    const { name, makes, about } = buildingOf(kind)
+    const contested = view.land.find((it) => it.tile === at)?.contested === true
+    const face = tipped(tile('face', null, item ? itemIcon(item) : el('i', 'coin')), NODE_NAMES[is], () => [
+      el('span', '', 'It never runs out'),
+      contested && el('span', '', 'Either Team can build beside it, with no base there'),
+      item && el('span', '', `For: ${usedBy(item).join(', ')}`),
+    ])
+    const user = tile('', removes(view) ? () => controls.startPlace(kind) : null, pictureOf(kind, look))
+    tipped(user, name, () => [costRow(priceOf(me.picks, kind), { gold: view.you.gold, goods: view.base }), el('span', '', about ?? ''), problem(whyLocked(me.picks, kind)), removes(view) && doing('Click to place one')])
+    const made = item && makes ? tipped(tile('small-item', null, itemIcon(item)), capital(ITEM_NAMES[item]), () => [el('span', '', `${makes.amount} every ${makes.seconds}s`)])
+      : tipped(tile('small-item', null, el('i', 'coin')), 'Gold', () => [el('span', '', `${TUNING.income.mine.gold} every ${TUNING.income.mine.seconds}s, and half for each teammate`)])
+    return [el('div', 'row uses', face, sign('reach'), user, sign('reach'), made, tipped(el('span', 'endless', '∞'), 'It never runs out'))]
+  }
+
   function one(known: Known, entity: Seen): Child[] {
     const { view } = known
     const stats = kindOf(entity.kind)
@@ -70,41 +138,49 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
     const enemy = entity.team !== null && entity.team !== view.you.team
     const mine = entity.owner === view.you.player
     const going = entity.built !== undefined && entity.built < 1
-    const until = entity.inside?.lockedUntil
-    const locked = until ? Math.max(0, Math.ceil((until - view.tick) / TICKS_PER_SECOND)) : 0
     const wrong = stats.shape === 'building' && entity.team === view.you.team && !going ? whatsWrong(entity) : null
     const share = entity.health / entity.maxHealth
+    const { hero } = owner ?? {}
     const face = tipped(tile('face', null, pictureOf(entity.kind, ownerLook(view, entity.team, entity.owner))), `${mine || !owner ? (enemy ? 'Enemy ' : '') : `${owner.name}'s `}${stats.name}`, () => [
-      el('span', '', entity.team === null ? `${entity.health}% health` : `${entity.health} of ${entity.maxHealth} health`),
+      owner && hero === entity.kind && el('span', '', `Level ${owner.level}. ${HERO[hero].about}`),
       going && el('span', '', `${Math.round(entity.built! * 100)}% built. Right-click it with your Champion to help`),
       el('span', '', stats.about ?? ''),
       !going && !enemy && stats.shape === 'building' && share < 0.97 && doing('Right-click it with your Champion to repair it'),
     ])
     const bar = going ? meter(entity.built!, 'going') : meter(share, enemy ? 'enemy' : share < 0.35 ? 'low' : '')
     return [
-      el('div', 'row', el('div', 'who-is', face, bar), going ? null : bags.contents(entity, known, wrong),
-        wrong && tipped(tile('alert small', null, sign('bang')), wrong.why, () => [el('span', '', 'It has stopped until then')]),
-        locked > 0 && mine && tipped(tile('alert small', null, sign('lock'), el('b', 'count', String(locked))), 'Under attack', () => [el('span', '', `It can't be removed for ${locked}s`)])),
+      el('div', 'row', el('div', 'who-is', face, bar), numberRow(known, entity), entity.team !== view.you.team && payFor(view, entity.kind),
+        wrong && tipped(tile('alert small', null, sign('bang')), wrong.why, () => [el('span', '', 'It has stopped until then')]), removeButton(known, entity)),
+      going ? null : bags.contents(entity, known, wrong),
+      // what only stands there has it in its health's tooltip
+      stats.shape === 'body' || stats.attack ? boostRow(known, entity) : null,
+      entity.team === null ? null : matchupRow(known, entity.kind, entity.team),
       carriedRow(entity),
       queue(entity, known),
     ]
   }
 
   return (known: Known): void => {
-    const { view, me } = known
+    const { view } = known
     const wrecks = view.wrecks.filter((wreck) => selection.has(wreck.id))
     const chosen = view.entities.filter((entity) => selection.has(entity.id))
+    const past = view.remembered.find((it) => selection.has(it.id))
+    const picked = selection.spot()
+    const spot = picked && !known.standingOn(picked.tile) ? picked : null
     // several Units light up where they're counted
     const elsewhere = (it: Seen): boolean => it.owner === view.you.player && ['champion', 'army', 'builder'].includes(bodyRole(it.kind) ?? '')
     const only = chosen.length === 1 ? chosen[0]! : null
-    box.hidden = wrecks.length === 0 && (only ? only.id === view.you.champion : chosen.every(elsewhere))
+    box.hidden = wrecks.length === 0 && !past && !spot && (only ? only.id === view.you.champion : chosen.every(elsewhere))
     if (box.hidden) return
-    const second = chosen.some((entity) => entity.inside?.lockedUntil) ? Math.floor(view.tick / TICKS_PER_SECOND) : 0
-    const look = chosen.map((it) => [it.id, it.health, it.maxHealth, it.built, it.inside, it.gear])
-    const has = wrecks.length || (only && controls.opened()) ? [view.base, wrecks.length && view.you.gold] : null
-    show([wrecks, look, me.picks, second, bags.dragging(), has, isSimple()], () => {
+    const second = chosen.some((entity) => entity.inside?.lockedUntil || entity.team === null) ? Math.floor(view.tick / TICKS_PER_SECOND) : 0
+    const { trophies, buffUntil } = view.base
+    const look = chosen.map(({ x: _x, y: _y, facing: _facing, crossing, carrying, ...it }) => [it, crossing?.length, carrying?.item])
+    const has = wrecks.length || spot || (only && controls.opened()) ? [view.base, view.you.gold] : [view.teamLevels, trophies, buffUntil > view.tick]
+    show([wrecks, look, past, spot, view.players.map(({ level, picks }) => [level, picks]), view.you.inventory, second, bags.dragging(), has, isSimple()], () => {
       if (wrecks.length) return wreckage(known, wrecks)
       if (only) return one(known, only)
+      if (past) return recalled(known, past)
+      if (spot) return ground(known, spot)
       const kinds = new Map<Kind, Seen[]>()
       for (const it of chosen) kinds.set(it.kind, [...(kinds.get(it.kind) ?? []), it])
       return [el('div', 'jobs', ...[...kinds].map(([kind, those]) =>

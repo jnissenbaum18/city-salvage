@@ -183,6 +183,7 @@ export const BODIES = {
   },
   bigMonster: {
     shape: 'body', role: 'monster', name: 'Big monster', health: 2300, speed: 58, radius: 19, girth: 32, sight: 230, value: 150,
+    about: 'It hits everyone around it, and harder each time it comes back.',
     attack: { damage: 48, cooldown: 1.5, reach: 76, splash: 70 },
   },
   builder: {
@@ -192,10 +193,12 @@ export const BODIES = {
   },
   beast: {
     shape: 'body', role: 'monster', name: 'Beast', health: 120, speed: 95, radius: 10, sight: 150, value: 44,
+    about: 'Guards a Camp, or comes in a wave. It hits harder as the match goes on.',
     attack: { damage: 8, cooldown: 1, reach: 35 },
   },
   brute: {
     shape: 'body', role: 'monster', name: 'Brute', health: 480, speed: 76, radius: 16, sight: 150, value: 120,
+    about: 'The strongest in a Camp. It hits harder as the match goes on.',
     attack: { damage: 20, cooldown: 1.3, reach: 42 },
   },
 } as const satisfies Record<string, BodyStats>
@@ -363,7 +366,7 @@ export const BUILDINGS = {
   storage: {
     shape: 'building', name: 'Storage', health: 420, size: 2, sight: 260, priority: 260, value: 50,
     cost: { gold: 50, planks: 8 }, time: 6, needs: 'engineer',
-    about: 'Belts can end here. It holds 150 more of each good, and lets your Team build around it.',
+    about: 'Belts can end here. It adds room in Team storage for 150 more of each good, and lets your Team build around it.',
   },
 } as const satisfies Record<string, BuildingStats>
 

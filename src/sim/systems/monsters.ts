@@ -3,9 +3,8 @@
 // They need no sight: they notice what's near them.
 
 import { distance, TICK, ticks, type Point } from '../basics.ts'
-import type { BodyKind } from '../content/kinds.ts'
+import { CAMPS } from '../content/camps.ts'
 import { bodyOf } from '../content/kinds.ts'
-import type { CampKind } from '../content/map.ts'
 import { TUNING } from '../content/tuning.ts'
 import { standingSpot } from '../map/paths.ts'
 import { worldSize } from '../map/shape.ts'
@@ -18,15 +17,9 @@ import { halt, type Trip } from './movement.ts'
 
 const RULES = TUNING.monsters
 
-const MEMBERS: Record<CampKind, readonly BodyKind[]> = {
-  beasts3: ['beast', 'beast', 'beast'],
-  beasts2: ['beast', 'beast'],
-  brute: ['brute', 'beast'],
-}
-
 export function fillCamp(world: World, camp: CampState): void {
   const grown = 1 + seconds(world) / RULES.growOver
-  camp.monsters = MEMBERS[camp.kind].map((kind, i) => {
+  camp.monsters = CAMPS[camp.kind].map((kind, i) => {
     const angle = i * 2.1
     const wanted: Point = {
       x: camp.at.x + Math.cos(angle) * RULES.ring * camp.forward,

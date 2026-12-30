@@ -108,7 +108,7 @@ _Avoid_: Gear (that's what the Shop sells), artifact, trinket
 
 **Shop**:
 Where Gear is bought, combined and sold. It's at a Team's own Core, for a Champion beside it, and can be looked at from anywhere.
-_Avoid_: Store (that's a Team's goods), market
+_Avoid_: store, market
 
 **Trophy**:
 A Team-wide damage bonus for killing the big monster with a Champion nearby.
@@ -167,8 +167,12 @@ A Team's main building. Losing it loses the match. No Player owns it, and anyone
 _Avoid_: Truck, nexus, headquarters
 
 **Storage**:
-A building that takes every good, and extends where the Team may build.
-_Avoid_: Cargo Hold, drop-off
+A building that takes every good, and extends where the Team may build. It adds room to **Team storage**.
+_Avoid_: Cargo Hold, drop-off, Team storage (that's what's in it)
+
+**Team storage**:
+The goods a Team has, all in one, whichever Core or Storage they came in by. Everyone on the Team pays from it.
+_Avoid_: store, stockpile, Storage (that's the building)
 
 **Item**:
 One piece of anything a Belt carries, on the move or in a building: rock, wood, ore, coal, or what's made of them. It has a type and a place, and never an owner.
@@ -226,12 +230,12 @@ _Avoid_: Turret, Mortar
 The building that lets the whole Team buy top Gear, and Upgrades for its armies.
 _Avoid_: Fabricator
 
-**Inventory**:
+**Backpack**:
 What a Player carries: up to 20 Items, from what they removed, picked up, made or took out of a building. It outlives their Champion.
-_Avoid_: Cargo, bag
+_Avoid_: Inventory (only the code still calls it that), cargo, bag
 
 **Trade**:
-A Champion moving chosen Items between its Inventory and one of its Team's buildings, whoever owns it.
+A Champion moving chosen Items between its Backpack and one of its Team's buildings, whoever owns it.
 _Avoid_: Gift (that's gold), loot
 
 **Wall**:

@@ -29,7 +29,7 @@ export function nextSteps({ view, me, buildings, champion }: Known): Step[] {
   }).length
 
   if (countOf(you.inventory) >= TUNING.inventory.holds)
-    steps.push({ what: 'Your inventory is full', how: 'Right-click your Core, a Storage or a machine that uses what you carry', bad: true, do: { open: 'items', sign: 'bag' } })
+    steps.push({ what: 'Your Backpack is full', how: 'Right-click your Core, a Storage or a machine that uses what you carry', bad: true, do: { open: 'items', sign: 'bag' } })
   if (champion && champion.health < champion.maxHealth * 0.35)
     steps.push({ what: 'Your Champion is hurt', how: 'It heals quickly beside your Core', bad: true, do: { open: 'champion', sign: 'brokenHeart' } })
 
@@ -47,6 +47,6 @@ export function nextSteps({ view, me, buildings, champion }: Known): Step[] {
       steps.push({ what: 'Make something of your iron', how: 'A Weaponsmith for the army, a Shellworks for Cannon Towers, or a Gearworks. Split your coal to it too', do: { open: 'factory', sign: 'gear' } })
   }
   if (you.population >= you.populationRoom - 1) steps.push({ what: "You're out of room", how: 'H: a House adds 4 population', do: { place: 'house' } })
-  if (base.stone >= base.room || base.planks >= base.room) steps.push({ what: 'Storage is full', how: 'Spend stone and planks, or build Storage', do: { place: 'storage' } })
+  if (base.stone >= base.room || base.planks >= base.room) steps.push({ what: 'Team storage is full', how: 'Spend stone and planks, or build Storage', do: { place: 'storage' } })
   return steps.slice(0, 3)
 }

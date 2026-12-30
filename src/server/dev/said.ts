@@ -15,7 +15,7 @@ export function said(act: DevAct): string {
     case 'bring': return 'moved a Champion'
     case 'hero': return `changed a hero to ${bodyOf(act.hero).name}`
     case 'gold': return act.more > 0 ? `gave ${act.more} gold` : 'took gold'
-    case 'goods': return act.full ? 'filled a store' : 'emptied a store'
+    case 'goods': return act.full ? 'filled a Team storage' : 'emptied a Team storage'
     case 'points': return 'gave talent points'
     case 'level': return `set Level ${act.level}`
     case 'teamLevel': return `set Team level ${act.level}`

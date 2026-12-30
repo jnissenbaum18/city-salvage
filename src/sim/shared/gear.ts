@@ -5,7 +5,7 @@ import { GEAR, GEAR_IDS, MOST_GAIN, type Effects, type Gain, type GearAbility, t
 import type { Picks } from './talents.ts'
 
 /** The share that everything held adds to one thing. */
-export const gainOf = (held: readonly Held[], gain: Gain): number =>
+export const gainOf = (held: readonly Pick<Held, 'gear'>[], gain: Gain): number =>
   Math.min(MOST_GAIN[gain] ?? Infinity, held.reduce((sum, { gear }) => sum + (GEAR[gear].gains[gain] ?? 0), 0))
 
 /** One piece's effect: its own, or for a top one what its parts did. */

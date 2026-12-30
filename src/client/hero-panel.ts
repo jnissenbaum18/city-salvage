@@ -12,6 +12,7 @@ import { abilityOn, effectOf, holderOf, waitOf } from '../sim/shared/gear.ts'
 import { dealFor } from '../sim/shared/shop.ts'
 import { abilityPicture } from './ability-pictures.ts'
 import type { Controls } from './controls.ts'
+import { boostRow, matchupLines, numberRow } from './detail-rows.ts'
 import { createPanel, el, type Child } from './dom.ts'
 import { ownerLook } from './look.ts'
 import { gearKey, gearLines, gearPicture, secondsLeft, waitIn } from './gear-pictures.ts'
@@ -24,7 +25,7 @@ import { doing, problem, tipped } from './tips.ts'
 
 const rounded = (seconds: number): number => Math.round(seconds * 10) / 10
 
-/** What you carry. The Engineer's panel has it too. */
+/** Your Backpack. The Engineer's panel has it too. */
 export function bagTile({ view }: Known, controls: Controls, changed: () => void): HTMLElement {
   const { inventory } = view.you
   const carried = countOf(inventory)
@@ -33,8 +34,8 @@ export function bagTile({ view }: Known, controls: Controls, changed: () => void
     controls.toggleMenu('items')
     changed()
   }, sign('bag'), keyOf('i'), carried > 0 && el('b', 'count', String(carried)))
-  return tipped(made, 'What you carry, and Walls', () => [
-    el('span', '', ITEMS.filter((item) => inventory[item]).map((item) => `${inventory[item]} ${ITEM_NAMES[item]}`).join(', ') || 'Nothing yet'),
+  return tipped(made, 'Backpack', () => [
+    el('span', '', ITEMS.filter((item) => inventory[item]).map((item) => `${inventory[item]} ${ITEM_NAMES[item]}`).join(', ') || 'Empty. Walls are made here too'),
     el('span', '', `${carried} of ${TUNING.inventory.holds}`),
     full && problem('Full: put some in your Core or a machine'),
   ])
@@ -56,6 +57,8 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
   const showHolds = createPanel(holds)
   const showAim = createPanel(toGoal)
   const showPurse = createPanel(purse)
+  /** For tooltips, which can outlast the View they were made with. */
+  let latest: Known | null = null
   /** What moves by itself: the waits, so that nothing's built again for them. */
   let waits: { of: Slot | GearWait; tile: HTMLElement; veil: HTMLElement; text: HTMLElement }[] = []
 
@@ -69,6 +72,7 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
 
   return {
     update(known: Known): void {
+      latest = known
       const { view, me, champion } = known
       const { you, tick } = view
       const look = ownerLook(view, you.team, me.id)
@@ -85,6 +89,8 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
         }, picture(bodyPicture(me.hero, look)), level, back !== null && el('b', 'wait', String(back)))
         return [tipped(made, `${name}, level ${me.level}`, () => [
           back !== null && problem(`Back in ${back}s`),
+          ...(latest?.champion ? [numberRow(latest, latest.champion), boostRow(latest, latest.champion)] : []),
+          ...matchupLines(me.hero),
           el('span', '', you.nextLevel === null ? 'The highest level' : `${you.xp} of ${you.nextLevel} XP to level ${me.level + 1}`),
           doing('Talents (Tab)'),
         ])]
