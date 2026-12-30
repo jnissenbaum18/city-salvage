@@ -84,9 +84,10 @@ export const fairness: Scenarios = {
   },
 
   'and with every hero, using everything they have': () => {
+    // on maps of both sizes
     let used = 0
     for (let seed = 0; seed < 10; seed++) {
-      const world = mirroredMatch(seed, 3, seed % 2 ? 'warCry' : 'dash', 60, HEROES)
+      const world = mirroredMatch(seed, 2 + (seed >> 1) % 2, seed % 2 ? 'warCry' : 'dash', 60, HEROES)
       for (const player of world.players.values()) used += player.stats.kills
     }
     check('they fought, so this tested something', used > 50)

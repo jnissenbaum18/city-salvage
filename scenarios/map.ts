@@ -1,5 +1,5 @@
-import type { Area } from '../src/sim/basics.ts'
-import { MAP } from '../src/sim/content/map.ts'
+import { TEAMS, type Area } from '../src/sim/basics.ts'
+import { BIG_FROM, BIG_MAP, MAP, type MapPlan } from '../src/sim/content/map.ts'
 import { generateMap, touches, turned } from '../src/sim/map/generate.ts'
 import { connected, createTerrain } from '../src/sim/map/terrain.ts'
 import type { GameMap } from '../src/sim/map/types.ts'
@@ -12,47 +12,95 @@ import { tilesOf } from '../src/sim/shared/tiles.ts'
 import { createWorld } from '../src/sim/world.ts'
 import { check, person, same, type Scenarios } from './harness.ts'
 
-let made: GameMap[] | null = null
-const maps = (): GameMap[] => (made ??= Array.from({ length: 500 }, (_, seed) => generateMap(createRandom(seed))))
+let made: GameMap[][] | null = null
+/** 500 of each size. */
+const bySize = (): GameMap[][] => (made ??= [1, BIG_FROM].map((many) => Array.from({ length: 500 }, (_, seed) => generateMap(createRandom(seed), many))))
+const maps = (): GameMap[] => bySize().flat()
+const isBig = (m: GameMap): boolean => m.width === BIG_MAP.width
+const planOf = (m: GameMap): MapPlan => (isBig(m) ? BIG_MAP : MAP)
+/** Everything there is on a map, a Camp being the three by three tiles it's given. */
+const everythingOn = (m: GameMap): Area[] => [...m.nodes, ...m.rocks, ...m.cores, ...m.camps.map((c) => ({ x: c.x - 1, y: c.y - 1, w: 3, h: 3 }))]
 const key = (a: Area): string => `${a.x},${a.y},${a.w},${a.h}`
 
 export const map: Scenarios = {
   'the same seed makes the same map': () => {
-    same('map', generateMap(createRandom(99)), generateMap(createRandom(99)))
+    for (const many of [1, BIG_FROM]) same('map', generateMap(createRandom(99), many), generateMap(createRandom(99), many))
   },
 
   'maps differ from match to match': () => {
-    check('over 450 different maps in 500', new Set(maps().map((m) => JSON.stringify(m))).size > 450)
+    for (const some of bySize()) check('over 450 different maps in 500', new Set(some.map((m) => JSON.stringify(m))).size > 450)
+  },
+
+  '3v3 and up is played on a bigger map, 120 by 75, and up to 2v2 on the usual 80 by 50': () => {
+    const size = (blue: number, red: number): number[] => {
+      const { map: m, standing, teams } = createWorld(5, [...Array.from({ length: blue }, () => person(0)), ...Array.from({ length: red }, () => person(1))])
+      same('everything kept by tile fits it', [standing.length, ...TEAMS.map((team) => teams[team].visible.length)], Array.from({ length: 3 }, () => m.width * m.height))
+      return [m.width, m.height]
+    }
+    for (const [blue, red] of [[1, 1], [2, 1], [2, 2]] as const) same(`${blue}v${red}`, size(blue, red), [80, 50])
+    // it's the bigger Team that needs the room, whichever that is
+    for (const [blue, red] of [[3, 3], [5, 5], [3, 1], [1, 3]] as const) same(`${blue}v${red}`, size(blue, red), [120, 75])
+  },
+
+  'every size of map has the shape of the minimap, 8 by 5': () => {
+    for (const { width, height } of [MAP, BIG_MAP]) same(`${width} by ${height}`, width / height, 8 / 5)
   },
 
   'every map is the same for both Teams, turned half round': () => {
     for (const m of maps()) {
       for (const list of [m.rocks, m.cores]) {
         const all = new Set(list.map(key))
-        for (const area of list) check(`a twin for ${key(area)}`, all.has(key(turned(area))))
+        for (const area of list) check(`a twin for ${key(area)}`, all.has(key(turned(m, area))))
       }
       const nodes = new Set(m.nodes.map((n) => `${n.kind}${n.contested}${key(n)}`))
-      for (const n of m.nodes) check(`a twin Node for ${key(n)}`, nodes.has(`${n.kind}${n.contested}${key(turned(n))}`))
+      for (const n of m.nodes) check(`a twin Node for ${key(n)}`, nodes.has(`${n.kind}${n.contested}${key(turned(m, n))}`))
       const camps = new Set(m.camps.map((c) => `${c.kind}${c.x},${c.y}`))
-      for (const c of m.camps) check('a twin Camp', camps.has(`${c.kind}${MAP.width - 1 - c.x},${MAP.height - 1 - c.y}`))
+      for (const c of m.camps) check('a twin Camp', camps.has(`${c.kind}${m.width - 1 - c.x},${m.height - 1 - c.y}`))
     }
   },
 
-  'every map has 26 to 38 Nodes and 16 to 18 Camps': () => {
+  'every map has 26 to 38 Nodes and 16 to 18 Camps, and the bigger one 42 to 56 and 28 to 32': () => {
     for (const m of maps()) {
-      check(`26 to 38 Nodes, not ${m.nodes.length}`, m.nodes.length >= 26 && m.nodes.length <= 38)
-      check(`16 to 18 Camps, not ${m.camps.length}`, m.camps.length >= 16 && m.camps.length <= 18)
+      const [fewestNodes, mostNodes, fewestCamps, mostCamps] = isBig(m) ? [42, 56, 28, 32] as const : [26, 38, 16, 18] as const
+      check(`${fewestNodes} to ${mostNodes} Nodes, not ${m.nodes.length}`, m.nodes.length >= fewestNodes && m.nodes.length <= mostNodes)
+      check(`${fewestCamps} to ${mostCamps} Camps, not ${m.camps.length}`, m.camps.length >= fewestCamps && m.camps.length <= mostCamps)
     }
   },
 
-  'six Nodes are contested: gold, rock and forest on each side of the middle': () => {
-    for (const m of maps()) same('contested', m.nodes.filter((n) => n.contested).map((n) => n.kind).sort(), ['forest', 'forest', 'gold', 'gold', 'rock', 'rock'])
+  'no large part of a map is empty: from anywhere, something is within 14 tiles': () => {
+    for (const some of bySize()) {
+      for (const m of some.slice(0, 60)) {
+        const all = everythingOn(m)
+        for (let y = 0; y < m.height; y++) {
+          for (let x = 0; x < m.width; x++) {
+            const near = all.some((a) => Math.hypot(Math.max(0, a.x - x, x - a.x - a.w + 1), Math.max(0, a.y - y, y - a.y - a.h + 1)) <= 14)
+            if (!near) throw new Error(`nothing within 14 tiles of ${x},${y} on a map ${m.width} wide`)
+          }
+        }
+      }
+    }
+  },
+
+  'six Nodes are contested: gold, rock and forest on each side of the middle. The bigger map has two more, of gold': () => {
+    for (const m of maps())
+      same('contested', m.nodes.filter((n) => n.contested).map((n) => n.kind).sort(), ['forest', 'forest', ...Array.from({ length: isBig(m) ? 4 : 2 }, () => 'gold'), 'rock', 'rock'])
+  },
+
+  'contested Nodes lie between the Teams: all of them are nearer the middle than either Core': () => {
+    for (const m of maps()) {
+      for (const node of m.nodes) {
+        if (!node.contested) continue
+        const from = (x: number, y: number): number => Math.hypot(node.x + node.w / 2 - x, node.y + node.h / 2 - y)
+        const out = from(m.width / 2, m.height / 2)
+        for (const core of m.cores) check(`${node.kind} at ${key(node)}`, out < from(core.x + core.w / 2, core.y + core.h / 2))
+      }
+    }
   },
 
   'each Team has two gold veins, rock, a forest, iron and coal at home': () => {
     for (const m of maps()) {
       for (const core of m.cores) {
-        const home = core.team === 0 ? MAP.home : turned(MAP.home)
+        const home = core.team === 0 ? planOf(m).home : turned(m, planOf(m).home)
         const kinds = m.nodes.filter((n) => !n.contested && touches(n, home)).map((n) => n.kind)
         check(`home has what it needs: ${kinds}`, kinds.filter((k) => k === 'gold').length >= 2 && (['rock', 'forest', 'iron', 'coal'] as const).every((kind) => kinds.includes(kind)))
       }
@@ -60,11 +108,13 @@ export const map: Scenarios = {
   },
 
   'from the start a Team sees enough of its iron and coal to dig there': () => {
+    const three = TEAMS.flatMap((team) => [person(team), person(team), person(team)])
     for (let seed = 0; seed < 40; seed++) {
-      const world = createWorld(seed, [person(0), person(1)])
+      const setup = seed % 2 ? three : [person(0), person(1)]
+      const world = createWorld(seed, setup)
       const match = matchFrom(world)
-      for (const id of [0, 1] as const) {
-        const known = knownFrom(match.view(id as number as PlayerId), world.map)
+      for (const id of TEAMS) {
+        const known = knownFrom(match.view(setup.findIndex((player) => player.team === id) as PlayerId), world.map)
         known.me.picks.push('bigCrew')
         for (const [kind, digger] of [['iron', 'ironMine'], ['coal', 'coalPit']] as const) {
           const spots = world.map.nodes.filter((node) => node.kind === kind).flatMap((node) => tilesOf(node))
@@ -76,7 +126,7 @@ export const map: Scenarios = {
 
   'nothing on a map overlaps or hangs off the edge': () => {
     for (const m of maps()) {
-      const all: Area[] = [...m.nodes, ...m.rocks, ...m.cores, ...m.camps.map((c) => ({ x: c.x - 1, y: c.y - 1, w: 3, h: 3 }))]
+      const all = everythingOn(m)
       all.forEach((a, i) => {
         check(`${key(a)} is on the map`, a.x >= 0 && a.y >= 0 && a.x + a.w <= m.width && a.y + a.h <= m.height)
         for (const b of all.slice(i + 1)) check(`${key(a)} and ${key(b)} are apart`, !touches(a, b))

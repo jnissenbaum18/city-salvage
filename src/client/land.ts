@@ -106,10 +106,14 @@ function paintGrass(g: G, world: { width: number; height: number }, cores: reado
   g.drawImage(made, 0, 0, made.width * COARSE, made.height * COARSE)
 }
 
+/** For each square pixel of map, so that a bigger one is no barer. */
+const TUFTS = 5200 / (3200 * 2000)
+
 /** Grass, a few flowers, and stones. */
 function paintTufts(g: G, world: { width: number; height: number }, cores: readonly Point[]): void {
   const blades = [new Path2D(), new Path2D()] as const
-  for (let i = 0; i < 5200; i++) {
+  const many = Math.round(world.width * world.height * TUFTS)
+  for (let i = 0; i < many; i++) {
     const at = { x: scatter(i + 0.11) * world.width, y: scatter(i * 1.7 + 0.4) * world.height }
     if (cores.some((core) => Math.hypot(at.x - core.x, at.y - core.y) < WORN - 20)) continue
     const kind = scatter(i * 3.3)

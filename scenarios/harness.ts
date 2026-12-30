@@ -64,6 +64,7 @@ export const put = (at: Body, to: Point): void => {
   at.y = to.y
   at.post = { x: to.x, y: to.y }
 }
+/** Of the map for up to two a Team. On the bigger one it's only a place. */
 export const MIDDLE: Point = { x: WORLD.width / 2, y: WORLD.height / 2 }
 export const away = distance
 

@@ -10,6 +10,9 @@ const DETAIL = 1 // canvas pixels for each map pixel: any other has to be stretc
 const PATCH: Record<MapNode['kind'], string> = { gold: '#b98f2a', rock: '#9a9688', forest: '#5f7a42', iron: '#8a5a44', coal: '#4c4e52' }
 const LUMP: Record<Exclude<MapNode['kind'], 'forest'>, string> = { gold: '#ffd23f', rock: '#aaa79d', iron: '#d8744a', coal: '#1d2027' }
 
+/** For each square pixel of map, so that a bigger one is no barer. */
+const SPLOTCHES = 260 / (3200 * 2000)
+
 const scatter = (n: number): number => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
   return x - Math.floor(x)
@@ -25,7 +28,8 @@ export function paintSimpleLand(map: GameMap): HTMLCanvasElement {
   g.fillStyle = '#87a663'
   g.fillRect(0, 0, world.width, world.height * SLANT)
 
-  for (let i = 0; i < 260; i++) {
+  const many = Math.round(world.width * world.height * SPLOTCHES)
+  for (let i = 0; i < many; i++) {
     g.fillStyle = i % 2 ? 'rgba(168,196,120,.16)' : 'rgba(98,132,76,.14)'
     const radius = 50 + scatter(i * 3.1) * 120
     g.beginPath()
