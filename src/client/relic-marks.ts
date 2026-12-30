@@ -20,6 +20,8 @@ const RELIC_SIGNS: Readonly<Record<RelicKind, Sign>> = { weak: 'shard', strong: 
 /** Half as wide as its picture, on the map. */
 const SIZE: Readonly<Record<RelicKind, number>> = { weak: 15, strong: 27 }
 const UP: Readonly<Record<RelicKind, number>> = { weak: 30, strong: 40 }
+/** So much higher while somebody stands on it, clear of their name. */
+const OVER_NAME = 52
 /** As last seen, out of sight. */
 const FADED = 0.55
 
@@ -83,7 +85,7 @@ export function drawRelicSpots(g: G, { view, champion }: Known, viewAt: number, 
 }
 
 /** Where its picture is, in the map's own pixels as drawn. It floats, so that monsters round it don't hide it. */
-const floats = ({ kind, x, y }: SeenRelic, now: number): { x: number; y: number } => ({ x, y: y * SLANT - UP[kind] + Math.sin(now / 500) * 3 })
+const floats = ({ kind, x, y, grab }: SeenRelic, now: number): { x: number; y: number } => ({ x, y: y * SLANT - UP[kind] - (grab ? OVER_NAME : 0) + Math.sin(now / 500) * 3 })
 
 export function drawRelics(g: G, { view }: Known, now: number): void {
   for (const relic of view.relics) {
