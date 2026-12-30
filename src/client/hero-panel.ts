@@ -178,7 +178,7 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
         return [
           tipped(step, `Next: ${GEAR[next].name}`, () => [
             ...gearLines(next),
-            costRow(dealFor(you.gear, next, view.base.relics > 0).price, { gold: you.gold, goods: view.base }),
+            costRow(dealFor(you.gear, next, view.base.relics > 0, you.relics).price, { gold: you.gold, goods: view.base }),
             problem(why),
             doing(why ? 'Click for the Shop' : 'Click to buy it now'),
           ]),

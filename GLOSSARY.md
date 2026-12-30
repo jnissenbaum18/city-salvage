@@ -107,7 +107,7 @@ The Player who gets the kept half of an XP reward: the owner of the building tha
 _Avoid_: Item owner, producer tag
 
 **Gear**:
-What makes a Champion stronger, bought and combined at the Shop. It's basic, middle or top, and each of the last two is made of two others, which the Champion has to hold first. A Champion holds four pieces and keeps them when it dies. A weak Relic is a piece too, found and never bought.
+What makes a Champion stronger, bought and combined at the Shop. It's basic, middle or top, and each of the last two is made of two others, which the Champion has to hold first, and still does what they did. A Champion holds four pieces and keeps them when it dies. A weak Relic is a piece too, found and never bought.
 _Avoid_: Item (that's what a Belt carries), loadout, weapon and armor levels
 
 **Relic**:

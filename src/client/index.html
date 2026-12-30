@@ -547,7 +547,9 @@
   #shop .it > .face { border: 2px solid #dfe4ea; }
   #shop .gains { display: flex; justify-content: center; gap: calc(16 * var(--u)); font-weight: 700; white-space: nowrap; }
   #shop .gains svg { width: 1em; height: 1em; margin-right: .3em; vertical-align: -.12em; fill: #f1f3f5; }
-  #shop .says { max-width: calc(430 * var(--u)); color: #c3cad3; font-weight: 500; line-height: 1.32; text-align: center; text-wrap: balance; }
+  #shop .sayings { display: grid; gap: calc(4 * var(--u)); }
+  #shop .says { max-width: calc(440 * var(--u)); color: #c3cad3; font-weight: 500; line-height: 1.25; }
+  #shop .says b { margin-right: .3em; color: #f1f3f5; font-weight: 700; }
   #shop .forge { display: flex; align-items: center; gap: .5em; font-weight: 700; }
   #shop .forge img { width: 1.8em; height: 1.8em; object-fit: contain; }
   #shop .acts { display: flex; gap: calc(10 * var(--u)); align-self: stretch; }
@@ -576,7 +578,7 @@
     #shop .words { font-size: 14px; }
     #shop :is(.place, .over > .relic, .close) { width: 22px; height: 22px; }
     #shop .close { font-size: 12px; }
-    #shop .counter { gap: 12px; min-height: 263px; }
+    #shop .counter { gap: 12px; min-height: 306px; }
     #shop .shelf { grid-template-columns: repeat(4, 80px); padding: 4px 0; }
     #shop .shelf:nth-last-child(2) { border: 0; }
     #shop .shelf .face { margin-bottom: 5px; }
@@ -598,7 +600,8 @@
     #shop .it { gap: 2px; --face-of: 46px; }
     #shop .it > .called { font-size: 14px; }
     #shop .gains { gap: 10px; }
-    #shop .says { max-width: 400px; line-height: 1.25; }
+    #shop .sayings { gap: 1px; }
+    #shop .says { max-width: 420px; line-height: 1.2; }
     #shop .acts .buy { height: 25px; font-size: 12px; }
     #shop .acts .request { width: 25px; height: 25px; }
     #shop .pin { width: 24px; height: 24px; }

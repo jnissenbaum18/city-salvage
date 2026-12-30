@@ -2,7 +2,7 @@
 
 import { ticks, type PlayerId, type Point } from '../src/sim/basics.ts'
 import { ABILITIES, MADE } from '../src/sim/content/abilities.ts'
-import { GAINS, GEAR, GEAR_IDS, SHOP, SHOP_GEAR, SUGGESTED, TOP_GEAR, type GearId, type Held } from '../src/sim/content/gear.ts'
+import { GAINS, GEAR, GEAR_IDS, SHOP, SHOP_GEAR, SUGGESTED, TOP_GEAR, type Effects, type GearId, type Held } from '../src/sim/content/gear.ts'
 import { HERO, HEROES } from '../src/sim/content/heroes.ts'
 import { bodyOf } from '../src/sim/content/kinds.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
@@ -130,7 +130,7 @@ export const shop: Scenarios = {
   },
 
   'a bigger piece uses up its parts': () => {
-    same('with both', dealFor(having('sharpEdge', 'thickCoat'), 'redGrip'), { price: { ...dealFor([], 'sharpEdge').price, gold: 250, iron: 15 }, uses: [0, 1], missing: [] })
+    same('with both', dealFor(having('sharpEdge', 'thickCoat'), 'redGrip'), { price: { ...dealFor([], 'sharpEdge').price, gold: 250, iron: 15 }, uses: [0, 1], missing: [], along: null })
     same('all that is left to pay for one', [wholePrice([], 'redGrip').gold, wholePrice(having('quickBand', 'redGrip', 'thickCoat'), 'emberShell').gold], [650, 850])
 
     const it = yard()
@@ -272,12 +272,17 @@ export const shop: Scenarios = {
     near('so', waitOf('stepJump', [], having('teamBanner', 'swiftTalon', 'guardPlate')), 24, 1e-9)
   },
 
-  'a top piece does what its parts did, and the same effect never counts twice': () => {
+  'an upgrade does all that its parts did, and theirs, and the same effect never counts twice': () => {
     same('Ember Shell heals', effectIn('emberShell', 'leech'), GEAR.redGrip.effects!.leech)
     same('and guards', effectIn('emberShell', 'guard'), GEAR.guardPlate.effects!.guard)
     same('Swift Talon follows up', effectIn('swiftTalon', 'followUp'), GEAR.twinBlade.effects!.followUp)
     same('Team Banner guards', effectIn('teamBanner', 'guard'), GEAR.guardPlate.effects!.guard)
-    same('a middle one does not do what its parts did', effectIn('redGrip', 'opener'), undefined)
+    for (const id of GEAR_IDS) for (const part of GEAR[id].from) {
+      for (const effect of Object.keys(GEAR[part].effects ?? {}) as (keyof Effects)[]) check(`${id} keeps the ${effect} of ${part}`, effectIn(id, effect) !== undefined)
+      if (GEAR[part].button) same(`${id} keeps the button of ${part}`, GEAR[id].button?.of, GEAR[part].button!.of)
+    }
+    same('of a part of a part', effectIn('emberShell', 'opener'), GEAR.sharpEdge.effects!.opener)
+    same('and nothing else', effectIn('teamBanner', 'leech'), undefined)
     same('twice the same is once', effectOf(having('sharpEdge', 'sharpEdge'), 'opener'), GEAR.sharpEdge.effects!.opener)
   },
 
@@ -326,6 +331,8 @@ export const shop: Scenarios = {
     it.me.health = 100
     it.me.hitAt = it.world.tick
     it.me.readyAt = 0
+    // or the Sharp Edge in it would count too
+    it.me.struckAt = it.world.tick
     strike(it.world, it.me, giant)
     it.me.readyAt = Infinity
     same('not before', it.me.health, 100)
@@ -337,6 +344,8 @@ export const shop: Scenarios = {
     const it = middle('twinBlade')
     const giant = foe(it, aside(40))
     const plain = damageOf(it.world, it.me)
+    // or the Sharp Edge in it would count too
+    it.me.struckAt = it.world.tick
     same('without one', [blow(it, giant).amount, blow(it, giant).slows], [plain, undefined])
     it.ask({ type: 'cast', slot: 'w', to: MIDDLE })
     const hit = blow(it, giant)
@@ -347,8 +356,7 @@ export const shop: Scenarios = {
     it.ask({ type: 'cast', slot: 'w', to: MIDDLE })
     it.world.tick += ticks(4)
     near('not after 4 seconds', blow(it, giant).amount, plain, 1e-6)
-    // with a Sharp Edge as well, both shares add up
-    give(it, 'sharpEdge')
+    // the Sharp Edge in it as well, and both shares add up
     it.player().ready.w = 0
     it.ask({ type: 'cast', slot: 'w', to: MIDDLE })
     it.world.tick += ticks(5) - ticks(1.5)
@@ -524,7 +532,7 @@ export const shop: Scenarios = {
     rich(it)
     same('a middle one before a basic one', nextToward(shopper(), 'emberShell'), 'redGrip')
     for (const top of TOP_GEAR) {
-      for (const start of [[], ['stepBoots'], ['sharpEdge', 'thickCoat', 'quickBand'], ['weakRelic'], TOP_GEAR.filter((it) => it !== top).slice(0, 1)] as GearId[][]) {
+      for (const start of [[], ['stepBoots'], ['sharpEdge', 'thickCoat', 'quickBand'], ['weakRelic'], TOP_GEAR.filter((it) => it !== top).slice(0, 1), TOP_GEAR.filter((it) => it !== top)] as GearId[][]) {
         it.player().gear = having(...start)
         let bought = 0
         for (; bought < 9 && !held(it).includes(top); bought++) {
@@ -543,20 +551,32 @@ export const shop: Scenarios = {
     }
   },
 
-  // both parts of a top one have to be held at once, and the second takes its own two parts besides the first
-  'making a top piece takes three places, so with two others held it starts with selling one': () => {
+  // both parts of a top one have to be held at once, and the second takes its own two parts besides the first: one place more than there is
+  'with no place left for the last basic part, it is bought along with its piece, so all three top ones fit': () => {
     const it = yard()
     it.stand('forge', it.spot(1, 1))
     rich(it)
-    it.player().gear = having('emberShell', 'swiftTalon')
+    it.player().gear = having('emberShell', 'swiftTalon', 'guardPlate', 'quickBand')
     const shopper = () => shopperFrom(knownFrom(it.match.view(BLUE), it.world.map))
-    for (let i = 0; i < 2; i++) same('a part', it.ask({ type: 'buyGear', gear: nextToward(shopper(), 'teamBanner') }), [])
-    same('one middle', it.ask({ type: 'buyGear', gear: nextToward(shopper(), 'teamBanner') }), [])
-    same('one part more', it.ask({ type: 'buyGear', gear: nextToward(shopper(), 'teamBanner') }), [])
-    same('and no further', it.ask({ type: 'buyGear', gear: nextToward(shopper(), 'teamBanner') }), ['You can only hold 4. Combine or sell some first'])
-    it.ask({ type: 'sellGear', gear: 'swiftTalon' })
-    for (let i = 0; i < 3; i++) it.ask({ type: 'buyGear', gear: nextToward(shopper(), 'teamBanner') })
-    same('with one sold', held(it), ['emberShell', 'teamBanner'])
+    same('no place for it', it.ask({ type: 'buyGear', gear: 'quickBand' }), ['You can only hold 4. Combine or sell some first'])
+    same('what to buy next', nextToward(shopper(), 'teamBanner'), 'stepBoots')
+    const deal = dealFor(held(it).map((gear) => ({ gear, paid: 0 })), 'stepBoots')
+    same('its price and the part', [deal.price.gold, deal.price.planks, deal.along], [GEAR.stepBoots.gold + GEAR.quickBand.gold, 20, 'quickBand'])
+    it.player().gold = deal.price.gold - 50
+    check('not without gold for both', whyNotGear(shopper(), 'stepBoots') !== null)
+    rich(it)
+    const { gold } = it.player()
+    same('bought', it.ask({ type: 'buyGear', gear: 'stepBoots' }), [])
+    near('both paid', it.player().gold, gold - deal.price.gold, 1)
+    same('and the top one', it.ask({ type: 'buyGear', gear: 'teamBanner' }), [])
+    same('all three', held(it), ['emberShell', 'swiftTalon', 'teamBanner'])
+
+    it.player().gear = having('emberShell', 'swiftTalon', 'quickBand')
+    same('with a place left it comes first', it.ask({ type: 'buyGear', gear: 'stepBoots' }), ['Needs another Quick Band first'])
+    it.player().gear = having('emberShell', 'swiftTalon', 'guardPlate', 'thickCoat')
+    same('with neither part, no', it.ask({ type: 'buyGear', gear: 'stepBoots' }), ['Needs 2 Quick Bands first'])
+    it.player().gear = having('emberShell', 'swiftTalon', 'guardPlate', 'thickCoat')
+    same('nor a middle part', it.ask({ type: 'buyGear', gear: 'teamBanner' }), ['Needs Step Boots first'])
   },
 
   'the server takes only Gear there is': () => {
@@ -579,16 +599,18 @@ export const shop: Scenarios = {
     check('a jump says how far', effectTexts('stepBoots').some((text) => text.includes(String(MADE.stepJump.jump))))
     for (const id of GEAR_IDS) check(`${id} in a few words`, GEAR_SHORT[id].length > 10 && GEAR_SHORT[id].length <= 60)
     check('one word for a barrier', GEAR_IDS.every((id) => ![GEAR_SHORT[id], ...effectTexts(id)].join().includes('shield')))
-    same('what the best keep', TOP_GEAR.map((id) => gearSays(id).at(-1)), [
-      'Keeps the healing from attacks of Red Grip, and the barrier of Guard Plate',
-      'Keeps the stronger, slowing attack after an ability of Twin Blade, and the jump of Step Boots',
-      'Keeps the barrier of Guard Plate',
+    const by = (id: GearId) => gearSays(id).map((it) => GEAR[it.by].name)
+    same('each by the name of the piece that brings it', [by('sharpEdge'), by('stepBoots'), ...TOP_GEAR.map(by)], [
+      ['Sharp Edge'], ['Step Boots', 'Quick Band'],
+      ['Ember Shell', 'Red Grip', 'Guard Plate', 'Sharp Edge', 'Thick Coat', 'Quick Band'],
+      ['Swift Talon', 'Twin Blade', 'Step Boots', 'Sharp Edge', 'Quick Band'],
+      ['Team Banner', 'Guard Plate', 'Thick Coat', 'Quick Band'],
     ])
     same('its keys are its own', new Set(Object.values(GEAR_KEYS)).size, Object.keys(GEAR_KEYS).length)
   },
 
   'the Shop has every piece on a shelf with its tier, and knows what each goes into and is made of': () => {
-    same('all, parts first', shelves().map((shelf) => shelf.map((id) => GEAR[id].tier)), [Array(3).fill('basic'), Array(4).fill('middle'), Array(3).fill('top')])
+    same('all, the best on top', shelves().map((shelf) => shelf.map((id) => GEAR[id].tier)), [Array(3).fill('top'), Array(4).fill('middle'), Array(3).fill('basic')])
     same('a basic one goes into', goesInto('quickBand'), ['twinBlade', 'guardPlate', 'stepBoots'])
     same('a middle one', goesInto('guardPlate'), ['emberShell', 'teamBanner'])
     same('a top one', goesInto('teamBanner'), [])

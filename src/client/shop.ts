@@ -9,7 +9,7 @@ import type { Price } from '../sim/shared/prices.ts'
 import type { Purpose } from '../sim/shared/requests.ts'
 import { countHeld, dealFor, nextToward, openedBy, rulesFor, shopperFrom, whyEnough, whyNotGear, whyNotSell, worthOf, type Shopper } from '../sim/shared/shop.ts'
 import { button, createPanel, el, type Child } from './dom.ts'
-import { gainRow, gainSigns, gearLines, gearPicture, GEAR_SHORT, gearSays } from './gear-pictures.ts'
+import { gainRow, gainSigns, gearLines, gearPicture, GEAR_SHORT, gearSayings } from './gear-pictures.ts'
 import type { Aim, Goal } from './goal.ts'
 import { ownerLook, type Look } from './look.ts'
 import { capital, costRow, itemIcon, picture } from './pieces.ts'
@@ -25,9 +25,9 @@ export const canShop = (known: Known): boolean => {
   return shopper.near && SHOP_GEAR.some((gear) => !whyNotGear(shopper, gear))
 }
 
-/** What's on each shelf, from parts to the best. */
+/** What's on each shelf, the best on top: things are built up to it, as beside the shelves. */
 export const shelves = (): GearId[][] =>
-  Object.keys(TIERS).map((tier) => SHOP_GEAR.filter((gear) => GEAR[gear].tier === tier)).filter((shelf) => shelf.length > 0)
+  Object.keys(TIERS).reverse().map((tier) => SHOP_GEAR.filter((gear) => GEAR[gear].tier === tier)).filter((shelf) => shelf.length > 0)
 
 /** What it's a part of. */
 export const goesInto = (gear: GearId): GearId[] => SHOP_GEAR.filter((it) => GEAR[it].from.includes(gear))
@@ -45,7 +45,7 @@ export function feedsOf(shopper: Shopper, gear: GearId): Feed[] {
     const before = from.slice(0, i).filter((it) => it === part).length
     return { kind: 'part', gear: part, has: countHeld(shopper.held, part) > before }
   })
-  const { price } = dealFor(shopper.held, gear, shopper.opened)
+  const { price } = dealFor(shopper.held, gear, shopper.opened, shopper.relics)
   const opens = openedBy(gear)
   const isKey = (good: (typeof GOODS)[number]): boolean => opens[good] !== undefined
   const goods = [...GOODS].filter((good) => price[good] > 0).sort((a, b) => Number(isKey(a)) - Number(isKey(b)))
@@ -94,7 +94,7 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
   function onShelf(shopper: Shopper, gear: GearId, shown: GearId, next: GearId | null): HTMLElement {
     const held = countHeld(shopper.held, gear)
     const can = !whyNotGear(shopper, gear)
-    const { price } = dealFor(shopper.held, gear, shopper.opened)
+    const { price } = dealFor(shopper.held, gear, shopper.opened, shopper.relics)
     const signs = el('span', 'signs')
     signs.append(...gainSigns(gear).map(signOf))
     const made = piece(gear, `${held ? 'got' : ''} ${can ? 'can' : ''} ${gear === shown ? 'shown' : ''}`,
@@ -111,7 +111,7 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
 
   function feed(shopper: Shopper, it: Feed, gear: GearId): HTMLElement {
     if (it.kind === 'part') {
-      const { price } = dealFor(shopper.held, it.gear, shopper.opened)
+      const { price } = dealFor(shopper.held, it.gear, shopper.opened, shopper.relics)
       return piece(it.gear, `feed ${it.has ? 'got' : ''}`, it.has ? owned() : gold(price.gold, shopper.gold < price.gold), it.has && tick())
     }
     if (it.kind === 'relic') return tipped(slot('Relic', relicPicture('strong'), it.has, it.has ? 'in Core' : 'none'), 'The strong Relic', () => relicLines('strong'))
@@ -150,7 +150,7 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
 
   function buy(shopper: Shopper, gear: GearId, next: boolean): HTMLElement {
     const why = whyNotGear(shopper, gear)
-    const { price } = dealFor(shopper.held, gear, shopper.opened)
+    const { price, along } = dealFor(shopper.held, gear, shopper.opened, shopper.relics)
     const label = next ? el('span', 'which', GEAR[gear].name) : null
     label?.prepend(gearPicture(gear))
     const full = whyEnough(shopper.held, gear)
@@ -159,7 +159,8 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
     for (const part of [...cost.children].slice(1)) if (!part.classList.contains('short')) part.remove()
     const made = button(`buy ${why ? '' : 'can'}`, once({ type: 'buyGear', gear }), next ? 'Next' : full ? 'Owned' : 'Buy', label, !full && cost)
     made.dataset['buy'] = next ? 'next' : 'this'
-    return tipped(made, `${next ? 'Next' : 'Buy'}: ${GEAR[gear].name}`, () => [problem(why), !why && doing('Click to buy it')])
+    return tipped(made, `${next ? 'Next' : 'Buy'}: ${GEAR[gear].name}`, () => [
+      along && el('span', '', `With ${GEAR[along].name}, which you have no place left for`), problem(why), !why && doing('Click to buy it')])
   }
 
   function chosen(known: Known, shopper: Shopper, gear: GearId, next: GearId | null, look: Look, aim: Aim | null): HTMLElement {
@@ -169,12 +170,12 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
     const face = el('span', 'face')
     face.append(gearPicture(gear))
     const it = el('div', 'it', el('b', 'called', name, countHeld(shopper.held, gear) > 0 && tick(countHeld(shopper.held, gear))), face)
-    const needs = goodsOnly(dealFor(shopper.held, gear, shopper.opened).price)
+    const needs = goodsOnly(dealFor(shopper.held, gear, shopper.opened, shopper.relics).price)
     const purpose: Purpose = { type: 'gear', gear }
     const forge = rulesFor(gear).forge && !shopper.forge && !whyEnough(shopper.held, gear)
     const made = el('div', `chosen ${tier}`,
       into.length > 0 && el('div', 'line into', ...into.map((up) => piece(up, countHeld(shopper.held, up) ? 'got' : '', null))),
-      el('div', 'about', it, gainRow(gear), ...gearSays(gear).map((text) => el('span', 'says', text))),
+      el('div', 'about', it, gainRow(gear), el('div', 'sayings', ...gearSayings(gear))),
       from.length > 0 && el('div', 'line from', ...from),
       forge && el('span', 'forge short', picture(buildingPicture('forge', look)), 'Needs a Forge, an Engineer building'),
       !isFound(gear) && el('div', 'acts',
@@ -247,12 +248,12 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
     const focused = box.contains(document.activeElement) ? { ...(document.activeElement as HTMLElement).dataset } : null
     // gold changes all the time, so only what it changes counts
     const short = SHOP_GEAR.map((gear) => {
-      const { price } = dealFor(held, gear, opened)
+      const { price } = dealFor(held, gear, opened, relics)
       return [shopper.gold < price.gold, ...GOODS.map((good) => shopper.goods[good] < price[good])].map(Number).join('')
     })
     const stock = GOODS.filter((good) => GEAR[shown].goods?.[good] || openedBy(shown)[good]).map((good) => shopper.goods[good])
     show([near, forge, held, relics, opened, short, stock, shown, next, aim && [aim.goal, aim.pinned], look, isSimple(),
-      askState(known, goodsOnly(dealFor(held, shown, opened).price), { type: 'gear', gear: shown })], () => {
+      askState(known, goodsOnly(dealFor(held, shown, opened, relics).price), { type: 'gear', gear: shown })], () => {
       const shut = button('close', close, '✕')
       tipped(shut, 'Close (0)')
       const place = el('span', `place ${near ? 'near' : 'away'}`, picture(buildingPicture('core', look)))
