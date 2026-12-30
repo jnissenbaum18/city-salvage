@@ -18,6 +18,7 @@ import { ownerLook } from './look.ts'
 import { gearKey, gearLines, gearPicture, secondsLeft, waitIn } from './gear-pictures.ts'
 import type { Goal } from './goal.ts'
 import { costRow, keyOf, meter, picture, sign, tile } from './pieces.ts'
+import { carriedTile } from './relic-marks.ts'
 import { canShop } from './shop.ts'
 import { isSimple } from './stamps.ts'
 import { bodyPicture } from './talent-icons.ts'
@@ -126,13 +127,18 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
         el('span', '', 'It heals quickly beside your Core'),
       ])
 
-      showHolds([you.gear, me.picks], () => {
+      showHolds([you.gear, you.relics, me.picks], () => {
         waits = waits.filter(({ of }) => (SLOTS as readonly string[]).includes(of))
         const open = (): void => {
           controls.toggleShop()
           changed()
         }
         return Array.from({ length: SHOP.holds }, (_, i): Child => {
+          if (i >= SHOP.holds - you.relics) return carriedTile((picture) => {
+            const made = tile('relic', open)
+            made.append(picture)
+            return made
+          })
           const id = you.gear[i]?.gear
           if (!id) return tipped(tile('none', open), 'Room for Gear', () => [doing('Sold in the Shop (0)')])
           const { name: called, button } = GEAR[id]
@@ -172,7 +178,7 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
         return [
           tipped(step, `Next: ${GEAR[next].name}`, () => [
             ...gearLines(next),
-            costRow(dealFor(you.gear, next).price, { gold: you.gold, goods: view.base }),
+            costRow(dealFor(you.gear, next, view.base.relics > 0).price, { gold: you.gold, goods: view.base }),
             problem(why),
             doing(why ? 'Click for the Shop' : 'Click to buy it now'),
           ]),

@@ -16,6 +16,7 @@ function lifeOf(event: Event): number {
   if (event.type === 'shot') return 160
   if (event.type === 'fell') return 500
   if (event.type === 'landed') return 600
+  if (event.type === 'relic') return 900
   return 400
 }
 
@@ -118,6 +119,12 @@ function drawOne(g: CanvasRenderingContext2D, event: Event, part: number): void 
       g.fillRect(event.at.x - 6, y - 2, 12, 4)
       return
     }
+    case 'relic':
+      g.strokeStyle = `rgba(95,240,223,${1 - part})`
+      g.lineWidth = 7 * (1 - part) + 1
+      ring(g, event.at.x, event.at.y, (event.kind === 'strong' ? 110 : 55) * (0.3 + 0.7 * part))
+      g.stroke()
+      return
     case 'fell':
       g.fillStyle = `rgba(245,240,225,${0.6 * (1 - part)})`
       ring(g, event.at.x, event.at.y, (event.kind === 'core' ? 70 : event.kind === 'tower' ? 45 : 14) * (0.6 + part))

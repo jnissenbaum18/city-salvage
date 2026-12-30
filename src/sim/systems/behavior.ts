@@ -4,7 +4,7 @@
 //   attack-move  walks there, fighting what it meets
 //   hold         keeps its place, and fights only what's in reach
 //   attack       that one thing, for as long as its Team can see it, or remembers it if it's a building
-//   idle         fights what comes near, then goes back to where it was left
+//   idle         fights what comes near, then goes back to where it was left. On a Relic it stays on it, and fights only what's in reach
 //   work         a Champion building or repairing, then its owner's next site
 //   hand in      a Champion carrying its inventory into a building
 //   trade        a Champion moving chosen things between its inventory and a building
@@ -26,6 +26,7 @@ import { inReach, isEnemy, keepsToItself, strike } from './combat.ts'
 import { gapTo, SAME, snap, wins } from './geometry.ts'
 import { handIn, pickUp, reachesInto, trade } from './inventory.ts'
 import { halt, type Trip } from './movement.ts'
+import { staysForRelic } from './relics.ts'
 import { healOf, isBuilt, reachOf, speedOf } from './stats.ts'
 import { patientsOf } from './upgrades.ts'
 import { canSee } from './vision.ts'
@@ -65,6 +66,12 @@ function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
   }
   if (bodyOf(body.kind).heal && task.do !== 'move') {
     actHealer(world, body, team, trips)
+    return
+  }
+  if (task.do === 'idle' && staysForRelic(world, body)) {
+    // going after someone would start it over
+    if (body.destination || body.errand) halt(body)
+    strikeFromHere(world, body, team)
     return
   }
   if (task.do === 'hold') {

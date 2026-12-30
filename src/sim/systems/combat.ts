@@ -14,6 +14,7 @@ import { failSafe } from './turrets.ts'
 import { effectsOn } from './formations.ts'
 import { gapTo, SAME } from './geometry.ts'
 import { spill } from './inventory.ts'
+import { dropRelics, strongAppears } from './relics.ts'
 import { rewardBigMonster, rewardKill, rewardLoot, standingsOf } from './rewards.ts'
 import { damageOf, picked, rateOf, reachOf, slowsFor, splashOf } from './stats.ts'
 import { alsoShot, coverFriends } from './upgrades.ts'
@@ -254,10 +255,14 @@ function settleUp(world: World, victim: Entity, killer: Hit, standings: ReturnTy
     big.fallen++
     big.backAt = world.tick + ticks(TUNING.bigMonster.back)
     big.lastKilledBy = killer.team
+    if (big.fallen === 1) strongAppears(world)
   }
   if (killer.player !== null) world.players.get(killer.player)!.stats.kills++
   if (victim.owner === null) return
   const owner = world.players.get(victim.owner)!
-  if (victim.shape === 'body' && bodyOf(victim.kind).role === 'champion') championFell(world, owner)
+  if (victim.shape === 'body' && bodyOf(victim.kind).role === 'champion') {
+    championFell(world, owner)
+    dropRelics(world, owner, victim)
+  }
   else if (victim.shape === 'building' || bodyOf(victim.kind).role !== 'turret') owner.stats.lost++
 }

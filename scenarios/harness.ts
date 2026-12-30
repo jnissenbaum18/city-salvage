@@ -38,6 +38,7 @@ export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed 
   world.map.rocks = []
   world.map.nodes = []
   world.camps = []
+  world.relics = []
   world.waves.nextAt = Infinity
   for (const [id, entity] of world.entities) if (entity.shape === 'body' && !isHero(entity.kind)) world.entities.delete(id)
   refreshTerrain(world)
@@ -47,6 +48,7 @@ export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed 
 /** A world for walking in: nothing in it hurts anything. */
 export function peaceful(world: World): World {
   world.camps = []
+  world.relics = []
   world.waves.nextAt = Infinity
   for (const [id, entity] of world.entities) {
     if (entity.shape === 'body' && !isHero(entity.kind)) world.entities.delete(id)

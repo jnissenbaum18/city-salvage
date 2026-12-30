@@ -99,12 +99,12 @@ The Player who gets the kept half of an XP reward: the owner of the building tha
 _Avoid_: Item owner, producer tag
 
 **Gear**:
-What makes a Champion stronger, bought and combined at the Shop. It's basic, middle or top, and each of the last two is made of two others. A Champion holds four pieces and keeps them when it dies.
-_Avoid_: Item (that's what a Belt carries), Relic, loadout, weapon and armor levels
+What makes a Champion stronger, bought and combined at the Shop. It's basic, middle or top, and each of the last two is made of two others. A Champion holds four pieces and keeps them when it dies. A weak Relic is a piece too, found and never bought.
+_Avoid_: Item (that's what a Belt carries), loadout, weapon and armor levels
 
 **Relic**:
-What strong Camps drop, to be carried to the Core, where it helps a whole Team make top Gear. Not built yet.
-_Avoid_: Gear (that's what the Shop sells), artifact, trinket
+What a Champion takes by standing still on it for a second. There are three in a match. A **weak Relic** lies in one easy Camp on each side until that's cleared, and is Gear of its own from then on. The **strong Relic** comes to the middle when the big monster first falls. A Champion carries it to its Core, where it opens top Gear for the whole Team without the steel, and drops it when it dies.
+_Avoid_: Artifact, trinket, orb
 
 **Shop**:
 Where Gear is bought, combined and sold. It's at a Team's own Core, for a Champion beside it, and can be looked at from anywhere.

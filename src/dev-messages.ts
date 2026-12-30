@@ -5,6 +5,7 @@ import type { Numbers } from './dev-numbers.ts'
 import type { EntityId, PlayerId, Point, TeamId } from './sim/basics.ts'
 import { GEAR_IDS, type GearId } from './sim/content/gear.ts'
 import { HEROES, type HeroKind } from './sim/content/heroes.ts'
+import { RELIC_KINDS, type RelicKind } from './sim/content/relics.ts'
 import { BODY_KINDS, BUILDING_KINDS, type Kind } from './sim/content/kinds.ts'
 import { UNIT_KINDS, type UnitKind } from './sim/content/upgrades.ts'
 import { DIRS, type Dir } from './sim/shared/tiles.ts'
@@ -42,6 +43,9 @@ export type DevAct =
   | { type: 'dropGear'; who: PlayerId[]; at: number | null }
   /** Gives the next upgrade for a kind of Unit, or takes the last back. Null is every kind. */
   | { type: 'upgrade'; who: PlayerId[]; kind: UnitKind | null; take: boolean }
+  /** Puts one on the ground, or the strong one into their Teams' Cores or out of them. */
+  | { type: 'relic'; kind: RelicKind; to: Point }
+  | { type: 'coreRelic'; who: PlayerId[]; has: boolean }
   /** Every ability, and whatever Gear waits for, can be used at once: now, or all the time. */
   | { type: 'ready'; who: PlayerId[] }
   | { type: 'quick'; who: PlayerId[]; on: boolean }
@@ -123,6 +127,8 @@ const ACTS: Parameters<typeof tagged<DevAct>>[0] = {
   gear: { who, gear: oneOf<GearId>(...GEAR_IDS) },
   dropGear: { who, at: orNull(whole(0, 20)) },
   upgrade: { who, kind: orNull(oneOf<UnitKind>(...UNIT_KINDS)), take: yes },
+  relic: { kind: oneOf<RelicKind>(...RELIC_KINDS), to: point },
+  coreRelic: { who, has: yes },
   ready: { who },
   quick: { who, on: yes },
   free: { who, on: yes },

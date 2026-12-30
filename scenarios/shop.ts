@@ -2,7 +2,7 @@
 
 import { ticks, type PlayerId, type Point } from '../src/sim/basics.ts'
 import { ABILITIES, MADE } from '../src/sim/content/abilities.ts'
-import { GAINS, GEAR, GEAR_IDS, SHOP, SUGGESTED, TOP_GEAR, type GearId, type Held } from '../src/sim/content/gear.ts'
+import { GAINS, GEAR, GEAR_IDS, SHOP, SHOP_GEAR, SUGGESTED, TOP_GEAR, type GearId, type Held } from '../src/sim/content/gear.ts'
 import { HERO, HEROES } from '../src/sim/content/heroes.ts'
 import { bodyOf } from '../src/sim/content/kinds.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
@@ -65,8 +65,8 @@ const foe = (it: Yard, at: Point, kind: 'grunt' | 'giant' | 'catapult' = 'giant'
 
 export const shop: Scenarios = {
   'every piece of Gear is made of two of the tier below, makes a Champion stronger, and does something besides': () => {
-    const below = { basic: [], middle: ['basic', 'basic'], top: ['middle', 'middle'] }
-    for (const id of GEAR_IDS) {
+    const below = { basic: [], middle: ['basic', 'basic'], top: ['middle', 'middle'], found: [] }
+    for (const id of SHOP_GEAR) {
       const { tier, from, gold, gains, effects, button, goods } = GEAR[id]
       same(`${id} is made of`, from.map((part) => GEAR[part].tier), below[tier])
       check(`${id} is after its parts`, from.every((part) => GEAR_IDS.indexOf(part) < GEAR_IDS.indexOf(id)))
@@ -179,7 +179,7 @@ export const shop: Scenarios = {
     near('gold', it.player().gold, 9000 - 1900, 1)
   },
 
-  'a top one is opened by 20 steel, in one place, until there are Relics': () => {
+  'a top one is opened by 20 steel, in one place, without a strong Relic': () => {
     for (const id of GEAR_IDS) same(id, openedBy(id), GEAR[id].tier === 'top' ? { steel: 20 } : {})
     check('and no recipe asks for it itself', GEAR_IDS.every((id) => !GEAR[id].goods?.steel))
     const it = yard()
@@ -536,7 +536,7 @@ export const shop: Scenarios = {
     same('colors', new Set(looks.map(({ color }) => color)).size, GEAR_IDS.length)
     for (const id of GEAR_IDS) {
       for (const gain of GAINS) if (GEAR[id].gains[gain]) check(`${id} ${gain}`, gainText(id).includes(`${Math.round(GEAR[id].gains[gain]! * 100)}%`))
-      check(`${id} says what it does`, effectTexts(id).length > 0 && effectTexts(id).every((text) => /\d/.test(text) || text.startsWith('Killing')))
+      if (SHOP_GEAR.includes(id)) check(`${id} says what it does`, effectTexts(id).length > 0 && effectTexts(id).every((text) => /\d/.test(text) || text.startsWith('Killing')))
     }
     check('a jump says how far', effectTexts('stepBoots').some((text) => text.includes(String(MADE.stepJump.jump))))
     same('its keys are its own', new Set(Object.values(GEAR_KEYS)).size, Object.keys(GEAR_KEYS).length)
@@ -544,8 +544,8 @@ export const shop: Scenarios = {
 
   'the Shop has a place for every piece, parts to the left of what they make, and knows what belongs together': () => {
     const { places, width, height } = treePlaces()
-    same('all', [...places.keys()].sort(), [...GEAR_IDS].sort())
-    for (const id of GEAR_IDS) {
+    same('all', [...places.keys()].sort(), [...SHOP_GEAR].sort())
+    for (const id of SHOP_GEAR) {
       const at = places.get(id)!
       check(`${id} is inside`, at.x >= 0.5 && at.x <= width - 0.5 && at.y >= 0.5 && at.y <= height - 0.5)
       for (const part of GEAR[id].from) check(`${part} before ${id}`, places.get(part)!.x < at.x)

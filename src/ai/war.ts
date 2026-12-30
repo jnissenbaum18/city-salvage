@@ -14,6 +14,7 @@ import { breaksBases, isChampion, useAbilities, useGear } from './heroes.ts'
 import { placeToLook } from './explore.ts'
 import { form, formOuting } from './formations.ts'
 import { populationOf, staysHome, type Look } from './mind.ts'
+import { carryHome, seekRelic } from './relics.ts'
 import { AI } from './tuning.ts'
 import { meetWave, waitForWave } from './waves.ts'
 
@@ -247,10 +248,12 @@ export function commandChampion(look: Look): void {
     if (distance(champion, atlas.core) > rules.homeWithin) send({ type: 'move', to: fromHome(atlas, 120, 0) })
     return
   }
+  if (carryHome(look)) return
   if (threat) {
     if (look.idle(champion)) send({ type: 'attackMove', to: { x: threat.x, y: threat.y } })
     return
   }
+  if (seekRelic(look)) return
   const builders = view.entities.some((it) => it.team === you.team && it.kind === 'builder')
   const fighting = enemies.some((it) => distance(it, champion) < rules.nearby)
   if (!builders && !fighting) {

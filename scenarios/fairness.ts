@@ -5,6 +5,7 @@ import { HEROES, type HeroKind } from '../src/sim/content/heroes.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
 import type { GearId } from '../src/sim/content/gear.ts'
 import { abilityOn } from '../src/sim/shared/gear.ts'
+import { putRelic } from '../src/sim/systems/relics.ts'
 import { giveGear } from '../src/sim/systems/shop.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
@@ -110,6 +111,25 @@ export const fairness: Scenarios = {
       for (const player of world.players.values()) used += Object.keys(player.gearReady).length
     }
     check('they used them, so this tested something', used > 20)
+  },
+
+  'and with Relics to grab, carry and drop': () => {
+    let used = 0
+    for (let seed = 50; seed < 56; seed++) {
+      const world = mirroredMatch(seed, 2, seed % 2 ? 'warCry' : 'dash', 90, HEROES, (world) => {
+        const { width, height } = worldSize(world.map)
+        for (const player of world.players.values()) player.relics = player.place
+        for (const [kind, dx, dy] of [['strong', 60, 0], ['weak', 0, 90], ['weak', 130, -60]] as const)
+          for (const side of [1, -1]) putRelic(world, kind, { x: width / 2 + side * dx, y: height / 2 + side * dy })
+      })
+      const { width, height } = worldSize(world.map)
+      const places = (turned: boolean) => world.relics.map(({ kind, x, y }) => `${kind} ${turned ? width - x : x} ${turned ? height - y : y}`).sort()
+      same(`map ${seed}: Relics on the ground`, places(true), places(false))
+      const [one, other] = ([0, 1] as const).map((team) => [world.teams[team].relics, [...world.players.values()].filter((p) => p.team === team).map((p) => [p.relics, p.gear.length])])
+      same(`map ${seed}: and with each Team`, other, one)
+      used += world.teams[0].relics + [...world.players.values()].filter((p) => p.gear.length).length
+    }
+    check('some were taken, so this tested something', used > 0)
   },
 
   'and in a normal match': () => {

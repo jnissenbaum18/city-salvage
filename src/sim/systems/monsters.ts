@@ -12,6 +12,7 @@ import { addBody, type Body, type CampState, type Entity, type World } from '../
 import { fight } from './behavior.ts'
 import { seconds } from './combat.ts'
 import { gapTo, SAME, wins } from './geometry.ts'
+import { freeRelic } from './relics.ts'
 import { middleOf } from './stats.ts'
 import { halt, type Trip } from './movement.ts'
 
@@ -47,8 +48,10 @@ export function tickBigMonster(world: World): void {
 export function tickCamps(world: World): void {
   for (const camp of world.camps) {
     if (camp.monsters.some((id) => world.entities.has(id))) continue
-    if (camp.backAt === null) camp.backAt = world.tick + ticks(RULES.campBack)
-    else if (world.tick >= camp.backAt && !occupied(world, camp)) fillCamp(world, camp)
+    if (camp.backAt === null) {
+      camp.backAt = world.tick + ticks(RULES.campBack)
+      freeRelic(world, camp)
+    } else if (world.tick >= camp.backAt && !occupied(world, camp)) fillCamp(world, camp)
   }
 }
 

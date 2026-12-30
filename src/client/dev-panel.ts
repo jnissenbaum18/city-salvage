@@ -7,6 +7,7 @@ import {
 import { findNumbers, GAME_NUMBERS, numberAt, numbersAsText, useNumbers, type GameNumber, type Numbers } from '../dev-numbers.ts'
 import type { PlayerId, Point, TeamId } from '../sim/basics.ts'
 import { HEROES } from '../sim/content/heroes.ts'
+import { RELIC_KINDS, RELIC_NAMES } from '../sim/content/relics.ts'
 import { BODY_KINDS, bodyOf, BUILDING_KINDS, kindOf, type BodyKind, type BuildingKind, type Kind } from '../sim/content/kinds.ts'
 import { UNIT_KINDS, type UnitKind } from '../sim/content/upgrades.ts'
 import { boughtOf, saysOf, upgradesOf } from '../sim/shared/upgrades.ts'
@@ -17,6 +18,7 @@ import { bestItems, devItems, dropItem, heldItems, SHOP_REACH } from './dev-item
 import { button, createPanel, el, refreshPanels, type Child } from './dom.ts'
 import { sideLook, TEAM_LOOK } from './look.ts'
 import { picture } from './pieces.ts'
+import { relicLines, relicPicture } from './relic-marks.ts'
 import type { Selection } from './selection.ts'
 import type { State } from './state.ts'
 import { bodyPicture, buildingPicture } from './talent-icons.ts'
@@ -222,6 +224,8 @@ export function createDevPanel({ onOff, over, canvas, camera, state, selection, 
     const hero = view.players.find((player) => player.id === who[0])!.hero
     const held = heldItems(view).map((it, i) =>
       it ? small(it.name, true, it.picture(), () => send(dropItem(who, i)), [...it.about(), 'Click to take it away']) : el('span', 'dev-tile small', el('span', 'tile none')))
+    // only your own Team's is known here
+    const opened = teamOf(view) === view.you.team && view.base.relics > 0
     const every = who.every((id) => dev.quick.includes(id))
     const free = who.every((id) => dev.free.includes(id))
     const anywhere = SHOP_REACH in dev.numbers
@@ -229,6 +233,10 @@ export function createDevPanel({ onOff, over, canvas, camera, state, selection, 
       doIt(text, { type: 'practice', target: what }, tip, "Stands still, never hits back, and heals once you've left it alone for 4 seconds. Computer players are frozen")
     return [
       ...tiers,
+      row('On the map', ...RELIC_KINDS.map((kind) => small(RELIC_NAMES[kind], aim.holds(RELIC_NAMES[kind]), relicPicture(kind), () => aim.take({
+        kind: null, name: RELIC_NAMES[kind], picture: null, place: (to) => send({ type: 'relic', kind, to }),
+      }), [...relicLines(kind), 'Then click the map']))),
+      row('In the Core', choice('Strong Relic', opened, () => send({ type: 'coreRelic', who, has: true }), "Put a strong Relic into their Team's Core", 'Top items need no steel'), doIt('None', { type: 'coreRelic', who, has: false }, 'Take it out again')),
       mine ? row('Held', ...held) : null,
       row('Items', choice('Best three', false, () => bestItems(who, hero).forEach(send), 'All three top ones', 'In place of what they hold'), doIt('None', dropItem(who, null), 'Take them all away')),
       row('Abilities',
@@ -463,7 +471,7 @@ export function createDevPanel({ onOff, over, canvas, camera, state, selection, 
     if (tab === 'numbers') return numbersList(dev)
     const { gear } = view.you
     const heroes = view.players.map(({ hero, level }) => [hero, level])
-    showBody([tab, who, count, BODY_KINDS.filter((kind) => aim.holds(kindOf(kind).name)), BUILDING_KINDS.filter((kind) => aim.holds(kindOf(kind).name)), aim.holds('Champion here'),
+    showBody([tab, who, count, BODY_KINDS.filter((kind) => aim.holds(kindOf(kind).name)), BUILDING_KINDS.filter((kind) => aim.holds(kindOf(kind).name)), aim.holds('Champion here'), RELIC_KINDS.map((kind) => aim.holds(RELIC_NAMES[kind])), view.base.relics,
       tab === 'items' ? dev : { ...dev, meter: null }, gear, heroes, view.teamLevels],
     () => (tab === 'items' ? itemsTab(view, dev) : tab === 'add' ? addTab(view) : tab === 'give' ? giveTab(view) : matchTab(view, dev)))
   }

@@ -2,7 +2,7 @@
 //
 //   public        Levels, Team levels, talents, Champion deaths
 //   once seen     the ground: Nodes, rocks and Camp places, by tile
-//   by sight      whatever stands or moves, how built it is, what's on a Belt or the ground
+//   by sight      whatever stands or moves, how built it is, what's on a Belt or the ground, and Relics, which stay as last seen
 //   the Team's    its store of goods, what's inside its buildings, and its Players' Gear (which the other Team sees on a Champion in sight)
 //   the Player's  gold, XP, inventory, population, Rally points, what removing a building gives back, where they're going,
 //                 and their army's upgrades (which everyone sees on a Unit in sight)
@@ -15,6 +15,7 @@ import type { FormationKind } from './content/formations.ts'
 import { eachGood, GOODS, type Counts, type Good, type Item } from './content/items.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Cost, type Kind } from './content/kinds.ts'
 import type { GearId, GearWait, Held } from './content/gear.ts'
+import type { RelicKind } from './content/relics.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { worldSize, type Grid } from './map/shape.ts'
@@ -61,6 +62,8 @@ export type Seen = {
   upgrades?: number
   /** Champions only. */
   gear?: GearId[]
+  /** Champions only: strong Relics it carries. */
+  relics?: number
   /** Buildings only. */
   dir?: Dir
   /** 0 to 1. */
@@ -117,6 +120,9 @@ export type Result = {
 /** Your Team's Wreckage, and any other in sight. */
 export type SeenWreck = { id: EntityId; kind: BuildingKind; team: TeamId; x: number; y: number; dir: Dir }
 
+/** A Relic on the map, as last seen. `grab` is of one in sight: which Team's Champion stands still on it, and since when. */
+export type SeenRelic = { id: EntityId; kind: RelicKind; x: number; y: number; guarded: boolean; inSight: boolean; grab: { team: TeamId; since: number } | null }
+
 export type View = {
   tick: number
   test: CombatTest
@@ -138,11 +144,13 @@ export type View = {
     gear: Held[]
     gearReady: Partial<Record<GearWait, number>>
     upgrades: Upgrades
+    /** Strong Relics you carry. */
+    relics: number
     abilities: Loadout
     ready: Record<Slot, number>
   }
   /** Your Team's own. */
-  base: Record<Good, number> & { room: number; xp: number; nextTeamLevel: number | null; trophies: number; buffUntil: number; breakingUntil: number }
+  base: Record<Good, number> & { room: number; xp: number; nextTeamLevel: number | null; trophies: number; /** Strong Relics in its Core. */ relics: number; buffUntil: number; breakingUntil: number }
   /** Public: when it's due or that it's here, and who killed the last. */
   bigMonster: { here: boolean; backAt: number; fallen: number; lastKilledBy: TeamId | null }
   /** When the next wave sets out is public. Where from is only said of your own Team's, around that time. */
@@ -156,6 +164,7 @@ export type View = {
   /** What lies on ground in sight, by tile. */
   lying: { tile: number; item: Item; count: number }[]
   wrecks: SeenWreck[]
+  relics: SeenRelic[]
   bolts: { x: number; y: number; dx: number; dy: number; width: number; ability: AbilityKind; team: TeamId }[]
   meteors: { x: number; y: number; landsAt: number; team: TeamId }[]
   /** Abilities on the ground: your Team's, and the other's in sight that don't hide. */
@@ -215,6 +224,14 @@ export function viewFor(world: World, id: PlayerId): View {
   }
   wrecks.sort((a, b) => a.id - b.id)
 
+  const relics: SeenRelic[] = []
+  for (const [relic, { kind, x, y, guarded }] of team.knownRelics) {
+    const inSight = canSeePoint(map, team, { x, y })
+    const grab = inSight ? world.relics.find((it) => it.id === relic)?.grab : null
+    relics.push({ id: relic, kind, ...rounded({ x, y }), guarded, inSight, grab: grab ? { team: grab.team, since: grab.since } : null })
+  }
+  relics.sort((a, b) => a.id - b.id)
+
   const champion = championOf(world, id)
   const task = champion?.task
   const going = task?.do === 'move' || task?.do === 'attackMove' || task?.do === 'pickUp' ? task.to : null
@@ -239,6 +256,7 @@ export function viewFor(world: World, id: PlayerId): View {
       gear: player.gear.map((held) => ({ ...held })),
       gearReady: { ...player.gearReady },
       upgrades: { ...player.upgrades },
+      relics: player.relics,
       abilities: { ...player.abilities },
       ready: { ...player.ready },
     },
@@ -248,6 +266,7 @@ export function viewFor(world: World, id: PlayerId): View {
       xp: Math.floor(team.xp),
       nextTeamLevel: nextTeam === undefined ? null : nextTeam * team.size,
       trophies: team.trophies,
+      relics: team.relics,
       buffUntil: team.buffUntil > world.tick ? team.buffUntil : 0,
       breakingUntil: team.breakingUntil > world.tick ? team.breakingUntil : 0,
     },
@@ -267,6 +286,7 @@ export function viewFor(world: World, id: PlayerId): View {
     remembered,
     lying,
     wrecks,
+    relics,
     bolts: world.bolts
       .filter((bolt) => bolt.team === team.id || canSeePoint(map, team, bolt))
       .map((bolt) => ({ ...rounded(bolt), dx: Math.round(bolt.dx), dy: Math.round(bolt.dy), width: bolt.width, ability: bolt.ability, team: bolt.team })),
@@ -320,7 +340,7 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
     if (bodyOf(entity.kind).role === 'army') seen.upgrades = boughtOf(world.players.get(owner!)?.upgrades ?? {}, entity.kind)
     if (bodyOf(entity.kind).role === 'army') seen.formed = (team === to.id ? inFormation(world, entity) : formed.has(id)) ? entity.formation : null
     const player = owner === null || bodyOf(entity.kind).role !== 'champion' ? null : world.players.get(owner)
-    if (player) Object.assign(seen, carriedBy(player))
+    if (player) Object.assign(seen, carriedBy(player), { relics: player.relics })
     return seen
   }
   seen.dir = entity.dir

@@ -5,7 +5,7 @@ import { levelFor, playsRoles, withComputers } from '../src/ai/computers.ts'
 import { DIFFICULTY } from '../src/ai/tuning.ts'
 import { setUpPlayers, startMatch } from '../src/server/matches.ts'
 import { kinOf } from '../src/client/shop.ts'
-import { SUGGESTED } from '../src/sim/content/gear.ts'
+import { isFound, SUGGESTED } from '../src/sim/content/gear.ts'
 import { BODIES, bodyOf, BUILDINGS } from '../src/sim/content/kinds.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
@@ -118,7 +118,9 @@ export const ai: Scenarios = {
     const buys = () => sent.filter(({ player, order }) => player === 0 && order.type === 'buyGear').length
     same('nothing from out there', buys(), 0)
     run(200)
-    const { gear, hero } = world.players.get(0 as PlayerId)!
+    const { gear: held, hero } = world.players.get(0 as PlayerId)!
+    // it may have found a weak Relic by now, which nobody buys
+    const gear = held.filter((it) => !isFound(it.gear))
     const { parts } = kinOf(SUGGESTED[hero][0]!)
     check(`it has ${gear.map((it) => it.gear).join() || 'nothing'}`, gear.length > 0 && gear.every((it) => parts.has(it.gear) || it.gear === SUGGESTED[hero][0]))
     // every one it holds was made of no more than its parts

@@ -9,6 +9,7 @@ import { eachGood, type Counts, type Good, type Item } from './content/items.ts'
 import { bodyOf, buildingOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
 import type { CampKind } from './content/map.ts'
 import type { GearWait, Held } from './content/gear.ts'
+import type { RelicKind } from './content/relics.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { WAVES } from './content/waves.ts'
@@ -23,6 +24,7 @@ import { priced, type Price } from './shared/prices.ts'
 import { startingUnits } from './shared/starting.ts'
 import { areaOf, indexOf, onGrid, tilesOf, type Dir } from './shared/tiles.ts'
 import type { Upgrades } from './shared/upgrades.ts'
+import { hideRelics } from './systems/relics.ts'
 import { isBuilt, lookOf, maxHealthOf, refreshHealth } from './systems/stats.ts'
 
 type OnMap = {
@@ -220,6 +222,8 @@ export type Player = {
   gearReady: Partial<Record<GearWait, number>>
   /** Bought for their army: shared/upgrades.ts. */
   upgrades: Upgrades
+  /** Strong Relics it carries, each in one of the places for Gear. The Champion drops them as it falls. */
+  relics: number
   inventory: Counts
   /** Where their new Army Units go. */
   rally: Point
@@ -246,6 +250,10 @@ export type Team = {
   xp: number
   goods: Record<Good, number>
   trophies: number
+  /** Strong Relics in its Core, for good. */
+  relics: number
+  /** Where it last saw each Relic that's on the map. */
+  knownRelics: Map<EntityId, KnownRelic>
   /** Until this tick it hits harder, for the big monster. */
   buffUntil: number
   /** And until this one, harder still against buildings. */
@@ -332,6 +340,8 @@ export type Happening =
   /** An ability on the ground going off. */
   | { type: 'burst'; ability: AbilityKind; at: Point; radius: number; team: TeamId }
   | { type: 'healed'; at: Point; team: TeamId }
+  /** Grabbed, or put into the Core. */
+  | { type: 'relic'; kind: RelicKind; at: Point; team: TeamId }
   | { type: 'alarm'; at: Point; kind: Kind; team: TeamId; owner: PlayerId | null }
 
 /** What a Team saw of them. */
@@ -343,6 +353,12 @@ export type Witnessed =
 export type BigMonster = { id: EntityId | null; backAt: number; fallen: number; lastKilledBy: TeamId | null }
 
 export type CampState = { at: Point; kind: CampKind; forward: number; monsters: EntityId[]; backAt: number | null }
+
+/** A Relic on the map. `guarded` while its Camp hasn't been cleared: nobody can take it until then. It has a new id each time it's put down. */
+export type Relic = Point & { id: EntityId; kind: RelicKind; guarded: boolean; grab: Grab | null; /** Who was told they have no place for it. */ told: PlayerId[] }
+/** Who is standing still on it, where, and since when. */
+export type Grab = Point & { by: EntityId; team: TeamId; since: number }
+export type KnownRelic = Point & { kind: RelicKind; guarded: boolean }
 
 export type World = {
   tick: number
@@ -359,6 +375,7 @@ export type World = {
   lying: Map<number, Item[]>
   wrecks: Map<EntityId, Wreck>
   camps: CampState[]
+  relics: Relic[]
   bigMonster: BigMonster
   /** When the next wave sets out for both bases, and how many have. */
   waves: { nextAt: number; sent: number }
@@ -407,6 +424,8 @@ export function createWorld(
       size,
       xp: 0,
       trophies: 0,
+      relics: 0,
+      knownRelics: new Map(),
       buffUntil: 0,
       breakingUntil: 0,
       goods: eachGood((good) => TUNING.start.goods[good] * more),
@@ -430,7 +449,7 @@ export function createWorld(
     standing: new Array<Building | null>(tileCount(map)).fill(null),
     lying: new Map(),
     wrecks: new Map(),
-    camps: [], heals: [],
+    camps: [], relics: [], heals: [],
     bigMonster: { id: null, backAt: ticks(TUNING.bigMonster.first), fallen: 0, lastKilledBy: null },
     waves: { nextAt: ticks(WAVES.first), sent: 0 },
     bolts: [], meteors: [], zones: [], hits: [], happened: [],
@@ -461,6 +480,7 @@ export function createWorld(
       gear: [],
       gearReady: {},
       upgrades: {},
+      relics: 0,
       inventory: {},
       champion: 0 as EntityId,
       rally: fromCore(world, team, TUNING.rally.ahead, TUNING.rally.aside[place]!),
@@ -481,6 +501,7 @@ export function createWorld(
     const at = areaCentre(map, { x: camp.x, y: camp.y, w: 1, h: 1 })
     world.camps.push({ at, kind: camp.kind, forward: at.x < middle ? 1 : -1, monsters: [], backAt: null })
   }
+  hideRelics(world)
   return world
 }
 

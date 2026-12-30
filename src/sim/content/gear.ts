@@ -12,6 +12,7 @@ export type GearId =
   | 'sharpEdge' | 'thickCoat' | 'quickBand'
   | 'redGrip' | 'twinBlade' | 'guardPlate' | 'stepBoots'
   | 'emberShell' | 'swiftTalon' | 'teamBanner'
+  | 'weakRelic'
 
 export type Goods = Readonly<Partial<Record<Good, number>>>
 
@@ -20,8 +21,10 @@ export type TierRules = { most: number; forge: boolean; goods: Goods }
 export const TIERS = {
   basic: { most: 2, forge: false, goods: {} },
   middle: { most: 1, forge: false, goods: {} },
-  // What opens a top one. It's to be a strong Relic in the Core, or this steel instead (Peter, 30 Dec): `openedBy` in shared/shop.ts is where the Relic will count.
+  // What opens a top one: this steel, or a strong Relic in the Core instead (Peter, 30 Dec; `openedBy` in shared/shop.ts)
   top: { most: 1, forge: true, goods: { steel: 20 } },
+  // never sold, and made into nothing: a weak Relic, from a Camp. There are two in a match, and nothing stops one Champion from having both
+  found: { most: 2, forge: false, goods: {} },
 } as const satisfies Record<string, TierRules>
 export type Tier = keyof typeof TIERS
 
@@ -67,6 +70,8 @@ export type Gear = {
   /** On top of its parts. */
   gold: number
   goods?: Goods
+  /** What it sells for, when that isn't a share of what was paid. */
+  sells?: number
   gains: Readonly<Partial<Record<Gain, number>>>
   /** A top one also keeps its parts' effects, unless it has a better one of its own. Their gains go. */
   effects?: Effects
@@ -107,9 +112,16 @@ export const GEAR: Readonly<Record<GearId, Gear>> = {
     name: 'Team Banner', tier: 'top', from: ['guardPlate', 'stepBoots'], gold: 600, goods: { planks: 40, iron: 20 },
     gains: { health: 0.25, speed: 0.12, sooner: 0.2 }, button: { of: 'jump', ability: 'bannerJump' },
   },
+
+  // better than a basic one, not as good as a middle one, and of use to every hero (Peter, 30 Dec)
+  weakRelic: { name: 'Weak Relic', tier: 'found', from: [], gold: 0, sells: 75, gains: { damage: 0.12, health: 0.12 } },
 }
 /** Parts before what's made of them, so the last of two is the better one. */
 export const GEAR_IDS = Object.keys(GEAR) as GearId[]
+/** Whether it's found on the map and never sold. */
+export const isFound = (id: GearId): boolean => GEAR[id].tier === 'found'
+/** What the Shop sells. */
+export const SHOP_GEAR = GEAR_IDS.filter((id) => !isFound(id))
 export const TOP_GEAR = GEAR_IDS.filter((id) => GEAR[id].tier === 'top')
 
 /** The buttons' abilities, made of the usual parts (content/abilities.ts). */

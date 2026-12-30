@@ -17,6 +17,7 @@ import { centreOf, indexOf, tilesOf, tileUnder, type Dir, type Tile } from '../.
 import { seconds, landHits } from '../../sim/systems/combat.ts'
 import { tickBigMonster } from '../../sim/systems/monsters.ts'
 import { halt } from '../../sim/systems/movement.ts'
+import { layRelic } from '../../sim/systems/relics.ts'
 import { refreshHealth, roomFor } from '../../sim/systems/stats.ts'
 import { setUpgrades } from '../../sim/systems/upgrades.ts'
 import {
@@ -291,6 +292,12 @@ export function actOn(world: World, act: DevAct): string | null {
         for (const kind of act.kind ? [act.kind] : UNIT_KINDS)
           setUpgrades(world, player, kind, Math.max(0, Math.min(MOST_UPGRADES, boughtOf(player.upgrades, kind) + (act.take ? -1 : 1))))
       })
+    case 'relic':
+      layRelic(world, act.kind, act.to)
+      return null
+    case 'coreRelic':
+      for (const team of teamsOf(world, who)) team.relics = Number(act.has)
+      return null
     case 'picked': return treat(world, act.how, act.ids)
     case 'clear':
       clear(world, act.what)

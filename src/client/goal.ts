@@ -25,7 +25,7 @@ export function createGoal() {
       const next = nextToward(shopper, goal)
       return {
         goal, pinned: goal === pinned, next, why: whyNotGear(shopper, next),
-        done: 1 - dealFor(shopper.held, goal).price.gold / dealFor([], goal).price.gold,
+        done: 1 - dealFor(shopper.held, goal, shopper.opened).price.gold / dealFor([], goal).price.gold,
       }
     },
     /** Pinning it again takes the pin out. */
