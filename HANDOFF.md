@@ -32,6 +32,19 @@
 | Camps and inventories | the same | Up to 18 Camps that come back in 40 seconds, and buildings you see inside and drag items in and out of | The dragging works for James. Camps not commented on |
 | 3v3 demo, first part | `train-at-core`, `monster-waves`, `bigger-map`, `talent-tree` (PRs 46, 47, 51, 57) | The Core trains one of each Unit at a time, waves attack both bases from 4:00, 3v3 and up is played on 120 by 75 tiles, and the talent page is a tree with a label on every talent | **Not yet.** Peter played it and approved the merge, 29 Dec |
 | 3v3 demo, second part | `dev-in-game`, one PR in place of 45 and 67 to 72 | Ten items for the Hero in three tiers, with 4 places. Relics from strong Camps and one weak one. Three upgrades for each kind of Unit, beside training. Formations, number keys for each kind, and a start of 6 Grunts and 4 Archers. A black map until it's explored. Solid Nodes: iron and coal as pits, the rest as mounds. Dev mode in every match. Invite friends. Five right-click options, with Arrows as the default. Click or point at anything for details, a Remove button, a forged cursor, and a limit on zooming out | **Not yet.** Peter tried parts of it and approved the merge, 30 Dec |
+| Team requests | `team-requests` | Asking teammates for goods, gold or defense with Alt-click or a button, and answering On it or Can't. [What it built](#what-team-requests-built) | **Not yet** |
+
+### What team requests built
+
+[Ticket 76](https://github.com/jnissenbaum18/city-salvage/issues/76), 30 Dec, on `team-requests`. Alt-click what you're short of, or press the gold button on it, and teammates see who needs what at the left edge. Alt-click the ground, a building, a Belt or the minimap to ask for defense there.
+
+- **The rules are `systems/requests.ts`,** the numbers `TUNING.requests`, and who may answer `helpersOf` in `shared/requests.ts`. That's the one place to change when Players have Roles. Until then it's every other person on the Team.
+- **A Request is never free text.** What it's for is named (`Purpose`), so nobody can put words on a teammate's screen.
+- **What the numbers mean:** what's in Team storage counts once, for everyone asking for that good. Two people who want the same building want one.
+- **What makes a good, and what's still to be built,** are read from the recipes in `content/kinds.ts`.
+- **To ask from another panel:** `controls.askFor(need, count, purpose)` for one thing, `controls.askForAll(price, purpose)` for everything a price is short of, or `askButton` in `client/requests.ts` for the button.
+- **Claude's calls, for Peter to check:** gold can be asked for too. Defense is met once whoever is on it has had a Champion or army Unit there for 10 seconds with no enemy in sight. A Player has three Requests at once at most.
+- **Not built:** computer teammates don't answer, so with only those there's no button.
 
 ### What the new look built
 
@@ -109,7 +122,7 @@ The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pus
 | Smoothing | [The list below](#for-the-smoothing-pass-after-the-refactor) |
 | Balance | Waits for James. See [Balance](#balance-left-for-future-passes) |
 | Retire the prototype | After a scored playtest says the rewrite is at least as good |
-| Later | Team requests, PvP polish, permanent hosting, security |
+| Later | PvP polish, permanent hosting, security |
 
 ### Known gaps
 
@@ -395,7 +408,6 @@ Of the 13 found in phase 2's review, 1, 3, 5 to 12 were fixed while finishing th
 
 ## Next, not in the PvE rewrite
 
-- **Team requests** (Peter, 23 Dec): see the [spec](docs/ideas/2026-12-22-hero-army-factory-spec.md#next-idea-team-requests-not-built-23-dec-2026). Peter plays James's version before it's built.
 - **PvP polish**, permanent hosting and security. Basic multiplayer comes straight after the rebuild.
 
 ## The prototype is not the spec here

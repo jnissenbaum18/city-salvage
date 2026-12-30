@@ -50,6 +50,14 @@ _Avoid_: Scanner, Mapped, Observed
 Ground that something of the Team's has seen at least once. It stays explored. What lies on it (Nodes, rocks, Camps) is found tile by tile, and until then the Team isn't told of it.
 _Avoid_: Discovered, revealed, Mapped
 
+**Request**:
+What a Player asks their teammates for: goods or gold they're short of, or defense of a place. Only their own Team ever learns of it. Two for the same good are one. It ends when it's met, taken back, or left unanswered for 45 seconds.
+_Avoid_: Ping, call, order
+
+**Answer**:
+"On it" or "Can't", from a teammate, to a Request. After "On it" the Request stays until it's met or taken back.
+_Avoid_: Accept, decline, reply
+
 ### Before a match
 
 **Room**:
@@ -201,6 +209,10 @@ _Avoid_: Delivery, tick
 **Belt**:
 A tile that moves one item along. It never earns anything.
 _Avoid_: Conveyor, pipe
+
+**Belt line**:
+Every Belt, Splitter and Underpass an item on one of them could have come along or could go on to. Asking for defense of one Belt lights up all of it.
+_Avoid_: Supply line, conveyor
 
 **Splitter**:
 A tile that shares items evenly between the belts leading away from it.

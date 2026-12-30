@@ -11,6 +11,7 @@ const NOISES = {
   cast: [{ pitch: 500, seconds: 0.16, wave: 'triangle', loud: 0.07, to: 1100 }],
   boom: [{ pitch: 110, seconds: 0.4, wave: 'sawtooth', loud: 0.06, to: 26 }],
   good: [{ pitch: 520, seconds: 0.12, wave: 'triangle', loud: 0.07 }, { pitch: 780, seconds: 0.2, wave: 'triangle', loud: 0.07, after: 0.11 }],
+  asked: [{ pitch: 660, seconds: 0.09, wave: 'triangle', loud: 0.07 }, { pitch: 660, seconds: 0.16, wave: 'triangle', loud: 0.07, after: 0.13 }],
   no: [{ pitch: 150, seconds: 0.13, wave: 'square', loud: 0.025 }],
   alarm: [{ pitch: 640, seconds: 0.15, wave: 'square', loud: 0.03 }, { pitch: 480, seconds: 0.18, wave: 'square', loud: 0.03, after: 0.17 }],
   monster: [{ pitch: 70, seconds: 0.9, wave: 'sawtooth', loud: 0.09, to: 45 }],
@@ -65,6 +66,9 @@ export function createSound(settings: SettingsStore) {
     for (const { bad } of view.told) play(bad ? 'no' : 'good')
     if (before && view.bigMonster.here && !before.bigMonster.here) play('monster')
     if (before && view.wave.coming && !before.wave.coming) play('monster')
+    // a teammate asks for something. Your own you've just pressed
+    const asked = view.requests.filter(({ asks }) => asks.some(({ by }) => by !== view.you.player)).map(({ id }) => id)
+    if (before && asked.some((id) => !before!.requests.some((it) => it.id === id))) play('asked')
     before = view
     for (const event of view.events) {
       if (event.type === 'alarm') play('alarm')

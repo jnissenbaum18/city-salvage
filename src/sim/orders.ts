@@ -13,6 +13,8 @@ import type { UnitKind } from './content/upgrades.ts'
 import { standingSpot } from './map/paths.ts'
 import { keepsFacing, marchTogether, rowsFor, wayTo } from './shared/sending.ts'
 import { abilityOn } from './shared/gear.ts'
+import type { Need, Purpose } from './shared/requests.ts'
+import { boughtOf } from './shared/upgrades.ts'
 import type { Dir, Tile } from './shared/tiles.ts'
 import { cast, moves, pressGear } from './systems/abilities.ts'
 import { build, buildLine, clearWreck, needsWork, remove, repair } from './systems/building.ts'
@@ -21,6 +23,7 @@ import { make, reachesInto, trade } from './systems/inventory.ts'
 import { snap, wins } from './systems/geometry.ts'
 import { halt, setOff, type Trip } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
+import { answer, ask, askDefense, gotIt, unask } from './systems/requests.ts'
 import { asSent, changeFormation, lags } from './systems/regroup.ts'
 import { buyGear, sellGear } from './systems/shop.ts'
 import { buyUpgrade } from './systems/upgrades.ts'
@@ -69,6 +72,14 @@ export type Order =
   /** What's carried and set down, made into the inventory. */
   | { type: 'make'; kind: BuildingKind; count: number }
   | { type: 'pickUp'; to: Point }
+  /** Of teammates: `count` is as many as it takes in all, or without `for`, how many more. */
+  | { type: 'ask'; need: Need; count: number; for: Purpose | null }
+  /** For defense of a place, or of a building of their Team's. A Belt stands for its whole line. */
+  | { type: 'askDefense'; to: Point; at?: EntityId }
+  /** On it, or can't. */
+  | { type: 'answer'; request: number; can: boolean }
+  /** Their own part of it. */
+  | { type: 'unask'; request: number }
 
 /** Orders with the same key replace each other within a tick. Null never replaces. */
 export function orderKey(order: Order): string | null {
@@ -138,6 +149,7 @@ export function applyOrder(world: World, from: PlayerId, order: Order): void {
   if (order.type !== 'move' && order.type !== 'attackMove' && order.type !== 'attack' && order.type !== 'stop' && order.type !== 'hold') {
     const why = doOther(world, player, order)
     if (why) tellPlayer(world, from, why)
+    else gotFor(world, player, order)
     return
   }
   let bodies = whoFor(world, from, order.units)
@@ -179,6 +191,14 @@ export function applyOrder(world: World, from: PlayerId, order: Order): void {
   }
 }
 
+/** What was just paid for needs no more asking for. A building's is ended where it's put down: systems/building.ts. */
+function gotFor(world: World, player: Player, order: Order): void {
+  if (order.type === 'train') gotIt(world, player, { type: 'train', kind: order.kind })
+  else if (order.type === 'upgrade') gotIt(world, player, { type: 'upgrade', kind: order.kind, which: boughtOf(player.upgrades, order.kind) - 1 })
+  else if (order.type === 'buyGear') gotIt(world, player, { type: 'gear', gear: order.gear })
+  else if (order.type === 'make') gotIt(world, player, { type: 'build', kind: order.kind })
+}
+
 /** What a Champion keeps in mind on its way to one building. */
 const MOST_MOVES = 20
 
@@ -204,6 +224,10 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
       changeFormation(world, player.team, whoFor(world, player.id, order.units), order.formation, order.together)
       return null
     }
+    case 'ask': return ask(world, player, order.need, order.count, order.for)
+    case 'askDefense': return askDefense(world, player, order.to, order.at)
+    case 'answer': return answer(world, player, order.request, order.can)
+    case 'unask': return unask(world, player, order.request)
     case 'gift': return gift(world, player, order.player, order.gold)
     case 'work':
     case 'handIn': {

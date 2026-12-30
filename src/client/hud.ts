@@ -21,6 +21,7 @@ import { panelsFor, roleOf } from './panels.ts'
 import { createPicked } from './picked.ts'
 import { keyOf, sign, tile } from './pieces.ts'
 import type { Selection } from './selection.ts'
+import { createRequests } from './requests.ts'
 import { createShop } from './shop.ts'
 import { createSides } from './sides.ts'
 import { createTips, doing, tipped } from './tips.ts'
@@ -92,7 +93,8 @@ export function createHud({ controls, selection, send, again, lobby, changed, lo
     changed()
   }, changed)
   const tips = createTips(find('tip'))
-  const topBar = createTopBar()
+  const topBar = createTopBar(controls)
+  const requests = createRequests(find('requests'), { send, look, teams })
   const crew = createCrew({ controls, selection, changed, look, teams, hints })
   const hero = createHeroPanel({ box: decks.hero, purse, controls, goal, send, changed })
   const army = createArmyPanel({ deck: decks.army, places, list: trainList, controls, selection, changed })
@@ -241,6 +243,7 @@ export function createHud({ controls, selection, send, again, lobby, changed, lo
       if (!known) {
         over.hidden = true
         bags.bag(null)
+        requests(null)
         tips.refresh()
         said = []
         before = null
@@ -256,6 +259,7 @@ export function createHud({ controls, selection, send, again, lobby, changed, lo
       showEnd(view, host)
 
       topBar(known)
+      requests(view.result ? null : known)
       showSides(known)
       tree.show(known, controls.treeOpen() && !view.result)
       shop.show(known, controls.shopOpen() && !view.result)

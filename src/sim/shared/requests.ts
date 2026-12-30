@@ -1,0 +1,69 @@
+// Team requests, as the server and the browser both work them out: who could answer one, what somebody is short of, and what has to stand
+// before a good can be made.
+
+import type { PlayerId, TeamId } from '../basics.ts'
+import type { GearId } from '../content/gear.ts'
+import { FUELS, GOODS, ITEMS, type Good, type Item } from '../content/items.ts'
+import { buildingOf, makerOf, type BodyKind, type BuildingKind } from '../content/kinds.ts'
+import type { UnitKind } from '../content/upgrades.ts'
+import type { Price } from './prices.ts'
+
+/** What can be asked for, besides defense. Gold is a Player's own, and a teammate can give some. */
+export const NEEDS = ['gold', ...GOODS] as const
+export type Need = (typeof NEEDS)[number]
+
+/** What it's for. It's named and never written out, so nobody can put words on a teammate's screen. */
+export type Purpose =
+  | { type: 'train'; kind: BodyKind }
+  | { type: 'build'; kind: BuildingKind }
+  /** `which` of the three, from 0. */
+  | { type: 'upgrade'; kind: UnitKind; which: number }
+  | { type: 'gear'; gear: GearId }
+
+/** One Player's part of a request. For defense there's nothing to count. */
+export type Ask = { by: PlayerId; count: number; for: Purpose | null }
+
+type Person = { id: PlayerId; team: TeamId; ai: boolean; connected: boolean }
+
+/** Who on their Team could answer them: everyone else, until Players have Roles. Computer players don't answer yet. */
+export const helpersOf = <P extends Person>(players: Iterable<P>, me: Person): P[] =>
+  [...players].filter((it) => it.team === me.team && it.id !== me.id && !it.ai && it.connected)
+
+/** Why there's no point in asking, or null. */
+export const whyNotAsk = (players: Iterable<Person>, me: Person): string | null =>
+  helpersOf(players, me).length ? null : "Nobody to ask: computer teammates don't answer yet"
+
+/** Two people who want the same building mean one of it. Anything else is each Player's own. */
+export const askKey = ({ by, for: purpose }: Pick<Ask, 'by' | 'for'>): string =>
+  purpose?.type === 'build' ? `build ${purpose.kind}` : `${by} ${JSON.stringify(purpose)}`
+
+/** How many in all, with what two of them want once counted once. */
+export function inAll<A extends Ask>(asks: readonly A[], count: (ask: A) => number): number {
+  const most = new Map<string, number>()
+  for (const ask of asks) most.set(askKey(ask), Math.max(most.get(askKey(ask)) ?? 0, count(ask)))
+  return [...most.values()].reduce((sum, it) => sum + it, 0)
+}
+
+/** What to ask teammates for: every good that's missing, or gold if that's all that is. */
+export function shortOf(price: Price, gold: number, goods: Readonly<Record<Good, number>>): Need[] {
+  const short: Need[] = GOODS.filter((good) => goods[good] < price[good])
+  return short.length || gold >= price.gold ? short : ['gold']
+}
+
+/** The buildings still missing before this can be made, from the first of the chain to the last. */
+export function stillToBuild(item: Item, stands: (kind: BuildingKind) => boolean): BuildingKind[] {
+  const missing: BuildingKind[] = []
+  const looked = new Set<Item>()
+  const look = (it: Item): void => {
+    const maker = makerOf(it)
+    if (!maker || looked.has(it)) return
+    looked.add(it)
+    const { from, burns } = buildingOf(maker).makes!
+    for (const part of ITEMS) if (from[part]) look(part)
+    const fires = FUELS.map((fuel) => makerOf(fuel.item)).some((kind) => kind && stands(kind))
+    if (burns !== undefined && !fires) look('coal')
+    if (!stands(maker)) missing.push(maker)
+  }
+  look(item)
+  return missing
+}

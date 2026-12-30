@@ -1,7 +1,7 @@
 // The Engineer's: a bar of buildings with prices, one part of it at a time.
 
 import { GOODS } from '../sim/content/items.ts'
-import { buildingOf } from '../sim/content/kinds.ts'
+import { buildingOf, type BuildingKind } from '../sim/content/kinds.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { GROUP_IDS, GROUPS, offersFor, paceText, usedBy } from './commands.ts'
 import type { Controls } from './controls.ts'
@@ -9,6 +9,7 @@ import { createPanel, el } from './dom.ts'
 import { bagTile } from './hero-panel.ts'
 import { ownerLook } from './look.ts'
 import { costRow, itemIcon, keyOf, picture, recipeRow, sign, tile } from './pieces.ts'
+import { askButton, askState } from './requests.ts'
 import { isSimple } from './stamps.ts'
 import { buildingPicture } from './talent-icons.ts'
 import { doing, problem, tipped } from './tips.ts'
@@ -50,15 +51,17 @@ export function createEngineerPanel(box: HTMLElement, controls: Controls, change
     const kinds: readonly string[] = GROUPS[group].kinds
     const all = offersFor(known)
     const offers = kinds.map((kind) => all.find((offer) => offer.kind === kind)!)
-    showBar([offers, menu, look, isSimple()], () => offers.map((offer) => {
+    showBar([offers, offers.map(({ kind, price }) => askState(known, price, { type: 'build', kind: kind as BuildingKind })), menu, look, isSimple()], () => offers.map((offer) => {
       if (offer.menu === 'army') return null
       const { kind, price, locked, short, key, only } = offer
       const { name, about, makes } = buildingOf(kind)
       const lacks = locked ? undefined : GOODS.find((good) => view.base[good] < price[good])
       // a letter that means something else until its menu is open isn't shown before then
       const works = menu === offer.menu || (!only && (menu === null || menu === 'items'))
-      const made = tile(locked ? 'locked' : short ? 'lacks' : '', () => {
-        controls.startPlace(kind)
+      const ask = (): void => controls.askForAll(price, { type: 'build', kind })
+      const made = tile(locked ? 'locked' : short ? 'lacks' : '', (event) => {
+        if (event.altKey && !locked) ask()
+        else controls.startPlace(kind)
         changed()
       }, picture(buildingPicture(kind, look)), works && keyOf(key), lacks && itemIcon(lacks))
       made.dataset['kind'] = kind
@@ -67,7 +70,7 @@ export function createEngineerPanel(box: HTMLElement, controls: Controls, change
         problem(locked ?? short), !locked && !works && doing(`${offer.menu === 'build' ? 'B' : 'D'}, then ${key.toUpperCase()}`), costRow(price, { gold: view.you.gold, goods: view.base }), recipeRow(kind),
         makes ? el('span', 'plain', paceText(kind)) : null, el('span', '', about ?? ''), next.length > 0 && el('span', '', `For: ${next.join(', ')}`),
       ])
-      return el('span', 'ware', made, el('span', `gold ${short || locked ? 'short' : ''}`, String(price.gold)))
+      return el('span', 'ware', made, !locked && askButton(known, price, { type: 'build', kind }, { ask, cancel: controls.unask }), el('span', `gold ${short || locked ? 'short' : ''}`, String(price.gold)))
     }))
   }
 }

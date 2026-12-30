@@ -42,7 +42,7 @@ Each phase is one branch. **On 27 Dec James asked for phases 3 to 7 to be finish
 | Then | **Inventories and more Camps** | Seeing inside buildings, dragging items in and out, and more monsters that come back sooner | Hauling by hand works as in Factorio, and there's always something to hunt | Built 28 Dec. James has used the dragging |
 | Then | **Basic multiplayer** | People together against AI, and people against people, from two computers | Two browsers on a network address finish a match each way, and can drop out and come back | Built |
 | Next | **3v3 demo, one Role each** | Strict Roles, no Champion for the Army and Engineer players, training at the Core, a Hero shop, neutral waves, and hosting that works over the internet. [The plan](feedback/2026-12-29-3v3-demo-plan.md), [the tickets](https://github.com/jnissenbaum18/city-salvage/milestone/1) | Peter and James have played it over the internet and scored it | Planned 29 Dec |
-| Later | **PvP polish, team requests, permanent hosting and security** | | Planned separately | |
+| Later | **PvP polish, permanent hosting and security** | | Planned separately | |
 
 ## Deferred
 

@@ -396,6 +396,8 @@ export const buildingOf = (kind: BuildingKind): BuildingStats => BUILDINGS[kind]
 export const BUILDABLE = BUILDING_KINDS.filter((kind) => kindOf(kind).cost !== undefined)
 /** What's carried as an item first. */
 export const CARRIED = BUILDING_KINDS.filter((kind) => buildingOf(kind).item !== undefined)
+/** What makes this, if anything does. */
+export const makerOf = (item: Item): BuildingKind | undefined => BUILDING_KINDS.find((kind) => buildingOf(kind).makes?.item === item)
 /** What setting this item down puts there, if it can be. */
 export const placedBy = (item: Item): BuildingKind | null => CARRIED.find((kind) => buildingOf(kind).item === item) ?? null
 

@@ -21,6 +21,7 @@ import { createRandom } from './random.ts'
 import { standInRows } from './shared/formation.ts'
 import { landOf, mapWith, startOf } from './shared/land.ts'
 import { priced, type Price } from './shared/prices.ts'
+import type { Ask, Need } from './shared/requests.ts'
 import { startingUnits } from './shared/starting.ts'
 import { areaOf, indexOf, onGrid, tilesOf, type Dir } from './shared/tiles.ts'
 import type { Upgrades } from './shared/upgrades.ts'
@@ -234,7 +235,28 @@ export type Player = {
   ready: Record<Slot, number>
   /** Said to this Player alone since the last update. */
   told: Told[]
+  /** When all it asked its Team for would have been spread out enough: systems/requests.ts. */
+  askedUntil: number
   stats: Stats
+}
+
+/** What Players of one Team ask of the others: goods, gold, or defense of a place. */
+export type Request = {
+  /** Counted for each Team by itself, or it would tell how much the other one asks. */
+  id: number
+  /** Null for defense. */
+  need: Need | null
+  /** `total` is how many there have to be before that one is met. */
+  asks: (Ask & { total: number })[]
+  /** Where to defend, and what stands there if it's a building of theirs. */
+  at: Point | null
+  building: EntityId | null
+  onIt: PlayerId[]
+  cant: PlayerId[]
+  /** The tick it ends, put off while someone is on it. */
+  until: number
+  /** Since when whoever is on it has been there with no enemy near. */
+  quietSince: number | null
 }
 
 /** Good news, or why an Order didn't happen. */
@@ -280,6 +302,9 @@ export type Team = {
   events: Witnessed[]
   alarmAt: number
   coreAlarmAt: number
+  /** What its Players ask each other for, the oldest first, and how many there have ever been. */
+  requests: Request[]
+  asked: number
 }
 
 export type Bolt = {
@@ -441,6 +466,8 @@ export function createWorld(
       events: [],
       alarmAt: 0,
       coreAlarmAt: 0,
+      requests: [],
+      asked: 0,
     }
   }
   const world: World = {
@@ -488,6 +515,7 @@ export function createWorld(
       abilities: abilitiesFor(hero, test === 'off' ? [] : [HERO[hero].e[COMBAT_TEST.choice[test]], HERO[hero].r[COMBAT_TEST.choice[test]]]),
       ready: { q: 0, w: 0, e: 0, r: 0 },
       told: [],
+      askedUntil: 0,
       stats: { kills: 0, deaths: 0, lost: 0, trained: 0, mined: 0, fought: 0, made: 0 },
     }
     world.players.set(id, player)

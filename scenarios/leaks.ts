@@ -12,6 +12,7 @@ import { bodyOf, buildingOf, kindOf, type BodyKind } from '../src/sim/content/ki
 import { tileAt, tileCentre, tileCount } from '../src/sim/map/terrain.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { matchFrom, type Match } from '../src/sim/match.ts'
+import type { Order } from '../src/sim/orders.ts'
 import { landOf } from '../src/sim/shared/land.ts'
 import { areaOf, indexOf, tilesOf } from '../src/sim/shared/tiles.ts'
 import { priced } from '../src/sim/shared/prices.ts'
@@ -630,6 +631,71 @@ export const leaks: Scenarios = {
       readAll(back, 0)
       same('back, with all the Team has found and no more', back.view.land, world.teams[0].land)
     }
+  },
+
+  'what one Team asks each other for never changes anything the other is sent': () => {
+    const play = (watching: TeamId, asking: boolean): string[] => {
+      const game = startServer((players) => createWorld(11, players))
+      const asker = game.connect('Peter', watching === 0 ? 1 : 0)
+      const helper = game.connect('Anna', watching === 0 ? 1 : 0)
+      const watcher = game.connect('Watcher', watching)
+      const other = game.connect('Other', watching)
+      asker.say({ type: 'start' })
+      const say = (from: typeof asker, order: Order): void => { if (asking) from.say({ type: 'order', order }) }
+      for (let step = 0; step < 40; step++) {
+        if (step === 2) say(asker, { type: 'ask', need: 'steel', count: 500, for: { type: 'gear', gear: 'guardPlate' } })
+        if (step === 4) say(asker, { type: 'askDefense', to: MIDDLE })
+        if (step === 8) for (const { id } of helper.view.requests) say(helper, { type: 'answer', request: id, can: true })
+        if (step === 20) for (const { id } of asker.view.requests) say(asker, { type: 'unask', request: id })
+        // by its number, which would be a guess
+        if (step === 12) for (const request of [1, 2]) watcher.say({ type: 'order', order: { type: 'answer', request, can: false } })
+        game.update()
+        if (asking && step === 10) same('answered', asker.view.requests.map(({ onIt }) => onIt.length), [1, 1])
+        same('none of it is seen', [...watcher.view.requests, ...other.view.requests], [])
+      }
+      return watcher.wire
+    }
+    for (const team of TEAMS) same(`to Team ${team}`, play(team, true), play(team, false))
+  },
+
+  "asking for defense by a guessed number tells nothing about what's there": () => {
+    const play = (guess: (world: World) => EntityId | undefined): string => {
+      const game = startServer((players) => createWorld(11, players))
+      const asker = game.connect('Peter', 0)
+      game.connect('Anna', 0)
+      game.connect('Red', 1)
+      asker.say({ type: 'start' })
+      const at = guess(game.worlds[0]!)
+      asker.say({ type: 'order', order: { type: 'askDefense', to: { x: 700, y: 700 }, ...(at !== undefined && { at }) } })
+      game.update()
+      same('asked', asker.view.requests.length, 1)
+      return JSON.stringify([asker.view.requests, asker.view.told])
+    }
+    const nothing = play(() => undefined)
+    same("the other Team's Core", play((world) => world.teams[1].core), nothing)
+    same("the other Team's Champion", play((world) => champion(world, 2).id), nothing)
+    same('nobody', play(() => 99999 as EntityId), nothing)
+  },
+
+  'an enemy out of sight near a place being defended changes nothing': () => {
+    const play = (x: number): string[] => {
+      const game = startServer()
+      const asker = game.connect('Peter', 0)
+      const helper = game.connect('Anna', 0)
+      game.connect('Red', 1)
+      asker.say({ type: 'start' })
+      const world = game.worlds[0]!
+      put(champion(world, 1), { x: MIDDLE.x - 300, y: MIDDLE.y })
+      put(champion(world, 2), { x, y: MIDDLE.y })
+      check('out of sight', !maySee(world, 0, champion(world, 2)))
+      asker.say({ type: 'order', order: { type: 'askDefense', to: MIDDLE } })
+      game.update()
+      helper.say({ type: 'order', order: { type: 'answer', request: 1, can: true } })
+      game.run(30 * 15)
+      same('met', asker.view.requests, [])
+      return asker.wire
+    }
+    same('either way', play(MIDDLE.x + 310), play(MIDDLE.x + 900))
   },
 
   'someone waiting outside the match is sent nothing from it': () => {

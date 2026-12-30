@@ -3,7 +3,7 @@
 //   public        Levels, Team levels, talents, Champion deaths
 //   once seen     the ground: Nodes, rocks and Camp places, by tile
 //   by sight      whatever stands or moves, how built it is, what's on a Belt or the ground, and Relics, which stay as last seen
-//   the Team's    its store of goods, what's inside its buildings, and its Players' Gear (which the other Team sees on a Champion in sight)
+//   the Team's    its store of goods, what its Players ask each other for, what's inside its buildings, and its Players' Gear (which the other Team sees on a Champion in sight)
 //   the Player's  gold, XP, inventory, population, Rally points, what removing a building gives back, where they're going,
 //                 and their army's upgrades (which everyone sees on a Unit in sight)
 
@@ -21,9 +21,11 @@ import { TUNING } from './content/tuning.ts'
 import { worldSize, type Grid } from './map/shape.ts'
 import type { Land } from './map/types.ts'
 import type { Dir } from './shared/tiles.ts'
+import type { Ask, Need } from './shared/requests.ts'
 import { boughtOf, type Upgrades } from './shared/upgrades.ts'
 import { givenBack } from './systems/building.ts'
 import { formedAmong, inFormation } from './systems/formations.ts'
+import { asksOf, missingOf } from './systems/requests.ts'
 import { toNextLevel } from './systems/rewards.ts'
 import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, speedOfJob, teamLevelOf } from './systems/stats.ts'
 import { canSee, canSeePoint } from './systems/vision.ts'
@@ -120,6 +122,23 @@ export type Result = {
 /** Your Team's Wreckage, and any other in sight. */
 export type SeenWreck = { id: EntityId; kind: BuildingKind; team: TeamId; x: number; y: number; dir: Dir }
 
+/** What a teammate asks for, or you do. Only your own Team's. */
+export type SeenRequest = {
+  id: number
+  /** Null for defense. */
+  need: Need | null
+  /** How many are still missing. */
+  missing: number
+  asks: Ask[]
+  /** Where to defend, and what stands there if it's a building of yours. */
+  at: Point | null
+  building: EntityId | null
+  onIt: PlayerId[]
+  cant: PlayerId[]
+  /** The tick it goes away by itself. Null while someone is on it. */
+  until: number | null
+}
+
 /** A Relic on the map, as last seen. `grab` is of one in sight: which Team's Champion stands still on it, and since when. */
 export type SeenRelic = { id: EntityId; kind: RelicKind; x: number; y: number; guarded: boolean; inSight: boolean; grab: { team: TeamId; since: number } | null }
 
@@ -165,6 +184,8 @@ export type View = {
   lying: { tile: number; item: Item; count: number }[]
   wrecks: SeenWreck[]
   relics: SeenRelic[]
+  /** The oldest first. */
+  requests: SeenRequest[]
   bolts: { x: number; y: number; dx: number; dy: number; width: number; ability: AbilityKind; team: TeamId }[]
   meteors: { x: number; y: number; landsAt: number; team: TeamId }[]
   /** Abilities on the ground: your Team's, and the other's in sight that don't hide. */
@@ -287,6 +308,10 @@ export function viewFor(world: World, id: PlayerId): View {
     lying,
     wrecks,
     relics,
+    requests: team.requests.map((it) => ({
+      id: it.id, need: it.need, missing: missingOf(world, team, it), asks: asksOf(world, it),
+      at: it.at && rounded(it.at), building: it.building, onIt: [...it.onIt], cant: [...it.cant], until: it.onIt.length ? null : it.until,
+    })),
     bolts: world.bolts
       .filter((bolt) => bolt.team === team.id || canSeePoint(map, team, bolt))
       .map((bolt) => ({ ...rounded(bolt), dx: Math.round(bolt.dx), dy: Math.round(bolt.dy), width: bolt.width, ability: bolt.ability, team: bolt.team })),

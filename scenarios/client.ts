@@ -9,7 +9,6 @@ import { createSelection } from '../src/client/selection.ts'
 import { EDGE_BAND, edgePush } from '../src/client/edges.ts'
 import { isSimple, onRestyle, useSimple } from '../src/client/stamps.ts'
 import { whatsWrong } from '../src/client/stopped.ts'
-import { makerOf } from '../src/client/top-bar.ts'
 import { waveClock } from '../src/client/wave-marks.ts'
 import { shade } from '../src/client/paint.ts'
 import { nextSteps } from '../src/client/next-steps.ts'
@@ -25,7 +24,7 @@ import { parseToServer } from '../src/protocol.ts'
 import { TICKS_PER_SECOND, type PlayerId } from '../src/sim/basics.ts'
 import { HERO, HEROES } from '../src/sim/content/heroes.ts'
 import { GOODS } from '../src/sim/content/items.ts'
-import { BODY_KINDS, bodyOf, buildingOf, type BodyKind } from '../src/sim/content/kinds.ts'
+import { BODY_KINDS, bodyOf, buildingOf, makerOf, type BodyKind } from '../src/sim/content/kinds.ts'
 import { BRANCHES, stepsOf } from '../src/sim/content/talents.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
@@ -433,7 +432,7 @@ export const client: Scenarios = {
       const own = [q, w, ...e, ...r].map((ability) => JSON.stringify(ABILITY_ICONS[ability as keyof typeof ABILITY_ICONS]))
       check(`${hero}: ${own}`, own.every(Boolean) && new Set(own).size === 6)
     }
-    for (const good of GOODS) same(`who makes ${good}`, buildingOf(makerOf(good)).makes?.item, good)
+    for (const good of GOODS) same(`who makes ${good}`, buildingOf(makerOf(good)!).makes?.item, good)
   },
 
   'the clock says when the next wave sets out, and which one is on its way': () => {

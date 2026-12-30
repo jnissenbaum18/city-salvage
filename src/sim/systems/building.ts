@@ -20,6 +20,7 @@ import { gapTo, SAME, snap, wins } from './geometry.ts'
 import { itemsIn, spaceIn, stow, useUp } from './inventory.ts'
 import { halt } from './movement.ts'
 import { tellPlayer } from './notices.ts'
+import { gotIt } from './requests.ts'
 import { isBuilt, picked, teamLevelOf } from './stats.ts'
 
 const RULES = TUNING.building
@@ -99,6 +100,7 @@ function putDown(world: World, player: Player, site: Site, kind: BuildingKind, f
   const short = tryPay(world, player, price)
   if (short) return { why: short }
   if (item) useUp(player, item, 1)
+  else gotIt(world, player, { type: 'build', kind })
   if (old) {
     stow(player, itemsIn(old))
     removeBuilding(world, old)

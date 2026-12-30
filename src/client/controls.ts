@@ -8,12 +8,13 @@ import type { GearButton } from '../sim/content/gear.ts'
 import type { FormationKind } from '../sim/content/formations.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
-import { priceOf, whyShort } from '../sim/shared/prices.ts'
+import { priceOf, whyShort, type Price } from '../sim/shared/prices.ts'
+import { whyNotAsk, type Need, type Purpose } from '../sim/shared/requests.ts'
 import type { Known, KnownStanding } from '../sim/shared/known.ts'
 import { abilityOn } from '../sim/shared/gear.ts'
 import { standingSpot } from '../sim/shared/standing.ts'
 import { indexOf, onGrid, tileUnder } from '../sim/shared/tiles.ts'
-import { whyLocked } from '../sim/shared/talents.ts'
+import { whyLocked, whyUntrainable } from '../sim/shared/talents.ts'
 import type { Branch } from '../sim/content/talents.ts'
 import { insideMap, toWorld, type Camera } from './camera.ts'
 import type { Seen, View } from '../sim/view.ts'
@@ -25,10 +26,11 @@ import { formersIn, formsWith, type Formed } from './formations.ts'
 import type { Motion } from './motion.ts'
 import type { Hold } from './order-options/style.ts'
 import type { UnitKind } from '../sim/content/upgrades.ts'
-import { isUnitKind, upgraderFrom, whyNotUpgrade } from '../sim/shared/upgrades.ts'
+import { boughtOf, isUnitKind, nextUpgrade, upgradePrice, upgraderFrom, whyNotUpgrade } from '../sim/shared/upgrades.ts'
 import { armyNumber, coreOpens, kindAt, panelForPicked, panelOfMenu, panelsFor, roleOf } from './panels.ts'
 import { extendDrag, preview, startPlacing, turnNow, turnPlacing, type Placing } from './placing.ts'
 import { thingAt, type Selection } from './selection.ts'
+import { ordersToAsk } from './requests.ts'
 import { soldiersIn } from './stance.ts'
 
 export type Mode =
@@ -277,7 +279,48 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     if (item && pieces.filter((piece) => !piece.why).length >= (now.view.you.inventory[item] ?? 0)) mode = null
   }
 
+  /** Whether there's a teammate to ask, and it's said if there isn't. */
+  function mayAsk(now: Known): boolean {
+    const why = whyNotAsk(now.view.players, now.me)
+    if (why) say(why, true)
+    return !why
+  }
+  function askDefense(now: Known, to: Point, standing: KnownStanding | null | undefined): void {
+    if (!mayAsk(now)) return
+    send(standing?.team === now.view.you.team ? { type: 'askDefense', to, at: standing.id } : { type: 'askDefense', to })
+  }
+
   const controls = {
+    /** Asks teammates for one thing: `count` is as many as it takes in all, or how many more when it's for nothing in particular. */
+    askFor(need: Need, count: number, purpose: Purpose | null): void {
+      const now = playing()
+      if (now && mayAsk(now)) send({ type: 'ask', need, count, for: purpose })
+    },
+    /** Asks for everything that's missing of a price. */
+    askForAll(price: Price, purpose: Purpose): void {
+      const now = playing()
+      if (!now || !mayAsk(now)) return
+      const orders = ordersToAsk(now, price, purpose)
+      if (!orders.length) say('You have the gold and goods for that')
+      for (const order of orders) send(order)
+    },
+    unask(requests: readonly number[]): void {
+      if (playing()) for (const request of requests) send({ type: 'unask', request })
+    },
+    /** Alt-click: help here, or with the building or Belt line under it. */
+    askHelp(pointer: Point): void {
+      const now = playing()
+      if (!now) return
+      const thing = under(now, pointer)
+      const own = thing && !thing.wreck && thing.team === now.view.you.team ? now.buildings.find((it) => it.id === thing.id) : undefined
+      askDefense(now, place(pointer), own ?? standingUnder(now, pointer))
+    },
+    minimapAskHelp(to: Point): void {
+      const now = playing()
+      if (!now) return
+      const tile = tileUnder(now.map, to)
+      askDefense(now, to, onGrid(now.map, tile) ? now.standingOn(indexOf(now.map, tile)) : null)
+    },
     mode: (): Mode => mode,
     mark: (): Mark | null => mark,
     /** The last change of formation, for the mark on the ground. */
@@ -427,6 +470,16 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       const why = whyNotUpgrade(upgraderFrom(now), kind)
       if (why) say(why, true)
       else send({ type: 'upgrade', kind })
+    },
+    /** For what the next upgrade of a kind is short of. */
+    askUpgrade(kind: UnitKind): void {
+      const now = playing()
+      if (!now) return
+      const upgrader = upgraderFrom(now)
+      const next = nextUpgrade(upgrader.upgrades, kind)
+      const locked = whyUntrainable(upgrader.picks, kind)
+      if (!next || locked) return say(locked ?? 'They have every upgrade', true)
+      controls.askForAll(upgradePrice(next), { type: 'upgrade', kind, which: boughtOf(upgrader.upgrades, kind) })
     },
     /** Shift and a kind's number, while the list is open. False if it means something else. */
     upgradeDigit(digit: number): boolean {

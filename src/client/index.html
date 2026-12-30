@@ -321,6 +321,37 @@
   #tip :is(.maker, .line) { display: flex; align-items: center; gap: 5px; }
   #tip :is(.maker, .line) img { width: 1.7em; height: 1.7em; object-fit: contain; }
 
+  /* what teammates ask for, at the left edge under the goods. The bar at the left of each is whoever asked */
+  #requests { position: fixed; z-index: 1; left: 0; top: calc(var(--bar) + .1rem); flex-direction: column; align-items: flex-start; gap: .05rem; pointer-events: none; }
+  body:has(#dev:not([hidden])) #requests { left: 308px; }
+  body:has(#dev-open:not([hidden])) #requests { top: calc(var(--bar) + 30px); }
+  .ask { display: flex; align-items: center; gap: .05rem; padding: .04rem .06rem .04rem 0; background: var(--dark); border: 1px solid var(--line); border-left: 0; border-radius: 0 3px 3px 0; pointer-events: auto; }
+  .ask.new { animation: asked .5s 6 alternate ease-in-out; }
+  @keyframes asked { to { border-color: var(--gold); box-shadow: 0 0 .14rem rgba(242,193,78,.7); } }
+  .ask .what { display: flex; align-items: center; gap: .05rem; min-width: .95rem; height: max(26px, .36rem); padding: 0 .06rem 0 0; background: none; border: 0; border-radius: 0; color: var(--light); font-size: max(14px, .2rem); }
+  .ask button.what:hover { filter: brightness(1.25); }
+  .ask .whose { align-self: stretch; width: .07rem; margin: -.04rem .04rem -.04rem 0; }
+  .ask .item { width: .32rem; height: .32rem; object-fit: contain; }
+  .ask .coin { width: .24rem; height: .24rem; }
+  .what > .sign { width: .26rem; height: .26rem; }
+  .ask .tile { width: max(26px, .36rem); height: max(26px, .36rem); }
+  .ask .yes svg { fill: var(--gold); }
+  .ask .no svg { fill: var(--red); }
+  .ask .yes.on { box-shadow: 0 0 .1rem rgba(242,193,78,.55); }
+  .answer { width: .22rem; height: .22rem; }
+  .answer svg { fill: var(--who); }
+  #requests > .more { padding: 0 .08rem; font-size: max(11px, .15rem); text-shadow: 0 0 3px #000, 0 0 2px #000; }
+  .askable { position: relative; display: block; }
+  .ware { position: relative; }
+  .request { position: absolute; z-index: 1; left: -.05rem; top: .4rem; display: grid; place-items: center; width: max(20px, .27rem); height: max(20px, .27rem); padding: 0; background: var(--face); border: 1px solid var(--gold); border-radius: 50%; }
+  .request:hover { background: linear-gradient(#5a4a22, #2f2611); }
+  .request .sign { width: 62%; height: 62%; }
+  .request svg { fill: var(--gold); }
+  .request.asked { border-color: var(--edge); }
+  .request.asked svg { fill: #7be39a; }
+  .upgrade + .request { left: auto; right: -.05rem; top: -.05rem; }
+  .plate .request { pointer-events: auto; }
+  #tip .yes { color: #7be39a; }
   #messages { position: fixed; z-index: 1; left: 50%; top: calc(var(--bar) + 4px); transform: translateX(-50%); flex-direction: column; align-items: center; gap: 2px; max-width: 46%; pointer-events: none; }
   #notes div, #mode { margin-bottom: 3px; padding: 3px 10px; background: rgba(16,19,22,.88); border: 1px solid var(--edge); border-radius: 3px; font-size: max(12px, .15rem); text-align: center; }
   #notes .bad { border-color: var(--red); color: #ffc2b8; }
@@ -634,9 +665,11 @@
   <p><b>The shop</b> (0) is at your Core. Your Champion buys there while it's beside the Core, or down. It sells <b>Gear</b>. Two pieces make a better one: what you hold is used up, and you pay the rest. Your Champion holds four, and sells one for half its gold. A star marks what suits your hero, and a gold plus the next part to buy for it. Click another star to go for that instead. The better pieces cost goods too, and the best need a Forge and steel.</p>
   <p><b>Relics.</b> One easy Camp on each side guards a weak Relic: you see it once you see the Camp. Clear the Camp, then stand still on the Relic for a second. It makes that Champion stronger at once, in one of the four places. When the big monster first falls, a <b>strong Relic</b> comes to the middle, for whoever gets it. Carry it to your Core, and your whole Team's best Gear needs no steel. Whoever falls on the way drops it.</p>
   <p><b>The big monster</b> comes to the middle at 3:00, and again 3 minutes after it dies. Whoever kills it gets gold, XP, goods, a damage boost and, for a minute, 30% more damage to buildings, and a Trophy for good if a Champion is near. Giants, Outriders, Shieldbearers, Catapults and Trebuchets need made goods too: your Team starts with a few. <b>Trebuchets</b> break a base from beyond its Towers, but throw further than they see.</p>
+  <p><b>Asking your Team.</b> Alt-click what you're short of, or press the gold button on it: teammates see who needs what at the left edge, and answer On it or Can't. Alt-click the ground, a building, a Belt or the minimap to ask for help there. A Belt lights up its whole line. A request goes away once it's met, or after 45 seconds if nobody answers.</p>
   <p><b>Waves</b> of monsters set out for both bases at 4:00 and every 4 minutes after, more and stronger each time. You are told 30 seconds before, and the minimap shows where yours comes from. They break what is near their way, though never Belts, and then your Core. Kills pay as any monster does.</p>
   <dl id="help-keys">
     <dt>Right-click</dt><dd>move, attack, help build or repair, hand in, pick up</dd>
+    <dt>Alt-click</dt><dd>ask your Team: for what you're short of, or for help at a place</dd>
     <dt>Q W E R</dt><dd>abilities, toward the mouse</dd>
     <dt>Shift+Q</dt><dd>jump, with Gear that has one</dd>
     <dt>R while placing</dt><dd>turns what you're placing</dd>
@@ -657,6 +690,7 @@
     <dt>Wheel, arrows, middle-drag</dt><dd>zoom and scroll</dd>
   </dl>
 </div>
+<div id="requests" class="in-match panel" data-tips="right"></div>
 <div id="messages" class="in-match"><span id="mode"></span><div id="notes" role="status"></div></div>
 <div id="paused" class="sheet" hidden>Paused <kbd>P</kbd></div>
 <div id="link-news" role="status" hidden></div>

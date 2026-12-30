@@ -169,6 +169,22 @@ export const TUNING = {
     setDown: 260,
     make: 230,
   },
+  /** What teammates ask each other for. */
+  requests: {
+    /** It ends this long after it was asked, unless someone is on it. */
+    patience: 45,
+    /** A Player has a part in this many at once. */
+    each: 3,
+    /** And may ask this many times in a row, then once more every so many seconds. */
+    inARow: 4,
+    every: 4,
+    /** How many more, when it's for nothing in particular. */
+    some: { goods: 20, gold: 50 },
+    /** Defense asked for this near another place is the same request. */
+    samePlace: 200,
+    /** It's met once whoever is on it has had a Champion or army Unit this near for so long, with no enemy in sight that near. */
+    defended: { within: 320, seconds: 10 },
+  },
   /** Against a hostile browser, and well past what anyone playing reaches. */
   limits: {
     linesATick: 4,
