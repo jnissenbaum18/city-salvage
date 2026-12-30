@@ -2,10 +2,10 @@
 
 ## Start here
 
-**The rebuild and the first playtest's fixes are merged into `main` (PR 24, 28 Dec). `heroes-and-chains` is everything built later that day, and goes into `main` as one PR:** four new heroes, iron and coal chains, siege engines instead of Siege time, Walls you carry, a better look, more Camps, and inventories you drag between. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
+**Everything built up to 29 Dec is in `main`,** including the first four pieces of the 3v3 demo: training at the Core, waves, a bigger map and the talent tree. Peter played those four on 29 Dec and approved merging them. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
-1. **Start from `main`,** or from `heroes-and-chains` if it isn't merged yet.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (377, about three minutes). Needs Node 22.18 or later.
+1. **Start from `main`.** Two branches are open: `internet-hosting` ([PR 45](https://github.com/jnissenbaum18/city-salvage/pull/45)), which waits for Peter and James to finish a match on it, and `hero-shop`, the Hero's shop, being built.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (SCENARIOS, about four minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`. From two computers: `npm run host`, which prints the links.
 4. **Next: the 3v3 demo, one Role each.** Peter and James played together over the internet on 29 Dec, had a great time, and agreed on this. **Read [the plan](docs/feedback/2026-12-29-3v3-demo-plan.md), then take a ticket from [the milestone](https://github.com/jnissenbaum18/city-salvage/milestone/1)** that's assigned to the person you work for and isn't blocked. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
@@ -30,6 +30,7 @@
 | Breaking bases | the same | No Siege time, Trebuchets, the big monster's bonus against buildings, Walls you carry, logs as fuel, the game map | Asked for, and played against AI. The details aren't confirmed |
 | A better look | the same | Light, shadows and textured ground, faster than before, and Simple graphics in the Menu | James chose it after seeing a try |
 | Camps and inventories | the same | Up to 18 Camps that come back in 40 seconds, and buildings you see inside and drag items in and out of | The dragging works for James. Camps not commented on |
+| 3v3 demo, first part | `train-at-core`, `monster-waves`, `bigger-map`, `talent-tree` (PRs 46, 47, 51, 57) | The Core trains one of each Unit at a time, waves attack both bases from 4:00, 3v3 and up is played on 120 by 75 tiles, and the talent page is a tree with a label on every talent | **Not yet.** Peter played it and approved the merge, 29 Dec |
 
 ### What the new look built
 
@@ -262,9 +263,12 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 
 | Decision | Who | Has Peter seen it? |
 |---|---|---|
-| **3v3 with strict Roles:** one Hero, one Army and one Engineer player a Team, each doing only that. Not built yet, like the next three | Peter and James, 29 Dec | Yes |
+| **3v3 with strict Roles:** one Hero, one Army and one Engineer player a Team, each doing only that. Not built yet, like the next two | Peter and James, 29 Dec | Yes |
 | Only the Hero player has a Champion. The Engineer trains workers at the Core | Peter and James, 29 Dec | Yes |
 | Only the Engineer builds, and can't build Towers. What defends a base instead is [open](https://github.com/jnissenbaum18/city-salvage/issues/42) | Peter and James, 29 Dec | Yes |
+| **The interface style:** dark panels fixed to the edges, icons and numbers, as few words as possible, and details in tooltips. [Pictures and why](docs/research/2026-12-29-role-interfaces.md). Only the talent tree uses it so far | Peter, 29 Dec | Yes |
+| **The talent tree:** a choice in each row like other games, a tiny label such as "+30%" or "NEW" under each, and pointing at one of a pair explains both. In 3v3 you see only your own Role's | Peter, 29 Dec | Yes |
+| **The Hero's shop:** sword and armor upgrades move into it and still need factory goods. Most items only make the Champion stronger, and a few have their own button | Peter, 29 Dec | Yes |
 | The Core trains one of each Unit at a time, and the Army player queues them all. Barracks add more at once, and need goods brought by Belt | Peter and James, 29 Dec | Yes |
 | Park the Truck game and build Hero, Army, Factory | Peter and James, 22 Dec | Yes |
 | The earner keeps half of mining and kill XP | Peter proposed 24 Dec, James agreed 26 Dec | Their proposal |
