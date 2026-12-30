@@ -2,10 +2,10 @@
 
 ## Start here
 
-**Everything built up to 29 Dec is in `main`,** including the first four pieces of the 3v3 demo: training at the Core, waves, a bigger map and the talent tree. Peter played those four on 29 Dec and approved merging them. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
+**Everything built up to 29 Dec is in `main`,** including seven pieces of the 3v3 demo: training at the Core, waves, a bigger map, the talent tree, the new match screen, a first Shop, and the Army player's controls (rows, drawn lines, Hold, no overlap). Peter approved merging the last three on 30 Dec. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
-1. **Start from `main`.** Two branches are open: `internet-hosting` ([PR 45](https://github.com/jnissenbaum18/city-salvage/pull/45)), which waits for Peter and James to finish a match on it, and `hero-shop`, the Hero's shop, being built.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (431, about four minutes). Needs Node 22.18 or later.
+1. **Start from `main`.** `internet-hosting` ([PR 45](https://github.com/jnissenbaum18/city-salvage/pull/45)) waits for Peter and James to finish a match on it. Being built, a branch each: crafted items for the Shop (`item-crafting`), the starting army (`army-start`), formations (`formations`), dev mode (`dev-mode`), a map that starts black (`black-map`), and right-click options to choose from (`order-options`).
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (485, about four minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`. From two computers: `npm run host`, which prints the links.
 4. **Next: the 3v3 demo, one Role each.** Peter and James played together over the internet on 29 Dec, had a great time, and agreed on this. **Read [the plan](docs/feedback/2026-12-29-3v3-demo-plan.md), then take a ticket from [the milestone](https://github.com/jnissenbaum18/city-salvage/milestone/1)** that's assigned to the person you work for and isn't blocked. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
@@ -198,6 +198,8 @@ It replaced "spill around the Champion when full", which farmed without limit. T
 
 ### The interface (James's playtest, 28 Dec)
 
+**The match screen of 30 Dec replaced this layout:** panels sit at the edges and follow your Role. Still true: the map comes first, and panels are judged at 1030x458.
+
 James found it intrusive and left the how to Claude. **The map comes first: judge any new panel at 1030x458,** which is what James played at.
 
 - One 30 pixel bar at the top and one 34 pixel dock at the bottom. Neither wraps: on narrow screens the least needed parts drop out.
@@ -266,9 +268,12 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | **3v3 with strict Roles:** one Hero, one Army and one Engineer player a Team, each doing only that. Not built yet, like the next two | Peter and James, 29 Dec | Yes |
 | Only the Hero player has a Champion. The Engineer trains workers at the Core | Peter and James, 29 Dec | Yes |
 | Only the Engineer builds, and can't build Towers. What defends a base instead is [open](https://github.com/jnissenbaum18/city-salvage/issues/42) | Peter and James, 29 Dec | Yes |
-| **The interface style:** dark panels fixed to the edges, icons and numbers, as few words as possible, and details in tooltips. [Pictures and why](docs/research/2026-12-29-role-interfaces.md). Only the talent tree uses it so far | Peter, 29 Dec | Yes |
+| **The interface style:** dark panels fixed to the edges, icons and numbers, as few words as possible, and details in tooltips. [Pictures and why](docs/research/2026-12-29-role-interfaces.md). The match screen and the talent tree use it. `roleOf` in `src/client/panels.ts` is the one place to change once Players have Roles | Peter, 29 Dec | Yes |
 | **The talent tree:** a choice in each row like other games, a tiny label such as "+30%" or "NEW" under each, and pointing at one of a pair explains both. In 3v3 you see only your own Role's | Peter, 29 Dec | Yes |
-| **The Hero's shop:** sword and armor upgrades move into it and still need factory goods. Most items only make the Champion stronger, and a few have their own button | Peter, 29 Dec | Yes |
+| **The Hero's items:** only for the Hero, crafted in tiers from smaller ones, with 4 places. Sword and armor become items. A first set of 3 basic, 4 middle and 3 top items, about 10 top ones later. A top item needs a strong Relic in the Core or 20 steel, and the Shop suggests a path. Being built: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/36). The Shop in `main` is the version before it | Peter, 30 Dec | Yes |
+| **Relics:** only strong Camps drop them, at most 3 a match, and maybe one weak Camp has a weak one. The Hero carries it home in a free place and drops it for anyone when they die. In the Core it counts for every Hero on the Team, for good. Not built: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/37) | Peter, 30 Dec | Yes |
+| **The Army player** starts with 6 Grunts, 4 Archers and room for 16, with no talent for Archers. Three formations, and a key for marching in formation or not. Abilities on Q, W, E and R come after Roles. Upgrades for each kind of Unit, bought at the Core once there's a Forge: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/66) | Peter, 30 Dec | Yes |
+| **The map starts black** until your Team explores it, as in Age of Empires II, and the server doesn't send what's hidden. Being built: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/64) | Peter, 30 Dec | Yes |
 | The Core trains one of each Unit at a time, and the Army player queues them all. Barracks add more at once, and need goods brought by Belt | Peter and James, 29 Dec | Yes |
 | Park the Truck game and build Hero, Army, Factory | Peter and James, 22 Dec | Yes |
 | The earner keeps half of mining and kill XP | Peter proposed 24 Dec, James agreed 26 Dec | Their proposal |
