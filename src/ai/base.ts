@@ -10,7 +10,9 @@ import { areaCentre } from '../sim/map/shape.ts'
 import { whyNotPlace } from '../sim/shared/placement.ts'
 import { addPrice, GEAR, gearPrice, priced, priceOf, repairPrice, whyShort, type Price } from '../sim/shared/prices.ts'
 import { stepsIn, whyLocked, whyNotBuy, whyUntrainable, type Picks } from '../sim/shared/talents.ts'
+import type { KnownStanding } from '../sim/shared/known.ts'
 import { areaOf, centreOf, indexOf, tilesOf, type Tile } from '../sim/shared/tiles.ts'
+import type { Inside } from '../sim/view.ts'
 import { factoryGround, fromHome, nodesByDistance, openSpot } from './atlas.ts'
 import { ordersFor, planDigger, planFeeder, planJoin, planPair, planTapped, type Works } from './lines.ts'
 import type { Look } from './mind.ts'
@@ -334,23 +336,32 @@ export function buyBetterGear({ mind, known, atlas, send }: Look, saving: Price 
 /** Trains with what isn't being saved. */
 export function trainUnits({ known, seconds, send, army }: Look, saving: Price | null): void {
   const { you, base } = known.view
-  const barracks = known.buildings.filter((it) => it.kind === 'barracks' && it.owner === you.player && it.built)
-  if (barracks.length === 0) return
-  const queued = barracks.reduce((sum, it) => sum + (it.seen?.inside?.jobs.length ?? 0), 0)
-  if (queued >= AI.army.queued * barracks.length) return
+  const barracks = known.buildings.filter((it) => it.kind === 'barracks' && it.owner === you.player)
+  const queue = (it: KnownStanding): Inside['jobs'] => it.seen?.inside?.jobs ?? []
+  const built = barracks.filter((it) => it.built).sort((a, b) => queue(a).length - queue(b).length)
+  const open = built.reduce((sum, it) => sum + queue(it).length, 0) < AI.army.queued * built.length ? built[0] : undefined
+  // the Core is for before its first Barracks is up, and for gold to spare
+  const core = built.length === 0 || you.gold > AI.army.atCoreWith ? known.buildings.find((it) => it.kind === 'core' && it.team === you.team) : undefined
+  // but that Barracks, and what it's saving for, come before any Unit
+  const first = barracks.length === 0
+  const keep = first ? priceOf(known.me.picks, 'barracks') : (saving ?? priced({ gold: 0 }))
+  if (first && saving) addPrice(keep, saving)
   const room = you.populationRoom - you.population
-  const minimum = Math.min(you.populationRoom * 0.8, AI.army.minimum + (seconds / 60) * AI.army.minimumEachMinute)
+  const minimum = first ? 0 : Math.min(you.populationRoom * 0.8, AI.army.minimum + (seconds / 60) * AI.army.minimumEachMinute)
   for (const { kind, share, least } of WANTED) {
     // not before there's a base worth breaking, and an army to go with it
     if (kind === 'trebuchet' && (seconds < AI.army.siegeFrom || army.length < AI.army.siegeWith)) continue
     const most = kind === 'trebuchet' && seconds > AI.army.siegeLate.after ? AI.army.siegeLate.share : share
     if (whyUntrainable(known.me.picks, kind) || army.filter((unit) => unit.kind === kind).length >= army.length * most + least) continue
     if ((bodyOf(kind).population ?? 0) > room) continue
+    // at the Core it never waits behind anyone, so that a person isn't far down the queue
+    const at = open ?? (core && !queue(core).some((job) => job.kind === kind) ? core : null)
+    if (!at) continue
     const price = priceOf(known.me.picks, kind)
     if (whyShort(you.gold, base, price)) continue
-    if (saving && you.population >= minimum && (you.gold - price.gold < saving.gold || GOODS.some((good) => price[good] > 0 && base[good] - price[good] < saving[good])))
+    if (you.population >= minimum && (you.gold - price.gold < keep.gold || GOODS.some((good) => price[good] > 0 && base[good] - price[good] < keep[good])))
       continue
-    send({ type: 'train', kind })
+    send({ type: 'train', kind, at: at.id })
     return
   }
 }

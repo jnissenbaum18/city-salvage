@@ -112,7 +112,8 @@ export type Carried = {
 /** So many of one thing, into a building or out of it. */
 export type Move = { item: Item; count: number; into: boolean }
 
-export type Job = { kind: BodyKind; left: number; spent: Price }
+/** One Unit being trained, or waiting to be. `id` is its own within its building, and `by` ordered it, paid for it and gets it. */
+export type Job = { id: number; kind: BodyKind; by: PlayerId; left: number; spent: Price }
 
 /** Anything that stands on tiles. No Player owns a Core. */
 export type Building = OnMap & {
@@ -146,6 +147,8 @@ export type Building = OnMap & {
   /** A Tinker's Overclock. */
   overclockUntil: number
   jobs: Job[]
+  /** How many have ever been ordered here, for their ids. */
+  ordered: number
   levyIn: number
   rally: Point | null
 }
@@ -523,6 +526,7 @@ export function addBuilding(world: World, kind: BuildingKind, team: TeamId, owne
     repairing,
     overclockUntil: 0,
     jobs: [],
+    ordered: 0,
     levyIn: 0,
     rally: null,
   }

@@ -173,7 +173,8 @@ export const TUNING = {
     selfRepair: { share: 0.02, after: 4 },
   },
   factory: { beltTilesPerSecond: 3.2, quickPieces: 2, fastWorks: 1.6 },
-  training: { drill: 1.3, exit: 78, levySeconds: 30, bigCrew: 3, thrifty: 1, masterBuilder: 2, queue: 30 },
+  /** `exit` is how far outside its building a new Unit stands. */
+  training: { drill: 1.3, exit: 18, levySeconds: 30, bigCrew: 3, thrifty: 1, masterBuilder: 2, queue: 30 },
 
   growth: {
     championHealth: 0.08,
