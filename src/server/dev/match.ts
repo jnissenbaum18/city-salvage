@@ -8,6 +8,7 @@ import type { Dev, DevAct, DevAnswer, DevSpeed, Setup } from '../../dev-messages
 import { allowed, numberAt, withNumbers, type Numbers } from '../../dev-numbers.ts'
 import { TEAMS, ticks, type PlayerId, type Point } from '../../sim/basics.ts'
 import { bodyOf, type BodyKind } from '../../sim/content/kinds.ts'
+import { GOODS } from '../../sim/content/items.ts'
 import { matchFrom, type Match } from '../../sim/match.ts'
 import { refreshHealth } from '../../sim/systems/stats.ts'
 import { tickVision } from '../../sim/systems/vision.ts'
@@ -23,6 +24,7 @@ export type DevMatch = Match & { dev: Dev }
 
 /** Long enough for the first items to have come down every line. */
 const WARM_UP = ticks(40)
+const LEFT_IN_STORE = 60
 
 export function startDevMatch(seed: number, aiSeed: number, players: readonly MatchPlayer[], options: MatchOptions, secret?: Secret): DevMatch {
   const setup = castFor(aiSeed, players, options)
@@ -92,6 +94,8 @@ export function devMatch(world: World, play: (match: Match) => Match = (match) =
       else lateMatch(world)
       for (let i = 0; i < WARM_UP; i++) alone.tick()
       alone.updateSent() // nobody needs to hear of it
+      // with a full store every line stops
+      for (const { goods } of Object.values(world.teams)) for (const good of GOODS) goods[good] = Math.min(goods[good], LEFT_IN_STORE)
     }
     for (const team of lit) seeAll(world.teams[team])
     return { x: at.x, y: at.y }

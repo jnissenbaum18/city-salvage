@@ -8,6 +8,7 @@ import { createBackdrop } from './backdrop.ts'
 import { createCamera, lookAt, useMap } from './camera.ts'
 import { createControls } from './controls.ts'
 import { drawMatch, drawMinimap, type Scene } from './draw.ts'
+import { createDevPanel } from './dev-panel.ts'
 import { createEffects } from './effects.ts'
 import { createFog, type Fog } from './fog.ts'
 import { createHud } from './hud.ts'
@@ -99,6 +100,15 @@ const hud = createHud({
   teams: () => teams.open(),
   hints: () => settings.get().hints,
 })
+const dev = createDevPanel({
+  canvas, camera, state, selection,
+  send: (act) => send({ type: 'dev', act }),
+  say: (text, bad) => hud.say(text, bad),
+  look: (at) => {
+    camera.follow = false
+    lookAt(camera, at)
+  },
+})
 
 const groundFor = (map: GameMap): HTMLCanvasElement => (isSimple() ? paintSimpleLand(map) : paintLand(map))
 
@@ -139,6 +149,8 @@ function connect(): void {
     if (message.type === 'joined' || message.type === 'lobby') updateLobby(state)
     // the side-by-side page waits for this, so that Blue is the host
     if (message.type === 'joined' && parent !== window) parent.postMessage('joined', location.origin)
+    dev.update()
+    if (message.type === 'dev') dev.told(message)
     showPanels()
   }
   ws.onclose = () => {
@@ -262,6 +274,7 @@ function frame(now: number): void {
     pointer: input.aiming(),
   }
   drawMatch(g, scene)
+  if (state.dev) dev.frame()
   if (now - minimapDrawn >= MINIMAP_EVERY_MS) {
     minimapDrawn = now
     drawMinimap(miniG, scene)

@@ -23,6 +23,14 @@ npm start
 - **F1** in a match shows how to play.
 - `PORT` changes the port. The server only takes connections from this computer unless started with `HOST=0.0.0.0`.
 
+### Dev mode: try anything
+
+```sh
+npm run dev-mode
+```
+
+Or double-click `play-dev-windows.cmd`. In a match, press the key under Esc (**`**) for a panel that gives items, adds Units and buildings, sets up whole situations, and changes the game's numbers while it runs. It only works on the computer it was started on.
+
 ### Play from two computers
 
 ```sh

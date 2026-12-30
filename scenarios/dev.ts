@@ -1,6 +1,7 @@
 // Dev mode: what its panel can do, and that nobody without it can do any of it.
 
 import { readdirSync } from 'node:fs'
+import { stepped } from '../src/client/dev-panel.ts'
 import { allowed, CONTENT, findNumbers, GAME_NUMBERS, NOT_TUNED, numberAt, numbersAsText, withNumbers } from '../src/dev-numbers.ts'
 import type { DevAct } from '../src/dev-messages.ts'
 import { devMatch, startDevMatch } from '../src/server/dev/match.ts'
@@ -348,6 +349,22 @@ export const dev: Scenarios = {
     me.leave()
     const again = game.connect('Me', 0)
     check('told what is on', again.wire.some((text) => text.includes('"frozen":true')))
+  },
+
+  '− and + always change a number, by a little': () => {
+    for (const it of GAME_NUMBERS) for (const by of [1, -1] as const) {
+      const next = stepped(it, it.usual, by)
+      check(`${it.path} by ${by}`, Math.sign(next - it.usual) === by && Math.abs(next - it.usual) <= Math.max(1, Math.abs(it.usual) * 0.51))
+    }
+  },
+
+  'the page forgets dev mode when the match is over': () => {
+    const game = devServer()
+    const me = game.connect('Me', 0)
+    me.say({ type: 'start' })
+    check('on', me.state.dev !== null)
+    me.say({ type: 'end' })
+    same('off', me.state.dev, null)
   },
 
   'only a page opened at this computer may use it, and never with the network let in': () => {
