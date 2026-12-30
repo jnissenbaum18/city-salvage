@@ -24,7 +24,7 @@ export type DevItem = {
   numbers: string[]
 }
 
-const TIER_NAMES: Readonly<Record<string, string>> = { basic: 'Basic', middle: 'Middle', top: 'Top' }
+const TIER_NAMES: Readonly<Record<string, string>> = { basic: 'Basic', middle: 'Middle', top: 'Top', found: 'Relic' }
 
 function itemOf(gear: GearId): DevItem {
   const { name, button } = GEAR[gear]

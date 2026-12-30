@@ -394,6 +394,12 @@
   #shop .place img { width: 32px; height: 32px; object-fit: contain; }
   #shop .place.away { border-color: #e0604f; }
   #shop .place.away img { filter: grayscale(1) brightness(.7); }
+  #shop .place + .relic { position: absolute; left: 9px; top: 57px; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid #343a42; border-radius: 3px; background: #101316; }
+  #shop .place + .relic svg { width: 28px; height: 28px; fill: #39414a !important; }
+  #shop .place + .relic.has { border: 2px solid #5ff0df; background: #143330; }
+  #shop .place + .relic.has svg { fill: #5ff0df !important; }
+  #shop .none.relic .face { border-color: #5ff0df; }
+  .relic-spot { position: fixed; pointer-events: none; }
   #shop .counter { display: flex; }
   #shop .build { position: relative; flex: none; }
   #shop .build > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -563,7 +569,8 @@
   <p><b>Walls</b> are made of stone in your inventory (I), beside your Core or a Storage. Carry them, and drag to set them down anywhere near your Champion (L). Remove one that isn't damaged to take it up again.</p>
   <p><b>More factory.</b> A Splitter shares a line out. An Underpass lets two lines cross. A Fletcher makes arrows for Archer Towers. Destroyed buildings leave Wreckage: click it and press Repair, or right-click it with your Champion.</p>
   <p><b>Metal.</b> An Iron Mine and a Coal Pit feed a Smelter, which makes iron. From there: a Weaponsmith (weapons), a Gearworks then a Siege Works (siege parts), a Shellworks (shells for Cannon Towers), or a Steelworks then an Armorer (armor plates). Machines that work metal burn coal or logs, and stop without either. A log burns half as long. Point at one in the bar of buildings (D) to see what it takes and where it goes.</p>
-  <p><b>The shop</b> (0) is at your Core. Your Champion buys there while it's beside the Core, or down. It sells <b>Gear</b>. Two pieces make a better one: what you hold is used up, and you pay the rest. Your Champion holds four, and sells one for half its gold. A star marks what suits your hero, and a gold plus the next part to buy for it. Click another star to go for that instead. The better pieces cost goods too, and the best need a Forge.</p>
+  <p><b>The shop</b> (0) is at your Core. Your Champion buys there while it's beside the Core, or down. It sells <b>Gear</b>. Two pieces make a better one: what you hold is used up, and you pay the rest. Your Champion holds four, and sells one for half its gold. A star marks what suits your hero, and a gold plus the next part to buy for it. Click another star to go for that instead. The better pieces cost goods too, and the best need a Forge and steel.</p>
+  <p><b>Relics.</b> One easy Camp on each side guards a weak Relic: you see it once you see the Camp. Clear the Camp, then stand still on the Relic for a second. It makes that Champion stronger at once, in one of the four places. When the big monster first falls, a <b>strong Relic</b> comes to the middle, for whoever gets it. Carry it to your Core, and your whole Team's best Gear needs no steel. Whoever falls on the way drops it.</p>
   <p><b>The big monster</b> comes to the middle at 3:00, and again 3 minutes after it dies. Whoever kills it gets gold, XP, goods, a damage boost and, for a minute, 30% more damage to buildings, and a Trophy for good if a Champion is near. Giants, Outriders, Shieldbearers, Catapults and Trebuchets need made goods too: your Team starts with a few. <b>Trebuchets</b> break a base from beyond its Towers, but throw further than they see.</p>
   <p><b>Waves</b> of monsters set out for both bases at 4:00 and every 4 minutes after, more and stronger each time. You are told 30 seconds before, and the minimap shows where yours comes from. They break what is near their way, though never Belts, and then your Core. Kills pay as any monster does.</p>
   <dl id="help-keys">

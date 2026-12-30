@@ -12,6 +12,7 @@ import * as items from './sim/content/items.ts'
 import { ITEM_NAMES, type Item } from './sim/content/items.ts'
 import * as kinds from './sim/content/kinds.ts'
 import { BODIES, BUILDINGS, kindOf, type Kind } from './sim/content/kinds.ts'
+import * as relics from './sim/content/relics.ts'
 import * as tuning from './sim/content/tuning.ts'
 import * as waves from './sim/content/waves.ts'
 import { WAVES } from './sim/content/waves.ts'
@@ -23,7 +24,7 @@ import { WAVES } from './sim/content/waves.ts'
  */
 export const CONTENT: Readonly<Record<string, object>> = {
   // before abilities.ts, which lists the buttons' abilities too: they're written in gear.ts
-  'gear.ts': gear, 'kinds.ts': kinds, 'abilities.ts': abilities, 'items.ts': items, 'waves.ts': waves, 'formations.ts': formations, 'tuning.ts': tuning,
+  'gear.ts': gear, 'kinds.ts': kinds, 'abilities.ts': abilities, 'items.ts': items, 'waves.ts': waves, 'formations.ts': formations, 'relics.ts': relics, 'tuning.ts': tuning,
 }
 export const NOT_TUNED: readonly string[] = ['map.ts', 'combat-test.ts', 'heroes.ts', 'talents.ts']
 
@@ -53,7 +54,7 @@ const FOUND: GameNumber[] = []
 /** Read only as a match begins, or by the messages' own checks. Changing one while it runs would do nothing, or break it. */
 const FIXED = [
   /^TUNING\.(maxTeamSize|spawnAside|startingArmy|coreForEachTeammate|limits|start|rally)\b/, /^TUNING\.bigMonster\.first$/,
-  /^TUNING\.inventory\.holds$/, /^WAVES\.(first$|from\.sides\b)/, /^BUILDINGS\.\w+\.size$/,
+  /^TUNING\.inventory\.holds$/, /^RELICS\.earlyCamps$/, /^WAVES\.(first$|from\.sides\b)/, /^BUILDINGS\.\w+\.size$/,
 ]
 
 /** Used as counts or steps, so halves make no sense. */

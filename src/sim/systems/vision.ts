@@ -9,6 +9,7 @@ import { isNode } from '../shared/land.ts'
 import { indexOf, tilesOf } from '../shared/tiles.ts'
 import { explore, findLand, footprint, refreshGround, remember, type Team, type World } from '../world.ts'
 import { reroute } from './movement.ts'
+import { noticeRelics } from './relics.ts'
 import { isBuilt, lookOf, sightOf } from './stats.ts'
 
 export function tickVision(world: World): void {
@@ -49,6 +50,7 @@ export function canSeePoint(grid: Grid, team: Team, { x, y }: Point): boolean {
 
 /** A building stays remembered until the Team sees it gone. */
 function updateMemory(world: World, team: Team): void {
+  noticeRelics(world, team)
   // all of it is in the way but a Camp, which is only a place
   let learned = findLand(world, team).some(({ is }) => is === 'rocks' || isNode(is))
   let changed = learned

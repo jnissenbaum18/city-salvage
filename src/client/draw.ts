@@ -35,6 +35,7 @@ import type { Nod, OrderMarks } from './order-options/index.ts'
 import { drawTraining } from './training.ts'
 import { dot, flag, label, shadow, stroke, type G } from './paint.ts'
 import { preview } from './placing.ts'
+import { drawCarriedRelic, drawRelics, drawRelicSpots, drawRelicsOnMinimap } from './relic-marks.ts'
 import type { Selection } from './selection.ts'
 import { beginFrame, isSimple } from './stamps.ts'
 import { drawHolding } from './stance.ts'
@@ -109,6 +110,7 @@ export function drawMatch(g: G, scene: Scene): void {
   drawLying(g, scene, onScreen)
   for (const zone of view.zones) if (onScreen(zone)) drawZone(g, zone, view, now)
 
+  drawRelicSpots(g, known, scene.viewAt, now)
   orders.ground(g, scene)
 
   const brightPorts = mode?.aim === 'place' && (mode.placing.kind === 'belt' || hasPorts(mode.placing.kind))
@@ -162,6 +164,7 @@ export function drawMatch(g: G, scene: Scene): void {
     if (nod) g.restore()
   }
 
+  drawRelics(g, known, now)
   drawFlying(g, scene)
   scene.effects.draw(g, now)
   orders.above(g, scene)
@@ -347,6 +350,7 @@ function drawAbove(g: G, entity: Seen, at: Point, { known, selection }: Scene): 
   if (!owner) return
   label(g, owner.connected || owner.ai ? owner.name : `${owner.name} (away)`, at.x, top - 5)
   label(g, String(owner.level), at.x - 31, top + 6, '#ffe27a', 13)
+  if (entity.relics) drawCarriedRelic(g, at.x, top - 24)
 }
 
 function drawFlying(g: G, { known, viewAt, now }: Scene): void {
@@ -526,6 +530,7 @@ export function drawMinimap(g: G, scene: Scene): void {
     g.arc(width / 2, height / 2, 5 + ((scene.now / 120) % 7), 0, Math.PI * 2)
     g.stroke()
   }
+  drawRelicsOnMinimap(g, known, scale)
   drawWaveOnMinimap(g, known, scale, scene.now)
   for (const { at } of scene.effects.alarms(scene.now)) {
     g.strokeStyle = '#ff3b28'

@@ -335,7 +335,7 @@ export function buyAtShop(look: Look, saving: Price | null): Price | null {
   if (saving || look.mind.lean !== 'hero') return saving
   const goal = goalFor(look.known.me.hero, shopper.held)
   if (!goal) return null
-  const { price } = dealFor(shopper.held, nextToward(shopper, goal))
+  const { price } = dealFor(shopper.held, nextToward(shopper, goal), shopper.opened)
   // without the goods, more gold wouldn't help
   return GOODS.some((good) => shopper.goods[good] < price[good]) ? null : priced({ gold: price.gold + spareOf(look.mind) })
 }

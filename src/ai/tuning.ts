@@ -140,6 +140,19 @@ export const AI = {
     /** Seconds before it gives a place up. */
     giveUpAfter: 45,
   },
+  relics: {
+    /** It's going there already if it's going this near. */
+    near: 12,
+    /** It counts who is this near a Relic, a Champion as so many Units, and dares this many more than it has with it. */
+    around: 380,
+    championCounts: 6,
+    dares: 4,
+    /** It goes after a carrier this near. */
+    chase: 700,
+    /** Seconds it tries for one, and leaves it alone after. */
+    giveUpAfter: 60,
+    leaveFor: 60,
+  },
   /** For teammates, and for every Team if the Lobby says so. */
   roles: {
     engineerHomeUntil: 840,

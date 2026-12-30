@@ -15,6 +15,7 @@ import { centreOf, indexOf, tilesOf, tileUnder, type Dir, type Tile } from '../.
 import { seconds, landHits } from '../../sim/systems/combat.ts'
 import { tickBigMonster } from '../../sim/systems/monsters.ts'
 import { halt } from '../../sim/systems/movement.ts'
+import { layRelic } from '../../sim/systems/relics.ts'
 import { refreshHealth, roomFor } from '../../sim/systems/stats.ts'
 import {
   addBody, addBuilding, championOf, isSolid, removeBuilding, spawnChampion,
@@ -283,6 +284,12 @@ export function actOn(world: World, act: DevAct): string | null {
     case 'swap': return each((player) => swap(player, act.slot))
     case 'gear': return each((player) => toggleGear(world, player, act.gear))
     case 'dropGear': return each((player) => dropGear(world, player, act.at))
+    case 'relic':
+      layRelic(world, act.kind, act.to)
+      return null
+    case 'coreRelic':
+      for (const team of teamsOf(world, who)) team.relics = Number(act.has)
+      return null
     case 'picked': return treat(world, act.how, act.ids)
     case 'clear':
       clear(world, act.what)

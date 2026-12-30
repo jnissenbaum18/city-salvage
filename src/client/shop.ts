@@ -1,7 +1,7 @@
 // The Shop at the Core: all the Gear as a tree, from parts on the left to the best on the right, and what you hold beside it.
 // It can be looked at from anywhere. Only pictures and numbers: the words are in the tooltips.
 
-import { GEAR, GEAR_IDS, SHOP, TIERS, type GearId } from '../sim/content/gear.ts'
+import { GEAR, SHOP, SHOP_GEAR, type GearId } from '../sim/content/gear.ts'
 import { GOODS } from '../sim/content/items.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
@@ -11,6 +11,7 @@ import { gainSigns, gearLines, gearPicture } from './gear-pictures.ts'
 import type { Aim, Goal } from './goal.ts'
 import { ownerLook, type Look } from './look.ts'
 import { costRow, picture } from './pieces.ts'
+import { carriedTile, coreRelic } from './relic-marks.ts'
 import { isSimple } from './stamps.ts'
 import { buildingPicture, signOf, svg } from './talent-icons.ts'
 import { doing, problem, tipped } from './tips.ts'
@@ -18,7 +19,7 @@ import { doing, problem, tipped } from './tips.ts'
 /** Whether anything could be bought right now, where they stand. */
 export const canShop = (known: Known): boolean => {
   const shopper = shopperFrom(known)
-  return shopper.near && GEAR_IDS.some((gear) => !whyNotGear(shopper, gear))
+  return shopper.near && SHOP_GEAR.some((gear) => !whyNotGear(shopper, gear))
 }
 
 /** Where everything goes, in widths of a tile. A tier with more than fit in a column goes on in another. */
@@ -30,8 +31,8 @@ export function treePlaces(): { places: ReadonlyMap<GearId, { x: number; y: numb
   const places = new Map<GearId, { x: number; y: number }>()
   let x = 0.7
   let end = 0
-  for (const tier of Object.keys(TIERS) as (keyof typeof TIERS)[]) {
-    const those = GEAR_IDS.filter((gear) => GEAR[gear].tier === tier)
+  for (const tier of Object.keys(ACROSS) as (keyof typeof ACROSS)[]) {
+    const those = SHOP_GEAR.filter((gear) => GEAR[gear].tier === tier)
     for (let from = 0; from < those.length; from += ROWS) {
       const column = those.slice(from, from + ROWS)
       column.forEach((gear, i) => places.set(gear, { x, y: 0.5 + (i + (ROWS - column.length) / 2) * DOWN }))
@@ -47,7 +48,7 @@ export function kinOf(gear: GearId): { parts: ReadonlySet<GearId>; into: Readonl
   const parts = new Set<GearId>()
   const into = new Set<GearId>()
   const down = (id: GearId): void => { for (const part of GEAR[id].from) if (parts.add(part)) down(part) }
-  const up = (id: GearId): void => { for (const it of GEAR_IDS) if (GEAR[it].from.includes(id) && into.add(it)) up(it) }
+  const up = (id: GearId): void => { for (const it of SHOP_GEAR) if (GEAR[it].from.includes(id) && into.add(it)) up(it) }
   down(gear)
   up(gear)
   return { parts, into }
@@ -104,7 +105,7 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
     const held = countHeld(shopper.held, gear)
     const why = whyNotGear(shopper, gear)
     const full = held >= rulesFor(gear).most
-    const { price, uses } = dealFor(shopper.held, gear)
+    const { price, uses } = dealFor(shopper.held, gear, shopper.opened)
     const next = aim?.next === gear
     const signs = el('span', 'label')
     signs.append(...gainSigns(gear).map(signOf))
@@ -143,7 +144,7 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
   function build(shopper: Shopper, look: Look, aim: Aim | null): HTMLElement {
     const { places, width, height } = treePlaces()
     const lines: SVGElement[] = []
-    for (const gear of GEAR_IDS) {
+    for (const gear of SHOP_GEAR) {
       const to = places.get(gear)!
       const { from } = GEAR[gear]
       from.forEach((part, i) => {
@@ -164,7 +165,7 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
     made.style.width = `calc(var(--ware) * ${width})`
     made.style.height = `calc(var(--ware) * ${height})`
     made.append(svg('svg', { viewBox: `0 0 ${width} ${height}`, 'aria-hidden': 'true' }, ...lines))
-    for (const gear of GEAR_IDS) {
+    for (const gear of SHOP_GEAR) {
       const { x, y } = places.get(gear)!
       const spot = el('div', 'spot', ware(shopper, gear, look, aim), GEAR[gear].tier === 'top' && countHeld(shopper.held, gear) === 0 && pin(gear, aim))
       spot.style.left = `calc(var(--ware) * ${x})`
@@ -176,6 +177,13 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
 
   const yours = (shopper: Shopper): HTMLElement[] => Array.from({ length: SHOP.holds }, (_, i) => {
     const held = shopper.held[i]
+    if (i >= SHOP.holds - shopper.relics) {
+      return carriedTile((picture) => {
+        const face = el('span', 'face')
+        face.append(picture)
+        return el('span', 'ware none relic', face)
+      })
+    }
     if (!held) return tipped(el('span', 'ware none', el('span', 'face')), 'An empty place')
     const { name } = GEAR[held.gear]
     const why = whyNotSell(shopper)
@@ -189,21 +197,21 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
   function draw(known: Known): void {
     const { view, me } = known
     const shopper = shopperFrom(known)
-    const { near, forge, held } = shopper
+    const { near, forge, held, relics, opened } = shopper
     const look = ownerLook(view, view.you.team, me.id)
     const aim = goal.aim(known)
     const focused = box.contains(document.activeElement) ? { ...(document.activeElement as HTMLElement).dataset } : null
     // gold changes all the time, so only what it changes counts
-    const short = GEAR_IDS.map((gear) => {
-      const { price } = dealFor(held, gear)
+    const short = SHOP_GEAR.map((gear) => {
+      const { price } = dealFor(held, gear, opened)
       return [shopper.gold < price.gold, ...GOODS.map((good) => shopper.goods[good] < price[good])].map(Number).join('')
     })
-    show([near, forge, held, short, aim && [aim.goal, aim.pinned, aim.next], look, isSimple()], () => {
+    show([near, forge, held, relics, opened, short, aim && [aim.goal, aim.pinned, aim.next], look, isSimple()], () => {
       const shut = button('close', close, '✕')
       tipped(shut, 'Close (0)')
       const place = el('span', `place ${near ? 'near' : 'away'}`, picture(buildingPicture('core', look)))
       tipped(place, near ? 'Beside your Core' : 'Too far away', () => [!near && problem('Buy and sell beside your Core')])
-      return [place, shut, el('div', 'counter', build(shopper, look, aim), el('div', 'yours', ...yours(shopper)))]
+      return [place, coreRelic(opened), shut, el('div', 'counter', build(shopper, look, aim), el('div', 'yours', ...yours(shopper)))]
     })
     light()
     // someone using the keyboard stays where they were

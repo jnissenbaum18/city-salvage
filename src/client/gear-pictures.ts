@@ -73,6 +73,11 @@ export const GEAR_PICTURES: Readonly<Record<GearId, Picture>> = {
     flag(g, -15, -4, 62, color, 26)
     dot(g, -15, -68, 3.5, STEEL)
   } },
+  weakRelic: { sign: 'shard', color: '#5ff0df', paint(g, color, count) {
+    // floating beside the head, where nothing else is worn
+    g.fillStyle = color
+    for (const side of SIDES.slice(-count)) polygon(g, [[side * 24, -58], [side * 29, -48], [side * 25, -36], [side * 19, -46]])
+  } },
 }
 
 export function drawGear(g: G, gear: readonly GearId[]): void {

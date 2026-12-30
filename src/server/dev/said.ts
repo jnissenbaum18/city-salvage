@@ -3,6 +3,7 @@
 import type { DevAct, Setup } from '../../dev-messages.ts'
 import { numberAt } from '../../dev-numbers.ts'
 import { GEAR } from '../../sim/content/gear.ts'
+import { RELIC_NAMES } from '../../sim/content/relics.ts'
 import { bodyOf, kindOf } from '../../sim/content/kinds.ts'
 
 export const SETUP_NAMES: Readonly<Record<Setup, string>> = { armies: 'two armies', base: 'a big base', late: 'a late match' }
@@ -23,6 +24,8 @@ export function said(act: DevAct): string {
     case 'swap': return `changed which ${act.slot.toUpperCase()} is used`
     case 'gear': return `gave or took ${GEAR[act.gear].name}`
     case 'dropGear': return 'took items'
+    case 'relic': return `put down a ${RELIC_NAMES[act.kind]}`
+    case 'coreRelic': return act.has ? 'put a strong Relic into a Core' : 'took the strong Relic out of a Core'
     case 'ready': return 'made abilities ready'
     case 'quick': return `turned waiting for abilities ${act.on ? 'off' : 'on'}`
     case 'free': return `turned free buying ${act.on ? 'on' : 'off'}`

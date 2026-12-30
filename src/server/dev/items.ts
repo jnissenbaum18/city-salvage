@@ -17,12 +17,14 @@ export function toggleGear(world: World, player: Player, gear: GearId): string |
     refreshHealth(world)
     return null
   }
-  if (player.gear.length >= SHOP.holds) player.gear = player.gear.slice(0, SHOP.holds - 1)
+  const holds = SHOP.holds - player.relics
+  if (player.gear.length >= holds) player.gear = player.gear.slice(0, Math.max(0, holds - 1))
   return giveGear(world, player, gear, paidFor(gear))
 }
 
-/** Takes away the one in this place, or all of them. */
+/** Takes away the one in this place, or all of them, a strong Relic too. */
 export function dropGear(world: World, player: Player, at: number | null): void {
+  if (at === null) player.relics = 0
   player.gear = at === null ? [] : player.gear.filter((_, i) => i !== at)
   refreshHealth(world)
 }

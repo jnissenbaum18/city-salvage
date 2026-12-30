@@ -47,7 +47,7 @@ export const dev: Scenarios = {
   'every number in the content files can be found, but for the files left out on purpose': () => {
     const files = readdirSync(new URL('../src/sim/content/', import.meta.url))
     same('files', files.filter((file) => !(file in CONTENT) && !NOT_TUNED.includes(file)), [])
-    for (const path of ['BODIES.grunt.health', 'BUILDINGS.tower.attack.damage', 'GEAR.sharpEdge.gains.damage', 'GEAR_ABILITIES.stepJump.cooldown', 'WAVES.every', 'SHOP.sellsFor', 'TIERS.top.goods.steel', 'MOST_GAIN.sooner', 'FORMATIONS.tight.effects.takesClose', 'FORMING.needs'])
+    for (const path of ['BODIES.grunt.health', 'BUILDINGS.tower.attack.damage', 'GEAR.sharpEdge.gains.damage', 'GEAR_ABILITIES.stepJump.cooldown', 'WAVES.every', 'RELICS.grab', 'GEAR.weakRelic.sells', 'SHOP.sellsFor', 'TIERS.top.goods.steel', 'MOST_GAIN.sooner', 'FORMATIONS.tight.effects.takesClose', 'FORMING.needs'])
       check(path, numberAt(path) !== undefined)
     for (const it of GAME_NUMBERS) same(`${it.path} may stay as it is`, allowed(it, it.usual), it.usual)
     same('paths', new Set(GAME_NUMBERS.map(({ path }) => path)).size, GAME_NUMBERS.length)
@@ -173,6 +173,18 @@ export const dev: Scenarios = {
     it.ok({ type: 'dropGear', who: [ME], at: null })
     same('all of them', held(), [])
     same('the other Team', it.world.players.get(FOE)!.gear, [])
+  },
+
+  'a Relic goes on the ground where you point, and the strong one into a Core and out of it': () => {
+    const it = playing()
+    it.ok({ type: 'relic', kind: 'weak', to: SPOT })
+    it.ok({ type: 'relic', kind: 'strong', to: { x: SPOT.x + 80, y: SPOT.y } })
+    same('there', it.world.relics.map(({ kind, x, y, guarded }) => [kind, x, y, guarded]), [['weak', SPOT.x, SPOT.y, false], ['strong', SPOT.x + 80, SPOT.y, false]])
+    it.ok({ type: 'coreRelic', who: [FOE], has: true })
+    it.ok({ type: 'coreRelic', who: [FOE], has: true })
+    same("in the other Team's Core", [it.world.teams[0].relics, it.world.teams[1].relics], [0, 1])
+    it.ok({ type: 'coreRelic', who: [FOE], has: false })
+    same('and out', it.world.teams[1].relics, 0)
   },
 
   "every number of every item can be found by the item's name, and changed": () => {
