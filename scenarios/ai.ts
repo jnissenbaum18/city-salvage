@@ -147,7 +147,8 @@ export const ai: Scenarios = {
     const me = world.players.get(0 as PlayerId)!
     const [first, second] = GEAR[SUGGESTED[me.hero][0]!].from
     me.gear = (['weakRelic', 'weakRelic', first, GEAR[second!].from[0]] as GearId[]).map((gear) => ({ gear, paid: 0 }))
-    me.gold = 1000
+    // enough for the base it builds first as well
+    me.gold = 3000
     Object.assign(world.teams[0].goods, { iron: 40, planks: 40 })
     const { run } = play(world, undefined, 3)
     run(20)
