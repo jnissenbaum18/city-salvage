@@ -1,13 +1,46 @@
 // What the generator makes. Only it reads this: everything else takes sizes from the GameMap it's given.
-// The shape of every map. Written for the first Team: everything is turned around for the second, so it's always fair.
-// Positions and sizes are in tiles.
+// The shape of every map, in two sizes. Written for the first Team: everything is turned around for the second, so it's always fair.
+// Positions and sizes are in tiles. All of it is provisional: change a size here, and nowhere else.
 
-import type { Area } from '../basics.ts'
+import type { Area, Point } from '../basics.ts'
 
 export type NodeKind = 'gold' | 'rock' | 'forest' | 'iron' | 'coal'
+export type CampKind = 'beasts2' | 'beasts3' | 'brute'
 type Piece = Area & { kind: NodeKind }
+/** A Node somewhere this far from the Core. */
+type Ring = { kind: NodeKind; w: number; h: number; from: number; to: number }
 
-export const MAP = {
+export type MapPlan = {
+  width: number
+  height: number
+  tile: number
+  core: Area
+  home: Area
+  flipAround: number
+  homeGold: readonly (readonly Point[])[]
+  homeRock: Area
+  homeForest: Area
+  homeIron: Area
+  homeCoal: Area
+  contested: readonly (readonly Piece[])[]
+  expansion: { from: number; to: number; storageFrom: number; storageTo: number; storageNearest: number; storageFurthest: number }
+  outer: readonly Ring[]
+  extra: readonly Ring[]
+  camps: readonly CampKind[]
+  moreCamps: readonly CampKind[]
+  campFromCore: number
+  rockCount: { fewest: number; most: number; needed: number }
+  rockShapes: readonly { w: number; h: number }[]
+  furthestX: number
+  storageFurthestX: number
+  middleClear: number
+  edge: number
+  ownSide: number
+  emptiestOf: number
+}
+
+/** For Teams of up to two. */
+export const MAP: MapPlan = {
   width: 80,
   height: 50,
   tile: 40,
@@ -32,7 +65,7 @@ export const MAP = {
     [{ kind: 'gold', x: 39, y: 15, w: 2, h: 2 }, { kind: 'forest', x: 31, y: 17, w: 5, h: 4 }, { kind: 'rock', x: 32, y: 28, w: 4, h: 3 }],
     [{ kind: 'gold', x: 31, y: 24, w: 2, h: 2 }, { kind: 'forest', x: 38, y: 12, w: 5, h: 4 }, { kind: 'rock', x: 30, y: 34, w: 4, h: 3 }],
     [{ kind: 'gold', x: 36, y: 17, w: 2, h: 2 }, { kind: 'forest', x: 29, y: 23, w: 5, h: 4 }, { kind: 'rock', x: 38, y: 36, w: 4, h: 3 }],
-  ] satisfies Piece[][],
+  ],
 
   /** A gold vein to expand to, with room for a Storage that reaches it from inside the first build area. */
   expansion: { from: 15, to: 17.6, storageFrom: 10.5, storageTo: 12.7, storageNearest: 3, storageFurthest: 5.9 },
@@ -72,6 +105,67 @@ export const MAP = {
   edge: 3,
   /** and at least this much nearer their own Core than the other. */
   ownSide: 3,
-} as const
+  /** Each goes in the emptiest of this many places found for it. More spreads them out more evenly. */
+  emptiestOf: 1,
+}
 
-export type CampKind = (typeof MAP.camps | typeof MAP.moreCamps)[number]
+/** Everything at home is where it is on the other map, this much further from the corner. */
+const HOME = { x: 4, y: 16 }
+const inward = <T extends Point>(at: T): T => ({ ...at, x: at.x + HOME.x, y: at.y + HOME.y })
+
+/** Matches get the bigger map once the bigger Team has this many Players. */
+export const BIG_FROM = 3
+
+/** Half as long again each way: room for three Roles a Team, and for a Hero to go looking. Keep it 8 by 5, as the minimap is. */
+export const BIG_MAP: MapPlan = {
+  ...MAP,
+  width: 120,
+  height: 75,
+
+  core: inward(MAP.core),
+  // to the edge, as on the other map
+  home: { x: 0, y: MAP.home.y + HOME.y, w: MAP.home.w + HOME.x, h: MAP.home.h },
+  flipAround: MAP.flipAround + 2 * HOME.y,
+  homeGold: MAP.homeGold.map((choices) => choices.map(inward)),
+  homeRock: inward(MAP.homeRock),
+  homeForest: inward(MAP.homeForest),
+  homeIron: inward(MAP.homeIron),
+  homeCoal: inward(MAP.homeCoal),
+
+  // round the middle as on the other map but wider apart, and one more gold vein on each side of it, out toward the map's edge
+  contested: [
+    [{ kind: 'gold', x: 59, y: 24, w: 2, h: 2 }, { kind: 'forest', x: 47, y: 26, w: 5, h: 4 }, { kind: 'rock', x: 49, y: 43, w: 4, h: 3 }, { kind: 'gold', x: 64, y: 60, w: 2, h: 2 }],
+    [{ kind: 'gold', x: 47, y: 36, w: 2, h: 2 }, { kind: 'forest', x: 58, y: 18, w: 5, h: 4 }, { kind: 'rock', x: 46, y: 51, w: 4, h: 3 }, { kind: 'gold', x: 66, y: 65, w: 2, h: 2 }],
+    [{ kind: 'gold', x: 55, y: 25, w: 2, h: 2 }, { kind: 'forest', x: 44, y: 36, w: 5, h: 4 }, { kind: 'rock', x: 58, y: 55, w: 4, h: 3 }, { kind: 'gold', x: 53, y: 9, w: 2, h: 2 }],
+  ],
+
+  outer: [
+    { kind: 'gold', w: 2, h: 2, from: 21, to: 30 },
+    { kind: 'rock', w: 4, h: 3, from: 15, to: 27 },
+    { kind: 'forest', w: 4, h: 3, from: 15, to: 27 },
+    { kind: 'gold', w: 2, h: 2, from: 30, to: 45 },
+    { kind: 'iron', w: 4, h: 3, from: 20, to: 45 },
+    { kind: 'coal', w: 4, h: 3, from: 20, to: 45 },
+  ],
+  extra: [
+    { kind: 'gold', w: 2, h: 2, from: 36, to: 56 },
+    { kind: 'gold', w: 2, h: 2, from: 24, to: 56 },
+    { kind: 'rock', w: 4, h: 3, from: 25, to: 56 },
+    { kind: 'rock', w: 4, h: 3, from: 25, to: 56 },
+    { kind: 'forest', w: 5, h: 4, from: 16, to: 40 },
+    { kind: 'forest', w: 6, h: 4, from: 25, to: 56 },
+    { kind: 'forest', w: 5, h: 4, from: 25, to: 56 },
+    { kind: 'forest', w: 4, h: 3, from: 22, to: 56 },
+    { kind: 'iron', w: 4, h: 3, from: 15, to: 56 },
+    { kind: 'coal', w: 4, h: 3, from: 15, to: 56 },
+  ],
+
+  camps: ['beasts3', 'beasts3', 'beasts2', 'beasts2', 'brute', 'beasts3', 'beasts3', 'beasts2', 'beasts2', 'brute', 'brute', 'beasts3'],
+  moreCamps: ['beasts3', 'brute', 'beasts3', 'beasts2'],
+
+  rockCount: { fewest: 14, most: 20, needed: 10 },
+
+  furthestX: 66,
+  storageFurthestX: MAP.storageFurthestX + HOME.x,
+  emptiestOf: 6,
+}

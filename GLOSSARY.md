@@ -101,7 +101,7 @@ _Avoid_: Buff (that's the short boost from the same kill)
 ### Army
 
 **Unit**:
-Anything a Player trains at a Barracks: Builders and the eight army Units.
+Anything a Player trains at the Core or a Barracks: Builders and the eight army Units. It belongs to whoever ordered it.
 _Avoid_: Robot, Drone, minion
 
 **Army Unit**:
@@ -113,17 +113,21 @@ A Unit that builds and repairs by itself for the whole Team, and can't fight.
 _Avoid_: Worker, Engineer (that's the Branch)
 
 **Population**:
-How much army and how many Builders a Player has room for.
+How much army and how many Builders a Player has room for. What they've ordered and is still in a Queue counts too.
 _Avoid_: Supply, Unit cap
 
 **Rally point**:
-Where a Player's new army Units go and fight what they meet.
+Where a Player's new army Units go and fight what they meet. Each Player has one, which their Units from the Core go to as well, and may set another for a single Barracks.
 _Avoid_: Waypoint
+
+**Queue**:
+The Units a Core or Barracks is training, and those waiting there. A Barracks trains one after another. The Core trains the first of each kind at once, for the whole Team, and a second of a kind waits its turn.
+_Avoid_: Production line
 
 ### Base and factory
 
 **Core**:
-A Team's main building. Losing it loses the match. No Player owns it.
+A Team's main building. Losing it loses the match. No Player owns it, and anyone on the Team trains Units there.
 _Avoid_: Truck, nexus, headquarters
 
 **Storage**:
@@ -215,6 +219,10 @@ _Avoid_: Objective
 **Camp**:
 A group of neutral monsters that comes back after it is cleared.
 _Avoid_: Crash Site, lair
+
+**Wave**:
+Neutral monsters that set out for both bases at set times, the same for each Team. Unlike a Camp's, they don't guard a spot: they go for the Core and attack what's in their way.
+_Avoid_: raid, creeps, attack (that's what an army makes)
 
 **Big monster**:
 The neutral monster in the middle that both Teams want.

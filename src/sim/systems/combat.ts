@@ -21,6 +21,9 @@ export const seconds = (world: World): number => world.tick / TICKS_PER_SECOND
 
 export const isEnemy = (a: Entity, b: Entity): boolean => a.team !== b.team
 
+/** A monster that's left alone until it's near or hurt. A wave's is after somebody's base, so it's fought as the other Team is. */
+export const keepsToItself = (it: Entity): boolean => it.team === null && !it.wave
+
 export function inReach(world: World, attacker: Entity, victim: Entity): boolean {
   return kindOf(attacker.kind).attack !== undefined && gapTo(world.map, attacker, victim) <= reachOf(world, attacker) + SAME
 }

@@ -2,11 +2,12 @@
 
 import { ticks, type Point, type TeamId } from '../basics.ts'
 import { ABILITIES } from '../content/abilities.ts'
-import { bodyOf, buildingOf, kindOf, type Kind } from '../content/kinds.ts'
+import { bodyOf, buildingOf, kindOf, type BodyKind, type Kind } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import type { TalentId } from '../content/talents.ts'
 import { marksOn } from '../shared/looks.ts'
-import type { Body, Building, Entity, Player, Team, World } from '../world.ts'
+import { trainingSpeed } from '../shared/training.ts'
+import type { Body, Building, Entity, Job, Player, Team, World } from '../world.ts'
 
 const GROWTH = TUNING.growth
 
@@ -163,16 +164,29 @@ export function populationRoom(world: World, player: Player): number {
   return Math.floor(room)
 }
 
-/** What's alive, and what's waiting in a Barracks. */
+/** What's alive, and what they've ordered, at whoever's building. */
 export function populationUsed(world: World, player: Player): number {
   let used = 0
   for (const thing of world.entities.values()) {
-    if (thing.owner !== player.id) continue
-    if (thing.shape === 'body') used += bodyOf(thing.kind).population ?? 0
-    else for (const job of thing.jobs) used += bodyOf(job.kind).population ?? 0
+    if (thing.shape === 'building') {
+      for (const job of thing.jobs) if (job.by === player.id) used += bodyOf(job.kind).population ?? 0
+    } else if (thing.owner === player.id) used += bodyOf(thing.kind).population ?? 0
   }
   return used
 }
+
+/** What a building trains at this moment. The rest of its queue waits. */
+export function inTraining(world: World, building: Building): Job[] {
+  const { trains } = buildingOf(building.kind)
+  if (!trains || !isBuilt(building)) return []
+  if (trains === 'inTurn') return building.jobs.slice(0, picked(world, building, 'massTraining') ? 2 : 1)
+  const kinds = new Set<BodyKind>()
+  return building.jobs.filter(({ kind }) => !kinds.has(kind) && kinds.add(kind))
+}
+
+/** Seconds of this job done in one. */
+export const speedOfJob = (world: World, building: Building, job: Job): number =>
+  trainingSpeed(world.players.get(job.by)?.picks ?? [], building.overclockUntil > world.tick)
 
 export const middleOf = (world: World): Point => ({ x: (world.map.width * world.map.tile) / 2, y: (world.map.height * world.map.tile) / 2 })
 

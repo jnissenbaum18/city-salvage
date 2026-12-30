@@ -17,8 +17,9 @@ import { worldSize, type Grid } from './map/shape.ts'
 import type { GearKind } from './shared/prices.ts'
 import type { Dir } from './shared/tiles.ts'
 import { toNextLevel } from './systems/rewards.ts'
-import { isBuilt, lookOf, populationRoom, populationUsed, roomFor, teamLevelOf } from './systems/stats.ts'
+import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, speedOfJob, teamLevelOf } from './systems/stats.ts'
 import { canSee, canSeePoint } from './systems/vision.ts'
+import { waveNews, type WaveNews } from './systems/waves.ts'
 import { championOf, type Building, type Entity, type Happening, type Team, type Told, type Witnessed, type World } from './world.ts'
 
 /** An entity as seen. No task, path, target or cooldown: nothing its owner alone should know. */
@@ -63,8 +64,8 @@ export type Inside = {
   busy: boolean
   /** It can't be removed until this tick, or 0. */
   lockedUntil: number
-  /** A Barracks' queue, first come first. */
-  jobs: { kind: BodyKind; left: number }[]
+  /** What a Core or Barracks trains and what waits there, first come first. `left` is in seconds, once it has begun. */
+  jobs: { id: number; kind: BodyKind; by: PlayerId; left: number; training: boolean }[]
   /** Only its owner is told. */
   rally: Point | null
 }
@@ -119,6 +120,8 @@ export type View = {
   base: Record<Good, number> & { room: number; xp: number; nextTeamLevel: number | null; trophies: number; buffUntil: number; breakingUntil: number }
   /** Public: when it's due or that it's here, and who killed the last. */
   bigMonster: { here: boolean; backAt: number; fallen: number; lastKilledBy: TeamId | null }
+  /** When the next wave sets out is public. Where from is only said of your own Team's, around that time. */
+  wave: WaveNews
   players: PublicPlayer[]
   /** Both Teams' levels are public. Their XP isn't. */
   teamLevels: Record<TeamId, number>
@@ -225,6 +228,7 @@ export function viewFor(world: World, id: PlayerId): View {
       fallen: world.bigMonster.fallen,
       lastKilledBy: world.bigMonster.lastKilledBy,
     },
+    wave: waveNews(world, team.id),
     players: [...world.players.values()].map((p) => ({
       id: p.id, name: p.name, team: p.team, ai: p.ai, hero: p.hero, connected: p.connected, level: p.level, picks: [...p.picks], respawnAt: p.respawnAt,
     })),
@@ -291,13 +295,16 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
 function insideOf(world: World, building: Building, viewer: PlayerId): Inside {
   const rounded = roundedOn(world.map)
   const until = building.hitAt + ticks(TUNING.building.hitLock)
+  const now = inTraining(world, building)
   return {
     stock: { ...building.stock },
     ready: building.ready,
     fuel: building.fuel,
     busy: building.work !== null && isBuilt(building),
     lockedUntil: until > world.tick ? until : 0,
-    jobs: building.jobs.map(({ kind, left }) => ({ kind, left: Math.ceil(left) })),
+    jobs: building.jobs.map((job) => ({
+      id: job.id, kind: job.kind, by: job.by, left: Math.ceil(job.left / speedOfJob(world, building, job)), training: now.includes(job),
+    })),
     rally: building.owner === viewer && building.rally ? rounded(building.rally) : null,
   }
 }

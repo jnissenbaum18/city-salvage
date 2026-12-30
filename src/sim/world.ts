@@ -9,6 +9,7 @@ import { bodyOf, buildingOf, type BodyKind, type BuildingKind, type Kind } from 
 import type { CampKind } from './content/map.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
+import { WAVES } from './content/waves.ts'
 import { generateMap } from './map/generate.ts'
 import { standingSpot } from './map/paths.ts'
 import { areaCentre, createTerrain, tileCount, worldSize, type Terrain } from './map/terrain.ts'
@@ -97,7 +98,12 @@ export type Body = OnMap & {
   windUsed: boolean
   /** A monster that gave up and is going back to its spot. */
   retreating: boolean
+  /** A wave's monster, or null for everything else. */
+  wave: Raid | null
 }
+
+/** Whose base a wave's monster is going for. Until `restUntil` it won't turn aside, and `breaking` is what's in its way. */
+export type Raid = { team: TeamId; restUntil: number; breaking: EntityId | null }
 
 /** An item on a Belt or a piece like one, and the tick it arrived. */
 export type Carried = {
@@ -112,7 +118,8 @@ export type Carried = {
 /** So many of one thing, into a building or out of it. */
 export type Move = { item: Item; count: number; into: boolean }
 
-export type Job = { kind: BodyKind; left: number; spent: Price }
+/** One Unit being trained, or waiting to be. `id` is its own within its building, and `by` ordered it, paid for it and gets it. */
+export type Job = { id: number; kind: BodyKind; by: PlayerId; left: number; spent: Price }
 
 /** Anything that stands on tiles. No Player owns a Core. */
 export type Building = OnMap & {
@@ -146,6 +153,8 @@ export type Building = OnMap & {
   /** A Tinker's Overclock. */
   overclockUntil: number
   jobs: Job[]
+  /** How many have ever been ordered here, for their ids. */
+  ordered: number
   levyIn: number
   rally: Point | null
 }
@@ -314,6 +323,8 @@ export type World = {
   wrecks: Map<EntityId, Wreck>
   camps: CampState[]
   bigMonster: BigMonster
+  /** When the next wave sets out for both bases, and how many have. */
+  waves: { nextAt: number; sent: number }
   /** Healing decided this tick. It lands as the hits do. */
   heals: { to: EntityId; amount: number }[]
   bolts: Bolt[]
@@ -339,7 +350,8 @@ export function createWorld(
   secret: Secret = repeatable(seed),
   test: CombatTest = 'off',
 ): World {
-  const map = generateMap(createRandom(seed))
+  const sizeOf = (team: TeamId): number => setup.filter((p) => p.team === team).length
+  const map = generateMap(createRandom(seed), Math.max(...TEAMS.map(sizeOf)))
   const terrain = createTerrain(map)
   const middle = worldSize(map).width / 2
 
@@ -347,7 +359,7 @@ export function createWorld(
   for (const id of TEAMS) {
     const area = map.cores.find((c) => c.team === id)
     if (!area) throw new Error(`No Core for team ${id}`)
-    const size = setup.filter((p) => p.team === id).length
+    const size = sizeOf(id)
     if (size > TUNING.maxTeamSize) throw new Error(`Team ${id} is too big`)
     const more = 1 + TUNING.goodsForEachTeammate * Math.max(0, size - 1)
     teams[id] = {
@@ -379,6 +391,7 @@ export function createWorld(
     wrecks: new Map(),
     camps: [], heals: [],
     bigMonster: { id: null, backAt: ticks(TUNING.bigMonster.first), fallen: 0, lastKilledBy: null },
+    waves: { nextAt: ticks(WAVES.first), sent: 0 },
     bolts: [], meteors: [], zones: [], hits: [], happened: [],
     winner: null, marches: 0, secret,
   }
@@ -497,6 +510,7 @@ export function addBody(world: World, kind: BodyKind, team: Side, owner: PlayerI
     wearsOutAt: null,
     windUsed: false,
     retreating: false,
+    wave: null,
   }
   world.entities.set(body.id, body)
   if (team !== null && maxHealth === undefined) refreshHealth(world, [body])
@@ -523,6 +537,7 @@ export function addBuilding(world: World, kind: BuildingKind, team: TeamId, owne
     repairing,
     overclockUntil: 0,
     jobs: [],
+    ordered: 0,
     levyIn: 0,
     rally: null,
   }
