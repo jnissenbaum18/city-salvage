@@ -188,7 +188,7 @@ export const terrain: Scenarios = {
           core.readyAt = Infinity
           it.world.teams[1].explored.fill(1)
           tickVision(it.world)
-          same('sent', it.ask({ type: 'attack', target: building.id, units: [foe.id] }, 1), [])
+          same('sent', it.ask({ type: 'attackMove', to: { x: building.x, y: building.y }, units: [foe.id] }, 1), [])
           it.run(20)
           check(`${digger} at ${dx},${dy} was hit`, building.health < before)
           allOnFreeGround(it.world)
