@@ -551,9 +551,13 @@
   #shop .forge { display: flex; align-items: center; gap: .5em; font-weight: 700; }
   #shop .forge img { width: 1.8em; height: 1.8em; object-fit: contain; }
   #shop .acts { display: flex; gap: calc(10 * var(--u)); align-self: stretch; }
-  #shop .acts > .buy { flex: 1; display: flex; align-items: center; justify-content: center; gap: calc(8 * var(--u)); height: calc(34 * var(--u)); box-sizing: border-box; border: 1px solid #4a525c; background: linear-gradient(#2b3037, #14171b); color: var(--dim); font-size: calc(14 * var(--u)); font-weight: 700; }
-  #shop .acts > .buy.can { border: 2px solid #f2c14e; background: linear-gradient(#46505c, #20262d); color: #f1f3f5; }
-  #shop .acts > .buy:hover { filter: brightness(1.15); }
+  #shop .acts .buy { flex: 1; display: flex; align-items: center; justify-content: center; gap: calc(8 * var(--u)); height: calc(34 * var(--u)); box-sizing: border-box; border: 1px solid #4a525c; background: linear-gradient(#2b3037, #14171b); color: var(--dim); font-size: calc(14 * var(--u)); font-weight: 700; }
+  #shop .acts .buy.can { border: 2px solid #f2c14e; background: linear-gradient(#46505c, #20262d); color: #f1f3f5; }
+  #shop .acts > .askable { flex: 1; display: flex; gap: calc(6 * var(--u)); }
+  #shop .acts .request { position: static; flex: none; display: grid; place-items: center; width: calc(34 * var(--u)); height: calc(34 * var(--u)); padding: 0; box-sizing: border-box; background: linear-gradient(#2b3037, #14171b); border: 1px solid var(--gold); border-radius: 0; }
+  #shop .acts .request .sign { width: 60%; height: 60%; }
+  #shop .acts .request.asked { border-color: #7be39a; }
+  #shop .acts .buy:hover { filter: brightness(1.15); }
   #shop .buy .cost { gap: calc(6 * var(--u)); }
   #shop .which { display: flex; align-items: center; gap: .3em; }
   #shop .which svg { width: 1.35em; height: 1.35em; }
@@ -595,7 +599,8 @@
     #shop .it > .called { font-size: 14px; }
     #shop .gains { gap: 10px; }
     #shop .says { max-width: 400px; line-height: 1.25; }
-    #shop .acts > .buy { height: 25px; font-size: 12px; }
+    #shop .acts .buy { height: 25px; font-size: 12px; }
+    #shop .acts .request { width: 25px; height: 25px; }
     #shop .pin { width: 24px; height: 24px; }
   }
 

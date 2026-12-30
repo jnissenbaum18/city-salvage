@@ -91,7 +91,7 @@ export function createHud({ controls, selection, send, again, lobby, changed, lo
   const shop = createShop(find('shop'), goal, send, () => {
     controls.toggleShop(false)
     changed()
-  }, changed)
+  }, changed, controls)
   const tips = createTips(find('tip'))
   const topBar = createTopBar(controls)
   const requests = createRequests(find('requests'), { send, look, teams })

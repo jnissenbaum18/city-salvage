@@ -2,9 +2,11 @@
 // what it's made of under it. It can be looked at from anywhere. A click on a piece only shows it: buying has buttons of its own.
 
 import { GEAR, isFound, SHOP, SHOP_GEAR, TIERS, type GearId } from '../sim/content/gear.ts'
-import { GOODS, ITEM_NAMES } from '../sim/content/items.ts'
+import { GOODS, ITEM_NAMES, type Good } from '../sim/content/items.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
+import type { Price } from '../sim/shared/prices.ts'
+import type { Purpose } from '../sim/shared/requests.ts'
 import { countHeld, dealFor, nextToward, openedBy, rulesFor, shopperFrom, whyEnough, whyNotGear, whyNotSell, worthOf, type Shopper } from '../sim/shared/shop.ts'
 import { button, createPanel, el, type Child } from './dom.ts'
 import { gainRow, gainSigns, gearLines, gearPicture, GEAR_SHORT, gearSays } from './gear-pictures.ts'
@@ -12,6 +14,7 @@ import type { Aim, Goal } from './goal.ts'
 import { ownerLook, type Look } from './look.ts'
 import { capital, costRow, itemIcon, picture } from './pieces.ts'
 import { carriedTile, coreRelic, relicLines, relicPicture } from './relic-marks.ts'
+import { askButton, askState } from './requests.ts'
 import { isSimple } from './stamps.ts'
 import { buildingPicture, signOf, svg } from './talent-icons.ts'
 import { doing, problem, tipped } from './tips.ts'
@@ -57,7 +60,16 @@ export function nextFor(shopper: Shopper, gear: GearId): GearId | null {
   return next === gear ? null : next
 }
 
-export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) => void, close: () => void, changed: () => void) {
+type Asks = {
+  askFor(need: Good, count: number, purpose: Purpose): void
+  askForAll(price: Price, purpose: Purpose): void
+  unask(requests: readonly number[]): void
+}
+
+/** What teammates can help with. A Hero's gold is their own to earn, and Alt-clicking it in the top bar asks for some. */
+const goodsOnly = (price: Price): Price => ({ ...price, gold: 0 })
+
+export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) => void, close: () => void, changed: () => void, asks: Asks) {
   const show = createPanel(box)
 
   /** A double click isn't for two of them. */
@@ -97,20 +109,22 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
     return el('span', `piece feed ${has ? 'got' : 'lacks'}`, el('span', 'called', name), face, el('span', has ? 'enough' : 'short', under))
   }
 
-  function feed(shopper: Shopper, it: Feed): HTMLElement {
+  function feed(shopper: Shopper, it: Feed, gear: GearId): HTMLElement {
     if (it.kind === 'part') {
       const { price } = dealFor(shopper.held, it.gear, shopper.opened)
       return piece(it.gear, `feed ${it.has ? 'got' : ''}`, it.has ? owned() : gold(price.gold, shopper.gold < price.gold), it.has && tick())
     }
     if (it.kind === 'relic') return tipped(slot('Relic', relicPicture('strong'), it.has, it.has ? 'in Core' : 'none'), 'The strong Relic', () => relicLines('strong'))
     const name = capital(ITEM_NAMES[it.good])
-    return tipped(slot(name, itemIcon(it.good), it.has, `${it.have} / ${it.need}`), name, () => [el('span', '', `Your Team has ${it.have}, and it takes ${it.need}`)])
+    const made = slot(name, itemIcon(it.good), it.has, `${it.have} / ${it.need}`)
+    if (!it.has) made.onclick = ({ altKey, detail }) => { if (altKey && detail < 2) asks.askFor(it.good, it.need, { type: 'gear', gear }) }
+    return tipped(made, name, () => [el('span', '', `Your Team has ${it.have}, and it takes ${it.need}`), !it.has && doing('Alt-click to ask your Team for it')])
   }
 
   /** Under the piece: its parts, then its goods. Steel or the Relic is one or the other. */
   function feeds(shopper: Shopper, gear: GearId): HTMLElement[] {
     const all = feedsOf(shopper, gear)
-    const made = all.map((it) => feed(shopper, it))
+    const made = all.map((it) => feed(shopper, it, gear))
     const last = made.length - 1
     const key = all[last]
     if (key?.kind !== 'relic' || key.has) return made
@@ -148,20 +162,24 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
     return tipped(made, `${next ? 'Next' : 'Buy'}: ${GEAR[gear].name}`, () => [problem(why), !why && doing('Click to buy it')])
   }
 
-  function chosen(shopper: Shopper, gear: GearId, next: GearId | null, look: Look, aim: Aim | null): HTMLElement {
+  function chosen(known: Known, shopper: Shopper, gear: GearId, next: GearId | null, look: Look, aim: Aim | null): HTMLElement {
     const { name, tier } = GEAR[gear]
     const into = goesInto(gear)
     const from = feeds(shopper, gear)
     const face = el('span', 'face')
     face.append(gearPicture(gear))
     const it = el('div', 'it', el('b', 'called', name, countHeld(shopper.held, gear) > 0 && tick(countHeld(shopper.held, gear))), face)
+    const needs = goodsOnly(dealFor(shopper.held, gear, shopper.opened).price)
+    const purpose: Purpose = { type: 'gear', gear }
     const forge = rulesFor(gear).forge && !shopper.forge && !whyEnough(shopper.held, gear)
     const made = el('div', `chosen ${tier}`,
       into.length > 0 && el('div', 'line into', ...into.map((up) => piece(up, countHeld(shopper.held, up) ? 'got' : '', null))),
       el('div', 'about', it, gainRow(gear), ...gearSays(gear).map((text) => el('span', 'says', text))),
       from.length > 0 && el('div', 'line from', ...from),
       forge && el('span', 'forge short', picture(buildingPicture('forge', look)), 'Needs a Forge, an Engineer building'),
-      !isFound(gear) && el('div', 'acts', buy(shopper, gear, false), next && buy(shopper, next, true)),
+      !isFound(gear) && el('div', 'acts',
+        el('span', 'askable', buy(shopper, gear, false), !whyEnough(shopper.held, gear) && askButton(known, needs, purpose, { ask: () => asks.askForAll(needs, purpose), cancel: asks.unask })),
+        next && buy(shopper, next, true)),
       tier === 'top' && !countHeld(shopper.held, gear) && pin(gear, aim))
     const wires = svg('svg', { class: 'wires', 'aria-hidden': 'true' })
     made.append(wires)
@@ -233,7 +251,8 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
       return [shopper.gold < price.gold, ...GOODS.map((good) => shopper.goods[good] < price[good])].map(Number).join('')
     })
     const stock = GOODS.filter((good) => GEAR[shown].goods?.[good] || openedBy(shown)[good]).map((good) => shopper.goods[good])
-    show([near, forge, held, relics, opened, short, stock, shown, next, aim && [aim.goal, aim.pinned], look, isSimple()], () => {
+    show([near, forge, held, relics, opened, short, stock, shown, next, aim && [aim.goal, aim.pinned], look, isSimple(),
+      askState(known, goodsOnly(dealFor(held, shown, opened).price), { type: 'gear', gear: shown })], () => {
       const shut = button('close', close, '✕')
       tipped(shut, 'Close (0)')
       const place = el('span', `place ${near ? 'near' : 'away'}`, picture(buildingPicture('core', look)))
@@ -244,7 +263,7 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
           el('div', 'stock',
             ...shelves().map((shelf) => el('div', 'shelf', ...shelf.map((gear) => onShelf(shopper, gear, shown, next)))),
             el('div', 'yours', el('span', 'word', 'Yours'), ...yours(shopper))),
-          chosen(shopper, shown, next, look, aim)),
+          chosen(known, shopper, shown, next, look, aim)),
       ]
     })
     // someone using the keyboard stays where they were
