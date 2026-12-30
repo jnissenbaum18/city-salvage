@@ -12,7 +12,7 @@ import { makerOf } from '../src/client/top-bar.ts'
 import { waveClock } from '../src/client/wave-marks.ts'
 import { shade } from '../src/client/paint.ts'
 import { nextSteps } from '../src/client/next-steps.ts'
-import { panelsFor } from '../src/client/panels.ts'
+import { armyNumber, kindAt, numberOf, panelsFor } from '../src/client/panels.ts'
 import { extendDrag, startPlacing } from '../src/client/placing.ts'
 import { offersFor, queueOf } from '../src/client/commands.ts'
 import { TALENT_ICONS } from '../src/client/talent-icons.ts'
@@ -24,7 +24,7 @@ import { parseToServer } from '../src/protocol.ts'
 import { TICKS_PER_SECOND, type PlayerId } from '../src/sim/basics.ts'
 import { HERO, HEROES } from '../src/sim/content/heroes.ts'
 import { GOODS } from '../src/sim/content/items.ts'
-import { buildingOf, type BodyKind } from '../src/sim/content/kinds.ts'
+import { BODY_KINDS, bodyOf, buildingOf, type BodyKind } from '../src/sim/content/kinds.ts'
 import { BRANCHES, stepsOf } from '../src/sim/content/talents.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
@@ -281,6 +281,40 @@ export const client: Scenarios = {
     const { training, waiting } = queueOf([job(1, 'grunt', me, true), job(2, 'grunt'), job(3, 'grunt'), job(4, 'archer', me, true), job(5, 'grunt', mate), job(6, 'grunt')])
     same('training', training.map(({ id }) => id), [1, 4])
     same('waiting', waiting, [{ kind: 'grunt', by: me, ids: [2, 3] }, { kind: 'grunt', by: mate, ids: [5] }, { kind: 'grunt', by: me, ids: [6] }])
+  },
+
+  "with the army's panel up each kind of Unit has its number, and a saved group takes one over until it's gone": () => {
+    const it = yard()
+    const known = () => knownFrom(it.match.view(BLUE), it.world.map)
+    const selection = createSelection()
+    const controls = createControls({ known, camera: createCamera(), motion: createMotion(), selection, send: () => {}, say: () => {} })
+    const mine = (kind: BodyKind) => known().view.entities.filter((e) => e.owner === known().view.you.player && e.kind === kind).map((e) => e.id).sort((a, b) => a - b)
+    const picked = () => selection.ids().sort((a, b) => a - b)
+    const numbers = BODY_KINDS.filter((kind) => bodyOf(kind).role === 'army').map((kind) => numberOf(null, kind))
+    same('one each, clear of the Champion and the whole army', [new Set(numbers).size, numbers.length, numbers.some((n) => n === 1 || n === 2)], [8, 8, false])
+    same("an Army player's start after 1", [armyNumber('army'), numberOf('army', 'grunt'), kindAt('army', 0)], [1, 2, null])
+    for (const kind of ['grunt', 'grunt', 'archer'] as const) addBody(it.world, kind, 0, BLUE, it.world.entities.get(it.world.teams[0].core)!)
+    it.match.tick()
+    const [grunts, archers] = [mine('grunt'), mine('archer')]
+    check('both kinds are there', grunts.length > 1 && archers.length > 0)
+    same("not while another panel's up", controls.armyDigit(numberOf(null, 'archer')), false)
+    controls.selectArmy()
+    controls.armyDigit(numberOf(null, 'archer'))
+    same('Archers', picked(), archers)
+    controls.armyDigit(numberOf(null, 'grunt'))
+    same('Grunts', picked(), grunts)
+    same('no Trebuchets leaves them picked', [controls.armyDigit(numberOf(null, 'trebuchet')), picked()], [true, grunts])
+    const digit = numberOf(null, 'archer')
+    selection.set([grunts[0]!])
+    controls.savedGroup(digit, true)
+    controls.selectArmy()
+    controls.armyDigit(digit)
+    same('the group', picked(), [grunts[0]])
+    selection.set([])
+    controls.savedGroup(digit, true)
+    controls.selectArmy()
+    controls.armyDigit(digit)
+    same('cleared, so Archers again', picked(), archers)
   },
 
   'the panel follows what you pick, and the keys that open a menu': () => {

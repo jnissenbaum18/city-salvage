@@ -23,7 +23,7 @@ import { bodyRole } from './look.ts'
 import { formersIn, formsWith, type Formed } from './formations.ts'
 import type { Motion } from './motion.ts'
 import type { Hold } from './order-options/style.ts'
-import { panelForPicked, panelOfMenu, panelsFor, roleOf } from './panels.ts'
+import { armyNumber, kindAt, panelForPicked, panelOfMenu, panelsFor, roleOf } from './panels.ts'
 import { extendDrag, preview, startPlacing, turnNow, turnPlacing, type Placing } from './placing.ts'
 import { thingAt, type Selection } from './selection.ts'
 import { soldiersIn } from './stance.ts'
@@ -647,11 +647,25 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       controls.showPanel('army')
       menu = close ? null : 'army'
     },
+    /** A number with the army's panel up: a saved group, or else one kind of Unit. False if it means something else. */
+    armyDigit(digit: number): boolean {
+      const now = playing()
+      if (!now || controls.panel() !== 'army' || treeOpen || shopOpen) return false
+      const role = roleOf(now.view)
+      const kind = kindAt(role, digit)
+      if (selection.pickGroup(now.view, digit)) follow(now)
+      else if (digit === armyNumber(role)) controls.selectArmy()
+      else if (!kind) return false
+      else if (now.view.entities.some((it) => it.owner === now.view.you.player && it.kind === kind)) selection.kind(now.view, kind)
+      else say(`You have no ${bodyOf(kind).name}s`, true)
+      return true
+    },
     savedGroup(number: number, save: boolean): void {
       const now = playing()
       if (!now) return
       if (save) {
         if (selection.saveGroup(now.view, number)) say(`Saved as group ${number}`)
+        else if (selection.dropGroup(number)) say(`Group ${number} is gone`)
         return
       }
       selection.pickGroup(now.view, number)

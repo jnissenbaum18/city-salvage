@@ -69,8 +69,8 @@ export const GEAR_KEYS: Readonly<Record<GearButton, 'q' | 'w' | 'e'>> = { jump: 
 
 export const TRAIN_KEYS: readonly Key<BodyKind>[] = [
   { kind: 'grunt', key: 'z' },
-  { kind: 'giant', key: 'g', only: true },
   { kind: 'archer', key: 'b', only: true },
+  { kind: 'giant', key: 'g', only: true },
   { kind: 'outrider', key: 'o', only: true },
   { kind: 'shieldbearer', key: 's', only: true },
   { kind: 'healer', key: 'h', only: true },

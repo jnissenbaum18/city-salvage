@@ -98,12 +98,18 @@ export function createSelection() {
       groups.set(group, ids)
       return true
     },
-    pickGroup(view: View, group: number): void {
-      const ids = groups.get(group)
-      if (!ids) return
+    /** Its number means what it did before. */
+    dropGroup: (group: number): boolean => groups.delete(group),
+    /** The saved groups with anyone left, by number. */
+    groups(view: View): { group: number; ids: EntityId[] }[] {
       const present = new Set(view.entities.map((e) => e.id))
-      const left = ids.filter((id) => present.has(id))
-      if (left.length) set(left)
+      return [...groups].map(([group, ids]) => ({ group, ids: ids.filter((id) => present.has(id)) })).filter(({ ids }) => ids.length > 0).sort((a, b) => a.group - b.group)
+    },
+    /** False if there's no such group, or nobody left in it. */
+    pickGroup(view: View, group: number): boolean {
+      const found = this.groups(view).find((it) => it.group === group)
+      if (found) set(found.ids)
+      return found !== undefined
     },
     sameKind(view: View, kind: Kind, camera: Camera): void {
       const onScreen = view.entities.filter((e) => {

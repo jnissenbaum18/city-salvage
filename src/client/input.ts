@@ -158,6 +158,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
 
   function pressDigit(digit: number, save: boolean): void {
     if (!save && controls.treeOpen()) hands.buy(digit)
+    else if (!save && controls.armyDigit(digit)) return
     else if (digit >= 4) controls.savedGroup(digit, save)
     else if (save) return
     else if (digit === 1) controls.selectChampion()
@@ -171,8 +172,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     else if (key === 'f1') hands.toggleHelp()
     else if (key === 'escape') {
       if (!controls.cancel()) hands.escape()
-    }
-    else if (code === 'Digit0') controls.toggleShop()
+    } else if (code === 'Digit0') controls.armyDigit(0) || controls.toggleShop()
     else if (shift && Object.hasOwn(CAST_KEYS, code) && controls.gearLetter(CAST_KEYS[code]!, aim)) return true
     else if (code === 'KeyR') controls.pressR(aim)
     else if (Object.hasOwn(CAST_KEYS, code)) controls.castAt(CAST_KEYS[code]!, aim)

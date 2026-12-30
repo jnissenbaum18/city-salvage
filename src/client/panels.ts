@@ -1,10 +1,10 @@
 // Which of the three bottom panels is up. With Roles a Player will have only their own: `roleOf` is the one place to change.
 
 import type { EntityId } from '../sim/basics.ts'
-import { buildingOf, type BuildingKind } from '../sim/content/kinds.ts'
+import { buildingOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import { BRANCHES, type Branch } from '../sim/content/talents.ts'
 import type { View } from '../sim/view.ts'
-import type { MenuName } from './commands.ts'
+import { TRAIN_KEYS, type MenuName } from './commands.ts'
 import { bodyRole } from './look.ts'
 
 /** A Player's Role, or null in a match without them, which is every match for now. */
@@ -12,6 +12,16 @@ export const roleOf = (_view: View): Branch | null => null
 
 /** The panels, and the talent trees, that a Player may look at. */
 export const panelsFor = (role: Branch | null): readonly Branch[] => (role ? [role] : BRANCHES)
+
+const ARMY_KINDS = TRAIN_KEYS.map(({ kind }) => kind).filter((kind) => bodyRole(kind) === 'army')
+
+/** The number for your whole army. 1 is the Champion's, for whoever has one. */
+export const armyNumber = (role: Branch | null): number => (role === 'army' ? 1 : 2)
+
+/** The number for each kind of Unit while the army's panel is up: the ones after the army's, with 0 as the last. */
+export const numberOf = (role: Branch | null, kind: BodyKind): number => (armyNumber(role) + 1 + ARMY_KINDS.indexOf(kind)) % 10
+
+export const kindAt = (role: Branch | null, digit: number): BodyKind | null => ARMY_KINDS.find((kind) => numberOf(role, kind) === digit) ?? null
 
 /** Where a menu opens. What you carry opens beside any of them. */
 export const panelOfMenu = (menu: MenuName): Branch | null => (menu === 'items' ? null : menu === 'army' ? 'army' : 'engineer')
