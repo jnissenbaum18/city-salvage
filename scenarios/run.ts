@@ -5,6 +5,7 @@ import { building } from './building.ts'
 import { economy } from './economy.ts'
 import { factory } from './factory.ts'
 import { ai } from './ai.ts'
+import { army } from './army.ts'
 import { boundaries } from './boundaries.ts'
 import { carried } from './carried.ts'
 import { chains } from './chains.ts'
@@ -19,6 +20,7 @@ import { map } from './map.ts'
 import { movement } from './movement.ts'
 import { network } from './network.ts'
 import { rewards } from './rewards.ts'
+import { shop } from './shop.ts'
 import { works } from './works.ts'
 import { vision } from './vision.ts'
 import { waves } from './waves.ts'
@@ -26,7 +28,7 @@ import { waves } from './waves.ts'
 const only = process.argv[2]
 let passed = 0
 let failed = 0
-for (const [group, scenarios] of Object.entries({ Lobby: lobby, Map: map, Movement: movement, Vision: vision, Combat: combat, Rewards: rewards, Economy: economy, Building: building, Factory: factory, Works: works, Chains: chains, Carried: carried, Content: content, Heroes: heroes, Waves: waves, AI: ai, Fairness: fairness, 'PvP guard': leaks, Network: network, Client: client, Boundaries: boundaries })) {
+for (const [group, scenarios] of Object.entries({ Lobby: lobby, Map: map, Movement: movement, Vision: vision, Combat: combat, Rewards: rewards, Economy: economy, Building: building, Factory: factory, Works: works, Chains: chains, Carried: carried, Content: content, Army: army, Heroes: heroes, Shop: shop, Waves: waves, AI: ai, Fairness: fairness, 'PvP guard': leaks, Network: network, Client: client, Boundaries: boundaries })) {
   if (only && !group.includes(only)) continue
   console.log(`\n${group}`)
   for (const [name, play] of Object.entries(scenarios)) {

@@ -1,39 +1,43 @@
-// The panels of a match: your Champion, abilities, what's selected, the commands, messages, and the end.
+// Everything over the map in a match: the panels at the edges, what's said, and the end. Each panel is a file of its own.
 
-import { TICKS_PER_SECOND, type PlayerId } from '../sim/basics.ts'
-import { ABILITIES, isMade, madeFor, SLOTS, type Slot } from '../sim/content/abilities.ts'
-import { countOf, GOODS, ITEMS, ITEM_NAMES, type Counts } from '../sim/content/items.ts'
-import { bodyOf, buildingOf, kindOf, type BuildingKind } from '../sim/content/kinds.ts'
+import { TICKS_PER_SECOND, type Point } from '../sim/basics.ts'
+import { ITEM_NAMES } from '../sim/content/items.ts'
+import { buildingOf, kindOf } from '../sim/content/kinds.ts'
+import { BRANCH_NAMES, type Branch } from '../sim/content/talents.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
-import { addPrice, priced, repairPrice } from '../sim/shared/prices.ts'
-import type { Inside, Seen, View } from '../sim/view.ts'
-import { offersFor, priceText, queueOf, recipeText, usedBy, type Offer } from './commands.ts'
-import type { Controls, Mode } from './controls.ts'
+import type { View } from '../sim/view.ts'
+import { createArmyPanel } from './army-panel.ts'
 import { createBags } from './bags.ts'
-import { button, createPanel, el, find, type Child } from './dom.ts'
-import { createTrainingStrip } from './training.ts'
+import type { Controls, Mode } from './controls.ts'
+import { createCrew } from './crew.ts'
+import { createPanel, el, find } from './dom.ts'
+import { createEngineerPanel } from './engineer-panel.ts'
+import { createHeroPanel } from './hero-panel.ts'
 import { TEAM_LOOK } from './look.ts'
+import { panelsFor, roleOf } from './panels.ts'
+import { createPicked } from './picked.ts'
+import { keyOf, sign, tile } from './pieces.ts'
 import type { Selection } from './selection.ts'
+import { createShop } from './shop.ts'
 import { createSides } from './sides.ts'
-import { createTree } from './tree.ts'
-import { waveNote, waveText } from './wave-marks.ts'
+import { createTips, doing, tipped } from './tips.ts'
+import { createTopBar } from './top-bar.ts'
+import { BRANCH_SIGN, createTree } from './tree.ts'
+import { waveNote } from './wave-marks.ts'
 
 const inSeconds = (ticks: number): number => Math.ceil(ticks / TICKS_PER_SECOND)
 const NOTE_MS = 4500
 
-const listed = (counts: Counts): string =>
-  ITEMS.filter((item) => counts[item]).map((item) => `${counts[item]} ${ITEM_NAMES[item]}`).join(', ')
-
 function modeText(mode: Mode): string {
   if (!mode) return ''
   switch (mode.aim) {
-    case 'attackMove': return 'Click where to attack. Right-click cancels'
-    case 'cast': return 'Click where to aim. Right-click cancels'
-    case 'rally': return 'Click where new Units should go'
-    case 'put': return `Click a building that uses ${ITEM_NAMES[mode.item]}. They're marked green. Right-click puts it back`
-    case 'remove': return 'Click or drag to remove. Right-click stops'
+    case 'attackMove': return 'Click where to attack, or drag a line'
+    case 'cast': return 'Click where to aim'
+    case 'rally': return 'Click where new Units go'
+    case 'put': return `Click a green building for ${ITEM_NAMES[mode.item]}`
+    case 'remove': return 'Click or drag to remove · Right-click stops'
     case 'place': {
       const { name, line, makes, takes, item } = buildingOf(mode.placing.kind)
       if (item) return `Drag near your Champion to set ${name}s down · Right-click stops`
@@ -43,6 +47,9 @@ function modeText(mode: Mode): string {
   }
 }
 
+/** The keys that bring each panel up. */
+const PANEL_KEYS: Record<Branch, string> = { hero: '1', army: 'v', engineer: 'b' }
+
 type Uses = {
   controls: Controls
   selection: Selection
@@ -50,21 +57,12 @@ type Uses = {
   again(): void
   lobby(): void
   changed(): void
+  look(at: Point): void
+  teams(): void
+  hints(): boolean
 }
 
-export function createHud({ controls, selection, send, again, lobby, changed }: Uses) {
-  const healthBar = find('health-fill')
-  const healthText = find('health-text')
-  const carrying = find('carrying')
-  find('champion').onmousedown = (event) => {
-    event.preventDefault()
-    controls.toggleMenu('items')
-    changed()
-  }
-  const bigMonster = find('big-monster')
-  const wave = find('wave')
-  const boost = find('boost')
-  const clock = find('clock')
+export function createHud({ controls, selection, send, again, lobby, changed, look, teams, hints }: Uses) {
   const modeLine = find('mode')
   const notes = find('notes')
   const over = find('over')
@@ -72,64 +70,38 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
   const table = find('over-table')
   const hostOnly = find('over-host')
   const wait = find('over-wait')
-  const showStores = createPanel(find('stores'))
-  const selectedBox = find('selected')
-  const offersBox = find('offers')
-  const showSelected = createPanel(selectedBox)
-  const showCommands = createPanel(find('commands'))
-  const showOffers = createPanel(offersBox)
-  const monsterDue = bigMonster.querySelector('b')!
-  const offerLine = el('div')
-  offerLine.id = 'offer-about'
-  const POINT_AT_ONE = 'Point at one to see what it does'
-  let offerAbout = POINT_AT_ONE
-  let offersFrom: string | null = null
-  offersBox.addEventListener('mouseover', (event) => {
-    const text = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-about]')?.dataset['about'] : undefined
-    if (text === undefined) return
-    offerAbout = text
-    offerLine.textContent = text
-  })
-  const talents = find('talents')
+  const deck = find('deck')
+  const decks: Record<Branch, HTMLElement> = { hero: find('hero-panel'), army: find('army-panel'), engineer: find('engineer-panel') }
+  const purse = find('purse')
+  const places = find('places')
+  const trainList = find('train-list')
+  const showTabs = createPanel(find('tabs'))
+  const showPoint = createPanel(find('point'))
   const tree = createTree(
     find('tree'),
     (talent) => send({ type: 'talent', talent }),
-    (gear) => send({ type: 'gear', gear }),
     () => {
       controls.toggleTree(false)
       changed()
     },
   )
-  const showTalentsButton = createPanel(talents)
-  const bags = createBags({ controls, send, changed })
-  const showTraining = createTrainingStrip(find('training'), (id) => {
-    selection.set([id])
+  const shop = createShop(find('shop'), send, () => {
+    controls.toggleShop(false)
     changed()
   })
-  const showSides = createSides(find('foes'), find('mates'), find('todo'), find('team-dots'), send)
-  talents.onmousedown = (event) => {
-    event.preventDefault()
-    controls.toggleTree()
-    changed()
-  }
-
-  const buttons = {} as Record<Slot, { button: HTMLButtonElement; name: HTMLElement; note: HTMLElement }>
-  for (const slot of SLOTS) {
-    const made = document.createElement('button')
-    made.id = `ability-${slot}`
-    const key = el('kbd', '', slot.toUpperCase())
-    const name = el('b')
-    const note = el('small')
-    made.append(key, name, note)
-    made.onclick = () => {
-      controls.castButton(slot)
-      made.blur()
-    }
-    find('abilities').append(made)
-    buttons[slot] = { button: made, name, note }
-  }
+  const tips = createTips(find('tip'))
+  const topBar = createTopBar()
+  const crew = createCrew({ controls, selection, changed, look, teams, hints })
+  const hero = createHeroPanel(decks.hero, purse, controls, changed)
+  const army = createArmyPanel({ deck: decks.army, places, list: trainList, controls, selection, changed })
+  const engineer = createEngineerPanel(decks.engineer, controls, changed)
+  const bags = createBags({ controls, send, changed })
+  const picked = createPicked({ controls, selection, bags, send })
+  const showSides = createSides(find('foes'), find('mates'), find('team-dots'), send)
   find('again').onclick = again
   find('to-lobby').onclick = lobby
+  // the browser's own menu has no place in a match
+  addEventListener('contextmenu', (event) => { if (event.target instanceof Element && event.target.closest('.panel')) event.preventDefault() })
 
   let said: { text: string; bad: boolean; at: number }[] = []
   let before: View | null = null
@@ -168,11 +140,11 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     const monster = view.bigMonster
     const was = before.bigMonster
     const warnAt = monster.backAt - TUNING.bigMonster.warning * TICKS_PER_SECOND
-    if (!monster.here && before.tick < warnAt && view.tick >= warnAt) say('A big monster comes to the middle in 30 seconds')
-    if (monster.here && !was.here) say('The big monster is here: gold, XP, goods and a damage boost for whoever kills it', true)
+    if (!monster.here && before.tick < warnAt && view.tick >= warnAt) say('The big monster comes in 30s')
+    if (monster.here && !was.here) say('The big monster is in the middle', true)
     if (monster.fallen > was.fallen && monster.lastKilledBy !== null) {
-      if (monster.lastKilledBy === view.you.team) say('Big monster down! Gold, XP, goods, and 20% more damage for 75 seconds. For 60 of them, 30% more again to buildings')
-      else say('The other Team killed the big monster: they hit harder for 75 seconds, and buildings most of all', true)
+      if (monster.lastKilledBy === view.you.team) say('You killed the big monster: more damage, to buildings most of all')
+      else say('The other Team killed the big monster: they hit harder, buildings most of all', true)
     }
   }
 
@@ -201,154 +173,48 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     table.replaceChildren(head, ...rows)
   }
 
-  function stores({ view }: Known): void {
-    const { you, base } = view
-    // stone and planks always, and what's made of them once there's some
-    const goods = GOODS.filter((good) => good === 'stone' || good === 'planks' || base[good] > 0)
-    const full = you.population >= you.populationRoom
-    showStores([you.gold, goods, base, you.population, you.populationRoom], () => {
-      const amount = (icon: string, title: string, value: string, room: string | null, over: boolean): HTMLElement => {
-        const made = el('span', over ? 'amount full' : 'amount', el('i', `icon ${icon}`), el('b', '', value), room ? el('span', 'room', room) : null)
-        made.title = title
-        return made
-      }
-      return [
-        amount('gold', 'Your gold', String(you.gold), null, false),
-        ...goods.map((good) => {
-          const basic = good === 'stone' || good === 'planks'
-          return amount(good, `The Team's ${ITEM_NAMES[good]}: ${base[good]}, with room for ${base.room}`, String(base[good]), basic ? `/${base.room}` : null, base[good] >= base.room)
-        }),
-        amount('pop', 'Your population, and room for it', `${you.population}/${you.populationRoom}`, null, full),
-      ]
-    })
-    showTalentsButton([you.points], () => [you.points ? `${you.points} point${you.points > 1 ? 's' : ''} ` : 'Talents ', el('kbd', '', 'Tab')])
-    talents.classList.toggle('points', you.points > 0)
+  /** The small tabs beside the minimap. With only one panel there's nothing to choose. */
+  function tabs(may: readonly Branch[], now: Branch): void {
+    showTabs([may, now], () => may.length < 2 ? [] : may.map((panel) => {
+      const made = tile(panel === now ? 'on' : '', () => {
+        if (panel === 'engineer') controls.showGroup(controls.group())
+        else controls.showPanel(panel)
+        changed()
+      }, sign(BRANCH_SIGN[panel]), keyOf(PANEL_KEYS[panel]))
+      made.dataset['panel'] = panel
+      return tipped(made, BRANCH_NAMES[panel])
+    }))
   }
 
-  function selected(known: Known): void {
-    const { view, me } = known
-    const wrecks = view.wrecks.filter((wreck) => selection.has(wreck.id))
-    const chosen = view.entities.filter((entity) => selection.has(entity.id))
-    // your Champion is in the dock already
-    const nothingMore = wrecks.length === 0 && (chosen.length === 0 || (chosen.length === 1 && chosen[0]!.id === view.you.champion))
-    selectedBox.hidden = nothingMore
-    offersBox.classList.toggle('beside', !nothingMore)
-    selectedBox.classList.toggle('open', controls.opened() !== null)
-    if (selectedBox.hidden) return
-    if (wrecks.length) {
-      const ours = wrecks.filter((wreck) => wreck.team === view.you.team)
-      showSelected([wrecks, me.picks], (): Child[] => {
-        const name = wrecks.length === 1 ? `Wreckage: ${buildingOf(wrecks[0]!.kind).name}` : `${wrecks.length} pieces of Wreckage`
-        const lines: Child[] = [el('h4', '', name)]
-        if (ours.length === 0) return lines
-        const total = priced({ gold: 0 })
-        for (const { kind } of ours) addPrice(total, repairPrice(me.picks, kind))
-        const targets = ours.map((wreck) => wreck.id)
-        lines.push(button('repair', () => send({ type: 'repair', targets }), el('b', '', 'Repair '), priceText(total)))
-        return lines
-      })
-      return
-    }
-    const tick = Math.floor(view.tick / TICKS_PER_SECOND)
-    const locked = chosen.some((entity) => entity.inside?.lockedUntil)
-    showSelected([chosen.map((e) => [e.id, e.health, e.maxHealth, e.built, e.inside]), view.you.player, locked ? tick : 0, bags.dragging(), chosen.length === 1 && controls.opened() ? view.base : null], (): Child[] => {
-      if (chosen.length > 1) {
-        const counts = new Map<string, number>()
-        for (const { kind } of chosen) counts.set(kindOf(kind).name, (counts.get(kindOf(kind).name) ?? 0) + 1)
-        return [el('h4', '', `${chosen.length} selected`), el('small', '', [...counts].map(([name, n]) => (n > 1 ? `${n} ${name}s` : name)).join(', '))]
-      }
-      const entity = chosen[0]!
-      const stats = kindOf(entity.kind)
-      const owner = view.players.find((player) => player.id === entity.owner)
-      const mine = entity.owner === view.you.player
-      const whose = mine || !owner ? (entity.team !== null && entity.team !== view.you.team ? 'Enemy ' : '') : `${owner.name}'s `
-      const heading = el('h4', '', `${whose}${stats.name}`)
-      heading.title = stats.about ?? ''
-      const lines: Child[] = [heading]
-      lines.push(el('small', '', entity.team === null ? `Health ${entity.health}%` : `Health ${entity.health} / ${entity.maxHealth}`))
-      if (entity.built !== undefined && entity.built < 1) {
-        lines.push(el('small', '', `Being built: ${Math.round(entity.built * 100)}%. Right-click it with your Champion to help`))
-        return lines
-      }
-      const recipe = stats.shape === 'building' && entity.team === view.you.team ? recipeText(entity.kind as BuildingKind) : null
-      if (recipe) lines.push(el('small', 'recipe', recipe))
-      if (entity.inside && stats.shape === 'building' && stats.trains) lines.push(...queue(entity, entity.inside.jobs, view))
-      lines.push(...bags.contents(entity, known))
-      const until = entity.inside?.lockedUntil
-      if (until && mine) lines.push(el('small', 'warn', `Under attack: can't be removed for ${inSeconds(until - view.tick)}s`))
-      return lines
-    })
+  function point({ view, me }: Known): void {
+    const { points } = view.you
+    showPoint([points, me.picks.length === 0], () => points === 0 ? [] : [
+      tipped(tile('point', () => {
+        controls.toggleTree()
+        changed()
+      }, sign('plus')), me.picks.length ? 'New talent' : 'Choose your first talent', () => [
+        el('span', '', me.picks.length ? `${points} point${points > 1 ? 's' : ''} to spend` : 'Engineer unlocks factories. Army and Hero help you fight'),
+        doing('Click or Tab'),
+      ]),
+    ])
   }
 
-  /** What it trains and what waits. Yours have a cross, which cancels the last of them. */
-  function queue(at: Seen, jobs: Inside['jobs'], { you, players }: View): Child[] {
-    if (jobs.length === 0) return at.kind === 'core' ? [el('small', '', 'Trains one of each kind of Unit at a time: V')] : []
-    const { training, waiting } = queueOf(jobs)
-    const job = (by: PlayerId, id: number, text: string): HTMLElement => {
-      if (by !== you.player) {
-        const theirs = el('span', 'job', `${players.find((player) => player.id === by)?.name}: ${text}`)
-        theirs.title = theirs.textContent
-        return theirs
-      }
-      const made = button('job', () => send({ type: 'untrain', from: at.id, job: id }), `${text} ✕`)
-      made.title = 'Cancel, and get back what it cost'
-      return made
-    }
-    const row = (title: string, made: HTMLElement[]): Child => made.length > 0 && el('div', 'jobs', el('small', '', title), ...made)
-    return [
-      row('Training', training.map(({ kind, by, id, left }) => job(by, id, `${bodyOf(kind).name} ${left}s`))),
-      row('Waiting', waiting.map(({ kind, by, ids }) => job(by, ids.at(-1)!, ids.length > 1 ? `${ids.length} ${bodyOf(kind).name}s` : bodyOf(kind).name))),
-    ]
-  }
-
-  function commands(known: Known): void {
-    const menu = controls.menu()
-    const mode = controls.mode()
-    const offers = offersFor(known).filter((offer) => offer.menu === menu && !offer.locked)
-    showCommands([menu, mode?.aim], () => {
-      const command = (key: string, short: string, full: string, on: boolean, act: () => void): HTMLElement => {
-        const made = button(on ? 'command on' : 'command', () => {
-          act()
-          changed()
-        }, el('kbd', '', key.toUpperCase()), el('b', '', short))
-        made.title = `${full} (${key.toUpperCase()})`
-        return made
-      }
-      return [
-        command('b', 'Build', 'Build', menu === 'build', () => controls.toggleMenu('build')),
-        command('d', 'Factory', 'Belts and machines', menu === 'factory', () => controls.toggleMenu('factory')),
-        command('v', 'Army', 'Train Units', menu === 'army', () => controls.toggleMenu('army')),
-        command('i', 'Items', 'What you carry, and Walls', menu === 'items', () => controls.toggleMenu('items')),
-        command('a', 'Attack', 'Attack-move', mode?.aim === 'attackMove', () => controls.startAttackMove()),
-        command('y', 'Rally', 'Rally point for new Units', mode?.aim === 'rally', () => controls.startRally()),
-        command('x', 'Remove', 'Remove your buildings', mode?.aim === 'remove', () => controls.startRemove()),
-      ]
-    })
-    offersBox.hidden = menu === null || menu === 'items'
-    if (offersFrom !== menu) {
-      offersFrom = menu
-      offerAbout = POINT_AT_ONE
-    }
-    offerLine.textContent = offerAbout
-    showOffers([menu, offers], () => {
-      const offered = (offer: Offer): HTMLElement => {
-        const price = el('span', 'price')
-        for (const part of ['gold', ...GOODS] as const) if (offer.price[part]) price.append(el('i', `icon ${part}`), String(offer.price[part]))
-        const made = button(`offer${offer.short ? ' off' : ''}`, (event) => {
-          if (offer.menu === 'army') controls.train(offer.kind, event.shiftKey)
-          else controls.startPlace(offer.kind)
-          changed()
-        }, el('kbd', '', offer.key.toUpperCase()), el('span', '', offer.name), price)
-        const recipe = offer.menu === 'army' ? null : recipeText(offer.kind)
-        const item = offer.menu === 'army' ? undefined : buildingOf(offer.kind).makes?.item
-        const next = item ? usedBy(item) : []
-        const chain = recipe ? `${recipe}${next.length ? `, for: ${next.join(', ')}` : ''}. ` : ''
-        made.dataset['about'] = `${chain}${kindOf(offer.kind).about ?? ''} Costs ${priceText(offer.price)}.${offer.short ? ` ${offer.short}.` : ''}`.trim()
-        made.dataset['kind'] = offer.kind
-        return made
-      }
-      return menu ? [offerLine, ...offers.map(offered)] : []
-    })
+  function panels(known: Known): void {
+    const now = controls.panel()
+    tabs(panelsFor(roleOf(known.view)), now)
+    point(known)
+    deck.dataset['panel'] = now
+    for (const [panel, box] of Object.entries(decks)) box.hidden = panel !== now
+    purse.hidden = now !== 'hero'
+    places.hidden = now !== 'army'
+    if (now === 'hero') hero.update(known)
+    if (now === 'engineer') engineer(known)
+    if (now === 'army') army(known)
+    else trainList.hidden = true
+    picked(known)
+    bags.bag(known)
+    crew(known)
+    tips.refresh()
   }
 
   return {
@@ -361,21 +227,23 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     refresh(known: Known | null): void {
       if (!known) {
         tree.show(null, false)
+        shop.show(null, false)
         return
       }
-      commands(known)
-      selected(known)
-      bags.bag(known)
       tree.show(known, controls.treeOpen())
+      shop.show(known, controls.shopOpen())
+      panels(known)
     },
     /** For each new View. */
     update(known: Known | null, host: boolean): void {
       if (!known) {
         over.hidden = true
         bags.bag(null)
+        tips.refresh()
         said = []
         before = null
         tree.show(null, false)
+        shop.show(null, false)
         tree.reset()
         return
       }
@@ -384,50 +252,11 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       before = view
       showEnd(view, host)
 
-      const total = Math.floor(view.tick / TICKS_PER_SECOND)
-      clock.textContent = `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
-
-      const { champion } = known
-      const monster = view.bigMonster
-      const due = Math.max(0, inSeconds(monster.backAt - view.tick))
-      monsterDue.textContent = monster.here ? 'here' : `${Math.floor(due / 60)}:${String(due % 60).padStart(2, '0')}`
-      bigMonster.title = monster.here ? 'The big monster is in the middle now' : 'Until the big monster comes'
-      wave.textContent = waveText(view)
-      const { trophy, buff, breaking } = TUNING.bigMonster
-      const times = (1 + trophy.damage * view.base.trophies) * (view.base.buffUntil ? buff.times : 1)
-      const broken = view.base.breakingUntil ? times * breaking.times : 0
-      boost.textContent = times > 1 ? `+${Math.round((times - 1) * 100)}%${broken ? `, buildings +${Math.round((broken - 1) * 100)}%` : ''}` : ''
-      boost.title = broken
-        ? `More damage, from Trophies and the big monster. Against buildings for ${inSeconds(view.base.breakingUntil - view.tick)}s more`
-        : 'More damage, from Trophies and the big monster'
-      const back = known.me.respawnAt
-      healthBar.style.width = champion ? `${(champion.health / champion.maxHealth) * 100}%` : '0'
-      healthText.textContent = champion
-        ? `${champion.health} / ${champion.maxHealth}`
-        : `Back in ${back === null ? 0 : Math.max(0, inSeconds(back - view.tick))}s`
-      const { inventory } = view.you
-      carrying.replaceChildren(el('span', 'word', 'Carrying '), `${countOf(inventory)}/${TUNING.inventory.holds}`)
-      carrying.title = `${listed(inventory) || 'Nothing carried'}. Click to see it (I)`
-      carrying.classList.toggle('full', countOf(inventory) >= TUNING.inventory.holds)
-
-      for (const slot of SLOTS) {
-        const { button: made, name, note } = buttons[slot]
-        const ability = view.you.abilities[slot]
-        const left = view.you.ready[slot] - view.tick
-        name.textContent = ability ? ABILITIES[ability].name : '–'
-        note.textContent = ability && left > 0 ? String(inSeconds(left)) : ''
-        made.classList.toggle('off', !ability || left > 0 || !champion)
-        const wait = ability && (isMade(ability) ? madeFor(ability, known.me.picks) : ABILITIES[ability]).cooldown
-        made.title = ability ? `${ABILITIES[ability].name}: ${ABILITIES[ability].about}. Every ${Math.round(wait! * 10) / 10}s.` : 'A Hero talent gives it (Tab)'
-      }
-
-      stores(known)
-      showTraining(view)
-      selected(known)
-      bags.bag(known)
-      commands(known)
+      topBar(known)
       showSides(known)
       tree.show(known, controls.treeOpen() && !view.result)
+      shop.show(known, controls.shopOpen() && !view.result)
+      panels(known)
     },
     /** Every frame: what changes between Views. */
     tick(now: number): void {
@@ -435,7 +264,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       document.body.classList.toggle('placing', mode?.aim === 'place' || mode?.aim === 'remove')
       const text = modeText(mode)
       if (modeLine.textContent !== text) modeLine.textContent = text
-      for (const slot of SLOTS) buttons[slot].button.classList.toggle('aiming', mode?.aim === 'cast' && mode.slot === slot)
+      hero.aiming(mode?.aim === 'cast' ? mode.by : null)
 
       said = said.filter((line) => now - line.at < NOTE_MS)
       const lines = said.map((line) => line.text)

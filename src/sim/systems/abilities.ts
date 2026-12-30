@@ -1,11 +1,13 @@
 // A Champion's abilities, and what's still in the air from them.
 
 import { distance, TICK, ticks, type Point, type TeamId } from '../basics.ts'
-import { ABILITIES, isMade, madeFor, type Made, type MadeKind, type Slot } from '../content/abilities.ts'
+import { ABILITIES, isMade, madeFor, type AbilityKind, type Made, type MadeKind, type Slot } from '../content/abilities.ts'
 import { bodyOf, type BodyKind } from '../content/kinds.ts'
+import { RELICS, type RelicId } from '../content/relics.ts'
 import { TUNING } from '../content/tuning.ts'
 import { canStand } from '../map/terrain.ts'
 import { standingSpot } from '../map/paths.ts'
+import { waitOf } from '../shared/relics.ts'
 import { addBody, championOf, footingFor, type Body, type Entity, type Player, type World, type Zone } from '../world.ts'
 import { damageOf, isFlat } from './combat.ts'
 import { gapTo, SAME, snap, wins } from './geometry.ts'
@@ -14,17 +16,27 @@ import { isBuilt } from './stats.ts'
 import { isTurret, makeRoom } from './turrets.ts'
 
 /** Whether it moves its Champion, which happens before anything else is used: then everyone is hit or missed from the same places. */
-export function moves(player: Player, slot: Slot): boolean {
-  const ability = player.abilities[slot]
-  return ability === 'dash' || (ability !== null && isMade(ability) && ABILITIES[ability].jump !== undefined)
-}
+export const moves = (ability: AbilityKind | null | undefined): boolean =>
+  ability === 'dash' || (ability != null && isMade(ability) && ABILITIES[ability].jump !== undefined)
 
 const DASH_STEP = 12 // pixels between the places tried, furthest first
 
 export function cast(world: World, player: Player, slot: Slot, to: Point): void {
-  const champion = championOf(world, player.id)
   const ability = player.abilities[slot]
-  if (!champion || !ability || player.ready[slot] > world.tick) return
+  if (!ability || player.ready[slot] > world.tick || !use(world, player, ability, to)) return
+  player.ready[slot] = world.tick + ticks(waitOf(ability, player.picks, player.relics))
+}
+
+export function useRelic(world: World, player: Player, relic: RelicId, to: Point): void {
+  const { ability } = RELICS[relic]
+  if (!ability || !player.relics.some((held) => held.relic === relic) || (player.relicReady[relic] ?? 0) > world.tick) return
+  if (use(world, player, ability, to)) player.relicReady[relic] = world.tick + ticks(waitOf(ability, player.picks, player.relics))
+}
+
+/** Whether it was: not while its Champion is down. */
+function use(world: World, player: Player, ability: AbilityKind, to: Point): boolean {
+  const champion = championOf(world, player.id)
+  if (!champion) return false
 
   const team = player.team
   // pointed at itself: straight ahead
@@ -40,9 +52,8 @@ export function cast(world: World, player: Player, slot: Slot, to: Point): void 
     const made = madeFor(ability, player.picks)
     useMade(world, player, champion, ability, made, angle, away)
     if (made.aimed && !made.back) champion.facing = angle
-    player.ready[slot] = world.tick + ticks(made.cooldown)
     world.happened.push({ type: 'cast', ability, at: here, team })
-    return
+    return true
   }
   switch (ability) {
     case 'bolt': {
@@ -104,8 +115,8 @@ export function cast(world: World, player: Player, slot: Slot, to: Point): void 
       champion.rageUntil = world.tick + ticks(ABILITIES.rage.seconds)
   }
   if (ABILITIES[ability].aimed) champion.facing = angle // the rest don't turn it
-  player.ready[slot] = world.tick + ticks(ABILITIES[ability].cooldown)
   world.happened.push({ type: 'cast', ability, at: here, team })
+  return true
 }
 
 /** Beside any of its Team's turrets: they don't move apart by themselves. The other Team's don't count, or whoever is first decides. */

@@ -61,7 +61,21 @@ export const SIGNS = {
   star: 'M12 1.500l3.200 7 7.600.8-5.700 5.100 1.600 7.500-6.700-3.900-6.700 3.900 1.600-7.500L1.200 9.300l7.600-.8z',
   twice: 'M7 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM1 22c0-7 2-11 6-11s4 2 5 4c1-2 1-4 5-4s6 4 6 11zM17 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z',
   frost: 'M11 1h2v5l3-2 1 1.700-4 2.600V10l2-1 .300-4.700 2 .1-.2 3.600 4.300-2.500 1 1.700-4.300 2.500 3.200 1.700-1 1.800-4.200-2.300L14 12l2 1.100 4.200-2.300 1 1.800-3.200 1.700 4.300 2.500-1 1.700-4.300-2.500.2 3.600-2 .1L15 15l-2-1v1.700l4 2.600-1 1.700-3-2v5h-2v-5l-3 2-1-1.700 4-2.600V14l-2 1-.3 4.700-2-.1.2-3.600-4.300 2.500-1-1.700 4.300-2.500-3.200-1.700 1-1.800L8 13.100 10 12 8 10.900 3.800 13.200l-1-1.800L6 9.700 1.700 7.200l1-1.700L7 8l-.2-3.600 2-.1L9 9l2 1V8.300L7 5.700 8 4l3 2z',
+  whetstone: 'M1 13 14 5l9 5-13 8zM1 14.500l8.500 5V23L1 18zM11 19.500l12-7.500v3.500L11 23z',
+  oak: 'M12 1a6 6 0 0 1 5.500 8.500A5 5 0 0 1 16 19h-2.500v4h-3v-4H8a5 5 0 0 1-1.500-9.500A6 6 0 0 1 12 1z',
+  bracer: 'M5 2h14l-2.500 20h-9zM7.500 6l.4 3h8.200l.4-3zM8.300 13l.4 3h6.600l.4-3z',
+  flask: 'M9 1h6v2.500h-1V9l6 10.500c1 2-.5 3.500-2 3.500H6c-1.500 0-3-1.500-2-3.500L10 9V3.500H9zM9.500 13 7 18h10l-2.500-5z',
+  gem: 'M6.500 3h4L7 9H1.500zM12 3l4 6H8zM13.500 3h4l5 6H17zM1.500 10.500H7L11 20zM8.500 10.500h7L12 21zM17 10.500h5.500L13 20z',
   scrap: 'M3 5h7l-1.500 2.500L12 11l-2 2-3.500-3.500L4 11zM21 19h-7l1.500-2.500L12 13l2-2 3.500 3.500L20 13zM14 3h7v5h-7zM3 16h7v5H3z',
+  bag: 'M8 7a4 4 0 0 1 8 0h3l2 15H3L5 7zM10 7h4a2 2 0 0 0-4 0zM8 11h8v2.500H8z',
+  bin: 'M9 2h6l1 2h5v2.500H3V4h5zM5 8h14l-1.200 14H6.200z',
+  flag: 'M5 2h2v20H5zM8.500 3H20l-3.500 4.500L20 12H8.500z',
+  stop: 'M8 2h8l6 6v8l-6 6H8l-6-6V8z',
+  lock: 'M7 10V7a5 5 0 0 1 10 0v3h2v12H5V10zM9.500 10h5V7a2.500 2.500 0 0 0-5 0z',
+  menu: 'M3 5h18v2.500H3zM3 10.800h18v2.500H3zM3 16.600h18v2.500H3z',
+  pause: 'M6 4h4v16H6zM14 4h4v16h-4z',
+  play: 'M6 3l15 9-15 9z',
+  ask: 'M12 2a6 6 0 0 1 6 6c0 4-4.500 4.500-4.500 8h-3c0-5 4.500-5 4.500-8a3 3 0 0 0-6 0H6a6 6 0 0 1 6-6zM10.500 18h3v3.500h-3z',
 } as const
 export type Sign = keyof typeof SIGNS
 
@@ -132,6 +146,9 @@ function sizeOf(kind: BuildingKind): number {
   const stats = kindOf(kind)
   return stats.shape === 'building' ? stats.size : 1
 }
+
+export const bodyPicture = (body: BodyKind, look: Look): string => pictureOf({ body }, look)
+export const buildingPicture = (building: BuildingKind, look: Look): string => pictureOf({ building }, look)
 
 export function talentPicture(id: TalentId, look: Look): Element {
   const icon = TALENT_ICONS[id]

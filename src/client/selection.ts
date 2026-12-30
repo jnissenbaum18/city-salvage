@@ -85,6 +85,10 @@ export function createSelection() {
     army(view: View): void {
       set(ownBodies(view).filter((e) => bodyRole(e.kind) === 'army').map((e) => e.id))
     },
+    /** All of yours of one kind, on the screen or not. */
+    kind(view: View, kind: Kind): void {
+      set(ownBodies(view).filter((e) => e.kind === kind).map((e) => e.id))
+    },
     builders(view: View): void {
       set(ownBodies(view).filter((e) => bodyRole(e.kind) === 'builder').map((e) => e.id))
     },

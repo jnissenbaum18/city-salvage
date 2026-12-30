@@ -1,6 +1,7 @@
 // The computer players' own numbers. None of it is a rule of the game.
 
 import type { Difficulty } from '../difficulty.ts'
+import type { RelicId } from '../sim/content/relics.ts'
 import type { Branch } from '../sim/content/talents.ts'
 
 /** Difficulty is income and timing. It never changes what a computer player may know. */
@@ -67,6 +68,16 @@ export const AI = {
     handInAt: 8,
     expandWith: 260,
     spare: 10,
+  },
+  shop: {
+    /** The first it can have, in this order. */
+    relics: ['whetstone', 'heartwood', 'flask', 'boots', 'bracers', 'wardStone'] satisfies readonly RelicId[] as readonly RelicId[],
+    /** The gold it keeps for the rest: more than it wants for a Barracks, or as a Hero for another Gold Mine. */
+    spare: 600,
+    spareAsHero: 320,
+    /** It uses a Relic's ability below this share of its health, with an enemy this near. */
+    useBelow: 0.5,
+    useWithin: 260,
   },
   army: {
     defendRound: 190,

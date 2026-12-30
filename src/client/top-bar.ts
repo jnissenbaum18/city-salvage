@@ -1,0 +1,105 @@
+// The top edge: your gold and the Team's goods at the left, and the clock with what's coming in the middle.
+
+import { TICKS_PER_SECOND } from '../sim/basics.ts'
+import { GOODS, ITEM_NAMES, type Good } from '../sim/content/items.ts'
+import { BUILDING_KINDS, buildingOf } from '../sim/content/kinds.ts'
+import { TUNING } from '../sim/content/tuning.ts'
+import type { Known } from '../sim/shared/known.ts'
+import type { View } from '../sim/view.ts'
+import { createPanel, el, find, type Child } from './dom.ts'
+import { ownerLook, sideLook, TEAM_LOOK, type Look } from './look.ts'
+import { capital, clockText, itemIcon, picture, recipeRow, sign } from './pieces.ts'
+import { isSimple } from './stamps.ts'
+import { bodyPicture, buildingPicture } from './talent-icons.ts'
+import { problem, tipped } from './tips.ts'
+import { waveClock } from './wave-marks.ts'
+
+/** What makes each good: there's always one. */
+export const makerOf = (good: Good) => BUILDING_KINDS.find((kind) => buildingOf(kind).makes?.item === good)!
+
+export function createTopBar() {
+  const showStrip = createPanel(find('strip'))
+  const showWave = createPanel(find('wave'))
+  const showMonster = createPanel(find('big-monster'))
+  const showBoost = createPanel(find('boost'))
+  const clock = find('clock')
+  const time = find('time')
+
+  function strip({ view, me }: Known): void {
+    const { you, base } = view
+    showStrip([you.gold, base, you.population, you.populationRoom, isSimple()], () => {
+      const look = ownerLook(view, you.team, me.id)
+      const amount = (className: string, icon: HTMLElement, value: string, name: string, more: () => Child[]): HTMLElement =>
+        tipped(el('span', `amount ${className}`, icon, el('b', '', value)), name, more)
+      const crowded = you.population >= you.populationRoom
+      return [
+        amount('', el('i', 'coin'), String(you.gold), 'Your gold', () => [el('span', '', 'From Gold Mines and kills')]),
+        ...GOODS.map((good) => {
+          const have = base[good]
+          const maker = makerOf(good)
+          return amount(have >= base.room ? 'full' : have ? '' : 'none', itemIcon(good), String(have), capital(ITEM_NAMES[good]), () => [
+            el('span', '', `Your Team has ${have}, with room for ${base.room}`),
+            el('span', 'maker', picture(buildingPicture(maker, look)), `Made by a ${buildingOf(maker).name}`),
+            recipeRow(maker),
+            have >= base.room && problem('Full: spend some, or build Storage'),
+          ])
+        }),
+        amount(crowded ? 'full' : '', picture(buildingPicture('house', look)), `${you.population}/${you.populationRoom}`, 'Population', () => [
+          el('span', '', 'Your Units, and room for them'),
+          crowded && problem('Full: build a House (H)'),
+        ]),
+      ]
+    })
+  }
+
+  function boost({ base, tick }: View): void {
+    const { trophy, buff, breaking } = TUNING.bigMonster
+    const times = (1 + trophy.damage * base.trophies) * (base.buffUntil ? buff.times : 1)
+    const share = (by: number): string => `+${Math.round((by - 1) * 100)}%`
+    const left = base.breakingUntil ? Math.ceil((base.breakingUntil - tick) / TICKS_PER_SECOND) : 0
+    showBoost([times, left], () => times <= 1 ? [] : [
+      tipped(el('span', 'boost', sign('sword'), el('b', '', share(times))), `${share(times)} damage`, () => [
+        el('span', '', 'From Trophies and the big monster'),
+        left > 0 && el('span', '', `${share(times * breaking.times)} to buildings, for ${left}s more`),
+      ]),
+    ])
+  }
+
+  return (known: Known): void => {
+    const { view } = known
+    strip(known)
+    const monster: Look = sideLook(null)
+    const total = Math.floor(view.tick / TICKS_PER_SECOND)
+    const now = clockText(total)
+    if (clock.textContent !== now) clock.textContent = now
+    const team = view.you.team
+    const { teamLevels, base } = view
+    time.style.setProperty('--team', TEAM_LOOK[team].color)
+    tipped(clock, `You are ${TEAM_LOOK[team].name}`, () => [
+      el('span', '', `Team level ${teamLevels[team]}${base.nextTeamLevel === null ? '' : `: ${base.xp} of ${base.nextTeamLevel} XP to the next`}`),
+      el('span', '', `The other Team: level ${teamLevels[team === 0 ? 1 : 0]}`),
+    ])
+
+    const { left, soon } = waveClock(view)
+    const wave = find('wave')
+    wave.classList.toggle('soon', soon)
+    showWave([left, soon, isSimple()], () => [
+      el('span', 'pack', ...[0, 1, 2].map(() => picture(bodyPicture('beast', monster)))), el('b', '', left ? clockText(left) : '!'),
+    ])
+    tipped(wave, 'Monster wave', () => [
+      el('span', '', left ? `Sets out for both bases in ${clockText(left)}` : 'On its way to your base'),
+      soon && el('span', '', 'The minimap shows where from'),
+    ])
+
+    const { here, backAt } = view.bigMonster
+    const due = Math.max(0, Math.ceil((backAt - view.tick) / TICKS_PER_SECOND))
+    const big = find('big-monster')
+    big.classList.toggle('soon', here)
+    showMonster([here || due, isSimple()], () => [picture(bodyPicture('bigMonster', monster)), el('b', '', here ? '!' : clockText(due))])
+    tipped(big, 'Big monster', () => [
+      el('span', '', here ? 'In the middle now' : `Comes to the middle in ${clockText(due)}`),
+      el('span', '', 'Kill it for gold, XP, goods and more damage, to buildings most of all'),
+    ])
+    boost(view)
+  }
+}

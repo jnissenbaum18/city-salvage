@@ -9,7 +9,7 @@ import { areaCentre, worldSize } from '../sim/map/shape.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
 import type { Seen } from '../sim/view.ts'
 import { fromHome } from './atlas.ts'
-import { isChampion, useAbilities } from './heroes.ts'
+import { isChampion, useAbilities, useRelics } from './heroes.ts'
 import { populationOf, staysHome, type Look } from './mind.ts'
 import { AI } from './tuning.ts'
 import { meetWave, waitForWave } from './waves.ts'
@@ -264,6 +264,10 @@ export function commandChampion(look: Look): void {
     return
   }
   if (!look.idle(champion)) return
+  if (mind.shops && mind.out.size === 0) {
+    send({ type: 'move', to: fromHome(atlas, 120, 0) })
+    return
+  }
   const goal = whereTo(look)
   if (goal && distance(champion, goal) > 60) send({ type: 'attackMove', to: goal })
 
@@ -324,6 +328,7 @@ function castWell(look: Look, low: boolean): void {
   const { known, atlas, send, enemies } = look
   const { champion, view } = known
   if (!champion) return
+  useRelics(look, low)
   if (known.me.hero !== 'champion') {
     useAbilities(look, low)
     return

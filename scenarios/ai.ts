@@ -11,7 +11,7 @@ import { matchFrom, type Match } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
 import { priced } from '../src/sim/shared/prices.ts'
 import { hasPorts, surveyOf, tilesOf } from '../src/sim/shared/tiles.ts'
-import { addBuilding, createWorld, footprint, type Building, type Entity, type World } from '../src/sim/world.ts'
+import { addBuilding, createWorld, footprint, type Body, type Building, type Entity, type World } from '../src/sim/world.ts'
 import { check, person, same, startServer, type Scenarios } from './harness.ts'
 
 const bot = (team: TeamId) => ({ name: 'AI', team, ai: true })
@@ -40,11 +40,11 @@ const count = (world: World, team: TeamId, kind: Entity['kind']): number =>
   [...world.entities.values()].filter((e) => e.team === team && e.kind === kind && (e.shape === 'body' || e.built >= 1)).length
 
 /** Three computer players a Team for 13 minutes on the bigger map, making the same choices. Played once, for more than one scenario. */
-function playThreeEach() {
+function playThreeEach(seed: number) {
   const setup = [bot(0), bot(0), bot(0), bot(1), bot(1), bot(1)]
-  const world = createWorld(1, setup)
+  const world = createWorld(seed, setup)
   world.bigMonster.backAt = Infinity
-  const { run } = play(world, setup, 1, true)
+  const { run } = play(world, setup, seed, true)
   const core = world.entities.get(world.teams[0].core)!
   const enemyCore = world.entities.get(world.teams[1].core)!
   /** The nearest Blue's army came to Red's Core. */
@@ -64,7 +64,6 @@ function playThreeEach() {
   }
   return { world, core, nearest, longestStuck }
 }
-let threeEach: ReturnType<typeof playThreeEach> | null = null
 
 export const ai: Scenarios = {
   'AI obeys fog of war: what it cannot see changes none of its Orders': () => {
@@ -102,6 +101,24 @@ export const ai: Scenarios = {
         check(`map ${seed}, Team ${team}: trained`, player.stats.trained > 8)
       }
     }
+  },
+
+  'it buys Gear and Relics as anyone must: beside its Core, and it goes there when it can afford something': () => {
+    const world = createWorld(3, [bot(0), bot(1)])
+    for (const player of world.players.values()) player.gold = 3000
+    for (const team of TEAMS) Object.assign(world.teams[team].goods, { stone: 100, planks: 100 })
+    const [mine] = [...world.entities.values()].filter((it) => it.kind === world.players.get(0 as PlayerId)!.hero && it.team === 0)
+    const start = mine as Body
+    const core = world.entities.get(world.teams[0].core)!
+    start.x = core.x + (worldSize(world.map).width / 2 - core.x) * 0.6
+    const { sent, run } = play(world, undefined, 3)
+    run(0.5)
+    const buys = () => sent.filter(({ player, order }) => player === 0 && (order.type === 'gear' || order.type === 'buyRelic')).length
+    same('nothing from out there', buys(), 0)
+    run(200)
+    const { gear, relics } = world.players.get(0 as PlayerId)!
+    check(`Gear ${gear.weapon}+${gear.armor} or Relics ${relics.length}`, gear.weapon + gear.armor + relics.length > 0)
+    check('no Order it could have known was hopeless', buys() <= gear.weapon + gear.armor + relics.length + 2)
   },
 
   'without a Barracks it trains at the Core, but keeps what a Barracks costs, and never waits behind anyone': () => {
@@ -159,9 +176,25 @@ export const ai: Scenarios = {
     check('something happened', world.entities.size > 40)
   },
 
+  'and their armies walk in rows, by the same Orders as anyone': () => {
+    const setup = [bot(0), bot(1)]
+    const world = createWorld(3, setup)
+    const { run, sent } = play(world, setup, 3)
+    let rows = 0
+    for (let i = 0; i < 420 && rows < 3; i++) {
+      run(1)
+      const groups = new Map<number, number>()
+      for (const it of world.entities.values())
+        if (it.shape === 'body' && it.task.do === 'attackMove' && it.task.facing !== undefined) groups.set(it.task.march!, (groups.get(it.task.march!) ?? 0) + 1)
+      rows = Math.max(0, ...groups.values())
+    }
+    check(`several in rows: ${rows}`, rows >= 3)
+    check('nothing but what a person sends', sent.every(({ order }) => order.type !== 'attackMove' || Object.keys(order).every((key) => ['type', 'to', 'units'].includes(key))))
+  },
+
   'and build their bases mirrored: everything with Ports faces as its Team does': () => {
-    // long enough for an Archer Tower, and a line that crosses another
-    const { world } = (threeEach ??= playThreeEach())
+    // a map where they build an Archer Tower, and a line that crosses another
+    const { world } = playThreeEach(4)
     const { width, height } = worldSize(world.map)
     const built = (team: TeamId): string[] =>
       [...world.entities.values()].flatMap((e) => {
@@ -175,7 +208,7 @@ export const ai: Scenarios = {
   },
 
   'on the bigger map of a 3v3 they expand past home, get to the other base, and finish their walks': () => {
-    const { world, core, nearest, longestStuck } = (threeEach ??= playThreeEach())
+    const { world, core, nearest, longestStuck } = playThreeEach(1)
     same('the bigger map', world.map.width, 120)
     const mines = [...world.entities.values()].filter((it) => it.team === 0 && it.kind === 'goldMine')
     const away = Math.max(...mines.map((it) => distance(it, core))) / world.map.tile

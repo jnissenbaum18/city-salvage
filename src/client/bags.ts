@@ -14,10 +14,13 @@ import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { addPrice, priced, priceOf, whyShort } from '../sim/shared/prices.ts'
 import type { Seen } from '../sim/view.ts'
-import { mayHandIn, priceText, usedBy, WALL_KEY } from './commands.ts'
+import { mayHandIn, usedBy, WALL_KEY } from './commands.ts'
 import type { Controls } from './controls.ts'
 import { button, createPanel, el, find, type Child } from './dom.ts'
 import { itemPicture } from './item-shapes.ts'
+import { capital, costRow, itemIcon, sign } from './pieces.ts'
+import type { Stopped } from './stopped.ts'
+import { doing, problem, tipped } from './tips.ts'
 
 /** Where a slot is: what you carry, or the building that's open. */
 type Side = 'bag' | 'building'
@@ -27,7 +30,6 @@ type Held = { item: Item; count: number; from: Side; half: boolean; shift: boole
 const DRAG_AFTER = 5
 /** One for each kind of thing there is. */
 const SLOTS = ITEMS.length
-const capital = (text: string): string => text[0]!.toUpperCase() + text.slice(1)
 
 export type Contents = { title: string; slots: { item: Item; count: number; most: number }[] }[]
 
@@ -54,7 +56,7 @@ type Uses = { controls: Controls; send(order: Order): void; changed(): void }
 
 export function createBags({ controls, send, changed }: Uses) {
   const bag = find('bag')
-  const building = find('selected')
+  const building = find('picked')
   const showBag = createPanel(bag)
   const cursor = el('div')
   cursor.id = 'held'
@@ -71,7 +73,7 @@ export function createBags({ controls, send, changed }: Uses) {
     if (open && count > 0) send({ type: 'trade', target: open.id, item, count: Math.min(count, TUNING.inventory.holds), into })
   }
 
-  function slot(side: Side, item: Item | null, count: number, about: string, most?: number): HTMLElement {
+  function slot(side: Side, item: Item | null, count: number, name: string, more: () => Child[], most?: number): HTMLElement {
     const made = el('button', 'slot')
     made.type = 'button'
     if (!item) {
@@ -79,18 +81,13 @@ export function createBags({ controls, send, changed }: Uses) {
       made.tabIndex = -1
       return made
     }
-    const picture = el('img')
-    picture.src = itemPicture(item)
-    picture.alt = ITEM_NAMES[item]
-    picture.draggable = false
-    made.append(picture, el('b', '', String(count)))
+    made.append(itemIcon(item), el('b', '', String(count)))
     if (count === 0) made.classList.add('empty')
     if (most !== undefined && count >= most) made.classList.add('full')
     made.dataset['item'] = item
     made.dataset['side'] = side
     made.dataset['count'] = String(count)
-    made.title = about
-    return made
+    return tipped(made, name, more)
   }
 
   function press(event: MouseEvent): void {
@@ -183,26 +180,33 @@ export function createBags({ controls, send, changed }: Uses) {
       const it = dragging()
       return it && { item: it.item, from: it.from }
     },
-    /** For the panel of the building that's open. */
-    contents(entity: Seen, { view }: Known): Child[] {
+    /** For the panel of the building that's open: what goes in, its fire, an arrow, and what comes out. What it's waiting for is red. */
+    contents(entity: Seen, { view }: Known, wrong: Stopped | null): Child {
       const parts = contentsOf(entity, view)
-      if (parts.length === 0) return []
+      if (parts.length === 0) return null
       const it = dragging()
-      const rows = parts.map(({ title, slots }) =>
-        el('div', 'part', el('span', '', title), el('div', 'slots', ...slots.map(({ item, count, most }) => {
-          const made = slot('building', item, count, `${capital(ITEM_NAMES[item])}: ${count} of ${most}`, most)
-          if (it?.from === 'bag' && it.item === item && mayHandIn(entity.kind as BuildingKind, item) && title !== 'Out') made.classList.add('here')
-          return made
-        }))))
-      const burns = buildingOf(entity.kind as BuildingKind).makes?.burns
-      if (burns) {
+      const kind = entity.kind as BuildingKind
+      const makes = buildingOf(kind).makes
+      const made: Child[] = parts.map(({ title, slots }) => {
+        const places = slots.map(({ item, count, most }) => {
+          const place = slot('building', item, count, capital(ITEM_NAMES[item]), () => [
+            el('span', '', `${count} of ${most}`),
+            title === 'Fuel' ? el('span', '', 'Coal or logs, to burn') : null,
+            count > 0 && doing('Click or drag to take it. Right-drag: half'),
+          ], most)
+          if (it?.from === 'bag' && it.item === item && mayHandIn(kind, item) && title !== 'Out') place.classList.add('here')
+          if (title === 'In' && wrong?.missing.includes(item) || title === 'Fuel' && wrong?.fire || title === 'Out' && wrong?.out) place.classList.add('wrong')
+          return place
+        })
+        return el('div', 'part', title === 'Out' ? sign('reach') : null, el('div', 'slots', ...places))
+      })
+      if (makes?.burns) {
         const fill = el('i')
-        fill.style.width = `${Math.min(1, (entity.inside?.fuel ?? 0) / burns) * 100}%`
-        const fire = el('div', 'fire', fill)
-        fire.title = `The fire lasts ${entity.inside?.fuel ?? 0} more`
-        rows.push(fire)
+        fill.style.width = `${Math.min(1, (entity.inside?.fuel ?? 0) / makes.burns) * 100}%`
+        const left = entity.inside?.fuel ?? 0
+        made.push(tipped(el('div', 'fire', fill), 'Fire', () => [el('span', '', `Lasts ${left} more. It burns coal or logs`)]))
       }
-      return [el('div', 'contents', ...rows)]
+      return el('div', 'contents', ...made)
     },
     bag(now: Known | null): void {
       const open = now && controls.opened()
@@ -221,11 +225,12 @@ export function createBags({ controls, send, changed }: Uses) {
         const kinds = ITEMS.filter((item) => inventory[item])
         const slots = Array.from({ length: SLOTS }, (_, i) => {
           const item = kinds[i]
-          if (!item) return slot('bag', null, 0, '')
+          if (!item) return slot('bag', null, 0, '', () => [])
           const kind = placedBy(item)
-          const made = slot('bag', item, inventory[item]!, kind
-            ? `${buildingOf(kind).name}s: click, then drag on the map near your Champion to set them down (${WALL_KEY.toUpperCase()})`
-            : `${capital(ITEM_NAMES[item])}, for: ${usedBy(item).join(', ') || 'your store'}`)
+          const made = slot('bag', item, inventory[item]!, capital(ITEM_NAMES[item]), () => [
+            el('span', '', kind ? 'Click, then drag on the map near your Champion to set them down' : `For: ${usedBy(item).join(', ') || 'your store'}`),
+            doing(kind ? WALL_KEY.toUpperCase() : open ? 'Drag it over, or Shift-click. Right-drag: half' : 'Drag it onto a building that uses it'),
+          ])
           if (mode?.aim === 'put' && mode.item === item) made.classList.add('held')
           return made
         })
@@ -234,17 +239,19 @@ export function createBags({ controls, send, changed }: Uses) {
           const { name, about } = buildingOf(kind)
           const all = priced({ gold: 0 })
           addPrice(all, priceOf(me.picks, kind), count)
-          const made = button(`make${shorts[i] ? ' off' : ''}`, () => controls.make(kind, count), `+${count} ${name}${count > 1 ? 's' : ''} `, el('small', '', priceText(all)))
-          made.title = `${about}${shorts[i] ? ` ${shorts[i]}.` : ''}`
-          return made
+          const made = button(`make${shorts[i] ? ' lacks' : ''}`, () => controls.make(kind, count), itemIcon(buildingOf(kind).item!), `+${count}`)
+          return tipped(made, `Make ${count} ${name}${count > 1 ? 's' : ''}`, () => [
+            problem(shorts[i]), costRow(all, { gold, goods: view.base }), el('span', '', about ?? ''),
+          ])
         }))
+        const most = TUNING.inventory.holds
         return [
-          el('h4', '', 'Inventory ', el('small', carried >= TUNING.inventory.holds ? 'warn' : '', `${carried}/${TUNING.inventory.holds}`)),
+          el('div', 'head', sign('bag'), el('b', carried >= most ? 'warn' : '', `${carried}/${most}`), ...makers),
           grid,
-          el('div', 'makers', ...makers),
-          el('small', 'hint', open ? 'Drag between them. Right-drag: half. Shift-click: send' : 'Drag onto a building that uses it'),
         ]
       })
     },
   }
 }
+
+export type Bags = ReturnType<typeof createBags>

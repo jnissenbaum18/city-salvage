@@ -3,6 +3,8 @@
 import type { PlayerId, Point, TeamId } from '../src/sim/basics.ts'
 import { HEROES, type HeroKind } from '../src/sim/content/heroes.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
+import { RELICS, RELIC_IDS } from '../src/sim/content/relics.ts'
+import { giveRelic } from '../src/sim/systems/shop.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
 import { createRandom } from '../src/sim/random.ts'
@@ -10,7 +12,7 @@ import { createWorld, type Entity, type World } from '../src/sim/world.ts'
 import { check, person, same, type Scenarios } from './harness.ts'
 
 /** The entity that is this one turned half round. */
-function twins(world: World): (entity: Entity) => string | null {
+export function twins(world: World): (entity: Entity) => string | null {
   const { width, height } = worldSize(world.map)
   const others = [...world.entities.values()]
   return (it) => {
@@ -25,6 +27,7 @@ export function mirroredMatch(seed: number, size: number, test: 'off' | 'dash' |
   const setup = ([0, 1] as const).flatMap((team) => Array.from({ length: size }, (_, i) => ({ ...person(team), hero: heroes[(seed + i) % heroes.length]! })))
   const world = createWorld(seed, setup, undefined, test)
   prepare(world)
+  const abilities = RELIC_IDS.filter((relic) => RELICS[relic].ability && world.players.get(0 as PlayerId)!.relics.some((held) => held.relic === relic))
   const match = matchFrom(world)
   const random = createRandom(seed + 400)
   const { width, height } = worldSize(world.map)
@@ -47,6 +50,11 @@ export function mirroredMatch(seed: number, size: number, test: 'off' | 'dash' |
         const aim = champion ? { x: champion.x + random.whole(-250, 250), y: champion.y + random.whole(-250, 250) } : to
         match.send(blue, { type: 'cast', slot, to: aim })
         match.send(red, { type: 'cast', slot, to: turn(aim) })
+        if (abilities.length) {
+          const relic = random.pick(abilities)
+          match.send(blue, { type: 'useRelic', relic, to: aim })
+          match.send(red, { type: 'useRelic', relic, to: turn(aim) })
+        }
         continue
       } else {
         const how = random.next() < 0.8 ? 'attackMove' : 'move'
@@ -91,6 +99,17 @@ export const fairness: Scenarios = {
       for (const player of world.players.values()) used += player.stats.kills
     }
     check('they fought, so this tested something', used > 50)
+  },
+
+  'and with Relics, using their abilities': () => {
+    let used = 0
+    for (let seed = 40; seed < 45; seed++) {
+      const world = mirroredMatch(seed, 2, seed % 2 ? 'warCry' : 'dash', 60, HEROES, (world) => {
+        for (const player of world.players.values()) for (const relic of ['flask', 'wardStone', 'blinkStone', 'boots', 'bracers', 'hourglass'] as const) giveRelic(world, player, relic, 0)
+      })
+      for (const player of world.players.values()) used += Object.keys(player.relicReady).length
+    }
+    check('they used them, so this tested something', used > 20)
   },
 
   'and in a normal match': () => {

@@ -7,7 +7,7 @@ import { bodyOf, buildingOf, TRAINABLE, type BodyKind } from '../content/kinds.t
 import { talentOf, type TalentId } from '../content/talents.ts'
 import { TUNING } from '../content/tuning.ts'
 import { standingSpot } from '../map/paths.ts'
-import { gearPrice, priceOf, whyShort, type GearKind, type Price } from '../shared/prices.ts'
+import { priceOf, whyShort, type Price } from '../shared/prices.ts'
 import { whyNotBuy, whyUntrainable } from '../shared/talents.ts'
 import { addBody, fromCore, type Building, type Entity, type Player, type World } from '../world.ts'
 import { snap } from './geometry.ts'
@@ -175,23 +175,6 @@ export function buyTalent(world: World, player: Player, id: TalentId): string | 
     const wanted = fromCore(world, player.team, TUNING.spawnBuilders.ahead, TUNING.spawnBuilders.aside + i * TUNING.formation)
     addBody(world, 'builder', player.team, player.id, standingSpot(team.footing, wanted, bodyOf('builder').radius, world.entities.get(team.core)!))
   }
-  return null
-}
-
-export function buyGear(world: World, player: Player, gear: GearKind): string | null {
-  const level = player.gear[gear]
-  const price = gearPrice(gear, level)
-  if (!price) return 'Already the best there is'
-  if (level >= TUNING.gear.withoutForge) {
-    let forge = false
-    for (const thing of world.entities.values())
-      if (thing.shape === 'building' && thing.kind === 'forge' && thing.team === player.team && isBuilt(thing)) forge = true
-    if (!forge) return 'Better Gear needs a Forge, an Engineer building'
-  }
-  const short = tryPay(world, player, price)
-  if (short) return short
-  player.gear[gear]++
-  refreshHealth(world, [...world.entities.values()].filter((thing) => thing.id === player.champion))
   return null
 }
 

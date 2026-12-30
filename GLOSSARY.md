@@ -91,8 +91,16 @@ The Player who gets the kept half of an XP reward: the owner of the building tha
 _Avoid_: Item owner, producer tag
 
 **Gear**:
-A Champion's weapon and armor levels.
+A Champion's weapon and armor levels: the best the Shop has. They cost goods as well as gold, have places of their own, and can't be sold.
 _Avoid_: Items, loadout
+
+**Relic**:
+Something that makes a Champion stronger, bought with gold at the Shop. A Champion holds up to six, one of each, and keeps them when it dies. A few have an ability of their own.
+_Avoid_: Item (that's what a Belt carries), artifact, trinket, Gear (that's the weapon and armor)
+
+**Shop**:
+Where Gear and Relics are bought, and Relics sold. It's at a Team's own Core, for a Champion beside it, and can be looked at from anywhere.
+_Avoid_: Store (that's a Team's goods), market
 
 **Trophy**:
 A Team-wide damage bonus for killing the big monster with a Champion nearby.
@@ -115,6 +123,18 @@ _Avoid_: Worker, Engineer (that's the Branch)
 **Population**:
 How much army and how many Builders a Player has room for. What they've ordered and is still in a Queue counts too.
 _Avoid_: Supply, Unit cap
+
+**Hold**:
+What an Army player tells Units so that they keep their place and fight only what comes in reach. Any other Order ends it. Only their owner sees who holds.
+_Avoid_: stand ground, guard, stance
+
+**Row**:
+Where a kind of Unit stands in a group sent to fight, from what it does: the front row (tough and fighting close), shooters, helpers (Healers), then siege engines.
+_Avoid_: rank, formation
+
+**Line**:
+Where the front row is told to stand, drawn on the ground. They face left of the way it was drawn.
+_Avoid_: formation, wall (that's a building)
 
 **Rally point**:
 Where a Player's new army Units go and fight what they meet. Each Player has one, which their Units from the Core go to as well, and may set another for a single Barracks.
@@ -229,7 +249,7 @@ The neutral monster in the middle that both Teams want.
 _Avoid_: Boss (except in code)
 
 **Task**:
-What a body was last told to do: idle, move, attack-move, attack, or for a Champion also work, hand in, trade or pick up. Only its owner knows it.
+What a body was last told to do: idle, move, attack-move, attack, Hold, or for a Champion also work, hand in, trade or pick up. Only its owner knows it.
 _Avoid_: Order (that's the message that sets one)
 
 **Combat test**:

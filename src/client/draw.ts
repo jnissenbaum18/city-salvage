@@ -2,7 +2,7 @@
 
 import { TICK, TICKS_PER_SECOND, type Point } from '../sim/basics.ts'
 import { ABILITIES, furthestOf, isMade, MADE } from '../sim/content/abilities.ts'
-import { FUELS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
+import type { Item } from '../sim/content/items.ts'
 import { buildingOf, kindOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre, worldSize } from '../sim/map/shape.ts'
@@ -16,12 +16,14 @@ import { drawBody } from './body-shapes.ts'
 import { drawBuilding, drawFooting, drawPorts, drawWreck, type BuildingPicture } from './building-shapes.ts'
 import { toWorld, type Camera } from './camera.ts'
 import { mayHandIn, priceText } from './commands.ts'
-import type { Mark, Mode } from './controls.ts'
+import { abilityOf, type Mark, type Mode } from './controls.ts'
 import type { Backdrop } from './backdrop.ts'
 import type { Effects } from './effects.ts'
 import type { Fog } from './fog.ts'
 import type { SelectionBox } from './input.ts'
 import { drawItem } from './item-shapes.ts'
+import type { DrawnLine } from './line-drawing.ts'
+import { drawLinePreview } from './line-preview.ts'
 import { bodyRole, heightOf, NODE_COLOR, ownerLook, SLANT, sideLook } from './look.ts'
 import type { Motion } from './motion.ts'
 import { drawTraining } from './training.ts'
@@ -29,6 +31,8 @@ import { dot, flag, label, shadow, stroke, type G } from './paint.ts'
 import { preview } from './placing.ts'
 import type { Selection } from './selection.ts'
 import { beginFrame, isSimple } from './stamps.ts'
+import { drawHolding } from './stance.ts'
+import { whatsWrong } from './stopped.ts'
 import { drawWaveDue, drawWaveOnMinimap } from './wave-marks.ts'
 
 export type Scene = {
@@ -44,6 +48,7 @@ export type Scene = {
   selection: Selection
   mode: Mode
   mark: Mark | null
+  line: DrawnLine | null
   box: SelectionBox | null
   pointer: Point | null
   now: number
@@ -131,7 +136,7 @@ export function drawMatch(g: G, scene: Scene): void {
       continue
     }
     if (stats.attack && stats.role !== 'monster' && !entity.gear?.weapon) weapon(g, at, entity.facing, stats.role === 'champion')
-    drawBody(g, entity.kind as BodyKind, ownerLook(view, entity.team, entity.owner), entity.tier, entity.marks, at.x, at.y * SLANT, entity.gear)
+    drawBody(g, entity.kind as BodyKind, ownerLook(view, entity.team, entity.owner), entity.tier, entity.marks, at.x, at.y * SLANT, entity.gear, entity.relics)
   }
 
   drawFlying(g, scene)
@@ -141,6 +146,7 @@ export function drawMatch(g: G, scene: Scene): void {
   drawWaveDue(g, known, now)
   drawRally(g, scene)
   drawAim(g, scene)
+  if (scene.line) drawLinePreview(g, known, selection.units(view), scene.line)
 
   const { box } = scene
   if (!box) return
@@ -283,7 +289,9 @@ function drawAbove(g: G, entity: Seen, at: Point, { known, selection }: Scene): 
   const building = stats.shape === 'building'
   const site = building && (entity.built ?? 1) < 1
   if (stats.shape === 'building' && stats.flat && !selection.has(entity.id)) return // a Belt a bar is only noise
-  if (champion || site || entity.kind === 'core' || entity.health < entity.maxHealth || entity.barrier || selection.has(entity.id)) {
+  // a whole army picked has rings already, and a full bar on each would hide who's behind
+  const alone = selection.has(entity.id) && (building || selection.ids().length === 1)
+  if (champion || site || entity.kind === 'core' || entity.health < entity.maxHealth || entity.barrier || alone) {
     const width = stats.shape === 'building' ? stats.size * 26 : champion ? 44 : stats.radius * 2.4
     g.fillStyle = 'rgba(10,14,22,.75)'
     g.fillRect(at.x - width / 2 - 1, top - 1, width + 2, 6)
@@ -294,9 +302,10 @@ function drawAbove(g: G, entity: Seen, at: Point, { known, selection }: Scene): 
       g.fillRect(at.x - width / 2, top - 4, Math.min(width, (width * entity.barrier) / entity.maxHealth), 3)
     } else g.fillRect(at.x - width / 2, top, (width * (site ? (entity.built ?? 0) : entity.health / entity.maxHealth)), 4)
   }
+  if (entity.holding) drawHolding(g, at.x, top - 7)
   if (building && !site && entity.owner === view.you.player) {
     const wrong = whatsWrong(entity)
-    if (wrong) label(g, wrong, at.x, top - 6, '#ffcf6e', 11)
+    if (wrong) label(g, wrong.why, at.x, top - 6, '#ffcf6e', 11)
   }
   if (building) drawTraining(g, view, entity, top - 2)
   if (!champion) return
@@ -304,19 +313,6 @@ function drawAbove(g: G, entity: Seen, at: Point, { known, selection }: Scene): 
   if (!owner) return
   label(g, owner.connected || owner.ai ? owner.name : `${owner.name} (away)`, at.x, top - 5)
   label(g, String(owner.level), at.x - 31, top + 6, '#ffe27a', 13)
-}
-
-function whatsWrong(entity: Seen): string | null {
-  const { makes, takes, shoots } = buildingOf(entity.kind as BuildingKind)
-  const { inside } = entity
-  if (shoots && inside && !inside.stock[shoots]) return `No ${ITEM_NAMES[shoots]}`
-  if (!makes || !inside || inside.busy) return null
-  if (inside.ready + makes.amount > makes.holds) return 'No Belt at its output, or it is full'
-  if (!takes) return null
-  const spare = (item: Item): number => (inside.stock[item] ?? 0) - (makes.from[item] ?? 0)
-  const short = takes.items.filter((item) => spare(item) < 0).map((item) => ITEM_NAMES[item])
-  if (makes.burns && inside.fuel === 0 && !FUELS.some(({ item }) => spare(item) > 0)) short.push('something to burn')
-  return short.length ? `Waiting for ${short.join(' and ')}` : null
 }
 
 function drawFlying(g: G, { known, viewAt, now }: Scene): void {
@@ -385,7 +381,7 @@ function drawAim(g: G, scene: Scene): void {
   const { view } = known
   if (mode.aim === 'cast') {
     const champion = known.champion
-    const kind = view.you.abilities[mode.slot]
+    const kind = abilityOf(view, mode.by)
     if (!champion || !kind) return
     ring(g, motion.position(champion, now), furthestOf(kind, known.me.picks), 'rgba(255,255,255,.6)')
     return

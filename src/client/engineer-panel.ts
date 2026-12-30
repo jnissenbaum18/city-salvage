@@ -1,0 +1,73 @@
+// The Engineer's: a bar of buildings with prices, one part of it at a time.
+
+import { GOODS } from '../sim/content/items.ts'
+import { buildingOf } from '../sim/content/kinds.ts'
+import type { Known } from '../sim/shared/known.ts'
+import { GROUP_IDS, GROUPS, offersFor, paceText, usedBy } from './commands.ts'
+import type { Controls } from './controls.ts'
+import { createPanel, el } from './dom.ts'
+import { bagTile } from './hero-panel.ts'
+import { ownerLook } from './look.ts'
+import { costRow, itemIcon, keyOf, picture, recipeRow, sign, tile } from './pieces.ts'
+import { isSimple } from './stamps.ts'
+import { buildingPicture } from './talent-icons.ts'
+import { doing, problem, tipped } from './tips.ts'
+
+export function createEngineerPanel(box: HTMLElement, controls: Controls, changed: () => void) {
+  const groups = el('div', 'groups plate')
+  const bar = el('div', 'wares')
+  box.replaceChildren(groups, bar)
+  const showGroups = createPanel(groups)
+  const showBar = createPanel(bar)
+
+  return (known: Known): void => {
+    const { view, me } = known
+    const look = ownerLook(view, view.you.team, me.id)
+    const group = controls.group()
+    const menu = controls.menu()
+    const removing = controls.mode()?.aim === 'remove'
+
+    showGroups([group, menu, view.you.inventory, removing, look, isSimple()], () => [
+      ...GROUP_IDS.map((id) => {
+        const { name, kinds, menu: its } = GROUPS[id]
+        const made = tile(id === group ? 'on' : '', () => {
+          controls.showGroup(id)
+          changed()
+        }, picture(buildingPicture(kinds[0], look)))
+        made.dataset['group'] = id
+        return tipped(made, name, () => [el('span', '', its === 'build' ? 'With B open' : 'With D open')])
+      }),
+      el('span', 'gap'),
+      bagTile(known, controls, changed),
+      tipped(tile(removing ? 'on' : '', () => {
+        controls.startRemove()
+        changed()
+      }, sign('bin'), keyOf('x')), 'Remove', () => [
+        el('span', '', 'Click or drag over your buildings, or Wreckage. You get back up to half the price, and what was inside has to fit in what you carry'),
+      ]),
+    ])
+
+    const kinds: readonly string[] = GROUPS[group].kinds
+    const all = offersFor(known)
+    const offers = kinds.map((kind) => all.find((offer) => offer.kind === kind)!)
+    showBar([offers, menu, look, isSimple()], () => offers.map((offer) => {
+      if (offer.menu === 'army') return null
+      const { kind, price, locked, short, key, only } = offer
+      const { name, about, makes } = buildingOf(kind)
+      const lacks = locked ? undefined : GOODS.find((good) => view.base[good] < price[good])
+      // a letter that means something else until its menu is open isn't shown before then
+      const works = menu === offer.menu || (!only && (menu === null || menu === 'items'))
+      const made = tile(locked ? 'locked' : short ? 'lacks' : '', () => {
+        controls.startPlace(kind)
+        changed()
+      }, picture(buildingPicture(kind, look)), works && keyOf(key), lacks && itemIcon(lacks))
+      made.dataset['kind'] = kind
+      const next = makes ? usedBy(makes.item) : []
+      tipped(made, name, () => [
+        problem(locked ?? short), !locked && !works && doing(`${offer.menu === 'build' ? 'B' : 'D'}, then ${key.toUpperCase()}`), costRow(price, { gold: view.you.gold, goods: view.base }), recipeRow(kind),
+        makes ? el('span', 'plain', paceText(kind)) : null, el('span', '', about ?? ''), next.length > 0 && el('span', '', `For: ${next.join(', ')}`),
+      ])
+      return el('span', 'ware', made, el('span', `gold ${short || locked ? 'short' : ''}`, String(price.gold)))
+    }))
+  }
+}

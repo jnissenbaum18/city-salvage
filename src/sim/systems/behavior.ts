@@ -2,6 +2,7 @@
 //
 //   move         walks there and doesn't fight
 //   attack-move  walks there, fighting what it meets
+//   hold         keeps its place, and fights only what's in reach
 //   attack       that one thing, for as long as its Team can see it, or remembers it if it's a building
 //   idle         fights what comes near, then goes back to where it was left
 //   work         a Champion building or repairing, then its owner's next site
@@ -42,7 +43,7 @@ export function tickBehavior(world: World): Trip[] {
 function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
   if (body.stunUntil > world.tick) return
   if (bodyOf(body.kind).role === 'turret') {
-    actTurret(world, body, team)
+    strikeFromHere(world, body, team)
     return
   }
   if (body.tauntUntil > world.tick && body.tauntedBy !== null) {
@@ -65,9 +66,14 @@ function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
     actHealer(world, body, team, trips)
     return
   }
+  if (task.do === 'hold') {
+    if (body.errand === 'chase') halt(body) // it was taunted
+    if (!strikeFromHere(world, body, team)) goHome(world, body, trips)
+    return
+  }
   if (task.do === 'move') {
     if (body.errand !== 'task') trips.push({ body, to: task.to, errand: 'task', shared: again(body, task) })
-    else if (!body.destination) settle(body)
+    else if (!body.destination) settle(world, body)
     return
   }
 
@@ -80,7 +86,7 @@ function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
     }
     const remembered = known.remembered.get(task.target)
     if (!remembered) {
-      settle(body)
+      settle(world, body)
       return
     }
     // on the way to where it was last seen, whether or not it's still there
@@ -113,31 +119,51 @@ function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
   if (body.errand === 'chase') halt(body)
 
   if (task.do === 'attackMove') {
-    if (distance(body, task.to) <= FIGHT.attackMoveWithin) settle(body, task.to)
+    if (distance(body, task.to) <= FIGHT.attackMoveWithin) settle(world, body, task.to)
     else if (body.errand !== 'task') trips.push({ body, to: task.to, errand: 'task', shared: again(body, task) })
-    else if (!body.destination) settle(body)
+    else if (!body.destination) settle(world, body)
     return
   }
 
+  goHome(world, body, trips)
+}
+
+/** Back to where it was left, or told to Hold, once it's been pushed or drawn away. */
+function goHome(world: World, body: Body, trips: Trip[]): void {
+  const { task } = body
+  const tidying = task.do === 'idle' && task.tidyUntil !== undefined
+  const exact = task.do === 'hold' || tidying
   const away = distance(body, body.post)
-  if (body.errand === 'home' && away <= FIGHT.returnWithin) halt(body)
-  else if (away > FIGHT.returnBeyond && !body.destination && world.tick >= body.searchAt) {
+  if (tidying && world.tick >= task.tidyUntil!) {
+    // it never got to its place, so where it is will do
+    if (away <= TUNING.heldUpWithin) body.post = { x: body.x, y: body.y }
+    body.task = { do: 'idle' }
+    if (body.errand === 'home') halt(body)
+    return
+  }
+  if (body.errand === 'home' && (!body.destination || away <= (exact ? FIGHT.placeWithin : FIGHT.returnWithin))) {
+    halt(body)
+    if (task.do === 'idle' && task.facing !== undefined) body.facing = task.facing
+  } else if (away > (exact ? FIGHT.placeBeyond : FIGHT.returnBeyond) && !body.destination && world.tick >= body.searchAt) {
     body.searchAt = world.tick + ticks(FIGHT.retry)
     trips.push({ body, to: body.post, errand: 'home', shared: `home${body.id}` })
   }
 }
 
-/** It stays where it is, and on whoever it's shooting. */
-function actTurret(world: World, body: Body, team: TeamId): void {
+/** It stays where it is, and on whoever it's hitting. False with nothing in reach. */
+function strikeFromHere(world: World, body: Body, team: TeamId): boolean {
   const mayHit = (it: Entity | null | undefined): it is Entity => it != null && inReach(world, body, it) && canSee(world.map, world.teams[team], it)
   let target = body.target === null ? null : world.entities.get(body.target)
   if (!mayHit(target)) {
-    if (world.tick < body.lookAt) return
+    if (world.tick < body.lookAt) return false
     body.lookAt = world.tick + ticks(FIGHT.lookEvery)
     target = lookForFight(world, body, team)
     body.target = mayHit(target) ? target.id : null
   }
-  if (mayHit(target)) strike(world, body, target)
+  if (!mayHit(target)) return false
+  if (body.destination) halt(body)
+  strike(world, body, target)
+  return true
 }
 
 /** Setting off again: with whoever was sent there with it, and nobody going elsewhere. */
@@ -157,7 +183,7 @@ function doErrand(world: World, body: Body, team: TeamId, task: Errands, trips: 
   if (task.do === 'pickUp') {
     if (distance(body, task.to) <= TUNING.inventory.reach / 2 || (body.errand === 'task' && !body.destination)) {
       pickUp(world, owner, body)
-      settle(body)
+      settle(world, body)
     } else {
       goTo(world, body, task.to, 'task', `pick${body.id}`, trips)
     }
@@ -174,18 +200,18 @@ function doErrand(world: World, body: Body, team: TeamId, task: Errands, trips: 
     }
   }
   if (!building) {
-    settle(body)
+    settle(world, body)
     return
   }
   if (task.do === 'trade' ? reachesInto(world, body, building) : canWorkOn(world, body, building)) {
     if (body.destination) halt(body)
     if (task.do === 'trade') {
       for (const move of task.moves) trade(world, owner, building, move)
-      settle(body)
+      settle(world, body)
     } else if (task.do === 'work') workOn(world, body, building)
     else {
       handIn(world, owner, building)
-      settle(body)
+      settle(world, body)
     }
     return
   }
@@ -281,7 +307,7 @@ function actHealer(world: World, body: Body, team: TeamId, trips: Trip[]): void 
     const found = world.entities.get(body.task.target)
     const at = found && canSee(world.map, world.teams[team], found) ? found : remembered.get(body.task.target)
     if (!at) {
-      settle(body)
+      settle(world, body)
       return
     }
     body.task = { do: 'attackMove', to: standingSpot(groundFor(world, body), at, radius, body) }
@@ -302,6 +328,7 @@ function actHealer(world: World, body: Body, team: TeamId, trips: Trip[]): void 
         worst = share
       }
     } else if (gap < farGap - SAME || (far && gap <= farGap + SAME && wins(other, far, forward))) {
+      if (body.task.do === 'hold') continue
       far = other
       farGap = gap
     }
@@ -326,21 +353,26 @@ function actHealer(world: World, body: Body, team: TeamId, trips: Trip[]): void 
   }
   if (body.errand === 'chase') halt(body)
   if (body.task.do === 'attackMove') {
-    if (distance(body, body.task.to) <= FIGHT.attackMoveWithin) settle(body, body.task.to)
+    if (distance(body, body.task.to) <= FIGHT.attackMoveWithin) settle(world, body, body.task.to)
     else if (body.errand !== 'task') trips.push({ body, to: body.task.to, errand: 'task', shared: again(body, body.task) })
-    else if (!body.destination) settle(body)
+    else if (!body.destination) settle(world, body)
     return
   }
-  if (distance(body, body.post) > FIGHT.returnBeyond && !body.destination && world.tick >= body.searchAt) {
-    body.searchAt = world.tick + ticks(FIGHT.retry)
-    trips.push({ body, to: body.post, errand: 'home', shared: `home${body.id}` })
-  }
+  goHome(world, body, trips)
 }
 
 /** It's done what it was told. */
-function settle(body: Body, post: Point = body): void {
-  body.task = { do: 'idle' }
-  body.post = { x: post.x, y: post.y }
+function settle(world: World, body: Body, post: Point = body): void {
+  const { task } = body
+  if ((task.do === 'move' || task.do === 'attackMove') && task.facing !== undefined) {
+    // others may still be walking through, so for a while it goes back to its own place in the row
+    body.facing = task.facing
+    body.post = { x: task.to.x, y: task.to.y }
+    body.task = { do: 'idle', facing: task.facing, tidyUntil: world.tick + ticks(TUNING.rows.tidyFor) }
+  } else {
+    body.task = { do: 'idle' }
+    body.post = { x: post.x, y: post.y }
+  }
   body.target = null
   halt(body)
 }
@@ -385,9 +417,10 @@ export function besideBuilding(map: GameMap, body: Body, building: { kind: Build
 function lookForFight(world: World, body: Body, team: TeamId): Entity | null {
   const { role, attack, prefers, only } = bodyOf(body.kind)
   if (!attack) return null
-  const idle = body.task.do === 'idle'
+  const holds = body.task.do === 'hold'
+  const idle = holds || body.task.do === 'idle'
   const champion = role === 'champion'
-  const within = role === 'turret' ? reachOf(world, body) : champion && idle ? reachOf(world, body) + FIGHT.championNotice : prefers === 'buildings' ? reachOf(world, body) + 10 : FIGHT.notice
+  const within = holds || role === 'turret' ? reachOf(world, body) : champion && idle ? reachOf(world, body) + FIGHT.championNotice : prefers === 'buildings' ? reachOf(world, body) + 10 : FIGHT.notice
   const widest = within + world.map.tile * 4
   const known = world.teams[team]
 

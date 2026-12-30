@@ -10,6 +10,7 @@ import { tileCentre, tileCount } from '../src/sim/map/terrain.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import { priced } from '../src/sim/shared/prices.ts'
+import { giveRelic } from '../src/sim/systems/shop.ts'
 import { canSeePoint } from '../src/sim/systems/vision.ts'
 import { viewFor } from '../src/sim/view.ts'
 import { addBody, addBuilding, createWorld, refreshTerrain, type Building, type Entity, type PlayerSetup, type World } from '../src/sim/world.ts'
@@ -314,9 +315,32 @@ export const leaks: Scenarios = {
     const shared = ['barrier', 'facing', 'hasted', 'health', 'id', 'kind', 'marks', 'maxHealth', 'owner', 'slowed', 'team', 'tier', 'x', 'y']
     for (const seen of blue.view.entities) {
       const building = kindOf(seen.kind).shape === 'building'
-      const more = !building ? (isHero(seen.kind) ? ['gear'] : []) : seen.team === blue.view.you.team ? ['built', 'dir', 'inside'] : ['built', 'dir']
+      const mine = seen.owner === blue.view.you.player ? ['holding'] : []
+      const more = !building ? [...mine, ...(isHero(seen.kind) ? ['gear', 'relics'] : [])] : seen.team === blue.view.you.team ? ['built', 'dir', 'inside'] : ['built', 'dir']
       same('only public fields', Object.keys(seen).sort(), [...shared, ...more].sort())
     }
+  },
+
+  'who is on Hold, and where a line will put them, is told to nobody else': () => {
+    const sent = (['stop', 'hold'] as const).map((type) => {
+      const world = openWorld([person(0), person(1), person(1)])
+      const match = matchFrom(world)
+      put(champion(world, 0), MIDDLE)
+      put(champion(world, 1), { x: 60, y: 60 })
+      const units = [0, 40, 80].map((dy) => addBody(world, 'archer', 1, 1 as PlayerId, { x: MIDDLE.x + 240, y: MIDDLE.y + dy }))
+      match.send(1 as PlayerId, { type, units: units.map(({ id }) => id) })
+      match.tick()
+      const [enemy, own, mate] = [0, 1, 2].map((id) => match.view(id as PlayerId))
+      check('in sight', units.every(({ id }) => enemy!.entities.some((e) => e.id === id)))
+      same('its owner is told', units.map(({ id }) => own!.entities.find((e) => e.id === id)?.holding), units.map(() => type === 'hold'))
+      // and then lines that start the same way, and end differently
+      match.send(1 as PlayerId, { type: 'move', from: { x: MIDDLE.x + 700, y: 300 }, to: { x: MIDDLE.x + 700, y: 900 }, units: units.map(({ id }) => id) })
+      const views = [JSON.stringify(enemy), JSON.stringify(mate)]
+      match.tick()
+      for (const { task } of units) if (task.do === 'move') check('no places', ![0, 2].some((id) => JSON.stringify(match.view(id as PlayerId)).includes(`${Math.round(task.to.x)},"y":${Math.round(task.to.y)}`)))
+      return views
+    })
+    same('not one byte', sent[1], sent[0])
   },
 
   "a teammate's destination isn't sent either": () => {
@@ -356,6 +380,53 @@ export const leaks: Scenarios = {
         blue.told.push({ text: 'only for Blue', bad: false })
       }
       for (let i = 0; i < 5; i++) game.update()
+      return red.wire
+    })
+    same('not one byte', wires[1], wires[0])
+  },
+
+  "a Champion's Relics and Gear are its Team's to know, and the other Team's only while it is in sight": () => {
+    const world = openWorld([person(0), person(0), person(1)])
+    const match = matchFrom(world)
+    const player = world.players.get(0 as PlayerId)!
+    giveRelic(world, player, 'flask', 220)
+    player.gear.armor = 2
+    const mine = champion(world, 0)
+    const enemy = champion(world, 2)
+    mine.readyAt = enemy.readyAt = Infinity
+    match.tick()
+    const carried = (id: number) => {
+      const view = match.view(id as PlayerId)
+      const seen = view.entities.find((e) => e.id === mine.id)
+      const listed = view.players.find((p) => p.id === 0)!
+      return [seen?.relics ?? null, seen?.gear?.armor ?? null, listed.relics ?? null, listed.gear?.armor ?? null]
+    }
+    same('a teammate', carried(1), [['flask'], 2, ['flask'], 2])
+    same('an enemy out of sight', carried(2), [null, null, null, null])
+    check('nor anywhere else', !JSON.stringify(match.view(2 as PlayerId)).includes('flask'))
+    put(enemy, { x: mine.x + 100, y: mine.y })
+    match.tick()
+    same('an enemy in sight', carried(2), [['flask'], 2, null, null])
+    check('never what it cost, or when it is ready', !JSON.stringify(match.view(2 as PlayerId)).includes('220') && !keysIn(match.view(1 as PlayerId).players).includes('relicReady'))
+    world.hits.push({ victim: mine.id, amount: 1e6, team: 1, player: 2 as PlayerId, by: enemy.id, byKind: 'champion' })
+    match.tick()
+    same('a teammate, while it is down', carried(1), [null, null, ['flask'], 2])
+    same('an enemy, while it is down', carried(2), [null, null, null, null])
+  },
+
+  'shopping out of sight changes not one byte': () => {
+    const wires = [false, true].map((shops) => {
+      const game = startServer()
+      const { blue, red, world } = game.duel()
+      world.players.get(0 as PlayerId)!.gold = 2000
+      if (shops) {
+        for (const relic of ['whetstone', 'flask', 'wardStone'] as const) blue.say({ type: 'order', order: { type: 'buyRelic', relic } })
+        blue.say({ type: 'order', order: { type: 'gear', gear: 'weapon' } })
+        blue.say({ type: 'order', order: { type: 'sellRelic', relic: 'whetstone' } })
+        blue.say({ type: 'order', order: { type: 'useRelic', relic: 'wardStone', to: MIDDLE } })
+      }
+      for (let i = 0; i < 10; i++) game.update()
+      if (shops) same('they shopped', blue.view.you.relics.map(({ relic }) => relic), ['flask', 'wardStone'])
       return red.wire
     })
     same('not one byte', wires[1], wires[0])

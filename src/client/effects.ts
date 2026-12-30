@@ -20,7 +20,7 @@ export function createEffects() {
   let live: { event: Event; since: number; life: number }[] = []
   let alarms: { at: Point; since: number }[] = []
   let upgraded: { at: Point; since: number }[] = []
-  let looks = new Map<EntityId, string>()
+  let looks = new Map<EntityId, { look: string; relics: number }>()
 
   return {
     clear(): void {
@@ -39,12 +39,12 @@ export function createEffects() {
     },
     /** On buying an upgrade, a burst on whatever got better. */
     noticeUpgrades(view: View | null, now: number): void {
-      const next = new Map<EntityId, string>()
-      for (const { id, x, y, tier, marks, gear } of view?.entities ?? []) {
+      const next: typeof looks = new Map()
+      for (const { id, x, y, tier, marks, gear, relics = [] } of view?.entities ?? []) {
         const look = `${tier} ${marks} ${gear?.weapon} ${gear?.armor}`
         const before = looks.get(id)
-        if (before !== undefined && before !== look) upgraded.push({ at: { x, y }, since: now })
-        next.set(id, look)
+        if (before && (before.look !== look || relics.length > before.relics)) upgraded.push({ at: { x, y }, since: now })
+        next.set(id, { look, relics: relics.length })
       }
       looks = next
     },

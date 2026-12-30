@@ -1,37 +1,47 @@
-import { createCamera, insideMap, lookAt, toWorld, useMap } from '../src/client/camera.ts'
+import { createCamera, insideMap, lookAt, toScreen, toWorld, useMap } from '../src/client/camera.ts'
 import { createControls } from '../src/client/controls.ts'
+import { ABILITY_ICONS } from '../src/client/ability-pictures.ts'
+import { troopsOf } from '../src/client/army-panel.ts'
 import { createMotion } from '../src/client/motion.ts'
 import { createSelection } from '../src/client/selection.ts'
 import { EDGE_BAND, edgePush } from '../src/client/edges.ts'
 import { isSimple, onRestyle, useSimple } from '../src/client/stamps.ts'
+import { whatsWrong } from '../src/client/stopped.ts'
+import { makerOf } from '../src/client/top-bar.ts'
+import { waveClock } from '../src/client/wave-marks.ts'
 import { shade } from '../src/client/paint.ts'
+import { nextSteps } from '../src/client/next-steps.ts'
+import { panelsFor } from '../src/client/panels.ts'
 import { extendDrag, startPlacing } from '../src/client/placing.ts'
 import { offersFor, queueOf } from '../src/client/commands.ts'
 import { TALENT_ICONS } from '../src/client/talent-icons.ts'
 import { TALENT_LABELS } from '../src/client/talent-labels.ts'
-import { trainingOf } from '../src/client/training.ts'
+import { nextOut, placesToTrain } from '../src/client/training.ts'
 import { lineOf, placesOf, TILE, TREE_WIDTH, treeHeight } from '../src/client/tree-shape.ts'
-import { stateOf, talentByNumber, treesFor } from '../src/client/tree.ts'
+import { stateOf, talentByNumber } from '../src/client/tree.ts'
 import { parseToServer } from '../src/protocol.ts'
-import type { PlayerId } from '../src/sim/basics.ts'
-import { HEROES } from '../src/sim/content/heroes.ts'
-import type { BodyKind } from '../src/sim/content/kinds.ts'
+import { TICKS_PER_SECOND, type PlayerId } from '../src/sim/basics.ts'
+import { HERO, HEROES } from '../src/sim/content/heroes.ts'
+import { GOODS } from '../src/sim/content/items.ts'
+import { buildingOf, type BodyKind } from '../src/sim/content/kinds.ts'
 import { BRANCHES, stepsOf } from '../src/sim/content/talents.ts'
+import { TUNING } from '../src/sim/content/tuning.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
 import type { Order } from '../src/sim/orders.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
 import { whyNotBuy } from '../src/sim/shared/talents.ts'
-import { createWorld } from '../src/sim/world.ts'
+import { giveRelic } from '../src/sim/systems/shop.ts'
+import { addBody, createWorld } from '../src/sim/world.ts'
 import { check, person, same, type Scenarios } from './harness.ts'
 import { BLUE, yard } from './yard.ts'
 
 const THREE_EACH = [person(0), person(0), person(0), person(1), person(1), person(1)]
 
 export const client: Scenarios = {
-  'with a Role you see only its own talent tree, and without one all three': () => {
-    for (const branch of BRANCHES) same(branch, treesFor(branch), [branch])
-    same('no Role', treesFor(null), BRANCHES)
+  'with a Role you see only its own panel and talent tree, and without one all three': () => {
+    for (const branch of BRANCHES) same(branch, panelsFor(branch), [branch])
+    same('no Role', panelsFor(null), BRANCHES)
   },
 
   'no two talents on a tree look the same': () => {
@@ -185,6 +195,60 @@ export const client: Scenarios = {
     same('where', sent.map((order) => order.type === 'train' && (order.at ?? null)), [null, core, barracks.id, null])
   },
 
+  "Shift and a letter uses the Relic with that key, and means what it always did without one": () => {
+    const it = yard()
+    const known = () => knownFrom(it.match.view(BLUE), it.world.map)
+    const sent: Order[] = []
+    const said: string[] = []
+    const controls = createControls({
+      known, camera: createCamera(), motion: createMotion(), selection: createSelection(), send: (order) => void sent.push(order), say: (text) => void said.push(text),
+    })
+    const mouse = { x: 400, y: 300 }
+    same('not held', [controls.relicLetter('q', mouse), sent.length], [false, 0])
+    for (const relic of ['flask', 'blinkStone'] as const) giveRelic(it.world, it.player(), relic, 0)
+    same('held', [controls.relicLetter('q', mouse), controls.relicLetter('e', mouse), controls.relicLetter('w', mouse)], [true, true, false])
+    same('used', sent.map((order) => order.type === 'useRelic' && order.relic), ['flask', 'blinkStone'])
+    it.player().relicReady.flask = it.world.tick + 100
+    controls.relicLetter('q', mouse)
+    same('it has to wait', [sent.length, said.length], [2, 1])
+    controls.castButton('blinkStone')
+    same('its button asks where', controls.mode(), { aim: 'cast', by: 'blinkStone' })
+  },
+
+  'the shop and the talent tree are never open at once': () => {
+    const it = yard()
+    const known = knownFrom(it.match.view(BLUE), it.world.map)
+    const controls = createControls({
+      known: () => known, camera: createCamera(), motion: createMotion(), selection: createSelection(), send: () => {}, say: () => {},
+    })
+    const open = () => [controls.treeOpen(), controls.shopOpen()]
+    controls.toggleTree()
+    controls.toggleShop()
+    same('the shop', open(), [false, true])
+    controls.toggleTree()
+    same('the tree', open(), [true, false])
+    controls.toggleShop()
+    controls.cancel()
+    same('neither', open(), [false, false])
+  },
+
+  'a click on your own Core opens the Shop, and one on theirs does not': () => {
+    const it = yard()
+    const known = knownFrom(it.match.view(BLUE), it.world.map)
+    const camera = createCamera()
+    useMap(camera, it.world.map)
+    const controls = createControls({
+      known: () => known, camera, motion: createMotion(), selection: createSelection(), send: () => {}, say: () => {},
+    })
+    for (const team of [1, 0] as const) {
+      const { x, y } = it.world.entities.get(it.world.teams[team].core)!
+      camera.x = x
+      camera.y = y
+      controls.selectAt(toScreen(camera, { x, y }), false)
+      same(`Team ${team}`, controls.shopOpen(), team === 0)
+    }
+  },
+
   "a queue shows what's training, then what waits, with several in a row as one": () => {
     const [me, mate] = [0, 1] as PlayerId[]
     const job = (id: number, kind: BodyKind, by = me!, training = false) => ({ id, kind, by, left: 5, training })
@@ -193,44 +257,158 @@ export const client: Scenarios = {
     same('waiting', waiting, [{ kind: 'grunt', by: me, ids: [2, 3] }, { kind: 'grunt', by: mate, ids: [5] }, { kind: 'grunt', by: me, ids: [6] }])
   },
 
-  'the strip shows one row for each kind at each place, with how many wait behind it': () => {
+  'the panel follows what you pick, and the keys that open a menu': () => {
+    const it = yard()
+    const known = () => knownFrom(it.match.view(BLUE), it.world.map)
+    const camera = createCamera()
+    const selection = createSelection()
+    const controls = createControls({ known, camera, motion: createMotion(), selection, send: () => {}, say: () => {} })
+    const now = () => [controls.panel(), controls.menu()]
+    same('at first', now(), ['hero', null])
+    controls.toggleMenu('factory')
+    same('D', [...now(), controls.group()], ['engineer', 'factory', 'digs'])
+    controls.showGroup('makes')
+    controls.toggleMenu('factory')
+    same('closing it leaves the panel', now(), ['engineer', null])
+    controls.toggleMenu('factory')
+    same('and the part of it you were at', controls.group(), 'makes')
+    controls.toggleMenu('build')
+    same('B', [...now(), controls.group()], ['engineer', 'build', 'homes'])
+    controls.toggleMenu('army')
+    same('V', now(), ['army', 'army'])
+    controls.toggleMenu('items')
+    same('what you carry opens beside it', now(), ['army', 'items'])
+    controls.toggleMenu('build')
+    controls.selectChampion()
+    same('1 closes a menu that was the other panel\'s', now(), ['hero', null])
+
+    const barracks = it.stand('barracks', it.spot(1, 0))
+    const mine = it.stand('house', it.spot(5, 0))
+    const enemy = it.stand('house', it.spot(1, 5), 1, 1)
+    const click = (at: { id: number; x: number; y: number }) => {
+      selection.set([])
+      lookAt(camera, at)
+      const spot = known().view.entities.find((e) => e.id === at.id)
+      if (spot) controls.selectAt(toScreen(camera, spot), false)
+    }
+    click(barracks)
+    same('a Barracks', controls.panel(), 'army')
+    click(mine)
+    same('a House', controls.panel(), 'engineer')
+    controls.showPanel('army')
+    click(enemy)
+    same("the other Team's changes nothing", controls.panel(), 'army')
+  },
+
+  'a place that trains opens the list for itself, and the same again closes it': () => {
+    const it = yard()
+    const known = () => knownFrom(it.match.view(BLUE), it.world.map)
+    const barracks = it.stand('barracks', it.spot(1, 0)).id
+    const { core } = it.world.teams[0]
+    const selection = createSelection()
+    const controls = createControls({ known, camera: createCamera(), motion: createMotion(), selection, send: () => {}, say: () => {} })
+    const now = () => [controls.menu(), selection.has(core), selection.has(barracks)]
+    controls.openPlace(core)
+    same('the Core', now(), ['army', true, false])
+    controls.openPlace(barracks)
+    same('straight to the Barracks', now(), ['army', false, true])
+    controls.openPlace(barracks)
+    same('closed', now(), [null, false, true])
+  },
+
+  'your army is a square for each kind, with how many, how many are picked and how hurt they are': () => {
+    const it = yard()
+    const troops = (has: (id: number) => boolean) => troopsOf(it.match.view(BLUE), has).map(({ kind, count, picked, health }) => [kind, count, picked, Math.round(health * 20) / 20])
+    same('none', troops(() => true), [])
+    const core = it.world.entities.get(it.world.teams[0].core)!
+    const [first, second] = (['grunt', 'grunt', 'archer'] as const).map((kind) => addBody(it.world, kind, 0, BLUE, core))
+    second!.health = second!.maxHealth / 2
+    same('one Grunt picked, and the other hurt', troops((id) => id === first!.id), [['grunt', 2, 1, 0.75], ['archer', 1, 0, 1]])
+  },
+
+  'every ability has a picture, and no two of one hero look alike': () => {
+    for (const hero of HEROES) {
+      const { q, w, e, r } = HERO[hero]
+      const own = [q, w, ...e, ...r].map((ability) => JSON.stringify(ABILITY_ICONS[ability as keyof typeof ABILITY_ICONS]))
+      check(`${hero}: ${own}`, own.every(Boolean) && new Set(own).size === 6)
+    }
+    for (const good of GOODS) same(`who makes ${good}`, buildingOf(makerOf(good)).makes?.item, good)
+  },
+
+  'the clock says when the next wave sets out, and which one is on its way': () => {
+    const it = yard()
+    const view = it.match.view(BLUE)
+    const at = (seconds: number) => view.tick + seconds * TICKS_PER_SECOND
+    same('later', waveClock({ ...view, wave: { ...view.wave, at: at(90), coming: null } }), { left: 90, soon: false })
+    same('soon', waveClock({ ...view, wave: { ...view.wave, at: at(20), coming: { from: { x: 0, y: 0 }, at: at(20) } } }), { left: 20, soon: true })
+  },
+
+  'a building that stopped says why, and which of its places want something': () => {
+    const it = yard()
+    const smith = it.stand('weaponsmith', it.spot(1, 0))
+    const wrong = () => whatsWrong(it.match.view(BLUE).entities.find((e) => e.id === smith.id)!)
+    same('everything', wrong(), { why: 'Waiting for iron and planks and something to burn', missing: ['iron', 'planks'], fire: true })
+    smith.stock.planks = 4
+    smith.stock.coal = 1
+    same('one thing', wrong(), { why: 'Waiting for iron', missing: ['iron'] })
+    const house = it.stand('house', it.spot(5, 0))
+    same('a House never does', whatsWrong(it.match.view(BLUE).entities.find((e) => e.id === house.id)!), null)
+  },
+
+  'what to do next begins with gold, and says so when you can carry no more': () => {
+    const it = yard()
+    const steps = () => nextSteps(knownFrom(it.match.view(BLUE), it.world.map))
+    same('a Gold Mine', steps()[0]?.do, { place: 'goldMine' })
+    it.player().inventory.wall = TUNING.inventory.holds
+    same('trouble first', [steps()[0]?.bad, steps()[1]?.do], [true, { place: 'goldMine' }])
+    it.player().inventory = {}
+    it.stand('goldMine', it.spot(1, 0))
+    same('then Units', steps()[0]?.do, { train: 'grunt' })
+  },
+
+  'every place you can train at is listed, idle or not, with a row for each kind and how many wait': () => {
     const it = yard()
     const core = it.world.teams[0].core
-    same('nothing yet', trainingOf(it.match.view(BLUE)), [])
+    const places = () => placesToTrain(it.match.view(BLUE))
+    const next = () => places().map((place) => { const now = nextOut(place, it.player().id); return now && [now.entry.kind, now.more] })
+    same('nothing yet', places().map(({ at, name, entries }) => [at, name, entries]), [[core, 'Core', []]])
+    same('idle', next(), [null])
     it.learn(0, 'archers')
     const barracks = it.stand('barracks', it.spot(1, 0)).id
     it.stand('barracks', it.spot(1, 5), 0, 1)
     for (const kind of ['grunt', 'grunt', 'archer', 'grunt'] as const) it.ask({ type: 'train', kind, at: core })
     for (const kind of ['grunt', 'archer'] as const) it.ask({ type: 'train', kind, at: barracks })
-    same('rows', trainingOf(it.match.view(BLUE)).map(({ at, place, kind, training, waiting }) => [at, place, kind, training.length, waiting]), [
-      [core, 'Core', 'grunt', 1, 2], [core, 'Core', 'archer', 1, 0], [barracks, 'Barracks', 'grunt', 1, 0], [barracks, 'Barracks', 'archer', 0, 1],
+    same('rows', places().map(({ at, name, entries }) => [at, name, entries.map(({ kind, training, waiting }) => [kind, training.length, waiting])]), [
+      [core, 'Core', [['grunt', 1, 2], ['archer', 1, 0]]], [barracks, 'Barracks', [['grunt', 1, 0], ['archer', 0, 1]]],
     ])
+    same('the next out, and how many after', next(), [['grunt', 3], ['grunt', 1]])
     it.stand('barracks', it.spot(5, 0))
-    check('told apart once there are two', trainingOf(it.match.view(BLUE)).slice(2).every(({ place }) => /^Barracks [12]$/.test(place)))
+    same('told apart once there are two', places().map(({ name }) => name), ['Core', 'Barracks 1', 'Barracks 2'])
   },
 
-  "the strip shows a teammate's at the Core beside yours, only while something is yours, and never the other Team's": () => {
+  "the Core says what a teammate trains beside yours, and it's idle while nothing is yours": () => {
     const it = yard([person(0), person(0), person(1)])
-    const rows = (id: number) => trainingOf(it.match.view(id as PlayerId)).map(({ by, training, waiting }) => [by, training.length, waiting])
+    const places = (id: number) => placesToTrain(it.match.view(id as PlayerId))
+    const rows = (id: number) => places(id)[0]!.entries.map(({ by, training, waiting }) => [by, training.length, waiting])
     it.ask({ type: 'train', kind: 'grunt' }, 0)
     it.ask({ type: 'train', kind: 'grunt' }, 2)
-    same('not only a teammate', rows(1), [])
+    same('only a teammate', [rows(1), nextOut(places(1)[0]!, 1 as PlayerId)], [[[0, 1, 0]], null])
     it.ask({ type: 'train', kind: 'grunt' }, 1)
     same('why it waits', rows(1), [[0, 1, 0], [1, 0, 1]])
     const place = it.stand('barracks', it.spot(1, 0), 0, 0).id
     it.ask({ type: 'train', kind: 'grunt', at: place }, 0)
-    same("nor what's in a teammate's Barracks", rows(1).length, 2)
+    same("not a teammate's Barracks", places(1).length, 1)
     same('the other Team sees its own', rows(2), [[2, 1, 0]])
   },
 
-  'the strip knows how far along a Unit is, with Drill as well': () => {
+  'a place knows how far along a Unit is, with Drill as well': () => {
     for (const drilled of [false, true]) {
       const it = yard()
       if (drilled) it.learn(0, 'drill')
       it.ask({ type: 'train', kind: 'grunt' })
       const seen: number[] = []
       while (true) {
-        const [row] = trainingOf(it.match.view(BLUE))
+        const [row] = placesToTrain(it.match.view(BLUE))[0]!.entries
         if (!row) break
         seen.push(row.done)
         it.match.tick()

@@ -2,7 +2,7 @@
 //
 //   public        Levels, Team levels, talents, Champion deaths
 //   by sight      whatever stands or moves, how built it is, what's on a Belt or the ground
-//   the Team's    its store of goods, and what's inside its buildings
+//   the Team's    its store of goods, what's inside its buildings, and its Players' Gear and Relics (which the other Team sees on a Champion in sight)
 //   the Player's  gold, XP, inventory, population, Rally points, and where they're going
 
 import { TEAMS, ticks, type EntityId, type PlayerId, type Point, type Side, type TeamId } from './basics.ts'
@@ -11,6 +11,7 @@ import type { HeroKind } from './content/heroes.ts'
 import type { CombatTest } from './content/combat-test.ts'
 import { eachGood, type Counts, type Good, type Item } from './content/items.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
+import type { Held, RelicId } from './content/relics.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { worldSize, type Grid } from './map/shape.ts'
@@ -20,7 +21,7 @@ import { toNextLevel } from './systems/rewards.ts'
 import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, speedOfJob, teamLevelOf } from './systems/stats.ts'
 import { canSee, canSeePoint } from './systems/vision.ts'
 import { waveNews, type WaveNews } from './systems/waves.ts'
-import { championOf, type Building, type Entity, type Happening, type Team, type Told, type Witnessed, type World } from './world.ts'
+import { championOf, type Building, type Entity, type Happening, type Player, type Team, type Told, type Witnessed, type World } from './world.ts'
 
 /** An entity as seen. No task, path, target or cooldown: nothing its owner alone should know. */
 export type Seen = {
@@ -41,8 +42,11 @@ export type Seen = {
   /** How it looks: shared/looks.ts. */
   tier: number
   marks: number
+  /** Your own Units only: told to Hold. */
+  holding?: boolean
   /** Champions only. */
   gear?: Record<GearKind, number>
+  relics?: RelicId[]
   /** Buildings only. */
   dir?: Dir
   /** 0 to 1. */
@@ -81,6 +85,9 @@ export type PublicPlayer = {
   level: number
   picks: TalentId[]
   respawnAt: number | null
+  /** Your own Team's only, even while their Champions are down. */
+  gear?: Record<GearKind, number>
+  relics?: RelicId[]
 }
 
 /** An enemy building out of sight, as last seen: no health. */
@@ -113,6 +120,9 @@ export type View = {
     rally: Point
     destination: Point | null
     gear: Record<GearKind, number>
+    /** With what was paid, which is nobody else's to know. */
+    relics: Held[]
+    relicReady: Partial<Record<RelicId, number>>
     abilities: Loadout
     ready: Record<Slot, number>
   }
@@ -210,6 +220,8 @@ export function viewFor(world: World, id: PlayerId): View {
       rally: rounded(player.rally),
       destination: going ? rounded(going) : null,
       gear: { ...player.gear },
+      relics: player.relics.map((held) => ({ ...held })),
+      relicReady: { ...player.relicReady },
       abilities: { ...player.abilities },
       ready: { ...player.ready },
     },
@@ -231,6 +243,7 @@ export function viewFor(world: World, id: PlayerId): View {
     wave: waveNews(world, team.id),
     players: [...world.players.values()].map((p) => ({
       id: p.id, name: p.name, team: p.team, ai: p.ai, hero: p.hero, connected: p.connected, level: p.level, picks: [...p.picks], respawnAt: p.respawnAt,
+      ...(p.team === team.id ? carriedBy(p) : {}),
     })),
     teamLevels: levels,
     entities,
@@ -259,6 +272,8 @@ export function viewFor(world: World, id: PlayerId): View {
   }
 }
 
+const carriedBy = ({ gear, relics }: Player): { gear: Record<GearKind, number>; relics: RelicId[] } => ({ gear: { ...gear }, relics: relics.map(({ relic }) => relic) })
+
 function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels: Record<TeamId, number>): Seen {
   const rounded = roundedOn(world.map)
   const { id, kind, team, owner } = entity
@@ -276,8 +291,9 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
     ...lookOf(world, entity, levels),
   }
   if (entity.shape === 'body') {
+    if (owner === viewer) seen.holding = entity.task.do === 'hold'
     const player = owner === null || bodyOf(entity.kind).role !== 'champion' ? null : world.players.get(owner)
-    if (player) seen.gear = { ...player.gear }
+    if (player) Object.assign(seen, carriedBy(player))
     return seen
   }
   seen.dir = entity.dir

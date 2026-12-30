@@ -15,5 +15,5 @@ export function createPopover(button: HTMLButtonElement, panel: HTMLElement) {
     if (panel.hidden || !(event.target instanceof Node)) return
     if (!panel.contains(event.target) && !button.contains(event.target)) show(false)
   }, true)
-  return { close: (): void => show(false) }
+  return { open: (): void => show(true), close: (): void => show(false) }
 }

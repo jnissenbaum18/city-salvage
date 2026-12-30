@@ -7,6 +7,7 @@ import { abilitiesFor, HERO, type HeroKind } from './content/heroes.ts'
 import { eachGood, type Counts, type Good, type Item } from './content/items.ts'
 import { bodyOf, buildingOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
 import type { CampKind } from './content/map.ts'
+import type { Held, RelicId } from './content/relics.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { WAVES } from './content/waves.ts'
@@ -35,11 +36,14 @@ type OnMap = {
 
 /** What a body was told to do. Only its owner is ever told. */
 export type Task =
-  | { do: 'idle' }
-  | { do: 'move'; to: Point; march?: number }
-  /** `march` is who it was sent with: only they share a search when they set off again. */
-  | { do: 'attackMove'; to: Point; march?: number }
+  /** In a row: how it stands there, and until when it goes back to its very place. */
+  | { do: 'idle'; facing?: number; tidyUntil?: number }
+  | { do: 'move'; to: Point; march?: number; facing?: number }
+  /** `march` is who it was sent with: only they share a search when they set off again. `facing` is how it stands once there. */
+  | { do: 'attackMove'; to: Point; march?: number; facing?: number }
   | { do: 'attack'; target: EntityId }
+  /** Keeps its place, and fights only what comes in reach. */
+  | { do: 'hold' }
   /** A Champion building or repairing. */
   | { do: 'work'; target: EntityId }
   /** A Champion carrying its inventory into a building. */
@@ -189,8 +193,11 @@ export type Player = {
   /** To spend on talents. */
   points: number
   picks: TalentId[]
+  /** Gear, Relics and the inventory outlive the Champion. */
   gear: Record<GearKind, number>
-  /** It outlives the Champion. */
+  relics: Held[]
+  /** The tick each Relic's ability is ready. It outlasts selling the Relic, or buying it back would skip the wait. */
+  relicReady: Partial<Record<RelicId, number>>
   inventory: Counts
   /** Where their new Army Units go. */
   rally: Point
@@ -420,6 +427,8 @@ export function createWorld(
       points: 1,
       picks: [],
       gear: { weapon: 0, armor: 0 },
+      relics: [],
+      relicReady: {},
       inventory: {},
       champion: 0 as EntityId,
       rally: fromCore(world, team, TUNING.rally.ahead, TUNING.rally.aside[place]!),

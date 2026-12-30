@@ -7,7 +7,7 @@ import { layBelts, wayRound, type LineWorld } from '../src/sim/shared/routes.ts'
 import { portsOf, type Tile } from '../src/sim/shared/tiles.ts'
 import { itemsIn } from '../src/sim/systems/inventory.ts'
 import { addBody } from '../src/sim/world.ts'
-import { FACTORY_KEYS, BUILD_KEYS, MENU_KEYS, recipeText, WALL_KEY } from '../src/client/commands.ts'
+import { FACTORY_KEYS, BUILD_KEYS, GROUPS, MENU_KEYS, paceText, TRAIN_KEYS, WALL_KEY } from '../src/client/commands.ts'
 import { check, near, same, type Scenarios } from './harness.ts'
 import { yard } from './yard.ts'
 
@@ -214,10 +214,17 @@ export const chains: Scenarios = {
   'everything that can be built is in a menu once, and its letter is its own there': () => {
     const listed = [...BUILD_KEYS, ...FACTORY_KEYS].map(({ kind }) => kind).sort()
     same('all', listed, BUILDING_KINDS.filter((kind) => buildingOf(kind).cost && !CARRIED.includes(kind)).sort())
-    for (const keys of [BUILD_KEYS, FACTORY_KEYS]) same('letters', new Set(keys.map(({ key }) => key)).size, keys.length)
+    for (const keys of [BUILD_KEYS, FACTORY_KEYS, TRAIN_KEYS]) same('letters', new Set(keys.map(({ key }) => key)).size, keys.length)
     const always = [...BUILD_KEYS, ...FACTORY_KEYS].filter(({ only }) => !only).map(({ key }) => key)
     same('without a menu', new Set([...always, ...Object.keys(MENU_KEYS), WALL_KEY]).size, always.length + Object.keys(MENU_KEYS).length + 1)
-    check('a recipe in words', recipeText('weaponsmith') === 'planks + iron → weapons, every 2.6s, burning a coal every 4 or a log every 2')
+    same('its pace in words', paceText('weaponsmith'), 'Every 2.6s. Burns a coal every 4, or a log every 2')
+  },
+
+  'every building is in one part of the bar, beside others of its menu': () => {
+    for (const [menu, keys] of [['build', BUILD_KEYS], ['factory', FACTORY_KEYS]] as const) {
+      const parts = Object.values(GROUPS).filter((group) => group.menu === menu)
+      same(menu, parts.flatMap<string>(({ kinds }) => [...kinds]).sort(), keys.map(({ kind }) => kind).sort())
+    }
   },
 
   'a line that is filled in turns once where an L will do': () => {

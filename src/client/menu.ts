@@ -29,5 +29,5 @@ export function createMenu(button: HTMLButtonElement, panel: HTMLElement, edges:
     if (event.target instanceof Node && !panel.contains(event.target) && !button.contains(event.target)) show(false)
   }, true)
 
-  return { isOpen: (): boolean => !panel.hidden }
+  return { isOpen: (): boolean => !panel.hidden, close: (): void => show(false) }
 }

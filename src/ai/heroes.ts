@@ -3,6 +3,7 @@
 import { distance, type Point } from '../sim/basics.ts'
 import { ABILITIES, isMade, madeFor, SLOTS, type Slot } from '../sim/content/abilities.ts'
 import { HERO, HEROES, type HeroKind } from '../sim/content/heroes.ts'
+import { RELICS } from '../sim/content/relics.ts'
 import { buildingOf, kindOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import type { Branch } from '../sim/content/talents.ts'
 import type { Random } from '../sim/random.ts'
@@ -26,6 +27,20 @@ export function pickHeroes<P extends Choosing>(players: readonly P[], random: Ra
 }
 
 const hurt = (it: Seen): number => it.health / it.maxHealth
+
+/** What Relics do is for its own Champion, and for when that's in trouble. */
+export function useRelics({ known, atlas, send, enemies }: Look, low: boolean): void {
+  const { champion, view } = known
+  const { relics, relicReady } = view.you
+  if (!champion || hurt(champion) > AI.shop.useBelow) return
+  const monsters = view.entities.filter((it) => it.team === null && kindOf(it.kind).shape === 'body')
+  if (![...enemies, ...monsters].some((it) => distance(it, champion) < AI.shop.useWithin)) return
+  for (const { relic } of relics) {
+    const { ability } = RELICS[relic]
+    if (!ability || (relicReady[relic] ?? 0) > view.tick || (ABILITIES[ability].use === 'flee' && !low)) continue
+    send({ type: 'useRelic', relic, to: { x: atlas.core.x, y: atlas.core.y } })
+  }
+}
 
 /** For every hero but the Captain, who has rules of its own (war.ts). */
 export function useAbilities({ known, atlas, send, enemies }: Look, low: boolean): void {
