@@ -164,7 +164,7 @@ export function remove(world: World, player: Player, id: EntityId): string | nul
     return null
   }
   stow(player, itemsIn(building))
-  for (const job of building.jobs) refund(world, player, job.spent)
+  for (const job of building.jobs) refund(world, world.players.get(job.by) ?? player, job.spent)
   if (!isBuilt(building) && building.spent) refund(world, world.players.get(building.spent.by) ?? player, building.spent.price)
   // by what was last paid as well, or a cheap repair then a removal would turn Wreckage into gold
   else refund(world, player, lesserPrice(priceOf(player.picks, building.kind), building.paid), RULES.removeRefund)

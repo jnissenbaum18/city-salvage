@@ -12,7 +12,7 @@ import { matchFrom } from '../src/sim/match.ts'
 import { priced } from '../src/sim/shared/prices.ts'
 import { canSeePoint } from '../src/sim/systems/vision.ts'
 import { viewFor } from '../src/sim/view.ts'
-import { addBody, addBuilding, createWorld, refreshTerrain, type Entity, type World } from '../src/sim/world.ts'
+import { addBody, addBuilding, createWorld, refreshTerrain, type Building, type Entity, type World } from '../src/sim/world.ts'
 import { away, champion, check, MIDDLE, openWorld, person, put, same, startServer, type Scenarios } from './harness.ts'
 
 const WORLD = worldSize(MAP)
@@ -370,13 +370,28 @@ export const leaks: Scenarios = {
         const belt = addBuilding(world, 'belt', 0, blue, { x: core.x - 220, y: core.y + 20 })
         belt.carried = { item: 'rock', since: 0, dir: 0, from: null }
         const barracks = addBuilding(world, 'barracks', 0, blue, { x: core.x + 20, y: core.y + 180 })
-        barracks.jobs.push({ kind: 'grunt', left: 6, spent: priced({ gold: 35 }) })
+        for (const at of [barracks, core as Building]) at.jobs.push({ id: 1, kind: 'grunt', by: blue, left: 6, spent: priced({ gold: 35 }) })
         world.lying.set(Math.floor(core.y / MAP.tile) * MAP.width + 1, ['stone'])
       }
       for (let i = 0; i < 30; i++) game.update()
       return red.wire
     })
     same('not one byte', wires[1], wires[0])
+  },
+
+  'what the Core trains is told to its own Team, and never to the other, even in sight': () => {
+    const world = openWorld([person(0), person(0), person(1)])
+    const match = matchFrom(world)
+    const core = world.entities.get(world.teams[0].core)!
+    put(champion(world, 2), { x: core.x + 200, y: core.y })
+    match.send(0 as PlayerId, { type: 'train', kind: 'grunt' })
+    match.tick()
+    const jobsFor = (id: number) => match.view(id as PlayerId).entities.find((e) => e.id === core.id)?.inside?.jobs
+    same('its Team', [0, 1].map((id) => jobsFor(id)?.map(({ kind, by }) => [kind, by])), [[['grunt', 0]], [['grunt', 0]]])
+    const enemy = match.view(2 as PlayerId)
+    check('in sight', enemy.entities.some((e) => e.id === core.id))
+    same('the enemy', jobsFor(2), undefined)
+    check('nor anywhere else', !JSON.stringify(enemy).includes('grunt'))
   },
 
   "what's inside an enemy building in sight is not sent": () => {

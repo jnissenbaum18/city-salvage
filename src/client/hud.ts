@@ -1,6 +1,6 @@
 // The panels of a match: your Champion, abilities, what's selected, the commands, messages, and the end.
 
-import { TICKS_PER_SECOND } from '../sim/basics.ts'
+import { TICKS_PER_SECOND, type PlayerId } from '../sim/basics.ts'
 import { ABILITIES, isMade, madeFor, SLOTS, type Slot } from '../sim/content/abilities.ts'
 import { countOf, GOODS, ITEMS, ITEM_NAMES, type Counts } from '../sim/content/items.ts'
 import { bodyOf, buildingOf, kindOf, type BuildingKind } from '../sim/content/kinds.ts'
@@ -8,11 +8,12 @@ import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { addPrice, priced, repairPrice } from '../sim/shared/prices.ts'
-import type { View } from '../sim/view.ts'
-import { offersFor, priceText, recipeText, usedBy, type Offer } from './commands.ts'
+import type { Inside, Seen, View } from '../sim/view.ts'
+import { offersFor, priceText, queueOf, recipeText, usedBy, type Offer } from './commands.ts'
 import type { Controls, Mode } from './controls.ts'
 import { createBags } from './bags.ts'
 import { button, createPanel, el, find, type Child } from './dom.ts'
+import { createTrainingStrip } from './training.ts'
 import { TEAM_LOOK } from './look.ts'
 import type { Selection } from './selection.ts'
 import { createSides } from './sides.ts'
@@ -101,6 +102,10 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
   )
   const showTalentsButton = createPanel(talents)
   const bags = createBags({ controls, send, changed })
+  const showTraining = createTrainingStrip(find('training'), (id) => {
+    selection.set([id])
+    changed()
+  })
   const showSides = createSides(find('foes'), find('mates'), find('todo'), find('team-dots'), send)
   talents.onmousedown = (event) => {
     event.preventDefault()
@@ -226,7 +231,8 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     const chosen = view.entities.filter((entity) => selection.has(entity.id))
     // your Champion is in the dock already
     const nothingMore = wrecks.length === 0 && (chosen.length === 0 || (chosen.length === 1 && chosen[0]!.id === view.you.champion))
-    selectedBox.hidden = nothingMore || (controls.menu() !== null && controls.menu() !== 'items')
+    selectedBox.hidden = nothingMore
+    offersBox.classList.toggle('beside', !nothingMore)
     selectedBox.classList.toggle('open', controls.opened() !== null)
     if (selectedBox.hidden) return
     if (wrecks.length) {
@@ -266,17 +272,33 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       }
       const recipe = stats.shape === 'building' && entity.team === view.you.team ? recipeText(entity.kind as BuildingKind) : null
       if (recipe) lines.push(el('small', 'recipe', recipe))
+      if (entity.inside && stats.shape === 'building' && stats.trains) lines.push(...queue(entity, entity.inside.jobs, view))
       lines.push(...bags.contents(entity, known))
-      const jobs = entity.inside?.jobs ?? []
-      if (entity.kind === 'barracks' && mine && jobs.length) {
-        const queue = jobs.slice(0, 8).map((job, index) =>
-          button('job', () => send({ type: 'untrain', from: entity.id, index }), `${bodyOf(job.kind).name}${index === 0 ? ` ${job.left}s` : ''} ✕`))
-        lines.push(el('div', 'jobs', ...queue, jobs.length > 8 ? el('small', '', `+${jobs.length - 8}`) : null))
-      }
       const until = entity.inside?.lockedUntil
       if (until && mine) lines.push(el('small', 'warn', `Under attack: can't be removed for ${inSeconds(until - view.tick)}s`))
       return lines
     })
+  }
+
+  /** What it trains and what waits. Yours have a cross, which cancels the last of them. */
+  function queue(at: Seen, jobs: Inside['jobs'], { you, players }: View): Child[] {
+    if (jobs.length === 0) return at.kind === 'core' ? [el('small', '', 'Trains one of each kind of Unit at a time: V')] : []
+    const { training, waiting } = queueOf(jobs)
+    const job = (by: PlayerId, id: number, text: string): HTMLElement => {
+      if (by !== you.player) {
+        const theirs = el('span', 'job', `${players.find((player) => player.id === by)?.name}: ${text}`)
+        theirs.title = theirs.textContent
+        return theirs
+      }
+      const made = button('job', () => send({ type: 'untrain', from: at.id, job: id }), `${text} ✕`)
+      made.title = 'Cancel, and get back what it cost'
+      return made
+    }
+    const row = (title: string, made: HTMLElement[]): Child => made.length > 0 && el('div', 'jobs', el('small', '', title), ...made)
+    return [
+      row('Training', training.map(({ kind, by, id, left }) => job(by, id, `${bodyOf(kind).name} ${left}s`))),
+      row('Waiting', waiting.map(({ kind, by, ids }) => job(by, ids.at(-1)!, ids.length > 1 ? `${ids.length} ${bodyOf(kind).name}s` : bodyOf(kind).name))),
+    ]
   }
 
   function commands(known: Known): void {
@@ -400,6 +422,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       }
 
       stores(known)
+      showTraining(view)
       selected(known)
       bags.bag(known)
       commands(known)

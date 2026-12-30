@@ -132,7 +132,7 @@ export const HERO_TREES: Readonly<Record<HeroKind, readonly Step[]>> = {
       { id: 'toughCasing', name: 'Tough casing', about: 'Turrets have 50% more health and last 10 seconds longer' },
     ] },
     { points: 1, options: [
-      { id: 'overclock', name: 'Overclock', about: 'E: machines, Barracks, Towers and turrets nearby work faster for 9 seconds' },
+      { id: 'overclock', name: 'Overclock', about: 'E: machines, Barracks, your Core, Towers and turrets nearby work faster for 9 seconds' },
       { id: 'shockMine', name: 'Shock mine', about: 'E: a hidden mine that bursts and slows' },
     ] },
     { points: 2, options: [

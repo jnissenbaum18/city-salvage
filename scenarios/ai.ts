@@ -4,12 +4,14 @@ import { TEAMS, ticks, type EntityId, type PlayerId, type TeamId } from '../src/
 import { levelFor, playsRoles, withComputers } from '../src/ai/computers.ts'
 import { DIFFICULTY } from '../src/ai/tuning.ts'
 import { setUpPlayers, startMatch } from '../src/server/matches.ts'
+import { BODIES, BUILDINGS } from '../src/sim/content/kinds.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
 import { matchFrom, type Match } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
+import { priced } from '../src/sim/shared/prices.ts'
 import { hasPorts, surveyOf, tilesOf } from '../src/sim/shared/tiles.ts'
-import { addBuilding, createWorld, footprint, type Entity, type World } from '../src/sim/world.ts'
+import { addBuilding, createWorld, footprint, type Building, type Entity, type World } from '../src/sim/world.ts'
 import { check, person, same, startServer, type Scenarios } from './harness.ts'
 
 const bot = (team: TeamId) => ({ name: 'AI', team, ai: true })
@@ -50,7 +52,13 @@ export const ai: Scenarios = {
       }
       const { sent, run } = play(world, [bot(0), person(1)])
       run(40)
-      return JSON.stringify(sent)
+      // what's built later gets another id once more stands on the map, so a building is known by when it's first named
+      const named: number[] = []
+      return JSON.stringify(sent, (key, value) => {
+        if (key !== 'at' || typeof value !== 'number') return value
+        if (!named.includes(value)) named.push(value)
+        return `building ${named.indexOf(value)}`
+      })
     }
     same('the same Orders', orders(true), orders(false))
   },
@@ -67,6 +75,24 @@ export const ai: Scenarios = {
         check(`map ${seed}, Team ${team}: trained`, player.stats.trained > 8)
       }
     }
+  },
+
+  'without a Barracks it trains at the Core, but keeps what a Barracks costs, and never waits behind anyone': () => {
+    const trains = (gold: number, waiting: boolean): boolean => {
+      const setup = [bot(0), person(0), person(1)]
+      const world = createWorld(5, setup)
+      const core = world.entities.get(world.teams[0].core) as Building
+      const me = 0 as PlayerId
+      // busy with a site, so in its first look it builds nothing else
+      addBuilding(world, 'house', 0, me, { x: core.x - 200, y: core.y }, { site: { by: me, price: priced({ gold: 45 }) } })
+      if (waiting) core.jobs.push({ id: 1, kind: 'grunt', by: 1 as PlayerId, left: 1000, spent: priced({ gold: 35 }) })
+      world.players.get(me)!.gold = gold
+      const { sent, run } = play(world, setup)
+      run(0.3)
+      return sent.some(({ player, order }) => player === me && order.type === 'train')
+    }
+    const both = BUILDINGS.barracks.cost.gold + BODIES.grunt.cost.gold
+    same('with gold for both, for one, and behind a teammate', [trains(both + 1, false), trains(both - 5, false), trains(both + 1, true)], [true, false, false])
   },
 
   'it never builds on a forest, and its Lumber Camps are beside one': () => {

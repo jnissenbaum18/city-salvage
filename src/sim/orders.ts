@@ -34,9 +34,11 @@ export type Order =
   /** Wreckage, put right. */
   | { type: 'repair'; targets: EntityId[] }
   | { type: 'clearWreck'; target: EntityId }
+  /** At their Team's Core or a Barracks of theirs. Without `at`, where the fewest are ahead of it. */
   | { type: 'train'; kind: BodyKind; at?: EntityId }
-  | { type: 'untrain'; from: EntityId; index: number }
-  /** Without `at`, for all their Barracks. */
+  /** Only what they ordered themselves. */
+  | { type: 'untrain'; from: EntityId; job: number }
+  /** Without `at`, for the Core and all their Barracks. */
   | { type: 'rally'; to: Point; at?: EntityId }
   | { type: 'talent'; talent: TalentId }
   | { type: 'gear'; gear: GearKind }
@@ -153,7 +155,7 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
     case 'repair': return repair(world, player, order.targets)
     case 'clearWreck': return clearWreck(world, player, order.target)
     case 'train': return train(world, player, order.kind, order.at)
-    case 'untrain': return untrain(world, player, order.from, order.index)
+    case 'untrain': return untrain(world, player, order.from, order.job)
     case 'rally': return setRally(world, player, order.to, order.at)
     case 'talent': return buyTalent(world, player, order.talent)
     case 'gear': return buyGear(world, player, order.gear)
