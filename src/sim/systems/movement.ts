@@ -214,7 +214,7 @@ function findAnother(world: World, body: Body, goal: Point): void {
 }
 
 /**
- * After a Team learns of a building or rocks: whoever was about to walk through finds a way round. Those sent
+ * After a Team learns of a building, rocks or a Node: whoever was about to walk through finds a way round. Those sent
  * somewhere together look for it together, since an army going where nobody has been meets something new all the time.
  */
 export function reroute(world: World, team: number): void {

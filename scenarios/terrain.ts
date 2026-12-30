@@ -184,11 +184,11 @@ export const terrain: Scenarios = {
           // and an enemy gets at it
           const before = (building.health = building.maxHealth)
           for (const [id, e] of it.world.entities) if (e.shape === 'body' && e.kind === 'builder') it.world.entities.delete(id)
-          const foe = addBody(it.world, 'brute', 1, RED, { x: building.x + 300, y: building.y - 200 })
-          foe.task = { do: 'attack', target: building.id }
+          const foe = addBody(it.world, 'grunt', 1, RED, { x: building.x + 300, y: building.y - 200 })
           core.readyAt = Infinity
           it.world.teams[1].explored.fill(1)
           tickVision(it.world)
+          same('sent', it.ask({ type: 'attack', target: building.id, units: [foe.id] }, 1), [])
           it.run(20)
           check(`${digger} at ${dx},${dy} was hit`, building.health < before)
           allOnFreeGround(it.world)
@@ -241,7 +241,7 @@ export const terrain: Scenarios = {
         const solid: Area[] = [...m.nodes, ...m.rocks, ...m.cores]
         solid.forEach((a, i) => {
           check('off the edge', Math.min(a.x, a.y, m.width - a.x - a.w, m.height - a.y - a.h) >= lane)
-          for (const b of solid.slice(i + 1)) check(`${JSON.stringify(a)} and ${JSON.stringify(b)}`, gapBetween(a, b) >= lane)
+          for (let j = i + 1; j < solid.length; j++) if (gapBetween(a, solid[j]!) < lane) check(`${JSON.stringify(a)} and ${JSON.stringify(solid[j])} are ${lane} apart`, false)
           for (const camp of m.camps) check('room round a Camp', gapBetween(a, { x: camp.x - 1, y: camp.y - 1, w: 3, h: 3 }) >= campRoom)
         })
       }
