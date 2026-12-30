@@ -358,7 +358,7 @@ export const BUILDINGS = {
   forge: {
     shape: 'building', name: 'Forge', health: 420, size: 2, sight: 170, priority: 260, value: 130,
     cost: { gold: 110, stone: 25, planks: 25 }, time: 10, needs: 'engineer',
-    about: 'Lets every Champion on the Team buy the best Gear in the Shop. It takes steel as well.',
+    about: 'Lets every Champion on the Team buy the best Gear in the Shop, which takes steel as well, and every army buy upgrades.',
   },
   storage: {
     shape: 'building', name: 'Storage', health: 420, size: 2, sight: 260, priority: 260, value: 50,

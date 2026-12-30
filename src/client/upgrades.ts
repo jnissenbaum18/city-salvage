@@ -77,7 +77,7 @@ export function upgradeTile(offer: UpgradeOffer, known: Known, look: Look, key: 
     return [
       next && problem(why), next && el('span', '', saysOf(kind, next)), price && costRow(price, has),
       next && COSTS.some((part) => then[part] !== now[part]) && el('span', 'then', `Each ${bodyOf(kind).name} then costs`, costRow(then, null)),
-      ...had.map((it) => el('span', 'had', `Bought: ${it.name}`)),
+      ...had.flatMap((it) => [el('span', 'had', `Bought: ${it.name}`), !next && el('span', '', saysOf(kind, it))]),
       ...later.map((it, i) => el('span', 'later', el('span', 'plain', `${i ? 'Last' : 'Then'}: ${it.name}`), el('span', '', saysOf(kind, it)), costRow(upgradePrice(it), null))),
       next && !why && doing(`Click to buy (Shift+${key})`),
     ]

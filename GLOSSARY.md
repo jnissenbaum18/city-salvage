@@ -82,6 +82,10 @@ _Avoid_: Tier, node (that's on the map)
 What a point buys at a Step.
 _Avoid_: Research, perk
 
+**Upgrade**:
+One of three things an Army player buys for a kind of Unit, in order, beside training: hitting harder (or healing more), then more health, then something of that kind's own. It needs a Forge, works at once for every Unit of that kind they have and train, and shows as a gold diamond on each.
+_Avoid_: Step, Talent, tech
+
 **Level**:
 A Player's own progress. Each level gives one point.
 _Avoid_: Rank, veterancy
@@ -219,7 +223,7 @@ The heaviest defense, which fires only while it holds shells. Its shots burst.
 _Avoid_: Turret, Mortar
 
 **Forge**:
-The building that lets the whole Team buy top Gear.
+The building that lets the whole Team buy top Gear, and Upgrades for its armies.
 _Avoid_: Fabricator
 
 **Inventory**:
