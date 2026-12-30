@@ -16,13 +16,13 @@ Confirmed means a source below says it, or its code does. Where I only remember 
 
 | Game | The mark on the ground | Pointer and target | Holding the button, lines and queues |
 |---|---|---|---|
-| **League of Legends** | From memory: small arrowheads close in on the point, green for a walk. One video still shows red arrowheads for an attack-move | A bright arrow with a dot under it that turns red over an enemy. Riot changed it because the old one [was lost against the ground](https://comicbook.com/gaming/news/league-of-legends-new-cursor) | No line. Holding to steer: from memory |
+| **League of Legends** | From memory: small arrowheads close in on the point, green for a walk. One video's cover picture shows a small red mark of arrowheads | A bright arrow with a dot under it that turns red over an enemy. Riot changed it because the old one [was lost against the ground](https://comicbook.com/gaming/news/league-of-legends-new-cursor) | No line. Holding to steer: from memory |
 | **Dota 2** | From memory: green arrowheads, red for an attack | Allies glow green and enemies red under the pointer, by a [Liquipedia page](https://liquipedia.net/dota2/Game_Settings) I saw only as a search extract | A setting repeats the click while the button's held, every quarter of a second by a search extract. [Players like it](https://steamcommunity.com/app/570/discussions/0/365172408529734251) for saving clicks |
 | **Heroes of the Storm** | A small animation, which [a laggy server repeats over and over](https://us.forums.blizzard.com/en/heroes/t/auto-repeat-right-mouse-click/37904), a player says | Not found | Holding keeps your hero walking, by the same thread |
 | **StarCraft II** | Not confirmed | Right-click on an enemy attacks, and [a miss is a walk](https://news.blizzard.com/en-us/article/4552956/game-guide-basic-unit-controls) | [Shift queues targets](https://news.blizzard.com/en-us/article/4552957/game-guide-unit-control), and they're fought in order |
 | **Warcraft III** | An answer that a player calls [much like Age of Mythology's, without a sound](https://forums.ageofempires.com/t/feedback-when-moving-units-via-minimap/221054) | From memory: a target's ring blinks | Shift queues, from memory |
 | **Age of Empires II** | Something shows, since its absence is [reported as a bug](https://forums.ageofempires.com/t/when-i-have-units-selected-and-i-right-click-a-destination-nothing-happens-and-there-is-no-visual-indicator-that-i-gave-a-command/252187). What it looks like isn't confirmed | Not confirmed | A flag at every queued point, but [none for a single Order](https://forums.ageofempires.com/t/waypoints-not-shown-when-there-is-only-one-action/119625), which one player finds inconsistent |
-| **Age of Empires IV** | Flags, added after release | Not confirmed | An Order on the minimap [had no sound and no mark there](https://forums.ageofempires.com/t/feedback-when-moving-units-via-minimap/221054), so a player couldn't tell if it was heard |
+| **Age of Empires IV** | Not confirmed. A help page on flags exists, but wouldn't load | Not confirmed | An Order on the minimap [had no sound and no mark there](https://forums.ageofempires.com/t/feedback-when-moving-units-via-minimap/221054), so a player couldn't tell if it was heard |
 | **Command & Conquer,** as rebuilt in [OpenRA](https://github.com/OpenRA/OpenRA) | A short flash, [80 ms a picture](https://github.com/OpenRA/OpenRA/blob/bleed/mods/cnc/sequences/misc.yaml) | The target itself [flashes white twice](https://github.com/OpenRA/OpenRA/blob/bleed/OpenRA.Mods.Common/Traits/World/OrderEffects.cs). A [pointer for each thing](https://github.com/OpenRA/OpenRA/blob/bleed/mods/ra/cursors.yaml) you can do, and one for what you can't | A line from each Unit to where it goes, [for 2.4 seconds](https://github.com/OpenRA/OpenRA/blob/bleed/OpenRA.Mods.Common/Traits/Render/DrawLineToTarget.cs). It can be always, only on a key, or off |
 | **Company of Heroes 2** | From memory: a dot where each soldier will stand, colored by its cover | A yellow arrow over what can be climbed | [Holding and dragging turns the way they'll face](https://www.feralinteractive.com/en/manual/companyofheroes2/1.2.3/steam/). Shift queues |
 | **0 A.D.** (free, open code) | A marker that's [gone after half a second](https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/simulation/templates/special/target_marker.xml) | [A pointer for each action](https://github.com/0ad/0ad/blob/master/binaries/data/mods/public/gui/session/unit_actions.js): attack, repair, gather, guard, and "no" | For a drawn line, several markers along it |
@@ -30,7 +30,7 @@ Confirmed means a source below says it, or its code does. Where I only remember 
 ### How fast
 
 - **Under a quarter of a second, nobody noticed the wait** in Age of Empires' own tests, and a steady wait was better than a shorter one that varied: [its programmers' article](https://www.gamedeveloper.com/programming/1500-archers-on-a-28-8-network-programming-in-age-of-empires-and-beyond).
-- **The wait is hidden by answering in the browser at once.** That is how developers [describe it](https://ehe.gamedev.net/forums/topic/708508-lockstep-protocol-for-multiplayer-reducing-latency) for games where every computer has to agree first. I read this only as a search extract.
+- **A mark in the browser needs no server,** so it can answer at once while the Unit waits for the rules. That is my reasoning, not a source's.
 
 ## What feels weird about ours
 
@@ -93,7 +93,7 @@ Described only, and not built.
 
 - **Queued Orders with Shift.** The server keeps one task for each Unit. It would need a list, and a flag for each point while Shift is held.
 - **Where each of a group will stand, on a plain move.** Only the server works that out, so 4 shows the whole area. For an attack-move and a drawn line the browser has the same rule already. Moving it to `src/sim/shared/` would do it.
-- **A quicker first step.** Sending 20 updates a second instead of 10 would take about 25 ms off the typical wait, for about twice the traffic.
+- **A quicker first step.** Sending 20 updates a second instead of 10 should take about 25 ms off the typical wait, by reckoning and not measured, for about twice the traffic.
 
 ## What I couldn't confirm
 
