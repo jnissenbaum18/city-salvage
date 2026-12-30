@@ -210,8 +210,9 @@ export const terrain: Scenarios = {
     unit.path = [{ x: 42 * 40, y: 24.5 * 40 }]
     unit.destination = unit.path[0]!
     unit.task = { do: 'move', to: unit.path[0]! }
+    unit.errand = 'task' // on its way already
     const slowest = bodyOf('trebuchet').speed
-    for (let i = 0; i < ticks((250 / slowest) * 1.5); i++) match.tick()
+    for (let i = 0; i < ticks((110 / slowest) * 1.15); i++) match.tick()
     check(`through, at ${unit.x.toFixed(0)},${unit.y.toFixed(1)}`, unit.x > 40 * 40)
   },
 
