@@ -15,6 +15,7 @@ import { applyOrder, type Order } from '../../sim/orders.ts'
 import { createRandom } from '../../sim/random.ts'
 import { standInRows } from '../../sim/shared/formation.ts'
 import { knownFrom } from '../../sim/shared/known.ts'
+import { startOf } from '../../sim/shared/land.ts'
 import { tileUnder } from '../../sim/shared/tiles.ts'
 import { finishSites } from '../../sim/systems/building.ts'
 import { fillCamp } from '../../sim/systems/monsters.ts'
@@ -24,7 +25,7 @@ import { viewFor } from '../../sim/view.ts'
 import { addBody, championOf, fromCore, refreshTerrain, spawnChampion, type Player, type World } from '../../sim/world.ts'
 import { clear, fillStore, moveTo, putBuilding, setLevel, setTalents, setTeamLevel, stepOff, takeAway } from './acts.ts'
 import { lateItems } from './items.ts'
-import { seeAll, shut } from './sight.ts'
+import { seeAllFor } from './sight.ts'
 
 type Some = readonly (readonly [BodyKind, number])[]
 const each = (some: Some): BodyKind[] => some.flatMap(([kind, count]) => Array.from({ length: count }, () => kind))
@@ -126,37 +127,38 @@ export function bigBase(world: World, owner: Player): void {
   setTeamLevel(world, team, 4)
   const { gold, picks, points, abilities } = owner
   setTalents(world, owner, true)
-  seeAll(team)
   const { map } = world
-  const mind = createMind(owner.id, map, createRandom(1), 'engineer', 1, true, { ...createTeamMind(), lead: owner.id })
+  const start = startOf(map, team.id)
+  const mind = createMind(owner.id, createRandom(1), 'engineer', 1, true, { ...createTeamMind(), lead: owner.id })
   const order = (it: Order): void => applyOrder(world, owner.id, it)
   const lookNow = () => {
     tickVision(world)
-    const known = knownFrom(viewFor(world, owner.id), map)
+    const known = knownFrom(viewFor(world, owner.id), start)
     const atlas = atlasOf(known)
     return atlas && lookAround(mind, known, atlas, order)
   }
   try {
-    for (let i = 0, idle = 0; i < MOST_LOOKS && idle < GIVE_UP; i++) {
-      owner.gold = ENOUGH
-      for (const good of GOODS) team.goods[good] = ENOUGH
-      const look = lookNow()
-      if (!look) break
-      mind.planAt = 0
-      const had = world.entities.size
-      // late enough that it wants everything
-      buildBase({ ...look, seconds: 3600 })
-      finishAll(world)
-      idle = world.entities.size > had || mind.pending.length ? 0 : idle + 1
-    }
-    for (const [ahead, aside] of HOUSES) {
-      const look = lookNow()
-      const first = look && openSpot(look.atlas, 'house', fromCore(world, team.id, ahead, aside), mind.team.keptClear ?? new Set())
-      if (first) putBuilding(world, owner, 'house', first, 0)
-    }
-    for (let i = -WALLS.each; i <= WALLS.each; i++) putBuilding(world, owner, 'wall', tileUnder(map, fromCore(world, team.id, WALLS.ahead, i * map.tile)), 0)
+    seeAllFor(world, team, () => {
+      for (let i = 0, idle = 0; i < MOST_LOOKS && idle < GIVE_UP; i++) {
+        owner.gold = ENOUGH
+        for (const good of GOODS) team.goods[good] = ENOUGH
+        const look = lookNow()
+        if (!look) break
+        mind.planAt = 0
+        const had = world.entities.size
+        // late enough that it wants everything
+        buildBase({ ...look, seconds: 3600 })
+        finishAll(world)
+        idle = world.entities.size > had || mind.pending.length ? 0 : idle + 1
+      }
+      for (const [ahead, aside] of HOUSES) {
+        const look = lookNow()
+        const first = look && openSpot(look.atlas, 'house', fromCore(world, team.id, ahead, aside), mind.team.keptClear ?? new Set())
+        if (first) putBuilding(world, owner, 'house', first, 0)
+      }
+      for (let i = -WALLS.each; i <= WALLS.each; i++) putBuilding(world, owner, 'wall', tileUnder(map, fromCore(world, team.id, WALLS.ahead, i * map.tile)), 0)
+    })
   } finally {
-    shut(world, team)
     Object.assign(owner, { gold, picks, points, abilities, told: [] })
   }
   fillStore(world, team, true)

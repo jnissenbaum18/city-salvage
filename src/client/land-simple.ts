@@ -1,11 +1,9 @@
 // The ground for simple graphics: flat colors, painted in an instant. land.ts has the other.
 
-import type { Area } from '../sim/basics.ts'
 import { worldSize } from '../sim/map/shape.ts'
 import type { GameMap, MapNode } from '../sim/map/types.ts'
+import { isNode, paintEdges, type Find } from './land.ts'
 import { SLANT } from './look.ts'
-
-const DETAIL = 1 // canvas pixels for each map pixel: any other has to be stretched as it scrolls
 
 const PATCH: Record<MapNode['kind'], string> = { gold: '#b98f2a', rock: '#9a9688', forest: '#5f7a42', iron: '#8a5a44', coal: '#4c4e52' }
 const LUMP: Record<Exclude<MapNode['kind'], 'forest'>, string> = { gold: '#ffd23f', rock: '#aaa79d', iron: '#d8744a', coal: '#1d2027' }
@@ -18,13 +16,8 @@ const scatter = (n: number): number => {
   return x - Math.floor(x)
 }
 
-export function paintSimpleLand(map: GameMap): HTMLCanvasElement {
+export function paintBareSimpleLand(g: CanvasRenderingContext2D, map: GameMap): void {
   const world = worldSize(map)
-  const canvas = document.createElement('canvas')
-  canvas.width = world.width * DETAIL
-  canvas.height = world.height * SLANT * DETAIL
-  const g = canvas.getContext('2d')!
-  g.scale(DETAIL, DETAIL)
   g.fillStyle = '#87a663'
   g.fillRect(0, 0, world.width, world.height * SLANT)
 
@@ -42,43 +35,32 @@ export function paintSimpleLand(map: GameMap): HTMLCanvasElement {
     g.ellipse((core.x + core.w / 2) * map.tile, (core.y + core.h / 2) * map.tile * SLANT, 300, 300 * SLANT, 0, 0, Math.PI * 2)
     g.fill()
   }
-  for (const node of map.nodes) paintPatch(g, node, map.tile)
-  for (const camp of map.camps) paintCamp(g, (camp.x + 0.5) * map.tile, (camp.y + 0.5) * map.tile, camp.kind === 'brute')
+}
+
+/** Everything found, tile by tile. */
+export function paintSimpleFound(g: CanvasRenderingContext2D, finds: readonly Find[], tile: number): void {
+  for (const { x, y, is } of finds) {
+    if (!isNode(is)) continue
+    g.fillStyle = PATCH[is]
+    g.fillRect(x * tile - 4, Math.floor((y * tile - 4) * SLANT), tile + 8, Math.ceil((tile + 8) * SLANT))
+  }
+  for (const find of finds) if (find.contested) paintEdges(g, find, tile, 5)
 
   // back to front, so what's nearer covers what's behind
   const pieces: { y: number; paint(): void }[] = []
-  for (const rock of map.rocks) eachTile(rock, (x, y) => {
-    pieces.push({ y: (y + 1) * map.tile, paint: () => paintRock(g, x * map.tile, y * map.tile, map.tile, x * 13 + y * 31) })
-  })
-  for (const node of map.nodes) eachTile(node, (x, y) => {
-    for (let i = 0; i < (node.kind === 'forest' ? 3 : 2); i++) {
-      const seed = x * 7 + y * 131 + i * 17
-      const px = (x + 0.15 + scatter(seed) * 0.7) * map.tile
-      const py = (y + 0.2 + scatter(seed + 0.3) * 0.7) * map.tile
-      pieces.push({ y: py, paint: () => (node.kind === 'forest' ? paintTree(g, px, py, seed) : paintLump(g, px, py, LUMP[node.kind])) })
-    }
-  })
+  for (const { x, y, is } of finds) {
+    if (is === 'rocks') pieces.push({ y: (y + 1) * tile, paint: () => paintRock(g, x * tile, y * tile, tile, x * 13 + y * 31) })
+    else if (!isNode(is)) paintCamp(g, (x + 0.5) * tile, (y + 0.5) * tile, is === 'brute')
+    else
+      for (let i = 0; i < (is === 'forest' ? 3 : 2); i++) {
+        const seed = x * 7 + y * 131 + i * 17
+        const px = (x + 0.15 + scatter(seed) * 0.7) * tile
+        const py = (y + 0.2 + scatter(seed + 0.3) * 0.7) * tile
+        pieces.push({ y: py, paint: () => (is === 'forest' ? paintTree(g, px, py, seed) : paintLump(g, px, py, LUMP[is])) })
+      }
+  }
   pieces.sort((a, b) => a.y - b.y)
   for (const piece of pieces) piece.paint()
-  return canvas
-}
-
-function eachTile(area: Area, visit: (x: number, y: number) => void): void {
-  for (let y = area.y; y < area.y + area.h; y++)
-    for (let x = area.x; x < area.x + area.w; x++) visit(x, y)
-}
-
-function paintPatch(g: CanvasRenderingContext2D, node: MapNode, tile: number): void {
-  g.fillStyle = PATCH[node.kind]
-  g.beginPath()
-  g.roundRect(node.x * tile - 4, (node.y * tile - 4) * SLANT, node.w * tile + 8, (node.h * tile + 8) * SLANT, 16)
-  g.fill()
-  if (!node.contested) return
-  g.strokeStyle = 'rgba(255,225,120,.9)'
-  g.lineWidth = 5
-  g.setLineDash([18, 12])
-  g.stroke()
-  g.setLineDash([])
 }
 
 /** Where monsters live. */

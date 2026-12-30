@@ -2,7 +2,6 @@
 
 import type { ToClient, ToServer } from '../protocol.ts'
 import type { TeamId } from '../sim/basics.ts'
-import type { GameMap } from '../sim/map/types.ts'
 import { knownFrom, type Known } from '../sim/shared/known.ts'
 import { createBackdrop } from './backdrop.ts'
 import { createCamera, lookAt, useMap } from './camera.ts'
@@ -14,8 +13,7 @@ import { createFog, type Fog } from './fog.ts'
 import { createHud } from './hud.ts'
 import { claimToken } from './identity.ts'
 import { listen } from './input.ts'
-import { paintLand } from './land.ts'
-import { paintSimpleLand } from './land-simple.ts'
+import { createGround, type Ground } from './ground.ts'
 import { isSimple, useSimple } from './stamps.ts'
 import { createLobbyScreen } from './lobby-screen.ts'
 import { TEAM_LOOK } from './look.ts'
@@ -69,7 +67,7 @@ const camera = createCamera()
 const backdrop = createBackdrop()
 const motion = createMotion()
 let fog: Fog | null = null
-let land: HTMLCanvasElement | null = null
+let land: Ground | null = null
 let viewAt = 0
 let socket: WebSocket | null = null
 let known: Known | null = null
@@ -112,8 +110,6 @@ const dev = createDevPanel({
   },
 })
 
-const groundFor = (map: GameMap): HTMLCanvasElement => (isSimple() ? paintSimpleLand(map) : paintLand(map))
-
 function connect(): void {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/play`)
   socket = ws
@@ -127,7 +123,7 @@ function connect(): void {
     receive(state, message)
     known = state.view && state.map ? knownFrom(state.view, state.map) : null
     if (message.type === 'match') {
-      land = groundFor(message.map)
+      land = createGround(message.map, isSimple())
       fog = createFog(message.map)
       useMap(camera, message.map)
       hud.update(null, false)
@@ -201,7 +197,7 @@ settings.watch(() => hud.refresh(known))
 settings.watch(({ simpleGraphics }) => {
   if (simpleGraphics === isSimple()) return
   useSimple(simpleGraphics)
-  if (state.map && land) land = groundFor(state.map)
+  if (state.map && land) land = createGround(state.map, isSimple())
 })
 const { hear, sound } = createSound(settings)
 const askedOrders = askedFor(location.search)
@@ -273,7 +269,8 @@ function frame(now: number): void {
   input.scroll(seconds, now)
   hud.tick(now)
   if (camera.follow) centreOnChampion()
-  fog.update(view)
+  fog.update(view, now)
+  land.learn(view)
   const held = input.holding()
   const { hold } = orders.style()
   if (held && hold) controls.steer(held, hold)

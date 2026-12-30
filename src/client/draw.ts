@@ -1,4 +1,4 @@
-// One frame of the match. It can only draw what's in the View, the public map, and your own clicks and selection.
+// One frame of the match. It can only draw what's in the View, and your own clicks and selection.
 
 import { TICK, TICKS_PER_SECOND, type Point } from '../sim/basics.ts'
 import { ABILITIES, furthestOf, isMade, MADE } from '../sim/content/abilities.ts'
@@ -21,6 +21,8 @@ import { abilityOf, type Mode } from './controls.ts'
 import type { Backdrop } from './backdrop.ts'
 import type { Effects } from './effects.ts'
 import type { Fog } from './fog.ts'
+import type { Ground } from './ground.ts'
+import { isNode } from './land.ts'
 import type { SelectionBox } from './input.ts'
 import { GEAR_PICTURES } from './gear-pictures.ts'
 import { drawItem } from './item-shapes.ts'
@@ -42,7 +44,7 @@ export type Scene = {
   known: Known
   /** When its View arrived, for what flies on between updates. */
   viewAt: number
-  land: HTMLCanvasElement
+  land: Ground
   fog: Fog
   backdrop: Backdrop
   camera: Camera
@@ -475,11 +477,20 @@ export function drawMinimap(g: G, scene: Scene): void {
   const { width, height } = g.canvas
   const scale = width / worldSize(map).width
   g.setTransform(1, 0, 0, 1, 0, 0)
-  g.drawImage(land, 0, 0, width, height)
+  g.drawImage(land.canvas, 0, 0, width, height)
   g.drawImage(fog.canvas, 0, 0, width, height)
-  for (const node of map.nodes) {
-    g.fillStyle = NODE_COLOR[node.kind]
-    g.fillRect(node.x * map.tile * scale, node.y * map.tile * scale, node.w * map.tile * scale, node.h * map.tile * scale)
+  // bright over the fog, and only the tiles that have been seen
+  const nodes = new Map<string, Path2D>()
+  for (const { tile, is } of view.land) {
+    if (!isNode(is)) continue
+    let path = nodes.get(NODE_COLOR[is])
+    if (!path) nodes.set(NODE_COLOR[is], (path = new Path2D()))
+    const side = map.tile * scale
+    path.rect((tile % map.width) * side, Math.floor(tile / map.width) * side, side, side)
+  }
+  for (const [color, path] of nodes) {
+    g.fillStyle = color
+    g.fill(path)
   }
   for (const thing of [...view.remembered, ...view.entities]) {
     const stats = kindOf(thing.kind)

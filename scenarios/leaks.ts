@@ -1,6 +1,8 @@
 // The PvP guard: people on both Teams, failing if either is sent something it can't see.
 
 import { DEV_ACTS, type DevAct } from '../src/dev-messages.ts'
+import type { ToClient } from '../src/protocol.ts'
+import { withComputers } from '../src/ai/computers.ts'
 import { TEAMS, type EntityId, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
 import { MAP } from '../src/sim/content/map.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
@@ -10,6 +12,8 @@ import { buildingOf, kindOf } from '../src/sim/content/kinds.ts'
 import { tileCentre, tileCount } from '../src/sim/map/terrain.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { matchFrom } from '../src/sim/match.ts'
+import { landOf } from '../src/sim/shared/land.ts'
+import { areaOf, indexOf, tilesOf } from '../src/sim/shared/tiles.ts'
 import { priced } from '../src/sim/shared/prices.ts'
 import { giveGear } from '../src/sim/systems/shop.ts'
 import { canSeePoint } from '../src/sim/systems/vision.ts'
@@ -517,6 +521,53 @@ export const leaks: Scenarios = {
     })
     same('still there', sent[1]?.[0], 1)
     same('not one byte', sent[1]?.[1], sent[0]?.[1])
+  },
+
+  'nothing on ground a Team has not explored crosses the wire, over whole computer matches, even to someone who comes back': () => {
+    for (const [seed, size, minutes] of [[31, 1, 8], [32, 3, 4]] as const) {
+      const setup = Array.from({ length: size }).flatMap((_, i) => TEAMS.map((team) => ({ ...person(team), ai: i > 0 })))
+      const game = startServer(() => createWorld(seed, setup), (world) => withComputers(matchFrom(world), setup.map(({ team }) => ({ team, ai: true })), 'normal', seed))
+      const { blue, red, world } = game.duel()
+      const truth = new Map(landOf(world.map).map((it) => [it.tile, JSON.stringify(it)]))
+      const { width, height, tile, cores } = world.map
+      const last = width * height - 1
+      const read = { 0: 0, 1: 0 }
+      const told = { 0: new Set<number>(), 1: new Set<number>() }
+      const readAll = (client: typeof blue, team: TeamId, from = 0): number => {
+        for (const text of client.wire.slice(from)) {
+          const message = JSON.parse(text) as ToClient
+          // whatever else the messages grow to hold, what's on the ground may only be in these places
+          for (const key of keysIn(message)) if (/^(nodes|rocks|camps|contested|land|seed)$/.test(key)) check(`${key} in a ${message.type}`, message.type === 'match' || ((message.type === 'view' || message.type === 'changes') && (key === 'land' || key === 'contested')))
+          if (message.type === 'match') same('the map', message.map, { width, height, tile, cores: cores.filter((core) => core.team === team), nodes: [], rocks: [], camps: [] })
+          const land = message.type === 'view' ? message.view.land : message.type === 'changes' ? message.changes.land ?? [] : []
+          for (const it of land) {
+            check(`Team ${team} has explored tile ${it.tile}`, world.teams[team].explored[it.tile] === 1)
+            same(`tile ${it.tile}`, JSON.stringify(it), truth.get(it.tile))
+            if (message.type === 'changes') check(`tile ${it.tile} is only told once`, !told[team].has(it.tile))
+            told[team].add(it.tile)
+          }
+          const buildings = message.type === 'view' ? message.view.remembered : message.type === 'changes' ? message.changes.remembered ?? [] : []
+          for (const it of buildings) check('a remembered building is on explored ground', tilesOf(areaOf(world.map, it.kind, it)).some((at) => world.teams[team].explored[indexOf(world.map, at)] === 1))
+        }
+        return client.wire.length
+      }
+      for (let tick = 0; tick < minutes * 60 * 30 && world.winner === null; tick += 3) {
+        game.update()
+        // straight away, before the Team explores any more
+        read[0] = readAll(blue, 0, read[0])
+        read[1] = readAll(red, 1, read[1])
+      }
+      for (const team of TEAMS) {
+        const { explored } = world.teams[team]
+        same(`Team ${team} was told of all it explored`, told[team].size, [...truth.keys()].filter((it) => explored[it]).length)
+        const some = explored.reduce((sum, it) => sum + it, 0)
+        check(`map ${seed}: Team ${team} explored some and not all (${some} of ${last + 1})`, some > last * 0.25 && (some < last * 0.97 || world.winner !== null))
+      }
+      blue.leave()
+      const back = game.connect('Blue', 0)
+      readAll(back, 0)
+      same('back, with all the Team has found and no more', back.view.land, world.teams[0].land)
+    }
   },
 
   'someone waiting outside the match is sent nothing from it': () => {

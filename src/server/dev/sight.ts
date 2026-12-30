@@ -1,8 +1,9 @@
 // Seeing the whole map: the Team's own record of what's in sight, with every tile lit and no way to darken one.
 // Everything that asks what a Team can see asks that record, so nothing else has to know.
 
+import { mapWith } from '../../sim/shared/land.ts'
 import { tickVision } from '../../sim/systems/vision.ts'
-import type { Team, World } from '../../sim/world.ts'
+import { refreshGround, type Team, type World } from '../../sim/world.ts'
 
 /** Vision starts each tick by clearing what was in sight. This doesn't let it. */
 class Lit extends Uint8Array {
@@ -27,4 +28,24 @@ export function shut(world: World, team: Team): void {
   if (!seesAll(team)) return
   team.visible = new Uint8Array(team.visible.length)
   tickVision(world)
+}
+
+/** Sees everything while this runs, and afterwards knows no more than it did. */
+export function seeAllFor<T>(world: World, team: Team, run: () => T): T {
+  const lit = seesAll(team)
+  const { land } = team
+  const explored = team.explored.slice()
+  const found = team.found.slice()
+  const remembered = new Map(team.remembered)
+  seeAll(team)
+  tickVision(world)
+  try {
+    return run()
+  } finally {
+    if (!lit) {
+      Object.assign(team, { visible: new Uint8Array(team.visible.length), explored, found, land, remembered, map: mapWith(world.map, team.id, land) })
+      refreshGround(world, team)
+      tickVision(world)
+    }
+  }
 }

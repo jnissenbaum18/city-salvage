@@ -140,7 +140,8 @@ export function devMatch(world: World, play: (match: Match) => Match = (match) =
   }
 
   return {
-    map: alone.map,
+    grid: alone.grid,
+    mapFor: alone.mapFor,
     send: (player, order) => asTuned(() => played.send(player, order)),
     setConnected: (player, connected) => asTuned(() => played.setConnected(player, connected)),
     tick() {

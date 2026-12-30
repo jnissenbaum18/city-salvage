@@ -213,8 +213,12 @@ function findAnother(world: World, body: Body, goal: Point): void {
   body.searchAt = world.tick + ticks(TUNING.fight.retry)
 }
 
-/** After a Team learns of a building: whoever was about to walk through it finds a way round. */
+/**
+ * After a Team learns of a building or rocks: whoever was about to walk through finds a way round. Those sent
+ * somewhere together look for it together, since an army going where nobody has been meets something new all the time.
+ */
 export function reroute(world: World, team: number): void {
+  const trips: Trip[] = []
   for (const body of world.entities.values()) {
     if (body.shape !== 'body' || body.team !== team || !body.destination) continue
     const ground = groundFor(world, body)
@@ -222,10 +226,17 @@ export function reroute(world: World, team: number): void {
     let here: Point = body
     for (const corner of body.path) {
       if (!clearWalk(ground, here, corner, radius)) {
-        findAnother(world, body, body.destination)
+        const { task } = body
+        const marching = task.do === 'move' || task.do === 'attackMove' ? task : null
+        const march = marching?.march
+        // to where it was sent, and not to where it last had to settle for: seen bit by bit, rocks would push that along ahead of it
+        const to = marching && body.errand === 'task' ? marching.to : body.destination
+        trips.push({ body, to, errand: body.errand ?? 'task', shared: march === undefined ? `round${body.id}` : `march${march}` })
         break
       }
       here = corner
     }
   }
+  setOff(world, trips)
+  for (const { body } of trips) body.searchAt = world.tick + ticks(TUNING.fight.retry)
 }

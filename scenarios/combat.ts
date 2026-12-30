@@ -205,7 +205,15 @@ export const combat: Scenarios = {
     same('refused', champion(world, 0).task.do, 'idle')
     match.send(BLUE, { type: 'attack', target: world.teams[1].core })
     match.tick()
-    same('the enemy Core', champion(world, 0).task.do, 'attack')
+    same("nor the enemy Core, which nobody has found", champion(world, 0).task.do, 'idle')
+    const core = world.entities.get(world.teams[1].core)!
+    const scout = add(world, 'grunt', 0, { x: core.x - 200, y: core.y })
+    match.tick()
+    world.entities.delete(scout.id)
+    match.tick()
+    match.send(BLUE, { type: 'attack', target: core.id })
+    match.tick()
+    same('once it has been seen', champion(world, 0).task.do, 'attack')
   },
 
   'an idle Unit fights what comes near, then goes back to where it was left': () => {

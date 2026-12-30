@@ -55,7 +55,7 @@ export type ToClient =
   | { type: 'joined'; you: number }
   /** Whenever anything about the room changes. */
   | { type: 'lobby'; lobby: LobbyState }
-  /** The map is public, and sent once. */
+  /** The map as it's known before a Team has looked: how big it is, and their own Core. The rest comes in Views, as it's found. */
   | { type: 'match'; map: GameMap }
   /** The whole View: at the start, and on coming back. */
   | { type: 'view'; view: View }

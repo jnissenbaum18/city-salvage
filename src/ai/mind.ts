@@ -5,7 +5,6 @@ import { isHero } from '../sim/content/heroes.ts'
 import { kindOf, bodyOf, type BodyKind } from '../sim/content/kinds.ts'
 import { type Branch } from '../sim/content/talents.ts'
 import { TUNING } from '../sim/content/tuning.ts'
-import type { GameMap } from '../sim/map/types.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Random } from '../sim/random.ts'
 import type { Known } from '../sim/shared/known.ts'
@@ -21,18 +20,20 @@ export type TeamMind = {
   wars: number
   /** Enemy Army Units as last seen. */
   lastSeen: Map<EntityId, { population: number; at: number }>
-  /** By Camp: when it's worth going to again. */
+  /** By a Camp's middle tile: when it's worth going to again. */
   camps: Map<number, number>
+  /** Where each Player's Champion last went to look (explore.ts), and the squares it couldn't get a look at. */
+  looks: Map<PlayerId, { square: number; at: Point; since: number }>
+  hopeless: Set<number>
   keptClear: Set<number> | null
   /** Who's doing the factory. */
   lead: PlayerId | null
 }
 
-export const createTeamMind = (): TeamMind => ({ war: null, wars: 0, lastSeen: new Map(), camps: new Map(), keptClear: null, lead: null })
+export const createTeamMind = (): TeamMind => ({ war: null, wars: 0, lastSeen: new Map(), camps: new Map(), looks: new Map(), hopeless: new Set(), keptClear: null, lead: null })
 
 export type Mind = {
   id: PlayerId
-  map: GameMap
   random: Random
   lean: Branch
   /** Attacks come this many times as slowly. */
@@ -70,9 +71,9 @@ export type Mind = {
   scoutAt: number
 }
 
-export function createMind(id: PlayerId, map: GameMap, random: Random, lean: Branch, pace: number, roles: boolean, team: TeamMind): Mind {
+export function createMind(id: PlayerId, random: Random, lean: Branch, pace: number, roles: boolean, team: TeamMind): Mind {
   return {
-    id, map, random, lean, pace, roles, team,
+    id, random, lean, pace, roles, team,
     steps: [],
     planAt: 0,
     retryAt: new Map(),

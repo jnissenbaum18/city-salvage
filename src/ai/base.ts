@@ -141,7 +141,7 @@ export function buildBase(look: Look): Price | null {
     if (tilesOf({ x: first.x, y: first.y, w: size, h: size }).every((tile) => known.canSee(indexOf(known.map, tile)))) continue
     mind.visit = centreOf(known.map, kind, first)
     mind.planAt = view.tick
-    return null
+    return price // or it's spent on Units on the way
   }
   if (works.pieces.some((piece) => whyNotPlace(site, piece.kind, piece.first))) return null
   mind.pending = ordersFor(works)

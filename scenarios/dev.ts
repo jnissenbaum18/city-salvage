@@ -5,6 +5,7 @@ import { effectTexts, gainText } from '../src/client/gear-pictures.ts'
 import { stepped } from '../src/client/dev-panel.ts'
 import { allowed, CONTENT, findNumbers, GAME_NUMBERS, NOT_TUNED, numberAt, numbersAsText, withNumbers } from '../src/dev-numbers.ts'
 import type { DevAct } from '../src/dev-messages.ts'
+import { landOf } from '../src/sim/shared/land.ts'
 import { devMatch, startDevMatch } from '../src/server/dev/match.ts'
 import { fromHere, whyNotDev } from '../src/server/dev/only-here.ts'
 import { startMatch } from '../src/server/matches.ts'
@@ -273,6 +274,7 @@ export const dev: Scenarios = {
     it.ok({ type: 'sight', all: true })
     it.run(1)
     same('in sight', [seen(), it.match.view(ME).explored.length], [tiles, tiles])
+    same('and all that lies on the ground', it.match.view(ME).land.length, landOf(it.world.map).length)
     check("the other Team's too", it.match.view(ME).entities.some((thing) => thing.id === champion(it.world, 1).id))
     check('and the other Team sees what it did', it.match.view(FOE).visible.length < tiles)
     it.ok({ type: 'sight', all: false })
@@ -410,6 +412,8 @@ export const dev: Scenarios = {
     it.run(20)
     check('and goes on', it.world.players.get(ME)!.stats.made > made)
     same('talents are as they were', it.world.players.get(ME)!.picks, [])
+    const { width, height } = it.world.map
+    check('and most of the map is still black', it.match.view(ME).explored.length < (width * height) / 2)
   },
 
   'a late match has bases, Levels and armies on both sides, and can be played on': () => {
