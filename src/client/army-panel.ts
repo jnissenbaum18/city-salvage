@@ -10,6 +10,7 @@ import type { Controls } from './controls.ts'
 import { createPanel, el, type Child } from './dom.ts'
 import { FORMATION_KEYS, formationState, formationTiles } from './formations.ts'
 import { bodyRole, ownerLook } from './look.ts'
+import { armyNumber, numberOf, roleOf } from './panels.ts'
 import { costRow, itemIcon, keyOf, meter, picture, sign, tile } from './pieces.ts'
 import type { Selection } from './selection.ts'
 import { isSimple } from './stamps.ts'
@@ -56,20 +57,26 @@ export function createArmyPanel({ deck, places, list, controls, selection, chang
     const soldiers = soldiersIn(view, selection.has)
     const holding = soldiers.length > 0 && soldiers.every((it) => it.holding)
     const forms = formationState(view, selection.has)
-    showDeck([soldiers.length > 0, holding, forms, all.map((troop) => ({ ...troop, health: Math.round(troop.health * 50) })), aim, taken, look, isSimple()], () => {
+    const role = roleOf(view)
+    const groups = selection.groups(view).map(({ group, ids }) => ({ group, count: ids.length, picked: ids.filter(selection.has).length }))
+    const free = (number: number): boolean => !groups.some(({ group }) => group === number)
+    showDeck([soldiers.length > 0, groups, holding, forms, all.map((troop) => ({ ...troop, health: Math.round(troop.health * 50) })), aim, taken, look, isSimple()], () => {
       const howMany = (some: number, of: number): HTMLElement => el('b', 'count', some > 0 && some < of ? `${some}/${of}` : String(of))
       const order = (name: string, icon: Sign, key: string, about: string, on: boolean, act: () => void, off = false): HTMLElement =>
         tipped(tile(`order ${on ? 'on' : ''} ${off ? 'none' : ''}`, off ? null : then(act), sign(icon), !taken.includes(key) && keyOf(key)), name, () => [el('span', '', about), off && problem('Pick some Units first')])
       return [
         el('div', 'troops',
-          tipped(tile(`troop ${total ? '' : 'none'} ${total && picked === total ? 'on' : ''}`, then(() => controls.selectArmy()), sign('crowd'), keyOf('2'), howMany(picked, total)), 'Your army', () => [
+          tipped(tile(`troop ${total ? '' : 'none'} ${total && picked === total ? 'on' : ''}`, then(() => controls.selectArmy()), sign('crowd'), keyOf(String(armyNumber(role))), howMany(picked, total)), 'Your army', () => [
             el('span', '', total ? `${total} Unit${total > 1 ? 's' : ''}` : 'None yet: train some (V)'), total > 0 && doing('Click to pick them all'),
           ]),
           ...all.map(({ kind, count, picked: some, health }) => tipped(
-            tile(`troop ${some ? 'on' : ''}`, then(() => controls.selectKind(kind)), picture(bodyPicture(kind, look)), howMany(some, count), meter(health, health < 0.35 ? 'low' : '')),
+            tile(`troop ${some ? 'on' : ''}`, then(() => controls.selectKind(kind)), picture(bodyPicture(kind, look)), free(numberOf(role, kind)) && keyOf(String(numberOf(role, kind))), howMany(some, count), meter(health, health < 0.35 ? 'low' : '')),
             counted(count, kind), () => [
               el('span', '', `${Math.round(health * 100)}% health${some && some < count ? `, ${some} picked` : ''}`), el('span', '', bodyOf(kind).about ?? ''), doing('Click to pick them'),
-            ]))),
+            ])),
+          ...groups.map(({ group, count, picked: some }) => tipped(
+            tile(`troop ${some === count ? 'on' : ''}`, then(() => controls.savedGroup(group, false)), sign('crowd'), keyOf(String(group)), howMany(some, count)),
+            `Group ${group}`, () => [el('span', '', `${count} saved`), doing(`Ctrl+${group} saves whoever is picked. With nobody picked, it clears the group`)]))),
         el('div', 'orders',
           order('Attack', 'aim', 'a', 'Go there, and fight on the way', aim === 'attackMove', () => controls.startAttackMove()),
           order('Rally', 'flag', 'y', 'Where new Units go. With a Barracks picked, right-click sets its own', aim === 'rally', () => controls.startRally()),
