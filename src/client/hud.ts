@@ -17,7 +17,7 @@ import { createTrainingStrip } from './training.ts'
 import { TEAM_LOOK } from './look.ts'
 import type { Selection } from './selection.ts'
 import { createSides } from './sides.ts'
-import { createTree, talentByNumber } from './tree.ts'
+import { createTree } from './tree.ts'
 import { waveNote, waveText } from './wave-marks.ts'
 
 const inSeconds = (ticks: number): number => Math.ceil(ticks / TICKS_PER_SECOND)
@@ -91,7 +91,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     offerLine.textContent = text
   })
   const talents = find('talents')
-  const showTree = createTree(
+  const tree = createTree(
     find('tree'),
     (talent) => send({ type: 'talent', talent }),
     (gear) => send({ type: 'gear', gear }),
@@ -355,19 +355,18 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     say,
     /** Buys with a number while the tree is open. */
     buy(known: Known, choice: number): void {
-      const talent = talentByNumber(known, choice)
-      if (talent) send({ type: 'talent', talent })
+      tree.buy(known, choice)
     },
     /** After a click or a key, which changes panels before any View does. */
     refresh(known: Known | null): void {
       if (!known) {
-        showTree(null, false)
+        tree.show(null, false)
         return
       }
       commands(known)
       selected(known)
       bags.bag(known)
-      showTree(known, controls.treeOpen())
+      tree.show(known, controls.treeOpen())
     },
     /** For each new View. */
     update(known: Known | null, host: boolean): void {
@@ -376,7 +375,8 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
         bags.bag(null)
         said = []
         before = null
-        showTree(null, false)
+        tree.show(null, false)
+        tree.reset()
         return
       }
       const { view } = known
@@ -427,7 +427,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       bags.bag(known)
       commands(known)
       showSides(known)
-      showTree(known, controls.treeOpen() && !view.result)
+      tree.show(known, controls.treeOpen() && !view.result)
     },
     /** Every frame: what changes between Views. */
     tick(now: number): void {
