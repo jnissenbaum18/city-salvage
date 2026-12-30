@@ -32,7 +32,7 @@ export function levelFor(players: readonly ComputerSetup[], team: TeamId, diffic
 
 /** Ids are scattered, so everything is listed by where it is as the Team faces: both Teams then read a mirrored View alike. */
 function asFaced(view: View, map: GameMap): View {
-  const core = map.cores[0]!
+  const core = map.cores.find((it) => it.team === view.you.team)!
   const forward = core.x < map.width / 2 ? 1 : -1
   const order = (a: Point, b: Point): number => (a.x - b.x) * forward || (a.y - b.y) * forward
   return { ...view, entities: [...view.entities].sort(order), remembered: [...view.remembered].sort(order), wrecks: [...view.wrecks].sort(order) }
