@@ -151,6 +151,9 @@ function passEachOther(a: Body, b: Body): boolean {
   return !!toA && !!toB && (toA.x - a.x) * (toB.x - b.x) + (toA.y - a.y) * (toB.y - b.y) < 0
 }
 
+/** Whether the first is on its way, not after an enemy, and the other stands still. Its elbow room would close the way past between it and a wall. */
+const goesPast = (walker: Body, other: Body): boolean => walker.path.length > 0 && walker.errand !== 'chase' && other.path.length === 0
+
 function pushApart(world: World, bodies: readonly Body[], radii: readonly number[], pairs: readonly number[], sideways: boolean): void {
   const px = new Float64Array(bodies.length)
   const py = new Float64Array(bodies.length)
@@ -166,7 +169,7 @@ function pushApart(world: World, bodies: readonly Body[], radii: readonly number
     const passing = team && passEachOther(a, b)
     // they squeeze past, or a lane one tile wide would jam
     if (passing && !sideways) continue
-    const friends = team && !passing
+    const friends = team && !passing && !goesPast(a, b) && !goesPast(b, a)
     const most = ra + rb + (friends ? above : 0)
     const dx = b.x - a.x
     if (dx >= most || dx <= -most) continue

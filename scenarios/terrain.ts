@@ -216,6 +216,20 @@ export const terrain: Scenarios = {
     check(`through, at ${unit.x.toFixed(0)},${unit.y.toFixed(1)}`, unit.x > 40 * 40)
   },
 
+  'a friend standing in a lane beside a Node leaves room to walk between': () => {
+    const { world, run } = around('rock', { x: 40, y: 30, w: 6, h: 3 })
+    // in a lane one tile wide, with 23 pixels between them and the Node, and a Builder of 16 on its way home from the other side
+    world.map.rocks = [{ x: 40, y: 28, w: 6, h: 1 }]
+    refreshTerrain(world)
+    const corner = { x: 46 * 40, y: 30 * 40 }
+    const there = { x: corner.x + 2, y: corner.y - 32 }
+    const guard = addBody(world, 'grunt', 0, BLUE, there)
+    const builder = addBody(world, 'builder', 0, null, { x: corner.x + 9, y: corner.y - 4 })
+    run(5)
+    check(`past, at ${builder.x.toFixed(0)}`, builder.x < corner.x - 150)
+    check('and they stayed about where they stood', distance(guard, there) < 25)
+  },
+
   'Builders with nothing to do go home and stop, though only one place beside the Core is free': () => {
     const it = yard()
     const core = it.world.entities.get(it.world.teams[0].core)!
