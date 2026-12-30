@@ -3,6 +3,7 @@ import { createControls } from '../src/client/controls.ts'
 import { ABILITY_ICONS } from '../src/client/ability-pictures.ts'
 import { troopsOf } from '../src/client/army-panel.ts'
 import { createMotion } from '../src/client/motion.ts'
+import { hammer, no } from '../src/client/order-options/cursors.ts'
 import { askedFor, createOrderMarks, ORDER_STYLES, orderStyle, USUAL_ORDERS } from '../src/client/order-options/index.ts'
 import { createSelection } from '../src/client/selection.ts'
 import { EDGE_BAND, edgePush } from '../src/client/edges.ts'
@@ -628,6 +629,8 @@ export const client: Scenarios = {
         for (const part of ['ground', 'above'] as const) marks[part](g, around)
         check(`${chosen} answers ${mark.kind}`, drawn > 0)
         check(`${chosen} has a pointer for it`, style.cursor(meaning).startsWith('url('))
+        if (meaning.cant) same(`${chosen} says nobody can`, style.cursor(meaning), no())
+        else if (chosen === USUAL_ORDERS - 1 && meaning.kind === 'act') same('the usual one shows the hammer', style.cursor(meaning), hammer())
         marks.notice(mark, null, mark.since + style.lasts + 1)
         drawn = 0
         marks.ground(g, { ...around, known: { ...around.known, view: { ...around.known.view, you: { ...around.known.view.you, destination: null } } } })

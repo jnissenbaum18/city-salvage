@@ -25,6 +25,7 @@ import { createMenu } from './menu.ts'
 import { createPopover } from './popover.ts'
 import { createMapTips } from './map-tips.ts'
 import { createMotion } from './motion.ts'
+import { sword, useCursors } from './order-options/cursors.ts'
 import { askedFor, createOrderMarks } from './order-options/index.ts'
 import { createOrderPicker } from './order-options/picker.ts'
 import { createSelection } from './selection.ts'
@@ -220,6 +221,7 @@ const askedOrders = askedFor(location.search)
 if (askedOrders !== null) settings.set({ orders: askedOrders })
 createOrderPicker(endButton, settings)
 const orders = createOrderMarks(() => settings.get().orders, sound)
+useCursors(document.documentElement)
 let cursor = ''
 let meaning: Meaning | null = null
 const pauseButton = find<HTMLButtonElement>('pause')
@@ -304,7 +306,8 @@ function frame(now: number): void {
   if (!held) meaning = over && controls.meaning(over)
   else if (controls.line() || controls.mark()?.held) meaning = null
   orders.notice(controls.mark(), meaning, now, controls.line() !== null)
-  const pointed = controls.mode() ? '' : orders.style().cursor(meaning)
+  const mode = controls.mode()
+  const pointed = mode ? (mode.aim === 'attackMove' ? sword() : '') : orders.style().cursor(meaning)
   if (pointed !== cursor) canvas.style.cursor = cursor = pointed
   const scene: Scene = {
     known, viewAt, land, fog, backdrop, camera, motion, effects, selection, now,

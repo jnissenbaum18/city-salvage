@@ -4,7 +4,7 @@
 import { SLANT } from '../look.ts'
 import type { Point } from '../../sim/basics.ts'
 import type { G } from '../paint.ts'
-import { arrow, arrowWith, no } from './cursors.ts'
+import { arrow, hammer, no, sword } from './cursors.ts'
 import { COLOR, colorOf, cross, edged, fade, flat, NO, placeOf, senders, settle, sizeAt, type Look, type OrderStyle } from './style.ts'
 
 const LASTS = 620
@@ -73,8 +73,8 @@ export const threadStyle: OrderStyle = {
   cursor(meaning) {
     if (!meaning) return arrow()
     if (meaning.cant) return no()
-    if (meaning.kind === 'attack') return arrowWith('sword', COLOR.attack)
-    return meaning.kind === 'act' ? arrowWith('hammer', COLOR.act) : arrow(COLOR.move)
+    if (meaning.kind === 'attack') return sword()
+    return meaning.kind === 'act' ? hammer() : arrow()
   },
   noise: ({ kind, cant }) => cant ? NO
     : kind === 'attack' || kind === 'attackMove' ? [{ pitch: 330, seconds: 0.11, wave: 'triangle', loud: 0.05, to: 760 }]

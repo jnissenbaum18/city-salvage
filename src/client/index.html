@@ -17,7 +17,11 @@
   canvas { display: block; }
   #map { position: fixed; inset: 0; width: 100%; height: 100%; }
   button, select, input { font: inherit; color: inherit; background: #2b3850; border: 1px solid #3a475e; border-radius: 4px; padding: 2px 6px; }
-  button { cursor: pointer; white-space: nowrap; }
+  html { cursor: var(--point, default); }
+  button, select, summary, a, input:not([type=text], :not([type])) { cursor: var(--press, pointer); }
+  label { cursor: var(--point, default); }
+  :disabled { cursor: var(--cant, not-allowed); }
+  button { white-space: nowrap; }
   button:hover { border-color: #6b7f9f; }
   kbd { font-family: inherit; font-size: 11px; font-weight: 700; }
   .in-match { display: none; }
@@ -115,7 +119,7 @@
   .tile.next { border-color: var(--gold); box-shadow: 0 0 .1rem rgba(242,193,78,.5); }
   .tile.next .more { position: absolute; right: -.07rem; top: -.07rem; width: .22rem; height: .22rem; border-radius: 50%; background: var(--gold); color: #17130a; font-size: .2rem; line-height: .21rem; text-align: center; }
   #mapbox { --tr: var(--cut); width: 2.58rem; height: 1.68rem; flex: none; }
-  #minimap { position: absolute; left: .08rem; bottom: .08rem; width: 2.42rem; height: 1.5125rem; cursor: crosshair; pointer-events: auto; clip-path: polygon(0 0, calc(100% - .1rem) 0, 100% .1rem, 100% 100%, 0 100%); }
+  #minimap { position: absolute; left: .08rem; bottom: .08rem; width: 2.42rem; height: 1.5125rem; pointer-events: auto; clip-path: polygon(0 0, calc(100% - .1rem) 0, 100% .1rem, 100% 100%, 0 100%); }
   #tabs { display: grid; gap: .04rem; flex: none; margin: 0 .06rem .06rem; }
   #tabs .tile { width: .36rem; height: .36rem; pointer-events: auto; }
   #tabs .tile:not(.on) .sign { opacity: .6; }
@@ -271,10 +275,10 @@
   .part > .sign { width: .2rem; height: .2rem; opacity: .7; }
   .slots { display: flex; flex-wrap: wrap; gap: .03rem; }
   .slots.grid { display: grid; grid-template-columns: repeat(5, .4rem); border-radius: 3px; }
-  .slot { position: relative; display: grid; place-items: center; width: .4rem; height: .4rem; padding: 0; border: 1px solid var(--edge); border-radius: 3px; background: var(--face); cursor: grab; }
+  .slot { position: relative; display: grid; place-items: center; width: .4rem; height: .4rem; padding: 0; border: 1px solid var(--edge); border-radius: 3px; background: var(--face); cursor: var(--press, grab); }
   .slot img { width: 80%; height: 80%; pointer-events: none; }
   .slot b, #held b { position: absolute; right: .03rem; bottom: 0; font-size: max(11px, .14rem); line-height: 1.15; text-shadow: 0 0 2px #000, 0 0 3px #000, 1px 1px 1px #000; pointer-events: none; }
-  .slot.none, .slot.empty { cursor: default; border-color: #343a42; background: #0b0d10; }
+  .slot.none, .slot.empty { cursor: var(--point, default); border-color: #343a42; background: #0b0d10; }
   .slot.empty img { opacity: .4; }
   .slot.empty b { color: #8b939d; }
   .slot.full b, .slot.held { color: var(--gold); border-color: var(--gold); }
@@ -326,7 +330,7 @@
   /* dev mode (dev-panel.ts) */
   #dev { position: fixed; z-index: 3; left: .08rem; top: calc(var(--bar) + 3px); display: flex; flex-direction: column; width: 292px; max-height: calc(100% - var(--bar) - 2.45rem); font-size: 12px; }
   #dev > * { flex: none; padding: 0 7px; }
-  #dev > header { display: flex; justify-content: space-between; align-items: center; height: 22px; color: var(--gold); cursor: move; }
+  #dev > header { display: flex; justify-content: space-between; align-items: center; height: 22px; color: var(--gold); cursor: var(--press, move); }
   #dev button, #dev-open { min-height: 21px; padding: 1px 6px; background: var(--face); border-color: var(--edge); border-radius: 3px; }
   #dev button:hover, #dev-open:hover { border-color: #a9b1bb; }
   #dev button.on { border-color: var(--gold); color: var(--gold); }
@@ -507,7 +511,7 @@
   #over table { border-collapse: collapse; margin: 8px 0; }
   #over td, #over th { padding: 2px 9px 2px 0; text-align: left; }
   #menu { position: fixed; right: .08rem; top: calc(.12rem + max(28px, .4rem)); z-index: 4; width: 250px; padding: 9px 12px; font-size: 13px; }
-  #menu label { display: flex; gap: 8px; align-items: center; min-height: 25px; cursor: pointer; }
+  #menu label { display: flex; gap: 8px; align-items: center; min-height: 25px; cursor: var(--press, pointer); }
   body:not(.playing) #menu label.in-match { display: none; }
   #menu input { margin: 0; accent-color: var(--gold); }
   #order-picker { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; margin: 5px 0; }

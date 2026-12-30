@@ -1,7 +1,7 @@
 // 2. Quiet, nearly invisible: the Units and the pointer answer, and the ground has only a speck.
 
-import { arrow, arrowWith, no, reticle } from './cursors.ts'
-import { circle, COLOR, colorOf, corners, edged, fade, flat, NO, placeOf, senders, settle, sizeAt, type OrderStyle } from './style.ts'
+import { arrow, hammer, no, reticle } from './cursors.ts'
+import { circle, colorOf, corners, edged, fade, flat, NO, placeOf, senders, settle, sizeAt, type OrderStyle } from './style.ts'
 
 const LASTS = 280
 
@@ -44,7 +44,7 @@ export const quiet: OrderStyle = {
     if (!meaning) return arrow()
     if (meaning.cant) return no()
     if (meaning.kind === 'attack') return reticle('#fff2ef', true)
-    return meaning.kind === 'act' ? arrowWith('hammer', COLOR.act) : arrow()
+    return meaning.kind === 'act' ? hammer() : arrow()
   },
   noise: ({ cant }) => (cant ? NO : []),
   hold: { every: 100, shown: 'none' },
