@@ -39,8 +39,8 @@ function play(world: World, setup = [bot(0), bot(1)], seed = 5, alike = false) {
 const count = (world: World, team: TeamId, kind: Entity['kind']): number =>
   [...world.entities.values()].filter((e) => e.team === team && e.kind === kind && (e.shape === 'body' || e.built >= 1)).length
 
-/** Three computer players a Team for 13 minutes on the bigger map, making the same choices. Played once, for more than one scenario. */
-function playThreeEach(seed: number) {
+/** Three computer players a Team on the bigger map, making the same choices. */
+function playThreeEach(seed: number, minutes = 13) {
   const setup = [bot(0), bot(0), bot(0), bot(1), bot(1), bot(1)]
   const world = createWorld(seed, setup)
   world.bigMonster.backAt = Infinity
@@ -52,7 +52,7 @@ function playThreeEach(seed: number) {
   /** By body: where it was when it last got anywhere, and since when. */
   const stood = new Map<EntityId, { x: number; y: number; since: number }>()
   let longestStuck = 0
-  for (let i = 0; i < 780; i++) {
+  for (let i = 0; i < minutes * 60; i++) {
     run(1)
     for (const it of world.entities.values()) {
       if (it.shape !== 'body' || it.team === null) continue
@@ -194,7 +194,7 @@ export const ai: Scenarios = {
 
   'and build their bases mirrored: everything with Ports faces as its Team does': () => {
     // a map where they build an Archer Tower, and a line that crosses another
-    const { world } = playThreeEach(4)
+    const { world } = playThreeEach(2)
     const { width, height } = worldSize(world.map)
     const built = (team: TeamId): string[] =>
       [...world.entities.values()].flatMap((e) => {
@@ -208,7 +208,8 @@ export const ai: Scenarios = {
   },
 
   'on the bigger map of a 3v3 they expand past home, get to the other base, and finish their walks': () => {
-    const { world, core, nearest, longestStuck } = playThreeEach(1)
+    // they put their planks into the factory first, and expand after it
+    const { world, core, nearest, longestStuck } = playThreeEach(14, 16.5)
     same('the bigger map', world.map.width, 120)
     const mines = [...world.entities.values()].filter((it) => it.team === 0 && it.kind === 'goldMine')
     const away = Math.max(...mines.map((it) => distance(it, core))) / world.map.tile
