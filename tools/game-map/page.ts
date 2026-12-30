@@ -12,6 +12,7 @@ import { ABILITIES } from '../../src/sim/content/abilities.ts'
 import { stepsOf, talentOf } from '../../src/sim/content/talents.ts'
 import { ITEMS, ITEM_NAMES } from '../../src/sim/content/items.ts'
 import { TUNING as T } from '../../src/sim/content/tuning.ts'
+import { WAVES } from '../../src/sim/content/waves.ts'
 import { priceText } from '../../src/client/commands.ts'
 import { priced } from '../../src/sim/shared/prices.ts'
 const pic=(k:any,w=64,h=64)=>{let made='';inDetail(2,()=>{made=paintPic(k,w,h)});return made}
@@ -82,7 +83,7 @@ document.body.innerHTML=`<main>
 <div class="shared"><b>Shared by the team:</b> base, stored goods, team level, vision, trophies. &nbsp; <b>Yours alone:</b> gold, level, talents, Gear, Units.</div>
 <div class="arrow">↓</div>
 <div class="core"><b>Destroy the other team’s Core</b> (${kindOf('core').health} health, 20% more for each extra player)</div>
-<div class="time"><div><b>0:00</b>${T.start.gold} gold each, two Grunts, one talent point. The team has ${T.start.goods.stone} stone, ${T.start.goods.planks} planks, ${T.start.goods.weapons} weapons, ${T.start.goods.plates} plates and ${T.start.goods.parts} siege parts (more in bigger teams).</div><div><b>3:00</b>The big monster appears in the middle, and again 3 minutes after each death. It pays gold, XP, goods and 20% more damage for 75 seconds. For the first 60, its killers do 30% more again to buildings.</div><div><b>Throughout</b>Monster camps (up to nine on each side) come back ${T.monsters.campBack} seconds after they’re cleared. Fallen heroes return after 8 seconds at first, and longer later.</div><div><b>Late</b>Nothing weakens by itself. To win, you break the base: with Trebuchets, Giants and Catapults, best right after killing the big monster.</div></div>
+<div class="time"><div><b>0:00</b>${T.start.gold} gold each, two Grunts, one talent point. The team has ${T.start.goods.stone} stone, ${T.start.goods.planks} planks, ${T.start.goods.weapons} weapons, ${T.start.goods.plates} plates and ${T.start.goods.parts} siege parts (more in bigger teams).</div><div><b>3:00</b>The big monster appears in the middle, and again 3 minutes after each death. It pays gold, XP, goods and 20% more damage for 75 seconds. For the first 60, its killers do 30% more again to buildings.</div><div><b>${WAVES.first / 60}:00</b>A wave of monsters sets out for each base, the same for both, and again every ${WAVES.every / 60} minutes with more of them. Both teams are told ${WAVES.warning} seconds before, and where theirs comes from.</div><div><b>Throughout</b>Monster camps (up to nine on each side) come back ${T.monsters.campBack} seconds after they’re cleared. Fallen heroes return after 8 seconds at first, and longer later.</div><div><b>Late</b>Nothing weakens by itself. To win, you break the base: with Trebuchets, Giants and Catapults, best right after killing the big monster.</div></div>
 
 <h2 id="factory">The factory map</h2>
 <p>Follow the lines left to right. Each machine lists what goes in and what comes out. <b>“coal ×1 per 4”</b> means it also burns one coal every four cycles, and stops without it. Logs burn too, half as long. So a coal or log line has to be split to every one of those machines. To keep the map readable, only the Smelter’s fuel line is drawn (dashed).</p>
@@ -115,7 +116,7 @@ ${fmap}
 <h2 id="damage">What can be damaged</h2>
 <div class="two"><div class="box yes"><h4>Can be hurt or destroyed</h4><ul><li><b>Every building</b>, belts, walls and unfinished sites included</li><li><b>Heroes, Units, Builders and turrets</b></li><li><b>Monsters</b>: they fight back, then go home and heal if led too far</li><li><b>The Core</b>: Builders can repair it, but losing it loses the match</li></ul></div><div class="box no"><h4>Can’t be hurt</h4><ul><li><b>Your own side.</b> There’s no friendly fire</li><li><b>Resource patches, forests and rocks</b></li><li><b>Wreckage and items on the ground</b></li><li><b>Traps</b>: enemies can’t even see them</li><li><b>Belts, by bursts and flying shots</b>, which pass over them. Aimed attacks and area abilities do hit them</li></ul></div></div>
 <h3>What changes the damage</h3>
-<ul><li>Hero abilities do half damage to buildings, and a little over half to Units.</li><li>Two fighters who kill each other at the same moment both die. Two Cores falling together is a draw.</li><li>Towers only shoot Units and heroes, and monsters that were just hit.</li></ul>
+<ul><li>Hero abilities do half damage to buildings, and a little over half to Units.</li><li>Two fighters who kill each other at the same moment both die. Two Cores falling together is a draw.</li><li>Towers only shoot Units and heroes, monsters that were just hit, and waves.</li></ul>
 <h3>When a building is destroyed</h3>
 <p>Its items fall on the ground, where a hero can pick them up. It leaves Wreckage, which its team can repair for half the price (a quarter with Salvage crews). The Core leaves none.</p>
 

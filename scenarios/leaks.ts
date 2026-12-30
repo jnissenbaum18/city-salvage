@@ -70,6 +70,54 @@ export const leaks: Scenarios = {
     }
   },
 
+  "what happens to the other Team's wave changes not one byte, before, during and after it": () => {
+    for (const watcher of TEAMS) {
+      const play = (beaten: boolean): string[] => {
+        const game = startServer()
+        const { blue, red, world } = game.duel()
+        world.waves = { nextAt: 40 * 30, sent: 1 }
+        // Champions stay home, and theirs can't fall
+        for (const id of [0, 1]) Object.assign(champion(world, id), { maxHealth: 1e9, health: 1e9 })
+        const other = (1 - watcher) as TeamId
+        if (beaten) world.teams[other].goods.stone = 99
+        for (let i = 0; i < 75 * 10; i++) {
+          game.update()
+          if (!beaten) continue
+          for (const it of world.entities.values()) if (it.shape === 'body' && it.wave?.team === other) world.entities.delete(it.id)
+        }
+        check('the watcher was told of its own', (watcher === 0 ? blue : red).wire.some((text) => text.includes('"coming":{')))
+        return (watcher === 0 ? blue : red).wire
+      }
+      same(`messages to Team ${watcher}`, play(true), play(false))
+    }
+  },
+
+  "a wave in the fog isn't sent, and nobody is told where the other Team's comes from": () => {
+    const world = openWorld()
+    const match = matchFrom(world)
+    world.waves = { nextAt: 20 * 30, sent: 0 }
+    let hidden = 0
+    for (let tick = 0; tick < 45 * 30; tick++) {
+      match.tick()
+      if (tick % 15) continue
+      for (const id of [0, 1] as const) {
+        const view = match.view(id as number as PlayerId)
+        const shown = new Set(view.entities.map((it) => it.id))
+        for (const it of world.entities.values()) {
+          if (it.shape !== 'body' || !it.wave) continue
+          same('only what it sees', shown.has(it.id), maySee(world, id, it))
+          if (!shown.has(it.id)) hidden++
+        }
+        const { coming } = view.wave
+        const other = match.view((1 - id) as PlayerId).wave.coming
+        if (!coming || !other) continue
+        check('its own', JSON.stringify(coming.from) !== JSON.stringify(other.from))
+        same('and nothing more', Object.keys(view.wave).sort().concat(Object.keys(coming).sort()), ['at', 'coming', 'number', 'at', 'from'])
+      }
+    }
+    check('some were in the fog, so this tested something', hidden > 0)
+  },
+
   'in battles, nothing a Team is sent comes from where it cannot see': () => {
     let effects = 0
     let hiddenShooters = 0
