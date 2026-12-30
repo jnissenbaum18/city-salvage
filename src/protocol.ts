@@ -96,7 +96,7 @@ const order = tagged<Order>({
   repair: { targets: listOf(id, MOST_UNITS) },
   clearWreck: { target: id },
   train: { kind: oneOf<BodyKind>(...TRAINABLE), at: maybe(id) },
-  untrain: { from: id, index: whole(0, TUNING.training.queue) },
+  untrain: { from: id, job: whole(1, Number.MAX_SAFE_INTEGER) },
   rally: { to: point, at: maybe(id) },
   talent: { talent: oneOf<TalentId>(...TALENT_IDS) },
   gear: { gear: oneOf<GearKind>(...GEAR) },

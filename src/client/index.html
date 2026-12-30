@@ -49,6 +49,8 @@
   #talents.points { background: var(--gold); color: var(--ink); font-weight: 700; }
   #sight { padding: 2px 6px; border-radius: 4px; background: #a0261c; font-weight: 700; }
   #boost { color: var(--gold); }
+  #wave { color: #ff8f3c; }
+  #wave:empty { display: none; }
   .spring { flex: 1; min-width: 0; }
   #teams-button { display: flex; gap: 3px; align-items: center; }
   #team-dots { display: flex; gap: 2px; align-items: center; }
@@ -63,7 +65,7 @@
   .who { display: flex; gap: 5px; align-items: center; min-height: 20px; }
   .who b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .who em { font-style: normal; }
-  .who small, #selected small, .talent small, #todo small { color: var(--dim); }
+  .who small, #selected small, #todo small { color: var(--dim); }
   .who .give { padding: 0 4px; font-size: 11px; }
   .swatch { width: 8px; height: 8px; border-radius: 50%; flex: none; }
   #teams p { margin: 3px 0 0; }
@@ -76,6 +78,24 @@
 
   /* one thin row along the bottom */
   #minimap { position: fixed; left: 4px; bottom: 4px; height: var(--map-h); width: calc(var(--map-h) * 1.6); border: 1px solid #3a475e; cursor: crosshair; }
+  /* what's training, above the minimap and no wider */
+  #training { position: fixed; left: 4px; bottom: calc(var(--map-h) + 8px); width: calc(var(--map-h) * 1.6); min-width: 132px; max-width: 170px; flex-direction: column; gap: 2px; pointer-events: none; }
+  #training > small { align-self: flex-start; padding: 0 5px; border-radius: 3px; background: var(--panel); color: #d5dbe5; font-size: 10px; line-height: 13px; }
+  .training { position: relative; display: flex; gap: 4px; align-items: center; height: 26px; padding: 0 5px 2px 2px; border: 0; border-left: 3px solid; border-radius: 3px; background: var(--panel); overflow: hidden; pointer-events: auto; font-size: 11px; }
+  .training:hover { background: #2b3850; }
+  .training img { flex: none; width: 24px; height: 24px; }
+  .training span { flex: 1; min-width: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; }
+  .training.theirs span { color: var(--dim); font-style: italic; }
+  .training em { flex: none; color: var(--dim); font-style: normal; }
+  .training i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); transition: width 1s linear; }
+  .training.theirs i { background: var(--dim); }
+  @media (min-height: 780px) {
+    #training { max-width: 230px; }
+    #training > small { font-size: 12px; line-height: 16px; }
+    .training { height: 36px; gap: 6px; padding-bottom: 4px; font-size: 14px; }
+    .training img { width: 32px; height: 32px; }
+    .training i { height: 4px; }
+  }
   #dock { position: fixed; left: calc(var(--map-h) * 1.6 + 10px); bottom: 4px; gap: 6px; align-items: stretch; height: 34px; }
   #champion { cursor: pointer; width: 100px; padding: 2px 5px; border-radius: 4px; background: var(--panel); }
   .bar { position: relative; height: 14px; margin-bottom: 2px; background: #0f1520; border-radius: 3px; overflow: hidden; }
@@ -91,6 +111,8 @@
   #abilities small:empty { display: none; }
   #abilities .aiming, .command.on { background: var(--gold); color: var(--ink); opacity: 1; }
   #offers { position: fixed; left: calc(var(--map-h) * 1.6 + 10px); bottom: 42px; max-width: min(690px, calc(100% - var(--map-h) * 1.6 - 14px)); flex-wrap: wrap; gap: 2px; }
+  /* room for what's selected */
+  #offers.beside { max-width: min(690px, calc(100% - var(--map-h) * 1.6 - 226px)); }
   .offer { display: flex; gap: 4px; align-items: center; height: 22px; padding: 0 5px; font-size: 11px; }
   .offer.off { opacity: 1; color: #76839a; }
   .price { display: flex; align-items: center; color: var(--dim); }
@@ -136,11 +158,12 @@
   #held img { width: 34px; height: 34px; filter: drop-shadow(0 3px 3px rgba(0,0,0,.5)); }
   #selected small { font-size: 11px; }
   #selected .recipe { color: #d5dbe5; }
-  .jobs { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 2px; }
+  .jobs { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; margin-top: 2px; }
+  span.job { max-width: 100%; overflow: hidden; border-radius: 3px; background: #2c3443; color: var(--dim); text-overflow: ellipsis; white-space: nowrap; }
   .job, .repair { padding: 1px 4px; font-size: 11px; }
 
   /* placing and removing get the map */
-  .placing #dock, .placing #bags, .placing #todo, .placing #offers, .placing #teams, .placing #minimap { display: none; }
+  .placing #dock, .placing #bags, .placing #todo, .placing #offers, .placing #teams, .placing #minimap, .placing #training { display: none; }
 
   #messages { position: fixed; left: 50%; top: calc(var(--bar) + 3px); transform: translateX(-50%); flex-direction: column; align-items: center; gap: 2px; max-width: 46%; pointer-events: none; }
   #notes div, #mode { padding: 2px 8px; border-radius: 4px; background: rgba(22,29,43,.8); margin-bottom: 2px; font-size: 11px; text-align: center; }
@@ -148,26 +171,71 @@
   #mode { background: var(--gold); color: var(--ink); font-weight: 700; }
   #mode:empty { display: none; }
 
-  /* talents: the whole tree fits, and what one does shows as you point at it */
-  #tree, #help { position: fixed; z-index: 2; left: 50%; top: calc(var(--bar) + 3px); transform: translateX(-50%); width: min(860px, calc(100% - 8px)); max-height: calc(100% - var(--bar) - 7px); overflow: auto; padding: 5px 8px; background: rgba(25,33,48,.97); border: 1px solid #3a475e; border-radius: 6px; }
-  #tree header { display: flex; gap: 4px 6px; align-items: center; flex-wrap: wrap; }
-  #tree header h2 { margin: 0 auto 0 0; font-size: 13px; }
-  #talent-about { min-height: 32px; margin-top: 4px; padding: 2px 5px; border-radius: 3px; background: #141c29; color: #d5dbe5; }
-  .branches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  .branch h3 { margin: 3px 0 2px; font-size: 13px; }
-  .step { display: flex; gap: 3px; align-items: center; margin-bottom: 3px; }
-  .cost { flex: none; width: 11px; color: var(--dim); text-align: center; }
-  .cost.got { color: #5cc98a; }
-  .pair { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px; }
-  .pair.one { grid-template-columns: minmax(0, 1fr); }
-  .talent { min-width: 0; min-height: 24px; padding: 2px 4px; text-align: left; font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
-  .talent b { font-weight: 600; }
-  .talent small { display: none; white-space: normal; }
-  .talent kbd { float: right; color: var(--gold); }
-  .talent.got { border-color: #5cc98a; background: #244a38; }
-  .talent.can { border-color: var(--gold); }
-  .talent.gone { opacity: .35; }
-  .talent.far { opacity: .65; border-style: dashed; }
+  /* one talent tree, as tall as there's room for. Only pictures and numbers: the words are in the tips */
+  #help { position: fixed; z-index: 2; left: 50%; top: calc(var(--bar) + 3px); transform: translateX(-50%); width: min(860px, calc(100% - 8px)); max-height: calc(100% - var(--bar) - 7px); overflow: auto; padding: 5px 8px; background: rgba(25,33,48,.97); border: 1px solid #3a475e; border-radius: 6px; }
+  #tree { position: fixed; z-index: 2; left: 50%; top: calc(var(--bar) + 3px); transform: translateX(-50%); padding: 4px 58px; background: linear-gradient(rgba(38,43,49,.97), rgba(16,19,22,.98)); border: 1px solid #5b6470; border-radius: 3px; }
+  #tree button { position: relative; display: grid; place-items: center; padding: 0; background: linear-gradient(#2b3037, #14171b); border: 1px solid #4a525c; border-radius: 3px; }
+  #tree button svg { width: 58%; height: 58%; fill: #f1f3f5; }
+  #tree button:hover, #tree button:focus-visible { z-index: 3; filter: brightness(1.15); }
+  #tree nav { position: absolute; left: 9px; bottom: 9px; display: grid; gap: 5px; }
+  #tree nav button, #tree .gear button, #tree .close { width: 40px; height: 40px; }
+  #tree nav svg { opacity: .6; }
+  #tree nav .on { border: 2px solid #f2c14e; }
+  #tree nav .on svg { opacity: 1; }
+  #tree .close { position: absolute; right: 9px; top: 9px; font-size: 15px; }
+  #tree .gear { position: absolute; right: 9px; bottom: 9px; display: grid; gap: 5px; }
+  #tree .gear button { background: linear-gradient(#59636f, #343b44); }
+  #tree .gear img { width: 34px; height: 34px; }
+  #tree .gear i { position: absolute; right: 3px; bottom: 1px; font: 700 13px/1.1 system-ui, sans-serif; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+  #tree .gear .can { border-color: #f2c14e; }
+  #tree .gear .far img { filter: grayscale(1) brightness(.6); }
+  #tree > .points { position: absolute; left: 15px; top: 15px; width: 27px; height: 27px; rotate: 45deg; background: #171a1f; border: 2px solid #5b6470; font-size: 17px; line-height: 23px; text-align: center; }
+  #tree > .points span { display: block; rotate: -45deg; }
+  #tree > .points.some { background: #f2c14e; border-color: #ffe9b0; color: #17130a; box-shadow: 0 0 16px rgba(242,193,78,.7); }
+  .tree { --tall: min(100vh - var(--bar) - 16px, 720px); position: relative; height: var(--tall); width: calc(var(--tall) * var(--shape)); container-type: size; }
+  .tree > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .tree line { stroke: #3c434c; stroke-width: 3; }
+  .tree .open { stroke: #dde2e8; }
+  .tree .path { stroke: #f2c14e; stroke-width: 5; }
+  #tree .talent { position: absolute; width: var(--tile); height: var(--tile); margin: 0; translate: -50% -50%; }
+  #tree .talent img { width: 82%; height: 82%; object-fit: contain; }
+  #tree .talent.got { border: 2px solid #f2c14e; background: linear-gradient(#7a5a1e, #33240b); box-shadow: 0 0 12px rgba(242,193,78,.45); }
+  #tree .talent.can { border: 2px solid #fff; background: linear-gradient(#46505c, #20262d); box-shadow: 0 0 14px rgba(255,255,255,.4); }
+  #tree .talent.next { border-color: #a9b1bb; }
+  #tree .talent.far > :is(svg, img, .two) { opacity: .55; }
+  #tree .talent.gone { border-color: #2c3239; background: #101316; }
+  #tree .talent.gone > :is(svg, img, .two) { opacity: .22; filter: grayscale(1); }
+  .tree kbd { position: absolute; left: -7px; top: -7px; min-width: 17px; padding: 1px 0; border-radius: 3px; background: #0d0f12; border: 1px solid #a9b1bb; font-size: 12px; line-height: 14px; text-align: center; }
+  .tree .row { display: contents; }
+  .tree .price { position: absolute; display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; translate: -50% -50%; rotate: 45deg; background: #171a1f; border: 1px solid #5b6470; color: #a9b1bb; font: 700 13px/1 system-ui, sans-serif; }
+  .tree .price span { display: block; rotate: -45deg; }
+  .tree .price.can { background: #f2c14e; border-color: #ffe9b0; color: #17130a; }
+  .tree .two { display: flex; justify-content: center; }
+  #tree .talent .two img { width: 72%; height: auto; margin: 0 -13%; }
+  .tree .label { position: absolute; left: 50%; top: calc(100% - 5px); translate: -50% 0; display: flex; align-items: center; gap: 3px; padding: 0 5px; background: #0d0f12; border: 1px solid #4a525c; border-radius: 3px; color: #f1f3f5; font-size: max(11px, 4.6cqw); line-height: 1.3; white-space: nowrap; }
+  #tree .label svg { width: 1em; height: 1em; }
+  .tree .label u { padding: 0 3px; border-radius: 2px; background: #4a525c; font-weight: 700; text-decoration: none; }
+  .tree .can .label { border-color: #fff; }
+  .tree .got .label { border-color: #f2c14e; }
+  .tree .far .label { opacity: .75; }
+  .tree .gone .label { opacity: .35; }
+  .tree :is(.can, .next, .far) .label.new b { color: #7fd98c; }
+  #tree .tip { position: absolute; left: calc(100% + 9px); top: 50%; translate: 0 -50%; z-index: 4; display: none; width: 204px; padding: 8px 11px; background: #0d0f12; border: 1px solid #5b6470; border-radius: 3px; box-shadow: 0 8px 24px rgba(0,0,0,.6); color: #b7bfc9; font-size: 13px; line-height: 17px; text-align: left; white-space: normal; pointer-events: none; }
+  /* beside the panel, never over the tree */
+  #tree .talent .tip { left: calc(100% + 9cqw + 62px); }
+  #tree .talent .tip.middle { left: calc(100% + 39cqw + 62px); }
+  #tree .talent .tip.left { left: auto; right: calc(100% + 9cqw + 62px); }
+  #tree nav .tip { left: auto; right: calc(100% + 15px); width: auto; white-space: nowrap; }
+  #tree .gear .tip { left: calc(100% + 15px); }
+  #tree .tip > * { display: block; }
+  #tree .tip b { color: #f1f3f5; font-size: 14px; }
+  #tree .tip em { margin-top: 3px; color: #f2c14e; font-style: normal; font-weight: 600; }
+  #tree .far > .tip em, #tree .next > .tip em { color: #ff9d8d; }
+  #tree .gear .tip { top: auto; bottom: 0; translate: 0; }
+  #tree button:hover > .tip, #tree button:focus-visible > .tip { display: block; }
+  /* both of a pair, to read side by side */
+  #tree .row:hover .tip, #tree .row:has(:focus-visible) .tip { display: block; }
+  #tree .row:hover .talent, #tree .row:has(:focus-visible) .talent { z-index: 3; }
   #help h2 { margin: 0 0 4px; font-size: 14px; }
   #help p { margin: 0 0 5px; }
   #help-keys { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 2px 10px; }
@@ -230,9 +298,14 @@
   #link-news { position: fixed; z-index: 1; right: 4px; top: calc(var(--bar) + 3px); width: 224px; max-height: calc(100% - var(--bar) - 165px); overflow: auto; padding: 5px 7px; border-radius: 5px; border-left: 3px solid var(--gold); background: rgba(22,29,43,.96); font-size: 11px; }
   #link-news .close { float: right; padding: 0 5px; }
 
-  @media (min-height: 780px) and (min-width: 880px) {
-    .talent small { display: block; }
-    #talent-about { display: none; }
+  @media (max-width: 900px) {
+    /* no room beside the panel, so tips go above, and a pair's meet in the middle */
+    #tree .talent .tip { left: calc(50% - 30cqw); top: auto; bottom: calc(100% + 8px); translate: 0; }
+    #tree .talent .tip.left { left: auto; right: calc(50% - 30cqw); }
+    #tree .talent .tip.middle { left: 50%; translate: -50% 0; }
+    #tree .talent .tip.high { top: calc(100% + 20px); bottom: auto; }
+    #tree .gear .tip { left: auto; right: calc(100% + 9px); }
+    #tree nav .tip { right: auto; left: calc(100% + 9px); }
   }
   @media (max-width: 1120px) {
     #team-dots { display: none; }
@@ -256,7 +329,7 @@
     .team-level, #big-monster { display: none; }
   }
   @media (max-width: 680px) {
-    #speed, #levels { display: none; }
+    #levels { display: none; }
   }
 </style>
 </head>
@@ -270,6 +343,7 @@
   <b id="sight" hidden></b>
   <span class="spring"></span>
   <span id="boost"></span>
+  <b id="wave" title="Monsters coming for your base. The minimap shows where from"></b>
   <span id="big-monster" class="amount"><i class="icon monster"></i><b></b></span>
   <b id="clock"></b>
   <button id="teams-button" title="Both Teams, and gifts" aria-expanded="false" aria-controls="teams"><span class="word">Teams</span><span id="team-dots"></span></button>
@@ -280,6 +354,7 @@
 <aside id="teams" class="panel" hidden><div id="foes"></div><div id="mates"></div></aside>
 <div id="todo" class="in-match"></div>
 <canvas id="minimap" class="in-match" width="208" height="130"></canvas>
+<div id="training" class="in-match" hidden></div>
 <div id="offers" class="in-match panel" hidden></div>
 <footer id="dock" class="in-match panel">
   <div id="champion"><div class="bar"><div id="health-fill"></div><span id="health-text"></span></div><span id="carrying"></span></div>
@@ -293,18 +368,20 @@
   <h2>How to play</h2>
   <p>Destroy the other Team's Core. Everyone picks a hero for their Champion in the lobby, each with its own abilities and Hero talents, and spends points in three Branches: Hero, Army and Engineer. Each Level gives a point.</p>
   <p><b>Earning.</b> Every item a building makes gives 5 XP, at every step of a chain, and no gold. A Gold Mine gives gold and 10 XP. Kills give gold and XP, and hits give nothing. The earner keeps half, and the other half is shared over the Team.</p>
+  <p><b>Army.</b> Your Core trains Units from the start: one of each kind at a time, for the whole Team, so a second Grunt waits its turn. What's training shows above the minimap. Click it there, or click the Core, to cancel yours. A Barracks (K) trains more at once. New Units go to your Rally point (Y).</p>
   <p><b>Factories.</b> Put a Quarry on rock, then drag Belts from it to a Masonry, and from there to your Core. A Lumber Camp beside a forest and a Sawmill do the same for planks. Green arrows are inputs and orange are outputs. Build only on free tiles your Team can see, and never on a forest.</p>
   <p><b>Items.</b> What's in a building you remove goes into your inventory, which holds 20. If it doesn't fit, it can't be removed. <b>I</b> opens it. Click any of your Team's buildings to see inside it, and drag between the two: coal into a Smelter, say, or iron out of it. Your Champion carries it there. Or right-click a building to hand in everything it takes. What's in a destroyed building lands on the ground: right-click it to pick it up.</p>
   <p><b>Walls</b> are made of stone in your inventory (I), beside your Core or a Storage. Carry them, and drag to set them down anywhere near your Champion (L). Remove one that isn't damaged to take it up again.</p>
   <p><b>More factory.</b> A Splitter shares a line out. An Underpass lets two lines cross. A Fletcher makes arrows for Archer Towers. Destroyed buildings leave Wreckage: click it and press Repair, or right-click it with your Champion.</p>
   <p><b>Metal.</b> An Iron Mine and a Coal Pit feed a Smelter, which makes iron. From there: a Weaponsmith (weapons), a Gearworks then a Siege Works (siege parts), a Shellworks (shells for Cannon Towers), or a Steelworks then an Armorer (armor plates). Machines that work metal burn coal or logs, and stop without either. A log burns half as long. Point at one in the Factory menu to see what it takes and where it goes.</p>
   <p><b>The big monster</b> comes to the middle at 3:00, and again 3 minutes after it dies. Whoever kills it gets gold, XP, goods, a damage boost and, for a minute, 30% more damage to buildings, and a Trophy for good if a Champion is near. <b>Gear</b> is bought on the talent screen. Level 2 and up needs a Forge, and iron and what it becomes. Giants, Outriders, Shieldbearers, Catapults and Trebuchets need made goods too: your Team starts with a few. <b>Trebuchets</b> break a base from beyond its Towers, but throw further than they see.</p>
+  <p><b>Waves</b> of monsters set out for both bases at 4:00 and every 4 minutes after, more and stronger each time. You are told 30 seconds before, and the minimap shows where yours comes from. They break what is near their way, though never Belts, and then your Core. Kills pay as any monster does.</p>
   <dl id="help-keys">
     <dt>Right-click</dt><dd>move, attack, help build or repair, hand in, pick up</dd>
     <dt>Q W E R</dt><dd>abilities, toward the mouse</dd>
     <dt>R while placing</dt><dd>turns what you're placing</dd>
     <dt>B / D / V / I</dt><dd>Build, Factory, Army and what you carry. Their letters work while open</dd>
-    <dt>Tab</dt><dd>talents. 1 to 6 buys while it's open</dd>
+    <dt>Tab</dt><dd>talents. 1 or 2 buys while it's open</dd>
     <dt>1 / 2 / 3</dt><dd>Champion, army, Builders</dd>
     <dt>Ctrl+4 to 9</dt><dd>save a group</dd>
     <dt>A / S</dt><dd>attack-move, stop</dd>

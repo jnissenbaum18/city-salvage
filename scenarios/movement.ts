@@ -20,8 +20,9 @@ export const movement: Scenarios = {
     const world = peaceful(openWorld([person(0), person(0), person(0), person(0), person(0), person(1), person(1), person(1), person(1), person(1)]))
     for (let i = 0; i < 5; i++) {
       const [a, b] = [champion(world, i), champion(world, i + 5)]
-      near('mirrored x', a.x + b.x, WORLD.width, 1e-6)
-      near('mirrored y', a.y + b.y, WORLD.height, 1e-6)
+      const { width, height } = worldSize(world.map)
+      near('mirrored x', a.x + b.x, width, 1e-6)
+      near('mirrored y', a.y + b.y, height, 1e-6)
       check('standing on free ground', canStand(world.terrain, a, radius) && canStand(world.terrain, b, radius))
     }
   },
@@ -239,7 +240,8 @@ export const movement: Scenarios = {
 
   'on real maps it reaches every Node, Camp and the other Core, never inside rock': () => {
     for (let seed = 0; seed < 12; seed++) {
-      const world = peaceful(createWorld(seed, [person(0), person(1)]))
+      // the bigger map is for a bigger Team. The rest of it stays at home
+      const world = peaceful(createWorld(seed, [person(0), person(1), ...(seed % 3 === 2 ? [person(0), person(0)] : [])]))
       const match = matchFrom(world)
       const it = champion(world, 0)
       put(champion(world, 1), { x: 20, y: 20 })
@@ -284,10 +286,11 @@ export const movement: Scenarios = {
     for (let seed = 0; seed < 8; seed++) {
       const players = [person(0), person(0), person(0), person(1), person(1), person(1)]
       const world = peaceful(createWorld(seed, players))
+      const { width, height } = worldSize(world.map)
       const match = matchFrom(world)
       const random = createRandom(seed + 1000)
       for (let tick = 0; tick < 1500; tick++) {
-        if (tick % 40 === 0) players.forEach((_, i) => match.send(i as PlayerId, { type: 'move', to: { x: random.whole(0, WORLD.width), y: random.whole(0, WORLD.height) } }))
+        if (tick % 40 === 0) players.forEach((_, i) => match.send(i as PlayerId, { type: 'move', to: { x: random.whole(0, width), y: random.whole(0, height) } }))
         match.tick()
         players.forEach((_, i) => check(`Player ${i} on free ground, map ${seed}`, canStand(world.terrain, champion(world, i), radius)))
       }

@@ -24,10 +24,12 @@ import type { SelectionBox } from './input.ts'
 import { drawItem } from './item-shapes.ts'
 import { bodyRole, heightOf, NODE_COLOR, ownerLook, SLANT, sideLook } from './look.ts'
 import type { Motion } from './motion.ts'
+import { drawTraining } from './training.ts'
 import { dot, flag, label, shadow, stroke, type G } from './paint.ts'
 import { preview } from './placing.ts'
 import type { Selection } from './selection.ts'
 import { beginFrame, isSimple } from './stamps.ts'
+import { drawWaveDue, drawWaveOnMinimap } from './wave-marks.ts'
 
 export type Scene = {
   known: Known
@@ -136,6 +138,7 @@ export function drawMatch(g: G, scene: Scene): void {
   scene.effects.draw(g, now)
   for (const { entity, at } of [...flat, ...tall]) drawAbove(g, entity, at, scene)
   drawBigMonsterDue(g, scene)
+  drawWaveDue(g, known, now)
   drawRally(g, scene)
   drawAim(g, scene)
 
@@ -295,6 +298,7 @@ function drawAbove(g: G, entity: Seen, at: Point, { known, selection }: Scene): 
     const wrong = whatsWrong(entity)
     if (wrong) label(g, wrong, at.x, top - 6, '#ffcf6e', 11)
   }
+  if (building) drawTraining(g, view, entity, top - 2)
   if (!champion) return
   const owner = view.players.find((p) => p.id === entity.owner)
   if (!owner) return
@@ -346,7 +350,8 @@ function drawFlying(g: G, { known, viewAt, now }: Scene): void {
 function drawRally(g: G, { known, selection, mode }: Scene): void {
   const { view } = known
   const mine = view.entities.filter((e) => e.owner === view.you.player && selection.has(e.id))
-  if (mode?.aim !== 'rally' && !mine.some((e) => bodyRole(e.kind) === 'army' || e.kind === 'barracks')) return
+  const core = view.entities.some((e) => e.kind === 'core' && e.team === view.you.team && selection.has(e.id))
+  if (mode?.aim !== 'rally' && !core && !mine.some((e) => bodyRole(e.kind) === 'army' || e.kind === 'barracks')) return
   const at = mine.find((e) => e.inside?.rally)?.inside?.rally ?? view.you.rally
   flag(g, at.x, at.y * SLANT, 36, '#6dff9c', 20)
   label(g, 'Rally', at.x, at.y * SLANT + 14, '#c9ffdc', 11)
@@ -470,6 +475,7 @@ export function drawMinimap(g: G, scene: Scene): void {
     g.arc(width / 2, height / 2, 5 + ((scene.now / 120) % 7), 0, Math.PI * 2)
     g.stroke()
   }
+  drawWaveOnMinimap(g, known, scale, scene.now)
   for (const { at } of scene.effects.alarms(scene.now)) {
     g.strokeStyle = '#ff3b28'
     g.lineWidth = 2

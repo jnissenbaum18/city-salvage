@@ -1,131 +1,144 @@
 // A new map every match, always the same for both Teams.
 
 import type { Area, Point } from '../basics.ts'
-import { MAP, type NodeKind } from '../content/map.ts'
+import { BIG_FROM, BIG_MAP, MAP, type MapPlan, type NodeKind } from '../content/map.ts'
 import type { Random } from '../random.ts'
+import type { Grid } from './shape.ts'
 import { connected, createTerrain } from './terrain.ts'
 import type { Camp, GameMap, MapNode } from './types.ts'
 
 const ATTEMPTS = 500
 const TRIES_PER_SPOT = 120
 
-export function generateMap(random: Random): GameMap {
+/** How big the map is follows how many Players the bigger Team has. */
+export function generateMap(random: Random, biggestTeam: number): GameMap {
+  const plan = biggestTeam >= BIG_FROM ? BIG_MAP : MAP
   for (let i = 0; i < ATTEMPTS; i++) {
-    const map = attempt(random)
+    const map = attempt(random, plan)
     if (map && connected(map, createTerrain(map))) return map
   }
   throw new Error("Couldn't make a map")
 }
 
 /** The same area for the other Team: the map turned half round. */
-export const turned = <T extends Area>(area: T): T => ({ ...area, x: MAP.width - area.x - area.w, y: MAP.height - area.y - area.h })
+export const turned = <T extends Area>(grid: Pick<Grid, 'width' | 'height'>, area: T): T => ({ ...area, x: grid.width - area.x - area.w, y: grid.height - area.y - area.h })
 
 export const touches = (a: Area, b: Area, gap = 0): boolean =>
   a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap
 
 const middle = (a: Area): Point => ({ x: a.x + a.w / 2, y: a.y + a.h / 2 })
 const between = (a: Area, b: Area): number => Math.hypot(middle(a).x - middle(b).x, middle(a).y - middle(b).y)
+/** How much room there is between two areas. */
+const roomBetween = (a: Area, b: Area): number => Math.hypot(Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w), Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h))
 
-function attempt(random: Random): GameMap | null {
+function attempt(random: Random, plan: MapPlan): GameMap | null {
+  const other = <T extends Area>(area: T): T => turned(plan, area)
   const flip = random.next() < 0.5
   const swap = random.next() < 0.5
-  const atHome = <T extends Area>(a: T): T => (flip ? { ...a, y: MAP.flipAround - a.y - a.h } : a)
+  const atHome = <T extends Area>(a: T): T => (flip ? { ...a, y: plan.flipAround - a.y - a.h } : a)
 
   const used: Area[] = []
-  const use = (area: Area) => { used.push(area, turned(area)) }
+  const use = (area: Area) => { used.push(area, other(area)) }
   const nodes: MapNode[] = []
   const addNode = (kind: NodeKind, area: Area, contested = false) => {
     const { x, y, w, h } = area
     nodes.push({ kind, x, y, w, h, contested })
   }
 
-  use(MAP.home)
-  for (const choices of MAP.homeGold) addNode('gold', atHome({ ...random.pick<Point>(choices), w: 2, h: 2 }))
-  addNode(swap ? 'forest' : 'rock', atHome({ ...MAP.homeRock }))
-  addNode(swap ? 'rock' : 'forest', atHome({ ...MAP.homeForest }))
-  addNode('iron', atHome({ ...MAP.homeIron }))
-  addNode('coal', atHome({ ...MAP.homeCoal }))
+  use(plan.home)
+  for (const choices of plan.homeGold) addNode('gold', atHome({ ...random.pick(choices), w: 2, h: 2 }))
+  addNode(swap ? 'forest' : 'rock', atHome({ ...plan.homeRock }))
+  addNode(swap ? 'rock' : 'forest', atHome({ ...plan.homeForest }))
+  addNode('iron', atHome({ ...plan.homeIron }))
+  addNode('coal', atHome({ ...plan.homeCoal }))
 
-  for (const piece of random.pick<readonly (Area & { kind: NodeKind })[]>(MAP.contested)) {
+  for (const piece of random.pick(plan.contested)) {
     addNode(piece.kind, piece, true)
     use(piece)
   }
 
   /** A free place on this Team's side, the given distance from its Core. */
   const findSpot = (w: number, h: number, gap: number, from = 0, to = Infinity): Area | null => {
-    for (let i = 0; i < TRIES_PER_SPOT; i++) {
-      const spot = { x: random.whole(MAP.edge, MAP.furthestX), y: random.whole(MAP.edge, MAP.height - MAP.edge - h), w, h }
-      const own = between(spot, MAP.core)
+    let best: Area | null = null
+    let mostRoom = -1
+    let found = 0
+    for (let i = 0; i < TRIES_PER_SPOT && found < plan.emptiestOf; i++) {
+      const spot = { x: random.whole(plan.edge, plan.furthestX), y: random.whole(plan.edge, plan.height - plan.edge - h), w, h }
+      const own = between(spot, plan.core)
       if (own <= from || own >= to) continue
-      if (own >= between(spot, turned(MAP.core)) - MAP.ownSide) continue
-      if (between(spot, { x: MAP.width / 2, y: MAP.height / 2, w: 0, h: 0 }) <= MAP.middleClear) continue
-      if (spot.x + w > MAP.width - MAP.edge) continue
+      if (own >= between(spot, other(plan.core)) - plan.ownSide) continue
+      if (between(spot, { x: plan.width / 2, y: plan.height / 2, w: 0, h: 0 }) <= plan.middleClear) continue
+      if (spot.x + w > plan.width - plan.edge) continue
       // far enough from everything placed, and from its own twin on the other side
-      if (touches(spot, turned(spot), gap) || used.some((u) => touches(spot, u, gap))) continue
-      use(spot)
-      return spot
+      if (touches(spot, other(spot), gap) || used.some((u) => touches(spot, u, gap))) continue
+      found++
+      const room = Math.min(...used.map((u) => roomBetween(spot, u)))
+      if (room <= mostRoom) continue
+      best = spot
+      mostRoom = room
     }
-    return null
+    if (best) use(best)
+    return best
   }
 
-  const expansion = findSpot(2, 2, 2, MAP.expansion.from, MAP.expansion.to)
+  const expansion = findSpot(2, 2, 2, plan.expansion.from, plan.expansion.to)
   if (!expansion) return null
   addNode('gold', expansion)
-  const storage = storageSpot(expansion, [...nodes, ...nodes.map(turned)])
+  const storage = storageSpot(plan, expansion, [...nodes, ...nodes.map(other)])
   if (!storage) return null
   use(storage)
 
-  for (const { kind, w, h, from, to } of MAP.outer) {
+  for (const { kind, w, h, from, to } of plan.outer) {
     const spot = findSpot(w, h, 2, from, to)
     if (!spot) return null
     addNode(kind, spot)
   }
 
   const camps: Camp[] = []
-  for (const kind of MAP.camps) {
-    const spot = findSpot(3, 3, 2, MAP.campFromCore)
+  for (const kind of plan.camps) {
+    const spot = findSpot(3, 3, 2, plan.campFromCore)
     if (!spot) return null
     camps.push({ kind, x: spot.x + 1, y: spot.y + 1 })
   }
 
   const rocks: Area[] = []
-  for (let i = random.whole(MAP.rockCount.fewest, MAP.rockCount.most); i > 0; i--) {
-    const { w, h } = random.pick<{ w: number; h: number }>(MAP.rockShapes)
+  for (let i = random.whole(plan.rockCount.fewest, plan.rockCount.most); i > 0; i--) {
+    const { w, h } = random.pick(plan.rockShapes)
     const spot = findSpot(w, h, 3)
     if (spot) rocks.push(spot)
   }
-  if (rocks.length < MAP.rockCount.needed) return null
+  if (rocks.length < plan.rockCount.needed) return null
 
-  for (const { kind, w, h, from, to } of MAP.extra) {
+  for (const { kind, w, h, from, to } of plan.extra) {
     const spot = findSpot(w, h, 2, from, to)
     if (spot) addNode(kind, spot)
   }
 
-  for (const kind of MAP.moreCamps) {
-    const spot = findSpot(3, 3, 1, MAP.campFromCore)
+  for (const kind of plan.moreCamps) {
+    const spot = findSpot(3, 3, 1, plan.campFromCore)
     if (spot) camps.push({ kind, x: spot.x + 1, y: spot.y + 1 })
   }
 
   return {
-    width: MAP.width,
-    height: MAP.height,
-    tile: MAP.tile,
-    cores: [{ ...MAP.core, team: 0 }, { ...turned(MAP.core), team: 1 }],
-    nodes: nodes.flatMap((n) => [n, turned(n)]),
-    rocks: rocks.flatMap((r) => [r, turned(r)]),
-    camps: camps.flatMap((c) => [c, { ...c, x: MAP.width - 1 - c.x, y: MAP.height - 1 - c.y }]),
+    width: plan.width,
+    height: plan.height,
+    tile: plan.tile,
+    cores: [{ ...plan.core, team: 0 }, { ...other(plan.core), team: 1 }],
+    nodes: nodes.flatMap((n) => [n, other(n)]),
+    rocks: rocks.flatMap((r) => [r, other(r)]),
+    camps: camps.flatMap((c) => [c, { ...c, x: plan.width - 1 - c.x, y: plan.height - 1 - c.y }]),
   }
 }
 
 /** Somewhere for the Storage that makes the expansion reachable. */
-function storageSpot(expansion: Area, taken: Area[]): Area | null {
-  const rule = MAP.expansion
+function storageSpot(plan: MapPlan, expansion: Area, taken: Area[]): Area | null {
+  const rule = plan.expansion
   let best: Area | null = null
   let bestAway = Infinity
-  for (let y = MAP.edge; y < MAP.height - MAP.edge - 1; y++) {
-    for (let x = MAP.edge; x < MAP.storageFurthestX; x++) {
+  for (let y = plan.edge; y < plan.height - plan.edge - 1; y++) {
+    for (let x = plan.edge; x < plan.storageFurthestX; x++) {
       const spot = { x, y, w: 2, h: 2 }
-      const fromCore = between(spot, MAP.core)
+      const fromCore = between(spot, plan.core)
       const away = between(spot, expansion)
       if (fromCore < rule.storageFrom || fromCore > rule.storageTo) continue
       if (away < rule.storageNearest || away > rule.storageFurthest || away >= bestAway) continue

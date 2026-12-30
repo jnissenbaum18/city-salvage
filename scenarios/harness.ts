@@ -36,6 +36,7 @@ export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed 
   const world = createWorld(seed, players)
   world.map.rocks = []
   world.camps = []
+  world.waves.nextAt = Infinity
   for (const [id, entity] of world.entities) if (entity.shape === 'body' && !isHero(entity.kind)) world.entities.delete(id)
   refreshTerrain(world)
   return world
@@ -44,6 +45,7 @@ export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed 
 /** A world for walking in: nothing in it hurts anything. */
 export function peaceful(world: World): World {
   world.camps = []
+  world.waves.nextAt = Infinity
   for (const [id, entity] of world.entities) {
     if (entity.shape === 'body' && !isHero(entity.kind)) world.entities.delete(id)
     else if (kindOf(entity.kind).attack) entity.readyAt = Infinity
@@ -63,6 +65,7 @@ export const put = (at: Body, to: Point): void => {
   at.y = to.y
   at.post = { x: to.x, y: to.y }
 }
+/** Of the map for up to two a Team. On the bigger one it's only a place. */
 export const MIDDLE: Point = { x: WORLD.width / 2, y: WORLD.height / 2 }
 export const away = distance
 

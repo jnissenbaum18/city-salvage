@@ -21,7 +21,7 @@ import { canStand } from '../map/terrain.ts'
 import type { GameMap } from '../map/types.ts'
 import { groundFor, type Body, type Building, type Entity, type World } from '../world.ts'
 import { canWorkOn, findJob, nearestSite, needsWork, workOn } from './building.ts'
-import { inReach, isEnemy, strike } from './combat.ts'
+import { inReach, isEnemy, keepsToItself, strike } from './combat.ts'
 import { gapTo, SAME, snap, wins } from './geometry.ts'
 import { handIn, pickUp, reachesInto, trade } from './inventory.ts'
 import { halt, type Trip } from './movement.ts'
@@ -373,7 +373,7 @@ export function fight(world: World, body: Body, target: Entity, trips: Trip[]): 
 }
 
 /** The nearest place beside a building. Past a tile's width out, so it's free ground unless something else is there. */
-function besideBuilding(map: GameMap, body: Body, building: { kind: BuildingKind; x: number; y: number }): Point {
+export function besideBuilding(map: GameMap, body: Body, building: { kind: BuildingKind; x: number; y: number }): Point {
   const out = (buildingOf(building.kind).size * map.tile) / 2 + bodyOf(body.kind).radius + 2
   return {
     x: Math.min(building.x + out, Math.max(building.x - out, body.x)),
@@ -398,7 +398,7 @@ function lookForFight(world: World, body: Body, team: TeamId): Entity | null {
     if (Math.abs(other.x - body.x) > widest || Math.abs(other.y - body.y) > widest) continue
     const gap = gapTo(world.map, body, other)
     if (gap > within) continue
-    if (other.team === null && !champion && idle && gap >= FIGHT.monsterNear && world.tick - other.hitAt > ticks(FIGHT.monsterHitWithin)) continue
+    if (keepsToItself(other) && !champion && idle && gap >= FIGHT.monsterNear && world.tick - other.hitAt > ticks(FIGHT.monsterHitWithin)) continue
     if (!canSee(world.map, known, other)) continue
     const score = gap + dislike(prefers, other)
     if (score < bestScore - SAME || (best && score <= bestScore + SAME && wins(other, best, known.forward))) {
