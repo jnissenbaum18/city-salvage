@@ -10,6 +10,7 @@ import { tickBehavior } from './systems/behavior.ts'
 import { finishSites, tickSelfRepair } from './systems/building.ts'
 import { tickChampions, tickMedics, tickRaiders } from './systems/champions.ts'
 import { landHits } from './systems/combat.ts'
+import { tickRings } from './systems/gear.ts'
 import { tickEconomy } from './systems/economy.ts'
 import { tickFactory } from './systems/factory.ts'
 import { fillCamp, tickBigMonster, tickCamps, tickMonsters } from './systems/monsters.ts'
@@ -107,6 +108,7 @@ export function matchFrom(world: World): Match {
       setOff(world, trips)
       tickMovement(world)
       tickFlying(world)
+      tickRings(world)
       landHits(world)
       finishSites(world)
       tickSelfRepair(world)

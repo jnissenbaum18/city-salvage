@@ -91,15 +91,15 @@ The Player who gets the kept half of an XP reward: the owner of the building tha
 _Avoid_: Item owner, producer tag
 
 **Gear**:
-A Champion's weapon and armor levels: the best the Shop has. They cost goods as well as gold, have places of their own, and can't be sold.
-_Avoid_: Items, loadout
+What makes a Champion stronger, bought and combined at the Shop. It's basic, middle or top, and each of the last two is made of two others. A Champion holds four pieces and keeps them when it dies.
+_Avoid_: Item (that's what a Belt carries), Relic, loadout, weapon and armor levels
 
 **Relic**:
-Something that makes a Champion stronger, bought with gold at the Shop. A Champion holds up to six, one of each, and keeps them when it dies. A few have an ability of their own.
-_Avoid_: Item (that's what a Belt carries), artifact, trinket, Gear (that's the weapon and armor)
+What strong Camps drop, to be carried to the Core, where it helps a whole Team make top Gear. Not built yet.
+_Avoid_: Gear (that's what the Shop sells), artifact, trinket
 
 **Shop**:
-Where Gear and Relics are bought, and Relics sold. It's at a Team's own Core, for a Champion beside it, and can be looked at from anywhere.
+Where Gear is bought, combined and sold. It's at a Team's own Core, for a Champion beside it, and can be looked at from anywhere.
 _Avoid_: Store (that's a Team's goods), market
 
 **Trophy**:
@@ -207,7 +207,7 @@ The heaviest defense, which fires only while it holds shells. Its shots burst.
 _Avoid_: Turret, Mortar
 
 **Forge**:
-The building that lets the whole Team buy better Gear.
+The building that lets the whole Team buy top Gear.
 _Avoid_: Fabricator
 
 **Inventory**:

@@ -1,5 +1,5 @@
 // Champions' abilities. Q and W come with the hero, and E and R are bought as talents (content/heroes.ts).
-// The last few come with a Relic (content/relics.ts).
+// The last few are the buttons of a Champion's Gear, and live with it (content/gear.ts).
 // `power` and the like multiply the Champion's own damage. Distances are pixels and times are seconds.
 //
 // The first six have rules of their own. The rest are made of the same few parts, so a new one is a line here:
@@ -8,6 +8,7 @@
 //   where and when                           at its Champion, or up to `place` away, after `delay`, and again every `every` for `lasts`
 //   as something else                        a bolt (`speed`, `travel`), a jump, a trap (`trigger`), or something that stands there (`summons`)
 
+import { GEAR_ABILITIES, type GearAbility } from './gear.ts'
 import type { BodyKind } from './kinds.ts'
 import type { TalentId } from './talents.ts'
 
@@ -103,7 +104,7 @@ export type MadeKind =
   | 'piercingShot' | 'snare' | 'vault' | 'quickstep' | 'barrage' | 'deadeye'
   | 'mendingBolt' | 'mire' | 'quicken' | 'lifeline' | 'sanctuary' | 'secondDawn'
   | 'turret' | 'repairPulse' | 'overclock' | 'shockMine' | 'mortar' | 'magneticStorm'
-  | 'drink' | 'ward' | 'blink'
+  | GearAbility
 
 export const MADE: Readonly<Record<MadeKind, Made>> = {
   // Bulwark
@@ -210,19 +211,7 @@ export const MADE: Readonly<Record<MadeKind, Made>> = {
     about: 'A storm holds a place for 4 seconds, hurting and slowing enemies in it',
   },
 
-  // Relics
-  drink: {
-    name: 'Drink', cooldown: 45, aimed: false, use: 'heal', radius: 1, healShare: 0.3,
-    about: 'Get back 30% of your health at once',
-  },
-  ward: {
-    name: 'Ward', cooldown: 45, aimed: false, use: 'rally', radius: 1, barrier: 0.2, lasts: 5,
-    about: 'A barrier takes damage worth 20% of your health, for 5 seconds',
-  },
-  blink: {
-    name: 'Blink', cooldown: 50, aimed: true, use: 'flee', jump: 200,
-    about: 'Jump toward the mouse, over anything in the way',
-  },
+  ...GEAR_ABILITIES,
 }
 
 export type OwnKind = keyof typeof OWN_RULES

@@ -41,6 +41,10 @@ export function createTips(box: HTMLElement) {
       x = all.left - GAP - width
       y = at.bottom - height
     }
+    if (side === 'right') {
+      x = all.right + GAP
+      y = at.top
+    }
     const inside = (value: number, size: number, room: number): number => Math.round(Math.max(4, Math.min(value, room - size - 4)))
     box.style.transform = `translate(${inside(x, width, innerWidth)}px, ${inside(y, height, innerHeight)}px)`
   }

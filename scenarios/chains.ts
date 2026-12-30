@@ -1,8 +1,10 @@
 // Iron, coal and what they become. And rules that every recipe has to keep, whichever is added next.
 
+import { GEAR_IDS } from '../src/sim/content/gear.ts'
 import { GOODS, isGood, ITEMS, type Item } from '../src/sim/content/items.ts'
 import { BODIES, BUILDING_KINDS, CARRIED, placedBy, BUILDINGS, buildingOf, kindOf, TRAINABLE, type BuildingKind } from '../src/sim/content/kinds.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
+import { dealFor } from '../src/sim/shared/shop.ts'
 import { layBelts, wayRound, type LineWorld } from '../src/sim/shared/routes.ts'
 import { portsOf, type Tile } from '../src/sim/shared/tiles.ts'
 import { itemsIn } from '../src/sim/systems/inventory.ts'
@@ -34,7 +36,7 @@ export const chains: Scenarios = {
   },
 
   'every good is spent on something': () => {
-    const gear = [...TUNING.gear.prices.weapon, ...TUNING.gear.prices.armor] as Partial<Record<string, number>>[]
+    const gear = GEAR_IDS.map((id) => dealFor([], id).price)
     for (const good of GOODS)
       check(good, [...TRAINABLE, ...BUILDING_KINDS].some((kind) => kindOf(kind).cost?.[good]) || gear.some((price) => price[good]))
   },

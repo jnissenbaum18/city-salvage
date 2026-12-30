@@ -3,11 +3,11 @@
 import { ticks, type Point, type TeamId } from '../basics.ts'
 import { ABILITIES } from '../content/abilities.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind, type Kind } from '../content/kinds.ts'
-import type { Gain } from '../content/relics.ts'
+import type { Gain, Held } from '../content/gear.ts'
 import { TUNING } from '../content/tuning.ts'
 import type { TalentId } from '../content/talents.ts'
 import { marksOn } from '../shared/looks.ts'
-import { gainOf } from '../shared/relics.ts'
+import { effectOf, gainOf } from '../shared/gear.ts'
 import { trainingSpeed } from '../shared/training.ts'
 import type { Body, Building, Entity, Job, Player, Team, World } from '../world.ts'
 
@@ -26,7 +26,11 @@ export const ownerOf = (world: World, thing: { owner: Player['id'] | null }): Pl
 export const picked = (world: World, thing: { owner: Player['id'] | null }, talent: TalentId): boolean =>
   ownerOf(world, thing)?.picks.includes(talent) === true
 
-const relicGain = (world: World, champion: Body, gain: Gain): number => gainOf(ownerOf(world, champion)?.relics ?? [], gain)
+/** What a Champion has on. Nothing else wears any, whoever owns it. */
+export const gearOf = (world: World, thing: Entity): readonly Held[] =>
+  thing.shape === 'body' && bodyOf(thing.kind).role === 'champion' ? (ownerOf(world, thing)?.gear ?? []) : []
+
+const fromGear = (world: World, champion: Body, gain: Gain): number => gainOf(gearOf(world, champion), gain)
 
 export const isBuilt = (building: Building): boolean => building.built >= 1
 
@@ -53,8 +57,7 @@ export function maxHealthOf(world: World, thing: Entity): number {
     let health = stats.health * (1 + GROWTH.championHealth * (owner.level - 1))
     if (owner.picks.includes('brawler')) health *= GROWTH.brawlerHealth
     if (owner.picks.includes('thickPlate')) health *= GROWTH.thickPlate
-    health *= 1 + TUNING.gear.eachLevel * owner.gear.armor
-    health *= 1 + gainOf(owner.relics, 'health')
+    health *= 1 + gainOf(owner.gear, 'health')
     return health
   }
   // a turret grows with whoever put it there
@@ -94,7 +97,7 @@ export function damageOf(world: World, thing: Entity): number {
   }
   if (bodyOf(thing.kind).role === 'champion' && owner) {
     const sharp = owner.picks.includes('sharpshooter') ? GROWTH.sharpshooterDamage : owner.picks.includes('thornStaff') ? GROWTH.thornStaff : 1
-    return damage * (1 + GROWTH.championDamage * (owner.level - 1)) * sharp * (1 + TUNING.gear.eachLevel * owner.gear.weapon) * (1 + gainOf(owner.relics, 'damage')) * fromWins
+    return damage * (1 + GROWTH.championDamage * (owner.level - 1)) * sharp * (1 + gainOf(owner.gear, 'damage')) * fromWins
   }
   if (bodyOf(thing.kind).role === 'turret' && owner) return damage * (1 + GROWTH.championDamage * (owner.level - 1)) * fromWins
   return damage * fromTeam * (picked(world, thing, 'elite') ? GROWTH.elite : 1) * fromWins
@@ -132,7 +135,7 @@ export function rateOf(world: World, thing: Entity): number {
   if (thing.rageUntil > world.tick) rate *= ABILITIES.rage.rate
   const { role } = bodyOf(thing.kind)
   if (role === 'turret' && picked(world, thing, 'rapidTurrets')) rate *= GROWTH.rapidTurrets
-  if (role === 'champion') rate *= 1 + relicGain(world, thing, 'rate')
+  if (role === 'champion') rate *= 1 + fromGear(world, thing, 'rate')
   return rate
 }
 
@@ -141,7 +144,8 @@ export function speedOf(world: World, body: Body): number {
   const { speed, role } = bodyOf(body.kind)
   let now = speed
   if (role === 'champion' && picked(world, body, 'dash')) now *= GROWTH.dashSpeed
-  if (role === 'champion') now *= 1 + relicGain(world, body, 'speed')
+  if (role === 'champion') now *= 1 + fromGear(world, body, 'speed')
+  if (body.strideUntil > world.tick) now *= 1 + (effectOf(gearOf(world, body), 'stride')?.faster ?? 0)
   if (role === 'army' && picked(world, body, 'raiders')) now *= GROWTH.raidersSpeed
   if (body.cryUntil > world.tick) now *= ABILITIES.warCry.haste
   if (body.slowUntil > world.tick) now *= TUNING.fight.slowedSpeed

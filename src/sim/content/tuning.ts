@@ -280,25 +280,6 @@ export const TUNING = {
     breaking: { seconds: 60, times: 1.3 },
     trophy: { within: 500, damage: 0.06, most: 4 },
   },
-  gear: {
-    /** Weapon or armor, each level. */
-    eachLevel: 0.15,
-    /** By level. Each is made of what's further along a chain. */
-    prices: {
-      weapon: [{ gold: 90, stone: 20 }, { gold: 180, iron: 15 }, { gold: 240, iron: 10, weapons: 12 }, { gold: 280, steel: 12, weapons: 12 }],
-      armor: [{ gold: 90, planks: 20 }, { gold: 180, iron: 15 }, { gold: 240, iron: 10, plates: 12 }, { gold: 280, steel: 12, plates: 12 }],
-    },
-    /** Up to here needs no Forge. */
-    withoutForge: 1,
-  },
-  /** Gear and Relics (content/relics.ts) are bought and sold with a Champion this near its Core. */
-  shop: {
-    within: 260,
-    /** How many Relics a Champion holds. Gear has places of its own. */
-    holds: 6,
-    /** The share of what was paid that selling one gives back. */
-    sellsFor: 0.5,
-  },
   loot: 8,
   healer: { below: 0.97, walksFor: 300, closeBy: 0.7 },
   kite: { unless: 0.15, meleeReach: 100, within: 120, step: 30 },

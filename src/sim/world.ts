@@ -7,7 +7,7 @@ import { abilitiesFor, HERO, type HeroKind } from './content/heroes.ts'
 import { eachGood, type Counts, type Good, type Item } from './content/items.ts'
 import { bodyOf, buildingOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
 import type { CampKind } from './content/map.ts'
-import type { Held, RelicId } from './content/relics.ts'
+import type { GearWait, Held } from './content/gear.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { WAVES } from './content/waves.ts'
@@ -16,7 +16,7 @@ import { standingSpot } from './map/paths.ts'
 import { areaCentre, createTerrain, tileCount, worldSize, type Terrain } from './map/terrain.ts'
 import type { GameMap } from './map/types.ts'
 import { createRandom } from './random.ts'
-import { priced, type GearKind, type Price } from './shared/prices.ts'
+import { priced, type Price } from './shared/prices.ts'
 import { areaOf, indexOf, onGrid, tilesOf, type Dir } from './shared/tiles.ts'
 import { isBuilt, lookOf, maxHealthOf, refreshHealth } from './systems/stats.ts'
 
@@ -88,6 +88,9 @@ export type Body = OnMap & {
   cryUntil: number
   rageUntil: number
   shieldUntil: number
+  /** From its Gear, after an ability: until when it walks faster, and its next attack is stronger. */
+  strideUntil: number
+  followUntil: number
   /** Damage a barrier still takes, and until when. */
   barrier: number
   barrierUntil: number
@@ -193,11 +196,10 @@ export type Player = {
   /** To spend on talents. */
   points: number
   picks: TalentId[]
-  /** Gear, Relics and the inventory outlive the Champion. */
-  gear: Record<GearKind, number>
-  relics: Held[]
-  /** The tick each Relic's ability is ready. It outlasts selling the Relic, or buying it back would skip the wait. */
-  relicReady: Partial<Record<RelicId, number>>
+  /** Gear and the inventory outlive the Champion. */
+  gear: Held[]
+  /** The tick each thing it does by a button or by itself is ready. It outlasts the Gear, or selling or combining it would skip the wait. */
+  gearReady: Partial<Record<GearWait, number>>
   inventory: Counts
   /** Where their new Army Units go. */
   rally: Point
@@ -426,9 +428,8 @@ export function createWorld(
       gold: TUNING.start.gold,
       points: 1,
       picks: [],
-      gear: { weapon: 0, armor: 0 },
-      relics: [],
-      relicReady: {},
+      gear: [],
+      gearReady: {},
       inventory: {},
       champion: 0 as EntityId,
       rally: fromCore(world, team, TUNING.rally.ahead, TUNING.rally.aside[place]!),
@@ -511,6 +512,8 @@ export function addBody(world: World, kind: BodyKind, team: Side, owner: PlayerI
     cryUntil: 0,
     rageUntil: 0,
     shieldUntil: 0,
+    strideUntil: 0,
+    followUntil: 0,
     barrier: 0,
     barrierUntil: 0,
     domeUntil: 0,

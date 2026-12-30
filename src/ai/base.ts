@@ -7,8 +7,8 @@ import type { HeroKind } from '../sim/content/heroes.ts'
 import { BRANCHES, stepsOf, type Branch, type Talent } from '../sim/content/talents.ts'
 import { areaCentre } from '../sim/map/shape.ts'
 import { whyNotPlace } from '../sim/shared/placement.ts'
-import { addPrice, GEAR, gearPrice, priced, priceOf, repairPrice, whyShort, type Price } from '../sim/shared/prices.ts'
-import { shopperFrom, whyNotGear, whyNotRelic, type Shopper } from '../sim/shared/shop.ts'
+import { addPrice, priced, priceOf, repairPrice, whyShort, type Price } from '../sim/shared/prices.ts'
+import { goalFor, nextToward, shopperFrom, whyNotGear, type Shopper } from '../sim/shared/shop.ts'
 import { stepsIn, whyLocked, whyNotBuy, whyUntrainable, type Picks } from '../sim/shared/talents.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
 import { areaOf, centreOf, indexOf, tilesOf, type Tile } from '../sim/shared/tiles.ts'
@@ -317,17 +317,13 @@ const WANTED: readonly { kind: BodyKind; share: number; least: number }[] = [
   { kind: 'grunt', share: 1, least: 99 },
 ]
 
-/** What it would buy at the shop next. A Hero buys Gear, and anyone spends steel. Relics are for gold to spare. */
-function nextBuy({ mind }: Look, shopper: Shopper): Order | null {
-  for (const gear of GEAR) {
-    const price = gearPrice(gear, shopper.gear[gear])
-    // the rest of the Team's goods are for Units
-    if (!price || (mind.lean !== 'hero' && !price.steel && !price.iron)) continue
-    if (!whyNotGear(shopper, gear)) return { type: 'gear', gear }
-  }
-  const spare = mind.lean === 'hero' ? AI.shop.spareAsHero : AI.shop.spare
-  const relic = AI.shop.relics.find((it) => !whyNotRelic({ ...shopper, gold: shopper.gold - spare }, it))
-  return relic ? { type: 'buyRelic', relic } : null
+/** What it would buy at the Shop next: the next part of the top Gear suggested for its hero, as the Shop points out to anyone. */
+function nextBuy({ mind, known }: Look, shopper: Shopper): Order | null {
+  const goal = goalFor(known.me.hero, shopper.held)
+  if (!goal) return null
+  const having = { ...shopper, gold: shopper.gold - (mind.lean === 'hero' ? AI.shop.spareAsHero : AI.shop.spare) }
+  const gear = nextToward(having, goal)
+  return whyNotGear(having, gear) ? null : { type: 'buyGear', gear }
 }
 
 /** Buys one thing a look beside its Core. From further off, its Champion goes there when it has nothing better to do (war.ts). */

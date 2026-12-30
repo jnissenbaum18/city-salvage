@@ -14,6 +14,7 @@ import type { Controls, Mode } from './controls.ts'
 import { createCrew } from './crew.ts'
 import { createPanel, el, find } from './dom.ts'
 import { createEngineerPanel } from './engineer-panel.ts'
+import { createGoal } from './goal.ts'
 import { createHeroPanel } from './hero-panel.ts'
 import { TEAM_LOOK } from './look.ts'
 import { panelsFor, roleOf } from './panels.ts'
@@ -85,14 +86,15 @@ export function createHud({ controls, selection, send, again, lobby, changed, lo
       changed()
     },
   )
-  const shop = createShop(find('shop'), send, () => {
+  const goal = createGoal()
+  const shop = createShop(find('shop'), goal, send, () => {
     controls.toggleShop(false)
     changed()
-  })
+  }, changed)
   const tips = createTips(find('tip'))
   const topBar = createTopBar()
   const crew = createCrew({ controls, selection, changed, look, teams, hints })
-  const hero = createHeroPanel(decks.hero, purse, controls, changed)
+  const hero = createHeroPanel({ box: decks.hero, purse, controls, goal, send, changed })
   const army = createArmyPanel({ deck: decks.army, places, list: trainList, controls, selection, changed })
   const engineer = createEngineerPanel(decks.engineer, controls, changed)
   const bags = createBags({ controls, send, changed })
@@ -245,6 +247,7 @@ export function createHud({ controls, selection, send, again, lobby, changed, lo
         tree.show(null, false)
         shop.show(null, false)
         tree.reset()
+        goal.reset()
         return
       }
       const { view } = known

@@ -13,7 +13,7 @@ import type { Controls } from './controls.ts'
 import { createPanel, el, find, type Child } from './dom.ts'
 import { bodyRole, ownerLook, sideLook, type Look } from './look.ts'
 import { costRow, meter, picture, sign, tile } from './pieces.ts'
-import { carriedRow } from './relic-pictures.ts'
+import { carriedRow } from './gear-pictures.ts'
 import type { Selection } from './selection.ts'
 import { isSimple } from './stamps.ts'
 import { whatsWrong } from './stopped.ts'
@@ -100,7 +100,7 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
     box.hidden = wrecks.length === 0 && (only ? only.id === view.you.champion : chosen.every(elsewhere))
     if (box.hidden) return
     const second = chosen.some((entity) => entity.inside?.lockedUntil) ? Math.floor(view.tick / TICKS_PER_SECOND) : 0
-    const look = chosen.map((it) => [it.id, it.health, it.maxHealth, it.built, it.inside, it.gear, it.relics])
+    const look = chosen.map((it) => [it.id, it.health, it.maxHealth, it.built, it.inside, it.gear])
     const has = wrecks.length || (only && controls.opened()) ? [view.base, wrecks.length && view.you.gold] : null
     show([wrecks, look, me.picks, second, bags.dragging(), has, isSimple()], () => {
       if (wrecks.length) return wreckage(known, wrecks)

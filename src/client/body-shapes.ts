@@ -2,32 +2,27 @@
 // Team colors never change, and neither does the rough outline, so a Grunt always reads as a Grunt.
 
 import { bodyOf, type BodyKind } from '../sim/content/kinds.ts'
-import type { RelicId } from '../sim/content/relics.ts'
+import type { GearId } from '../sim/content/gear.ts'
 import type { TalentId } from '../sim/content/talents.ts'
 import { hasMark } from '../sim/shared/looks.ts'
 import { bulwark, longshot, mender, mortar, tinker, turret } from './hero-shapes.ts'
+import { drawGear } from './gear-pictures.ts'
 import type { Look } from './look.ts'
 import { block, dot, drum, flag, polygon, shade, stroke, type G } from './paint.ts'
-import { drawRelics } from './relic-pictures.ts'
 import { stamp, type Box } from './stamps.ts'
 
 const SKIN = '#f0c9a0'
 const IRON = '#d5dae3'
 const GOLD = '#ffd23f'
 const ICE = '#aeeaff'
-const ARMOR = ['', '#8a6a44', '#9aa3b2', '#d5dae3', '#9fb3c8']
-const WEAPON = ['', '#a9a69c', '#d5dae3', '#fff1b8', '#9fb3c8']
-
-export type Gear = { weapon: number; armor: number }
-const NO_GEAR: Gear = { weapon: 0, armor: 0 }
 
 export type Has = (id: TalentId) => boolean
-export type Painter = (g: G, look: Look, has: Has, tier: number, gear: Gear) => void
+export type Painter = (g: G, look: Look, has: Has, tier: number) => void
 
 /** A Champion's Level shows in five grades, the last the most ornate. */
 const gradeOf = (level: number): number => (level >= 14 ? 4 : level >= 10 ? 3 : level >= 7 ? 2 : level >= 4 ? 1 : 0)
 
-function champion(g: G, { color, dark }: Look, has: Has, tier: number, gear: Gear): void {
+function champion(g: G, { color, dark }: Look, has: Has, tier: number): void {
   const grade = gradeOf(tier)
   if (has('warden')) {
     g.fillStyle = dark
@@ -63,7 +58,6 @@ function champion(g: G, { color, dark }: Look, has: Has, tier: number, gear: Gea
   const top = -42 - grade * 2
   polygon(g, [[-7, -33], [-7, top], [-3, -37], [0, top - 2], [3, -37], [7, top], [7, -33]])
   if (grade >= 4) for (const x of [-7, 0, 7]) dot(g, x, top - 2, 2.5, '#ff5ca8')
-  drawGear(g, gear)
   if (has('rage')) {
     g.fillStyle = '#e8362b'
     for (const side of [-1, 1]) polygon(g, [[side * 6, -34], [side * 19, -46], [side * 8, -28]])
@@ -85,19 +79,6 @@ function champion(g: G, { color, dark }: Look, has: Has, tier: number, gear: Gea
     g.ellipse(0, -51, 12, 4, 0, 0, Math.PI * 2)
     g.stroke()
   }
-}
-
-/** A new suit and weapon at each level, the last the most ornate. */
-function drawGear(g: G, { weapon, armor }: Gear): void {
-  if (armor >= 1) block(g, 0, -3, 11, 2, armor >= 2 ? 14 : 7, ARMOR[armor]!)
-  if (armor >= 2) for (const side of [-1, 1]) dot(g, side * 12, -20, 3 + armor, ARMOR[armor]!)
-  if (armor >= 3) stroke(g, [[-7, -27], [0, -22], [7, -27]], 3, GOLD)
-  if (armor >= 4) for (const side of [-1, 1]) stroke(g, [[side * 12, -24], [side * 19, -36]], 3.5, GOLD)
-  if (weapon === 0) return
-  const long = 18 + weapon * 6
-  stroke(g, [[14, -8], [14, -8 - long]], 2 + weapon, WEAPON[weapon]!)
-  stroke(g, [[10, -13], [18, -13]], 2.5, weapon >= 3 ? GOLD : '#5b4630')
-  if (weapon >= 4) dot(g, 14, -10 - long, 4.5, '#7fe3ff')
 }
 
 /** What every Army Unit shows, round whatever shape it has. */
@@ -274,11 +255,8 @@ function trebuchet(g: G, look: Look, has: Has, tier: number): void {
   g.restore()
 }
 
-/** A hero, in five grades by Level, with its Gear. */
-const hero = (paint: Painter): Painter => (g, look, has, tier, gear) => {
-  paint(g, look, has, gradeOf(tier), gear)
-  drawGear(g, gear)
-}
+/** A hero, in five grades by Level. */
+const hero = (paint: Painter): Painter => (g, look, has, tier) => paint(g, look, has, gradeOf(tier))
 
 const PAINTERS: Record<BodyKind, Painter> = {
   champion,
@@ -296,11 +274,11 @@ const boxOf = (kind: BodyKind): Box => {
   return role === 'champion' ? HERO : radius > 12 ? BIG : UNIT
 }
 
-export function drawBody(g: G, kind: BodyKind, look: Look, tier: number, marks: number, x: number, base: number, gear: Gear = NO_GEAR, relics: readonly RelicId[] = []): void {
+export function drawBody(g: G, kind: BodyKind, look: Look, tier: number, marks: number, x: number, base: number, gear: readonly GearId[] = []): void {
   const shown = bodyOf(kind).role === 'champion' ? gradeOf(tier) : tier
-  const key = `${kind} ${look.color} ${shown} ${marks} ${gear.weapon} ${gear.armor} ${[...relics].sort()}`
+  const key = `${kind} ${look.color} ${shown} ${marks} ${[...gear].sort()}`
   stamp(g, key, boxOf(kind), 1.2, (to) => {
-    PAINTERS[kind](to, look, (id) => hasMark(kind, marks, id), tier, gear)
-    drawRelics(to, relics)
+    PAINTERS[kind](to, look, (id) => hasMark(kind, marks, id), tier)
+    drawGear(to, gear)
   }, x, base)
 }

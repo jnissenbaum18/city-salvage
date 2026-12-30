@@ -9,7 +9,7 @@ import type { Order } from '../sim/orders.ts'
 import type { PublicPlayer } from '../sim/view.ts'
 import { button, createPanel, el, type Child } from './dom.ts'
 import { BRANCH_COLOR, ownerLook } from './look.ts'
-import { carriedRow } from './relic-pictures.ts'
+import { carriedRow } from './gear-pictures.ts'
 import { tipped } from './tips.ts'
 
 const GIFT = 50

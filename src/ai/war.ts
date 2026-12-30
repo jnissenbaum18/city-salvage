@@ -9,7 +9,7 @@ import { areaCentre, worldSize } from '../sim/map/shape.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
 import type { Seen } from '../sim/view.ts'
 import { fromHome } from './atlas.ts'
-import { isChampion, useAbilities, useRelics } from './heroes.ts'
+import { breaksBases, isChampion, useAbilities, useGear } from './heroes.ts'
 import { populationOf, staysHome, type Look } from './mind.ts'
 import { AI } from './tuning.ts'
 import { meetWave, waitForWave } from './waves.ts'
@@ -81,11 +81,6 @@ function noticePersonsAttack(look: Look): void {
     mind.team.war = { id: ++mind.team.wars, until: seconds + AI.army.warLasts, at: enemyCore(look) }
     return
   }
-}
-
-const breaksBases = (it: Seen): boolean => {
-  const stats = kindOf(it.kind)
-  return stats.shape === 'body' && stats.prefers === 'buildings'
 }
 
 /** What it's worth in a fight, which a siege engine isn't. */
@@ -328,7 +323,7 @@ function castWell(look: Look, low: boolean): void {
   const { known, atlas, send, enemies } = look
   const { champion, view } = known
   if (!champion) return
-  useRelics(look, low)
+  useGear(look, low)
   if (known.me.hero !== 'champion') {
     useAbilities(look, low)
     return

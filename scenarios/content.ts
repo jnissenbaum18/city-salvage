@@ -1,13 +1,11 @@
-// Everything in the prototype: the seven army Units, the big monster, Gear, looting.
+// Everything in the prototype: the seven army Units, the big monster, looting.
 
 import { ticks, type PlayerId } from '../src/sim/basics.ts'
 import { BODIES, BODY_KINDS, bodyOf, BUILDING_KINDS, buildingOf, type BodyKind } from '../src/sim/content/kinds.ts'
 import { HEROES } from '../src/sim/content/heroes.ts'
 import { TALENT_IDS } from '../src/sim/content/talents.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
-import { gearPrice } from '../src/sim/shared/prices.ts'
 import { rewardLoot } from '../src/sim/systems/rewards.ts'
-import { damageOf, maxHealthOf } from '../src/sim/systems/stats.ts'
 import { tickVision } from '../src/sim/systems/vision.ts'
 import { addBody, type Body, type Hit } from '../src/sim/world.ts'
 import { champion, check, near, person, put, same, type Scenarios } from './harness.ts'
@@ -198,33 +196,6 @@ export const content: Scenarios = {
     put(champion(it.world, 0), { x: 1500, y: 1000 })
     killBigMonster(it)
     same('four', it.world.teams[0].trophies, 4)
-  },
-
-  'Gear adds 15% a level': () => {
-    const it = yard()
-    const hero = champion(it.world, 0)
-    it.player().gear = { weapon: 2, armor: 1 }
-    near('damage', damageOf(it.world, hero), 24 * 1.3, 1e-6)
-    near('health', maxHealthOf(it.world, hero), 620 * 1.15, 1e-6)
-  },
-
-  'Gear past level 1 needs a Forge and iron, and each level something further along a chain': () => {
-    const it = yard()
-    it.player().gold = 2000
-    const { goods } = it.world.teams[0]
-    goods.stone = 150
-    same('the first', it.ask({ type: 'gear', gear: 'weapon' }), [])
-    same('no Forge', it.ask({ type: 'gear', gear: 'weapon' }), ['Better Gear needs a Forge, an Engineer building'])
-    it.stand('forge', it.spot(1, 1))
-    same('no iron', it.ask({ type: 'gear', gear: 'weapon' }), ['Not enough iron: 15 needed'])
-    goods.iron = 25
-    goods.weapons = 24
-    same('second', it.ask({ type: 'gear', gear: 'weapon' }), [])
-    same('third', it.ask({ type: 'gear', gear: 'weapon' }), [])
-    same('no steel', it.ask({ type: 'gear', gear: 'weapon' }), ['Not enough steel: 12 needed'])
-    goods.steel = 12
-    same('fourth', it.ask({ type: 'gear', gear: 'weapon' }), [])
-    same('best', [it.player().gear.weapon, gearPrice('weapon', 4)], [4, null])
   },
 
   'Army Units that destroy a building loot it, and Champions do not': () => {

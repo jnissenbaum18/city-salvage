@@ -1,20 +1,22 @@
-// The Hero's bottom panel: your Champion, its abilities and their waits, its Gear and Relics, what it carries, and the Shop.
+// The Hero's bottom panel: your Champion, its abilities and their waits, its Gear and the next to buy, what it carries, and the Shop.
 
 import { TICKS_PER_SECOND } from '../sim/basics.ts'
 import { ABILITIES, SLOTS, type Slot } from '../sim/content/abilities.ts'
 import { countOf, ITEMS, ITEM_NAMES } from '../sim/content/items.ts'
 import { kindOf } from '../sim/content/kinds.ts'
-import { RELICS, type RelicId } from '../sim/content/relics.ts'
+import { GEAR, SHOP, type GearButton, type GearWait } from '../sim/content/gear.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Known } from '../sim/shared/known.ts'
-import { GEAR } from '../sim/shared/prices.ts'
-import { waitOf } from '../sim/shared/relics.ts'
+import type { Order } from '../sim/orders.ts'
+import { abilityOn, effectOf, holderOf, waitOf } from '../sim/shared/gear.ts'
+import { dealFor } from '../sim/shared/shop.ts'
 import { abilityPicture } from './ability-pictures.ts'
 import type { Controls } from './controls.ts'
 import { createPanel, el, type Child } from './dom.ts'
 import { ownerLook } from './look.ts'
-import { keyOf, meter, picture, sign, tile } from './pieces.ts'
-import { gearName, gearPicture, relicAbout, relicKey, relicPicture, secondsLeft } from './relic-pictures.ts'
+import { gearKey, gearLines, gearPicture, secondsLeft, waitIn } from './gear-pictures.ts'
+import type { Goal } from './goal.ts'
+import { costRow, keyOf, meter, picture, sign, tile } from './pieces.ts'
 import { canShop } from './shop.ts'
 import { isSimple } from './stamps.ts'
 import { bodyPicture } from './talent-icons.ts'
@@ -38,22 +40,26 @@ export function bagTile({ view }: Known, controls: Controls, changed: () => void
   ])
 }
 
-export function createHeroPanel(box: HTMLElement, purse: HTMLElement, controls: Controls, changed: () => void) {
+type Uses = { box: HTMLElement; purse: HTMLElement; controls: Controls; goal: Goal; send(order: Order): void; changed(): void }
+
+export function createHeroPanel({ box, purse, controls, goal, send, changed }: Uses) {
   const portrait = el('div', 'part')
   const abilities = el('div', 'abilities')
   const healthBar = meter(0)
   const healthText = el('b')
   const health = el('div', 'health', healthBar, healthText)
   const holds = el('div', 'holds')
-  box.replaceChildren(portrait, el('div', 'fight', abilities, health), holds)
+  const toGoal = el('div', 'holds aim')
+  box.replaceChildren(portrait, el('div', 'fight', abilities, health), holds, toGoal)
   const showPortrait = createPanel(portrait)
   const showAbilities = createPanel(abilities)
   const showHolds = createPanel(holds)
+  const showAim = createPanel(toGoal)
   const showPurse = createPanel(purse)
   /** What moves by itself: the waits, so that nothing's built again for them. */
-  let waits: { of: Slot | RelicId; tile: HTMLElement; veil: HTMLElement; text: HTMLElement }[] = []
+  let waits: { of: Slot | GearWait; tile: HTMLElement; veil: HTMLElement; text: HTMLElement }[] = []
 
-  function cooling(of: Slot | RelicId, made: HTMLElement): HTMLElement {
+  function cooling(of: Slot | GearWait, made: HTMLElement): HTMLElement {
     const veil = el('i', 'veil')
     const text = el('b', 'wait')
     made.append(veil, text)
@@ -99,7 +105,7 @@ export function createHeroPanel(box: HTMLElement, purse: HTMLElement, controls: 
         if (!ability) tipped(made, slot.toUpperCase(), () => [problem('A Hero talent gives it (Tab)')])
         else tipped(made, ABILITIES[ability].name, () => [
           el('span', '', ABILITIES[ability].about),
-          el('span', 'plain', `${rounded(waitOf(ability, me.picks, you.relics))}s between uses`),
+          el('span', 'plain', `${rounded(waitOf(ability, me.picks, you.gear))}s between uses`),
           !champion && problem('Your Champion is down'),
         ])
       }
@@ -114,49 +120,65 @@ export function createHeroPanel(box: HTMLElement, purse: HTMLElement, controls: 
         el('span', '', 'It heals quickly beside your Core'),
       ])
 
-      showHolds([you.gear, you.relics, me.picks], () => {
+      showHolds([you.gear, me.picks], () => {
         waits = waits.filter(({ of }) => (SLOTS as readonly string[]).includes(of))
         const open = (): void => {
           controls.toggleShop()
           changed()
         }
-        const gear = GEAR.map((kind) => {
-          const level = you.gear[kind]
-          return tipped(tile(level ? '' : 'none', open, gearPicture(kind), level > 0 && el('b', 'count', String(level))), `${gearName(kind)}${level ? ` ${level}` : ''}`, () => [
-            el('span', '', `+${Math.round(level * TUNING.gear.eachLevel * 100)}% ${kind === 'weapon' ? 'damage' : 'health'}`),
-            doing('Better ones are in the Shop (0)'),
-          ])
-        })
-        const relics = Array.from({ length: TUNING.shop.holds }, (_, i): Child => {
-          const relic = you.relics[i]?.relic
-          if (!relic) return tipped(tile('none', open), 'Room for a Relic', () => [doing('Sold in the Shop (0)')])
-          const { name: called, ability } = RELICS[relic]
-          const picturing = relicPicture(relic)
-          if (!ability) {
-            const made = tile('', null)
-            made.append(picturing)
-            return tipped(made, called, () => [el('span', '', relicAbout(relic))])
-          }
-          const made = tile('', () => {
-            controls.castButton(relic)
+        return Array.from({ length: SHOP.holds }, (_, i): Child => {
+          const id = you.gear[i]?.gear
+          if (!id) return tipped(tile('none', open), 'Room for Gear', () => [doing('Sold in the Shop (0)')])
+          const { name: called, button } = GEAR[id]
+          // of two with the same button, the better one has it
+          const press = button && holderOf(you.gear, button.of) === id ? button : null
+          const made = tile('', press ? () => {
+            controls.castButton(press.of)
             changed()
-          }, keyOf(relicKey(relic)!))
-          made.prepend(picturing)
-          made.dataset['relic'] = relic
-          return tipped(cooling(relic, made), called, () => [
-            el('span', '', relicAbout(relic)),
-            el('span', 'plain', `${Math.round(waitOf(ability, me.picks, you.relics))}s between uses`),
+          } : open, press && keyOf(gearKey(press.of)))
+          made.prepend(gearPicture(id))
+          made.dataset['gear'] = id
+          const wait = press ? press.of : waitIn(id)
+          if (wait === 'guard' || press) cooling(wait!, made)
+          return tipped(made, called, () => [
+            ...gearLines(id),
+            press && el('span', 'plain', `${Math.round(waitOf(press.ability, me.picks, you.gear))}s between uses`),
           ])
         })
-        // the sword over the armor, then the Relics in two rows
-        return [gear[0]!, ...relics.slice(0, 3), gear[1]!, ...relics.slice(3)]
+      })
+
+      const aim = goal.aim(known)
+      showAim([aim && [aim.goal, aim.pinned, aim.next, aim.why, aim.done]], () => {
+        if (!aim) return []
+        const { goal: to, next, why, pinned, done } = aim
+        const step = tile(`step ${why ? '' : 'next'}`, () => {
+          if (why) controls.toggleShop(true)
+          else send({ type: 'buyGear', gear: next })
+          changed()
+        }, !why && el('i', 'more', '+'))
+        step.prepend(gearPicture(next))
+        const end = tile('goal', () => {
+          controls.toggleShop()
+          changed()
+        }, meter(done))
+        end.prepend(gearPicture(to))
+        return [
+          tipped(step, `Next: ${GEAR[next].name}`, () => [
+            ...gearLines(next),
+            costRow(dealFor(you.gear, next).price, { gold: you.gold, goods: view.base }),
+            problem(why),
+            doing(why ? 'Click for the Shop' : 'Click to buy it now'),
+          ]),
+          tipped(end, `${pinned ? 'Your goal' : 'Suggested for your hero'}: ${GEAR[to].name}`, () => [...gearLines(to), doing('Pick another in the Shop (0)')]),
+        ]
       })
 
       for (const { of, tile: made, veil, text } of waits) {
         const slot = (SLOTS as readonly string[]).includes(of) ? (of as Slot) : null
-        const ability = slot ? you.abilities[slot] : RELICS[of as RelicId].ability
-        const left = ability ? secondsLeft(slot ? you.ready[slot] : you.relicReady[of as RelicId], tick) : 0
-        const all = ability ? waitOf(ability, me.picks, you.relics) : 1
+        const ability = slot ? you.abilities[slot] : of === 'jump' ? abilityOn(you.gear, of) : null
+        const byItself = of === 'guard' ? effectOf(you.gear, of)?.every : undefined
+        const left = ability || byItself ? secondsLeft(slot ? you.ready[slot] : you.gearReady[of as GearWait], tick) : 0
+        const all = ability ? waitOf(ability, me.picks, you.gear) : (byItself ?? 1)
         const words = left ? String(left) : ''
         if (text.textContent !== words) {
           text.textContent = words
@@ -173,12 +195,12 @@ export function createHeroPanel(box: HTMLElement, purse: HTMLElement, controls: 
         }, keyOf('0'), el('i', 'coin'), el('b', '', String(you.gold)))
         return [
           bagTile(known, controls, changed),
-          tipped(shop, 'Shop', () => [el('span', '', 'Sword, armor and Relics. Buy beside your Core'), buys && doing('You can buy something now')]),
+          tipped(shop, 'Shop', () => [el('span', '', 'Gear for your Champion. Buy beside your Core'), buys && doing('You can buy something now')]),
         ]
       })
     },
     /** Every frame: which one is being aimed. */
-    aiming(by: Slot | RelicId | null): void {
+    aiming(by: Slot | GearButton | null): void {
       for (const { of, tile: made } of waits) made.classList.toggle('on', of === by)
     },
   }

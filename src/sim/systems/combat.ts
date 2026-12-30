@@ -9,6 +9,7 @@ import { againstKind, bodyOf, kindOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { championOf, leaveWreck, removeBuilding, type Entity, type Hit, type World } from '../world.ts'
 import { championFell } from './champions.ts'
+import { guardAfterHit, healFromAttack, resetOnKill, specialAttack } from './gear.ts'
 import { failSafe } from './turrets.ts'
 import { gapTo, SAME } from './geometry.ts'
 import { spill } from './inventory.ts'
@@ -49,12 +50,14 @@ export function strike(world: World, attacker: Entity, victim: Entity): void {
   }
   attacker.readyAt = world.tick + ticks(attack.cooldown / rate)
 
-  let damage = damageOf(world, attacker)
+  const special = specialAttack(world, attacker)
+  let damage = damageOf(world, attacker) * special.times
   if (attacker.shape === 'body') attacker.struckAt = world.tick
-  const slows = slowsFor(world, attacker)
+  const slows = Math.max(slowsFor(world, attacker) ?? 0, special.slows) || undefined
   if (victim.shape === 'building') damage *= attack.againstBuildings ?? 1
   addHit(world, attacker, victim.id, damage, slows)
   if (raging) attacker.health = Math.min(attacker.maxHealth, attacker.health + damage * ABILITIES.rage.heal)
+  healFromAttack(world, attacker, damage)
 
   const splash = splashOf(world, attacker)
   if (splash) {
@@ -172,7 +175,10 @@ export function landHits(world: World): void {
       victim.hitAt = world.tick
       victim.hitBy = hit.by
       if (hit.slows && victim.shape === 'body') victim.slowUntil = world.tick + ticks(hit.slows)
-      if (victim.health > SAME) continue
+      if (victim.health > SAME) {
+        guardAfterHit(world, victim)
+        continue
+      }
       if (windSaves(world, victim)) break
       victim.health = 0
       fallen.push({ victim, killer: hit })
@@ -218,6 +224,7 @@ function fall(world: World, victim: Entity): void {
 function settleUp(world: World, victim: Entity, killer: Hit, standings: ReturnType<typeof standingsOf>): void {
   rewardKill(world, victim, killer, standings)
   rewardLoot(world, victim, killer)
+  resetOnKill(world, victim, killer)
   const big = world.bigMonster
   if (victim.id === big.id) {
     if (killer.team !== null) rewardBigMonster(world, killer.team, victim)

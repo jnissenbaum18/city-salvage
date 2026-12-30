@@ -4,6 +4,8 @@ import { distance, TEAMS, ticks, TICKS_PER_SECOND, type EntityId, type PlayerId,
 import { levelFor, playsRoles, withComputers } from '../src/ai/computers.ts'
 import { DIFFICULTY } from '../src/ai/tuning.ts'
 import { setUpPlayers, startMatch } from '../src/server/matches.ts'
+import { kinOf } from '../src/client/shop.ts'
+import { SUGGESTED } from '../src/sim/content/gear.ts'
 import { BODIES, bodyOf, BUILDINGS } from '../src/sim/content/kinds.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
@@ -103,7 +105,7 @@ export const ai: Scenarios = {
     }
   },
 
-  'it buys Gear and Relics as anyone must: beside its Core, and it goes there when it can afford something': () => {
+  'it buys Gear as anyone must: beside its Core, and it goes there when it can afford something': () => {
     const world = createWorld(3, [bot(0), bot(1)])
     for (const player of world.players.values()) player.gold = 3000
     for (const team of TEAMS) Object.assign(world.teams[team].goods, { stone: 100, planks: 100 })
@@ -113,12 +115,14 @@ export const ai: Scenarios = {
     start.x = core.x + (worldSize(world.map).width / 2 - core.x) * 0.6
     const { sent, run } = play(world, undefined, 3)
     run(0.5)
-    const buys = () => sent.filter(({ player, order }) => player === 0 && (order.type === 'gear' || order.type === 'buyRelic')).length
+    const buys = () => sent.filter(({ player, order }) => player === 0 && order.type === 'buyGear').length
     same('nothing from out there', buys(), 0)
     run(200)
-    const { gear, relics } = world.players.get(0 as PlayerId)!
-    check(`Gear ${gear.weapon}+${gear.armor} or Relics ${relics.length}`, gear.weapon + gear.armor + relics.length > 0)
-    check('no Order it could have known was hopeless', buys() <= gear.weapon + gear.armor + relics.length + 2)
+    const { gear, hero } = world.players.get(0 as PlayerId)!
+    const { parts } = kinOf(SUGGESTED[hero][0]!)
+    check(`it has ${gear.map((it) => it.gear).join() || 'nothing'}`, gear.length > 0 && gear.every((it) => parts.has(it.gear) || it.gear === SUGGESTED[hero][0]))
+    // every one it holds was made of no more than its parts
+    check('no Order it could have known was hopeless', buys() <= gear.length * 7 + 2)
   },
 
   'without a Barracks it trains at the Core, but keeps what a Barracks costs, and never waits behind anyone': () => {

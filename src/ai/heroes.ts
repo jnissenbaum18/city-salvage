@@ -3,10 +3,11 @@
 import { distance, type Point } from '../sim/basics.ts'
 import { ABILITIES, isMade, madeFor, SLOTS, type Slot } from '../sim/content/abilities.ts'
 import { HERO, HEROES, type HeroKind } from '../sim/content/heroes.ts'
-import { RELICS } from '../sim/content/relics.ts'
+import { GEAR_ABILITIES } from '../sim/content/gear.ts'
 import { buildingOf, kindOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import type { Branch } from '../sim/content/talents.ts'
 import type { Random } from '../sim/random.ts'
+import { abilityOn, effectOf } from '../sim/shared/gear.ts'
 import type { Seen } from '../sim/view.ts'
 import type { Look } from './mind.ts'
 import { AI } from './tuning.ts'
@@ -28,18 +29,32 @@ export function pickHeroes<P extends Choosing>(players: readonly P[], random: Ra
 
 const hurt = (it: Seen): number => it.health / it.maxHealth
 
-/** What Relics do is for its own Champion, and for when that's in trouble. */
-export function useRelics({ known, atlas, send, enemies }: Look, low: boolean): void {
+/** The jump of its Gear: home when it's in trouble, to friends in a fight if it helps them, and after whoever its Gear gains from killing. */
+export function useGear({ known, atlas, send, enemies }: Look, low: boolean): void {
   const { champion, view } = known
-  const { relics, relicReady } = view.you
-  if (!champion || hurt(champion) > AI.shop.useBelow) return
+  const { gear, gearReady } = view.you
+  const ability = abilityOn(gear, 'jump')
+  if (!champion || !ability || (gearReady.jump ?? 0) > view.tick) return
+  const jump = (to: Point): void => send({ type: 'pressGear', button: 'jump', to: { x: Math.max(0, to.x), y: Math.max(0, to.y) } })
+  const near = (things: readonly Seen[], within: number): Seen[] => things.filter((it) => distance(it, champion) < within)
+  const closest = (things: readonly Seen[]): Seen => things.reduce((best, it) => (distance(it, champion) < distance(best, champion) ? it : best))
   const monsters = view.entities.filter((it) => it.team === null && kindOf(it.kind).shape === 'body')
-  if (![...enemies, ...monsters].some((it) => distance(it, champion) < AI.shop.useWithin)) return
-  for (const { relic } of relics) {
-    const { ability } = RELICS[relic]
-    if (!ability || (relicReady[relic] ?? 0) > view.tick || (ABILITIES[ability].use === 'flee' && !low)) continue
-    send({ type: 'useRelic', relic, to: { x: atlas.core.x, y: atlas.core.y } })
+  const { fleeFrom, chaseBelow, jumpWith, jumpAt } = AI.shop
+  if (low) {
+    if (near([...enemies, ...monsters], fleeFrom).length) jump(atlas.core)
+    return
   }
+  const { jump: far, radius } = { radius: 0, ...GEAR_ABILITIES[ability] }
+  if (radius) {
+    const foes = near(enemies, far + radius)
+    const friends = view.entities.filter((it) => it.team === view.you.team && it.id !== champion.id && kindOf(it.kind).shape === 'body')
+    if (foes.length > jumpAt && near(friends, radius).length >= jumpWith) jump(closest(foes))
+    return
+  }
+  if (!effectOf(gear, 'reset')) return
+  const reach = kindOf(champion.kind).attack?.reach ?? 0
+  const worth = near(enemies, far + reach).filter((it) => distance(it, champion) > reach && hurt(it) < chaseBelow && (isChampion(it) || breaksBases(it)))
+  if (worth.length) jump(closest(worth))
 }
 
 /** For every hero but the Captain, who has rules of its own (war.ts). */
@@ -128,6 +143,11 @@ export function useAbilities({ known, atlas, send, enemies }: Look, low: boolean
 }
 
 const isFlat = (it: Seen): boolean => buildingOf(it.kind as BuildingKind).flat === true
+/** A siege engine. */
+export function breaksBases(it: Seen): boolean {
+  const stats = kindOf(it.kind)
+  return stats.shape === 'body' && stats.prefers === 'buildings'
+}
 export function isChampion(it: Seen): boolean {
   const stats = kindOf(it.kind as BodyKind)
   return stats.shape === 'body' && stats.role === 'champion'

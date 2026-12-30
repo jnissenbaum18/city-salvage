@@ -5,9 +5,6 @@ import { kindOf, type Cost, type Kind } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import type { Picks } from './talents.ts'
 
-export const GEAR = ['weapon', 'armor'] as const
-export type GearKind = (typeof GEAR)[number]
-
 export type Price = { gold: number } & Record<Good, number>
 
 export const priced = (cost: Cost): Price => ({ gold: cost.gold, ...eachGood((good) => cost[good] ?? 0) })
@@ -32,12 +29,6 @@ export function priceOf(picks: Picks, kind: Kind): Price {
     return cut
   }
   return stats.role === 'army' && picks.includes('drill') ? { ...full, gold: Math.max(1, Math.round(full.gold * prices.drill)) } : full
-}
-
-/** The next level of a weapon or armor, or null at the best. */
-export function gearPrice(gear: GearKind, level: number): Price | null {
-  const cost = (TUNING.gear.prices[gear] as readonly Cost[])[level]
-  return cost ? priced(cost) : null
 }
 
 /** The less of two prices, in each thing. */

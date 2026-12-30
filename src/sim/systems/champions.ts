@@ -3,6 +3,7 @@
 import { distance, TICK, ticks, TICKS_PER_SECOND } from '../basics.ts'
 import { bodyOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
+import { effectOf } from '../shared/gear.ts'
 import { championOf, spawnChampion, type Player, type World } from '../world.ts'
 import { picked } from './stats.ts'
 
@@ -19,7 +20,7 @@ export function tickChampions(world: World): void {
     const sinceHit = (world.tick - champion.hitAt) / TICKS_PER_SECOND
     let share = 0
     if (distance(champion, core) < rules.homeWithin) share = sinceHit < rules.homeHitWithin ? rules.homeHitHeal : rules.homeHeal
-    else if (sinceHit > rules.awayAfter) share = rules.awayHeal
+    else if (sinceHit > rules.awayAfter) share = Math.max(rules.awayHeal, effectOf(player.gear, 'rest')?.heal ?? 0)
     champion.health = Math.min(champion.maxHealth, champion.health + champion.maxHealth * share * TICK)
   }
 }

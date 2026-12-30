@@ -339,7 +339,7 @@ export const BUILDINGS = {
     cost: { gold: 150, stone: 20, planks: 15 }, time: 11, needs: 'steelworks',
     takes: { items: ['steel', 'planks', 'coal'], each: 6 },
     makes: { item: 'plates', amount: 2, seconds: 3.6, from: { steel: 1, planks: 1 }, burns: 4, holds: 4 },
-    about: 'Armor plates equip Shieldbearers, and make level 3 armor for Champions.',
+    about: 'Armor plates equip Shieldbearers, and go into some of the best Gear for Champions.',
   },
   siegeWorks: {
     shape: 'building', name: 'Siege Works', health: 560, size: 3, sight: 170, priority: 260, value: 140,
@@ -358,7 +358,7 @@ export const BUILDINGS = {
   forge: {
     shape: 'building', name: 'Forge', health: 420, size: 2, sight: 170, priority: 260, value: 130,
     cost: { gold: 110, stone: 25, planks: 25 }, time: 10, needs: 'engineer',
-    about: 'Lets everyone on the Team buy weapons and armor past level 1, with iron and what it becomes.',
+    about: 'Lets every Champion on the Team buy the best Gear in the Shop. It takes steel as well.',
   },
   storage: {
     shape: 'building', name: 'Storage', health: 420, size: 2, sight: 260, priority: 260, value: 50,

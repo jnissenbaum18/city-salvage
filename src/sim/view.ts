@@ -2,7 +2,7 @@
 //
 //   public        Levels, Team levels, talents, Champion deaths
 //   by sight      whatever stands or moves, how built it is, what's on a Belt or the ground
-//   the Team's    its store of goods, what's inside its buildings, and its Players' Gear and Relics (which the other Team sees on a Champion in sight)
+//   the Team's    its store of goods, what's inside its buildings, and its Players' Gear (which the other Team sees on a Champion in sight)
 //   the Player's  gold, XP, inventory, population, Rally points, and where they're going
 
 import { TEAMS, ticks, type EntityId, type PlayerId, type Point, type Side, type TeamId } from './basics.ts'
@@ -11,11 +11,10 @@ import type { HeroKind } from './content/heroes.ts'
 import type { CombatTest } from './content/combat-test.ts'
 import { eachGood, type Counts, type Good, type Item } from './content/items.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
-import type { Held, RelicId } from './content/relics.ts'
+import type { GearId, GearWait, Held } from './content/gear.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { worldSize, type Grid } from './map/shape.ts'
-import type { GearKind } from './shared/prices.ts'
 import type { Dir } from './shared/tiles.ts'
 import { toNextLevel } from './systems/rewards.ts'
 import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, speedOfJob, teamLevelOf } from './systems/stats.ts'
@@ -45,8 +44,7 @@ export type Seen = {
   /** Your own Units only: told to Hold. */
   holding?: boolean
   /** Champions only. */
-  gear?: Record<GearKind, number>
-  relics?: RelicId[]
+  gear?: GearId[]
   /** Buildings only. */
   dir?: Dir
   /** 0 to 1. */
@@ -86,8 +84,7 @@ export type PublicPlayer = {
   picks: TalentId[]
   respawnAt: number | null
   /** Your own Team's only, even while their Champions are down. */
-  gear?: Record<GearKind, number>
-  relics?: RelicId[]
+  gear?: GearId[]
 }
 
 /** An enemy building out of sight, as last seen: no health. */
@@ -119,10 +116,9 @@ export type View = {
     populationRoom: number
     rally: Point
     destination: Point | null
-    gear: Record<GearKind, number>
     /** With what was paid, which is nobody else's to know. */
-    relics: Held[]
-    relicReady: Partial<Record<RelicId, number>>
+    gear: Held[]
+    gearReady: Partial<Record<GearWait, number>>
     abilities: Loadout
     ready: Record<Slot, number>
   }
@@ -219,9 +215,8 @@ export function viewFor(world: World, id: PlayerId): View {
       populationRoom: populationRoom(world, player),
       rally: rounded(player.rally),
       destination: going ? rounded(going) : null,
-      gear: { ...player.gear },
-      relics: player.relics.map((held) => ({ ...held })),
-      relicReady: { ...player.relicReady },
+      gear: player.gear.map((held) => ({ ...held })),
+      gearReady: { ...player.gearReady },
       abilities: { ...player.abilities },
       ready: { ...player.ready },
     },
@@ -272,7 +267,7 @@ export function viewFor(world: World, id: PlayerId): View {
   }
 }
 
-const carriedBy = ({ gear, relics }: Player): { gear: Record<GearKind, number>; relics: RelicId[] } => ({ gear: { ...gear }, relics: relics.map(({ relic }) => relic) })
+const carriedBy = ({ gear }: Player): { gear: GearId[] } => ({ gear: gear.map((held) => held.gear) })
 
 function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels: Record<TeamId, number>): Seen {
   const rounded = roundedOn(world.map)

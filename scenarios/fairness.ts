@@ -3,8 +3,9 @@
 import type { PlayerId, Point, TeamId } from '../src/sim/basics.ts'
 import { HEROES, type HeroKind } from '../src/sim/content/heroes.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
-import { RELICS, RELIC_IDS } from '../src/sim/content/relics.ts'
-import { giveRelic } from '../src/sim/systems/shop.ts'
+import type { GearId } from '../src/sim/content/gear.ts'
+import { abilityOn } from '../src/sim/shared/gear.ts'
+import { giveGear } from '../src/sim/systems/shop.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
 import { createRandom } from '../src/sim/random.ts'
@@ -27,7 +28,6 @@ export function mirroredMatch(seed: number, size: number, test: 'off' | 'dash' |
   const setup = ([0, 1] as const).flatMap((team) => Array.from({ length: size }, (_, i) => ({ ...person(team), hero: heroes[(seed + i) % heroes.length]! })))
   const world = createWorld(seed, setup, undefined, test)
   prepare(world)
-  const abilities = RELIC_IDS.filter((relic) => RELICS[relic].ability && world.players.get(0 as PlayerId)!.relics.some((held) => held.relic === relic))
   const match = matchFrom(world)
   const random = createRandom(seed + 400)
   const { width, height } = worldSize(world.map)
@@ -50,10 +50,9 @@ export function mirroredMatch(seed: number, size: number, test: 'off' | 'dash' |
         const aim = champion ? { x: champion.x + random.whole(-250, 250), y: champion.y + random.whole(-250, 250) } : to
         match.send(blue, { type: 'cast', slot, to: aim })
         match.send(red, { type: 'cast', slot, to: turn(aim) })
-        if (abilities.length) {
-          const relic = random.pick(abilities)
-          match.send(blue, { type: 'useRelic', relic, to: aim })
-          match.send(red, { type: 'useRelic', relic, to: turn(aim) })
+        if (abilityOn(near.gear, 'jump')) {
+          match.send(blue, { type: 'pressGear', button: 'jump', to: aim })
+          match.send(red, { type: 'pressGear', button: 'jump', to: turn(aim) })
         }
         continue
       } else {
@@ -101,13 +100,14 @@ export const fairness: Scenarios = {
     check('they fought, so this tested something', used > 50)
   },
 
-  'and with Relics, using their abilities': () => {
+  'and with Gear, everything it does and its jumps': () => {
+    const sets: GearId[][] = [['emberShell', 'swiftTalon', 'teamBanner'], ['redGrip', 'twinBlade', 'guardPlate', 'stepBoots'], ['emberShell', 'swiftTalon', 'sharpEdge', 'thickCoat']]
     let used = 0
-    for (let seed = 40; seed < 45; seed++) {
+    for (let seed = 40; seed < 46; seed++) {
       const world = mirroredMatch(seed, 2, seed % 2 ? 'warCry' : 'dash', 60, HEROES, (world) => {
-        for (const player of world.players.values()) for (const relic of ['flask', 'wardStone', 'blinkStone', 'boots', 'bracers', 'hourglass'] as const) giveRelic(world, player, relic, 0)
+        for (const player of world.players.values()) for (const gear of sets[seed % 3]!) giveGear(world, player, gear)
       })
-      for (const player of world.players.values()) used += Object.keys(player.relicReady).length
+      for (const player of world.players.values()) used += Object.keys(player.gearReady).length
     }
     check('they used them, so this tested something', used > 20)
   },

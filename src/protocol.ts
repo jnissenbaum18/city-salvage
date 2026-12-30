@@ -7,10 +7,9 @@ import type { EntityId, PlayerId, Point, TeamId } from './sim/basics.ts'
 import { SLOTS, type Slot } from './sim/content/abilities.ts'
 import { HEROES, type HeroKind } from './sim/content/heroes.ts'
 import { ITEMS, type Item } from './sim/content/items.ts'
-import { RELIC_IDS, type RelicId } from './sim/content/relics.ts'
+import { GEAR_IDS, type GearButton, type GearId } from './sim/content/gear.ts'
 import { BUILDABLE, CARRIED, TRAINABLE, type BodyKind, type BuildingKind } from './sim/content/kinds.ts'
 import { BRANCHES, TALENT_IDS, type Branch, type TalentId } from './sim/content/talents.ts'
-import { GEAR, type GearKind } from './sim/shared/prices.ts'
 import { DIRS, type Dir, type Tile } from './sim/shared/tiles.ts'
 import type { CombatTest } from './sim/content/combat-test.ts'
 import { TUNING } from './sim/content/tuning.ts'
@@ -76,7 +75,7 @@ const units = maybe(listOf(id, MOST_UNITS))
 const tile = object<Tile>({ x: whole(0, MOST_TILES), y: whole(0, MOST_TILES) })
 const dir = oneOf<Dir>(...DIRS)
 const building = oneOf<BuildingKind>(...BUILDABLE)
-const relic = oneOf<RelicId>(...RELIC_IDS)
+const gear = oneOf<GearId>(...GEAR_IDS)
 const order = tagged<Order>({
   move: { to: point, from: maybe(point), units },
   attackMove: { to: point, from: maybe(point), units },
@@ -93,10 +92,9 @@ const order = tagged<Order>({
   untrain: { from: id, job: whole(1, Number.MAX_SAFE_INTEGER) },
   rally: { to: point, at: maybe(id) },
   talent: { talent: oneOf<TalentId>(...TALENT_IDS) },
-  gear: { gear: oneOf<GearKind>(...GEAR) },
-  buyRelic: { relic },
-  sellRelic: { relic },
-  useRelic: { relic, to: point },
+  buyGear: { gear },
+  sellGear: { gear },
+  pressGear: { button: oneOf<GearButton>('jump'), to: point },
   gift: { player: whole(0, 2 * TUNING.maxTeamSize - 1) as Check<PlayerId>, gold: whole(1, 1e5) },
   work: { target: id },
   handIn: { target: id },

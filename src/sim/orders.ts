@@ -3,23 +3,23 @@
 
 import type { EntityId, PlayerId, Point, TeamId } from './basics.ts'
 import type { Slot } from './content/abilities.ts'
-import { RELICS, type RelicId } from './content/relics.ts'
+import type { GearButton, GearId } from './content/gear.ts'
 import { bodyOf, type BodyKind, type BuildingKind } from './content/kinds.ts'
 import type { Item } from './content/items.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { standingSpot } from './map/paths.ts'
 import { standInRows } from './shared/formation.ts'
-import type { GearKind } from './shared/prices.ts'
+import { abilityOn } from './shared/gear.ts'
 import type { Dir, Tile } from './shared/tiles.ts'
-import { cast, moves, useRelic } from './systems/abilities.ts'
+import { cast, moves, pressGear } from './systems/abilities.ts'
 import { build, buildLine, clearWreck, needsWork, remove, repair } from './systems/building.ts'
 import { buyTalent, gift, setRally, train, untrain } from './systems/economy.ts'
 import { make, reachesInto, trade } from './systems/inventory.ts'
 import { snap, wins } from './systems/geometry.ts'
 import { halt, setOff, type Trip } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
-import { buyGear, buyRelic, sellRelic } from './systems/shop.ts'
+import { buyGear, sellGear } from './systems/shop.ts'
 import { canSee } from './systems/vision.ts'
 import { championOf, type Body, type Player, type World } from './world.ts'
 
@@ -47,12 +47,10 @@ export type Order =
   /** Without `at`, for the Core and all their Barracks. */
   | { type: 'rally'; to: Point; at?: EntityId }
   | { type: 'talent'; talent: TalentId }
-  /** The next level, at the shop. */
-  | { type: 'gear'; gear: GearKind }
-  | { type: 'buyRelic'; relic: RelicId }
-  | { type: 'sellRelic'; relic: RelicId }
-  /** Its ability. */
-  | { type: 'useRelic'; relic: RelicId; to: Point }
+  /** At the Shop, with every part it still lacks. */
+  | { type: 'buyGear'; gear: GearId }
+  | { type: 'sellGear'; gear: GearId }
+  | { type: 'pressGear'; button: GearButton; to: Point }
   | { type: 'gift'; player: PlayerId; gold: number }
   /** For their Champion. */
   | { type: 'work'; target: EntityId }
@@ -69,8 +67,8 @@ export function orderKey(order: Order): string | null {
   switch (order.type) {
     case 'cast':
       return `cast ${order.slot}`
-    case 'useRelic':
-      return `use ${order.relic}`
+    case 'pressGear':
+      return `press ${order.button}`
     case 'move':
     case 'attackMove':
     case 'attack':
@@ -88,7 +86,7 @@ export function orderKey(order: Order): string | null {
 
 /** Whether it moves its own Champion at once, by an ability. Those go before every other Order. */
 export const movesChampion = (player: Player, order: Order): boolean =>
-  order.type === 'cast' ? moves(player.abilities[order.slot]) : order.type === 'useRelic' && moves(RELICS[order.relic].ability)
+  order.type === 'cast' ? moves(player.abilities[order.slot]) : order.type === 'pressGear' && moves(abilityOn(player.gear, order.button))
 
 /**
  * One tick's Orders from one Player, without what later ones overrule: each Unit walks only where the last
@@ -125,8 +123,8 @@ export function applyOrder(world: World, from: PlayerId, order: Order): void {
     cast(world, player, order.slot, order.to)
     return
   }
-  if (order.type === 'useRelic') {
-    useRelic(world, player, order.relic, order.to)
+  if (order.type === 'pressGear') {
+    pressGear(world, player, order.button, order.to)
     return
   }
   if (order.type !== 'move' && order.type !== 'attackMove' && order.type !== 'attack' && order.type !== 'stop' && order.type !== 'hold') {
@@ -169,7 +167,7 @@ export function applyOrder(world: World, from: PlayerId, order: Order): void {
 /** What a Champion keeps in mind on its way to one building. */
 const MOST_MOVES = 20
 
-type OtherOrder = Exclude<Order, { type: 'move' | 'attackMove' | 'attack' | 'stop' | 'hold' | 'cast' | 'useRelic' }>
+type OtherOrder = Exclude<Order, { type: 'move' | 'attackMove' | 'attack' | 'stop' | 'hold' | 'cast' | 'pressGear' }>
 
 /** Returns why it didn't happen, or null. */
 function doOther(world: World, player: Player, order: OtherOrder): string | null {
@@ -183,9 +181,8 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
     case 'untrain': return untrain(world, player, order.from, order.job)
     case 'rally': return setRally(world, player, order.to, order.at)
     case 'talent': return buyTalent(world, player, order.talent)
-    case 'gear': return buyGear(world, player, order.gear)
-    case 'buyRelic': return buyRelic(world, player, order.relic)
-    case 'sellRelic': return sellRelic(world, player, order.relic)
+    case 'buyGear': return buyGear(world, player, order.gear)
+    case 'sellGear': return sellGear(world, player, order.gear)
     case 'make': return make(world, player, order.kind, order.count)
     case 'gift': return gift(world, player, order.player, order.gold)
     case 'work':

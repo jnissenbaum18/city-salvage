@@ -201,7 +201,7 @@ const SHARED: Readonly<Record<Exclude<Branch, 'hero'>, readonly Step[]>> = {
       { id: 'frostTowers', name: 'Frost towers', about: 'Tower shots burst wider and slow everyone they hit' },
     ] },
     { points: 2, options: [
-      { id: 'steelworks', name: 'Steelworks', about: 'Unlocks the Steelworks and the Armorer: steel for level 4 Gear, and armor plates' },
+      { id: 'steelworks', name: 'Steelworks', about: 'Unlocks the Steelworks and the Armorer: steel for the best Gear, and armor plates' },
     ] },
     { points: 3, options: [
       { id: 'masterBuilder', name: 'Master builder', about: '2 more Builders, buildings 30% cheaper, and they repair themselves' },
