@@ -8,7 +8,7 @@ import { connected, createTerrain } from './terrain.ts'
 import type { Camp, GameMap, MapNode } from './types.ts'
 
 const ATTEMPTS = 500
-const TRIES_PER_SPOT = 120
+const TRIES_PER_SPOT = 400
 
 /** How big the map is follows how many Players the bigger Team has. */
 export function generateMap(random: Random, biggestTeam: number): GameMap {
@@ -81,7 +81,7 @@ function attempt(random: Random, plan: MapPlan): GameMap | null {
     return best
   }
 
-  const expansion = findSpot(2, 2, 2, plan.expansion.from, plan.expansion.to)
+  const expansion = findSpot(2, 2, plan.lane, plan.expansion.from, plan.expansion.to)
   if (!expansion) return null
   addNode('gold', expansion)
   const storage = storageSpot(plan, expansion, [...nodes, ...nodes.map(other)])
@@ -89,35 +89,37 @@ function attempt(random: Random, plan: MapPlan): GameMap | null {
   use(storage)
 
   for (const { kind, w, h, from, to } of plan.outer) {
-    const spot = findSpot(w, h, 2, from, to)
+    const spot = findSpot(w, h, plan.lane, from, to)
     if (!spot) return null
     addNode(kind, spot)
   }
 
   const camps: Camp[] = []
   for (const kind of plan.camps) {
-    const spot = findSpot(3, 3, 2, plan.campFromCore)
+    const spot = findSpot(3, 3, plan.campRoom, plan.campFromCore)
     if (!spot) return null
     camps.push({ kind, x: spot.x + 1, y: spot.y + 1 })
   }
 
-  const rocks: Area[] = []
-  for (let i = random.whole(plan.rockCount.fewest, plan.rockCount.most); i > 0; i--) {
-    const { w, h } = random.pick(plan.rockShapes)
-    const spot = findSpot(w, h, 3)
-    if (spot) rocks.push(spot)
-  }
-  if (rocks.length < plan.rockCount.needed) return null
-
   for (const { kind, w, h, from, to } of plan.extra) {
-    const spot = findSpot(w, h, 2, from, to)
+    const spot = findSpot(w, h, plan.lane, from, to)
     if (spot) addNode(kind, spot)
   }
 
   for (const kind of plan.moreCamps) {
-    const spot = findSpot(3, 3, 1, plan.campFromCore)
+    const spot = findSpot(3, 3, plan.campRoom, plan.campFromCore)
     if (spot) camps.push({ kind, x: spot.x + 1, y: spot.y + 1 })
   }
+  if (camps.length < plan.campsNeeded) return null
+
+  // last, where there's room: every Node is in the way as well
+  const rocks: Area[] = []
+  for (let i = random.whole(plan.rockCount.fewest, plan.rockCount.most); i > 0; i--) {
+    const { w, h } = random.pick(plan.rockShapes)
+    const spot = findSpot(w, h, plan.lane)
+    if (spot) rocks.push(spot)
+  }
+  if (rocks.length < plan.rockCount.needed) return null
 
   return {
     width: plan.width,
@@ -142,7 +144,7 @@ function storageSpot(plan: MapPlan, expansion: Area, taken: Area[]): Area | null
       const away = between(spot, expansion)
       if (fromCore < rule.storageFrom || fromCore > rule.storageTo) continue
       if (away < rule.storageNearest || away > rule.storageFurthest || away >= bestAway) continue
-      if (taken.some((t) => touches(spot, t))) continue
+      if (taken.some((t) => touches(spot, t, 1))) continue
       best = spot
       bestAway = away
     }

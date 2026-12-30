@@ -4,11 +4,14 @@ import type { EntityId } from '../sim/basics.ts'
 import { GOODS } from '../sim/content/items.ts'
 import { bodyOf, type BodyKind } from '../sim/content/kinds.ts'
 import type { Known } from '../sim/shared/known.ts'
+import { boughtOf } from '../sim/shared/upgrades.ts'
 import type { Seen, View } from '../sim/view.ts'
 import { offersFor, TRAIN_KEYS } from './commands.ts'
 import type { Controls } from './controls.ts'
 import { createPanel, el, type Child } from './dom.ts'
+import { FORMATION_KEYS, formationState, formationTiles } from './formations.ts'
 import { bodyRole, ownerLook } from './look.ts'
+import { armyNumber, numberOf, roleOf } from './panels.ts'
 import { costRow, itemIcon, keyOf, meter, picture, sign, tile } from './pieces.ts'
 import type { Selection } from './selection.ts'
 import { isSimple } from './stamps.ts'
@@ -16,6 +19,7 @@ import { soldiersIn } from './stance.ts'
 import { bodyPicture, type Sign } from './talent-icons.ts'
 import { doing, problem, tipped } from './tips.ts'
 import { nextOut, placesToTrain, type TrainingEntry } from './training.ts'
+import { upgradeMark, upgradeOffers, upgradeState, upgradeTile } from './upgrades.ts'
 
 /** One kind of your army: how many, how many of them are picked, and how much of their health is left, 0 to 1. */
 export type Troop = { kind: BodyKind; count: number; picked: number; health: number }
@@ -54,25 +58,33 @@ export function createArmyPanel({ deck, places, list, controls, selection, chang
     const taken = [...(menu ? ['h'] : []), ...(menu === 'army' ? offersFor(known).filter((offer) => offer.menu === menu && !offer.locked).map((offer) => offer.key) : [])]
     const soldiers = soldiersIn(view, selection.has)
     const holding = soldiers.length > 0 && soldiers.every((it) => it.holding)
-    showDeck([soldiers.length > 0, holding, all.map((troop) => ({ ...troop, health: Math.round(troop.health * 50) })), aim, taken, look, isSimple()], () => {
+    const forms = formationState(view, selection.has)
+    const role = roleOf(view)
+    const groups = selection.groups(view).map(({ group, ids }) => ({ group, count: ids.length, picked: ids.filter(selection.has).length }))
+    const free = (number: number): boolean => !groups.some(({ group }) => group === number)
+    showDeck([soldiers.length > 0, groups, holding, forms, all.map((troop) => ({ ...troop, health: Math.round(troop.health * 50) })), aim, taken, look, view.you.upgrades, isSimple()], () => {
       const howMany = (some: number, of: number): HTMLElement => el('b', 'count', some > 0 && some < of ? `${some}/${of}` : String(of))
       const order = (name: string, icon: Sign, key: string, about: string, on: boolean, act: () => void, off = false): HTMLElement =>
         tipped(tile(`order ${on ? 'on' : ''} ${off ? 'none' : ''}`, off ? null : then(act), sign(icon), !taken.includes(key) && keyOf(key)), name, () => [el('span', '', about), off && problem('Pick some Units first')])
       return [
         el('div', 'troops',
-          tipped(tile(`troop ${total ? '' : 'none'} ${total && picked === total ? 'on' : ''}`, then(() => controls.selectArmy()), sign('crowd'), keyOf('2'), howMany(picked, total)), 'Your army', () => [
+          tipped(tile(`troop ${total ? '' : 'none'} ${total && picked === total ? 'on' : ''}`, then(() => controls.selectArmy()), sign('crowd'), keyOf(String(armyNumber(role))), howMany(picked, total)), 'Your army', () => [
             el('span', '', total ? `${total} Unit${total > 1 ? 's' : ''}` : 'None yet: train some (V)'), total > 0 && doing('Click to pick them all'),
           ]),
           ...all.map(({ kind, count, picked: some, health }) => tipped(
-            tile(`troop ${some ? 'on' : ''}`, then(() => controls.selectKind(kind)), picture(bodyPicture(kind, look)), howMany(some, count), meter(health, health < 0.35 ? 'low' : '')),
+            tile(`troop ${some ? 'on' : ''}`, then(() => controls.selectKind(kind)), picture(bodyPicture(kind, look)), free(numberOf(role, kind)) && keyOf(String(numberOf(role, kind))), howMany(some, count), upgradeMark(boughtOf(view.you.upgrades, kind)), meter(health, health < 0.35 ? 'low' : '')),
             counted(count, kind), () => [
               el('span', '', `${Math.round(health * 100)}% health${some && some < count ? `, ${some} picked` : ''}`), el('span', '', bodyOf(kind).about ?? ''), doing('Click to pick them'),
-            ]))),
+            ])),
+          ...groups.map(({ group, count, picked: some }) => tipped(
+            tile(`troop ${some === count ? 'on' : ''}`, then(() => controls.savedGroup(group, false)), sign('crowd'), keyOf(String(group)), howMany(some, count)),
+            `Group ${group}`, () => [el('span', '', `${count} saved`), doing(`Ctrl+${group} saves whoever is picked. With nobody picked, it clears the group`)]))),
         el('div', 'orders',
           order('Attack', 'aim', 'a', 'Go there, and fight on the way', aim === 'attackMove', () => controls.startAttackMove()),
           order('Rally', 'flag', 'y', 'Where new Units go. With a Barracks picked, right-click sets its own', aim === 'rally', () => controls.startRally()),
           order('Stop', 'stop', 's', 'Stop where they are', false, () => controls.stop()),
-          order('Hold', 'shield', 'h', 'Keep their place, and fight only what comes in reach. Any other order ends it', holding, () => controls.hold(), soldiers.length === 0)),
+          order('Hold', 'shield', 'h', 'Keep their place, and fight only what comes in reach. Any other order ends it', holding, () => controls.hold(), soldiers.length === 0),
+          ...formationTiles(forms, controls, soldiers.length ? taken : Object.keys(FORMATION_KEYS), then)),
       ]
     })
   }
@@ -114,17 +126,21 @@ export function createArmyPanel({ deck, places, list, controls, selection, chang
     if (list.hidden) return
     const look = ownerLook(view, view.you.team, me.id)
     const units = offersFor(known).filter((offer) => offer.menu === 'army')
-    showList([units, look, isSimple()], () => units.map((offer) => {
+    const upgrades = upgradeOffers(known)
+    const role = roleOf(view)
+    showList([units, upgrades.map((it) => upgradeState(it, known)), look, isSimple()], () => units.map((offer) => {
       const { kind, price, locked, short } = offer
       const has = { gold: view.you.gold, goods: view.base }
       const lacks = locked ? undefined : GOODS.find((good) => view.base[good] < price[good])
-      const made = tile(locked ? 'locked' : short ? 'lacks' : '', then((event) => controls.train(kind, event.shiftKey)), picture(bodyPicture(kind, look)), keyOf(offer.key), lacks && itemIcon(lacks))
+      const made = tile(locked ? 'locked' : short ? 'lacks' : '', then((event) => controls.train(kind, event.shiftKey)), picture(bodyPicture(kind, look)), keyOf(offer.key), lacks && itemIcon(lacks), upgradeMark(boughtOf(view.you.upgrades, kind)))
       made.dataset['kind'] = kind
       tipped(made, bodyOf(kind).name, (): Child[] => [
         problem(locked ?? short), costRow(price, has), el('span', '', bodyOf(kind).about ?? ''),
         el('span', 'plain', `${bodyOf(kind).time}s to train. Room for ${bodyOf(kind).population}`), !locked && !short && doing('Shift: five'),
       ])
-      return el('span', 'ware', made, el('span', `gold ${short || locked ? 'short' : ''}`, String(price.gold)))
+      const upgrade = upgrades.find((it) => it.kind === kind)
+      const [beside, under] = upgrade ? upgradeTile(upgrade, known, look, String(numberOf(role, kind)), then(() => controls.upgrade(upgrade.kind)) as () => void) : [null, null]
+      return el('div', 'ware pair', made, beside ?? el('span'), el('span', `gold ${short || locked ? 'short' : ''}`, String(price.gold)), under ?? el('span'))
     }))
   }
 

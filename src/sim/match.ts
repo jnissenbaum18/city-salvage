@@ -3,18 +3,23 @@
 import { TEAMS, type PlayerId } from './basics.ts'
 import type { CombatTest } from './content/combat-test.ts'
 import { TUNING } from './content/tuning.ts'
+import type { Grid } from './map/shape.ts'
 import type { GameMap } from './map/types.ts'
+import { startOf } from './shared/land.ts'
 import { applyOrder, movesChampion, orderKey, withoutOverruled, type Order } from './orders.ts'
 import { tickFlying } from './systems/abilities.ts'
 import { tickBehavior } from './systems/behavior.ts'
 import { finishSites, tickSelfRepair } from './systems/building.ts'
 import { tickChampions, tickMedics, tickRaiders } from './systems/champions.ts'
 import { landHits } from './systems/combat.ts'
+import { tickRings } from './systems/gear.ts'
 import { tickEconomy } from './systems/economy.ts'
 import { tickFactory } from './systems/factory.ts'
+import { tickFormations } from './systems/formations.ts'
 import { fillCamp, tickBigMonster, tickCamps, tickMonsters } from './systems/monsters.ts'
 import { setOff, tickMovement } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
+import { tickRelics } from './systems/relics.ts'
 import { tickTowers } from './systems/towers.ts'
 import { tickTurrets } from './systems/turrets.ts'
 import { tickVision } from './systems/vision.ts'
@@ -26,8 +31,10 @@ import { championOf, createWorld, type PlayerSetup, type Secret, type World } fr
 const MOST_ORDERS_A_TICK = 16
 
 export type Match = {
-  /** Public to both Teams. */
-  map: GameMap
+  /** How big the map is: public, unlike what's on it. */
+  grid: Grid
+  /** The map as a Player's Team knows it before looking. What they find is in their View. */
+  mapFor(player: PlayerId): GameMap
   /** Carried out on the next tick. Of Orders to the same Units, only the latest in a tick counts. */
   send(player: PlayerId, order: Order): void
   setConnected(player: PlayerId, connected: boolean): void
@@ -47,7 +54,8 @@ export function matchFrom(world: World): Match {
   const waiting = new Map<PlayerId, Map<string, Order>>()
   tickVision(world)
   return {
-    map: world.map,
+    grid: { width: world.map.width, height: world.map.height, tile: world.map.tile },
+    mapFor: (player) => startOf(world.map, world.players.get(player)!.team),
     send(player, order) {
       if (!world.players.has(player) || world.winner !== null) return
       let orders = waiting.get(player)
@@ -98,6 +106,7 @@ export function matchFrom(world: World): Match {
       waiting.clear()
       tickEconomy(world)
       tickFactory(world)
+      tickFormations(world)
 
       // everyone decides from where everything stood, then everyone moves, then every hit lands
       const trips = tickBehavior(world)
@@ -107,7 +116,9 @@ export function matchFrom(world: World): Match {
       setOff(world, trips)
       tickMovement(world)
       tickFlying(world)
+      tickRings(world)
       landHits(world)
+      tickRelics(world)
       finishSites(world)
       tickSelfRepair(world)
 

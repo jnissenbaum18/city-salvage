@@ -43,8 +43,12 @@ Everything a Player is allowed to know at one moment: what their Team knows, plu
 _Avoid_: Snapshot, state
 
 **Fog of war**:
-What hides the parts of the map that nothing of the Team's can see.
+What hides the parts of the map that nothing of the Team's can see now. Ground that isn't explored is black. Explored ground is dark, with what the Team last saw there.
 _Avoid_: Scanner, Mapped, Observed
+
+**Explored**:
+Ground that something of the Team's has seen at least once. It stays explored. What lies on it (Nodes, rocks, Camps) is found tile by tile, and until then the Team isn't told of it.
+_Avoid_: Discovered, revealed, Mapped
 
 ### Before a match
 
@@ -78,6 +82,10 @@ _Avoid_: Tier, node (that's on the map)
 What a point buys at a Step.
 _Avoid_: Research, perk
 
+**Upgrade**:
+One of three things an Army player buys for a kind of Unit, in order, beside training: hitting harder (or healing more), then more health, then something of that kind's own. It needs a Forge, works at once for every Unit of that kind they have and train, and shows as a gold diamond on each.
+_Avoid_: Step, Talent, tech
+
 **Level**:
 A Player's own progress. Each level gives one point.
 _Avoid_: Rank, veterancy
@@ -91,16 +99,16 @@ The Player who gets the kept half of an XP reward: the owner of the building tha
 _Avoid_: Item owner, producer tag
 
 **Gear**:
-A Champion's weapon and armor levels: the best the Shop has. They cost goods as well as gold, have places of their own, and can't be sold.
-_Avoid_: Items, loadout
+What makes a Champion stronger, bought and combined at the Shop. It's basic, middle or top, and each of the last two is made of two others. A Champion holds four pieces and keeps them when it dies. A weak Relic is a piece too, found and never bought.
+_Avoid_: Item (that's what a Belt carries), loadout, weapon and armor levels
 
 **Relic**:
-Something that makes a Champion stronger, bought with gold at the Shop. A Champion holds up to six, one of each, and keeps them when it dies. A few have an ability of their own.
-_Avoid_: Item (that's what a Belt carries), artifact, trinket, Gear (that's the weapon and armor)
+What a Champion takes by standing still on it for a second. There are three in a match. A **weak Relic** lies in one easy Camp on each side until that's cleared, and is Gear of its own from then on. The **strong Relic** comes to the middle when the big monster first falls. A Champion carries it to its Core, where it opens top Gear for the whole Team without the steel, and drops it when it dies.
+_Avoid_: Artifact, trinket, orb
 
 **Shop**:
-Where Gear and Relics are bought, and Relics sold. It's at a Team's own Core, for a Champion beside it, and can be looked at from anywhere.
-_Avoid_: Store (that's a Team's goods), market
+Where Gear is bought, combined and sold. It's at a Team's own Core, for a Champion beside it, and can be looked at from anywhere.
+_Avoid_: store, market
 
 **Trophy**:
 A Team-wide damage bonus for killing the big monster with a Champion nearby.
@@ -129,12 +137,20 @@ What an Army player tells Units so that they keep their place and fight only wha
 _Avoid_: stand ground, guard, stance
 
 **Row**:
-Where a kind of Unit stands in a group sent to fight, from what it does: the front row (tough and fighting close), shooters, helpers (Healers), then siege engines.
-_Avoid_: rank, formation
+Where a kind of Unit stands in a group sent to fight or marching Together, from what it does: the front row (tough and fighting close), shooters, helpers (Healers), then siege engines.
+_Avoid_: rank, Formation (that's how close they stand)
 
 **Line**:
 Where the front row is told to stand, drawn on the ground. They face left of the way it was drawn.
 _Avoid_: formation, wall (that's a building)
+
+**Formation**:
+How close and how deep army Units stand, with what that helps and costs: Wide, Tight or Loose. Each Unit has its own, and it counts only Together, with six near each other.
+_Avoid_: stance, Row (that's a kind's place in the group)
+
+**Together, Free**:
+How army Units march: Together at the slowest one's speed, keeping their Rows and their Formation, or Free, each at its own speed with no Formation.
+_Avoid_: grouped, scatter
 
 **Rally point**:
 Where a Player's new army Units go and fight what they meet. Each Player has one, which their Units from the Core go to as well, and may set another for a single Barracks.
@@ -151,8 +167,12 @@ A Team's main building. Losing it loses the match. No Player owns it, and anyone
 _Avoid_: Truck, nexus, headquarters
 
 **Storage**:
-A building that takes every good, and extends where the Team may build.
-_Avoid_: Cargo Hold, drop-off
+A building that takes every good, and extends where the Team may build. It adds room to **Team storage**.
+_Avoid_: Cargo Hold, drop-off, Team storage (that's what's in it)
+
+**Team storage**:
+The goods a Team has, all in one, whichever Core or Storage they came in by. Everyone on the Team pays from it.
+_Avoid_: store, stockpile, Storage (that's the building)
 
 **Item**:
 One piece of anything a Belt carries, on the move or in a building: rock, wood, ore, coal, or what's made of them. It has a type and a place, and never an owner.
@@ -207,15 +227,15 @@ The heaviest defense, which fires only while it holds shells. Its shots burst.
 _Avoid_: Turret, Mortar
 
 **Forge**:
-The building that lets the whole Team buy better Gear.
+The building that lets the whole Team buy top Gear, and Upgrades for its armies.
 _Avoid_: Fabricator
 
-**Inventory**:
+**Backpack**:
 What a Player carries: up to 20 Items, from what they removed, picked up, made or took out of a building. It outlives their Champion.
-_Avoid_: Cargo, bag
+_Avoid_: Inventory (only the code still calls it that), cargo, bag
 
 **Trade**:
-A Champion moving chosen Items between its Inventory and one of its Team's buildings, whoever owns it.
+A Champion moving chosen Items between its Backpack and one of its Team's buildings, whoever owns it.
 _Avoid_: Gift (that's gold), loot
 
 **Wall**:
@@ -228,8 +248,12 @@ _Avoid_: Salvage, Corpse
 
 ### Map and match
 
+**Lane**:
+The open ground always left between two Nodes, rocks, a Core and the map's edge, wide enough for an army.
+_Avoid_: corridor, path
+
 **Node**:
-A gold vein, rock patch, forest, iron patch or coal patch.
+A gold vein, rock patch, forest, iron patch or coal patch. It's solid ground: everyone walks round it, and a building on it is built, repaired and attacked from beside it. Iron and coal are pits, gold and rock are mounds.
 _Avoid_: Loot, resource point
 
 **Contested node**:

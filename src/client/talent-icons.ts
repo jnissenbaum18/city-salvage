@@ -7,6 +7,11 @@ import { drawBuilding } from './building-shapes.ts'
 import { heightOf, SLANT, type Look } from './look.ts'
 import { inDetail, isSimple } from './stamps.ts'
 
+/** People in a formation, from above. */
+const dots = (radius: number, ...at: readonly (readonly [number, number])[]): string =>
+  at.map(([x, y]) => `M${x - radius} ${y}a${radius} ${radius} 0 1 1 ${radius * 2} 0a${radius} ${radius} 0 1 1 ${-radius * 2} 0z`).join('')
+const arrows = (...at: readonly (readonly [number, number])[]): string => at.map(([x, y]) => `M${x} ${y}l3.500 4.500h-2v7h-3v-7h-2z`).join('')
+
 /** Drawn in a square of 24, filled with one color. */
 export const SIGNS = {
   heart: 'M12 21 3.500 12.500a5.300 5.300 0 0 1 7.500-7.500l1 1 1-1a5.300 5.300 0 0 1 7.500 7.500z',
@@ -61,20 +66,32 @@ export const SIGNS = {
   star: 'M12 1.500l3.200 7 7.600.8-5.700 5.100 1.600 7.500-6.700-3.900-6.700 3.900 1.600-7.500L1.200 9.300l7.600-.8z',
   twice: 'M7 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM1 22c0-7 2-11 6-11s4 2 5 4c1-2 1-4 5-4s6 4 6 11zM17 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z',
   frost: 'M11 1h2v5l3-2 1 1.700-4 2.600V10l2-1 .300-4.700 2 .1-.2 3.600 4.300-2.500 1 1.700-4.300 2.500 3.200 1.700-1 1.800-4.200-2.300L14 12l2 1.100 4.200-2.300 1 1.800-3.200 1.700 4.300 2.500-1 1.700-4.300-2.500.2 3.600-2 .1L15 15l-2-1v1.700l4 2.600-1 1.700-3-2v5h-2v-5l-3 2-1-1.700 4-2.600V14l-2 1-.3 4.700-2-.1.2-3.600-4.300 2.500-1-1.700 4.300-2.500-3.200-1.700 1-1.800L8 13.100 10 12 8 10.900 3.800 13.200l-1-1.800L6 9.700 1.700 7.200l1-1.700L7 8l-.2-3.600 2-.1L9 9l2 1V8.300L7 5.700 8 4l3 2z',
-  whetstone: 'M1 13 14 5l9 5-13 8zM1 14.500l8.500 5V23L1 18zM11 19.500l12-7.500v3.500L11 23z',
-  oak: 'M12 1a6 6 0 0 1 5.500 8.500A5 5 0 0 1 16 19h-2.500v4h-3v-4H8a5 5 0 0 1-1.500-9.500A6 6 0 0 1 12 1z',
+  dagger: 'M12 1l3 4v9H9V5zM6 15h12v2.500H6zM10.500 18.500h3V23h-3z',
+  coat: 'M8 2h8l6 4-2 5.500-2.500-1V22h-11V10.500L4 11.500 2 6zM11.200 8v12h1.600V8z',
   bracer: 'M5 2h14l-2.500 20h-9zM7.500 6l.4 3h8.200l.4-3zM8.300 13l.4 3h6.600l.4-3z',
-  flask: 'M9 1h6v2.500h-1V9l6 10.500c1 2-.5 3.500-2 3.500H6c-1.500 0-3-1.500-2-3.500L10 9V3.500H9zM9.500 13 7 18h10l-2.500-5z',
-  gem: 'M6.500 3h4L7 9H1.500zM12 3l4 6H8zM13.500 3h4l5 6H17zM1.500 10.500H7L11 20zM8.500 10.500h7L12 21zM17 10.500h5.500L13 20z',
+  fist: 'M5 5.500a1.800 1.800 0 0 1 3.500 0 1.800 1.800 0 0 1 3.500-.5 1.800 1.800 0 0 1 3.500.5 1.800 1.800 0 0 1 3.500.5V13c0 3-1 4-2 5H7c-1-1-2-2-2-4zM7 19.500h10V23H7zM5 9.500v1.500h9V9.500z',
+  blades: 'M2 2h4l14 14-2.500 2.500 3 3L19 23l-3-3-2 1.500-1.500-1.500 2-2.500L2 5zM22 2h-4l-4.800 4.800 3 3L22 5zM9 11.200l-4 4-1.500-1.500L2 15.200l2.500 2.300-3 3L3 22l3-3 2.300 2.500L9.800 20l-1.500-1.500 4-4z',
+  breastplate: 'M4 3l4-1c1 3 7 3 8 0l4 1 1 6-2 2v8l-7 4-7-4v-8L3 9zM11.200 8v11h1.600V8z',
+  ember: 'M12 1c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.500 2-4.500 0 2 1 3 2 3 1-3-1-6 2-9.500zM2 13c2 5 5 7 10 7s8-2 10-7v5c-2 3-5 5-10 5S4 21 2 18z',
+  talon: 'M3 2c4 4 6 9 5 20C4 17 2 10 3 2zM10 2c4 4 6 9 5 20-4-5-6-12-5-20zM17 2c4 4 6 9 5 20-4-5-6-12-5-20z',
+  banner: 'M3 1h2.500v22H3zM7 3h14v14l-7-4.500L7 17z',
   scrap: 'M3 5h7l-1.500 2.500L12 11l-2 2-3.500-3.500L4 11zM21 19h-7l1.500-2.500L12 13l2-2 3.500 3.500L20 13zM14 3h7v5h-7zM3 16h7v5H3z',
   bag: 'M8 7a4 4 0 0 1 8 0h3l2 15H3L5 7zM10 7h4a2 2 0 0 0-4 0zM8 11h8v2.500H8z',
   bin: 'M9 2h6l1 2h5v2.500H3V4h5zM5 8h14l-1.200 14H6.200z',
+  shard: 'M13 1l5 8-4 14-7-9zM12.500 5.500l-3 8 3.500 5z',
+  relic: 'M12 0l2.600 6.200L20.500 3.500l-2.700 5.900L24 12l-6.200 2.600 2.700 5.900-5.900-2.700L12 24l-2.600-6.200-5.900 2.700 2.700-5.900L0 12l6.200-2.600L3.500 3.500l5.900 2.700zM12 8.500l-3.500 3.500 3.500 3.500 3.500-3.500z',
   flag: 'M5 2h2v20H5zM8.500 3H20l-3.500 4.500L20 12H8.500z',
   stop: 'M8 2h8l6 6v8l-6 6H8l-6-6V8z',
+  wide: dots(2.1, [2.600, 8.500], [7.300, 8.500], [12, 8.500], [16.700, 8.500], [21.400, 8.500], [4.950, 15.500], [9.650, 15.500], [14.350, 15.500], [19.050, 15.500]),
+  tight: dots(2.700, [6.200, 6.200], [12, 6.200], [17.800, 6.200], [6.200, 12], [12, 12], [17.800, 12], [6.200, 17.800], [12, 17.800], [17.800, 17.800]),
+  loose: dots(2.300, [3.500, 3.500], [20.500, 3.500], [12, 12], [3.500, 20.500], [20.500, 20.500]),
+  together: `${arrows([4.500, 4], [12, 4], [19.500, 4])}M1.500 18h21v2.500h-21z`,
+  free: arrows([4.500, 11], [12, 2], [19.500, 7]),
   lock: 'M7 10V7a5 5 0 0 1 10 0v3h2v12H5V10zM9.500 10h5V7a2.500 2.500 0 0 0-5 0z',
   menu: 'M3 5h18v2.500H3zM3 10.800h18v2.500H3zM3 16.600h18v2.500H3z',
   pause: 'M6 4h4v16H6zM14 4h4v16h-4z',
   play: 'M6 3l15 9-15 9z',
+  rubble: 'M9 3l6 1 3 6-4 4H7L4 9zM2 20l2-5 5 1 2 5zM13 21l2-6 5-1 3 5-2 2z',
   ask: 'M12 2a6 6 0 0 1 6 6c0 4-4.500 4.500-4.500 8h-3c0-5 4.500-5 4.500-8a3 3 0 0 0-6 0H6a6 6 0 0 1 6-6zM10.500 18h3v3.500h-3z',
 } as const
 export type Sign = keyof typeof SIGNS
@@ -97,7 +114,7 @@ export const TALENT_ICONS: Readonly<Record<TalentId, Icon>> = {
   extraParts: { body: 'turret' }, toughCasing: { body: 'turret' }, overclock: { sign: 'spark' }, shockMine: { sign: 'mine' }, widePulse: { sign: 'waves' }, rapidTurrets: { body: 'turret' },
   mortar: { body: 'mortar' }, magneticStorm: { sign: 'storm' }, foreman: { sign: 'gear' }, fieldEngineer: { sign: 'wrench' }, failSafe: { sign: 'burst' },
 
-  drill: { body: 'grunt' }, looters: { sign: 'coins' }, giants: { body: 'giant' }, archers: { body: 'archer' }, outriders: { body: 'outrider' }, shieldbearers: { body: 'shieldbearer' },
+  drill: { body: 'grunt' }, looters: { sign: 'coins' }, giants: { body: 'giant' }, outriders: { body: 'outrider' }, shieldbearers: { body: 'shieldbearer' },
   horde: { body: 'grunt', two: true }, elite: { body: 'grunt' }, healers: { body: 'healer' }, catapults: { body: 'catapult' }, levies: { body: 'grunt' }, trebuchets: { body: 'trebuchet' },
   massTraining: { building: 'barracks' }, raiders: { body: 'grunt' },
 

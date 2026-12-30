@@ -37,9 +37,17 @@ export function createTips(box: HTMLElement) {
     let x = at.left + at.width / 2 - width / 2
     let y = Math.min(all.top, ...[...(panel?.querySelectorAll('.plate') ?? [])].map((part) => part.getBoundingClientRect().top || all.top)) - GAP - height
     if (side === 'below') y = all.bottom + GAP
+    if (side === 'right') {
+      x = all.right + GAP
+      y = at.top
+    }
     if (side === 'left') {
       x = all.left - GAP - width
       y = at.bottom - height
+    }
+    if (side === 'right') {
+      x = all.right + GAP
+      y = at.top
     }
     const inside = (value: number, size: number, room: number): number => Math.round(Math.max(4, Math.min(value, room - size - 4)))
     box.style.transform = `translate(${inside(x, width, innerWidth)}px, ${inside(y, height, innerHeight)}px)`

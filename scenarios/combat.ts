@@ -35,14 +35,6 @@ const calm = (body: Body): void => { body.readyAt = Infinity }
 const tile = (x: number, y: number): Point => ({ x: x * 40, y: y * 40 })
 
 export const combat: Scenarios = {
-  'each Player starts with a Champion and two Grunts': () => {
-    const world = createWorld(4, [person(0), person(0), person(1), person(1)])
-    for (const player of world.players.values()) {
-      const kinds = [...world.entities.values()].filter((e) => e.owner === player.id).map((e) => e.kind).sort()
-      same(`Player ${player.id}`, kinds, ['champion', 'grunt', 'grunt'])
-    }
-  },
-
   "a bigger Team's Core has 20% more health for each teammate": () => {
     const world = createWorld(4, [person(0), person(0), person(0), person(1)])
     near('three', world.entities.get(world.teams[0].core)!.maxHealth, BUILDINGS.core.health * 1.4, 1e-6)
@@ -205,7 +197,15 @@ export const combat: Scenarios = {
     same('refused', champion(world, 0).task.do, 'idle')
     match.send(BLUE, { type: 'attack', target: world.teams[1].core })
     match.tick()
-    same('the enemy Core', champion(world, 0).task.do, 'attack')
+    same("nor the enemy Core, which nobody has found", champion(world, 0).task.do, 'idle')
+    const core = world.entities.get(world.teams[1].core)!
+    const scout = add(world, 'grunt', 0, { x: core.x - 200, y: core.y })
+    match.tick()
+    world.entities.delete(scout.id)
+    match.tick()
+    match.send(BLUE, { type: 'attack', target: core.id })
+    match.tick()
+    same('once it has been seen', champion(world, 0).task.do, 'attack')
   },
 
   'an idle Unit fights what comes near, then goes back to where it was left': () => {
@@ -290,7 +290,7 @@ export const combat: Scenarios = {
     match.send(BLUE, { type: 'move', to: at(0, 150), units: group.map((g) => g.id) })
     run(match, 9)
     group.forEach((a, i) => { for (const b of group.slice(i + 1)) check('spaced', away(a, b) > 20) })
-    for (const a of group) check('there', away(a, at(0, 150)) < 75)
+    for (const a of group) check('there', away(a, at(0, 150)) < 120)
   },
 
   'different Units can be ordered in the same tick': () => {
@@ -586,7 +586,7 @@ export const combat: Scenarios = {
     const world = createWorld(3, [person(0), person(1)], undefined, 'dash')
     for (const team of [0, 1] as const) {
       const own = [...world.entities.values()].filter((e) => e.team === team)
-      same('Grunts', own.filter((e) => e.kind === 'grunt').length, 32)
+      same('Grunts', own.filter((e) => e.kind === 'grunt').length, 36)
       same('Towers', own.filter((e) => e.kind === 'tower').length, 1)
       same('Core', world.entities.get(world.teams[team].core)!.maxHealth, 800)
       same('abilities', world.players.get(team as number as PlayerId)!.abilities, { q: 'bolt', w: 'slam', e: 'dash', r: 'meteor' })

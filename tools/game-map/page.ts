@@ -15,6 +15,8 @@ import { TUNING as T } from '../../src/sim/content/tuning.ts'
 import { WAVES } from '../../src/sim/content/waves.ts'
 import { priceText } from '../../src/client/commands.ts'
 import { priced } from '../../src/sim/shared/prices.ts'
+import { GAINS, GEAR, SHOP_GEAR } from '../../src/sim/content/gear.ts'
+import { dealFor } from '../../src/sim/shared/shop.ts'
 const pic=(k:any,w=64,h=64)=>{let made='';inDetail(2,()=>{made=paintPic(k,w,h)});return made}
 const paintPic=(k:any,w:number,h:number)=>{const c=document.createElement('canvas');c.width=w*2;c.height=h*2;const g=c.getContext('2d')!;g.scale(2,2)
  const s=kindOf(k);if(s.shape==='body'){const z=Math.min(1.1,h/72)*(k==='bigMonster'?.6:k==='trebuchet'?.72:1);g.translate(w/2,h-8);g.scale(z,z);drawBody(g,k,TEAM_LOOK[0],1,0,0,0)}
@@ -27,7 +29,7 @@ const chip=(i:any)=>`<i class="chip" style="--c:${ITEM_COLOR[i as 'ore']}">${i==
 const W=190,H=100,X=[0,240,480,735,976],Y=(r:number)=>r*124
 const place:any={lumberCamp:[0,0],quarry:[0,1],ironMine:[0,3],coalPit:[0,4.2],sawmill:[1,0],masonry:[1,1],smelter:[1,3],fletcher:[2,0],weaponsmith:[2,1],steelworks:[2,2],gearworks:[2,3],shellworks:[2,4.2],armorer:[3,2],siegeWorks:[3,3]}
 const from:any={lumberCamp:'Forest',quarry:'Rock',ironMine:'Iron patch',coalPit:'Coal patch'}
-const uses:[number,string,string][]=[[0,'arrow','<b>Archer Tower</b> ammunition'],[1,'weapons','<b>Giants, Outriders</b>, late weapon Gear'],[2,'plates','<b>Shieldbearers</b>, late armor Gear'],[3,'parts','<b>Catapults, Trebuchets</b>'],[4.2,'shell','<b>Cannon Tower</b> ammunition']]
+const uses:[number,string,string][]=[[0,'arrow','<b>Archer Tower</b> ammunition'],[1,'weapons','<b>Giants, Outriders</b>, top Gear'],[2,'plates','<b>Shieldbearers</b>, top Gear'],[3,'parts','<b>Catapults, Trebuchets</b>'],[4.2,'shell','<b>Cannon Tower</b> ammunition']]
 let svg='',cards=''
 const edge=(a:number[],b:number[],item:string,dash=false)=>{const m=(a[0]!+b[0]!)/2;line(`M${a[0]} ${a[1]} C${m} ${a[1]} ${m} ${b[1]} ${b[0]} ${b[1]}`,item,dash)}
 const line=(d:string,item:string,dash=false)=>{if(dash)svg+=`<path d="${d}" stroke="#23262e" stroke-width="3" stroke-dasharray="7 5"/>`;else svg+=`<path d="${d}" stroke="#3a3f38" stroke-width="7"/><path d="${d}" stroke="${ITEM_COLOR[item as 'ore']}" stroke-width="4"/>`}
@@ -66,7 +68,7 @@ table{border-collapse:collapse;width:100%;background:var(--card);font-size:14px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.yes{border-left:5px solid var(--army)}.no{border-left:5px solid var(--eng)}
 .q{padding-left:26px}.q li{margin:0 0 20px;padding-left:6px}.q li::marker{font-weight:700;font-size:18px}.q p{margin:3px 0}.rec{color:var(--eng)}
 @media(max-width:820px){.three,.two,.time{grid-template-columns:1fr}.heroes{grid-template-columns:1fr}.wide{overflow-x:auto}.wide table{min-width:820px}}`
-const costs=(g:'weapon'|'armor')=>T.gear.prices[g].map((p)=>`<td>${priceText(priced(p as any))}</td>`).join('')
+const gearRows=SHOP_GEAR.map((id)=>{const g=GEAR[id];return `<tr><th>${g.name}</th><td>${g.from.map((part)=>GEAR[part].name).join(' + ')||'–'}</td><td>${priceText(dealFor(g.from.map((gear)=>({gear,paid:0})),id).price)}</td><td>${priceText(dealFor([],id).price)}</td><td>${GAINS.filter((gain)=>g.gains[gain]).map((gain)=>`${gain==='sooner'?'−':'+'}${Math.round(g.gains[gain]!*100)}% ${gain==='sooner'?'ability waits':gain}`).join(', ')}</td></tr>`}).join('')
 declare const MADE_ON: string
 const dated = new Date(`${MADE_ON}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 document.title='Hero, Army, Factory: the game map'
@@ -89,8 +91,8 @@ document.body.innerHTML=`<main>
 <p>Follow the lines left to right. Each machine lists what goes in and what comes out. <b>“coal ×1 per 4”</b> means it also burns one coal every four cycles, and stops without it. Logs burn too, half as long. So a coal or log line has to be split to every one of those machines. To keep the map readable, only the Smelter’s fuel line is drawn (dashed).</p>
 ${fmap}
 <p>Stone, planks, iron and steel can also go to the Core or a Storage, where they pay for buildings and Gear. So can weapons, plates and siege parts. Rock, wood, ore, coal, gears, arrows and shells can’t be stored. Patches never run out.</p>
-<p>Hero Gear uses the chains too, and is bought in the shop at the Core. Level 1 needs no building, and the rest need a Forge.</p>
-<div class="wide"><table>${th('','Level 1','Level 2','Level 3','Level 4')}<tr><th>Weapon, +15% damage each</th>${costs('weapon')}</tr><tr><th>Armor, +15% health each</th>${costs('armor')}</tr></table></div>
+<p>Hero Gear uses the chains too, and is bought in the shop at the Core. Two pieces make a better one, and a Champion holds four. The best need a Forge.</p>
+<div class="wide"><table>${th('','Made of','With both parts','From nothing','Adds')}${gearRows}</table></div>
 
 <h2 id="build">What can be built</h2>
 <p>The machines in the map above all need the first Engineer talent, except the Steelworks and Armorer, which need the Steelworks talent.</p>
@@ -111,7 +113,7 @@ ${fmap}
 <p>“Strong against” and “weak to” mean at least 30% extra damage. “Shrugs off” means it takes two thirds or less.</p>
 <div class="wide"><table>${th('','Unit','Cost','Popu&shy;lation','Health','Strong against','Weak to','Shrugs off','Unlocked by')}${TRAINABLE.map(unitRow).join('')}</table></div>
 <p><b>The Trebuchet</b> is a late Army talent, chosen instead of Levies. It outranges everything a base can shoot with, and never aims at Units. It throws further than it sees, so someone has to go ahead and look.</p>
-<p>Population starts at 8. Houses, team levels and the Horde talent raise it.</p>
+<p>Population starts at 16 for someone alone, and 8 for each player in a team. Houses, team levels and the Horde talent raise it.</p>
 
 <h2 id="damage">What can be damaged</h2>
 <div class="two"><div class="box yes"><h4>Can be hurt or destroyed</h4><ul><li><b>Every building</b>, belts, walls and unfinished sites included</li><li><b>Heroes, Units, Builders and turrets</b></li><li><b>Monsters</b>: they fight back, then go home and heal if led too far</li><li><b>The Core</b>: Builders can repair it, but losing it loses the match</li></ul></div><div class="box no"><h4>Can’t be hurt</h4><ul><li><b>Your own side.</b> There’s no friendly fire</li><li><b>Resource patches, forests and rocks</b></li><li><b>Wreckage and items on the ground</b></li><li><b>Traps</b>: enemies can’t even see them</li><li><b>Belts, by bursts and flying shots</b>, which pass over them. Aimed attacks and area abilities do hit them</li></ul></div></div>

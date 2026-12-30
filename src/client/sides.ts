@@ -9,7 +9,7 @@ import type { Order } from '../sim/orders.ts'
 import type { PublicPlayer } from '../sim/view.ts'
 import { button, createPanel, el, type Child } from './dom.ts'
 import { BRANCH_COLOR, ownerLook } from './look.ts'
-import { carriedRow } from './relic-pictures.ts'
+import { carriedRow } from './gear-pictures.ts'
 import { tipped } from './tips.ts'
 
 const GIFT = 50
@@ -35,7 +35,6 @@ function counter(players: readonly PublicPlayer[]): string | null {
   if (top === 'hero') return "A strong Champion: don't fight it alone"
   if (top === 'engineer') return 'Towers and gold: break them early'
   if (picks.includes('giants')) return 'Giants break Towers. Archers beat them'
-  if (picks.includes('archers')) return 'Archers hurt Champions and Giants. Grunts beat them'
   return 'Many Grunts: use Towers, Slam and Brawler'
 }
 

@@ -6,7 +6,7 @@ import { ABILITIES, CHANGES, isMade, MADE, madeFor, type MadeKind, type Slot } f
 import { HERO, HEROES, type HeroKind } from '../src/sim/content/heroes.ts'
 import { bodyOf, type BodyKind } from '../src/sim/content/kinds.ts'
 import { HERO_TREES, stepsOf, type TalentId } from '../src/sim/content/talents.ts'
-import { RELICS } from '../src/sim/content/relics.ts'
+import { GEAR_ABILITIES } from '../src/sim/content/gear.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { damageOf, maxHealthOf, reachOf, sightOf } from '../src/sim/systems/stats.ts'
@@ -50,8 +50,8 @@ export const heroes: Scenarios = {
     }
     same('no two alike', new Set(HEROES.map((hero) => JSON.stringify(bodyOf(hero)))).size, HEROES.length)
     const used: string[] = HEROES.flatMap((hero) => [HERO[hero].q, HERO[hero].w, ...HERO[hero].e, ...HERO[hero].r])
-    for (const { ability } of Object.values(RELICS)) if (ability) used.push(ability)
-    same('every ability is someone\'s or a Relic\'s, once', [...used].sort(), Object.keys(ABILITIES).sort())
+    used.push(...Object.keys(GEAR_ABILITIES))
+    same('every ability is someone\'s or Gear\'s, once', [...used].sort(), Object.keys(ABILITIES).sort())
   },
 
   'every talent that changes an ability does': () => {
@@ -108,6 +108,25 @@ export const heroes: Scenarios = {
     near('there', it.me.x - MIDDLE.x, 180, 1)
     near('thrown', foe.x - MIDDLE.x, 230 + MADE.charge.push!, 1)
     near('hurt', lost(foe), 22 * 1.8, 1e-6)
+  },
+
+  'challenged by both Teams in the same tick, a monster goes for the nearer, whoever is listed last': () => {
+    for (const nearer of [0, 1] as const) {
+      // the Teams take turns at going first, so one tick and the next
+      for (const wait of [0, 1]) {
+        const it = yard([{ ...person(0), hero: 'bulwark' }, { ...person(1), hero: 'bulwark' }])
+        for (const player of it.world.players.values()) player.abilities.e = 'challenge'
+        const both = [champion(it.world, 0), champion(it.world, 1)] as const
+        put(both[0], { x: MIDDLE.x - (nearer === 0 ? 90 : 120), y: MIDDLE.y })
+        put(both[1], { x: MIDDLE.x + (nearer === 1 ? 90 : 120), y: MIDDLE.y })
+        const beast = addBody(it.world, 'beast', null, null, MIDDLE)
+        for (let i = 0; i < wait; i++) it.match.tick()
+        for (const player of [BLUE, RED]) it.match.send(player, { type: 'cast', slot: 'e', to: MIDDLE })
+        it.match.tick()
+        check('both used it', [BLUE, RED].every((id) => it.world.players.get(id)!.ready.e > it.world.tick))
+        same(`Team ${nearer} nearer, tick ${it.world.tick}`, beast.tauntedBy, both[nearer].id)
+      }
+    }
   },
 
   'landing exactly on a monster throws both apart the same way for either Team': () => {

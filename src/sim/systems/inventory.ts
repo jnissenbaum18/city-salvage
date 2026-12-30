@@ -12,6 +12,7 @@ import { TUNING } from '../content/tuning.ts'
 import { tileCentre } from '../map/terrain.ts'
 import { indexOf, onGrid, tilesOf } from '../shared/tiles.ts'
 import { priceOf } from '../shared/prices.ts'
+import { itemsHeld } from '../shared/removal.ts'
 import { championOf, footprint, type Body, type Building, type Move, type Player, type World } from '../world.ts'
 import { tryPay } from './economy.ts'
 import { gapTo, SAME, wins } from './geometry.ts'
@@ -21,20 +22,8 @@ import { isBuilt, roomFor } from './stats.ts'
 export const spaceIn = (player: Player): number => TUNING.inventory.holds - countOf(player.inventory)
 
 /** Everything in a building, what's being worked on included. */
-export function itemsIn(building: Building): Counts {
-  const found: Counts = { ...building.stock }
-  const add = (item: Item, count: number): void => {
-    if (count) found[item] = (found[item] ?? 0) + count
-  }
-  const { makes } = buildingOf(building.kind)
-  if (makes) {
-    add(makes.item, building.ready)
-    if (building.work !== null) for (const item of ITEMS) add(item, makes.from[item] ?? 0)
-  }
-  if (building.carried) add(building.carried.item, 1)
-  for (const carried of building.lanes) if (carried) add(carried.item, 1)
-  return found
-}
+export const itemsIn = ({ kind, stock, ready, work, carried, lanes }: Building): Counts =>
+  itemsHeld({ kind, stock, ready, working: work !== null, carried: [carried, ...lanes].flatMap((it) => (it ? [it.item] : [])) })
 
 export function stow(player: Player, items: Counts): void {
   for (const item of ITEMS) {
@@ -60,7 +49,7 @@ export function make(world: World, player: Player, kind: BuildingKind, count: nu
   if (!near) return `${name}s are made beside your Core or a Storage`
   const price = priceOf(player.picks, kind)
   for (let made = 0; made < count; made++) {
-    if (spaceIn(player) < 1) return made ? null : 'Your inventory is full'
+    if (spaceIn(player) < 1) return made ? null : 'Your Backpack is full'
     const short = tryPay(world, player, price)
     if (short) return made ? null : short
     player.inventory[item] = (player.inventory[item] ?? 0) + 1
@@ -104,7 +93,7 @@ export function pickUp(world: World, player: Player, champion: Body): void {
   near.sort((a, b) => (Math.abs(a.away - b.away) > SAME ? a.away - b.away : wins(a, b, forward) ? -1 : 1))
   let space = spaceIn(player)
   if (space === 0) {
-    tellPlayer(world, player.id, 'Your inventory is full')
+    tellPlayer(world, player.id, 'Your Backpack is full')
     return
   }
   for (const { tile } of near) {
@@ -164,7 +153,7 @@ export function trade(world: World, player: Player, building: Building, { item, 
     const uses = isStore(building) ? isGood(item) : takesItem(building.kind, item)
     tellPlayer(world, player.id, uses ? `The ${name} has no room for more ${ITEM_NAMES[item]}` : `The ${name} has no use for ${ITEM_NAMES[item]}`)
   } else if (!takeOut(world, player, building, item, count) && spaceIn(player) === 0) {
-    tellPlayer(world, player.id, 'Your inventory is full')
+    tellPlayer(world, player.id, 'Your Backpack is full')
   }
 }
 
@@ -173,5 +162,5 @@ export function handIn(world: World, player: Player, building: Building): void {
   if (building.team !== player.team || !isBuilt(building)) return
   let moved = 0
   for (const item of ITEMS) moved += putIn(world, player, building, item, Infinity)
-  if (!moved) tellPlayer(world, player.id, `The ${buildingOf(building.kind).name} has no use or room for what you carry`)
+  if (!moved) tellPlayer(world, player.id, `The ${buildingOf(building.kind).name} has no use or room for anything in your Backpack`)
 }

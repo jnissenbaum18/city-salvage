@@ -5,11 +5,13 @@ import { GOODS, type Item } from '../sim/content/items.ts'
 import { BUILDING_KINDS, bodyOf, buildingOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import type { HeroKind } from '../sim/content/heroes.ts'
 import { BRANCHES, stepsOf, type Branch, type Talent } from '../sim/content/talents.ts'
+import { UNIT_KINDS, type UnitKind } from '../sim/content/upgrades.ts'
 import { areaCentre } from '../sim/map/shape.ts'
 import { whyNotPlace } from '../sim/shared/placement.ts'
-import { addPrice, GEAR, gearPrice, priced, priceOf, repairPrice, whyShort, type Price } from '../sim/shared/prices.ts'
-import { shopperFrom, whyNotGear, whyNotRelic, type Shopper } from '../sim/shared/shop.ts'
+import { addPrice, priced, priceOf, repairPrice, whyShort, type Price } from '../sim/shared/prices.ts'
+import { dealFor, goalFor, nextToward, shopperFrom, whyNotGear, type Shopper } from '../sim/shared/shop.ts'
 import { stepsIn, whyLocked, whyNotBuy, whyUntrainable, type Picks } from '../sim/shared/talents.ts'
+import { upgraderFrom, whyNotUpgrade } from '../sim/shared/upgrades.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
 import { areaOf, centreOf, indexOf, tilesOf, type Tile } from '../sim/shared/tiles.ts'
 import type { Order } from '../sim/orders.ts'
@@ -54,13 +56,6 @@ function choose(options: readonly Talent[], theirs: readonly string[], enemiesSe
   switch (first.id) {
     case 'bigCrew': return first
     case 'masterBuilder': return first
-    case 'giants':
-      if (theirs.includes('giants')) return second
-      if (theirs.includes('archers') || theirs.includes('strongWalls')) return first
-      break
-    case 'outriders':
-      if (theirs.includes('archers')) return second
-      break
     case 'healers':
       if (theirs.includes('strongWalls') || theirs.includes('frostTowers')) return second
       break
@@ -141,7 +136,7 @@ export function buildBase(look: Look): Price | null {
     if (tilesOf({ x: first.x, y: first.y, w: size, h: size }).every((tile) => known.canSee(indexOf(known.map, tile)))) continue
     mind.visit = centreOf(known.map, kind, first)
     mind.planAt = view.tick
-    return null
+    return price // or it's spent on Units on the way
   }
   if (works.pieces.some((piece) => whyNotPlace(site, piece.kind, piece.first))) return null
   mind.pending = ordersFor(works)
@@ -283,7 +278,7 @@ function nextWish(look: Look): Wish | null {
       if (mind.retryAt.get(kind) !== view.tick + ticks(AI.retryJob)) continue // it wasn't its turn
       mind.tapped.set(kind, (part + 1) % AI.build.taps)
       if (part + 1 < AI.build.taps) mind.retryAt.set(kind, view.tick)
-      return null // one search like this a look
+      break // one search like this a look, and what comes after it still has its turn
     }
   }
   if (seconds > AI.build.expandAfter && you.gold > AI.build.expandWith) {
@@ -292,6 +287,8 @@ function nextWish(look: Look): Wish | null {
     for (const node of veins) {
       const at = areaCentre(map, node)
       if ((at.x - (map.width * map.tile) / 2) * atlas.forward > map.tile * 2) continue
+      // dug already, so its Storage would only take the place of the one an expansion needs
+      if (atlas.ours.some((it) => it.kind === 'goldMine' && distance(it, at) < map.tile)) continue
       const wish = mineOn(node)
       if (wish) return wish
       if (!engineer || node.contested || count('storage') > 0 || distance(at, atlas.core) > home * 1.6) continue
@@ -317,25 +314,42 @@ const WANTED: readonly { kind: BodyKind; share: number; least: number }[] = [
   { kind: 'grunt', share: 1, least: 99 },
 ]
 
-/** What it would buy at the shop next. A Hero buys Gear, and anyone spends steel. Relics are for gold to spare. */
-function nextBuy({ mind }: Look, shopper: Shopper): Order | null {
-  for (const gear of GEAR) {
-    const price = gearPrice(gear, shopper.gear[gear])
-    // the rest of the Team's goods are for Units
-    if (!price || (mind.lean !== 'hero' && !price.steel && !price.iron)) continue
-    if (!whyNotGear(shopper, gear)) return { type: 'gear', gear }
-  }
-  const spare = mind.lean === 'hero' ? AI.shop.spareAsHero : AI.shop.spare
-  const relic = AI.shop.relics.find((it) => !whyNotRelic({ ...shopper, gold: shopper.gold - spare }, it))
-  return relic ? { type: 'buyRelic', relic } : null
+const spareOf = ({ lean }: Look['mind']): number => (lean === 'hero' ? AI.shop.spareAsHero : AI.shop.spare)
+
+/** What it would buy at the Shop next: the next part of the top Gear suggested for its hero, as the Shop points out to anyone. */
+function nextBuy({ mind, known }: Look, shopper: Shopper): Order | null {
+  const goal = goalFor(known.me.hero, shopper.held)
+  if (!goal) return null
+  const having = { ...shopper, gold: shopper.gold - spareOf(mind) }
+  const gear = nextToward(having, goal)
+  return whyNotGear(having, gear) ? null : { type: 'buyGear', gear }
 }
 
-/** Buys one thing a look beside its Core. From further off, its Champion goes there when it has nothing better to do (war.ts). */
-export function buyAtShop(look: Look, saving: Price | null): void {
+/**
+ * Buys one thing a look beside its Core. From further off, its Champion goes there when it has nothing better to do (war.ts).
+ * Gives what it's saving for now: a Hero puts its next piece of Gear before a bigger army.
+ */
+export function buyAtShop(look: Look, saving: Price | null): Price | null {
   const shopper = shopperFrom(look.known)
   const buy = saving ? null : nextBuy(look, { ...shopper, near: true })
   if (buy && shopper.near) look.send(buy)
   look.mind.shops = buy !== null && !shopper.near
+  if (saving || look.mind.lean !== 'hero') return saving
+  const goal = goalFor(look.known.me.hero, shopper.held)
+  if (!goal) return null
+  const { price } = dealFor(shopper.held, nextToward(shopper, goal), shopper.opened)
+  // without the goods, more gold wouldn't help
+  return GOODS.some((good) => shopper.goods[good] < price[good]) ? null : priced({ gold: price.gold + spareOf(look.mind) })
+}
+
+/** Once it has an army, and with gold to spare, so that training comes first: the next upgrade for the kind it has most of. */
+export function buyUpgrades({ known, send, army }: Look, saving: Price | null): void {
+  const size = (kind: UnitKind): number => army.filter((unit) => unit.kind === kind).length * (bodyOf(kind).population ?? 0)
+  if (saving || known.view.you.population < AI.upgrades.population) return
+  const upgrader = upgraderFrom(known)
+  const having = { ...upgrader, gold: upgrader.gold - AI.upgrades.spare }
+  const may = UNIT_KINDS.filter((kind) => size(kind) >= AI.upgrades.ofKind && !whyNotUpgrade(having, kind))
+  if (may.length) send({ type: 'upgrade', kind: may.reduce((best, kind) => (size(kind) > size(best) ? kind : best)) })
 }
 
 /** Trains with what isn't being saved. */
@@ -362,7 +376,7 @@ export function trainUnits({ known, seconds, send, army }: Look, saving: Price |
     // at the Core it never waits behind anyone, so that a person isn't far down the queue
     const at = open ?? (core && !queue(core).some((job) => job.kind === kind) ? core : null)
     if (!at) continue
-    const price = priceOf(known.me.picks, kind)
+    const price = priceOf(known.me.picks, kind, you.upgrades)
     if (whyShort(you.gold, base, price)) continue
     if (you.population >= minimum && (you.gold - price.gold < keep.gold || GOODS.some((good) => price[good] > 0 && base[good] - price[good] < keep[good])))
       continue

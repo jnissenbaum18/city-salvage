@@ -26,11 +26,15 @@ export function button(className: string, act: (event: MouseEvent) => void, ...c
   return made
 }
 
+let built = 0
+/** Every panel is built again at its next chance: the game's own numbers changed (dev mode). */
+export const refreshPanels = (): void => { built++ }
+
 /** Rebuilds a panel when `shows` differs from last time. */
 export function createPanel(box: HTMLElement) {
   let shown: string | null = null
   return (shows: unknown, build: () => Child[]): void => {
-    const key = JSON.stringify(shows)
+    const key = JSON.stringify([built, shows])
     if (key === shown) return
     shown = key
     box.replaceChildren(...build().filter((child): child is HTMLElement | string => Boolean(child)))

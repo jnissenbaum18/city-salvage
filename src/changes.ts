@@ -11,6 +11,7 @@ export type Changes = {
   base?: Partial<View['base']>
   lying?: View['lying']
   wrecks?: View['wrecks']
+  relics?: View['relics']
   players?: View['players']
   teamLevels?: View['teamLevels']
   bigMonster?: View['bigMonster']
@@ -31,6 +32,8 @@ export type Changes = {
   /** Tiles that left it. */
   hidden?: number[]
   explored?: number[]
+  /** What was found on the ground. It only ever adds. */
+  land?: View['land']
 }
 
 export function changesBetween(before: View, after: View): Changes {
@@ -40,6 +43,7 @@ export function changesBetween(before: View, after: View): Changes {
   const base = changedIn(before.base, after.base)
   if (base) changes.base = base
   if (!alike(before.wrecks, after.wrecks)) changes.wrecks = after.wrecks
+  if (!alike(before.relics, after.relics)) changes.relics = after.relics
   if (!alike(before.lying, after.lying)) changes.lying = after.lying
   if (!alike(before.players, after.players)) changes.players = after.players
   if (!alike(before.bigMonster, after.bigMonster)) changes.bigMonster = after.bigMonster
@@ -74,6 +78,11 @@ export function changesBetween(before: View, after: View): Changes {
   if (shown.length) changes.shown = shown
   if (hidden.length) changes.hidden = hidden
   if (explored.length) changes.explored = explored
+  if (before.land !== after.land) {
+    const had = new Set(before.land.map(({ tile }) => tile))
+    const land = after.land.filter(({ tile }) => !had.has(tile))
+    if (land.length) changes.land = land
+  }
   return changes
 }
 
@@ -94,6 +103,7 @@ export function applyChanges(before: View, changes: Changes): View {
     remembered: changes.remembered ?? before.remembered,
     lying: changes.lying ?? before.lying,
     wrecks: changes.wrecks ?? before.wrecks,
+    relics: changes.relics ?? before.relics,
     bolts: changes.bolts ?? before.bolts,
     meteors: changes.meteors ?? before.meteors,
     zones: changes.zones ?? before.zones,
@@ -102,6 +112,7 @@ export function applyChanges(before: View, changes: Changes): View {
     result: changes.result ?? before.result,
     visible: edited(before.visible, changes.shown, changes.hidden),
     explored: edited(before.explored, changes.explored),
+    land: changes.land ? [...before.land, ...changes.land].sort((a, b) => a.tile - b.tile) : before.land,
   }
 }
 

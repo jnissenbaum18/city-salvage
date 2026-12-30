@@ -1,34 +1,43 @@
-// One frame of the match. It can only draw what's in the View, the public map, and your own clicks and selection.
+// One frame of the match. It can only draw what's in the View, and your own clicks and selection.
 
 import { TICK, TICKS_PER_SECOND, type Point } from '../sim/basics.ts'
+import type { MapNode } from '../sim/map/types.ts'
 import { ABILITIES, furthestOf, isMade, MADE } from '../sim/content/abilities.ts'
 import type { Item } from '../sim/content/items.ts'
 import { buildingOf, kindOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre, worldSize } from '../sim/map/shape.ts'
+import type { GameMap } from '../sim/map/types.ts'
 import type { Known } from '../sim/shared/known.ts'
+import { effectIn } from '../sim/shared/gear.ts'
 import { hasMark } from '../sim/shared/looks.ts'
 import { buildArea } from '../sim/shared/placement.ts'
 import { addPrice, priced, priceOf } from '../sim/shared/prices.ts'
-import { areaOf, centreOf, hasPorts, indexOf, onGrid, stepFrom, tileUnder, type Dir } from '../sim/shared/tiles.ts'
+import { areaOf, centreOf, DIRS, hasPorts, indexOf, onGrid, stepFrom, tileUnder, type Dir } from '../sim/shared/tiles.ts'
 import type { Seen, View } from '../sim/view.ts'
 import { drawBody } from './body-shapes.ts'
 import { drawBuilding, drawFooting, drawPorts, drawWreck, type BuildingPicture } from './building-shapes.ts'
 import { toWorld, type Camera } from './camera.ts'
 import { mayHandIn, priceText } from './commands.ts'
-import { abilityOf, type Mark, type Mode } from './controls.ts'
+import { abilityOf, type Mode } from './controls.ts'
 import type { Backdrop } from './backdrop.ts'
+import { isCamp, patchOf, type Spot } from './details.ts'
 import type { Effects } from './effects.ts'
 import type { Fog } from './fog.ts'
+import type { Ground } from './ground.ts'
+import { drawFormations, type Formed } from './formations.ts'
 import type { SelectionBox } from './input.ts'
+import { GEAR_PICTURES } from './gear-pictures.ts'
 import { drawItem } from './item-shapes.ts'
 import type { DrawnLine } from './line-drawing.ts'
 import { drawLinePreview } from './line-preview.ts'
 import { bodyRole, heightOf, NODE_COLOR, ownerLook, SLANT, sideLook } from './look.ts'
 import type { Motion } from './motion.ts'
+import type { Nod, OrderMarks } from './order-options/index.ts'
 import { drawTraining } from './training.ts'
 import { dot, flag, label, shadow, stroke, type G } from './paint.ts'
 import { preview } from './placing.ts'
+import { drawCarriedRelic, drawRelics, drawRelicSpots, drawRelicsOnMinimap } from './relic-marks.ts'
 import type { Selection } from './selection.ts'
 import { beginFrame, isSimple } from './stamps.ts'
 import { drawHolding } from './stance.ts'
@@ -39,7 +48,7 @@ export type Scene = {
   known: Known
   /** When its View arrived, for what flies on between updates. */
   viewAt: number
-  land: HTMLCanvasElement
+  land: Ground
   fog: Fog
   backdrop: Backdrop
   camera: Camera
@@ -47,7 +56,8 @@ export type Scene = {
   effects: Effects
   selection: Selection
   mode: Mode
-  mark: Mark | null
+  orders: OrderMarks
+  formed: Formed | null
   line: DrawnLine | null
   box: SelectionBox | null
   pointer: Point | null
@@ -59,7 +69,7 @@ type Placed = { entity: Seen; at: Point }
 const MARGIN = 120
 
 export function drawMatch(g: G, scene: Scene): void {
-  const { known, land, fog, camera, motion, selection, mark, mode, now } = scene
+  const { known, land, fog, camera, motion, selection, orders, mode, now } = scene
   const { map, view } = known
   beginFrame(camera.zoom)
   const corner = scene.backdrop(g, camera, map, land, fog)
@@ -68,8 +78,6 @@ export function drawMatch(g: G, scene: Scene): void {
   const from = toWorld(camera, { x: 0, y: 0 })
   const to = toWorld(camera, { x: camera.width, y: camera.height })
 
-  if (view.you.destination) ring(g, view.you.destination, 9, '#8dffb6')
-  if (mark && now - mark.since < 450) ring(g, mark.at, 6 + (1 - (now - mark.since) / 450) * 22, mark.attack ? '#ff6b5c' : '#ffffff')
   if (mode?.aim === 'place') drawArea(g, scene, mode.placing.kind)
 
   const onScreen = ({ x, y }: Point): boolean =>
@@ -94,6 +102,10 @@ export function drawMatch(g: G, scene: Scene): void {
     g.globalAlpha = 1
   }
 
+  const spot = selection.spot()
+  if (spot) drawSpot(g, map, spot)
+  for (const { id, kind, x, y } of view.remembered) if (selection.has(id)) square(g, { x, y }, (buildingOf(kind).size * map.tile) / 2 + 3, '#ff9a8b')
+
   for (const wreck of view.wrecks) {
     if (!onScreen(wreck)) continue
     drawWreck(g, wreck.kind, sideLook(wreck.team).color, wreck.x, wreck.y * SLANT, map.tile, wreck.id)
@@ -103,6 +115,9 @@ export function drawMatch(g: G, scene: Scene): void {
   for (const { entity, at } of flat) drawCarried(g, scene, entity, at)
   drawLying(g, scene, onScreen)
   for (const zone of view.zones) if (onScreen(zone)) drawZone(g, zone, view, now)
+
+  drawRelicSpots(g, known, scene.viewAt, now)
+  orders.ground(g, scene)
 
   const brightPorts = mode?.aim === 'place' && (mode.placing.kind === 'belt' || hasPorts(mode.placing.kind))
   for (const { entity, at } of tall) {
@@ -125,6 +140,10 @@ export function drawMatch(g: G, scene: Scene): void {
     }
     if (selection.has(entity.id)) ring(g, at, stats.radius + 5, '#6dff9c')
     if (stats.role === 'champion') ring(g, at, stats.radius + 8, entity.id === view.you.champion ? '#ffe27a' : sideLook(entity.team).color)
+    for (const gear of entity.gear ?? []) {
+      const burns = effectIn(gear, 'ring')
+      if (burns) ring(g, at, burns.radius, GEAR_PICTURES[gear].color)
+    }
     if (entity.slowed) ring(g, at, stats.radius + 2, '#96dcff')
     if (entity.hasted) ring(g, at, stats.radius + 3, '#ff9d3c')
     if (entity.barrier) ring(g, at, stats.radius + 6, '#bfe3ff')
@@ -135,13 +154,28 @@ export function drawMatch(g: G, scene: Scene): void {
       paintBuilding(g, scene, entity, at, time)
       continue
     }
-    if (stats.attack && stats.role !== 'monster' && !entity.gear?.weapon) weapon(g, at, entity.facing, stats.role === 'champion')
-    drawBody(g, entity.kind as BodyKind, ownerLook(view, entity.team, entity.owner), entity.tier, entity.marks, at.x, at.y * SLANT, entity.gear, entity.relics)
+    const nod = orders.nod(entity.id, at, scene)
+    if (nod) lean(g, at, nod)
+    if (stats.attack && stats.role !== 'monster') weapon(g, at, nod?.angle ?? entity.facing, stats.role === 'champion')
+    const picture = (): void => drawBody(g, entity.kind as BodyKind, ownerLook(view, entity.team, entity.owner), entity.tier, entity.marks, at.x, at.y * SLANT, entity.gear, entity.upgrades)
+    picture()
+    const lit = orders.flash(entity.id, now)
+    if (lit) {
+      g.globalCompositeOperation = 'lighter'
+      g.globalAlpha = lit * 0.8
+      picture()
+      g.globalCompositeOperation = 'source-over'
+      g.globalAlpha = 1
+    }
+    if (nod) g.restore()
   }
 
+  drawRelics(g, known, now)
   drawFlying(g, scene)
   scene.effects.draw(g, now)
+  orders.above(g, scene)
   for (const { entity, at } of [...flat, ...tall]) drawAbove(g, entity, at, scene)
+  drawFormations(g, view, motion, scene.formed, now)
   drawBigMonsterDue(g, scene)
   drawWaveDue(g, known, now)
   drawRally(g, scene)
@@ -230,6 +264,37 @@ function square(g: G, at: Point, half: number, color: string): void {
   g.strokeRect(at.x - half, (at.y - half) * SLANT, half * 2, half * 2 * SLANT)
 }
 
+/** A line round the patch that was clicked, or a Camp's place. */
+function drawSpot(g: G, map: GameMap, spot: Spot): void {
+  const size = map.tile
+  g.strokeStyle = '#6dff9c'
+  g.lineWidth = 3
+  if (isCamp(spot.is)) return ring(g, { x: ((spot.tile % map.width) + 0.5) * size, y: (Math.floor(spot.tile / map.width) + 0.5) * size }, size * 1.5, '#6dff9c')
+  const patch = patchOf(map, spot)
+  g.beginPath()
+  for (const tile of patch) {
+    const at = { x: tile % map.width, y: Math.floor(tile / map.width) }
+    for (const dir of DIRS) {
+      const next = stepFrom(at, dir)
+      if (onGrid(map, next) && patch.has(indexOf(map, next))) continue
+      const x = (at.x + (dir === 0 ? 1 : 0)) * size
+      const y = (at.y + (dir === 1 ? 1 : 0)) * size * SLANT
+      g.moveTo(x, y)
+      g.lineTo(x + (dir % 2 ? size : 0), y + (dir % 2 ? 0 : size * SLANT))
+    }
+  }
+  g.stroke()
+}
+
+/** Its head goes ahead of its feet, which stay where they are. Restore after. */
+function lean(g: G, at: Point, { amount, angle }: Nod): void {
+  const y = at.y * SLANT
+  g.save()
+  g.translate(at.x, y)
+  g.transform(1, 0, -Math.cos(angle) * 0.2 * amount, 1 - Math.sin(angle) * 0.08 * amount, 0, 0)
+  g.translate(-at.x, -y)
+}
+
 function weapon(g: G, at: Point, facing: number, champion: boolean): void {
   const up = champion ? 16 : 11
   const length = champion ? 24 : 17
@@ -313,6 +378,7 @@ function drawAbove(g: G, entity: Seen, at: Point, { known, selection }: Scene): 
   if (!owner) return
   label(g, owner.connected || owner.ai ? owner.name : `${owner.name} (away)`, at.x, top - 5)
   label(g, String(owner.level), at.x - 31, top + 6, '#ffe27a', 13)
+  if (entity.relics) drawCarriedRelic(g, at.x, top - 24)
 }
 
 function drawFlying(g: G, { known, viewAt, now }: Scene): void {
@@ -439,18 +505,39 @@ function drawGhost(g: G, { known, mode }: Scene, at: Point): void {
   }
 }
 
+/** Each kind has a shape of its own as well as a color: gold a diamond, stone a block, a wood three crowns, and the pits a rim, of iron's color or pale round the coal. */
+function drawNodeMark(g: G, kind: MapNode['kind'], x: number, y: number, wide: number, high: number): void {
+  g.fillStyle = NODE_COLOR[kind]
+  g.beginPath()
+  if (kind === 'gold') for (const [px, py] of [[0.5, -0.15], [1.15, 0.5], [0.5, 1.15], [-0.15, 0.5]] as const) g.lineTo(x + px * wide, y + py * high)
+  else if (kind === 'forest') {
+    for (const [px, py] of [[0.5, 0.3], [0.25, 0.7], [0.75, 0.7]] as const) {
+      g.moveTo(x + px * wide, y + py * high)
+      g.arc(x + px * wide, y + py * high, Math.min(wide, high) * 0.36, 0, Math.PI * 2)
+    }
+  } else g.rect(x, y, wide, high)
+  g.fill()
+  if (kind !== 'coal' && kind !== 'iron') return
+  if (kind === 'iron') {
+    g.fillStyle = '#43241d'
+    g.fillRect(x + 1.5, y + 1.5, wide - 3, high - 3)
+    return
+  }
+  g.strokeStyle = '#b9bec8'
+  g.lineWidth = 1
+  g.strokeRect(x + 0.5, y + 0.5, wide - 1, high - 1)
+}
+
 export function drawMinimap(g: G, scene: Scene): void {
   const { known, land, fog, camera } = scene
   const { map, view } = known
   const { width, height } = g.canvas
   const scale = width / worldSize(map).width
   g.setTransform(1, 0, 0, 1, 0, 0)
-  g.drawImage(land, 0, 0, width, height)
+  g.drawImage(land.canvas, 0, 0, width, height)
   g.drawImage(fog.canvas, 0, 0, width, height)
-  for (const node of map.nodes) {
-    g.fillStyle = NODE_COLOR[node.kind]
-    g.fillRect(node.x * map.tile * scale, node.y * map.tile * scale, node.w * map.tile * scale, node.h * map.tile * scale)
-  }
+  // bright over the fog, and only as big as what's been seen of it
+  for (const node of map.nodes) drawNodeMark(g, node.kind, node.x * map.tile * scale, node.y * map.tile * scale, node.w * map.tile * scale, node.h * map.tile * scale)
   for (const thing of [...view.remembered, ...view.entities]) {
     const stats = kindOf(thing.kind)
     g.fillStyle = sideLook(thing.team).color
@@ -471,6 +558,7 @@ export function drawMinimap(g: G, scene: Scene): void {
     g.arc(width / 2, height / 2, 5 + ((scene.now / 120) % 7), 0, Math.PI * 2)
     g.stroke()
   }
+  drawRelicsOnMinimap(g, known, scale)
   drawWaveOnMinimap(g, known, scale, scene.now)
   for (const { at } of scene.effects.alarms(scene.now)) {
     g.strokeStyle = '#ff3b28'
@@ -479,6 +567,7 @@ export function drawMinimap(g: G, scene: Scene): void {
     g.arc(at.x * scale, at.y * scale, 4 + ((scene.now / 110) % 8), 0, Math.PI * 2)
     g.stroke()
   }
+  scene.orders.minimap(g, scale, scene.now)
   const from = toWorld(camera, { x: 0, y: 0 })
   const to = toWorld(camera, { x: camera.width, y: camera.height })
   g.strokeStyle = '#fff'

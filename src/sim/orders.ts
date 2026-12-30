@@ -3,23 +3,27 @@
 
 import type { EntityId, PlayerId, Point, TeamId } from './basics.ts'
 import type { Slot } from './content/abilities.ts'
-import { RELICS, type RelicId } from './content/relics.ts'
+import type { GearButton, GearId } from './content/gear.ts'
+import type { FormationKind } from './content/formations.ts'
 import { bodyOf, type BodyKind, type BuildingKind } from './content/kinds.ts'
 import type { Item } from './content/items.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
+import type { UnitKind } from './content/upgrades.ts'
 import { standingSpot } from './map/paths.ts'
-import { standInRows } from './shared/formation.ts'
-import type { GearKind } from './shared/prices.ts'
+import { keepsFacing, marchTogether, rowsFor, wayTo } from './shared/sending.ts'
+import { abilityOn } from './shared/gear.ts'
 import type { Dir, Tile } from './shared/tiles.ts'
-import { cast, moves, useRelic } from './systems/abilities.ts'
+import { cast, moves, pressGear } from './systems/abilities.ts'
 import { build, buildLine, clearWreck, needsWork, remove, repair } from './systems/building.ts'
 import { buyTalent, gift, setRally, train, untrain } from './systems/economy.ts'
 import { make, reachesInto, trade } from './systems/inventory.ts'
 import { snap, wins } from './systems/geometry.ts'
 import { halt, setOff, type Trip } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
-import { buyGear, buyRelic, sellRelic } from './systems/shop.ts'
+import { asSent, changeFormation, lags } from './systems/regroup.ts'
+import { buyGear, sellGear } from './systems/shop.ts'
+import { buyUpgrade } from './systems/upgrades.ts'
 import { canSee } from './systems/vision.ts'
 import { championOf, type Body, type Player, type World } from './world.ts'
 
@@ -31,6 +35,8 @@ export type Order =
   | { type: 'stop'; units?: EntityId[] }
   /** Until another Order. */
   | { type: 'hold'; units?: EntityId[] }
+  /** How army Units stand, and whether they march Together or each at its own speed. It interrupts nothing. */
+  | { type: 'formation'; formation?: FormationKind; together?: boolean; units: EntityId[] }
   | { type: 'cast'; slot: Slot; to: Point }
   /** `first` is the first tile of its footprint. */
   | { type: 'build'; kind: BuildingKind; first: Tile; dir: Dir }
@@ -47,12 +53,12 @@ export type Order =
   /** Without `at`, for the Core and all their Barracks. */
   | { type: 'rally'; to: Point; at?: EntityId }
   | { type: 'talent'; talent: TalentId }
-  /** The next level, at the shop. */
-  | { type: 'gear'; gear: GearKind }
-  | { type: 'buyRelic'; relic: RelicId }
-  | { type: 'sellRelic'; relic: RelicId }
-  /** Its ability. */
-  | { type: 'useRelic'; relic: RelicId; to: Point }
+  /** The next one for this kind of their Units, from anywhere. */
+  | { type: 'upgrade'; kind: UnitKind }
+  /** At the Shop, with every part it still lacks. */
+  | { type: 'buyGear'; gear: GearId }
+  | { type: 'sellGear'; gear: GearId }
+  | { type: 'pressGear'; button: GearButton; to: Point }
   | { type: 'gift'; player: PlayerId; gold: number }
   /** For their Champion. */
   | { type: 'work'; target: EntityId }
@@ -69,8 +75,8 @@ export function orderKey(order: Order): string | null {
   switch (order.type) {
     case 'cast':
       return `cast ${order.slot}`
-    case 'useRelic':
-      return `use ${order.relic}`
+    case 'pressGear':
+      return `press ${order.button}`
     case 'move':
     case 'attackMove':
     case 'attack':
@@ -88,7 +94,7 @@ export function orderKey(order: Order): string | null {
 
 /** Whether it moves its own Champion at once, by an ability. Those go before every other Order. */
 export const movesChampion = (player: Player, order: Order): boolean =>
-  order.type === 'cast' ? moves(player.abilities[order.slot]) : order.type === 'useRelic' && moves(RELICS[order.relic].ability)
+  order.type === 'cast' ? moves(player.abilities[order.slot]) : order.type === 'pressGear' && moves(abilityOn(player.gear, order.button))
 
 /**
  * One tick's Orders from one Player, without what later ones overrule: each Unit walks only where the last
@@ -125,8 +131,8 @@ export function applyOrder(world: World, from: PlayerId, order: Order): void {
     cast(world, player, order.slot, order.to)
     return
   }
-  if (order.type === 'useRelic') {
-    useRelic(world, player, order.relic, order.to)
+  if (order.type === 'pressGear') {
+    pressGear(world, player, order.button, order.to)
     return
   }
   if (order.type !== 'move' && order.type !== 'attackMove' && order.type !== 'attack' && order.type !== 'stop' && order.type !== 'hold') {
@@ -149,10 +155,15 @@ export function applyOrder(world: World, from: PlayerId, order: Order): void {
       const seen = target !== undefined && target.team !== player.team && canSee(world.map, team, target)
       // nothing can be attacked by guessing ids: only what's seen, and buildings that are remembered
       if (!seen && !team.remembered.has(order.target)) return
-      for (const body of bodies) {
-        tell(body, { do: 'attack', target: order.target })
+      const at = seen ? target : team.remembered.get(order.target)!
+      const far = marchTogether(bodies) ? lags(bodies, at) : null
+      const ahead = keepsFacing(bodies.map(asSent), at, true) ?? wayTo(bodies, at).way
+      const march = ++world.marches
+      bodies.forEach((body, i) => {
+        tell(body, far ? { do: 'attack', target: order.target, march, lag: far[i]! } : { do: 'attack', target: order.target })
         body.searchAt = 0
-      }
+        body.rows = bodies.length > 1 ? { march, ahead, to: null } : null
+      })
       return
     }
     case 'stop':
@@ -161,6 +172,8 @@ export function applyOrder(world: World, from: PlayerId, order: Order): void {
         // one still finding its place in a row holds that place
         const settling = order.type === 'hold' && body.task.do === 'idle' && body.task.tidyUntil !== undefined && !body.chasing
         if (!settling) body.post = { x: body.x, y: body.y }
+        // its place in a row is where it stands now
+        if (body.rows && body.task.do !== 'idle' && body.task.do !== 'hold') body.rows = { ...body.rows, to: null }
         tell(body, { do: order.type === 'hold' ? 'hold' : 'idle' })
       }
   }
@@ -169,7 +182,7 @@ export function applyOrder(world: World, from: PlayerId, order: Order): void {
 /** What a Champion keeps in mind on its way to one building. */
 const MOST_MOVES = 20
 
-type OtherOrder = Exclude<Order, { type: 'move' | 'attackMove' | 'attack' | 'stop' | 'hold' | 'cast' | 'useRelic' }>
+type OtherOrder = Exclude<Order, { type: 'move' | 'attackMove' | 'attack' | 'stop' | 'hold' | 'cast' | 'pressGear' }>
 
 /** Returns why it didn't happen, or null. */
 function doOther(world: World, player: Player, order: OtherOrder): string | null {
@@ -183,10 +196,14 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
     case 'untrain': return untrain(world, player, order.from, order.job)
     case 'rally': return setRally(world, player, order.to, order.at)
     case 'talent': return buyTalent(world, player, order.talent)
-    case 'gear': return buyGear(world, player, order.gear)
-    case 'buyRelic': return buyRelic(world, player, order.relic)
-    case 'sellRelic': return sellRelic(world, player, order.relic)
+    case 'upgrade': return buyUpgrade(world, player, order.kind)
+    case 'buyGear': return buyGear(world, player, order.gear)
+    case 'sellGear': return sellGear(world, player, order.gear)
     case 'make': return make(world, player, order.kind, order.count)
+    case 'formation': {
+      changeFormation(world, player.team, whoFor(world, player.id, order.units), order.formation, order.together)
+      return null
+    }
     case 'gift': return gift(world, player, order.player, order.gold)
     case 'work':
     case 'handIn': {
@@ -249,16 +266,17 @@ function tell(body: Body, task: Body['task']): void {
   body.lookAt = 0
 }
 
-/** Sends a group off, each to a place of its own: in rows to fight or along a line, and otherwise in a square. */
+/** Sends a group off, each to a place of its own: in rows to fight, Together or along a line, and otherwise in a square. */
 function march(world: World, team: TeamId, bodies: Body[], { type, to, from }: Extract<Order, { type: 'move' | 'attackMove' }>): void {
   const { forward, ground } = world.teams[team]
-  const rows = type === 'attackMove' || from ? standInRows(ground, bodies, to, from, forward) : null
+  const rows = rowsFor(ground, bodies.map(asSent), { type, to, from }, forward)
   const places = rows?.places ?? inSquare(world, team, bodies, to)
   const march = ++world.marches
   const trips = bodies.map((body, i): Trip => {
     const spot = places[i]!
     // alone, it stays facing the way it came
     tell(body, rows && bodies.length > 1 ? { do: type, to: spot, march, facing: rows.facing } : { do: type, to: spot, march })
+    body.rows = rows && bodies.length > 1 ? { march, ahead: rows.ahead, to, ...(from && { from }) } : null
     return { body, to: spot, errand: 'task', shared: 'order' }
   })
   setOff(world, trips)

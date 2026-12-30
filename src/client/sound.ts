@@ -4,7 +4,7 @@ import type { Point } from '../sim/basics.ts'
 import type { View } from '../sim/view.ts'
 import type { SettingsStore } from './settings.ts'
 
-type Noise = { pitch: number; seconds: number; wave: OscillatorType; loud: number; to?: number; after?: number }
+export type Noise = { pitch: number; seconds: number; wave: OscillatorType; loud: number; to?: number; after?: number }
 
 const NOISES = {
   shot: [{ pitch: 320, seconds: 0.05, wave: 'square', loud: 0.01, to: 140 }],
@@ -36,7 +36,12 @@ export function createSound(settings: SettingsStore) {
     const now = performance.now()
     if (now - (last.get(name) ?? -Infinity) < APART_MS) return
     last.set(name, now)
-    const noises: readonly Noise[] = NOISES[name]
+    sound(NOISES[name])
+  }
+
+  /** At once, however lately the last was. */
+  function sound(noises: readonly Noise[]): void {
+    if (!audio || audio.state !== 'running' || !settings.get().sound) return
     for (const { pitch, seconds, wave, loud, to, after = 0 } of noises) {
       const from = audio.currentTime + after
       const voice = audio.createOscillator()
@@ -52,7 +57,7 @@ export function createSound(settings: SettingsStore) {
     }
   }
 
-  return (view: View | null, onScreen: (at: Point) => boolean): void => {
+  const hear = (view: View | null, onScreen: (at: Point) => boolean): void => {
     if (!view) {
       before = null
       return
@@ -72,4 +77,5 @@ export function createSound(settings: SettingsStore) {
       }
     }
   }
+  return { hear, sound }
 }

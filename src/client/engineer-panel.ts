@@ -43,7 +43,7 @@ export function createEngineerPanel(box: HTMLElement, controls: Controls, change
         controls.startRemove()
         changed()
       }, sign('bin'), keyOf('x')), 'Remove', () => [
-        el('span', '', 'Click or drag over your buildings, or Wreckage. You get back up to half the price, and what was inside has to fit in what you carry'),
+        el('span', '', 'Click or drag over your buildings, or Wreckage. You get back up to half the price, and what was inside has to fit in your Backpack'),
       ]),
     ])
 

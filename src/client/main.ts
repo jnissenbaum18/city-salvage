@@ -2,19 +2,19 @@
 
 import type { ToClient, ToServer } from '../protocol.ts'
 import type { TeamId } from '../sim/basics.ts'
-import type { GameMap } from '../sim/map/types.ts'
 import { knownFrom, type Known } from '../sim/shared/known.ts'
 import { createBackdrop } from './backdrop.ts'
-import { createCamera, lookAt, useMap } from './camera.ts'
-import { createControls } from './controls.ts'
+import { createCamera, keepZoom, lookAt, useMap, widestFor } from './camera.ts'
+import { roleOf } from './panels.ts'
+import { createControls, type Meaning } from './controls.ts'
 import { drawMatch, drawMinimap, type Scene } from './draw.ts'
+import { createDevPanel } from './dev-panel.ts'
 import { createEffects } from './effects.ts'
 import { createFog, type Fog } from './fog.ts'
 import { createHud } from './hud.ts'
 import { claimToken } from './identity.ts'
 import { listen } from './input.ts'
-import { paintLand } from './land.ts'
-import { paintSimpleLand } from './land-simple.ts'
+import { createGround, type Ground } from './ground.ts'
 import { isSimple, useSimple } from './stamps.ts'
 import { createLobbyScreen } from './lobby-screen.ts'
 import { TEAM_LOOK } from './look.ts'
@@ -23,8 +23,13 @@ import { signOf } from './talent-icons.ts'
 import { tipped } from './tips.ts'
 import { createMenu } from './menu.ts'
 import { createPopover } from './popover.ts'
+import { createMapTips } from './map-tips.ts'
 import { createMotion } from './motion.ts'
+import { sword, useCursors } from './order-options/cursors.ts'
+import { askedFor, createOrderMarks } from './order-options/index.ts'
+import { createOrderPicker } from './order-options/picker.ts'
 import { createSelection } from './selection.ts'
+import { createSharing } from './sharing.ts'
 import { createSettings } from './settings.ts'
 import { createSound } from './sound.ts'
 import { createState, receive } from './state.ts'
@@ -58,6 +63,9 @@ const asked = params.get('team')
 const preferred: TeamId | null = asked === 'blue' ? 0 : asked === 'red' ? 1 : null
 const name = params.get('name')?.trim().slice(0, 24) || (preferred === null ? 'Player' : TEAM_LOOK[preferred].name)
 
+/** In a link the host sent to you alone. It's used once, and this browser is remembered after that. */
+let back = params.get('back')?.slice(0, 64) || null
+
 // Each Team's link is a different person, so both can be played side by side.
 let token = ''
 
@@ -66,7 +74,7 @@ const camera = createCamera()
 const backdrop = createBackdrop()
 const motion = createMotion()
 let fog: Fog | null = null
-let land: HTMLCanvasElement | null = null
+let land: Ground | null = null
 let viewAt = 0
 let socket: WebSocket | null = null
 let known: Known | null = null
@@ -74,7 +82,8 @@ let known: Known | null = null
 const send = (message: ToServer): void => {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
 }
-const updateLobby = createLobbyScreen(lobbyBox, send)
+const sharing = createSharing(find('menu'), find('link-news'), room, send)
+const updateLobby = createLobbyScreen(lobbyBox, send, sharing.inLobby)
 const effects = createEffects()
 const selection = createSelection()
 const controls = createControls({
@@ -99,8 +108,16 @@ const hud = createHud({
   teams: () => teams.open(),
   hints: () => settings.get().hints,
 })
-
-const groundFor = (map: GameMap): HTMLCanvasElement => (isSimple() ? paintSimpleLand(map) : paintLand(map))
+const dev = createDevPanel({
+  onOff: find<HTMLInputElement>('dev-mode'), over: find('over-title').parentElement!,
+  canvas, camera, state, selection,
+  send: (act) => send({ type: 'dev', act }),
+  say: (text, bad) => hud.say(text, bad),
+  look: (at) => {
+    camera.follow = false
+    lookAt(camera, at)
+  },
+})
 
 function connect(): void {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/play`)
@@ -108,19 +125,20 @@ function connect(): void {
   ws.onopen = () => {
     problem.textContent = ''
     const known = state.lobby?.members.find((m) => m.id === state.you)?.name
-    send({ type: 'join', room, token, name: known ?? name, team: preferred })
+    send({ type: 'join', room, token, name: known ?? name, team: preferred, ...(back && { back }) })
   }
   ws.onmessage = (event) => {
     const message = JSON.parse(String(event.data)) as ToClient
     receive(state, message)
     known = state.view && state.map ? knownFrom(state.view, state.map) : null
     if (message.type === 'match') {
-      land = groundFor(message.map)
+      land = createGround(message.map, isSimple())
       fog = createFog(message.map)
       useMap(camera, message.map)
       hud.update(null, false)
       selection.update(null)
       effects.clear()
+      orders.clear()
       controls.reset()
     }
     if (message.type === 'view' || message.type === 'changes') {
@@ -130,20 +148,30 @@ function connect(): void {
       effects.add(state.view?.events ?? [], viewAt)
       effects.noticeUpgrades(state.view, viewAt)
       effects.noticeAlarms(state.view?.events ?? [], viewAt)
-      sound(state.view, (at) => {
+      hear(state.view, (at) => {
         const screen = toScreen(camera, at)
         return screen.x >= 0 && screen.y >= 0 && screen.x <= camera.width && screen.y <= camera.height
       })
     }
     problem.textContent = state.refused ?? state.notice ?? ''
+    if (message.type === 'joined' && back) {
+      // out of the address bar, which people copy to invite others
+      back = null
+      params.delete('back')
+      history.replaceState(null, '', `?${params}`)
+    }
     if (message.type === 'joined' || message.type === 'lobby') updateLobby(state)
+    if (message.type === 'joined' || message.type === 'lobby' || message.type === 'sharing') sharing.update(state)
     // the side-by-side page waits for this, so that Blue is the host
     if (message.type === 'joined' && parent !== window) parent.postMessage('joined', location.origin)
+    if (!state.lobby?.playing) dev.off()
+    dev.update()
+    if (message.type === 'dev') dev.told(message)
     showPanels()
   }
   ws.onclose = () => {
     if (state.refused) return
-    problem.textContent = 'Connection lost. Trying again…'
+    problem.textContent = `Connection lost. Trying again…${location.protocol === 'https:' ? ' If the host sends you a new link, open that.' : ''}`
     setTimeout(connect, 1000)
   }
 }
@@ -186,9 +214,16 @@ settings.watch(() => hud.refresh(known))
 settings.watch(({ simpleGraphics }) => {
   if (simpleGraphics === isSimple()) return
   useSimple(simpleGraphics)
-  if (state.map && land) land = groundFor(state.map)
+  if (state.map && land) land = createGround(state.map, isSimple())
 })
-const sound = createSound(settings)
+const { hear, sound } = createSound(settings)
+const askedOrders = askedFor(location.search)
+if (askedOrders !== null) settings.set({ orders: askedOrders })
+createOrderPicker(endButton, settings)
+const orders = createOrderMarks(() => settings.get().orders, sound)
+useCursors(document.documentElement)
+let cursor = ''
+let meaning: Meaning | null = null
 const pauseButton = find<HTMLButtonElement>('pause')
 const speedButton = find<HTMLButtonElement>('speed')
 const pausedNote = find('paused')
@@ -210,11 +245,15 @@ const input = listen(canvas, minimap, camera, {
   mayEdgeScroll: () => settings.get().edgeScrolling && !menu.isOpen() && !controls.treeOpen() && !controls.shopOpen(),
   togglePause,
   toggleHelp: () => { help.hidden = !help.hidden },
+  escape() {
+    if (help.hidden) menu.open()
+    else help.hidden = true
+  },
   buy: (choice) => { if (known) hud.buy(known, choice) },
   changed: () => hud.refresh(known),
 })
 menuButton.append(signOf('menu'))
-tipped(menuButton, 'Menu')
+tipped(menuButton, 'Menu', () => (state.view ? [keyOf('Esc')] : []))
 teamsButton.prepend(signOf('crowd'))
 tipped(teamsButton, 'Both Teams, and gifts')
 teamsButton.addEventListener('click', menu.close)
@@ -241,6 +280,7 @@ function resize(): void {
 addEventListener('resize', resize)
 resize()
 
+const mapTips = createMapTips(canvas, camera)
 let last = performance.now()
 let minimapDrawn = 0
 function frame(now: number): void {
@@ -249,19 +289,38 @@ function frame(now: number): void {
   last = now
   const { map, view } = state
   if (!map || !view || !land || !fog || !known) return
+  const zoom = camera.zoom
+  camera.widest = widestFor(roleOf(view)) * map.tile
+  keepZoom(camera)
+  if (camera.zoom !== zoom && !camera.follow) lookAt(camera, camera)
   input.scroll(seconds, now)
   hud.tick(now)
   if (camera.follow) centreOnChampion()
-  fog.update(view)
+  fog.update(view, now)
+  land.learn(view)
+  const held = input.holding()
+  const { hold } = orders.style()
+  if (held && hold) controls.steer(held, hold)
+  const over = input.aiming()
+  // the press itself changes nothing, or the pointer would flicker at every click
+  if (!held) meaning = over && controls.meaning(over)
+  else if (controls.line() || controls.mark()?.held) meaning = null
+  orders.notice(controls.mark(), meaning, now, controls.line() !== null)
+  const mode = controls.mode()
+  const pointed = mode ? (mode.aim === 'attackMove' ? sword() : '') : orders.style().cursor(meaning)
+  if (pointed !== cursor) canvas.style.cursor = cursor = pointed
   const scene: Scene = {
     known, viewAt, land, fog, backdrop, camera, motion, effects, selection, now,
     mode: controls.mode(),
-    mark: controls.mark(),
+    orders,
+    formed: controls.formed(),
     line: controls.line(),
     box: input.box(),
     pointer: input.aiming(),
   }
   drawMatch(g, scene)
+  mapTips(known, now, controls.mode() !== null || input.box() !== null || held !== null)
+  dev.frame()
   if (now - minimapDrawn >= MINIMAP_EVERY_MS) {
     minimapDrawn = now
     drawMinimap(miniG, scene)

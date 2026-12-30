@@ -29,12 +29,15 @@ export type MapPlan = {
   camps: readonly CampKind[]
   moreCamps: readonly CampKind[]
   campFromCore: number
+  campsNeeded: number
   rockCount: { fewest: number; most: number; needed: number }
   rockShapes: readonly { w: number; h: number }[]
   furthestX: number
   storageFurthestX: number
   middleClear: number
   edge: number
+  lane: number
+  campRoom: number
   ownSide: number
   emptiestOf: number
 }
@@ -51,14 +54,14 @@ export const MAP: MapPlan = {
   /** Home may be flipped top to bottom around the Core: y becomes this minus y and the height. */
   flipAround: 64,
   homeGold: [
-    [{ x: 5, y: 26 }, { x: 8, y: 22 }, { x: 3, y: 28 }],
-    [{ x: 6, y: 38 }, { x: 2, y: 36 }, { x: 10, y: 41 }],
+    [{ x: 5, y: 26 }, { x: 7, y: 23 }, { x: 4, y: 25 }],
+    [{ x: 6, y: 38 }, { x: 4, y: 37 }, { x: 10, y: 40 }],
   ],
   homeRock: { x: 17, y: 38, w: 4, h: 3 },
-  homeForest: { x: 16, y: 24, w: 4, h: 3 },
-  homeIron: { x: 11, y: 21, w: 4, h: 3 },
+  homeForest: { x: 19, y: 25, w: 4, h: 3 },
+  homeIron: { x: 12, y: 21, w: 4, h: 3 },
   /** Behind the Core, so that a raid has to come all the way in for it. */
-  homeCoal: { x: 2, y: 31, w: 4, h: 4 },
+  homeCoal: { x: 3, y: 31, w: 4, h: 3 },
 
   /** One of these sets of Contested nodes is picked for each map. */
   contested: [
@@ -91,8 +94,10 @@ export const MAP: MapPlan = {
   /** And these where they fit, so that there's always something to hunt. */
   moreCamps: ['beasts3', 'brute', 'beasts3', 'beasts2'],
   campFromCore: 14.5,
+  /** A side. A map without room for this many is thrown away. */
+  campsNeeded: 8,
 
-  rockCount: { fewest: 6, most: 9, needed: 4 },
+  rockCount: { fewest: 3, most: 6, needed: 2 },
   rockShapes: [{ w: 3, h: 5 }, { w: 2, h: 4 }, { w: 6, h: 2 }, { w: 2, h: 3 }, { w: 3, h: 3 }, { w: 4, h: 2 }],
 
   /** Random pieces start no further across than this, and the expansion's Storage than this. */
@@ -103,6 +108,10 @@ export const MAP: MapPlan = {
   middleClear: 7,
   /** this far from the map's edge, */
   edge: 3,
+  /** this far from each other and from everything else: nothing walks through any of it, and an army has to get by in its rows, */
+  lane: 3,
+  /** but a Camp, which is open ground itself, only this far. */
+  campRoom: 2,
   /** and at least this much nearer their own Core than the other. */
   ownSide: 3,
   /** Each goes in the emptiest of this many places found for it. More spreads them out more evenly. */
@@ -162,8 +171,9 @@ export const BIG_MAP: MapPlan = {
 
   camps: ['beasts3', 'beasts3', 'beasts2', 'beasts2', 'brute', 'beasts3', 'beasts3', 'beasts2', 'beasts2', 'brute', 'brute', 'beasts3'],
   moreCamps: ['beasts3', 'brute', 'beasts3', 'beasts2'],
+  campsNeeded: 14,
 
-  rockCount: { fewest: 14, most: 20, needed: 10 },
+  rockCount: { fewest: 8, most: 14, needed: 6 },
 
   furthestX: 66,
   storageFurthestX: MAP.storageFurthestX + HOME.x,

@@ -2,6 +2,7 @@
 
 import { ABILITIES, isMade, MADE } from '../sim/content/abilities.ts'
 import type { EntityId, Point } from '../sim/basics.ts'
+import type { GearId } from '../sim/content/gear.ts'
 import { isHero } from '../sim/content/heroes.ts'
 import { kindOf } from '../sim/content/kinds.ts'
 import type { View } from '../sim/view.ts'
@@ -9,10 +10,13 @@ import { SLANT, sideLook } from './look.ts'
 
 type Event = View['events'][number]
 
+const countOf = (gear: readonly GearId[], one: GearId): number => gear.filter((it) => it === one).length
+
 function lifeOf(event: Event): number {
   if (event.type === 'shot') return 160
   if (event.type === 'fell') return 500
   if (event.type === 'landed') return 600
+  if (event.type === 'relic') return 900
   return 400
 }
 
@@ -20,7 +24,7 @@ export function createEffects() {
   let live: { event: Event; since: number; life: number }[] = []
   let alarms: { at: Point; since: number }[] = []
   let upgraded: { at: Point; since: number }[] = []
-  let looks = new Map<EntityId, { look: string; relics: number }>()
+  let looks = new Map<EntityId, { look: string; gear: readonly GearId[] }>()
 
   return {
     clear(): void {
@@ -40,11 +44,11 @@ export function createEffects() {
     /** On buying an upgrade, a burst on whatever got better. */
     noticeUpgrades(view: View | null, now: number): void {
       const next: typeof looks = new Map()
-      for (const { id, x, y, tier, marks, gear, relics = [] } of view?.entities ?? []) {
-        const look = `${tier} ${marks} ${gear?.weapon} ${gear?.armor}`
+      for (const { id, x, y, tier, marks, gear = [] } of view?.entities ?? []) {
+        const look = `${tier} ${marks}`
         const before = looks.get(id)
-        if (before && (before.look !== look || relics.length > before.relics)) upgraded.push({ at: { x, y }, since: now })
-        next.set(id, { look, relics: relics.length })
+        if (before && (before.look !== look || gear.some((it) => countOf(gear, it) > countOf(before.gear, it)))) upgraded.push({ at: { x, y }, since: now })
+        next.set(id, { look, gear })
       }
       looks = next
     },
@@ -115,6 +119,12 @@ function drawOne(g: CanvasRenderingContext2D, event: Event, part: number): void 
       g.fillRect(event.at.x - 6, y - 2, 12, 4)
       return
     }
+    case 'relic':
+      g.strokeStyle = `rgba(95,240,223,${1 - part})`
+      g.lineWidth = 7 * (1 - part) + 1
+      ring(g, event.at.x, event.at.y, (event.kind === 'strong' ? 110 : 55) * (0.3 + 0.7 * part))
+      g.stroke()
+      return
     case 'fell':
       g.fillStyle = `rgba(245,240,225,${0.6 * (1 - part)})`
       ring(g, event.at.x, event.at.y, (event.kind === 'core' ? 70 : event.kind === 'tower' ? 45 : 14) * (0.6 + part))

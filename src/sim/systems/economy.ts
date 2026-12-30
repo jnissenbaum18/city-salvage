@@ -10,6 +10,7 @@ import { standingSpot } from '../map/paths.ts'
 import { priceOf, whyShort, type Price } from '../shared/prices.ts'
 import { whyNotBuy, whyUntrainable } from '../shared/talents.ts'
 import { addBody, fromCore, type Building, type Entity, type Player, type World } from '../world.ts'
+import { joinArmy } from './formations.ts'
 import { snap } from './geometry.ts'
 import { tellPlayer } from './notices.ts'
 import { rewardMined } from './rewards.ts'
@@ -97,6 +98,7 @@ function comeOut(world: World, from: Building, player: Player, kind: BodyKind): 
       y: rally.y + ((Math.floor(n / 3) % 3) - 1) * TUNING.formation * forward,
     }
     snap(world.map, to)
+    joinArmy(world, unit)
     unit.task = { do: 'attackMove', to: standingSpot(world.teams[player.team].ground, to, radius, unit) }
   }
   player.stats.trained++
@@ -131,7 +133,7 @@ export function train(world: World, player: Player, kind: BodyKind, at: EntityId
   const { queue } = TUNING.training
   if (building.jobs.filter((job) => job.by === player.id).length >= queue) return `You already have ${queue} waiting there`
   if (populationUsed(world, player) + population > populationRoom(world, player)) return `No room for a ${name}: build a House, or raise your Team level`
-  const price = priceOf(player.picks, kind)
+  const price = priceOf(player.picks, kind, player.upgrades)
   const short = tryPay(world, player, price)
   if (short) return short
   building.jobs.push({ id: ++building.ordered, kind, by: player.id, left: time, spent: price })

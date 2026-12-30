@@ -1,10 +1,12 @@
-// What's selected. Several can be picked only of your own Units. Anything in sight can be picked alone, to look at.
+// What's selected. Several can be picked only of your own Units. Anything in sight can be picked alone, to look at,
+// and so can an enemy building that's only remembered, and part of the map.
 
 import type { EntityId, PlayerId, Point, Side } from '../sim/basics.ts'
 import { buildingOf, kindOf, type Kind } from '../sim/content/kinds.ts'
 import type { View } from '../sim/view.ts'
 import { toScreen, type Camera } from './camera.ts'
 import { bodyRole, heightOf, SLANT } from './look.ts'
+import type { Spot } from './details.ts'
 import type { Motion } from './motion.ts'
 
 export type Clicked = { id: EntityId; wreck?: true; kind: Kind; team: Side; enemy: boolean; owner: PlayerId | null; seen: boolean; x: number; y: number }
@@ -49,9 +51,12 @@ export function createSelection() {
   let chosen = new Set<EntityId>()
   let lastChampion: EntityId | null = null
   const groups = new Map<number, EntityId[]>()
+  /** Part of the map, picked with nothing else. */
+  let spot: Spot | null = null
 
   const set = (ids: Iterable<EntityId>, add = false): void => {
     chosen = new Set(add ? [...chosen, ...ids] : ids)
+    spot = null
   }
   const ownBodies = (view: View) => view.entities.filter((e) => e.owner === view.you.player && kindOf(e.kind).shape === 'body')
 
@@ -59,7 +64,13 @@ export function createSelection() {
     ids: (): EntityId[] => [...chosen],
     has: (id: EntityId): boolean => chosen.has(id),
     set,
+    spot: (): Spot | null => spot,
+    setSpot(to: Spot | null): void {
+      set([])
+      spot = to
+    },
     toggle(id: EntityId): void {
+      spot = null
       if (!chosen.delete(id)) chosen.add(id)
     },
     /** The selected that take Orders: your own Units. */
@@ -67,17 +78,17 @@ export function createSelection() {
     /** A new View: forget what's gone or out of sight, and pick up a Champion that has come back. */
     update(view: View | null): void {
       if (!view) {
-        chosen.clear()
+        set([])
         groups.clear()
         lastChampion = null
         return
       }
-      const present = new Set([...view.entities, ...view.wrecks].map((e) => e.id))
+      const present = new Set([...view.entities, ...view.wrecks, ...view.remembered].map((e) => e.id))
       for (const id of chosen) if (!present.has(id)) chosen.delete(id)
       const champion = view.you.champion
       if (champion === lastChampion || !present.has(champion)) return
       lastChampion = champion
-      if (chosen.size === 0) chosen.add(champion)
+      if (chosen.size === 0 && !spot) chosen.add(champion)
     },
     champion(view: View): void {
       set(ownBodies(view).filter((e) => e.id === view.you.champion).map((e) => e.id))
@@ -98,12 +109,18 @@ export function createSelection() {
       groups.set(group, ids)
       return true
     },
-    pickGroup(view: View, group: number): void {
-      const ids = groups.get(group)
-      if (!ids) return
+    /** Its number means what it did before. */
+    dropGroup: (group: number): boolean => groups.delete(group),
+    /** The saved groups with anyone left, by number. */
+    groups(view: View): { group: number; ids: EntityId[] }[] {
       const present = new Set(view.entities.map((e) => e.id))
-      const left = ids.filter((id) => present.has(id))
-      if (left.length) set(left)
+      return [...groups].map(([group, ids]) => ({ group, ids: ids.filter((id) => present.has(id)) })).filter(({ ids }) => ids.length > 0).sort((a, b) => a.group - b.group)
+    },
+    /** False if there's no such group, or nobody left in it. */
+    pickGroup(view: View, group: number): boolean {
+      const found = this.groups(view).find((it) => it.group === group)
+      if (found) set(found.ids)
+      return found !== undefined
     },
     sameKind(view: View, kind: Kind, camera: Camera): void {
       const onScreen = view.entities.filter((e) => {

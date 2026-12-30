@@ -3,36 +3,60 @@
 import { TICKS_PER_SECOND, type EntityId, type Point } from '../sim/basics.ts'
 import { ABILITIES, type AbilityKind, type Slot } from '../sim/content/abilities.ts'
 import { ITEMS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
-import { buildingOf, placedBy, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
-import { RELICS, type RelicId } from '../sim/content/relics.ts'
+import { bodyOf, buildingOf, kindOf, placedBy, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
+import type { GearButton } from '../sim/content/gear.ts'
+import type { FormationKind } from '../sim/content/formations.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import { priceOf, whyShort } from '../sim/shared/prices.ts'
 import type { Known, KnownStanding } from '../sim/shared/known.ts'
+import { abilityOn } from '../sim/shared/gear.ts'
+import { standingSpot } from '../sim/shared/standing.ts'
 import { indexOf, onGrid, tileUnder } from '../sim/shared/tiles.ts'
 import { whyLocked } from '../sim/shared/talents.ts'
 import type { Branch } from '../sim/content/talents.ts'
 import { insideMap, toWorld, type Camera } from './camera.ts'
 import type { Seen, View } from '../sim/view.ts'
-import { FIRST_GROUP, GROUPS, holdsThings, mayHandIn, MENU_KEYS, offersFor, RELIC_KEYS, WALL_KEY, type GroupId, type MenuName } from './commands.ts'
+import { FIRST_GROUP, GROUPS, holdsThings, mayHandIn, MENU_KEYS, offersFor, GEAR_KEYS, WALL_KEY, type GroupId, type MenuName } from './commands.ts'
+import { spotAt } from './details.ts'
 import { createLineDrawing, marchers, orderFor, type DrawnLine, type LineOrder } from './line-drawing.ts'
 import { bodyRole } from './look.ts'
+import { formersIn, formsWith, type Formed } from './formations.ts'
 import type { Motion } from './motion.ts'
-import { panelForPicked, panelOfMenu, panelsFor, roleOf } from './panels.ts'
+import type { Hold } from './order-options/style.ts'
+import type { UnitKind } from '../sim/content/upgrades.ts'
+import { isUnitKind, upgraderFrom, whyNotUpgrade } from '../sim/shared/upgrades.ts'
+import { armyNumber, coreOpens, kindAt, panelForPicked, panelOfMenu, panelsFor, roleOf } from './panels.ts'
 import { extendDrag, preview, startPlacing, turnNow, turnPlacing, type Placing } from './placing.ts'
 import { thingAt, type Selection } from './selection.ts'
 import { soldiersIn } from './stance.ts'
 
 export type Mode =
   | { aim: 'attackMove' }
-  | { aim: 'cast'; by: Slot | RelicId }
+  | { aim: 'cast'; by: Slot | GearButton }
   | { aim: 'rally' }
   | { aim: 'remove' }
   | { aim: 'place'; placing: Placing }
   /** One kind of what's carried, to put in a building. */
   | { aim: 'put'; item: Item }
   | null
-export type Mark = { at: Point; since: number; attack: boolean }
+export type OrderKind = 'move' | 'attackMove' | 'attack' | 'act'
+/** What an Order is at. `half` is half as wide as it is. `id` is null for things lying on the ground. */
+export type OrderTarget = Point & { id: EntityId | null; half: number }
+/** What a right-click means, there and then. */
+export type Meaning = {
+  kind: OrderKind
+  /** Nobody would go, so nothing would happen. */
+  cant: boolean
+  /** Where they'd go: beside a rock that was clicked, as far as your Team knows the ground. */
+  at: Point
+  /** The ground under the pointer itself. */
+  clicked: Point
+  target: OrderTarget | null
+  goes: readonly EntityId[]
+}
+/** An Order given with the mouse, for showing. `held` is while the button's down, steering, and `after` is on letting go. */
+export type Mark = Meaning & { since: number; held: boolean; after: boolean }
 
 type Uses = {
   known(): Known | null
@@ -43,15 +67,16 @@ type Uses = {
   say(text: string, bad?: boolean): void
 }
 
-const isRelic = (by: Slot | RelicId): by is RelicId => Object.hasOwn(RELICS, by)
-const holds = ({ you }: View, relic: RelicId): boolean => you.relics.some((held) => held.relic === relic)
+const isGear = (by: Slot | GearButton): by is GearButton => Object.hasOwn(GEAR_KEYS, by)
 
-/** The Champion's own, or that of a Relic it holds. */
-export const abilityOf = (view: View, by: Slot | RelicId): AbilityKind | null =>
-  isRelic(by) ? ((holds(view, by) && RELICS[by].ability) || null) : view.you.abilities[by]
+/** The Champion's own, or that of Gear it holds. */
+export const abilityOf = (view: View, by: Slot | GearButton): AbilityKind | null =>
+  isGear(by) ? abilityOn(view.you.gear, by) : view.you.abilities[by]
 
 const DOUBLE_CLICK_MS = 350
 const SEVERAL = 5
+/** The button down this long steers, and shorter was a click. */
+const STEER_AFTER_MS = 180
 
 export function createControls({ known, camera, motion, selection, send, say }: Uses) {
   let mode: Mode = null
@@ -61,10 +86,13 @@ export function createControls({ known, camera, motion, selection, send, say }: 
   let treeOpen = false
   let shopOpen = false
   let mark: Mark | null = null
+  let formed: Formed | null = null
   let lastClick = { kind: '', at: 0 }
   /** Asked for in this drag. */
   let removed: Set<EntityId> | null = null
   const drawing = createLineDrawing()
+  /** The right button is down, and moves this one Unit about. */
+  let steering: { goes: EntityId[]; since: number; sent: number; to: Point | null } | null = null
 
   const playing = (): Known | null => {
     const now = known()
@@ -75,9 +103,31 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     const ids = selection.units(now.view)
     return ids.length ? { units: ids } : {}
   }
-  const showMark = (at: Point, attack = false): void => { mark = { at, since: performance.now(), attack } }
   const under = (now: Known, pointer: Point) => thingAt(now.view, camera, motion, now.map.tile, pointer, performance.now())
   const place = (pointer: Point): Point => insideMap(camera, toWorld(camera, pointer))
+
+  function endOf(now: Known, to: Point, goes: readonly EntityId[]): Point {
+    const first = goes.map((id) => now.byId.get(id)).find((it) => it && kindOf(it.kind).shape === 'body')
+    const tile = indexOf(now.map, tileUnder(now.map, insideMap(camera, to)))
+    // nothing is said about ground nobody has seen
+    if (!first || !(now.canSee(tile) || now.view.explored.includes(tile))) return to
+    return standingSpot(now.ground(), to, bodyOf(first.kind as BodyKind).radius, first)
+  }
+
+  /** `who` is everyone asked, and whoever can't is left out. */
+  function meant(now: Known, kind: OrderKind, clicked: Point, target: OrderTarget | null, who = selection.units(now.view)): Meaning {
+    const asked = who.length ? who : now.champion ? [now.view.you.champion] : []
+    const fights = kind === 'attack' || kind === 'attackMove'
+    const goes = asked.filter((id) => !fights || bodyRole(now.byId.get(id)?.kind ?? 'champion') !== 'builder')
+    return { kind, cant: goes.length === 0, at: target ?? endOf(now, clicked, goes), clicked, target, goes }
+  }
+  const show = (meaning: Meaning): void => { mark = { ...meaning, since: performance.now(), held: false, after: false } }
+  /** Told to a building, so nobody walks. */
+  const told = (to: Point): Meaning => ({ kind: 'act', cant: false, at: to, clicked: to, target: null, goes: [] })
+  const aimedAt = ({ id, kind, x, y }: { id: EntityId; kind: Seen['kind']; x: number; y: number }, tile: number): OrderTarget => {
+    const stats = kindOf(kind)
+    return { id, x, y, half: stats.shape === 'body' ? stats.radius : (stats.size * tile) / 2 }
+  }
 
   /** Up comes the panel for what was picked. */
   function follow(now: Known): void {
@@ -90,20 +140,20 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     return onGrid(now.map, tile) ? now.standingOn(indexOf(now.map, tile)) : null
   }
 
-  function cast(by: Slot | RelicId, to: Point): void {
+  function cast(by: Slot | GearButton, to: Point): void {
     const now = playing()
     if (!now) return
     mode = null
     if (notReady(now, by)) return
-    send(isRelic(by) ? { type: 'useRelic', relic: by, to } : { type: 'cast', slot: by, to })
+    send(isGear(by) ? { type: 'pressGear', button: by, to } : { type: 'cast', slot: by, to })
   }
 
   /** Why it can't be cast now, said, so that nobody is asked where to aim it. */
-  function notReady(now: Known, by: Slot | RelicId): boolean {
+  function notReady(now: Known, by: Slot | GearButton): boolean {
     const { view } = now
     const ability = abilityOf(view, by)
-    const wait = (isRelic(by) ? (view.you.relicReady[by] ?? 0) : view.you.ready[by]) - view.tick
-    if (!ability) say(isRelic(by) ? `You don't have the ${RELICS[by].name}` : `${by.toUpperCase()} needs a Hero talent (Tab)`, true)
+    const wait = (isGear(by) ? (view.you.gearReady[by] ?? 0) : view.you.ready[by]) - view.tick
+    if (!ability) say(isGear(by) ? 'None of your Gear does that' : `${by.toUpperCase()} needs a Hero talent (Tab)`, true)
     else if (!now.champion) say('Your Champion is down', true)
     else if (wait > 0) say(`${ABILITIES[ability].name} is ready in ${Math.ceil(wait / TICKS_PER_SECOND)}s`, true)
     else return false
@@ -112,7 +162,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
 
   function attackMove(now: Known, to: Point): void {
     send({ type: 'attackMove', to, ...units(now) })
-    showMark(to, true)
+    show(meant(now, 'attackMove', to, null))
     mode = null
   }
 
@@ -141,6 +191,40 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     const lies = now.view.lying.some(({ tile }) => Math.abs((tile % now.map.width) - at.x) <= 1 && Math.abs(Math.floor(tile / now.map.width) - at.y) <= 1)
     if (lies && standing?.kind !== 'belt') return { type: 'pickUp', to }
     return null
+  }
+
+  /** What a right-click does, and how it's shown. Pointing asks the same, so the pointer never promises something else. */
+  function rightClickAt(now: Known, pointer: Point): { meaning: Meaning; orders: Order[] } {
+    const { view, map } = now
+    const { champion } = view.you
+    const selected = selection.units(view)
+    const to = place(pointer)
+    if (selected.length === 0) {
+      const barracks = now.buildings.filter((it) => selection.has(it.id) && it.kind === 'barracks' && it.owner === view.you.player)
+      if (barracks.length) return { meaning: told(to), orders: barracks.map((it) => ({ type: 'rally', to, at: it.id })) }
+    }
+    const target = under(now, pointer)
+    if (target?.enemy) return { meaning: meant(now, 'attack', to, aimedAt(target, map.tile)), orders: [{ type: 'attack', target: target.id, ...units(now) }] }
+    const forChampion = selected.length === 0 || selected.includes(champion)
+    if (target?.wreck && target.team === view.you.team && forChampion)
+      return { meaning: meant(now, 'act', to, aimedAt(target, map.tile), [champion]), orders: [{ type: 'repair', targets: [target.id] }] }
+    const errand = forChampion && now.champion ? championErrand(now, pointer) : null
+    if (!errand) return { meaning: meant(now, 'move', to, null), orders: [{ type: 'move', to, ...units(now) }] }
+    const others = selected.filter((id) => id !== champion)
+    return {
+      meaning: meant(now, 'act', to, errandAt(now, errand, to)),
+      orders: others.length ? [errand, { type: 'move', to, units: others }] : [errand],
+    }
+  }
+
+  /** The building, or the nearest of what's lying there. */
+  function errandAt(now: Known, errand: Order, to: Point): OrderTarget | null {
+    const standing = 'target' in errand ? now.buildings.find((it) => it.id === errand.target) : undefined
+    if (standing) return aimedAt(standing, now.map.tile)
+    const { width, tile } = now.map
+    const lying = now.view.lying.map((it) => ({ x: ((it.tile % width) + 0.5) * tile, y: (Math.floor(it.tile / width) + 0.5) * tile }))
+    const nearest = lying.sort((a, b) => Math.hypot(a.x - to.x, a.y - to.y) - Math.hypot(b.x - to.x, b.y - to.y))[0]
+    return nearest ? { ...nearest, id: null, half: tile / 2 } : null
   }
 
   /** Into a building of your Team's, if it has a use for it. */
@@ -196,6 +280,8 @@ export function createControls({ known, camera, motion, selection, send, say }: 
   const controls = {
     mode: (): Mode => mode,
     mark: (): Mark | null => mark,
+    /** The last change of formation, for the mark on the ground. */
+    formed: (): Formed | null => formed,
     /** The line being drawn. */
     line: (): DrawnLine | null => drawing.line(),
     menu: (): MenuName | null => menu,
@@ -244,17 +330,21 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       shopOpen = false
       removed = null
       drawing.cancel()
+      steering = null
+      mark = null
     },
-    /** Esc: the nearest thing open. */
-    cancel(): void {
-      if (drawing.cancel()) return
+    /** Esc: the nearest thing open. False if there was nothing, and only having your Champion picked is nothing. */
+    cancel(): boolean {
+      if (drawing.cancel()) return true
       if (treeOpen) treeOpen = false
       else if (shopOpen) shopOpen = false
       else if (mode) {
         mode = null
         removed = null
       } else if (menu) menu = null
-      else selection.set([])
+      else if (selection.ids().some((id) => id !== known()?.view.you.champion) || selection.spot()) selection.set([])
+      else return false
+      return true
     },
     toggleMenu(name: MenuName): void {
       // an open building shows the inventory already, so this closes both
@@ -302,7 +392,8 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       if (!now) return
       const kind = placedBy(item)
       if (!kind) {
-        if (putInto(now, standingUnder(now, pointer), item, count)) showMark(place(pointer))
+        const into = standingUnder(now, pointer)
+        if (putInto(now, into, item, count)) show(meant(now, 'act', place(pointer), aimedAt(into!, now.map.tile), [now.view.you.champion]))
         return
       }
       const placing = startPlacing(kind)
@@ -328,6 +419,22 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       const place = now.buildings.find((it) =>
         selection.has(it.id) && it.built && buildingOf(it.kind).trains && (it.owner === player || (it.owner === null && it.team === team)))
       for (let i = 0; i < (several ? SEVERAL : 1); i++) send(place ? { type: 'train', kind, at: place.id } : { type: 'train', kind })
+    },
+    /** The next one for this kind, from anywhere. */
+    upgrade(kind: UnitKind): void {
+      const now = playing()
+      if (!now) return
+      const why = whyNotUpgrade(upgraderFrom(now), kind)
+      if (why) say(why, true)
+      else send({ type: 'upgrade', kind })
+    },
+    /** Shift and a kind's number, while the list is open. False if it means something else. */
+    upgradeDigit(digit: number): boolean {
+      const now = playing()
+      const kind = now && menu === 'army' && !treeOpen && !shopOpen ? kindAt(roleOf(now.view), digit) : null
+      if (!kind || !isUnitKind(kind)) return false
+      controls.upgrade(kind)
+      return true
     },
     /** R: turns what's being placed, and otherwise it's the ultimate. */
     pressR(pointer: Point | null): void {
@@ -365,38 +472,13 @@ export function createControls({ known, camera, motion, selection, send, say }: 
         removed = null
         return
       }
-      const { view } = now
-      const selected = selection.units(view)
-      const to = place(pointer)
-      if (selected.length === 0) {
-        const barracks = now.buildings.filter((it) => selection.has(it.id) && it.kind === 'barracks' && it.owner === view.you.player)
-        if (barracks.length) {
-          for (const it of barracks) send({ type: 'rally', to, at: it.id })
-          showMark(to)
-          return
-        }
-      }
-      const target = under(now, pointer)
-      if (target?.enemy) {
-        send({ type: 'attack', target: target.id, ...units(now) })
-        showMark(to, true)
-        return
-      }
-      if (target?.wreck && target.team === view.you.team && (selected.length === 0 || selected.includes(view.you.champion))) {
-        send({ type: 'repair', targets: [target.id] })
-        showMark(to)
-        return
-      }
-      const errand = selected.length === 0 || selected.includes(view.you.champion) ? championErrand(now, pointer) : null
-      if (errand) {
-        send(errand)
-        const others = selected.filter((id) => id !== view.you.champion)
-        if (others.length) send({ type: 'move', to, units: others })
-      } else {
-        send({ type: 'move', to, ...units(now) })
-        beginLine(now, 'move', pointer, to)
-      }
-      showMark(to)
+      const { meaning, orders } = rightClickAt(now, pointer)
+      for (const order of orders) send(order)
+      show(meaning)
+      if (meaning.kind !== 'move' || meaning.cant) return
+      beginLine(now, 'move', pointer, meaning.clicked)
+      // several draw a line with the button held, and one is steered
+      if (meaning.goes.length === 1) steering = { goes: [...meaning.goes], since: performance.now(), sent: performance.now(), to: null }
     },
     minimapRightClick(to: Point): void {
       const now = playing()
@@ -409,7 +491,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       const onCore = core !== undefined && Math.max(Math.abs(to.x - core.x), Math.abs(to.y - core.y)) <= buildingOf(core.kind).size * now.map.tile
       if (onCore) send({ type: 'attack', target: core.id, ...units(now) })
       else send({ type: 'move', to, ...units(now) })
-      showMark(to, onCore)
+      show(meant(now, onCore ? 'attack' : 'move', to, onCore ? aimedAt(core, now.map.tile) : null))
     },
     /** True if the click was for aiming, and so isn't for looking round the map. */
     minimapClick(to: Point): boolean {
@@ -435,7 +517,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
           break
         case 'rally':
           send({ type: 'rally', to })
-          showMark(to)
+          show(told(to))
           if (!several) mode = null
           break
         case 'remove':
@@ -452,8 +534,9 @@ export function createControls({ known, camera, motion, selection, send, say }: 
           break
         }
         case 'put': {
-          if (putInto(now, standingUnder(now, pointer), mode.item, TUNING.inventory.holds)) {
-            showMark(to)
+          const into = standingUnder(now, pointer)
+          if (putInto(now, into, mode.item, TUNING.inventory.holds)) {
+            show(meant(now, 'act', to, aimedAt(into!, now.map.tile), [now.view.you.champion]))
             if (!several) mode = null
           }
           break
@@ -465,7 +548,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
             beginLine(now, 'attackMove', pointer, to)
           } else {
             send({ type: 'attack', target: target.id, ...units(now) })
-            showMark(to, true)
+            show(meant(now, 'attack', to, aimedAt(target, now.map.tile)))
             mode = null
           }
         }
@@ -482,6 +565,13 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     release(): void {
       removed = null
       const now = playing()
+      if (steering?.to && now) {
+        const { goes, to } = steering
+        send({ type: 'move', to, units: goes })
+        // it's been shown already, so it only fades
+        mark = { ...meant(now, 'move', to, null, goes), since: performance.now() - STEER_AFTER_MS, held: false, after: true }
+      }
+      steering = null
       const line = drawing.line()
       drawing.cancel()
       if (now && line) {
@@ -493,13 +583,35 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     /** The window lost the mouse half way. */
     dropLine(): void {
       drawing.cancel()
+      steering = null
+    },
+    /** Each frame that the right button is down: sends the one Unit it moves after the pointer, no more often than asked. */
+    steer(pointer: Point, { every, shown }: Hold): void {
+      const now = playing()
+      const at = performance.now()
+      if (!now || !steering || at - steering.since < STEER_AFTER_MS) return
+      const goes = steering.goes.filter((id) => now.byId.has(id))
+      if (goes.length === 0) return
+      const to = place(pointer)
+      steering.to = to
+      const due = every !== 'release' && at - steering.sent >= every
+      if (due) {
+        steering.sent = at
+        send({ type: 'move', to, units: goes })
+      }
+      if (due || shown === 'follows') mark = { ...meant(now, 'move', to, null, goes), since: at, held: true, after: false }
+    },
+    /** What a right-click here would mean. Null while something's being aimed, and with nothing to ask. */
+    meaning(pointer: Point): Meaning | null {
+      const now = playing()
+      return now && !mode ? rightClickAt(now, pointer).meaning : null
     },
     selectAt(pointer: Point, add: boolean): void {
       const now = playing()
       if (!now) return
       const thing = under(now, pointer)
-      if (!thing?.seen) {
-        if (!add) selection.set([])
+      if (!thing) {
+        if (!add) selection.setSpot(spotAt(now, place(pointer)))
         return
       }
       const mine = thing.wreck ? thing.team === now.view.you.team : thing.owner === now.view.you.player
@@ -514,8 +626,10 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       else selection.set([thing.id])
       lastClick = { kind: thing.wreck ? `wreck ${thing.kind}` : thing.kind, at: clicked }
       follow(now)
-      // the Core is where the Shop is
-      if (!add && thing.kind === 'core' && thing.team === now.view.you.team && panelsFor(roleOf(now.view)).includes('hero')) controls.toggleShop(true)
+      if (add || thing.kind !== 'core' || thing.team !== now.view.you.team) return
+      const opens = coreOpens(roleOf(now.view))
+      if (opens === 'shop') controls.toggleShop(true)
+      else if (opens === 'army') menu = 'army'
     },
     selectBox(from: Point, to: Point, add: boolean): void {
       const now = playing()
@@ -554,11 +668,25 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       controls.showPanel('army')
       menu = close ? null : 'army'
     },
+    /** A number with the army's panel up: a saved group, or else one kind of Unit. False if it means something else. */
+    armyDigit(digit: number): boolean {
+      const now = playing()
+      if (!now || controls.panel() !== 'army' || treeOpen || shopOpen) return false
+      const role = roleOf(now.view)
+      const kind = kindAt(role, digit)
+      if (selection.pickGroup(now.view, digit)) follow(now)
+      else if (digit === armyNumber(role)) controls.selectArmy()
+      else if (!kind) return false
+      else if (now.view.entities.some((it) => it.owner === now.view.you.player && it.kind === kind)) selection.kind(now.view, kind)
+      else say(`You have no ${bodyOf(kind).name}s`, true)
+      return true
+    },
     savedGroup(number: number, save: boolean): void {
       const now = playing()
       if (!now) return
       if (save) {
         if (selection.saveGroup(now.view, number)) say(`Saved as group ${number}`)
+        else if (selection.dropGroup(number)) say(`Group ${number} is gone`)
         return
       }
       selection.pickGroup(now.view, number)
@@ -589,8 +717,39 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       controls.hold()
       return true
     },
+    /** For the army Units picked, or all of them. Choosing one brings them Together too. */
+    form(formation: FormationKind): void {
+      const now = playing()
+      if (!now) return
+      const all = formersIn(now.view, selection.has)
+      const units = all.map((it) => it.id)
+      if (!units.length || all.every((it) => it.formation === formation && it.together)) return
+      send({ type: 'formation', formation, together: true, units })
+      formed = { sign: formation, units, since: performance.now() }
+    },
+    /** Free only if they're all Together, so that a mixed group comes Together first. */
+    toggleTogether(): void {
+      const now = playing()
+      if (!now) return
+      const all = formersIn(now.view, selection.has)
+      const units = all.map((it) => it.id)
+      if (!units.length) return
+      const together = !all.every((it) => it.together)
+      send({ type: 'formation', together, units })
+      formed = { sign: together ? 'together' : 'free', units, since: performance.now() }
+    },
+    /** Z, X, C and F. False when they mean something else: with no army Units picked, or for whoever is building. */
+    formationKey(key: string): boolean {
+      const now = playing()
+      const to = now && formsWith(now.view, selection.has, key)
+      if (!to || menu === 'build' || menu === 'factory' || mode?.aim === 'place' || mode?.aim === 'remove') return false
+      if (menu === 'army' && offersFor(now).some((offer) => offer.menu === menu && offer.key === key && !offer.locked)) return false
+      if (to === 'together') controls.toggleTogether()
+      else controls.form(to)
+      return true
+    },
     /** From a key: at the pointer, at once. */
-    castAt(by: Slot | RelicId, pointer: Point | null): void {
+    castAt(by: Slot | GearButton, pointer: Point | null): void {
       const now = playing()
       if (!now || notReady(now, by)) return
       const ability = abilityOf(now.view, by)
@@ -599,19 +758,20 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       else cast(by, pointer ? place(pointer) : { x: 0, y: 0 })
     },
     /** From its button: those that go somewhere ask where first. */
-    castButton(by: Slot | RelicId): void {
+    castButton(by: Slot | GearButton): void {
       const now = playing()
       if (!now || notReady(now, by)) return
       const ability = abilityOf(now.view, by)
       if (ability && ABILITIES[ability].aimed) mode = { aim: 'cast', by }
       else cast(by, { x: 0, y: 0 })
     },
-    /** Shift and a letter. False without the Relic it's for, so that the letter means what it always does. */
-    relicLetter(key: string, pointer: Point | null): boolean {
+    /** Shift and a letter. False without Gear that uses it, so that the letter means what it always does. */
+    gearLetter(key: string, pointer: Point | null): boolean {
       const now = playing()
-      const relic = now?.view.you.relics.find((held) => RELIC_KEYS[held.relic] === key)?.relic
-      if (relic) controls.castAt(relic, pointer)
-      return relic !== undefined
+      const button = (Object.keys(GEAR_KEYS) as GearButton[]).find((it) => GEAR_KEYS[it] === key)
+      if (!now || !button || !abilityOf(now.view, button)) return false
+      controls.castAt(button, pointer)
+      return true
     },
   }
   return controls

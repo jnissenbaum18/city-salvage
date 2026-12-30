@@ -1,0 +1,80 @@
+// What a computer player's Champion does about Relics it knows of: carries the strong one home, goes after whoever carries it off,
+// and fetches one that's worth the walk. Whoever is nearest goes.
+
+import { distance, type Point } from '../sim/basics.ts'
+import { SHOP } from '../sim/content/gear.ts'
+import { RELICS } from '../sim/content/relics.ts'
+import { worldSize } from '../sim/map/shape.ts'
+import type { Seen, SeenRelic } from '../sim/view.ts'
+import { fromHome } from './atlas.ts'
+import { isChampion } from './heroes.ts'
+import { populationOf, staysHome, type Look } from './mind.ts'
+import { AI } from './tuning.ts'
+
+const RULES = AI.relics
+const SAME = 1e-6
+
+/** Before anything else, but for going home to heal. Gives whether it's busy with that. */
+export function carryHome({ known, atlas, send }: Look): boolean {
+  const { champion, view } = known
+  if (!champion || view.you.relics === 0) return false
+  goTo(known.view.you.destination, champion, fromHome(atlas, 120, 0), AI.champion.atPlace, (to) => send({ type: 'move', to }))
+  return true
+}
+
+function goTo(going: Point | null, from: Point, to: Point, within: number, send: (to: Point) => void): void {
+  if (distance(from, to) > within && (!going || distance(going, to) > RULES.near)) send({ x: to.x, y: to.y })
+}
+
+/** What each side has near a place: a Champion counts as a few Units. */
+function outnumbered({ known, enemies }: Look, at: Point): boolean {
+  const weight = (it: Seen): number => (isChampion(it) ? RULES.championCounts : populationOf(it))
+  const total = (things: readonly Seen[], round: Point): number => things.reduce((sum, it) => (distance(it, round) < RULES.around ? sum + weight(it) : sum), 0)
+  const ours = known.view.entities.filter((it) => it.team === known.view.you.team)
+  return total(enemies, at) > Math.max(total(ours, known.champion!), total(ours, at)) + RULES.dares
+}
+
+/** Whether it's gone after a carrier or a Relic. */
+export function seekRelic(look: Look): boolean {
+  const { known, enemies, send, mind, seconds } = look
+  const { champion, view } = known
+  if (!champion) return false
+  const thief = enemies.find((it) => (it.relics ?? 0) > 0 && distance(it, champion) < RULES.chase)
+  if (thief && !outnumbered(look, thief)) {
+    send({ type: 'attack', target: thief.id })
+    return true
+  }
+  if (staysHome(look) || view.you.gear.length + view.you.relics >= SHOP.holds) return false
+  const relic = worthGoing(look, champion)
+  if (!relic) {
+    mind.relic = null
+    return false
+  }
+  if (mind.relic?.id !== relic.id) mind.relic = { id: relic.id, since: seconds }
+  // shut off, or somebody is always in the way
+  if (seconds - mind.relic.since > RULES.giveUpAfter) mind.team.relicsLeft.set(relic.id, seconds + RULES.leaveFor)
+  if (relic.guarded) {
+    if (look.idle(champion)) send({ type: 'attackMove', to: { x: relic.x, y: relic.y } })
+  } else goTo(view.you.destination, champion, relic, RELICS.reach / 2, (to) => send({ type: 'move', to }))
+  return true
+}
+
+function worthGoing(look: Look, champion: Seen): SeenRelic | null {
+  const { known, atlas, mind, seconds } = look
+  const { view } = known
+  const middle = worldSize(known.map).width / 2
+  const mates = view.players.filter((player) => player.team === view.you.team && player.id !== view.you.player && (player.ai || !player.connected))
+    .flatMap((player) => view.entities.find((it) => it.owner === player.id && isChampion(it) && (it.gear?.length ?? 0) + (it.relics ?? 0) < SHOP.holds) ?? [])
+  let best: SeenRelic | null = null
+  for (const relic of view.relics) {
+    const away = distance(relic, champion)
+    if ((mind.team.relicsLeft.get(relic.id) ?? 0) > seconds) continue
+    // the other side's weak one is theirs to fetch
+    if (relic.kind === 'weak' && (relic.x - middle) * atlas.forward > 0) continue
+    if (mates.some((mate) => distance(mate, relic) < away - SAME || (distance(mate, relic) <= away + SAME && atlas.before(mate, champion) < 0))) continue
+    if (outnumbered(look, relic)) continue
+    if (best && (best.kind === relic.kind ? distance(best, champion) <= away + SAME : best.kind === 'strong')) continue
+    best = relic
+  }
+  return best
+}

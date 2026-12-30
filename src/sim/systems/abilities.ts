@@ -3,13 +3,14 @@
 import { distance, TICK, ticks, type Point, type TeamId } from '../basics.ts'
 import { ABILITIES, isMade, madeFor, type AbilityKind, type Made, type MadeKind, type Slot } from '../content/abilities.ts'
 import { bodyOf, type BodyKind } from '../content/kinds.ts'
-import { RELICS, type RelicId } from '../content/relics.ts'
+import type { GearButton } from '../content/gear.ts'
 import { TUNING } from '../content/tuning.ts'
 import { canStand } from '../map/terrain.ts'
 import { standingSpot } from '../map/paths.ts'
-import { waitOf } from '../shared/relics.ts'
+import { abilityOn, waitOf } from '../shared/gear.ts'
 import { addBody, championOf, footingFor, type Body, type Entity, type Player, type World, type Zone } from '../world.ts'
 import { damageOf, isFlat } from './combat.ts'
+import { abilityUsed, putBarrier } from './gear.ts'
 import { gapTo, SAME, snap, wins } from './geometry.ts'
 import { halt } from './movement.ts'
 import { isBuilt } from './stats.ts'
@@ -24,13 +25,16 @@ const DASH_STEP = 12 // pixels between the places tried, furthest first
 export function cast(world: World, player: Player, slot: Slot, to: Point): void {
   const ability = player.abilities[slot]
   if (!ability || player.ready[slot] > world.tick || !use(world, player, ability, to)) return
-  player.ready[slot] = world.tick + ticks(waitOf(ability, player.picks, player.relics))
+  player.ready[slot] = world.tick + ticks(waitOf(ability, player.picks, player.gear))
+  abilityUsed(world, player)
 }
 
-export function useRelic(world: World, player: Player, relic: RelicId, to: Point): void {
-  const { ability } = RELICS[relic]
-  if (!ability || !player.relics.some((held) => held.relic === relic) || (player.relicReady[relic] ?? 0) > world.tick) return
-  if (use(world, player, ability, to)) player.relicReady[relic] = world.tick + ticks(waitOf(ability, player.picks, player.relics))
+/** A button of the Gear it holds. */
+export function pressGear(world: World, player: Player, button: GearButton, to: Point): void {
+  const ability = abilityOn(player.gear, button)
+  if (!ability || (player.gearReady[button] ?? 0) > world.tick || !use(world, player, ability, to)) return
+  player.gearReady[button] = world.tick + ticks(waitOf(ability, player.picks, player.gear))
+  abilityUsed(world, player)
 }
 
 /** Whether it was: not while its Champion is down. */
@@ -210,6 +214,14 @@ function hitByAbility(world: World, victim: Entity, damage: number, team: TeamId
 /** Whoever used it, and how strong it was then. */
 type From = Pick<Zone, 'team' | 'player' | 'by' | 'byKind' | 'damage' | 'health'>
 
+/** Whether a nearer one taunted it this same tick, so that a monster between two Teams doesn't go to whoever is listed last. */
+function tauntedNearer(world: World, body: Body, from: From, until: number): boolean {
+  if (body.tauntUntil !== until || body.tauntedBy === null) return false
+  const before = world.entities.get(body.tauntedBy)
+  const now = world.entities.get(from.by)
+  return before !== undefined && now !== undefined && distance(body, before) < distance(body, now) - SAME
+}
+
 /** What an ability does to one friend or enemy. Nothing moves until everyone has been decided: pushes are added up. */
 function affect(world: World, made: Made, from: From, at: Point, other: Entity, pushes: Map<Body, Point>): void {
   const until = (seconds: number): number => world.tick + ticks(seconds)
@@ -219,7 +231,7 @@ function affect(world: World, made: Made, from: From, at: Point, other: Entity, 
     if (made.slow) other.slowUntil = Math.max(other.slowUntil, until(made.slow))
     if (made.stun) other.stunUntil = Math.max(other.stunUntil, until(made.stun))
     const { role, attack } = bodyOf(other.kind)
-    if (made.taunt && attack && (role === 'army' || role === 'monster')) {
+    if (made.taunt && attack && (role === 'army' || role === 'monster') && !tauntedNearer(world, other, from, until(made.taunt))) {
       other.tauntedBy = from.by
       other.tauntUntil = until(made.taunt)
     }
@@ -242,7 +254,8 @@ function affect(world: World, made: Made, from: From, at: Point, other: Entity, 
   }
   if (isTurret(other)) {
     if (made.mend) world.heals.push({ to: other.id, amount: other.maxHealth * made.mend })
-    if (made.overclock) other.cryUntil = Math.max(other.cryUntil, until(made.overclock))
+    if (made.overclock || made.haste) other.cryUntil = Math.max(other.cryUntil, until(Math.max(made.overclock ?? 0, made.haste ?? 0)))
+    if (made.barrier) putBarrier(world, other, from.health * made.barrier, made.lasts ?? 5)
     return
   }
   const healed = (made.heal ?? 0) * from.damage + (made.healShare ?? 0) * other.maxHealth
@@ -254,11 +267,7 @@ function affect(world: World, made: Made, from: From, at: Point, other: Entity, 
   }
   if (made.haste) other.cryUntil = Math.max(other.cryUntil, until(made.haste))
   if (made.dome) other.domeUntil = until(made.dome)
-  if (made.barrier) {
-    const left = other.barrierUntil > world.tick ? other.barrier : 0
-    other.barrier = Math.max(left, from.health * made.barrier)
-    other.barrierUntil = until(made.lasts ?? 5)
-  }
+  if (made.barrier) putBarrier(world, other, from.health * made.barrier, made.lasts ?? 5)
 }
 
 /** Fail-safe is a turret's, and has its damage worked out already. */

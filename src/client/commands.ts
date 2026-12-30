@@ -3,7 +3,7 @@
 import type { PlayerId } from '../sim/basics.ts'
 import { GOODS, isGood, ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { bodyOf, BUILDING_KINDS, buildingOf, takesItem, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
-import type { RelicId } from '../sim/content/relics.ts'
+import type { GearButton } from '../sim/content/gear.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { priceOf, whyShort, type Price } from '../sim/shared/prices.ts'
 import type { Inside, Seen } from '../sim/view.ts'
@@ -64,13 +64,13 @@ export const MENU_KEYS: Readonly<Record<string, MenuName>> = { b: 'build', d: 'f
 /** Takes Walls in hand. */
 export const WALL_KEY = 'l'
 
-/** With Shift: a Relic's ability. Q, W, E and R by themselves are the Champion's own. */
-export const RELIC_KEYS: Readonly<Partial<Record<RelicId, 'q' | 'w' | 'e'>>> = { flask: 'q', wardStone: 'w', blinkStone: 'e' }
+/** With Shift: the buttons of Gear. Q, W, E and R by themselves are the Champion's own. */
+export const GEAR_KEYS: Readonly<Record<GearButton, 'q' | 'w' | 'e'>> = { jump: 'q' }
 
 export const TRAIN_KEYS: readonly Key<BodyKind>[] = [
   { kind: 'grunt', key: 'z' },
-  { kind: 'giant', key: 'g', only: true },
   { kind: 'archer', key: 'b', only: true },
+  { kind: 'giant', key: 'g', only: true },
   { kind: 'outrider', key: 'o', only: true },
   { kind: 'shieldbearer', key: 's', only: true },
   { kind: 'healer', key: 'h', only: true },
@@ -98,7 +98,7 @@ export function offersFor(known: Known): Offer[] {
   }
   for (const { kind, key, only } of TRAIN_KEYS) {
     const { name, population = 0 } = bodyOf(kind)
-    const price = priceOf(picks, kind)
+    const price = priceOf(picks, kind, view.you.upgrades)
     offers.push({
       menu: 'army', kind, key, only: only === true, name, price,
       locked: whyUntrainable(picks, kind),

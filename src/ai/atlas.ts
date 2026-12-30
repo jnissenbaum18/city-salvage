@@ -35,7 +35,7 @@ export function atlasOf(known: Known): Atlas | null {
   const core = ours.find((it) => it.kind === 'core')
   if (!core) return null
   const forward = core.x < (map.width * map.tile) / 2 ? 1 : -1
-  const planning: Site = { ...known.site(), canSee: () => true }
+  const planning: Site = { ...known.site(), explored: () => true, canSee: () => true }
   const area: Circle[] = buildArea(planning, 'belt')
   const survey = surveyOf(map)
   const centre = (tile: Tile): Point => ({ x: (tile.x + 0.5) * map.tile, y: (tile.y + 0.5) * map.tile })

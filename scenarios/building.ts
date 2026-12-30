@@ -183,7 +183,7 @@ export const building: Scenarios = {
     same('after 10 seconds', it.ask({ type: 'remove', target: house.id }), [])
   },
 
-  "what won't fit in the inventory can't be removed, and what's empty always can": () => {
+  "what won't fit in the Backpack can't be removed, and what's empty always can": () => {
     const it = yard()
     it.player().inventory = { rock: TUNING.inventory.holds }
     const belt = it.stand('belt', it.spot(1, 1))

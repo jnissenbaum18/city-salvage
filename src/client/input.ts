@@ -13,6 +13,8 @@ type Hands = {
   playing(): boolean
   mayEdgeScroll(): boolean
   toggleHelp(): void
+  /** Esc, with nothing on the map to cancel. */
+  escape(): void
   togglePause(): void
   /** A number with the tree open. */
   buy(choice: number): void
@@ -143,7 +145,8 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     }
     if (event.repeat || event.altKey) return
     const digit = /^Digit([1-9])$/.exec(event.code)
-    if (digit) {
+    if (event.shiftKey && !event.ctrlKey && !event.metaKey && /^Digit\d$/.test(event.code) && controls.upgradeDigit(Number(event.code.slice(5)))) event.preventDefault()
+    else if (digit) {
       event.preventDefault()
       pressDigit(Number(digit[1]), event.ctrlKey || event.metaKey)
     } else {
@@ -156,6 +159,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
 
   function pressDigit(digit: number, save: boolean): void {
     if (!save && controls.treeOpen()) hands.buy(digit)
+    else if (!save && controls.armyDigit(digit)) return
     else if (digit >= 4) controls.savedGroup(digit, save)
     else if (save) return
     else if (digit === 1) controls.selectChampion()
@@ -167,12 +171,14 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
   function pressKey(code: string, key: string, shift: boolean): boolean {
     if (key === 'tab') controls.toggleTree()
     else if (key === 'f1') hands.toggleHelp()
-    else if (key === 'escape') controls.cancel()
-    else if (code === 'Digit0') controls.toggleShop()
-    else if (shift && Object.hasOwn(CAST_KEYS, code) && controls.relicLetter(CAST_KEYS[code]!, aim)) return true
+    else if (key === 'escape') {
+      if (!controls.cancel()) hands.escape()
+    } else if (code === 'Digit0') controls.armyDigit(0) || controls.toggleShop()
+    else if (shift && Object.hasOwn(CAST_KEYS, code) && controls.gearLetter(CAST_KEYS[code]!, aim)) return true
     else if (code === 'KeyR') controls.pressR(aim)
     else if (Object.hasOwn(CAST_KEYS, code)) controls.castAt(CAST_KEYS[code]!, aim)
     else if (code === 'KeyH' && controls.holdKey()) return true
+    else if (!shift && /^Key[A-Z]$/.test(code) && controls.formationKey(code.slice(3).toLowerCase())) return true
     else if (/^Key[A-Z]$/.test(code) && controls.letter(code.slice(3).toLowerCase(), shift)) return true
     else if (code === 'KeyF') camera.follow = !camera.follow
     else if (code === 'KeyS') controls.stop()
@@ -204,6 +210,8 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
   return {
     box: (): SelectionBox | null => (press?.boxing ? press : null),
     aiming: (): Point | null => aim,
+    /** Where the right button is being held down. */
+    holding: (): Point | null => (sending ? aim : null),
     /** Called every frame. */
     scroll(seconds: number, now: number): void {
       let x = Number(held.has('arrowright')) - Number(held.has('arrowleft'))

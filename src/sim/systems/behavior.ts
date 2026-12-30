@@ -4,7 +4,7 @@
 //   attack-move  walks there, fighting what it meets
 //   hold         keeps its place, and fights only what's in reach
 //   attack       that one thing, for as long as its Team can see it, or remembers it if it's a building
-//   idle         fights what comes near, then goes back to where it was left
+//   idle         fights what comes near, then goes back to where it was left. On a Relic it stays on it, and fights only what's in reach
 //   work         a Champion building or repairing, then its owner's next site
 //   hand in      a Champion carrying its inventory into a building
 //   trade        a Champion moving chosen things between its inventory and a building
@@ -19,14 +19,16 @@ import { bodyOf, buildingOf, type BodyStats, type BuildingKind } from '../conten
 import { TUNING } from '../content/tuning.ts'
 import { standingSpot } from '../map/paths.ts'
 import { canStand } from '../map/terrain.ts'
-import type { GameMap } from '../map/types.ts'
-import { groundFor, type Body, type Building, type Entity, type World } from '../world.ts'
+import { spotBeside } from '../shared/standing.ts'
+import { footprint, groundFor, type Body, type Building, type Entity, type World } from '../world.ts'
 import { canWorkOn, findJob, nearestSite, needsWork, workOn } from './building.ts'
 import { inReach, isEnemy, keepsToItself, strike } from './combat.ts'
 import { gapTo, SAME, snap, wins } from './geometry.ts'
 import { handIn, pickUp, reachesInto, trade } from './inventory.ts'
 import { halt, type Trip } from './movement.ts'
-import { isBuilt, reachOf, speedOf } from './stats.ts'
+import { staysForRelic } from './relics.ts'
+import { healOf, isBuilt, reachOf, speedOf } from './stats.ts'
+import { patientsOf } from './upgrades.ts'
 import { canSee } from './vision.ts'
 
 const FIGHT = TUNING.fight
@@ -66,6 +68,12 @@ function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
     actHealer(world, body, team, trips)
     return
   }
+  if (task.do === 'idle' && staysForRelic(world, body)) {
+    // going after someone would start it over
+    if (body.destination || body.errand) halt(body)
+    strikeFromHere(world, body, team)
+    return
+  }
   if (task.do === 'hold') {
     if (body.errand === 'chase') halt(body) // it was taunted
     if (!strikeFromHere(world, body, team)) goHome(world, body, trips)
@@ -92,7 +100,7 @@ function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
     // on the way to where it was last seen, whether or not it's still there
     if (body.errand !== 'task' || (!body.destination && world.tick >= body.searchAt)) {
       body.searchAt = world.tick + ticks(FIGHT.retry)
-      trips.push({ body, to: besideBuilding(world.map, body, remembered), errand: 'task', shared: `to${task.target}` })
+      trips.push({ body, to: besideBuilding(world, body, remembered), errand: 'task', shared: `to${task.target}` })
     }
     return
   }
@@ -215,7 +223,7 @@ function doErrand(world: World, body: Body, team: TeamId, task: Errands, trips: 
     }
     return
   }
-  goTo(world, body, besideBuilding(world.map, body, building), 'task', `to${task.target}`, trips)
+  goTo(world, body, besideBuilding(world, body, building), 'task', `to${task.target}`, trips)
 }
 
 function actBuilder(world: World, body: Body, team: TeamId, trips: Trip[]): void {
@@ -235,7 +243,7 @@ function actBuilder(world: World, body: Body, team: TeamId, trips: Trip[]): void
   }
   if (job) {
     if (!canWorkOn(world, body, job)) {
-      goTo(world, body, besideBuilding(world.map, body, job), 'job', `job${body.id}`, trips)
+      goTo(world, body, besideBuilding(world, body, job), 'job', `job${body.id}`, trips)
       return
     }
     if (body.destination) halt(body)
@@ -243,8 +251,10 @@ function actBuilder(world: World, body: Body, team: TeamId, trips: Trip[]): void
     return
   }
   const core = world.entities.get(world.teams[team].core)
-  if (core?.shape === 'building' && distance(body, core) > TUNING.building.builderHome)
-    goTo(world, body, besideBuilding(world.map, body, core), 'job', `job${body.id}`, trips)
+  if (core?.shape !== 'building') return
+  if (distance(body, core) > TUNING.building.builderHome) goTo(world, body, besideBuilding(world, body, core), 'job', `job${body.id}`, trips)
+  // near is home: several would press toward the one free place beside it
+  else if (body.destination) halt(body)
 }
 
 /** The nearest of the other Team's buildings that it could hit from here. */
@@ -297,6 +307,22 @@ function stepsBack(world: World, body: Body, target: Entity): boolean {
   return true
 }
 
+/** So many of them, the worst first. */
+function mostHurt(those: readonly Body[], count: number, forward: number): Body[] {
+  const left = [...those]
+  const found: Body[] = []
+  while (found.length < count && left.length) {
+    let worst = left[0]!
+    for (const other of left) {
+      const by = other.health / other.maxHealth - worst.health / worst.maxHealth
+      if (by < -SAME || (by <= SAME && wins(other, worst, forward))) worst = other
+    }
+    found.push(worst)
+    left.splice(left.indexOf(worst), 1)
+  }
+  return found
+}
+
 /** Heals whoever is most hurt in reach, walks to the hurt near by, and otherwise does as it's told. */
 function actHealer(world: World, body: Body, team: TeamId, trips: Trip[]): void {
   const { heal, radius } = bodyOf(body.kind)
@@ -313,8 +339,7 @@ function actHealer(world: World, body: Body, team: TeamId, trips: Trip[]): void 
     body.task = { do: 'attackMove', to: standingSpot(groundFor(world, body), at, radius, body) }
     body.errand = null
   }
-  let near: Body | null = null
-  let worst: number = rules.below
+  const inHand: Body[] = []
   let far: Body | null = null
   let farGap: number = rules.walksFor
   for (const other of world.entities.values()) {
@@ -322,24 +347,24 @@ function actHealer(world: World, body: Body, team: TeamId, trips: Trip[]): void 
     const share = other.health / other.maxHealth
     if (share >= rules.below) continue
     const gap = gapTo(world.map, body, other)
-    if (gap <= heal!.reach) {
-      if (share < worst - SAME || (near && share <= worst + SAME && wins(other, near, forward))) {
-        near = other
-        worst = share
-      }
-    } else if (gap < farGap - SAME || (far && gap <= farGap + SAME && wins(other, far, forward))) {
+    if (gap <= heal!.reach) inHand.push(other)
+    else if (gap < farGap - SAME || (far && gap <= farGap + SAME && wins(other, far, forward))) {
       if (body.task.do === 'hold') continue
       far = other
       farGap = gap
     }
   }
+  const patients = mostHurt(inHand, patientsOf(world, body), forward)
+  const [near] = patients
   if (near) {
     if (body.destination || body.errand) halt(body)
     body.facing = Math.atan2(near.y - body.y, near.x - body.x)
     if (body.readyAt > world.tick) return
     body.readyAt = world.tick + ticks(heal!.cooldown)
-    world.heals.push({ to: near.id, amount: heal!.amount })
-    world.happened.push({ type: 'healed', at: { x: near.x, y: near.y }, team })
+    for (const { id, x, y } of patients) {
+      world.heals.push({ to: id, amount: healOf(world, body) })
+      world.happened.push({ type: 'healed', at: { x, y }, team })
+    }
     return
   }
   if (far) {
@@ -400,17 +425,20 @@ export function fight(world: World, body: Body, target: Entity, trips: Trip[]): 
   }
   body.chasing = { x: target.x, y: target.y }
   body.searchAt = world.tick + ticks(body.destination || body.errand !== 'chase' ? FIGHT.chaseEvery : FIGHT.retry)
-  const to = target.shape === 'body' ? { x: target.x, y: target.y } : besideBuilding(world.map, body, target)
+  const to = target.shape === 'body' ? { x: target.x, y: target.y } : besideBuilding(world, body, target)
   trips.push({ body, to, errand: 'chase', shared: `after${target.id}` })
 }
 
-/** The nearest place beside a building. Past a tile's width out, so it's free ground unless something else is there. */
-export function besideBuilding(map: GameMap, body: Body, building: { kind: BuildingKind; x: number; y: number }): Point {
-  const out = (buildingOf(building.kind).size * map.tile) / 2 + bodyOf(body.kind).radius + 2
-  return {
+/** The nearest place beside a building that it can stand, as far as its Team knows: a digger is walled in by its Node on most sides. */
+export function besideBuilding(world: World, body: Body, building: { kind: BuildingKind; x: number; y: number }): Point {
+  const { radius } = bodyOf(body.kind)
+  const ground = groundFor(world, body)
+  const out = (buildingOf(building.kind).size * world.map.tile) / 2 + radius + 2
+  const nearest = {
     x: Math.min(building.x + out, Math.max(building.x - out, body.x)),
     y: Math.min(building.y + out, Math.max(building.y - out, body.y)),
   }
+  return canStand(ground, nearest, radius) ? nearest : (spotBeside(ground, footprint(world.map, building), radius, body) ?? nearest)
 }
 
 /** The nearest enemy it can see, people and Towers before other buildings. */

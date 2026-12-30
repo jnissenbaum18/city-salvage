@@ -138,7 +138,7 @@ export const BODIES = {
   },
   archer: {
     shape: 'body', role: 'army', name: 'Archer', health: 95, speed: 88, radius: 9, sight: 260, value: 55,
-    population: 1, cost: { gold: 45, planks: 3 }, time: 9, needs: 'archers', kites: true,
+    population: 1, cost: { gold: 45 }, time: 9, kites: true,
     about: 'Shoots from far and steps back from the slow. Beats Giants and Champions. Grunts that reach it beat it.',
     attack: { damage: 13, cooldown: 1.2, reach: 189.5, against: { giant: 2, champion: 1.4, shieldbearer: 0.33 } },
   },
@@ -183,6 +183,7 @@ export const BODIES = {
   },
   bigMonster: {
     shape: 'body', role: 'monster', name: 'Big monster', health: 2300, speed: 58, radius: 19, girth: 32, sight: 230, value: 150,
+    about: 'It hits everyone around it, and harder each time it comes back.',
     attack: { damage: 48, cooldown: 1.5, reach: 76, splash: 70 },
   },
   builder: {
@@ -192,10 +193,12 @@ export const BODIES = {
   },
   beast: {
     shape: 'body', role: 'monster', name: 'Beast', health: 120, speed: 95, radius: 10, sight: 150, value: 44,
+    about: 'Guards a Camp, or comes in a wave. It hits harder as the match goes on.',
     attack: { damage: 8, cooldown: 1, reach: 35 },
   },
   brute: {
     shape: 'body', role: 'monster', name: 'Brute', health: 480, speed: 76, radius: 16, sight: 150, value: 120,
+    about: 'The strongest in a Camp. It hits harder as the match goes on.',
     attack: { damage: 20, cooldown: 1.3, reach: 42 },
   },
 } as const satisfies Record<string, BodyStats>
@@ -339,7 +342,7 @@ export const BUILDINGS = {
     cost: { gold: 150, stone: 20, planks: 15 }, time: 11, needs: 'steelworks',
     takes: { items: ['steel', 'planks', 'coal'], each: 6 },
     makes: { item: 'plates', amount: 2, seconds: 3.6, from: { steel: 1, planks: 1 }, burns: 4, holds: 4 },
-    about: 'Armor plates equip Shieldbearers, and make level 3 armor for Champions.',
+    about: 'Armor plates equip Shieldbearers, and go into some of the best Gear for Champions.',
   },
   siegeWorks: {
     shape: 'building', name: 'Siege Works', health: 560, size: 3, sight: 170, priority: 260, value: 140,
@@ -358,12 +361,12 @@ export const BUILDINGS = {
   forge: {
     shape: 'building', name: 'Forge', health: 420, size: 2, sight: 170, priority: 260, value: 130,
     cost: { gold: 110, stone: 25, planks: 25 }, time: 10, needs: 'engineer',
-    about: 'Lets everyone on the Team buy weapons and armor past level 1, with iron and what it becomes.',
+    about: 'Lets every Champion on the Team buy the best Gear in the Shop, which takes steel as well, and every army buy upgrades.',
   },
   storage: {
     shape: 'building', name: 'Storage', health: 420, size: 2, sight: 260, priority: 260, value: 50,
     cost: { gold: 50, planks: 8 }, time: 6, needs: 'engineer',
-    about: 'Belts can end here. It holds 150 more of each good, and lets your Team build around it.',
+    about: 'Belts can end here. It adds room in Team storage for 150 more of each good, and lets your Team build around it.',
   },
 } as const satisfies Record<string, BuildingStats>
 

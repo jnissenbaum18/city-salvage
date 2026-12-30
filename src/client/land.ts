@@ -1,19 +1,21 @@
-// The ground, painted once a match. All of it is public. The light is from the upper left, as everywhere.
+// How the ground looks. ground.ts keeps it, and says what's been found on it. The light is from the upper left, as everywhere.
 
-import type { Area, Point } from '../sim/basics.ts'
+import type { Point } from '../sim/basics.ts'
 import { worldSize } from '../sim/map/shape.ts'
-import type { GameMap, MapNode } from '../sim/map/types.ts'
+import type { GameMap, Land } from '../sim/map/types.ts'
+import { isNode } from '../sim/shared/land.ts'
+import { paintDeposits } from './deposits.ts'
 import { SLANT } from './look.ts'
 
 type G = CanvasRenderingContext2D
 type Rgb = readonly [number, number, number]
 
-const DETAIL = 1 // canvas pixels for each map pixel
 /** The grass itself is coarser: it's worked out for every pixel, and nobody can tell. */
 const COARSE = 2
 
-const PATCH: Record<MapNode['kind'], string> = { gold: '#b98f2a', rock: '#9a9688', forest: '#55703c', iron: '#8a5a44', coal: '#4c4e52' }
-const LUMP: Record<Exclude<MapNode['kind'], 'forest'>, string> = { gold: '#ffd23f', rock: '#aaa79d', iron: '#d8744a', coal: '#33363f' }
+/** What lies on one tile, and where. `edges` are the sides on which a Node is known to end: right, down, left, up. */
+export type Find = Land & { x: number; y: number; edges: readonly boolean[] }
+
 const SHADE = 'rgba(18,20,34,.34)'
 
 const scatter = (n: number): number => {
@@ -21,35 +23,27 @@ const scatter = (n: number): number => {
   return x - Math.floor(x)
 }
 
-export function paintLand(map: GameMap): HTMLCanvasElement {
+/** Grass, worn to earth round the Team's own Core. */
+export function paintBareLand(g: G, map: GameMap): void {
   const world = worldSize(map)
-  const canvas = document.createElement('canvas')
-  canvas.width = world.width * DETAIL
-  canvas.height = world.height * SLANT * DETAIL
-  const g = canvas.getContext('2d')!
-  g.scale(DETAIL, DETAIL)
   const cores = map.cores.map((core) => ({ x: (core.x + core.w / 2) * map.tile, y: (core.y + core.h / 2) * map.tile }))
   paintGrass(g, world, cores)
   paintTufts(g, world, cores)
-  for (const node of map.nodes) paintPatch(g, node, map.tile)
-  for (const camp of map.camps) paintCamp(g, (camp.x + 0.5) * map.tile, (camp.y + 0.5) * map.tile, camp.kind === 'brute')
+}
 
+/** Everything found, tile by tile. A tile looks the same whatever has been found beside it, but for a Node's edges. */
+export function paintFound(g: G, finds: readonly Find[], tile: number): void {
   // back to front, so what's nearer covers what's behind
   const pieces: { y: number; paint(): void }[] = []
-  for (const rock of map.rocks) eachTile(rock, (x, y) => {
-    pieces.push({ y: (y + 1) * map.tile, paint: () => paintRock(g, (x + 0.5) * map.tile, (y + 0.5) * map.tile, map.tile, x * 13 + y * 31) })
-  })
-  for (const node of map.nodes) eachTile(node, (x, y) => {
-    for (let i = 0; i < (node.kind === 'forest' ? 3 : 2); i++) {
-      const seed = x * 7 + y * 131 + i * 17
-      const px = (x + 0.15 + scatter(seed) * 0.7) * map.tile
-      const py = (y + 0.2 + scatter(seed + 0.3) * 0.7) * map.tile
-      pieces.push({ y: py, paint: () => (node.kind === 'forest' ? paintTree(g, px, py, seed) : paintLump(g, px, py, seed, LUMP[node.kind])) })
-    }
-  })
+  for (const { x, y, is } of finds) {
+    if (is === 'rocks') pieces.push({ y: (y + 1) * tile, paint: () => paintRock(g, (x + 0.5) * tile, (y + 0.5) * tile, tile, x * 13 + y * 31) })
+    else if (!isNode(is)) paintCamp(g, (x + 0.5) * tile, (y + 0.5) * tile, is === 'brute')
+  }
+  // behind, since a mound stands up in front of it
+  for (const find of finds) if (find.contested) paintEdges(g, find, tile, 4)
+  paintDeposits(g, finds, tile, false)
   pieces.sort((a, b) => a.y - b.y)
   for (const piece of pieces) piece.paint()
-  return canvas
 }
 
 const GRID = 256
@@ -156,34 +150,26 @@ function facet(g: G, x: number, y: number, color: string, corners: readonly (rea
   g.fill()
 }
 
-function eachTile(area: Area, visit: (x: number, y: number) => void): void {
-  for (let y = area.y; y < area.y + area.h; y++)
-    for (let x = area.x; x < area.x + area.w; x++) visit(x, y)
-}
-
-/** What a Node lies in, showing through the grass with a ragged edge. */
-function paintPatch(g: G, node: MapNode, tile: number): void {
-  const middle = { x: (node.x + node.w / 2) * tile, y: (node.y + node.h / 2) * tile }
-  g.fillStyle = PATCH[node.kind]
-  for (const [out, thick] of [[0.97, 0.3], [0.76, 0.42], [0.44, 0.5], [0.15, 0.5]] as const) {
-    g.globalAlpha = thick
-    for (let i = 0; i < 46; i++) {
-      const angle = (i / 46) * Math.PI * 2
-      // to the side of the rectangle that way
-      const far = (tile * out) / Math.max(Math.abs(Math.cos(angle)) / (node.w / 2), Math.abs(Math.sin(angle)) / (node.h / 2))
-      const radius = 13 + scatter(i * 5 + node.x + out) * 15
-      ellipse(g, middle.x + Math.cos(angle) * far, (middle.y + Math.sin(angle) * far) * SLANT, radius, radius * SLANT)
-    }
-  }
-  g.globalAlpha = 1
-  if (!node.contested) return
+/** The dashed line round a contested Node, along the sides it's known to end at. */
+export function paintEdges(g: CanvasRenderingContext2D, { x, y, edges }: Find, tile: number, thick: number): void {
+  const [left, top, right, bottom] = [x * tile, y * tile * SLANT, (x + 1) * tile, (y + 1) * tile * SLANT]
+  const out = 7
   g.strokeStyle = 'rgba(255,225,120,.9)'
-  g.lineWidth = 4
-  g.setLineDash([18, 12])
-  g.beginPath()
-  g.roundRect(node.x * tile - 8, (node.y * tile - 8) * SLANT, node.w * tile + 16, (node.h * tile + 16) * SLANT, 18)
-  g.stroke()
+  g.lineWidth = thick
+  const sides = [[right + out, top, right + out, bottom], [left, bottom + out, right, bottom + out], [left - out, top, left - out, bottom], [left, top - out, right, top - out]] as const
+  sides.forEach(([x0, y0, x1, y1], i) => {
+    if (!edges[i]) return
+    // the dashes fit a tile, so that they go on from one to the next
+    const length = x1 - x0 + y1 - y0
+    g.setLineDash([length * 0.3, length * 0.2])
+    g.lineDashOffset = -length * 0.1
+    g.beginPath()
+    g.moveTo(x0, y0)
+    g.lineTo(x1, y1)
+    g.stroke()
+  })
   g.setLineDash([])
+  g.lineDashOffset = 0
 }
 
 /** Where monsters live: bare ground, and bones. */
@@ -226,39 +212,4 @@ function paintRock(g: G, x: number, y: number, size: number, seed: number): void
   facet(g, x, base, '#6d6a62', [[-wide, foot * 0.4], [-wide * 0.7, -height * 0.7], [lean, -height - 6], [wide * 0.75, -height * 0.65], [wide, foot * 0.5], [wide * 0.3, foot + 3], [-wide * 0.5, foot + 2]])
   facet(g, x, base, '#a5a195', [[-wide, foot * 0.4], [-wide * 0.7, -height * 0.7], [lean, -height - 6], [lean * 0.4, -height * 0.2], [-wide * 0.5, foot + 2]])
   facet(g, x, base, '#8a867a', [[lean, -height - 6], [wide * 0.75, -height * 0.65], [lean * 0.4, -height * 0.2]])
-}
-
-const PINE = [[7, 14, '#23502f', '#2f6a3c'], [17, 11, '#2a5f37', '#3b7d46'], [27, 8, '#357345', '#4f9655']] as const
-const LEAFY = [[4, 15, 11, '#3c6a31'], [-6, 17, 11, '#4c803b'], [1, 25, 11, '#5b9445'], [-4, 28, 6, '#7bb05a']] as const
-
-function paintTree(g: G, x: number, y: number, seed: number): void {
-  const base = y * SLANT
-  const size = 0.95 + scatter(seed + 0.7) * 0.5
-  g.fillStyle = SHADE
-  ellipse(g, x + 7 * size, base + 2, 15 * size, 7 * size)
-  g.fillStyle = '#5a4028'
-  g.fillRect(x - 2, base - 10 * size, 4, 11 * size)
-  if (scatter(seed + 0.5) <= 0.45) {
-    for (const [dx, up, radius, color] of LEAFY) {
-      g.fillStyle = color
-      ellipse(g, x + dx * size, base - up * size, radius * size, radius * 0.88 * size)
-    }
-    return
-  }
-  for (const [up, wide, color, lit] of PINE) {
-    facet(g, x, base, color, [[-wide * size, -up * size], [0, -(up - 2) * size], [wide * size, -up * size], [0, -(up + 17) * size]])
-    facet(g, x, base, lit, [[-wide * size, -up * size], [-wide * 0.15 * size, -(up - 2) * size], [0, -(up + 17) * size]])
-  }
-}
-
-/** A piece of what's dug up. */
-function paintLump(g: G, x: number, y: number, seed: number, color: string): void {
-  const base = y * SLANT
-  const radius = 7 + scatter(seed + 0.9) * 3
-  const sized = (corners: readonly (readonly [number, number])[]) => corners.map(([dx, dy]) => [dx * radius, dy * radius] as const)
-  g.fillStyle = SHADE
-  ellipse(g, x + 3, base + 1, radius * 1.15, radius * 0.6)
-  facet(g, x, base, color, sized([[-1, 0], [-0.6, -0.9], [0.2, -1.25], [0.9, -0.6], [1, 0.1], [0.2, 0.4], [-0.6, 0.35]]))
-  facet(g, x, base, 'rgba(255,255,255,.38)', sized([[-1, 0], [-0.6, -0.9], [0.2, -1.25], [-0.1, -0.45]]))
-  facet(g, x, base, 'rgba(0,0,10,.28)', sized([[1, 0.1], [0.2, 0.4], [-0.1, -0.45], [0.9, -0.6]]))
 }

@@ -2,26 +2,33 @@
 
 import { DIFFICULTIES, type Difficulty } from './difficulty.ts'
 import type { Changes } from './changes.ts'
+import { devAct, type DevAct, type DevState } from './dev-messages.ts'
 import { listOf, maybe, number, object, oneOf, orNull, tagged, text, whole, type Check } from './checks.ts'
 import type { EntityId, PlayerId, Point, TeamId } from './sim/basics.ts'
 import { SLOTS, type Slot } from './sim/content/abilities.ts'
+import { FORMATION_KINDS, type FormationKind } from './sim/content/formations.ts'
 import { HEROES, type HeroKind } from './sim/content/heroes.ts'
 import { ITEMS, type Item } from './sim/content/items.ts'
-import { RELIC_IDS, type RelicId } from './sim/content/relics.ts'
+import { GEAR_IDS, type GearButton, type GearId } from './sim/content/gear.ts'
 import { BUILDABLE, CARRIED, TRAINABLE, type BodyKind, type BuildingKind } from './sim/content/kinds.ts'
 import { BRANCHES, TALENT_IDS, type Branch, type TalentId } from './sim/content/talents.ts'
-import { GEAR, type GearKind } from './sim/shared/prices.ts'
 import { DIRS, type Dir, type Tile } from './sim/shared/tiles.ts'
 import type { CombatTest } from './sim/content/combat-test.ts'
 import { TUNING } from './sim/content/tuning.ts'
 import type { GameMap } from './sim/map/types.ts'
+import { UNIT_KINDS, type UnitKind } from './sim/content/upgrades.ts'
 import type { Order } from './sim/orders.ts'
 import type { View } from './sim/view.ts'
+import type { Sharing } from './sharing-state.ts'
 import { SPEEDS, type LobbyState, type SeatKind, type Speed } from './lobby-state.ts'
 
 export type ToServer =
   /** The browser keeps the token, to come back as the same person. */
-  | { type: 'join'; room: string; token: string; name: string; team: TeamId | null }
+  | {
+      type: 'join'; room: string; token: string; name: string; team: TeamId | null
+      /** From a link made for one person, whose browser forgot them because the game's address changed. Works once. */
+      back?: string
+    }
   | { type: 'name'; name: string }
   /** Who your Champion is, before a match. */
   | { type: 'hero'; hero: HeroKind }
@@ -48,17 +55,25 @@ export type ToServer =
   /** Host only. */
   | { type: 'end' }
   | { type: 'order'; order: Order }
+  /** From anyone playing: dev mode (dev-messages.ts). */
+  | { type: 'dev'; act: DevAct }
+  /** Only from the computer running the game. Gets this room a public link, or ends it. */
+  | { type: 'share'; on: boolean }
 
 export type ToClient =
   | { type: 'joined'; you: number }
   /** Whenever anything about the room changes. */
   | { type: 'lobby'; lobby: LobbyState }
-  /** The map is public, and sent once. */
+  /** The map as it's known before a Team has looked: how big it is, and their own Core. The rest comes in Views, as it's found. */
   | { type: 'match'; map: GameMap }
   /** The whole View: at the start, and on coming back. */
   | { type: 'view'; view: View }
   | { type: 'changes'; changes: Changes }
+  /** Only to the computer running the game. */
+  | { type: 'sharing'; sharing: Sharing }
   | { type: 'notice'; text: string }
+  /** Only in dev mode: what's on, and for whoever asked, why not and where to look. */
+  | { type: 'dev'; dev: DevState; why?: string; look?: Point }
   /** The connection closes after this, and shouldn't be retried. */
   | { type: 'refused'; reason: string }
 
@@ -76,13 +91,14 @@ const units = maybe(listOf(id, MOST_UNITS))
 const tile = object<Tile>({ x: whole(0, MOST_TILES), y: whole(0, MOST_TILES) })
 const dir = oneOf<Dir>(...DIRS)
 const building = oneOf<BuildingKind>(...BUILDABLE)
-const relic = oneOf<RelicId>(...RELIC_IDS)
+const gear = oneOf<GearId>(...GEAR_IDS)
 const order = tagged<Order>({
   move: { to: point, from: maybe(point), units },
   attackMove: { to: point, from: maybe(point), units },
   attack: { target: id, units },
   stop: { units },
   hold: { units },
+  formation: { formation: maybe(oneOf<FormationKind>(...FORMATION_KINDS)), together: maybe(oneOf<boolean>(true, false)), units: listOf(id, MOST_UNITS) },
   cast: { slot: oneOf<Slot>(...SLOTS), to: point },
   build: { kind: building, first: tile, dir },
   line: { kind: building, path: listOf(tile, LONGEST_LINE), turn: orNull(dir) },
@@ -93,10 +109,10 @@ const order = tagged<Order>({
   untrain: { from: id, job: whole(1, Number.MAX_SAFE_INTEGER) },
   rally: { to: point, at: maybe(id) },
   talent: { talent: oneOf<TalentId>(...TALENT_IDS) },
-  gear: { gear: oneOf<GearKind>(...GEAR) },
-  buyRelic: { relic },
-  sellRelic: { relic },
-  useRelic: { relic, to: point },
+  upgrade: { kind: oneOf<UnitKind>(...UNIT_KINDS) },
+  buyGear: { gear },
+  sellGear: { gear },
+  pressGear: { button: oneOf<GearButton>('jump'), to: point },
   gift: { player: whole(0, 2 * TUNING.maxTeamSize - 1) as Check<PlayerId>, gold: whole(1, 1e5) },
   work: { target: id },
   handIn: { target: id },
@@ -106,7 +122,7 @@ const order = tagged<Order>({
 })
 
 const toServer: Check<ToServer> = tagged<ToServer>({
-  join: { room: text(32), token: text(64), name: text(24), team: orNull(team) },
+  join: { room: text(32), token: text(64), name: text(24), team: orNull(team), back: maybe(text(64)) },
   name: { name: text(24) },
   hero: { hero: oneOf<HeroKind>(...HEROES) },
   sit: { team, seat },
@@ -121,6 +137,8 @@ const toServer: Check<ToServer> = tagged<ToServer>({
   start: {},
   end: {},
   order: { order },
+  dev: { act: devAct },
+  share: { on: oneOf<boolean>(true, false) },
 })
 
 /** Null for anything malformed. */

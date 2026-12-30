@@ -28,7 +28,7 @@ export const TALENT_LABELS: Readonly<Record<TalentId, Label>> = {
   extraParts: { text: '×3' }, toughCasing: { text: '+50%', signs: ['heart'] }, overclock: E, shockMine: E, widePulse: { key: 'W', text: 'WIDER' }, rapidTurrets: { text: '+40%', signs: ['faster'] },
   mortar: R, magneticStorm: R, foreman: { text: '+30%', signs: ['faster'] }, fieldEngineer: { text: '×3', signs: ['hammer'] }, failSafe: { text: 'BLAST' },
 
-  drill: { text: '−20%', signs: ['coins'] }, looters: { text: '+50%' }, giants: { text: NEW }, archers: { text: NEW }, outriders: { text: NEW }, shieldbearers: { text: NEW },
+  drill: { text: '−20%', signs: ['coins'] }, looters: { text: '+50%' }, giants: { text: NEW }, outriders: { text: NEW }, shieldbearers: { text: NEW },
   horde: { text: '+12' }, elite: { text: '+30%', signs: ['heart', 'sword'] }, healers: { text: NEW }, catapults: { text: NEW }, levies: { text: 'FREE' }, trebuchets: { text: NEW },
   massTraining: { text: '×2' }, raiders: { text: '+30%', signs: ['boot'] },
 

@@ -1,12 +1,13 @@
-// A picture for every ability a hero can have. A Relic's own has the Relic's.
+// A picture for every ability a hero can have. A button of Gear has the Gear's.
 
 import type { AbilityKind } from '../sim/content/abilities.ts'
+import type { GearAbility } from '../sim/content/gear.ts'
 import type { BodyKind } from '../sim/content/kinds.ts'
 import type { Look } from './look.ts'
 import { picture, sign } from './pieces.ts'
 import { bodyPicture, type Sign } from './talent-icons.ts'
 
-type HeroAbility = Exclude<AbilityKind, 'drink' | 'ward' | 'blink'>
+type HeroAbility = Exclude<AbilityKind, GearAbility>
 
 export const ABILITY_ICONS: Readonly<Record<HeroAbility, { sign: Sign } | { body: BodyKind }>> = {
   bolt: { sign: 'spark' }, slam: { sign: 'quake' }, dash: { sign: 'dash' }, warCry: { sign: 'shout' }, meteor: { sign: 'meteor' }, rage: { sign: 'flame' },

@@ -7,7 +7,7 @@ import { DIRS, hasTile, indexOf, onGrid, portsOf, sameTile, stepFrom, surveyOf, 
 
 export type Standing = { kind: BuildingKind; team: TeamId; first: Tile; dir: Dir }
 
-/** What a line needs to know: the map, whose line it is, and what they know stands where. */
+/** What a line needs to know: the map as they know it, whose line it is, and what they know stands where. */
 export type LineWorld = { map: GameMap; team: TeamId; standingOn(tile: number): Standing | null }
 
 export type Laid = Tile & { dir: Dir }

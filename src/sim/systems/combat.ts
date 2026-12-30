@@ -9,11 +9,16 @@ import { againstKind, bodyOf, kindOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { championOf, leaveWreck, removeBuilding, type Entity, type Hit, type World } from '../world.ts'
 import { championFell } from './champions.ts'
+import { guardAfterHit, healFromAttack, resetOnKill, specialAttack } from './gear.ts'
 import { failSafe } from './turrets.ts'
+import { effectsOn } from './formations.ts'
 import { gapTo, SAME } from './geometry.ts'
 import { spill } from './inventory.ts'
+import { dropRelics, strongAppears } from './relics.ts'
 import { rewardBigMonster, rewardKill, rewardLoot, standingsOf } from './rewards.ts'
 import { damageOf, picked, rateOf, reachOf, slowsFor, splashOf } from './stats.ts'
+import { alsoShot, coverFriends } from './upgrades.ts'
+import { canSee } from './vision.ts'
 
 export { damageOf }
 
@@ -49,14 +54,18 @@ export function strike(world: World, attacker: Entity, victim: Entity): void {
   }
   attacker.readyAt = world.tick + ticks(attack.cooldown / rate)
 
-  let damage = damageOf(world, attacker)
+  const special = specialAttack(world, attacker)
+  let damage = damageOf(world, attacker) * special.times
   if (attacker.shape === 'body') attacker.struckAt = world.tick
-  const slows = slowsFor(world, attacker)
+  const slows = Math.max(slowsFor(world, attacker) ?? 0, special.slows) || undefined
   if (victim.shape === 'building') damage *= attack.againstBuildings ?? 1
-  addHit(world, attacker, victim.id, damage, slows)
-  if (raging) attacker.health = Math.min(attacker.maxHealth, attacker.health + damage * ABILITIES.rage.heal)
-
   const splash = splashOf(world, attacker)
+  const close = attack.reach < TUNING.rows.shootersReach
+  // what bursts where it lands is no ordinary shot
+  addHit(world, attacker, victim.id, damage, slows, close ? 'close' : splash ? undefined : 'afar')
+  if (raging) attacker.health = Math.min(attacker.maxHealth, attacker.health + damage * ABILITIES.rage.heal)
+  healFromAttack(world, attacker, damage)
+
   if (splash) {
     for (const other of world.entities.values()) {
       if (other === victim || !isEnemy(attacker, other) || isFlat(other)) continue
@@ -65,6 +74,18 @@ export function strike(world: World, attacker: Entity, victim: Entity): void {
       if (gapTo(world.map, victim, other) < splash) addHit(world, attacker, other.id, damage * TUNING.fight.splashShare, slows)
     }
   }
+  const { others, share } = alsoShot(world, attacker, victim, (other) =>
+    isEnemy(attacker, other) && inReach(world, attacker, other) && canSee(world.map, world.teams[attacker.team!], other) &&
+    // monsters nobody meant to wake
+    !(keepsToItself(other) && !keepsToItself(victim)))
+  for (const other of others) {
+    addHit(world, attacker, other.id, damage * share, slows, close ? 'close' : 'afar')
+    showShot(world, attacker, other)
+  }
+  showShot(world, attacker, victim)
+}
+
+function showShot(world: World, attacker: Entity, victim: Entity): void {
   world.happened.push({
     type: 'shot',
     from: { x: attacker.x, y: attacker.y },
@@ -77,9 +98,10 @@ export function strike(world: World, attacker: Entity, victim: Entity): void {
   })
 }
 
-function addHit(world: World, attacker: Entity, victim: EntityId, amount: number, slows?: number): void {
+function addHit(world: World, attacker: Entity, victim: EntityId, amount: number, slows?: number, way?: Hit['way']): void {
   const hit: Hit = { victim, amount, team: attacker.team, player: attacker.owner, by: attacker.id, byKind: attacker.kind }
   if (slows !== undefined) hit.slows = slows
+  if (way) hit.way = way
   world.hits.push(hit)
 }
 
@@ -93,6 +115,7 @@ function damageTaken(world: World, victim: Entity, hit: Hit): number {
     return amount * (byChampion && picked(world, { owner: hit.player }, 'siegebreaker') ? growth.siegebreaker : 1)
   }
   const { role } = bodyOf(victim.kind)
+  if (hit.way) amount *= (hit.way === 'close' ? effectsOn(world, victim).takesClose : effectsOn(world, victim).takesAfar) ?? 1
   if (victim.domeUntil > world.tick) amount *= growth.domeTakes
   if (byChampion && role === 'monster' && (picked(world, { owner: hit.player }, 'hunter') || picked(world, { owner: hit.player }, 'bigGame'))) amount *= growth.hunterDamage
   if (byChampion && role === 'champion' && picked(world, { owner: hit.player }, 'headhunter')) amount *= growth.headhunter
@@ -152,6 +175,7 @@ export function landHits(world: World): void {
   world.hits = []
 
   const fallen: { victim: Entity; killer: Hit }[] = []
+  const hurt = new Set<Entity>()
   for (const [id, hits] of byVictim) {
     const victim = world.entities.get(id)
     if (!victim) continue
@@ -172,7 +196,11 @@ export function landHits(world: World): void {
       victim.hitAt = world.tick
       victim.hitBy = hit.by
       if (hit.slows && victim.shape === 'body') victim.slowUntil = world.tick + ticks(hit.slows)
-      if (victim.health > SAME) continue
+      if (victim.health > SAME) {
+        guardAfterHit(world, victim)
+        hurt.add(victim)
+        continue
+      }
       if (windSaves(world, victim)) break
       victim.health = 0
       fallen.push({ victim, killer: hit })
@@ -180,6 +208,7 @@ export function landHits(world: World): void {
     }
     soundAlarm(world, victim)
   }
+  coverFriends(world, hurt)
   if (fallen.length === 0) return
 
   const standings = standingsOf(world)
@@ -218,6 +247,7 @@ function fall(world: World, victim: Entity): void {
 function settleUp(world: World, victim: Entity, killer: Hit, standings: ReturnType<typeof standingsOf>): void {
   rewardKill(world, victim, killer, standings)
   rewardLoot(world, victim, killer)
+  resetOnKill(world, victim, killer)
   const big = world.bigMonster
   if (victim.id === big.id) {
     if (killer.team !== null) rewardBigMonster(world, killer.team, victim)
@@ -225,10 +255,14 @@ function settleUp(world: World, victim: Entity, killer: Hit, standings: ReturnTy
     big.fallen++
     big.backAt = world.tick + ticks(TUNING.bigMonster.back)
     big.lastKilledBy = killer.team
+    if (big.fallen === 1) strongAppears(world)
   }
   if (killer.player !== null) world.players.get(killer.player)!.stats.kills++
   if (victim.owner === null) return
   const owner = world.players.get(victim.owner)!
-  if (victim.shape === 'body' && bodyOf(victim.kind).role === 'champion') championFell(world, owner)
+  if (victim.shape === 'body' && bodyOf(victim.kind).role === 'champion') {
+    championFell(world, owner)
+    dropRelics(world, owner, victim)
+  }
   else if (victim.shape === 'building' || bodyOf(victim.kind).role !== 'turret') owner.stats.lost++
 }

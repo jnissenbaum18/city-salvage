@@ -1,4 +1,4 @@
-// Waves, as a computer player knows them: from its View and the public map, like anybody.
+// Waves, as a computer player knows them: from its View, like anybody.
 
 import { distance, type Point } from '../sim/basics.ts'
 import { kindOf } from '../sim/content/kinds.ts'

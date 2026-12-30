@@ -29,24 +29,24 @@ export function nextSteps({ view, me, buildings, champion }: Known): Step[] {
   }).length
 
   if (countOf(you.inventory) >= TUNING.inventory.holds)
-    steps.push({ what: 'Your inventory is full', how: 'Right-click your Core, a Storage or a machine that uses what you carry', bad: true, do: { open: 'items', sign: 'bag' } })
+    steps.push({ what: 'Your Backpack is full', how: 'Right-click your Core, a Storage or a machine that uses what you carry', bad: true, do: { open: 'items', sign: 'bag' } })
   if (champion && champion.health < champion.maxHealth * 0.35)
     steps.push({ what: 'Your Champion is hurt', how: 'It heals quickly beside your Core', bad: true, do: { open: 'champion', sign: 'brokenHeart' } })
 
   if (!has('goldMine')) steps.push({ what: 'Build a Gold Mine', how: 'Click here or press G, then click a gold vein near your Core', do: { place: 'goldMine' } })
-  else if (army < 3 && seconds < 400) steps.push({ what: 'Train Grunts at your Core', how: 'Click here or press Z. It trains one of each kind at a time', do: { train: 'grunt' } })
+  else if (army < 3 && seconds < 400) steps.push({ what: 'Train Grunts at your Core', how: 'Click here, or V then Z. It trains one of each kind at a time', do: { train: 'grunt' } })
   else if (!myBarracks) steps.push({ what: 'Build a Barracks', how: 'Click here or press K. It trains more Units, beside what your Core does', do: { place: 'barracks' } })
-  else if (army < 5 && seconds < 400) steps.push({ what: 'Train Grunts', how: 'Click here or press Z a few times. Shift trains five', do: { train: 'grunt' } })
+  else if (army < 5 && seconds < 400) steps.push({ what: 'Train Grunts', how: 'Click here, or V then Z a few times. Shift trains five', do: { train: 'grunt' } })
 
   if (stepsIn(me.picks, 'engineer') > 0) {
     if (!has('quarry') && !has('lumberCamp')) steps.push({ what: 'Start a factory line', how: 'U: a Quarry on rock. N: a Masonry close by', do: { place: 'quarry' } })
-    else if (!has('belt')) steps.push({ what: 'Connect it with Belts', how: 'Press C and drag from the Quarry to the Masonry, then from there to your Core', do: { place: 'belt' } })
+    else if (!has('belt')) steps.push({ what: 'Connect it with Belts', how: 'Press D, then C, and drag from the Quarry to the Masonry, then from there to your Core', do: { place: 'belt' } })
     else if (!has('lumberCamp') && seconds < 600) steps.push({ what: 'Add planks', how: 'M: a Lumber Camp beside a forest. J: a Sawmill', do: { place: 'lumberCamp' } })
     else if (!has('smelter')) steps.push({ what: 'Start on iron', how: 'An Iron Mine and a Coal Pit, both into a Smelter', do: { place: 'smelter' } })
     else if (!has('weaponsmith') && !has('gearworks') && !has('shellworks') && !has('steelworks'))
       steps.push({ what: 'Make something of your iron', how: 'A Weaponsmith for the army, a Shellworks for Cannon Towers, or a Gearworks. Split your coal to it too', do: { open: 'factory', sign: 'gear' } })
   }
   if (you.population >= you.populationRoom - 1) steps.push({ what: "You're out of room", how: 'H: a House adds 4 population', do: { place: 'house' } })
-  if (base.stone >= base.room || base.planks >= base.room) steps.push({ what: 'Storage is full', how: 'Spend stone and planks, or build Storage', do: { place: 'storage' } })
+  if (base.stone >= base.room || base.planks >= base.room) steps.push({ what: 'Team storage is full', how: 'Spend stone and planks, or build Storage', do: { place: 'storage' } })
   return steps.slice(0, 3)
 }

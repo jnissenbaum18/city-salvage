@@ -11,7 +11,7 @@ import { createRandom } from '../sim/random.ts'
 import { knownFrom } from '../sim/shared/known.ts'
 import { stepsIn } from '../sim/shared/talents.ts'
 import { atlasOf } from './atlas.ts'
-import { buildBase, buyAtShop, buyTalents, trainUnits } from './base.ts'
+import { buildBase, buyAtShop, buyTalents, buyUpgrades, trainUnits } from './base.ts'
 import { createMind, createTeamMind, lookAround, type Mind, type TeamMind } from './mind.ts'
 import { AI, DIFFICULTY } from './tuning.ts'
 import { commandArmy, commandChampion } from './war.ts'
@@ -87,7 +87,8 @@ export function withComputers(
   function think(id: PlayerId): void {
     const view = match.view(id)
     if (view.result) return
-    const known = knownFrom(asFaced(view, match.map), match.map)
+    const start = match.mapFor(id)
+    const known = knownFrom(asFaced(view, start), start)
     let mind = minds.get(id)
     if (!mind) {
       const place = placeOf(id)
@@ -96,7 +97,7 @@ export function withComputers(
       const lean = leans.get(id) ?? BRANCHES.reduce((best, branch) => (stepsIn(known.me.picks, branch) > stepsIn(known.me.picks, best) ? branch : best))
       const team = players[id]!.team
       const pace = DIFFICULTY[levelFor(players, team, difficulty)].pace
-      mind = createMind(id, match.map, random, lean, pace, playsRoles(players, team, rolesForEveryTeam), teamMinds[team])
+      mind = createMind(id, random, lean, pace, playsRoles(players, team, rolesForEveryTeam), teamMinds[team])
       const alone = players.filter((player) => player.team === team).length === 1
       mind.steps = [...AI.leans[alone ? 'alone' : 'inTeam'][lean]]
       minds.set(id, mind)
@@ -112,8 +113,9 @@ export function withComputers(
     const look = lookAround(mind, known, atlas, (order) => match.send(id, order))
     if (players[id]!.ai || awayFor(id) >= ticks(AI.takeover.talentsAfter)) buyTalents(look)
     const saving = buildBase(look)
-    buyAtShop(look, saving)
-    trainUnits(look, saving)
+    const keeping = buyAtShop(look, saving)
+    trainUnits(look, keeping)
+    buyUpgrades(look, keeping)
     commandArmy(look)
     commandChampion(look)
   }

@@ -1,7 +1,6 @@
 // The computer players' own numbers. None of it is a rule of the game.
 
 import type { Difficulty } from '../difficulty.ts'
-import type { RelicId } from '../sim/content/relics.ts'
 import type { Branch } from '../sim/content/talents.ts'
 
 /** Difficulty is income and timing. It never changes what a computer player may know. */
@@ -70,14 +69,29 @@ export const AI = {
     spare: 10,
   },
   shop: {
-    /** The first it can have, in this order. */
-    relics: ['whetstone', 'heartwood', 'flask', 'boots', 'bracers', 'wardStone'] satisfies readonly RelicId[] as readonly RelicId[],
-    /** The gold it keeps for the rest: more than it wants for a Barracks, or as a Hero for another Gold Mine. */
+    /** The gold it keeps for the rest: more than it wants for a Barracks, or as a Hero, for whom Gear comes first, for a Grunt. */
     spare: 600,
-    spareAsHero: 320,
-    /** It uses a Relic's ability below this share of its health, with an enemy this near. */
-    useBelow: 0.5,
-    useWithin: 260,
+    spareAsHero: 60,
+    /** It jumps away from an enemy this near, and after one below this share of its health if the Gear is for that. */
+    fleeFrom: 260,
+    chaseBelow: 0.4,
+    /** With a jump that helps friends: this many of them near, and more enemies than this. */
+    jumpWith: 2,
+    jumpAt: 2,
+  },
+  upgrades: {
+    /** Not before it has used this much population, and only for a kind with this much of it. */
+    population: 8,
+    ofKind: 4,
+    /** The gold it leaves for training. */
+    spare: 130,
+  },
+  formations: {
+    /** What bursts from this far or further is worth standing Loose for, once it's this near. */
+    burstsFrom: 100,
+    burstsWithin: 460,
+    /** It stays in a formation at least this many seconds. */
+    keepsFor: 12,
   },
   army: {
     defendRound: 190,
@@ -118,6 +132,34 @@ export const AI = {
     meet: 260,
     gathered: 150,
   },
+  /** Going to see what's there. Distances are in pixels. */
+  explore: {
+    /** It looks at the map in squares this many tiles wide. One is done with once this share of it has been seen. */
+    square: 5,
+    enough: 0.6,
+    /** How much more it wants to know what's near home than what's near its Champion. */
+    homeFirst: 0.8,
+    /** It goes no further past the middle than this share of a side: an army sees the rest. */
+    past: 0.1,
+    /** Teammates look this far apart, unless what's left is this much nearer. */
+    apart: 400,
+    crowded: 600,
+    /** Seconds before it gives a place up. */
+    giveUpAfter: 45,
+  },
+  relics: {
+    /** It's going there already if it's going this near. */
+    near: 12,
+    /** It counts who is this near a Relic, a Champion as so many Units, and dares this many more than it has with it. */
+    around: 380,
+    championCounts: 6,
+    dares: 4,
+    /** It goes after a carrier this near. */
+    chase: 700,
+    /** Seconds it tries for one, and leaves it alone after. */
+    giveUpAfter: 60,
+    leaveFor: 60,
+  },
   /** For teammates, and for every Team if the Lobby says so. */
   roles: {
     engineerHomeUntil: 840,
@@ -133,6 +175,8 @@ export const AI = {
     lowHealth: 0.32,
     healedTo: 0.9,
     nearby: 260,
+    /** This near where it was going, it's there. */
+    atPlace: 60,
     homeWithin: 160,
     bolt: 380,
     slam: 120,

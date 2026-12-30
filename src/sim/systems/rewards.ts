@@ -7,6 +7,8 @@ import { distance, ticks, type PlayerId, type Point, type TeamId } from '../basi
 import { GOODS, type Good } from '../content/items.ts'
 import { buildingOf, kindOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
+import { teamLevelsGive } from '../shared/strength.ts'
+import { bigMonsterBonus, worthOf } from '../shared/worth.ts'
 import { championOf, type Entity, type Hit, type Player, type World } from '../world.ts'
 import { tellPlayer } from './notices.ts'
 import { picked, refreshHealth, roomFor, teamLevelOf } from './stats.ts'
@@ -61,7 +63,7 @@ function teamLevelUp(world: World, team: TeamId, before: number): void {
   if (now === before) return
   refreshHealth(world, [...world.entities.values()].filter((thing) => thing.team === team))
   for (const player of world.players.values())
-    if (player.team === team) tellPlayer(world, player.id, `Team level ${now}: stronger Units and buildings, a bigger base, more population`, false)
+    if (player.team === team) tellPlayer(world, player.id, `Team level ${now}! ${teamLevelsGive(now - before)}`, false)
 }
 
 /** Items landing in a building's output. Each pays the same, wherever it is in its chain, and none pays gold. */
@@ -96,14 +98,14 @@ function giveWhole(world: World, id: PlayerId, amount: number): void {
 /** What killing the big monster wins, as well as the kill. */
 export function rewardBigMonster(world: World, team: TeamId, at: Point): void {
   const rules = TUNING.bigMonster
-  const { fallen } = world.bigMonster
+  const bonus = bigMonsterBonus(world.bigMonster.fallen)
   const winners = world.teams[team]
   const before = teamLevelOf(winners)
   let trophies = 0
   for (const player of world.players.values()) {
     if (player.team !== team) continue
-    player.gold += rules.gold.base + rules.gold.each * fallen
-    giveWhole(world, player.id, rules.xp.base + rules.xp.each * fallen)
+    player.gold += bonus.gold
+    giveWhole(world, player.id, bonus.xp)
     const champion = championOf(world, player.id)
     if (champion && distance(champion, at) < rules.trophy.within) trophies = Math.max(trophies, player.picks.includes('hunter') || player.picks.includes('bigGame') ? 2 : 1)
   }
@@ -145,9 +147,9 @@ export const standingsOf = (world: World): Standings => ({
 /** All of a kill's XP and gold comes now: hits pay nothing. Nobody is paid for what a monster kills. */
 export function rewardKill(world: World, victim: Entity, killer: Hit, standings: Standings = standingsOf(world)): void {
   if (killer.team === null) return
-  const { income, xp } = TUNING
-  const { value } = kindOf(victim.kind)
-  let gold = value * income.killTimesValue
+  const { income } = TUNING
+  const { gold: full, xp } = worthOf(victim.kind)
+  let gold = full
   if (victim.team !== null && standings[victim.team] > standings[killer.team] * income.behind.margin) gold *= income.behind.times
   const by = kindOf(killer.byKind)
   if (killer.player !== null && by.shape === 'body' && by.role === 'army' && picked(world, { owner: killer.player }, 'looters'))
@@ -157,5 +159,5 @@ export function rewardKill(world: World, victim: Entity, killer: Hit, standings:
     player.gold += share
     player.stats.fought += share
   }
-  giveXp(world, killer.team, killer.player, value * xp.killTimesValue)
+  giveXp(world, killer.team, killer.player, xp)
 }

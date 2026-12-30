@@ -166,7 +166,7 @@ export const economy: Scenarios = {
     near('Unit health', grunt.maxHealth, 105 * 1.25, 1e-6)
     near('Unit damage', damageOf(it.world, grunt), 8 * 1.1, 1e-6)
     near('building', house.maxHealth, BUILDINGS.house.health * 1.1, 1e-6)
-    same('population', populationRoom(it.world, it.player()), 8 + 3 + 4)
+    same('population', populationRoom(it.world, it.player()), 16 + 3 + 4)
     check('base', TUNING.building.aroundCore[1]! > TUNING.building.aroundCore[0]!)
   },
 
@@ -220,7 +220,7 @@ export const economy: Scenarios = {
     it.player().gold = 3
     same('gold', it.ask({ type: 'train', kind: 'grunt' }), ['Not enough gold: 35 needed'])
     it.player().gold = 1000
-    for (let i = 0; i < 8; i++) it.ask({ type: 'train', kind: 'grunt' })
+    for (let i = 0; i < 16; i++) it.ask({ type: 'train', kind: 'grunt' })
     check('room', it.ask({ type: 'train', kind: 'grunt' })[0]?.startsWith('No room') === true)
     check('something to train', TRAINABLE.length >= 2)
   },
@@ -280,7 +280,6 @@ export const economy: Scenarios = {
   'the Core trains one of each kind at a time, and a second of a kind waits its turn': () => {
     const it = yard()
     const core = coreOf(it)
-    it.learn(0, 'archers')
     for (const kind of ['grunt', 'grunt', 'archer'] as const) it.ask({ type: 'train', kind, at: core.id })
     it.run(3)
     const [first, second, archer] = core.jobs
@@ -329,7 +328,6 @@ export const economy: Scenarios = {
   'two Units cancelled in one tick are the two that were meant': () => {
     const it = yard()
     const core = coreOf(it)
-    it.learn(0, 'archers')
     for (const kind of ['grunt', 'archer', 'grunt'] as const) it.ask({ type: 'train', kind, at: core.id })
     for (const job of core.jobs.filter((it) => it.kind === 'grunt')) it.match.send(BLUE, { type: 'untrain', from: core.id, job: job.id })
     it.match.tick()
@@ -348,7 +346,6 @@ export const economy: Scenarios = {
     const it = yard()
     const core = coreOf(it)
     const barracks = it.stand('barracks', it.spot(1, 0))
-    it.learn(0, 'archers')
     const order = (kind: 'grunt' | 'archer'): string => {
       const had = barracks.jobs.length
       it.ask({ type: 'train', kind })
@@ -363,7 +360,6 @@ export const economy: Scenarios = {
     const it = yard([person(0), person(0), person(1)])
     const core = coreOf(it)
     it.learn(0, 'drill', 'massTraining', 'levies')
-    it.learn(1, 'archers')
     it.ask({ type: 'train', kind: 'grunt' }, 0)
     it.ask({ type: 'train', kind: 'grunt' }, 0)
     it.ask({ type: 'train', kind: 'archer' }, 1)

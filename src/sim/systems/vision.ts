@@ -1,36 +1,22 @@
 // What each Team can see: a radius round everything it has, which nothing blocks (HANDOFF.md, "Fog of war").
-// A tile is seen when its centre is inside a radius. And what each Team remembers of the other's buildings.
+// A tile is seen when its centre is inside a radius. And what each Team has found on the ground, and remembers of the other's buildings.
 
 import { TEAMS, type Point } from '../basics.ts'
 import { buildingOf, type BuildingKind, type Kind } from '../content/kinds.ts'
 import type { Grid } from '../map/shape.ts'
 import { inMap, tileIndex } from '../map/terrain.ts'
+import { isNode } from '../shared/land.ts'
 import { indexOf, tilesOf } from '../shared/tiles.ts'
-import { footprint, refreshGround, remember, type Team, type World } from '../world.ts'
+import { explore, findLand, footprint, refreshGround, remember, type Team, type World } from '../world.ts'
 import { reroute } from './movement.ts'
+import { noticeRelics } from './relics.ts'
 import { isBuilt, lookOf, sightOf } from './stats.ts'
 
 export function tickVision(world: World): void {
   for (const team of TEAMS) world.teams[team].visible.fill(0)
   for (const entity of world.entities.values())
-    if (entity.team !== null) lightUp(world.map, world.teams[entity.team], entity, sightOf(world, entity))
+    if (entity.team !== null) explore(world.map, world.teams[entity.team], entity, sightOf(world, entity), true)
   for (const team of TEAMS) updateMemory(world, world.teams[team])
-}
-
-function lightUp(grid: Grid, team: Team, at: Point, radius: number): void {
-  const size = grid.tile
-  const right = Math.min(grid.width - 1, Math.floor((at.x + radius) / size))
-  const bottom = Math.min(grid.height - 1, Math.floor((at.y + radius) / size))
-  for (let y = Math.max(0, Math.floor((at.y - radius) / size)); y <= bottom; y++) {
-    for (let x = Math.max(0, Math.floor((at.x - radius) / size)); x <= right; x++) {
-      const dx = (x + 0.5) * size - at.x
-      const dy = (y + 0.5) * size - at.y
-      if (dx * dx + dy * dy >= radius * radius) continue
-      const tile = tileIndex(grid, x, y)
-      team.visible[tile] = 1
-      team.explored[tile] = 1
-    }
-  }
 }
 
 type Place = { x: number; y: number; shape: 'body' | 'building'; kind: Kind }
@@ -64,8 +50,10 @@ export function canSeePoint(grid: Grid, team: Team, { x, y }: Point): boolean {
 
 /** A building stays remembered until the Team sees it gone. */
 function updateMemory(world: World, team: Team): void {
-  let learned = false
-  let changed = false
+  noticeRelics(world, team)
+  // all of it is in the way but a Camp, which is only a place
+  let learned = findLand(world, team).some(({ is }) => is === 'rocks' || isNode(is))
+  let changed = learned
   for (const entity of world.entities.values()) {
     if (entity.shape !== 'building' || entity.team === team.id) continue
     const known = team.remembered.get(entity.id)

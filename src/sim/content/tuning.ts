@@ -1,6 +1,8 @@
 // Numbers for the rules themselves. Provisional numbers belong here, never inside a rule.
 // Distances are pixels and times are seconds.
 
+import type { BodyKind } from './kinds.ts'
+
 export const TUNING = {
   maxTeamSize: 5,
 
@@ -8,8 +10,8 @@ export const TUNING = {
   spawnAhead: 130,
   /** ...and this far along the other axis, by its place in the Team. Mirrored for the second Team. */
   spawnAside: [-40, -100, 20, -160, 80],
-  /** The Grunts each Player starts with, in a short row ahead of their Champion. */
-  startingGrunts: { count: 2, ahead: 170, spacing: 24, firstAside: 40 },
+  /** One army for a Team, whatever its size (shared/starting.ts). In rows: the front one is this far ahead of the Core, and this wide. */
+  startingArmy: { units: [{ kind: 'grunt', count: 6 }, { kind: 'archer', count: 4 }] satisfies readonly { kind: BodyKind; count: number }[], ahead: 230, aside: -40, wide: 220 },
   /** For each Player after the first, the Core has this much more health. */
   coreForEachTeammate: 0.2,
 
@@ -30,29 +32,24 @@ export const TUNING = {
   elbowRoom: { beside: 5, above: 12 },
   /** Pushing apart is worked out this many times a tick, so that a crowd comes apart as a pair does. */
   pushes: 2,
-  /** A group sent to fight, or along a line somebody drew. */
+  /** A group sent to fight, marching Together, or along a line somebody drew. How close they stand is in formations.ts. */
   rows: {
     /** Whoever hits from this far stands behind those who don't. */
     shootersReach: 100,
-    /** Between one and the next in a row, and between rows, from edge to edge. */
-    space: 12,
     /** In a row that runs up the map, this share of their own widths more. */
     upright: 0.35,
-    deep: 16,
-    /** Along a longer line than they need, they spread out to this and no further. */
-    widest: 70,
-    /** Without a line, how many times as wide as it's deep, about. */
-    wide: 1.6,
     /** Sent no further than this, a group faces its Team's way. */
     near: 40,
     /** Anything shorter isn't a line. */
     shortestLine: 40,
-    /** On an attack-move: whoever is ahead of its place slows for the others, down to this share of the pace, */
+    /** On the way: whoever is ahead of its place slows for the others, down to this share of the pace, */
     waits: 0.5,
     /** which it's at once this far ahead. Whoever is behind goes as much faster, if it can. */
     waitsWithin: 60,
     /** Someone this much further behind than the first catches up at its own speed, and nobody waits for it. */
     straggler: 200,
+    /** Sent to attack one thing, they go Together until it's this near. */
+    breaksOff: 250,
     /** Once there, for this long they find their way back to their own places as others walk through. */
     tidyFor: 8,
   },
@@ -144,6 +141,8 @@ export const TUNING = {
   /** Where new Army Units go, until told: this far ahead of the Core, and aside by place in the Team. */
   rally: { ahead: 230, aside: [-60, -130, 10, -200, 80] },
   start: {
+    /** This far round its Core, a Team knows the ground from the start: on every map, that's all of the Nodes at home. */
+    explored: 500,
     gold: 260,
     /** A Team's, for one Player. The made ones are enough for a few better Units before there's a factory. */
     goods: { stone: 40, planks: 40, iron: 0, steel: 0, weapons: 8, plates: 6, parts: 6 },
@@ -177,7 +176,8 @@ export const TUNING = {
     messageBurst: 240,
     messagesATick: 4,
   },
-  population: { start: 8, eachTeamLevel: 3, house: 4, houseForTeammates: 0.5, horde: 12 },
+  /** At the start: room for one army in a Team, but at least this much for each Player. */
+  population: { start: 16, atLeast: 8, eachTeamLevel: 3, house: 4, houseForTeammates: 0.5, horde: 12 },
   prices: { thrifty: 0.75, masterBuilder: 0.7, drill: 0.8 },
 
   building: {
@@ -279,25 +279,6 @@ export const TUNING = {
     /** On top of that, against buildings. */
     breaking: { seconds: 60, times: 1.3 },
     trophy: { within: 500, damage: 0.06, most: 4 },
-  },
-  gear: {
-    /** Weapon or armor, each level. */
-    eachLevel: 0.15,
-    /** By level. Each is made of what's further along a chain. */
-    prices: {
-      weapon: [{ gold: 90, stone: 20 }, { gold: 180, iron: 15 }, { gold: 240, iron: 10, weapons: 12 }, { gold: 280, steel: 12, weapons: 12 }],
-      armor: [{ gold: 90, planks: 20 }, { gold: 180, iron: 15 }, { gold: 240, iron: 10, plates: 12 }, { gold: 280, steel: 12, plates: 12 }],
-    },
-    /** Up to here needs no Forge. */
-    withoutForge: 1,
-  },
-  /** Gear and Relics (content/relics.ts) are bought and sold with a Champion this near its Core. */
-  shop: {
-    within: 260,
-    /** How many Relics a Champion holds. Gear has places of its own. */
-    holds: 6,
-    /** The share of what was paid that selling one gives back. */
-    sellsFor: 0.5,
   },
   loot: 8,
   healer: { below: 0.97, walksFor: 300, closeBy: 0.7 },

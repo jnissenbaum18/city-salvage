@@ -6,9 +6,20 @@ A top-down team strategy game in the browser: League of Legends meets Factorio. 
 
 **Status:** the rebuild is built, phases 3 to 7 of the [roadmap](docs/roadmap.md) and basic multiplayer, and has had five heroes, metal chains, siege engines, inventories and a better look since. Play alone with or against AI, together against AI, or against each other. James has played it against AI. It isn't balanced, and hasn't had a scored playtest.
 
-## Run the rewrite
+## Play
 
-Needs Node 22.18 or later.
+1. Install [Node](https://nodejs.org) 22.18 or later, once.
+2. Double-click **`play-windows.cmd`** or **`play-mac.command`** in this folder. It gets what the game needs, starts it and opens the lobby in your browser. Keep its window open: closing it ends the game. If a Mac won't open the file because it was downloaded, right-click it and choose Open.
+3. To play with friends anywhere, press **Invite friends** in the lobby, then **Copy link** and send it. They only need a browser.
+
+About inviting:
+
+- **Nothing is on the internet until you press Invite friends,** and Stop sharing or closing the window ends it. Both are in the Menu during a match too.
+- **Anyone with the link can join your lobby,** as there's no security yet, and it may show your internet address (IP). Only send it to people you'd play with.
+- It uses a free service: Pinggy, then localhost.run, then Cloudflare if `cloudflared` is installed. The link is shown once the game has answered through it. Pinggy shows a page of caution first: your friends press its button.
+- **Pinggy's links end after 60 minutes.** The match carries on, and the new link shows on screen, with one of their own for each person who was cut off. Theirs gives them their place back, so send it to them alone.
+
+## Run it from a terminal
 
 ```sh
 npm install
@@ -21,15 +32,11 @@ npm start
 - **Menu**, top right, has edge scrolling and simple graphics. Both are off by default, and the browser remembers them.
 - To try fights, set **Combat test** in the lobby before pressing Start.
 - **F1** in a match shows how to play.
-- `PORT` changes the port. The server only takes connections from this computer unless started with `HOST=0.0.0.0`.
+- `PORT` changes the port. The server only takes connections from this computer. `npm run host` lets your own network in too, and prints the address for it.
 
-### Play from two computers
+### Dev mode: try anything
 
-```sh
-npm run host
-```
-
-It prints a link to play with you and one to play against you. On the same network they work as they are. For anywhere else, install `cloudflared` first (`brew install cloudflared` on a Mac) and it prints public links too. There's no security yet, so only send them to people you'd play with.
+In any match, press Esc and turn on **Dev mode**. The key under Esc (**`**) then opens a panel that gives items, adds Units and buildings, sets up whole situations, and changes the game's numbers while it runs. Everyone in a match can use it, in shared matches too, and everyone sees a DEV mark once somebody has. It's off again in the next match.
 
 ```sh
 npm run check       # type-checks
