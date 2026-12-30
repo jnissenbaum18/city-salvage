@@ -17,11 +17,9 @@ export type MapPlan = {
   core: Area
   home: Area
   flipAround: number
-  homeGold: readonly (readonly Point[])[]
-  homeRock: Area
-  homeForest: Area
-  homeIron: Area
-  homeCoal: Area
+  homeGold: readonly Point[]
+  homeForest: readonly Area[]
+  found: readonly Ring[]
   contested: readonly (readonly Piece[])[]
   expansion: { from: number; to: number; storageFrom: number; storageTo: number; storageNearest: number; storageFurthest: number }
   outer: readonly Ring[]
@@ -40,6 +38,7 @@ export type MapPlan = {
   campRoom: number
   ownSide: number
   emptiestOf: number
+  foundEmptiestOf: number
 }
 
 /** For Teams of up to two. */
@@ -50,19 +49,19 @@ export const MAP: MapPlan = {
 
   core: { x: 14, y: 38, w: 4, h: 4 },
   /** Kept free of random pieces: room to build at home. */
-  home: { x: 0, y: 25, w: 32, h: 30 },
+  home: { x: 0, y: 27, w: 31, h: 26 },
   /** Home may be flipped top to bottom around the Core: y becomes this minus y and the height. */
   flipAround: 80,
-  /** All of it is 6 to 8 tiles from the Core, for room to build between: near enough to reach from the start, and no nearer. */
-  homeGold: [
-    [{ x: 5, y: 33 }, { x: 8, y: 29 }, { x: 4, y: 31 }],
-    [{ x: 10, y: 49 }, { x: 7, y: 48 }, { x: 11, y: 50 }],
+  /** One vein, all of it, and one forest are in sight from the start, 6 to 8 tiles from the Core: near enough to reach, with room to build between. */
+  homeGold: [{ x: 5, y: 33 }, { x: 8, y: 29 }, { x: 5, y: 31 }, { x: 10, y: 49 }, { x: 7, y: 48 }, { x: 11, y: 50 }],
+  homeForest: [{ x: 24, y: 48, w: 4, h: 3 }, { x: 26, y: 33, w: 4, h: 3 }],
+  /** The rest has to be found: just out of the Core's sight, somewhere else each match, and in reach of a Storage at the most (Peter, 30 Dec). */
+  found: [
+    { kind: 'rock', w: 4, h: 3, from: 17, to: 21.6 },
+    { kind: 'gold', w: 2, h: 2, from: 16, to: 21.6 },
+    { kind: 'iron', w: 4, h: 3, from: 17, to: 21.6 },
+    { kind: 'coal', w: 4, h: 3, from: 17, to: 21.6 },
   ],
-  homeRock: { x: 24, y: 48, w: 4, h: 3 },
-  homeForest: { x: 26, y: 33, w: 4, h: 3 },
-  homeIron: { x: 16, y: 27, w: 4, h: 3 },
-  /** Behind the Core, so that a raid has to come all the way in for it. */
-  homeCoal: { x: 3, y: 40, w: 4, h: 3 },
 
   /** One of these sets of Contested nodes is picked for each map. */
   contested: [
@@ -72,7 +71,7 @@ export const MAP: MapPlan = {
   ],
 
   /** A gold vein to expand to, with room for a Storage that reaches it from inside the first build area. */
-  expansion: { from: 19, to: 21.6, storageFrom: 14.5, storageTo: 16.7, storageNearest: 3, storageFurthest: 5.9 },
+  expansion: { from: 19, to: 21.6, storageFrom: 11, storageTo: 14.9, storageNearest: 3, storageFurthest: 7.2 },
 
   /** Every map has these, this many tiles from the Core. */
   outer: [
@@ -119,6 +118,8 @@ export const MAP: MapPlan = {
   ownSide: 3,
   /** Each goes in the emptiest of this many places found for it. More spreads them out more evenly. */
   emptiestOf: 8,
+  /** Fewer for what's found near home, or it would be in the same few places every match. */
+  foundEmptiestOf: 4,
 }
 
 /** Everything at home is where it is on the other map, this much further from the corner. */
@@ -138,11 +139,8 @@ export const BIG_MAP: MapPlan = {
   // to the edge, as on the other map
   home: { x: 0, y: MAP.home.y + HOME.y, w: MAP.home.w + HOME.x, h: MAP.home.h },
   flipAround: MAP.flipAround + 2 * HOME.y,
-  homeGold: MAP.homeGold.map((choices) => choices.map(inward)),
-  homeRock: inward(MAP.homeRock),
-  homeForest: inward(MAP.homeForest),
-  homeIron: inward(MAP.homeIron),
-  homeCoal: inward(MAP.homeCoal),
+  homeGold: MAP.homeGold.map(inward),
+  homeForest: MAP.homeForest.map(inward),
 
   // round the middle as on the other map but wider apart, and one more gold vein on each side of it, out toward the map's edge
   contested: [

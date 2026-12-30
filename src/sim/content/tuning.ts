@@ -141,8 +141,8 @@ export const TUNING = {
   /** Where new Army Units go, until told: this far ahead of the Core, and aside by place in the Team. */
   rally: { ahead: 230, aside: [-60, -130, 10, -200, 80] },
   start: {
-    /** This far round its Core, a Team knows the ground from the start: on every map, that's all of the Nodes at home. */
-    explored: 660,
+    /** This far round its Core, a Team knows the ground from the start: the vein and forest at home, and nothing that has to be found. */
+    explored: 600,
     gold: 260,
     /** A Team's, for one Player. The made ones are enough for a few better Units before there's a factory. */
     goods: { stone: 40, planks: 40, iron: 0, steel: 0, weapons: 8, plates: 6, parts: 6 },

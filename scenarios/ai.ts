@@ -106,6 +106,30 @@ export const ai: Scenarios = {
     }
   },
 
+  'it finds stone it could not see at the start, builds a Storage toward it and digs there, on both sizes of map': () => {
+    for (const [seed, many] of [[2, 1], [3, 3]] as const) {
+      const setup = TEAMS.flatMap((team) => Array.from({ length: many }, () => bot(team)))
+      const world = createWorld(seed, setup)
+      const { match, run } = play(world, setup, seed)
+      const knows = (team: TeamId): boolean => match.view((team === 0 ? 0 : many) as PlayerId).land.some(({ is }) => is === 'rock')
+      for (const team of TEAMS) check(`map ${seed}, Team ${team}: no stone at first`, !knows(team))
+      run(240)
+      for (const team of TEAMS) {
+        check(`map ${seed}, Team ${team}: found`, knows(team))
+        for (const kind of ['storage', 'quarry'] as const) check(`map ${seed}, Team ${team}: a ${kind}`, count(world, team, kind) > 0)
+      }
+    }
+  },
+
+  'an Engineer who builds for a person goes and looks for what the base still misses': () => {
+    const setup = [person(0), { ...bot(0), lean: 'engineer' as const }, person(1)]
+    const world = createWorld(4, setup)
+    const { match, run } = play(world, setup, 4)
+    run(200)
+    const kinds = new Set(match.view(1 as PlayerId).land.map(({ is }) => is))
+    for (const kind of ['rock', 'iron', 'coal'] as const) check(`it knows ${[...kinds].join()}`, kinds.has(kind))
+  },
+
   'it buys Gear as anyone must: beside its Core, and it goes there when it can afford something': () => {
     const world = createWorld(3, [bot(0), bot(1)])
     for (const player of world.players.values()) player.gold = 3000
@@ -147,7 +171,8 @@ export const ai: Scenarios = {
     const me = world.players.get(0 as PlayerId)!
     const [first, second] = GEAR[SUGGESTED[me.hero][0]!].from
     me.gear = (['weakRelic', 'weakRelic', first, GEAR[second!].from[0]] as GearId[]).map((gear) => ({ gear, paid: 0 }))
-    me.gold = 1000
+    // enough for its first buildings as well, which come before Gear
+    me.gold = 2000
     Object.assign(world.teams[0].goods, { iron: 40, planks: 40 })
     const { run } = play(world, undefined, 3)
     run(20)
@@ -227,7 +252,7 @@ export const ai: Scenarios = {
 
   'and build their bases mirrored: everything with Ports faces as its Team does': () => {
     // a map where they build an Archer Tower, and a line that crosses another
-    const { world } = playThreeEach(3)
+    const { world } = playThreeEach(2)
     const { width, height } = worldSize(world.map)
     const built = (team: TeamId): string[] =>
       [...world.entities.values()].flatMap((e) => {
@@ -289,11 +314,19 @@ export const ai: Scenarios = {
     let further = 0
     for (let seed = 2; seed <= 5; seed++) {
       const world = createWorld(seed, [bot(0), bot(1)])
-      play(world, undefined, seed).run(780)
-      for (const team of TEAMS) {
-        if (count(world, team, 'smelter') && world.teams[team].goods.iron > 10) iron++
-        if ((['siegeWorks', 'weaponsmith', 'shellworks', 'steelworks'] as const).some((kind) => count(world, team, kind))) further++
+      const { run } = play(world, undefined, seed)
+      // at any time: who loses a match loses these with it
+      const smelted = new Set<TeamId>()
+      const used = new Set<TeamId>()
+      for (let i = 0; i < 78; i++) {
+        run(10)
+        for (const team of TEAMS) {
+          if (count(world, team, 'smelter') && world.teams[team].goods.iron > 10) smelted.add(team)
+          if ((['siegeWorks', 'weaponsmith', 'shellworks', 'steelworks'] as const).some((kind) => count(world, team, kind))) used.add(team)
+        }
       }
+      iron += smelted.size
+      further += used.size
     }
     check(`iron for ${iron} of 8 Teams`, iron >= 6)
     check(`more for ${further} of 8`, further >= 4)

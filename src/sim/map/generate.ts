@@ -34,7 +34,6 @@ const roomBetween = (a: Area, b: Area): number => Math.hypot(Math.max(0, a.x - b
 function attempt(random: Random, plan: MapPlan): GameMap | null {
   const other = <T extends Area>(area: T): T => turned(plan, area)
   const flip = random.next() < 0.5
-  const swap = random.next() < 0.5
   const atHome = <T extends Area>(a: T): T => (flip ? { ...a, y: plan.flipAround - a.y - a.h } : a)
 
   const used: Area[] = []
@@ -45,24 +44,25 @@ function attempt(random: Random, plan: MapPlan): GameMap | null {
     nodes.push({ kind, x, y, w, h, contested })
   }
 
-  use(plan.home)
-  for (const choices of plan.homeGold) addNode('gold', atHome({ ...random.pick(choices), w: 2, h: 2 }))
-  addNode(swap ? 'forest' : 'rock', atHome({ ...plan.homeRock }))
-  addNode(swap ? 'rock' : 'forest', atHome({ ...plan.homeForest }))
-  addNode('iron', atHome({ ...plan.homeIron }))
-  addNode('coal', atHome({ ...plan.homeCoal }))
+  const homes = [plan.home, other(plan.home)]
+  const vein = atHome({ ...random.pick(plan.homeGold), w: 2, h: 2 })
+  const forest = atHome({ ...random.pick(plan.homeForest) })
+  addNode('gold', vein)
+  addNode('forest', forest)
+  use(vein)
+  use(forest)
 
   for (const piece of random.pick(plan.contested)) {
     addNode(piece.kind, piece, true)
     use(piece)
   }
 
-  /** A free place on this Team's side, the given distance from its Core. */
-  const findSpot = (w: number, h: number, gap: number, from = 0, to = Infinity): Area | null => {
+  /** A free place on this Team's side, the given distance from its Core. `fromHome` is how far it stays from a home's own ground. */
+  const findSpot = (w: number, h: number, gap: number, from = 0, to = Infinity, fromHome = gap, emptiestOf = plan.emptiestOf): Area | null => {
     let best: Area | null = null
     let mostRoom = -1
     let found = 0
-    for (let i = 0; i < TRIES_PER_SPOT && found < plan.emptiestOf; i++) {
+    for (let i = 0; i < TRIES_PER_SPOT && found < emptiestOf; i++) {
       const spot = { x: random.whole(plan.edge, plan.furthestX), y: random.whole(plan.edge, plan.height - plan.edge - h), w, h }
       const own = between(spot, plan.core)
       if (own <= from || own >= to) continue
@@ -70,7 +70,7 @@ function attempt(random: Random, plan: MapPlan): GameMap | null {
       if (between(spot, { x: plan.width / 2, y: plan.height / 2, w: 0, h: 0 }) <= plan.middleClear) continue
       if (spot.x + w > plan.width - plan.edge) continue
       // far enough from everything placed, and from its own twin on the other side
-      if (touches(spot, other(spot), gap) || used.some((u) => touches(spot, u, gap))) continue
+      if (touches(spot, other(spot), gap) || used.some((u) => touches(spot, u, gap)) || homes.some((home) => touches(spot, home, fromHome))) continue
       found++
       const room = Math.min(...used.map((u) => roomBetween(spot, u)))
       if (room <= mostRoom) continue
@@ -84,9 +84,22 @@ function attempt(random: Random, plan: MapPlan): GameMap | null {
   const expansion = findSpot(2, 2, plan.lane, plan.expansion.from, plan.expansion.to)
   if (!expansion) return null
   addNode('gold', expansion)
-  const storage = storageSpot(plan, expansion, [...nodes, ...nodes.map(other)])
-  if (!storage) return null
-  use(storage)
+  const outOfSight = [expansion]
+  for (const { kind, w, h, from, to } of plan.found) {
+    const spot = findSpot(w, h, plan.lane, from, to, 0, plan.foundEmptiestOf)
+    if (!spot) return null
+    addNode(kind, spot)
+    outOfSight.push(spot)
+  }
+  // each is in reach of a Storage there's room for, and one Storage may do for several
+  const storages: Area[] = []
+  for (const node of outOfSight) {
+    if (storages.some((it) => between(it, node) <= plan.expansion.storageFurthest)) continue
+    const storage = storageSpot(plan, node, [...nodes, ...nodes.map(other), ...storages])
+    if (!storage) return null
+    storages.push(storage)
+  }
+  storages.forEach(use)
 
   for (const { kind, w, h, from, to } of plan.outer) {
     const spot = findSpot(w, h, plan.lane, from, to)
@@ -132,8 +145,8 @@ function attempt(random: Random, plan: MapPlan): GameMap | null {
   }
 }
 
-/** Somewhere for the Storage that makes the expansion reachable. */
-function storageSpot(plan: MapPlan, expansion: Area, taken: Area[]): Area | null {
+/** Somewhere for the Storage that makes a Node reachable. */
+function storageSpot(plan: MapPlan, node: Area, taken: Area[]): Area | null {
   const rule = plan.expansion
   let best: Area | null = null
   let bestAway = Infinity
@@ -141,7 +154,7 @@ function storageSpot(plan: MapPlan, expansion: Area, taken: Area[]): Area | null
     for (let x = plan.edge; x < plan.storageFurthestX; x++) {
       const spot = { x, y, w: 2, h: 2 }
       const fromCore = between(spot, plan.core)
-      const away = between(spot, expansion)
+      const away = between(spot, node)
       if (fromCore < rule.storageFrom || fromCore > rule.storageTo) continue
       if (away < rule.storageNearest || away > rule.storageFurthest || away >= bestAway) continue
       if (taken.some((t) => touches(spot, t, 1))) continue

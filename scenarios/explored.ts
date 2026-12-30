@@ -4,8 +4,7 @@ import { distance, TEAMS, ticks, type PlayerId, type Point, type TeamId } from '
 import { withComputers } from '../src/ai/computers.ts'
 import { placesAlong } from '../src/client/line-drawing.ts'
 import { BUILDABLE, buildingOf } from '../src/sim/content/kinds.ts'
-import { TUNING } from '../src/sim/content/tuning.ts'
-import { areaCentre, worldSize } from '../src/sim/map/shape.ts'
+import { worldSize } from '../src/sim/map/shape.ts'
 import type { Land } from '../src/sim/map/types.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import { createRandom } from '../src/sim/random.ts'
@@ -62,7 +61,7 @@ export const explored: Scenarios = {
     }
   },
 
-  'and it is enough: every Node at home is whole, with somewhere for a first Gold Mine, stone and wood': () => {
+  'and it is enough: the vein at home is whole, with somewhere for a first Gold Mine and wood': () => {
     for (let seed = 0; seed < 120; seed++) {
       const setup = teamsOf(SIZES[seed % SIZES.length]!)
       const world = createWorld(seed, setup)
@@ -70,10 +69,7 @@ export const explored: Scenarios = {
       for (const team of TEAMS) {
         const id = setup.findIndex((player) => player.team === team) as PlayerId
         const known = knownFrom(match.view(id), match.mapFor(id))
-        const core = world.entities.get(world.teams[team].core)!
-        const atHome = world.map.nodes.filter((node) => !node.contested && distance(areaCentre(world.map, node), core) < TUNING.start.explored - 100)
-        for (const node of atHome) check(`map ${seed}, Team ${team}: the whole ${node.kind}`, tilesOf(node).every((tile) => known.explored(tile.y * world.map.width + tile.x)))
-        for (const kind of ['gold', 'rock', 'forest'] as const) check(`map ${seed}, Team ${team}: ${kind}`, known.map.nodes.some((node) => node.kind === kind))
+        for (const kind of ['gold', 'forest'] as const) check(`map ${seed}, Team ${team}: ${kind}`, known.map.nodes.some((node) => node.kind === kind))
         check(`map ${seed}, Team ${team}: a Gold Mine can go down`, known.map.nodes.some((node) => whyNotPlace(known.site(), 'goldMine', node) === null))
       }
     }

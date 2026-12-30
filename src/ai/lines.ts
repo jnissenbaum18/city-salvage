@@ -37,6 +37,12 @@ export function ordersFor({ pieces, ways }: Works): Order[] {
   return orders
 }
 
+/** A line's first tiles as one Order, and the rest as another: all of an Order has to be in sight. */
+export function splitLine(line: Order & { type: 'line' }, at: number): [Order, Order] {
+  const { path } = line
+  return [{ ...line, path: path.slice(0, at), turn: wayTo(path[at - 1]!, path[at]!) }, { ...line, path: path.slice(at) }]
+}
+
 const wayTo = (from: Tile, to: Tile): Dir => DIRS.find((dir) => sameTile(stepFrom(from, dir), to))!
 
 /** Where items from a tile end up. */

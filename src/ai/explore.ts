@@ -1,7 +1,7 @@
 // Where a computer player's Champion goes to see what nobody on its Team has: home's surroundings first, then the rest of its side.
 
 import { distance, type Point } from '../sim/basics.ts'
-import { worldSize } from '../sim/map/shape.ts'
+import { areaCentre, worldSize } from '../sim/map/shape.ts'
 import { staysHome, type Look } from './mind.ts'
 import { AI } from './tuning.ts'
 
@@ -10,8 +10,9 @@ const RULES = AI.explore
 
 /** The best place to go and look, or null once its side is known. Teammates look in different places. */
 export function placeToLook(look: Look, from: Point): Point | null {
-  // whoever builds the base has enough to do, and there's somebody else to go
-  if (staysHome(look)) return null
+  // whoever builds the base has enough to do, but somebody else may never go and find what it needs
+  const builds = staysHome(look)
+  if (builds && knowsHome(look)) return null
   const { mind, known, atlas, seconds } = look
   const { map } = known
   const { looks, hopeless } = mind.team
@@ -30,6 +31,7 @@ export function placeToLook(look: Look, from: Point): Point | null {
     const area = squareAt(look, column, row)
     const at = { x: ((area.left + area.right) / 2) * map.tile, y: ((area.top + area.bottom) / 2) * map.tile }
     if (hopeless.has(square) || (at.x - middle) * atlas.forward > middle * RULES.past) continue
+    if (builds && distance(at, atlas.core) > RULES.byBuilder) continue
     if (seen(look, area) >= RULES.enough) continue
     let score = distance(at, from) + distance(at, atlas.core) * RULES.homeFirst
     if (mates.some((mate) => distance(mate, at) < RULES.apart)) score += RULES.crowded
@@ -40,6 +42,12 @@ export function placeToLook(look: Look, from: Point): Point | null {
   if (!best) looks.delete(mind.id)
   else if (was?.square !== best.square) looks.set(mind.id, { ...best, since: seconds })
   return best && best.at
+}
+
+/** Whether everything to begin a factory with has been found near home. */
+function knowsHome({ known: { map }, atlas }: Look): boolean {
+  const near = map.nodes.filter((node) => !node.contested && distance(areaCentre(map, node), atlas.core) <= AI.build.nearNodes * map.tile)
+  return near.filter(({ kind }) => kind === 'gold').length > 1 && (['rock', 'iron', 'coal'] as const).every((kind) => near.some((node) => node.kind === kind))
 }
 
 type Square = { left: number; right: number; top: number; bottom: number }
