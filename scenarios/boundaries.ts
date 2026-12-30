@@ -76,6 +76,13 @@ export const boundaries: Scenarios = {
     same('broken', broken(allImports().filter((i) => within(i.from, 'client') && within(i.to, 'ai'))), [])
   },
 
+  'a normal match runs nothing of dev mode: only its own files, and what starts the server, use them': () => {
+    const mine = (file: string): boolean => /^src\/(server\/dev\/|client\/dev-|dev-)/.test(file)
+    const MAY = ['src/protocol.ts', 'src/server/main.ts', 'src/server/server.ts', 'src/client/main.ts', 'src/client/state.ts']
+    same('broken', broken(allImports().filter((i) => mine(i.to) && !mine(i.from) && !MAY.includes(i.from))), [])
+    same('the server itself only names it', broken(allImports().filter((i) => i.from === 'src/server/server.ts' && mine(i.to) && !i.typeOnly)), [])
+  },
+
   'nothing in src uses a prototype': () => {
     same('broken', broken(allImports().filter((i) => i.to.startsWith('prototypes/'))), [])
   },

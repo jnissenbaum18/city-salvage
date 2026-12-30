@@ -263,6 +263,45 @@
   #mode { border-color: var(--gold); color: var(--gold); font-weight: 700; }
   #mode:empty { display: none; }
 
+  /* dev mode: only there when the server was started with it (dev-panel.ts) */
+  #dev { position: fixed; z-index: 3; left: .08rem; top: calc(var(--bar) + 3px); display: flex; flex-direction: column; width: 292px; max-height: calc(100% - var(--bar) - 2.45rem); font-size: 12px; }
+  #dev > * { flex: none; padding: 0 7px; }
+  #dev > header { display: flex; justify-content: space-between; align-items: center; height: 22px; color: var(--gold); cursor: move; }
+  #dev button, #dev-open { min-height: 21px; padding: 1px 6px; background: var(--face); border-color: var(--edge); border-radius: 3px; }
+  #dev button:hover, #dev-open:hover { border-color: #a9b1bb; }
+  #dev button.on { border-color: var(--gold); color: var(--gold); }
+  #dev button.gold { background: var(--gold); color: var(--ink); font-weight: 700; }
+  #dev .dev-x { min-height: 0; padding: 0 5px; }
+  #dev > nav { display: flex; gap: 2px; padding-bottom: 5px; }
+  #dev > nav button { flex: 1; padding: 1px 0; }
+  #dev .dev-who { display: flex; flex-wrap: wrap; gap: 2px; padding-bottom: 5px; }
+  #dev .dev-who button { display: flex; align-items: center; gap: 4px; }
+  #dev > :is(.dev-body, .dev-found) { flex: 0 1 auto; min-height: 0; padding-bottom: 6px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+  #dev h4 { margin: 5px 0 2px; color: var(--dim); }
+  .dev-row { display: flex; gap: 3px; align-items: center; margin-top: 4px; }
+  .dev-row > span:first-child { flex: 0 0 72px; color: var(--dim); }
+  .dev-row > div { display: flex; flex-wrap: wrap; gap: 2px; }
+  .dev-tiles { display: flex; flex-wrap: wrap; gap: 3px; }
+  .dev-tile { position: relative; }
+  #dev .dev-tile .tile { width: 42px; height: 42px; padding: 0; }
+  #dev .dev-tile.small .tile { width: 36px; height: 36px; }
+  #dev .dev-tile .dev-tune { position: absolute; right: 0; bottom: 0; min-height: 0; padding: 0 3px; font-size: 10px; line-height: 13px; }
+  .dev-meter { width: 100%; margin-top: 6px; border-top: 1px solid var(--edge); }
+  .dev-meter :is(td, th) { padding: 1px 0; text-align: right; }
+  .dev-meter :is(td, th):first-child { color: var(--dim); text-align: left; }
+  .dev-meter th { color: var(--dim); font-weight: 500; }
+  #dev > input { margin: 0 7px 5px; background: #0b0d10; border-color: var(--edge); }
+  .dev-number { display: flex; gap: 2px; align-items: center; margin-top: 2px; }
+  .dev-number > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dev-number input { width: 50px; padding: 1px 4px; background: #0b0d10; border-color: var(--edge); text-align: right; }
+  .dev-number.changed input { border-color: var(--gold); color: var(--gold); }
+  #dev .dev-number > :last-child { width: 38px; padding: 1px 2px; overflow: hidden; color: var(--dim); }
+  #dev-open { position: fixed; z-index: 1; left: .08rem; top: calc(var(--bar) + 3px); color: var(--gold); font-weight: 700; }
+  .dev-ghost { position: fixed; z-index: 0; left: 0; top: 0; display: grid; place-items: center; border: 2px solid var(--gold); background: rgba(242,193,78,.2); pointer-events: none; }
+  .dev-ghost.round { border-radius: 50%; }
+  .dev-ghost img { max-width: 90%; max-height: 90%; opacity: .8; }
+  .dev-ghost::after { content: attr(data-dir); position: absolute; color: var(--gold); font-size: 18px; font-weight: 700; text-shadow: 0 0 3px #000; }
+
   /* who's playing, when asked */
   .sheet { background: linear-gradient(rgba(38,43,49,.98), rgba(16,19,22,.99)); border: 1px solid var(--line); border-radius: 3px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
   #teams { position: fixed; z-index: 2; right: .08rem; top: calc(.12rem + max(28px, .4rem)); width: 290px; max-height: calc(100% - var(--bar) - 20px); overflow: auto; padding: 8px 11px; font-size: 13px; }

@@ -1,5 +1,6 @@
 // The PvP guard: people on both Teams, failing if either is sent something it can't see.
 
+import { DEV_ACTS, type DevAct } from '../src/dev-messages.ts'
 import { TEAMS, type EntityId, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
 import { MAP } from '../src/sim/content/map.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
@@ -49,6 +50,32 @@ const keysIn = (value: unknown): string[] =>
   typeof value === 'object' && value !== null ? Object.entries(value).flatMap(([key, inside]) => [key, ...keysIn(inside)]) : []
 
 export const leaks: Scenarios = {
+  'a normal server ignores every dev message: not one byte back, and nothing changes': () => {
+    const play = (asking: boolean): string[] => {
+      const game = startServer((players) => createWorld(11, players))
+      const { blue, red, world } = game.duel()
+      const ids = [world.teams[1].core]
+      const who = [0, 1] as PlayerId[]
+      const to = MIDDLE
+      const asked: DevAct[] = [
+        { type: 'add', kind: 'giant', who, to, count: 5, dir: 0 }, { type: 'bring', who, to }, { type: 'hero', who, hero: 'tinker' }, { type: 'gold', who, more: 1000 },
+        { type: 'goods', who, full: true }, { type: 'points', who, more: 5 }, { type: 'level', who, level: 10 }, { type: 'teamLevel', who, level: 4 }, { type: 'talents', who, all: true },
+        { type: 'swap', who, slot: 'e' }, { type: 'relic', who, relic: null }, { type: 'gear', who, level: 4 }, { type: 'ready', who }, { type: 'quick', who, on: true }, { type: 'free', who, on: true },
+        { type: 'practice', target: 'crowd' }, { type: 'clearMeter' }, { type: 'picked', how: 'kill', ids }, { type: 'clear', what: 'units' }, { type: 'attack', who }, { type: 'wave' },
+        { type: 'bigMonster' }, { type: 'sight', all: true }, { type: 'freeze', frozen: true }, { type: 'speed', speed: 8 }, { type: 'setup', setup: 'late' },
+        { type: 'numbers', to: [{ path: 'BODIES.grunt.health', value: 1 }] }, { type: 'usualNumbers' },
+      ]
+      same('every one is tried', asked.map(({ type }) => type).sort(), [...DEV_ACTS].sort())
+      for (const act of asked) {
+        if (asking) for (const client of [blue, red]) client.say({ type: 'dev', act })
+        // over time, or the limit on messages would be what stops them
+        for (let i = 0; i < 6; i++) game.update()
+      }
+      return [...blue.wire, ...red.wire]
+    }
+    same('what both are sent', play(true), play(false))
+  },
+
   'a fight out of sight changes not one byte: no shots, deaths, health or buildings': () => {
     for (const watcher of TEAMS) {
       const play = (fighting: boolean): string[] => {
