@@ -276,7 +276,7 @@ function nextWish(look: Look): Wish | null {
       if (mind.retryAt.get(kind) !== view.tick + ticks(AI.retryJob)) continue // it wasn't its turn
       mind.tapped.set(kind, (part + 1) % AI.build.taps)
       if (part + 1 < AI.build.taps) mind.retryAt.set(kind, view.tick)
-      return null // one search like this a look
+      break // one search like this a look, and what comes after it still has its turn
     }
   }
   if (seconds > AI.build.expandAfter && you.gold > AI.build.expandWith) {
@@ -285,6 +285,8 @@ function nextWish(look: Look): Wish | null {
     for (const node of veins) {
       const at = areaCentre(map, node)
       if ((at.x - (map.width * map.tile) / 2) * atlas.forward > map.tile * 2) continue
+      // dug already, so its Storage would only take the place of the one an expansion needs
+      if (atlas.ours.some((it) => it.kind === 'goldMine' && distance(it, at) < map.tile)) continue
       const wish = mineOn(node)
       if (wish) return wish
       if (!engineer || node.contested || count('storage') > 0 || distance(at, atlas.core) > home * 1.6) continue

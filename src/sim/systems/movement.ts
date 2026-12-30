@@ -83,7 +83,8 @@ function walk(world: World, body: Body, speed: number): void {
     if (away > 1e-6) {
       const to = { x: body.x + ((next.x - body.x) / away) * step, y: body.y + ((next.y - body.y) / away) * step }
       body.facing = Math.atan2(next.y - body.y, next.x - body.x)
-      if (!slide(world, body, to)) return
+      const toward = (from: number, wanted: number): number => from + Math.max(-step, Math.min(step, wanted - from))
+      if (!slide(world, body, to, { x: toward(body.x, next.x), y: toward(body.y, next.y) })) return
     }
     left -= step
     const last = body.path.length === 1
@@ -93,11 +94,14 @@ function walk(world: World, body: Body, speed: number): void {
   }
 }
 
-/** Moves there, or along whatever is in the way. */
-function slide(world: World, body: Body, to: Point): boolean {
+/**
+ * Moves there, or along whatever is in the way: as far as `along`. A walker goes along it with its whole step, as a body
+ * as wide as a gap has to get right to its middle, and would take forever with only the sideways part of one.
+ */
+function slide(world: World, body: Body, to: Point, along: Point = to): boolean {
   const { radius } = bodyOf(body.kind)
   const footing = footingFor(world, body)
-  for (const option of [to, { x: to.x, y: body.y }, { x: body.x, y: to.y }]) {
+  for (const option of [to, { x: along.x, y: body.y }, { x: body.x, y: along.y }]) {
     if (!canStand(footing, option, radius)) continue
     body.x = option.x
     body.y = option.y

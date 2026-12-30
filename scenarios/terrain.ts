@@ -198,6 +198,23 @@ export const terrain: Scenarios = {
     }
   },
 
+  'the biggest there is gets through a gap one tile wide without treading water at its mouth': () => {
+    const world = openWorld()
+    world.map.rocks = [{ x: 38, y: 10, w: 2, h: 14 }, { x: 38, y: 25, w: 2, h: 15 }]
+    refreshTerrain(world)
+    for (const team of TEAMS) world.teams[team].explored.fill(1)
+    tickVision(world)
+    const match = matchFrom(world)
+    // the gap's middle is at 980, and it comes at it a little to one side
+    const unit = addBody(world, 'trebuchet', 0, BLUE, { x: 38 * 40 - 30, y: 24.5 * 40 - 5 })
+    unit.path = [{ x: 42 * 40, y: 24.5 * 40 }]
+    unit.destination = unit.path[0]!
+    unit.task = { do: 'move', to: unit.path[0]! }
+    const slowest = bodyOf('trebuchet').speed
+    for (let i = 0; i < ticks((250 / slowest) * 1.5); i++) match.tick()
+    check(`through, at ${unit.x.toFixed(0)},${unit.y.toFixed(1)}`, unit.x > 40 * 40)
+  },
+
   'Builders with nothing to do go home and stop, though only one place beside the Core is free': () => {
     const it = yard()
     const core = it.world.entities.get(it.world.teams[0].core)!
