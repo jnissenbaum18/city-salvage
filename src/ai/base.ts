@@ -9,7 +9,8 @@ import { UNIT_KINDS, type UnitKind } from '../sim/content/upgrades.ts'
 import { areaCentre } from '../sim/map/shape.ts'
 import { whyNotPlace } from '../sim/shared/placement.ts'
 import { addPrice, priced, priceOf, repairPrice, whyShort, type Price } from '../sim/shared/prices.ts'
-import { dealFor, goalFor, nextToward, shopperFrom, whyNotGear, type Shopper } from '../sim/shared/shop.ts'
+import type { GearId } from '../sim/content/gear.ts'
+import { dealFor, goalFor, nextToward, shopperFrom, whyNoPlace, whyNotGear, type Shopper } from '../sim/shared/shop.ts'
 import { stepsIn, whyLocked, whyNotBuy, whyUntrainable, type Picks } from '../sim/shared/talents.ts'
 import { upgraderFrom, whyNotUpgrade } from '../sim/shared/upgrades.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
@@ -316,12 +317,19 @@ const WANTED: readonly { kind: BodyKind; share: number; least: number }[] = [
 
 const spareOf = ({ lean }: Look['mind']): number => (lean === 'hero' ? AI.shop.spareAsHero : AI.shop.spare)
 
-/** What it would buy at the Shop next: the next part of the top Gear suggested for its hero, as the Shop points out to anyone. */
+/** Whether what it holds leaves no place to make its next piece in. */
+const isFull = ({ held, relics, opened }: Shopper, next: GearId): boolean => whyNoPlace(held, relics - dealFor(held, next, opened).uses.length) !== null
+
+/**
+ * What it would do at the Shop next: buy the next part of the top Gear suggested for its hero, as the Shop points out to anyone.
+ * Parts need places of their own, so with none left it sells a weak Relic, which nothing is made of.
+ */
 function nextBuy({ mind, known }: Look, shopper: Shopper): Order | null {
   const goal = goalFor(known.me.hero, shopper.held)
   if (!goal) return null
   const having = { ...shopper, gold: shopper.gold - spareOf(mind) }
   const gear = nextToward(having, goal)
+  if (isFull(shopper, gear) && shopper.held.some((it) => it.gear === 'weakRelic')) return { type: 'sellGear', gear: 'weakRelic' }
   return whyNotGear(having, gear) ? null : { type: 'buyGear', gear }
 }
 
@@ -337,7 +345,10 @@ export function buyAtShop(look: Look, saving: Price | null): Price | null {
   if (saving || look.mind.lean !== 'hero') return saving
   const goal = goalFor(look.known.me.hero, shopper.held)
   if (!goal) return null
-  const { price } = dealFor(shopper.held, nextToward(shopper, goal), shopper.opened)
+  const next = nextToward(shopper, goal)
+  // two other top ones leave no places to make a third in
+  if (isFull(shopper, next)) return null
+  const { price } = dealFor(shopper.held, next, shopper.opened)
   // without the goods, more gold wouldn't help
   return GOODS.some((good) => shopper.goods[good] < price[good]) ? null : priced({ gold: price.gold + spareOf(look.mind) })
 }

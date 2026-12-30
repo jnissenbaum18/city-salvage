@@ -103,8 +103,32 @@ const secs = (seconds: number): string => `${Math.round(seconds * 10) / 10}s`
 export const gainSigns = (gear: GearId): Sign[] => GAINS.filter((gain) => GEAR[gear].gains[gain])
   .sort((a, b) => GEAR[gear].gains[b]! - GEAR[gear].gains[a]!).map((gain) => GAIN_SIGNS[gain])
 
-export const gainText = (gear: GearId): string =>
-  GAINS.flatMap((gain) => (GEAR[gear].gains[gain] ? [`${gain === 'sooner' ? '−' : '+'}${share(GEAR[gear].gains[gain]!)} ${GAIN_WORDS[gain]}`] : [])).join(', ')
+const gainsOf = (gear: GearId): { sign: Sign; text: string }[] => GAINS.filter((gain) => GEAR[gear].gains[gain])
+  .map((gain) => ({ sign: GAIN_SIGNS[gain], text: `${gain === 'sooner' ? '−' : '+'}${share(GEAR[gear].gains[gain]!)} ${GAIN_WORDS[gain]}` }))
+
+export const gainText = (gear: GearId): string => gainsOf(gear).map(({ text }) => text).join(', ')
+
+/** The same with its signs, for the Shop. */
+export const gainRow = (gear: GearId): HTMLElement => el('div', 'gains', ...gainsOf(gear).map(({ sign, text }) => {
+  const made = el('span', '', text)
+  made.prepend(signOf(sign))
+  return made
+}))
+
+/** What it's for, in a few words, for whoever only points at it. */
+export const GEAR_SHORT: Readonly<Record<GearId, string>> = {
+  sharpEdge: 'Your first attack after a pause is much stronger',
+  thickCoat: 'Heals you when nobody is hurting you',
+  quickBand: 'Using an ability speeds you up',
+  redGrip: 'Your attacks heal you',
+  twinBlade: 'Your attack right after an ability hits harder and slows',
+  guardPlate: 'A barrier when your health gets low',
+  stepBoots: 'Gives you a button to jump',
+  emberShell: 'Burns every enemy close to you',
+  swiftTalon: 'Killing a Champion makes Q, W and E ready again',
+  teamBanner: 'Your jump gives friends a barrier and speeds them up',
+  weakRelic: 'Found in Camps, and never sold here',
+}
 
 /** How the key of a button is written on its tile. */
 export const gearKey = (button: GearButton): string => `⇧${GEAR_KEYS[button].toUpperCase()}`
@@ -116,8 +140,14 @@ const EFFECT_WORDS: { [E in keyof Effects]-?: (of: NonNullable<Effects[E]>) => s
   leech: ({ share: part }) => `Your attacks heal you for ${share(part)} of their damage`,
   followUp: ({ within, more, slow }) => `After an ability, your next attack within ${secs(within)} does ${share(more)} more and slows for ${secs(slow)}`,
   guard: ({ below, barrier, lasts, every }) => `Hurt to below ${share(below)} health, you get a barrier worth ${share(barrier)} for ${secs(lasts)}, once every ${secs(every)}`,
-  ring: ({ radius, share: part, every }) => `Every ${secs(every)}, enemies within ${radius} of you take ${share(part)} of your attack damage`,
+  ring: ({ radius, share: part, every }) => `Every ${secs(every)}, enemies close to you (within ${radius}) take ${share(part)} of your attack damage`,
   reset: () => 'Killing a Champion or a siege engine makes Q, W, E and your jump ready at once',
+}
+
+/** What a top piece still does of its parts, in a word or two. */
+const KEPT_WORDS: Readonly<Record<keyof Effects | GearButton, string>> = {
+  opener: 'stronger first attack', rest: 'healing when left alone', stride: 'speed after an ability', leech: 'healing from attacks',
+  followUp: 'stronger, slowing attack after an ability', guard: 'barrier', ring: 'ring of fire', reset: 'ready abilities', jump: 'jump',
 }
 
 function buttonText(gear: GearId): string | null {
@@ -132,14 +162,31 @@ function buttonText(gear: GearId): string | null {
   return says.join('. ')
 }
 
+function wordsFor<E extends keyof Effects>(gear: GearId, effect: E): string | null {
+  const of = effectIn(gear, effect)
+  return of ? (EFFECT_WORDS[effect] as (of: Effects[E]) => string)(of) : null
+}
+
 /** What it does besides its gains, a line for each. */
 export function effectTexts(gear: GearId): string[] {
-  const one = <E extends keyof Effects>(effect: E): string[] => {
-    const of = effectIn(gear, effect)
-    return of ? [(EFFECT_WORDS[effect] as (of: Effects[E]) => string)(of)] : []
-  }
   const button = buttonText(gear)
-  return [...(Object.keys(EFFECT_WORDS) as (keyof Effects)[]).flatMap(one), ...(button ? [button] : [])]
+  return [...(Object.keys(EFFECT_WORDS) as (keyof Effects)[]).map((effect) => wordsFor(gear, effect)), button].filter((text) => text !== null)
+}
+
+/** The same for the Shop, where what a top one keeps of each part is only named: the part is right under it. */
+export function gearSays(gear: GearId): string[] {
+  const { tier, from, effects, button } = GEAR[gear]
+  if (tier === 'found') return [GEAR_SHORT[gear]]
+  if (tier !== 'top') return effectTexts(gear)
+  const says = Object.keys(EFFECT_WORDS).flatMap((effect) => (effects?.[effect as keyof Effects] ? [wordsFor(gear, effect as keyof Effects)!] : []))
+  const same = from.find((part) => button && GEAR[part].button?.ability === button.ability)
+  if (button && !same) says.push(buttonText(gear)!)
+  const kept = from.flatMap((part) => {
+    const words = Object.keys(GEAR[part].effects ?? {}).filter((effect) => !effects?.[effect as keyof Effects]).map((effect) => KEPT_WORDS[effect as keyof Effects])
+    if (part === same) words.push(KEPT_WORDS[button!.of])
+    return words.length ? [`the ${words.join(' and ')} of ${GEAR[part].name}`] : []
+  })
+  return kept.length ? [...says, `Keeps ${kept.join(', and ')}`] : says
 }
 
 export const gearLines = (gear: GearId): HTMLElement[] => [el('span', 'plain', gainText(gear)), ...effectTexts(gear).map((text) => el('span', '', text))]

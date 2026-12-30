@@ -315,9 +315,6 @@
   #tip .had { color: var(--gold); }
   #tip em { color: var(--gold); font-style: normal; font-weight: 600; }
   #tip em.warn, #tip .short { color: var(--red); }
-  #tip .parts { display: flex; flex-wrap: wrap; gap: 2px 8px; }
-  #tip .parts svg { width: 1.2em; height: 1.2em; margin-right: 3px; vertical-align: -.25em; }
-  #tip .parts .has { color: #7be39a; }
   #tip :is(.maker, .line) { display: flex; align-items: center; gap: 5px; }
   #tip :is(.maker, .line) img { width: 1.7em; height: 1.7em; object-fit: contain; }
 
@@ -448,56 +445,128 @@
   #tree .row:hover .tip, #tree .row:has(:focus-visible) .tip { display: block; }
   #tree .row:hover .talent, #tree .row:has(:focus-visible) .talent { z-index: 3; }
 
-  /* the shop, in the tree's style: a border of gold can be bought, and what's missing is red. Everything is so many tiles wide */
-  #shop { --ware: clamp(44px, (100vh - var(--bar) - 1.25rem - 30px) / 6.1, 84px); position: fixed; z-index: 2; left: 50%; top: calc(var(--bar) + 3px); bottom: 1.25rem; height: fit-content; margin-block: auto; transform: translateX(-50%); padding: 10px 58px 6px 52px; background: linear-gradient(rgba(38,43,49,.97), rgba(16,19,22,.98)); border: 1px solid #5b6470; border-radius: 3px; }
-  #shop > .close { position: absolute; right: 9px; top: 9px; width: 40px; height: 40px; padding: 0; background: linear-gradient(#2b3037, #14171b); border: 1px solid #4a525c; border-radius: 3px; font-size: 15px; }
-  #shop .place { position: absolute; left: 9px; top: 9px; display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid #f2c14e; border-radius: 3px; background: #171a1f; }
-  #shop .place img { width: 32px; height: 32px; object-fit: contain; }
+  /* the shop, in the tree's style: a border of gold can be bought, what's missing is red, and what's there is green. --u is a pixel at 720 tall */
+  #shop { --u: .0125rem; --face-of: calc(66 * var(--u)); position: fixed; z-index: 2; left: 50%; top: calc(var(--bar) + 3px); bottom: 1.25rem; height: fit-content; margin-block: auto; transform: translateX(-50%); padding: calc(14 * var(--u)) calc(20 * var(--u)) calc(16 * var(--u)); background: linear-gradient(rgba(38,43,49,.97), rgba(16,19,22,.98)); border: 1px solid #5b6470; border-radius: 4px; box-shadow: 0 10px 34px rgba(0,0,0,.6); color: #f1f3f5; font-size: calc(13 * var(--u)); line-height: 1.2; }
+  #shop button { border: 0; border-radius: 3px; padding: 0; background: none; color: inherit; font: inherit; }
+  #shop .short { color: var(--red); }
+  #shop .enough { color: #7be39a; font-weight: 700; }
+  #shop .gold { display: flex; align-items: center; justify-content: center; gap: .3em; font-weight: 700; white-space: nowrap; }
+  #shop .coin { width: .9em; height: .9em; }
+
+  #shop .over { display: flex; align-items: center; gap: calc(9 * var(--u)); margin-bottom: calc(11 * var(--u)); padding-bottom: calc(9 * var(--u)); border-bottom: 1px solid #434b55; }
+  #shop .words { font-size: calc(19 * var(--u)); }
+  #shop :is(.place, .relic, .close) { display: grid; place-items: center; width: calc(32 * var(--u)); height: calc(32 * var(--u)); box-sizing: border-box; border: 1px solid #343a42; border-radius: 3px; background: #101316; }
+  #shop .place { border: 2px solid #f2c14e; }
+  #shop .place img { width: 84%; height: 84%; object-fit: contain; }
   #shop .place.away { border-color: #e0604f; }
   #shop .place.away img { filter: grayscale(1) brightness(.7); }
-  #shop .place + .relic { position: absolute; left: 9px; top: 57px; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid #343a42; border-radius: 3px; background: #101316; }
-  #shop .place + .relic svg { width: 28px; height: 28px; fill: #39414a !important; }
-  #shop .place + .relic.has { border: 2px solid #5ff0df; background: #143330; }
-  #shop .place + .relic.has svg { fill: #5ff0df !important; }
-  #shop .none.relic .face { border-color: #5ff0df; }
+  #shop .over > .relic svg { width: 70%; height: 70%; fill: #39414a !important; }
+  #shop .over > .relic.has { border: 2px solid #5ff0df; background: #143330; }
+  #shop .over > .relic.has svg { fill: #5ff0df !important; }
+  #shop .close { margin-left: auto; background: linear-gradient(#2b3037, #14171b); border: 1px solid #4a525c; font-size: calc(15 * var(--u)); }
   .map-spot { position: fixed; pointer-events: none; }
-  #shop .counter { display: flex; }
-  #shop .build { position: relative; flex: none; }
-  #shop .build > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  #shop .build > svg path { fill: none; stroke: #4a525c; stroke-width: 2px; vector-effect: non-scaling-stroke; transition: stroke .1s; }
-  #shop .spot { position: absolute; width: 0; display: flex; flex-direction: column; align-items: center; }
-  #shop .ware { display: flex; flex-direction: column; align-items: center; gap: 9px; width: var(--ware); padding: 0; border: 0; background: none; color: #f1f3f5; transition: opacity .1s; }
-  #shop .face { position: relative; display: grid; place-items: center; width: var(--ware); height: var(--ware); background: linear-gradient(#2b3037, #14171b); border: 1px solid #4a525c; border-radius: 3px; }
-  #shop .face > svg { width: 58%; height: 58%; margin-bottom: 6%; }
-  #shop .can .face { border: 2px solid #f2c14e; background: linear-gradient(#46505c, #20262d); }
-  #shop .far:not(.held) .face > svg { opacity: .6; }
-  #shop .held .face { background: linear-gradient(#2f4a3a, #15231b); }
-  #shop .face > .has { position: absolute; left: 3px; top: 1px; color: #7be39a; font-size: 13px; font-style: normal; font-weight: 700; line-height: 1.2; text-shadow: 0 0 3px #000; }
-  #shop .face > .more { position: absolute; right: -8px; top: -8px; width: 20px; height: 20px; border-radius: 50%; background: #6b7480; color: #17130a; font-size: 18px; font-style: normal; font-weight: 700; line-height: 19px; text-align: center; }
-  #shop .can .face > .more { background: var(--gold); box-shadow: 0 0 10px rgba(242,193,78,.8); }
-  #shop .ware:hover .face, #shop .ware:focus-visible .face { filter: brightness(1.15); }
-  #shop .label { position: absolute; left: 50%; top: calc(100% - 9px); translate: -50% 0; display: flex; align-items: center; gap: 3px; padding: 2px 4px; background: #0d0f12; border: 1px solid #4a525c; border-radius: 3px; font-size: 11px; }
-  #shop .label svg { width: 11px; height: 11px; fill: #f1f3f5; }
-  #shop .cost { display: flex; justify-content: center; gap: 6px; height: 15px; font-size: 12px; font-weight: 600; line-height: 15px; white-space: nowrap; }
-  #shop .cost .item { margin: -4px 0; }
-  #shop .cost .short { color: var(--red); }
-  #shop .forge { height: 17px; margin-top: -1px; border: 1px solid #e0604f; border-radius: 2px; }
-  #shop .forge img { width: 17px; height: 15px; object-fit: contain; }
-  /* what's lit is what's pointed at with its parts and what it goes into, or else the way to the goal */
-  #shop .build > svg path.lit { stroke: #b9c2cd; stroke-width: 3px; }
-  #shop .build.pointing > svg path.lit { stroke: #fff; }
-  #shop .pointing [data-ware]:not(.lit) { opacity: .3; }
-  #shop .pointing [data-ware].lit .face { border-color: #fff; }
-  #shop .pin { position: absolute; left: calc(var(--ware) * .5 + 7px); top: calc(var(--ware) * .5 - 13px); display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; background: none; }
-  #shop .pin svg { width: 18px; height: 18px; fill: none; stroke: #6b7480; stroke-width: 2px; }
+
+  #shop .counter { display: flex; gap: calc(20 * var(--u)); }
+  #shop .shelf { display: grid; grid-template-columns: repeat(4, calc(104 * var(--u))); padding: calc(9 * var(--u)) 0; border-bottom: 1px solid #343a42; }
+  #shop .shelf:first-child { padding-top: 0; }
+  #shop .piece { display: flex; flex-direction: column; align-items: center; gap: calc(3 * var(--u)); }
+  #shop .called { color: #dfe4ea; font-weight: 600; white-space: nowrap; }
+  #shop .face { position: relative; display: grid; place-items: center; width: var(--face-of); height: var(--face-of); box-sizing: border-box; border: 1px solid #4a525c; border-radius: 3px; background: linear-gradient(#2b3037, #14171b); }
+  #shop .face > svg { width: 60%; height: 60%; }
+  #shop .face > img { width: 58%; height: 58%; object-fit: contain; }
+  #shop .got .face { border-color: #4f8f69; background: linear-gradient(#2f4a3a, #15231b); }
+  #shop .can .face { border: 2px solid #f2c14e; }
+  #shop .can:not(.got) .face { background: linear-gradient(#46505c, #20262d); }
+  #shop .shown .face { outline: 2px solid #fff; outline-offset: 1px; }
+  #shop button:is(:hover, :focus-visible) .face, #shop button.face:hover { filter: brightness(1.2); }
+  #shop .shelf .face { margin-bottom: calc(8 * var(--u)); }
+  #shop .signs { position: absolute; left: 50%; bottom: 0; translate: -50% 50%; display: flex; gap: 3px; padding: 2px 4px; background: #0d0f12; border: 1px solid #4a525c; border-radius: 3px; }
+  #shop .signs svg { width: calc(10 * var(--u)); height: calc(10 * var(--u)); fill: #f1f3f5; }
+  #shop .tick { color: #7be39a; font-style: normal; font-weight: 700; text-shadow: 0 0 3px #000; }
+  #shop .face > .tick { position: absolute; left: 3px; top: 1px; }
+  #shop .face > .more { position: absolute; right: calc(-7 * var(--u)); top: calc(-7 * var(--u)); width: calc(18 * var(--u)); height: calc(18 * var(--u)); border-radius: 50%; background: var(--gold); color: #17130a; font-size: calc(16 * var(--u)); font-style: normal; font-weight: 800; line-height: calc(17 * var(--u)); text-align: center; }
+
+  #shop .yours { display: flex; align-items: flex-start; gap: calc(10 * var(--u)); margin-top: calc(11 * var(--u)); --face-of: calc(40 * var(--u)); }
+  #shop .yours > .word { align-self: center; color: var(--dim); font-weight: 600; }
+  #shop .mine { display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--u)); min-width: calc(66 * var(--u)); min-height: calc(65 * var(--u)); }
+  #shop .mine > span.face { border-color: #2c3239; background: #101316; }
+  #shop .mine > button.face { border: 1px solid #4a525c; background: linear-gradient(#2b3037, #14171b); }
+  #shop .mine.relic { width: auto; height: auto; border: 0; background: none; }
+  #shop .mine.relic > .face { border-color: #5ff0df; }
+  #shop .sell { display: flex; gap: .3em; padding: calc(2 * var(--u)) calc(5 * var(--u)); border: 1px solid #4a525c; color: var(--dim); font-size: calc(12 * var(--u)); font-weight: 700; }
+  #shop .sell.can { color: #f1f3f5; background: linear-gradient(#2b3037, #14171b); }
+  #shop .sell.can:hover { border-color: #f1f3f5; }
+
+  #shop .chosen { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: calc(14 * var(--u)); width: calc(470 * var(--u)); padding-left: calc(20 * var(--u)); border-left: 1px solid #434b55; --face-of: calc(50 * var(--u)); }
+  #shop .line { display: flex; justify-content: center; align-items: flex-start; gap: calc(20 * var(--u)); }
+  #shop .line .piece { min-width: calc(66 * var(--u)); }
+  #shop .chosen.top .from { gap: calc(8 * var(--u)); }
+  #shop .chosen.top .from .piece { min-width: calc(58 * var(--u)); }
+  #shop .lacks .face { border: 1px dashed #e0604f; }
+  #shop .lacks .face > svg { fill: #6f7a86 !important; }
+  #shop .feed > .short { font-weight: 700; }
+  #shop .spare .face { border-color: #4a525c; }
+  #shop .spare > .short { color: var(--dim); }
+  #shop .either { display: flex; align-items: center; gap: 3px; }
+  #shop .or { color: var(--dim); font-weight: 600; }
+  #shop .about { display: flex; flex-direction: column; align-items: center; gap: calc(7 * var(--u)); }
+  #shop .it { display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--u)); --face-of: calc(80 * var(--u)); }
+  #shop .it > .called { font-size: calc(18 * var(--u)); font-weight: 700; color: #f1f3f5; }
+  #shop .it > .called .tick { margin-left: .3em; }
+  #shop .it > .face { border: 2px solid #dfe4ea; }
+  #shop .gains { display: flex; justify-content: center; gap: calc(16 * var(--u)); font-weight: 700; white-space: nowrap; }
+  #shop .gains svg { width: 1em; height: 1em; margin-right: .3em; vertical-align: -.12em; fill: #f1f3f5; }
+  #shop .says { max-width: calc(430 * var(--u)); color: #c3cad3; font-weight: 500; line-height: 1.32; text-align: center; text-wrap: balance; }
+  #shop .forge { display: flex; align-items: center; gap: .5em; font-weight: 700; }
+  #shop .forge img { width: 1.8em; height: 1.8em; object-fit: contain; }
+  #shop .acts { display: flex; gap: calc(10 * var(--u)); align-self: stretch; }
+  #shop .acts > .buy { flex: 1; display: flex; align-items: center; justify-content: center; gap: calc(8 * var(--u)); height: calc(34 * var(--u)); box-sizing: border-box; border: 1px solid #4a525c; background: linear-gradient(#2b3037, #14171b); color: var(--dim); font-size: calc(14 * var(--u)); font-weight: 700; }
+  #shop .acts > .buy.can { border: 2px solid #f2c14e; background: linear-gradient(#46505c, #20262d); color: #f1f3f5; }
+  #shop .acts > .buy:hover { filter: brightness(1.15); }
+  #shop .buy .cost { gap: calc(6 * var(--u)); }
+  #shop .which { display: flex; align-items: center; gap: .3em; }
+  #shop .which svg { width: 1.35em; height: 1.35em; }
+  #shop .pin { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: calc(30 * var(--u)); height: calc(30 * var(--u)); }
+  #shop .pin svg { width: 66%; height: 66%; fill: none; stroke: #6b7480; stroke-width: 2px; }
   #shop .pin:hover svg { stroke: #fff; }
   #shop .pin.suggested svg { stroke: var(--gold); }
   #shop .pin.pinned svg { fill: var(--gold); stroke: var(--gold); }
-  #shop .yours { display: flex; flex-direction: column; justify-content: space-between; margin: 0 0 4px 6px; padding-left: 16px; border-left: 1px solid #4a525c; }
-  #shop .yours .ware { gap: 3px; }
-  #shop .yours .face > svg { margin: 0; }
-  #shop .none .face { border-color: #2c3239; background: #101316; }
-  #shop .none { padding-bottom: 18px; }
+  #shop .wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  #shop .wires path { fill: none; stroke: #5b6470; stroke-width: 2px; }
+  #shop .wires path.has { stroke: #7be39a; }
+  @media (max-height: 600px) {
+    /* a short window: everything smaller, and what's yours goes up beside the title */
+    #shop { --u: 1px; --face-of: 38px; padding: 6px 12px 8px; font-size: 11px; }
+    #shop .over { gap: 7px; height: 24px; margin-bottom: 5px; padding-bottom: 4px; }
+    #shop .words { font-size: 14px; }
+    #shop :is(.place, .over > .relic, .close) { width: 22px; height: 22px; }
+    #shop .close { font-size: 12px; }
+    #shop .counter { gap: 12px; min-height: 263px; }
+    #shop .shelf { grid-template-columns: repeat(4, 80px); padding: 4px 0; }
+    #shop .shelf:nth-last-child(2) { border: 0; }
+    #shop .shelf .face { margin-bottom: 5px; }
+    #shop .piece { gap: 2px; }
+    #shop .signs { padding: 1px 3px; }
+    #shop .signs svg { width: 8px; height: 8px; }
+    #shop .face > .more { right: -5px; top: -5px; width: 14px; height: 14px; font-size: 13px; line-height: 13px; }
+    #shop .yours { position: absolute; right: 48px; top: 6px; align-items: center; gap: 8px; margin: 0; --face-of: 22px; }
+    #shop .mine { flex-direction: row; min-width: 0; min-height: 0; }
+    #shop .sell { font-size: 11px; padding: 2px 5px; }
+    #shop .sell .word { display: none; }
+    #shop .sell .gold::before { content: '+'; margin-right: -.2em; }
+    #shop .chosen { width: 430px; gap: 9px; padding-left: 12px; --face-of: 34px; }
+    #shop .line { gap: 12px; }
+    #shop .line .piece { min-width: 46px; }
+    #shop .chosen.top .from { gap: 6px; }
+    #shop .chosen.top .from .piece { min-width: 42px; }
+    #shop .about { gap: 3px; }
+    #shop .it { gap: 2px; --face-of: 46px; }
+    #shop .it > .called { font-size: 14px; }
+    #shop .gains { gap: 10px; }
+    #shop .says { max-width: 400px; line-height: 1.25; }
+    #shop .acts > .buy { height: 25px; font-size: 12px; }
+    #shop .pin { width: 24px; height: 24px; }
+  }
 
   #help h2 { margin: 0 0 4px; font-size: 14px; }
   #help p { margin: 0 0 5px; }
@@ -614,7 +683,7 @@
   </div>
 </footer>
 <div id="tree" class="panel" hidden></div>
-<div id="shop" class="panel" data-tips="right" hidden></div>
+<div id="shop" class="panel" data-tips="beside" hidden></div>
 <div id="help" class="panel sheet" hidden>
   <button id="help-close">Close</button>
   <h2>How to play</h2>
@@ -631,7 +700,7 @@
   <p><b>Walls</b> are made of stone in your Backpack (I), beside your Core or a Storage. Carry them, and drag to set them down anywhere near your Champion (L). Remove one that isn't damaged to take it up again.</p>
   <p><b>More factory.</b> A Splitter shares a line out. An Underpass lets two lines cross. A Fletcher makes arrows for Archer Towers. Destroyed buildings leave Wreckage: click it and press Repair, or right-click it with your Champion.</p>
   <p><b>Metal.</b> An Iron Mine and a Coal Pit feed a Smelter, which makes iron. From there: a Weaponsmith (weapons), a Gearworks then a Siege Works (siege parts), a Shellworks (shells for Cannon Towers), or a Steelworks then an Armorer (armor plates). Machines that work metal burn coal or logs, and stop without either. A log burns half as long. Point at one in the bar of buildings (D) to see what it takes and where it goes.</p>
-  <p><b>The shop</b> (0) is at your Core. Your Champion buys there while it's beside the Core, or down. It sells <b>Gear</b>. Two pieces make a better one: what you hold is used up, and you pay the rest. Your Champion holds four, and sells one for half its gold. A star marks what suits your hero, and a gold plus the next part to buy for it. Click another star to go for that instead. The better pieces cost goods too, and the best need a Forge and steel.</p>
+  <p><b>The shop</b> (0) is at your Core. Your Champion buys there while it's beside the Core, or down. It sells <b>Gear</b>. Click a piece to see what it does, what it goes into and what it's made of. Two pieces make a better one: you need both parts first, and they're used up. <b>Buy</b> buys the piece you see, and <b>Next</b> the next part for it. Your Champion holds four, and sells one for half its gold. A star is your goal among the best pieces, whose next part is always beside your Gear. The better pieces cost goods too, and the best need a Forge and steel.</p>
   <p><b>Relics.</b> One easy Camp on each side guards a weak Relic: you see it once you see the Camp. Clear the Camp, then stand still on the Relic for a second. It makes that Champion stronger at once, in one of the four places. When the big monster first falls, a <b>strong Relic</b> comes to the middle, for whoever gets it. Carry it to your Core, and your whole Team's best Gear needs no steel. Whoever falls on the way drops it.</p>
   <p><b>The big monster</b> comes to the middle at 3:00, and again 3 minutes after it dies. Whoever kills it gets gold, XP, goods, a damage boost and, for a minute, 30% more damage to buildings, and a Trophy for good if a Champion is near. Giants, Outriders, Shieldbearers, Catapults and Trebuchets need made goods too: your Team starts with a few. <b>Trebuchets</b> break a base from beyond its Towers, but throw further than they see.</p>
   <p><b>Waves</b> of monsters set out for both bases at 4:00 and every 4 minutes after, more and stronger each time. You are told 30 seconds before, and the minimap shows where yours comes from. They break what is near their way, though never Belts, and then your Core. Kills pay as any monster does.</p>
