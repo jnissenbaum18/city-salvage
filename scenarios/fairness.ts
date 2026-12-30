@@ -12,7 +12,7 @@ import { createWorld, type Entity, type World } from '../src/sim/world.ts'
 import { check, person, same, type Scenarios } from './harness.ts'
 
 /** The entity that is this one turned half round. */
-function twins(world: World): (entity: Entity) => string | null {
+export function twins(world: World): (entity: Entity) => string | null {
   const { width, height } = worldSize(world.map)
   const others = [...world.entities.values()]
   return (it) => {

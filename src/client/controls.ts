@@ -15,11 +15,13 @@ import type { Branch } from '../sim/content/talents.ts'
 import { insideMap, toWorld, type Camera } from './camera.ts'
 import type { Seen, View } from '../sim/view.ts'
 import { FIRST_GROUP, GROUPS, holdsThings, mayHandIn, MENU_KEYS, offersFor, RELIC_KEYS, WALL_KEY, type GroupId, type MenuName } from './commands.ts'
+import { createLineDrawing, marchers, orderFor, type DrawnLine, type LineOrder } from './line-drawing.ts'
 import { bodyRole } from './look.ts'
 import type { Motion } from './motion.ts'
 import { panelForPicked, panelOfMenu, panelsFor, roleOf } from './panels.ts'
 import { extendDrag, preview, startPlacing, turnNow, turnPlacing, type Placing } from './placing.ts'
 import { thingAt, type Selection } from './selection.ts'
+import { soldiersIn } from './stance.ts'
 
 export type Mode =
   | { aim: 'attackMove' }
@@ -62,6 +64,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
   let lastClick = { kind: '', at: 0 }
   /** Asked for in this drag. */
   let removed: Set<EntityId> | null = null
+  const drawing = createLineDrawing()
 
   const playing = (): Known | null => {
     const now = known()
@@ -111,6 +114,11 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     send({ type: 'attackMove', to, ...units(now) })
     showMark(to, true)
     mode = null
+  }
+
+  /** Several sent somewhere by a press: dragging on from it draws the line they stand along. */
+  function beginLine(now: Known, type: LineOrder, pointer: Point, from: Point): void {
+    if (marchers(now, selection.units(now.view), type).length) drawing.begin(type, pointer, from, performance.now())
   }
 
   /** Whether a Champion can put any of what it carries in there. */
@@ -188,6 +196,8 @@ export function createControls({ known, camera, motion, selection, send, say }: 
   const controls = {
     mode: (): Mode => mode,
     mark: (): Mark | null => mark,
+    /** The line being drawn. */
+    line: (): DrawnLine | null => drawing.line(),
     menu: (): MenuName | null => menu,
     /** The bottom panel that's up: never one that isn't this Player's. */
     panel(): Branch {
@@ -233,9 +243,11 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       treeOpen = false
       shopOpen = false
       removed = null
+      drawing.cancel()
     },
     /** Esc: the nearest thing open. */
     cancel(): void {
+      if (drawing.cancel()) return
       if (treeOpen) treeOpen = false
       else if (shopOpen) shopOpen = false
       else if (mode) {
@@ -382,6 +394,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
         if (others.length) send({ type: 'move', to, units: others })
       } else {
         send({ type: 'move', to, ...units(now) })
+        beginLine(now, 'move', pointer, to)
       }
       showMark(to)
     },
@@ -447,8 +460,10 @@ export function createControls({ known, camera, motion, selection, send, say }: 
         }
         case 'attackMove': {
           const target = under(now, pointer)
-          if (!target?.enemy) attackMove(now, to)
-          else {
+          if (!target?.enemy) {
+            attackMove(now, to)
+            beginLine(now, 'attackMove', pointer, to)
+          } else {
             send({ type: 'attack', target: target.id, ...units(now) })
             showMark(to, true)
             mode = null
@@ -460,13 +475,24 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     drag(pointer: Point): void {
       const now = playing()
       if (!now) return
+      drawing.drag(pointer, place(pointer), performance.now())
       if (mode?.aim === 'remove') removeUnder(now, pointer)
       else if (mode?.aim === 'place' && mode.placing.path) extendDrag(now, mode.placing, place(pointer))
     },
     release(): void {
       removed = null
       const now = playing()
+      const line = drawing.line()
+      drawing.cancel()
+      if (now && line) {
+        const going = selection.units(now.view)
+        if (marchers(now, going, line.type).length) send(orderFor(line, going))
+      }
       if (now && mode?.aim === 'place' && mode.placing.path) layLine(now, mode.placing)
+    },
+    /** The window lost the mouse half way. */
+    dropLine(): void {
+      drawing.cancel()
     },
     selectAt(pointer: Point, add: boolean): void {
       const now = playing()
@@ -548,6 +574,18 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       const now = playing()
       if (now) send({ type: 'stop', ...units(now) })
       mode = null
+    },
+    hold(): void {
+      const now = playing()
+      if (now) send({ type: 'hold', ...units(now) })
+      mode = null
+    },
+    /** H. False with none of your Army Units selected or a menu open, when it means something else. */
+    holdKey(): boolean {
+      const now = playing()
+      if (!now || menu || soldiersIn(now.view, selection.has).length === 0) return false
+      controls.hold()
+      return true
     },
     /** From a key: at the pointer, at once. */
     castAt(by: Slot | RelicId, pointer: Point | null): void {

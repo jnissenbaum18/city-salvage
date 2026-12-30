@@ -33,7 +33,7 @@ const NOTE_MS = 4500
 function modeText(mode: Mode): string {
   if (!mode) return ''
   switch (mode.aim) {
-    case 'attackMove': return 'Click where to attack'
+    case 'attackMove': return 'Click where to attack, or drag a line'
     case 'cast': return 'Click where to aim'
     case 'rally': return 'Click where new Units go'
     case 'put': return `Click a green building for ${ITEM_NAMES[mode.item]}`

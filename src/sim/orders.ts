@@ -9,6 +9,7 @@ import type { Item } from './content/items.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { standingSpot } from './map/paths.ts'
+import { standInRows } from './shared/formation.ts'
 import type { GearKind } from './shared/prices.ts'
 import type { Dir, Tile } from './shared/tiles.ts'
 import { cast, moves, useRelic } from './systems/abilities.ts'
@@ -23,10 +24,13 @@ import { canSee } from './systems/vision.ts'
 import { championOf, type Body, type Player, type World } from './world.ts'
 
 export type Order =
-  | { type: 'move'; to: Point; units?: EntityId[] }
-  | { type: 'attackMove'; to: Point; units?: EntityId[] }
+  /** With `from`, along the line drawn from there to `to`: shared/formation.ts. */
+  | { type: 'move'; to: Point; from?: Point; units?: EntityId[] }
+  | { type: 'attackMove'; to: Point; from?: Point; units?: EntityId[] }
   | { type: 'attack'; target: EntityId; units?: EntityId[] }
   | { type: 'stop'; units?: EntityId[] }
+  /** Until another Order. */
+  | { type: 'hold'; units?: EntityId[] }
   | { type: 'cast'; slot: Slot; to: Point }
   /** `first` is the first tile of its footprint. */
   | { type: 'build'; kind: BuildingKind; first: Tile; dir: Dir }
@@ -71,6 +75,7 @@ export function orderKey(order: Order): string | null {
     case 'attackMove':
     case 'attack':
     case 'stop':
+    case 'hold':
       return order.units ? [...order.units].sort((a, b) => a - b).join() : 'champion'
     case 'work':
     case 'handIn':
@@ -94,7 +99,7 @@ export function withoutOverruled(world: World, player: Player, orders: readonly 
   const kept: Order[] = []
   for (let i = orders.length - 1; i >= 0; i--) {
     const order = orders[i]!
-    if (order.type !== 'move' && order.type !== 'attackMove' && order.type !== 'stop') {
+    if (order.type !== 'move' && order.type !== 'attackMove' && order.type !== 'stop' && order.type !== 'hold') {
       kept.push(order)
       continue
     }
@@ -105,8 +110,8 @@ export function withoutOverruled(world: World, player: Player, orders: readonly 
     for (const id of left) {
       const body = world.entities.get(id)
       if (body?.shape !== 'body' || body.owner !== player.id) continue
-      // Builders don't attack-move, so an earlier move of theirs stands
-      if (order.type === 'attackMove' && bodyOf(body.kind).role === 'builder') continue
+      // Builders don't attack-move or hold, so an earlier move of theirs stands
+      if ((order.type === 'attackMove' || order.type === 'hold') && bodyOf(body.kind).role === 'builder') continue
       claimed.add(id)
     }
   }
@@ -124,19 +129,19 @@ export function applyOrder(world: World, from: PlayerId, order: Order): void {
     useRelic(world, player, order.relic, order.to)
     return
   }
-  if (order.type !== 'move' && order.type !== 'attackMove' && order.type !== 'attack' && order.type !== 'stop') {
+  if (order.type !== 'move' && order.type !== 'attackMove' && order.type !== 'attack' && order.type !== 'stop' && order.type !== 'hold') {
     const why = doOther(world, player, order)
     if (why) tellPlayer(world, from, why)
     return
   }
   let bodies = whoFor(world, from, order.units)
-  if (order.type === 'attack' || order.type === 'attackMove') bodies = bodies.filter((body) => bodyOf(body.kind).role !== 'builder')
+  if (order.type === 'attack' || order.type === 'attackMove' || order.type === 'hold') bodies = bodies.filter((body) => bodyOf(body.kind).role !== 'builder')
   if (bodies.length === 0) return
 
   switch (order.type) {
     case 'move':
     case 'attackMove':
-      march(world, player.team, bodies, order.to, order.type)
+      march(world, player.team, bodies, order)
       return
     case 'attack': {
       const team = world.teams[player.team]
@@ -151,9 +156,12 @@ export function applyOrder(world: World, from: PlayerId, order: Order): void {
       return
     }
     case 'stop':
+    case 'hold':
       for (const body of bodies) {
-        tell(body, { do: 'idle' })
-        body.post = { x: body.x, y: body.y }
+        // one still finding its place in a row holds that place
+        const settling = order.type === 'hold' && body.task.do === 'idle' && body.task.tidyUntil !== undefined && !body.chasing
+        if (!settling) body.post = { x: body.x, y: body.y }
+        tell(body, { do: order.type === 'hold' ? 'hold' : 'idle' })
       }
   }
 }
@@ -161,7 +169,7 @@ export function applyOrder(world: World, from: PlayerId, order: Order): void {
 /** What a Champion keeps in mind on its way to one building. */
 const MOST_MOVES = 20
 
-type OtherOrder = Exclude<Order, { type: 'move' | 'attackMove' | 'attack' | 'stop' | 'cast' | 'useRelic' }>
+type OtherOrder = Exclude<Order, { type: 'move' | 'attackMove' | 'attack' | 'stop' | 'hold' | 'cast' | 'useRelic' }>
 
 /** Returns why it didn't happen, or null. */
 function doOther(world: World, player: Player, order: OtherOrder): string | null {
@@ -241,8 +249,23 @@ function tell(body: Body, task: Body['task']): void {
   body.lookAt = 0
 }
 
-/** A group lands in rows round the place, facing its Team's way, so both Teams' groups stand the same. */
-function march(world: World, team: TeamId, bodies: Body[], to: Point, how: 'move' | 'attackMove'): void {
+/** Sends a group off, each to a place of its own: in rows to fight or along a line, and otherwise in a square. */
+function march(world: World, team: TeamId, bodies: Body[], { type, to, from }: Extract<Order, { type: 'move' | 'attackMove' }>): void {
+  const { forward, ground } = world.teams[team]
+  const rows = type === 'attackMove' || from ? standInRows(ground, bodies, to, from, forward) : null
+  const places = rows?.places ?? inSquare(world, team, bodies, to)
+  const march = ++world.marches
+  const trips = bodies.map((body, i): Trip => {
+    const spot = places[i]!
+    // alone, it stays facing the way it came
+    tell(body, rows && bodies.length > 1 ? { do: type, to: spot, march, facing: rows.facing } : { do: type, to: spot, march })
+    return { body, to: spot, errand: 'task', shared: 'order' }
+  })
+  setOff(world, trips)
+}
+
+/** Facing its Team's way, so both Teams' groups stand the same. */
+function inSquare(world: World, team: TeamId, bodies: Body[], to: Point): Point[] {
   const { forward, ground } = world.teams[team]
   // by where they stand, and never by how they were listed: ids are scattered, so that would favor a Team at random
   const sorted = [...bodies].sort(
@@ -250,16 +273,14 @@ function march(world: World, team: TeamId, bodies: Body[], to: Point, how: 'move
   )
   const across = Math.ceil(Math.sqrt(sorted.length))
   const gap = TUNING.formation * forward
-  const march = ++world.marches
-  const trips = sorted.map((body, i): Trip => {
+  const places = new Map<Body, Point>()
+  sorted.forEach((body, i) => {
     const wanted = {
       x: sorted.length > 1 ? to.x + ((i % across) - (across - 1) / 2) * gap : to.x,
       y: sorted.length > 1 ? to.y + (Math.floor(i / across) - (across - 1) / 2) * gap : to.y,
     }
     snap(world.map, wanted)
-    const spot = standingSpot(ground, wanted, bodyOf(body.kind).radius, body)
-    tell(body, { do: how, to: spot, march })
-    return { body, to: spot, errand: 'task', shared: 'order' }
+    places.set(body, standingSpot(ground, wanted, bodyOf(body.kind).radius, body))
   })
-  setOff(world, trips)
+  return bodies.map((body) => places.get(body)!)
 }

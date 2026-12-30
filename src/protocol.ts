@@ -78,10 +78,11 @@ const dir = oneOf<Dir>(...DIRS)
 const building = oneOf<BuildingKind>(...BUILDABLE)
 const relic = oneOf<RelicId>(...RELIC_IDS)
 const order = tagged<Order>({
-  move: { to: point, units },
-  attackMove: { to: point, units },
+  move: { to: point, from: maybe(point), units },
+  attackMove: { to: point, from: maybe(point), units },
   attack: { target: id, units },
   stop: { units },
+  hold: { units },
   cast: { slot: oneOf<Slot>(...SLOTS), to: point },
   build: { kind: building, first: tile, dir },
   line: { kind: building, path: listOf(tile, LONGEST_LINE), turn: orNull(dir) },

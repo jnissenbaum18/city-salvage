@@ -12,6 +12,7 @@ import { bodyRole, ownerLook } from './look.ts'
 import { costRow, itemIcon, keyOf, meter, picture, sign, tile } from './pieces.ts'
 import type { Selection } from './selection.ts'
 import { isSimple } from './stamps.ts'
+import { soldiersIn } from './stance.ts'
 import { bodyPicture, type Sign } from './talent-icons.ts'
 import { doing, problem, tipped } from './tips.ts'
 import { nextOut, placesToTrain, type TrainingEntry } from './training.ts'
@@ -49,11 +50,14 @@ export function createArmyPanel({ deck, places, list, controls, selection, chang
     const picked = all.reduce((sum, troop) => sum + troop.picked, 0)
     const aim = controls.mode()?.aim
     // while the list is open, some letters train instead
-    const taken = controls.menu() === 'army' ? offersFor(known).filter((offer) => offer.menu === 'army' && !offer.locked).map((offer) => offer.key) : []
-    showDeck([all.map((troop) => ({ ...troop, health: Math.round(troop.health * 50) })), aim, taken, look, isSimple()], () => {
+    const menu = controls.menu()
+    const taken = [...(menu ? ['h'] : []), ...(menu === 'army' ? offersFor(known).filter((offer) => offer.menu === menu && !offer.locked).map((offer) => offer.key) : [])]
+    const soldiers = soldiersIn(view, selection.has)
+    const holding = soldiers.length > 0 && soldiers.every((it) => it.holding)
+    showDeck([soldiers.length > 0, holding, all.map((troop) => ({ ...troop, health: Math.round(troop.health * 50) })), aim, taken, look, isSimple()], () => {
       const howMany = (some: number, of: number): HTMLElement => el('b', 'count', some > 0 && some < of ? `${some}/${of}` : String(of))
-      const order = (name: string, icon: Sign, key: string, about: string, on: boolean, act: () => void): HTMLElement =>
-        tipped(tile(`order ${on ? 'on' : ''}`, then(act), sign(icon), !taken.includes(key) && keyOf(key)), name, () => [el('span', '', about)])
+      const order = (name: string, icon: Sign, key: string, about: string, on: boolean, act: () => void, off = false): HTMLElement =>
+        tipped(tile(`order ${on ? 'on' : ''} ${off ? 'none' : ''}`, off ? null : then(act), sign(icon), !taken.includes(key) && keyOf(key)), name, () => [el('span', '', about), off && problem('Pick some Units first')])
       return [
         el('div', 'troops',
           tipped(tile(`troop ${total ? '' : 'none'} ${total && picked === total ? 'on' : ''}`, then(() => controls.selectArmy()), sign('crowd'), keyOf('2'), howMany(picked, total)), 'Your army', () => [
@@ -64,11 +68,11 @@ export function createArmyPanel({ deck, places, list, controls, selection, chang
             counted(count, kind), () => [
               el('span', '', `${Math.round(health * 100)}% health${some && some < count ? `, ${some} picked` : ''}`), el('span', '', bodyOf(kind).about ?? ''), doing('Click to pick them'),
             ]))),
-        // Hold goes beside Stop
         el('div', 'orders',
           order('Attack', 'aim', 'a', 'Go there, and fight on the way', aim === 'attackMove', () => controls.startAttackMove()),
           order('Rally', 'flag', 'y', 'Where new Units go. With a Barracks picked, right-click sets its own', aim === 'rally', () => controls.startRally()),
-          order('Stop', 'stop', 's', 'Stop where they are', false, () => controls.stop())),
+          order('Stop', 'stop', 's', 'Stop where they are', false, () => controls.stop()),
+          order('Hold', 'shield', 'h', 'Keep their place, and fight only what comes in reach. Any other order ends it', holding, () => controls.hold(), soldiers.length === 0)),
       ]
     })
   }

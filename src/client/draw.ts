@@ -22,6 +22,8 @@ import type { Effects } from './effects.ts'
 import type { Fog } from './fog.ts'
 import type { SelectionBox } from './input.ts'
 import { drawItem } from './item-shapes.ts'
+import type { DrawnLine } from './line-drawing.ts'
+import { drawLinePreview } from './line-preview.ts'
 import { bodyRole, heightOf, NODE_COLOR, ownerLook, SLANT, sideLook } from './look.ts'
 import type { Motion } from './motion.ts'
 import { drawTraining } from './training.ts'
@@ -29,6 +31,7 @@ import { dot, flag, label, shadow, stroke, type G } from './paint.ts'
 import { preview } from './placing.ts'
 import type { Selection } from './selection.ts'
 import { beginFrame, isSimple } from './stamps.ts'
+import { drawHolding } from './stance.ts'
 import { whatsWrong } from './stopped.ts'
 import { drawWaveDue, drawWaveOnMinimap } from './wave-marks.ts'
 
@@ -45,6 +48,7 @@ export type Scene = {
   selection: Selection
   mode: Mode
   mark: Mark | null
+  line: DrawnLine | null
   box: SelectionBox | null
   pointer: Point | null
   now: number
@@ -142,6 +146,7 @@ export function drawMatch(g: G, scene: Scene): void {
   drawWaveDue(g, known, now)
   drawRally(g, scene)
   drawAim(g, scene)
+  if (scene.line) drawLinePreview(g, known, selection.units(view), scene.line)
 
   const { box } = scene
   if (!box) return
@@ -284,7 +289,9 @@ function drawAbove(g: G, entity: Seen, at: Point, { known, selection }: Scene): 
   const building = stats.shape === 'building'
   const site = building && (entity.built ?? 1) < 1
   if (stats.shape === 'building' && stats.flat && !selection.has(entity.id)) return // a Belt a bar is only noise
-  if (champion || site || entity.kind === 'core' || entity.health < entity.maxHealth || entity.barrier || selection.has(entity.id)) {
+  // a whole army picked has rings already, and a full bar on each would hide who's behind
+  const alone = selection.has(entity.id) && (building || selection.ids().length === 1)
+  if (champion || site || entity.kind === 'core' || entity.health < entity.maxHealth || entity.barrier || alone) {
     const width = stats.shape === 'building' ? stats.size * 26 : champion ? 44 : stats.radius * 2.4
     g.fillStyle = 'rgba(10,14,22,.75)'
     g.fillRect(at.x - width / 2 - 1, top - 1, width + 2, 6)
@@ -295,6 +302,7 @@ function drawAbove(g: G, entity: Seen, at: Point, { known, selection }: Scene): 
       g.fillRect(at.x - width / 2, top - 4, Math.min(width, (width * entity.barrier) / entity.maxHealth), 3)
     } else g.fillRect(at.x - width / 2, top, (width * (site ? (entity.built ?? 0) : entity.health / entity.maxHealth)), 4)
   }
+  if (entity.holding) drawHolding(g, at.x, top - 7)
   if (building && !site && entity.owner === view.you.player) {
     const wrong = whatsWrong(entity)
     if (wrong) label(g, wrong.why, at.x, top - 6, '#ffcf6e', 11)

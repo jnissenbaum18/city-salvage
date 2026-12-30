@@ -315,9 +315,32 @@ export const leaks: Scenarios = {
     const shared = ['barrier', 'facing', 'hasted', 'health', 'id', 'kind', 'marks', 'maxHealth', 'owner', 'slowed', 'team', 'tier', 'x', 'y']
     for (const seen of blue.view.entities) {
       const building = kindOf(seen.kind).shape === 'building'
-      const more = !building ? (isHero(seen.kind) ? ['gear', 'relics'] : []) : seen.team === blue.view.you.team ? ['built', 'dir', 'inside'] : ['built', 'dir']
+      const mine = seen.owner === blue.view.you.player ? ['holding'] : []
+      const more = !building ? [...mine, ...(isHero(seen.kind) ? ['gear', 'relics'] : [])] : seen.team === blue.view.you.team ? ['built', 'dir', 'inside'] : ['built', 'dir']
       same('only public fields', Object.keys(seen).sort(), [...shared, ...more].sort())
     }
+  },
+
+  'who is on Hold, and where a line will put them, is told to nobody else': () => {
+    const sent = (['stop', 'hold'] as const).map((type) => {
+      const world = openWorld([person(0), person(1), person(1)])
+      const match = matchFrom(world)
+      put(champion(world, 0), MIDDLE)
+      put(champion(world, 1), { x: 60, y: 60 })
+      const units = [0, 40, 80].map((dy) => addBody(world, 'archer', 1, 1 as PlayerId, { x: MIDDLE.x + 240, y: MIDDLE.y + dy }))
+      match.send(1 as PlayerId, { type, units: units.map(({ id }) => id) })
+      match.tick()
+      const [enemy, own, mate] = [0, 1, 2].map((id) => match.view(id as PlayerId))
+      check('in sight', units.every(({ id }) => enemy!.entities.some((e) => e.id === id)))
+      same('its owner is told', units.map(({ id }) => own!.entities.find((e) => e.id === id)?.holding), units.map(() => type === 'hold'))
+      // and then lines that start the same way, and end differently
+      match.send(1 as PlayerId, { type: 'move', from: { x: MIDDLE.x + 700, y: 300 }, to: { x: MIDDLE.x + 700, y: 900 }, units: units.map(({ id }) => id) })
+      const views = [JSON.stringify(enemy), JSON.stringify(mate)]
+      match.tick()
+      for (const { task } of units) if (task.do === 'move') check('no places', ![0, 2].some((id) => JSON.stringify(match.view(id as PlayerId)).includes(`${Math.round(task.to.x)},"y":${Math.round(task.to.y)}`)))
+      return views
+    })
+    same('not one byte', sent[1], sent[0])
   },
 
   "a teammate's destination isn't sent either": () => {
