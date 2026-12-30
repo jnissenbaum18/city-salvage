@@ -2,7 +2,9 @@
 
 import type { Point } from '../sim/basics.ts'
 import { worldSize } from '../sim/map/shape.ts'
-import type { GameMap, Land, MapNode } from '../sim/map/types.ts'
+import type { GameMap, Land } from '../sim/map/types.ts'
+import { isNode } from '../sim/shared/land.ts'
+import { paintDeposits, type Terrain } from './deposits.ts'
 import { SLANT } from './look.ts'
 
 type G = CanvasRenderingContext2D
@@ -11,11 +13,9 @@ type Rgb = readonly [number, number, number]
 /** The grass itself is coarser: it's worked out for every pixel, and nobody can tell. */
 const COARSE = 2
 
-/** What lies on one tile, and where. `edges` are the sides on which a contested Node is known to end: right, down, left, up. */
+/** What lies on one tile, and where. `edges` are the sides on which a Node is known to end: right, down, left, up. */
 export type Find = Land & { x: number; y: number; edges: readonly boolean[] }
 
-const PATCH: Record<MapNode['kind'], string> = { gold: '#b98f2a', rock: '#9a9688', forest: '#55703c', iron: '#8a5a44', coal: '#4c4e52' }
-const LUMP: Record<Exclude<MapNode['kind'], 'forest'>, string> = { gold: '#ffd23f', rock: '#aaa79d', iron: '#d8744a', coal: '#33363f' }
 const SHADE = 'rgba(18,20,34,.34)'
 
 const scatter = (n: number): number => {
@@ -31,28 +31,20 @@ export function paintBareLand(g: G, map: GameMap): void {
   paintTufts(g, world, cores)
 }
 
-/** Everything found, tile by tile. A tile looks the same whatever has been found beside it, but for a contested Node's edge. */
-export function paintFound(g: G, finds: readonly Find[], tile: number): void {
+/** Everything found, tile by tile. A tile looks the same whatever has been found beside it, but for a Node's edges. */
+export function paintFound(g: G, finds: readonly Find[], tile: number, style: Terrain): void {
   // back to front, so what's nearer covers what's behind
   const pieces: { y: number; paint(): void }[] = []
-  for (const { x, y, is } of finds) if (isNode(is)) paintPatch(g, is, x, y, tile)
-  for (const find of finds) if (find.contested) paintEdges(g, find, tile, 4)
   for (const { x, y, is } of finds) {
     if (is === 'rocks') pieces.push({ y: (y + 1) * tile, paint: () => paintRock(g, (x + 0.5) * tile, (y + 0.5) * tile, tile, x * 13 + y * 31) })
     else if (!isNode(is)) paintCamp(g, (x + 0.5) * tile, (y + 0.5) * tile, is === 'brute')
-    else
-      for (let i = 0; i < (is === 'forest' ? 3 : 2); i++) {
-        const seed = x * 7 + y * 131 + i * 17
-        const px = (x + 0.15 + scatter(seed) * 0.7) * tile
-        const py = (y + 0.2 + scatter(seed + 0.3) * 0.7) * tile
-        pieces.push({ y: py, paint: () => (is === 'forest' ? paintTree(g, px, py, seed) : paintLump(g, px, py, seed, LUMP[is])) })
-      }
   }
+  // behind, since a mound stands up in front of it
+  for (const find of finds) if (find.contested) paintEdges(g, find, tile, 4)
+  paintDeposits(g, finds, tile, style, false)
   pieces.sort((a, b) => a.y - b.y)
   for (const piece of pieces) piece.paint()
 }
-
-export const isNode = (is: Land['is']): is is MapNode['kind'] => is in PATCH
 
 const GRID = 256
 let grains: Float32Array | null = null
@@ -158,18 +150,6 @@ function facet(g: G, x: number, y: number, color: string, corners: readonly (rea
   g.fill()
 }
 
-/** What a Node lies in, showing through the grass with a ragged edge. */
-function paintPatch(g: G, kind: MapNode['kind'], x: number, y: number, tile: number): void {
-  g.fillStyle = PATCH[kind]
-  g.globalAlpha = 0.42
-  for (let i = 0; i < 7; i++) {
-    const seed = x * 11 + y * 57 + i * 5
-    const radius = 15 + scatter(seed) * 11
-    ellipse(g, (x + 0.1 + scatter(seed + 0.4) * 0.8) * tile, (y + 0.1 + scatter(seed + 0.8) * 0.8) * tile * SLANT, radius, radius * SLANT)
-  }
-  g.globalAlpha = 1
-}
-
 /** The dashed line round a contested Node, along the sides it's known to end at. */
 export function paintEdges(g: CanvasRenderingContext2D, { x, y, edges }: Find, tile: number, thick: number): void {
   const [left, top, right, bottom] = [x * tile, y * tile * SLANT, (x + 1) * tile, (y + 1) * tile * SLANT]
@@ -232,39 +212,4 @@ function paintRock(g: G, x: number, y: number, size: number, seed: number): void
   facet(g, x, base, '#6d6a62', [[-wide, foot * 0.4], [-wide * 0.7, -height * 0.7], [lean, -height - 6], [wide * 0.75, -height * 0.65], [wide, foot * 0.5], [wide * 0.3, foot + 3], [-wide * 0.5, foot + 2]])
   facet(g, x, base, '#a5a195', [[-wide, foot * 0.4], [-wide * 0.7, -height * 0.7], [lean, -height - 6], [lean * 0.4, -height * 0.2], [-wide * 0.5, foot + 2]])
   facet(g, x, base, '#8a867a', [[lean, -height - 6], [wide * 0.75, -height * 0.65], [lean * 0.4, -height * 0.2]])
-}
-
-const PINE = [[7, 14, '#23502f', '#2f6a3c'], [17, 11, '#2a5f37', '#3b7d46'], [27, 8, '#357345', '#4f9655']] as const
-const LEAFY = [[4, 15, 11, '#3c6a31'], [-6, 17, 11, '#4c803b'], [1, 25, 11, '#5b9445'], [-4, 28, 6, '#7bb05a']] as const
-
-function paintTree(g: G, x: number, y: number, seed: number): void {
-  const base = y * SLANT
-  const size = 0.95 + scatter(seed + 0.7) * 0.5
-  g.fillStyle = SHADE
-  ellipse(g, x + 7 * size, base + 2, 15 * size, 7 * size)
-  g.fillStyle = '#5a4028'
-  g.fillRect(x - 2, base - 10 * size, 4, 11 * size)
-  if (scatter(seed + 0.5) <= 0.45) {
-    for (const [dx, up, radius, color] of LEAFY) {
-      g.fillStyle = color
-      ellipse(g, x + dx * size, base - up * size, radius * size, radius * 0.88 * size)
-    }
-    return
-  }
-  for (const [up, wide, color, lit] of PINE) {
-    facet(g, x, base, color, [[-wide * size, -up * size], [0, -(up - 2) * size], [wide * size, -up * size], [0, -(up + 17) * size]])
-    facet(g, x, base, lit, [[-wide * size, -up * size], [-wide * 0.15 * size, -(up - 2) * size], [0, -(up + 17) * size]])
-  }
-}
-
-/** A piece of what's dug up. */
-function paintLump(g: G, x: number, y: number, seed: number, color: string): void {
-  const base = y * SLANT
-  const radius = 7 + scatter(seed + 0.9) * 3
-  const sized = (corners: readonly (readonly [number, number])[]) => corners.map(([dx, dy]) => [dx * radius, dy * radius] as const)
-  g.fillStyle = SHADE
-  ellipse(g, x + 3, base + 1, radius * 1.15, radius * 0.6)
-  facet(g, x, base, color, sized([[-1, 0], [-0.6, -0.9], [0.2, -1.25], [0.9, -0.6], [1, 0.1], [0.2, 0.4], [-0.6, 0.35]]))
-  facet(g, x, base, 'rgba(255,255,255,.38)', sized([[-1, 0], [-0.6, -0.9], [0.2, -1.25], [-0.1, -0.45]]))
-  facet(g, x, base, 'rgba(0,0,10,.28)', sized([[1, 0.1], [0.2, 0.4], [-0.1, -0.45], [0.9, -0.6]]))
 }

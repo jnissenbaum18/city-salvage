@@ -141,7 +141,7 @@ function nearest(world: World, body: Body, wave: Raid, shape: Entity['shape'], w
     if (other.shape === 'building' && (buildingOf(other.kind).flat || buildingOf(other.kind).ownPass)) continue
     const gap = gapTo(world.map, body, other)
     if (gap > bestGap + SAME || (best && gap >= bestGap - SAME && !wins(other, best, forward))) continue
-    if (other.shape === 'building' && !inReach(world, body, other) && !clearWalk(world.terrain, body, besideBuilding(world.map, body, other), bodyOf(body.kind).radius)) continue
+    if (other.shape === 'building' && !inReach(world, body, other) && !clearWalk(world.terrain, body, besideBuilding(world, body, other), bodyOf(body.kind).radius)) continue
     best = other
     bestGap = gap
   }
@@ -166,7 +166,7 @@ function walkOn(world: World, body: Body, wave: Raid, trips: Trip[]): void {
   }
   if (body.errand !== 'task' || (!body.destination && world.tick >= body.searchAt)) {
     body.searchAt = world.tick + 1
-    trips.push({ body, to: besideBuilding(world.map, body, core), errand: 'task', shared: `wave${wave.team}` })
+    trips.push({ body, to: besideBuilding(world, body, core), errand: 'task', shared: `wave${wave.team}` })
     return
   }
   if (!body.destination || world.tick < body.searchAt) return
@@ -182,7 +182,7 @@ function walkOn(world: World, body: Body, wave: Raid, trips: Trip[]): void {
 function whatBlocks(world: World, body: Body, core: Building): { building: Building; before: Point } | null {
   const { radius } = bodyOf(body.kind)
   const bare = createTerrain(world.map)
-  const way = findPath(bare, body, standingSpot(bare, besideBuilding(world.map, body, core), radius, body), radius)
+  const way = findPath(bare, body, standingSpot(bare, besideBuilding(world, body, core), radius, body), radius)
   let before: Point = { x: body.x, y: body.y }
   let here = before
   for (const corner of way) {

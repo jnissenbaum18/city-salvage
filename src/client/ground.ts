@@ -4,6 +4,8 @@
 import { worldSize } from '../sim/map/shape.ts'
 import type { GameMap } from '../sim/map/types.ts'
 import type { View } from '../sim/view.ts'
+import { isNode } from '../sim/shared/land.ts'
+import type { Terrain } from './deposits.ts'
 import { paintBareLand, paintFound, type Find } from './land.ts'
 import { paintBareSimpleLand, paintSimpleFound } from './land-simple.ts'
 import { SLANT } from './look.ts'
@@ -13,7 +15,7 @@ const REACH = 90
 /** What's new is painted in blocks this many tiles wide, so that two finds far apart don't cost all between them. */
 const BLOCK = 8
 
-export function createGround(map: GameMap, simple: boolean) {
+export function createGround(map: GameMap, simple: boolean, style: Terrain) {
   const world = worldSize(map)
   const layer = (): { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D } => {
     const canvas = document.createElement('canvas')
@@ -42,7 +44,7 @@ export function createGround(map: GameMap, simple: boolean) {
     g.rect(left, top, right - left, bottom - top)
     g.clip()
     g.drawImage(bare.canvas, left, top, right - left, bottom - top, left, top, right - left, bottom - top)
-    ;(simple ? paintSimpleFound : paintFound)(g, near, map.tile)
+    ;(simple ? paintSimpleFound : paintFound)(g, near, map.tile, style)
     g.restore()
   }
 
@@ -59,12 +61,12 @@ export function createGround(map: GameMap, simple: boolean) {
       const across = Math.ceil(map.width / BLOCK)
       for (const it of view.land) {
         const old = finds.get(it.tile)
-        if (old && (!it.contested || old.edges.every(Boolean))) continue
+        if (old && (!isNode(it.is) || old.edges.every(Boolean))) continue
         const x = it.tile % map.width
         const y = Math.floor(it.tile / map.width)
         const endsAt = (dx: number, dy: number): boolean => {
           const beside = it.tile + dx + dy * map.width
-          return it.contested === true && explored.has(beside) && land.get(beside)?.is !== it.is
+          return isNode(it.is) && explored.has(beside) && land.get(beside)?.is !== it.is
         }
         const edges = [endsAt(1, 0), endsAt(0, 1), endsAt(-1, 0), endsAt(0, -1)]
         if (old && edges.every((edge, i) => edge === old.edges[i])) continue
