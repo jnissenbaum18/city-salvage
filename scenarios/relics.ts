@@ -13,7 +13,7 @@ import { matchFrom, type Match } from '../src/sim/match.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
 import { gainOf } from '../src/sim/shared/gear.ts'
 import { openedBy, shopperFrom, whyNotGear } from '../src/sim/shared/shop.ts'
-import { putRelic } from '../src/sim/systems/relics.ts'
+import { putRelic, strongAppears } from '../src/sim/systems/relics.ts'
 import { giveGear } from '../src/sim/systems/shop.ts'
 import { canSeePoint } from '../src/sim/systems/vision.ts'
 import type { Order } from '../src/sim/orders.ts'
@@ -430,6 +430,23 @@ export const relics: Scenarios = {
     const strong = putRelic(world, 'strong', { x: core.x + 330, y: core.y + 60 })
     for (let i = 0; i < ticks(60) && !world.teams[0].relics; i++) match.tick()
     same('the strong one', [world.relics.includes(strong), world.teams[0].relics], [false, 1])
+  },
+
+  'computer players that choose alike are as good at Relics on either side': () => {
+    const setup = ([0, 1] as const).map((team) => ({ ...person(team), ai: true, lean: 'hero' as const }))
+    const world = createWorld(4, setup)
+    world.bigMonster.backAt = Infinity
+    const match = withComputers(matchFrom(world), setup, 'normal', 4, true)
+    const { width, height } = worldSize(world.map)
+    const where = (team: TeamId): string[] => [...world.entities.values()].filter((e) => e.team === team)
+      .map((e) => `${e.kind} ${(team ? width - e.x : e.x).toFixed(2)} ${(team ? height - e.y : e.y).toFixed(2)}`).sort()
+    for (let i = 0; i < ticks(120); i++) match.tick()
+    same('both found their weak one', [...world.players.values()].map(({ gear }) => gear.some((it) => it.gear === 'weakRelic')), [true, true])
+    strongAppears(world)
+    for (let i = 0; i < 60; i++) {
+      for (let j = 0; j < ticks(1); j++) match.tick()
+      same(`mirrored after ${i + 1} s`, where(1), where(0))
+    }
   },
 
   'a computer player goes after whoever carries it off': () => {
