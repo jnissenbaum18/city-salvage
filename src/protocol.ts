@@ -21,7 +21,7 @@ import type { Order } from './sim/orders.ts'
 import { NEEDS, type Need, type Purpose } from './sim/shared/requests.ts'
 import type { View } from './sim/view.ts'
 import type { Sharing } from './sharing-state.ts'
-import { SPEEDS, type LobbyState, type SeatKind, type Speed } from './lobby-state.ts'
+import { GAMES, SPEEDS, type GameKind, type LobbyState, type SeatKind, type Speed } from './lobby-state.ts'
 
 export type ToServer =
   /** The browser keeps the token, to come back as the same person. */
@@ -41,6 +41,8 @@ export type ToServer =
   | { type: 'setTest'; test: CombatTest }
   /** Host only. */
   | { type: 'setDifficulty'; difficulty: Difficulty }
+  /** Host only. Anyone doing anything, or 3v3 with Roles. */
+  | { type: 'setGame'; game: GameKind }
   /** Host only. */
   | { type: 'setRoles'; roles: boolean }
   /** Anyone playing. */
@@ -143,6 +145,7 @@ const toServer: Check<ToServer> = tagged<ToServer>({
   setDifficulty: { difficulty: oneOf<Difficulty>(...DIFFICULTIES) },
   setLean: { team, seat, lean: orNull(oneOf<Branch>(...BRANCHES)) },
   setSeatHero: { team, seat, hero: orNull(oneOf<HeroKind>(...HEROES)) },
+  setGame: { game: oneOf<GameKind>(...GAMES) },
   setRoles: { roles: oneOf<boolean>(true, false) },
   pause: { paused: oneOf<boolean>(true, false) },
   speed: { speed: oneOf<Speed>(...SPEEDS) },

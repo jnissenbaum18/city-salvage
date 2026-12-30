@@ -3,7 +3,7 @@
 
 import { DIFFICULTIES, DIFFICULTY_LABELS, type Difficulty } from '../difficulty.ts'
 import type { ToServer } from '../protocol.ts'
-import type { Member, SeatKind } from '../lobby-state.ts'
+import { GAMES, ROLE_SEATS, type GameKind, type Member, type SeatKind } from '../lobby-state.ts'
 import { TEAMS, type TeamId } from '../sim/basics.ts'
 import { COMBAT_TEST, type CombatTest } from '../sim/content/combat-test.ts'
 import { ABILITIES, type AbilityKind } from '../sim/content/abilities.ts'
@@ -14,6 +14,9 @@ import { TUNING } from '../sim/content/tuning.ts'
 import { drawBody } from './body-shapes.ts'
 import { TEAM_LOOK } from './look.ts'
 import { inDetail, onRestyle } from './stamps.ts'
+import type { Role } from '../sim/shared/roles.ts'
+import { signOf } from './talent-icons.ts'
+import { BRANCH_SIGN } from './tree.ts'
 import type { State } from './state.ts'
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = ''): HTMLElementTagNameMap[K] {
@@ -27,6 +30,11 @@ const KINDS: Record<SeatKind, string> = {
   open: 'Open',
   ai: 'AI',
   closed: 'Closed',
+}
+
+const GAME_NAMES: Record<GameKind, { name: string; about: string }> = {
+  open: { name: 'Anyone does anything', about: 'Up to five a Team, and everyone builds, trains and fights' },
+  roles: { name: '3v3 Roles', about: 'A Hero, an Army and an Engineer a Team. AI plays the Roles nobody takes' },
 }
 
 const TESTS: Record<CombatTest, string> = {
@@ -60,6 +68,15 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     })
     teams.append(column)
   }
+  const games = element('div', '', 'games')
+  const pickGame = GAMES.map((game) => {
+    const made = element('button', GAME_NAMES[game].name)
+    made.title = GAME_NAMES[game].about
+    made.dataset['game'] = game
+    made.onclick = () => send({ type: 'setGame', game })
+    games.append(made)
+    return made
+  })
   // who you are
   const heroes = element('section', '', 'heroes')
   const heroRow = element('div', '', 'hero-row')
@@ -133,29 +150,37 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
   rolesBox.title = 'An Engineer stays home to build while the others hunt and attack. AI beside people always does.'
   const invite = element('p', '', 'lobby-note invite')
   invite.id = 'invite'
-  for (const part of [teams, heroes, waiting, level, rolesBox, invite, testing, about, start, end]) part.hidden = true
+  for (const part of [games, teams, heroes, waiting, level, rolesBox, invite, testing, about, start, end]) part.hidden = true
   const startRow = element('div', '', 'start-row')
   startRow.append(message, start, end)
   const options = element('div', '', 'options')
   options.append(level, testing, rolesBox)
-  into.replaceChildren(startRow, sharing, teams, heroes, waiting, options, about, invite)
+  into.replaceChildren(startRow, sharing, games, teams, heroes, waiting, options, about, invite)
 
   return ({ lobby, you }) => {
     if (!lobby) return
     const host = lobby.host === you
+    const roles = lobby.game === 'roles'
+    games.hidden = lobby.playing
+    for (const made of pickGame) {
+      made.disabled = !host
+      made.setAttribute('aria-pressed', String(made.dataset['game'] === lobby.game))
+    }
     teams.hidden = lobby.playing
-    testing.hidden = lobby.playing
-    heroes.hidden = lobby.playing
+    testing.hidden = lobby.playing || roles
+    // with Roles, only a Hero is somebody
+    const mySeat = TEAMS.map((team) => lobby.seats[team].findIndex((seat) => seat.member === you)).find((seat) => seat >= 0)
+    heroes.hidden = lobby.playing || (roles && (mySeat === undefined || ROLE_SEATS[mySeat] !== 'hero'))
     const mine = lobby.members.find((m) => m.id === you)?.hero ?? 'champion'
     if (mine !== myHero) describeHero((myHero = mine))
     for (const card of cards) card.classList.toggle('mine', card.dataset['hero'] === myHero)
     pickTest.disabled = !host
     level.hidden = lobby.playing
     about.hidden = lobby.playing
-    about.textContent = `${DIFFICULTY_LABELS[lobby.difficulty]}. Seats nobody takes are played by AI.`
+    about.textContent = `${DIFFICULTY_LABELS[lobby.difficulty]}. ${roles ? 'Roles' : 'Seats'} nobody takes are played by AI.`
     pickLevel.disabled = !host
     pickLevel.value = lobby.difficulty
-    rolesBox.hidden = lobby.playing
+    rolesBox.hidden = lobby.playing || roles
     pickRoles.disabled = !host
     pickRoles.checked = lobby.roles
     // at the computer running the game, Invite friends does this. Its own address is no use to anyone else
@@ -179,25 +204,46 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     waiting.textContent = `Waiting for a seat: ${unseated.map((m) => (m.id === you ? `${m.name} (you)` : describe(m))).join(', ')}`
 
     for (const team of TEAMS) {
+      rows[team].forEach(({ box }, seat) => { box.hidden = seat >= lobby.seats[team].length })
       lobby.seats[team].forEach(({ kind, member, lean, hero }, seat) => {
         const row = rows[team][seat]!
+        const role = roles ? ROLE_SEATS[seat]! : null
+        const is = (who: HeroKind): string => (role ? BRANCH_NAMES[role] : kindOf(who).name)
         const person = lobby.members.find((m) => m.id === member)
         const mine = person !== undefined && person.id === you
         // your own row doesn't depend on your name, so it's never replaced under your typing
         const shows = mine
-          ? 'mine'
+          ? `mine ${role}`
           : person
-            ? JSON.stringify([describe(person), person.hero, person.id === lobby.host])
-            : JSON.stringify([kind, host, lean, hero])
+            ? JSON.stringify([describe(person), person.hero, person.id === lobby.host, role])
+            : JSON.stringify([kind, host, lean, hero, role])
         if (shows !== row.shown) {
           row.shown = shows
-          if (mine) row.box.replaceChildren(...yourRow(person.name))
-          else if (person) row.box.replaceChildren(element('b', describe(person)), element('small', `${kindOf(person.hero).name}${person.id === lobby.host ? ', host' : ''}`))
+          if (mine) row.box.replaceChildren(...signFor(role), ...yourRow(person.name))
+          else if (person) row.box.replaceChildren(...signFor(role), element('b', describe(person)), element('small', `${is(person.hero)}${person.id === lobby.host ? ', host' : ''}`))
+          else if (role) row.box.replaceChildren(...signFor(role), ...freeRole(team, seat, role, hero, host))
           else row.box.replaceChildren(...emptyRow(team, seat, kind, lean, hero, host))
         }
-        if (mine) row.box.querySelector('small')!.textContent = `${kindOf(myHero).name}: you${host ? ', the host' : ''}`
+        if (mine) row.box.querySelector('small')!.textContent = `${is(myHero)}: you${host ? ', the host' : ''}`
       })
     }
+  }
+
+  function signFor(role: Role | null): Element[] {
+    if (!role) return []
+    const made = element('i', '', 'role')
+    made.title = BRANCH_NAMES[role]
+    made.append(signOf(BRANCH_SIGN[role]))
+    return [made]
+  }
+
+  /** Anywhere on it takes it, first come, first served. */
+  function freeRole(team: TeamId, seat: number, role: Role, hero: HeroKind | null, host: boolean): HTMLElement[] {
+    const here = element('button', BRANCH_NAMES[role], 'take')
+    here.append(element('small', 'AI, unless you take it'))
+    here.dataset['take'] = `${team} ${role}`
+    here.onclick = () => send({ type: 'sit', team, seat })
+    return role === 'hero' && host ? [here, heroPicker(team, seat, hero)] : [here]
   }
 
   function yourRow(current: string): HTMLElement[] {
@@ -238,17 +284,7 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
       }
       leans.onchange = () => send({ type: 'setLean', team, seat, lean: (leans.value || null) as Branch | null })
       made.push(leans)
-      const who = element('select', '', 'lean')
-      who.setAttribute('aria-label', `Who AI in ${TEAM_LOOK[team].name} seat ${seat + 1} is`)
-      who.title = 'Who AI is, if it plays here'
-      for (const value of [null, ...HEROES]) {
-        const option = element('option', value ? kindOf(value).name : 'Any hero')
-        option.value = value ?? ''
-        option.selected = value === hero
-        who.append(option)
-      }
-      who.onchange = () => send({ type: 'setSeatHero', team, seat, hero: (who.value || null) as HeroKind | null })
-      made.push(who)
+      made.push(heroPicker(team, seat, hero))
     }
     if (kind === 'open') {
       const here = element('button', 'Sit here')
@@ -256,5 +292,19 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
       made.push(here)
     }
     return made
+  }
+
+  function heroPicker(team: TeamId, seat: number, hero: HeroKind | null): HTMLElement {
+    const who = element('select', '', 'lean')
+    who.setAttribute('aria-label', `Who AI in ${TEAM_LOOK[team].name} seat ${seat + 1} is`)
+    who.title = 'Who AI is, if it plays here'
+    for (const value of [null, ...HEROES]) {
+      const option = element('option', value ? kindOf(value).name : 'Any hero')
+      option.value = value ?? ''
+      option.selected = value === hero
+      who.append(option)
+    }
+    who.onchange = () => send({ type: 'setSeatHero', team, seat, hero: (who.value || null) as HeroKind | null })
+    return who
   }
 }

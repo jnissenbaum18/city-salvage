@@ -644,6 +644,12 @@
   .teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
   .teams h2 { margin: 4px 0 3px; font-size: 13px; }
   .seat { display: flex; gap: 5px; align-items: center; height: 28px; margin-bottom: 2px; padding: 0 5px; background: #18202f; border-radius: 4px; }
+  .games { display: flex; gap: 5px; margin: 8px 0; }
+  .games button[aria-pressed="true"] { border-color: #ffd23f; color: #ffd23f; }
+  .seat .role { display: flex; flex: none; width: 16px; height: 16px; color: #ffd23f; }
+  .seat .role svg { width: 100%; height: 100%; fill: currentColor; }
+  .seat .take { display: flex; flex: 1; gap: 8px; align-items: baseline; background: none; border: 0; text-align: left; cursor: pointer; }
+  .seat:has(.take):hover { background: #24304a; }
   .seat small { color: var(--dim); white-space: nowrap; }
   .seat input { min-width: 0; flex: 0 1 145px; }
   .seat select { min-width: 0; flex: 0 1 76px; }
