@@ -50,7 +50,7 @@ export const carried: Scenarios = {
     it.world.teams[0].goods.stone = 150
     make(it, 20)
     same('full', countOf(it.player().inventory), TUNING.inventory.holds)
-    same('no room', make(it, 1), ['Your inventory is full'])
+    same('no room', make(it, 1), ['Your Backpack is full'])
   },
 
   'they are set down by dragging, one for each tile, and go up by themselves': () => {
@@ -67,7 +67,7 @@ export const carried: Scenarios = {
 
   'with none carried there is nothing to set down, and a long drag lays what there is': () => {
     const it = yard()
-    same('none', lay(it, 2), ['You carry no Walls. Make some in your inventory (I)'])
+    same('none', lay(it, 2), ['You carry no Walls. Make some in your Backpack (I)'])
     make(it, 2)
     same('two of five', [lay(it, 5), walls(it), it.player().inventory], [[], 2, {}])
   },
@@ -100,7 +100,7 @@ export const carried: Scenarios = {
     it.run(2)
     const wall = it.at(it.spot(1, 1))!
     it.player().inventory = { rock: TUNING.inventory.holds }
-    same('no room', it.ask({ type: 'remove', target: wall.id }), ['Your inventory has no room for the Wall'])
+    same('no room', it.ask({ type: 'remove', target: wall.id }), ['Your Backpack has no room for the Wall'])
     it.player().inventory = {}
     wall.health = wall.maxHealth / 2
     wall.hitAt = it.world.tick
@@ -187,7 +187,7 @@ export const carried: Scenarios = {
     }
     same('full', it.player().inventory, { rock: TUNING.inventory.holds })
     check(`XP: ${it.player().xp}`, it.player().xp <= (TUNING.inventory.holds + 4) * 5 + 1e-6)
-    same('told', it.ask({ type: 'trade', target: quarry.id, item: 'rock', count: 1, into: false }), ['Your inventory is full'])
+    same('told', it.ask({ type: 'trade', target: quarry.id, item: 'rock', count: 1, into: false }), ['Your Backpack is full'])
   },
 
   "goods go in and out of the Team's store, and never more than there is room for": () => {

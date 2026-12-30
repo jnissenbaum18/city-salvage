@@ -5,6 +5,7 @@ import { GOODS, ITEM_NAMES, type Good } from '../sim/content/items.ts'
 import { BUILDING_KINDS, buildingOf } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Known } from '../sim/shared/known.ts'
+import { teamLevelsGive } from '../sim/shared/strength.ts'
 import type { View } from '../sim/view.ts'
 import { createPanel, el, find, type Child } from './dom.ts'
 import { ownerLook, sideLook, TEAM_LOOK, type Look } from './look.ts'
@@ -38,7 +39,7 @@ export function createTopBar() {
           const have = base[good]
           const maker = makerOf(good)
           return amount(have >= base.room ? 'full' : have ? '' : 'none', itemIcon(good), String(have), capital(ITEM_NAMES[good]), () => [
-            el('span', '', `Your Team has ${have}, with room for ${base.room}`),
+            el('span', '', `Team storage: ${have} of ${base.room}`),
             el('span', 'maker', picture(buildingPicture(maker, look)), `Made by a ${buildingOf(maker).name}`),
             recipeRow(maker),
             have >= base.room && problem('Full: spend some, or build Storage'),
@@ -77,6 +78,7 @@ export function createTopBar() {
     time.style.setProperty('--team', TEAM_LOOK[team].color)
     tipped(clock, `You are ${TEAM_LOOK[team].name}`, () => [
       el('span', '', `Team level ${teamLevels[team]}${base.nextTeamLevel === null ? '' : `: ${base.xp} of ${base.nextTeamLevel} XP to the next`}`),
+      teamLevels[team] > 1 && el('span', 'has', `${teamLevelsGive(teamLevels[team] - 1)}. Towers hit harder too, and your base is bigger`),
       el('span', '', `The other Team: level ${teamLevels[team === 0 ? 1 : 0]}`),
     ])
 

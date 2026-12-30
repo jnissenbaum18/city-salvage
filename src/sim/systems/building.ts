@@ -1,14 +1,14 @@
 // Building, removing, and who does the work.
 
-import { distance, TICK, TICKS_PER_SECOND, ticks, type EntityId, type Point } from '../basics.ts'
-import { countOf } from '../content/items.ts'
+import { distance, TICK, TICKS_PER_SECOND, ticks, type EntityId, type PlayerId, type Point } from '../basics.ts'
 import { BUILDABLE, bodyOf, buildingOf, type BuildingKind } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { standingSpot } from '../map/paths.ts'
 import { canStand } from '../map/terrain.ts'
 import { whyNotPlace, type Site } from '../shared/placement.ts'
 import { whyLocked } from '../shared/talents.ts'
-import { lesserPrice, priced, priceOf, repairPrice, repairShare } from '../shared/prices.ts'
+import { lesserPrice, priced, priceOf, repairPrice, repairShare, type Price } from '../shared/prices.ts'
+import { whyNotRemove } from '../shared/removal.ts'
 import { layBelts, type LineWorld } from '../shared/routes.ts'
 import { centreOf, indexOf, onGrid, tilesOf, type Dir, type Tile } from '../shared/tiles.ts'
 import {
@@ -64,15 +64,19 @@ export function lockedFor(world: World, building: Building): number {
   return left > 0 ? Math.ceil(left / TICKS_PER_SECOND) : 0
 }
 
-function whyLockedByHit(world: World, building: Building): string | null {
-  const wait = lockedFor(world, building)
-  return wait ? `Under attack: the ${buildingOf(building.kind).name} can't be removed for ${wait}s` : null
-}
+/** A Wall is taken up as it was carried, but not mended by it. */
+const comesBackWhole = (building: Building): boolean => !isBuilt(building) || building.health >= building.maxHealth * RULES.repairBelow
 
-function whyNoSpace(player: Player, building: Building): string | null {
-  const count = countOf(itemsIn(building))
-  if (count === 0 || count <= spaceIn(player)) return null // empty ones can always go
-  return `The ${count} item${count > 1 ? 's' : ''} in the ${buildingOf(building.kind).name} won't fit in your inventory`
+/** `whole` is that what it's carried as has to fit too. */
+const whyItStays = (world: World, player: Player, building: Building, whole: boolean): string | null =>
+  whyNotRemove({ kind: building.kind, items: itemsIn(building), space: spaceIn(player), locked: lockedFor(world, building), whole })
+
+/** What its owner gets back for removing it: all of a site's price, or no more than half of what was last paid. */
+export function givenBack(player: Player, building: Building): { to: PlayerId; price: Price; share: number } {
+  if (buildingOf(building.kind).item) return { to: player.id, price: priced({ gold: 0 }), share: 1 }
+  if (!isBuilt(building) && building.spent) return { to: building.spent.by, price: building.spent.price, share: 1 }
+  // by what was last paid as well, or a cheap repair then a removal would turn Wreckage into gold
+  return { to: player.id, price: lesserPrice(priceOf(player.picks, building.kind), building.paid), share: RULES.removeRefund }
 }
 
 /** Puts one down, or turns or replaces what's there. */
@@ -85,12 +89,12 @@ function putDown(world: World, player: Player, site: Site, kind: BuildingKind, f
     return { placed: null }
   }
   if (old) {
-    const kept = whyLockedByHit(world, old) ?? whyNoSpace(player, old)
+    const kept = whyItStays(world, player, old, false)
     if (kept) return { why: kept }
   }
   // what's carried was paid for when it was made
   const { item } = buildingOf(kind)
-  if (item && !player.inventory[item]) return { why: `You carry no ${buildingOf(kind).name}s. Make some in your inventory (I)` }
+  if (item && !player.inventory[item]) return { why: `You carry no ${buildingOf(kind).name}s. Make some in your Backpack (I)` }
   const price = item ? priced({ gold: 0 }) : priceOf(player.picks, kind)
   const short = tryPay(world, player, price)
   if (short) return { why: short }
@@ -152,13 +156,11 @@ export function remove(world: World, player: Player, id: EntityId): string | nul
     const owner = building.owner === null ? null : world.players.get(building.owner)
     return owner ? `That belongs to ${owner.name}` : "That can't be removed"
   }
-  const why = whyLockedByHit(world, building) ?? whyNoSpace(player, building)
-  if (why) return why
   const { item, name } = buildingOf(building.kind)
+  const whole = item !== undefined && comesBackWhole(building)
+  const why = whyItStays(world, player, building, whole)
+  if (why) return why
   if (item) {
-    // taken up again as it was carried, but not mended by it
-    const whole = !isBuilt(building) || building.health >= building.maxHealth * RULES.repairBelow
-    if (whole && spaceIn(player) < 1) return `Your inventory has no room for the ${name}`
     if (whole) player.inventory[item] = (player.inventory[item] ?? 0) + 1
     else tellPlayer(world, player.id, `That ${name} was damaged, so there was nothing to keep`, false)
     removeBuilding(world, building)
@@ -166,9 +168,8 @@ export function remove(world: World, player: Player, id: EntityId): string | nul
   }
   stow(player, itemsIn(building))
   for (const job of building.jobs) refund(world, world.players.get(job.by) ?? player, job.spent)
-  if (!isBuilt(building) && building.spent) refund(world, world.players.get(building.spent.by) ?? player, building.spent.price)
-  // by what was last paid as well, or a cheap repair then a removal would turn Wreckage into gold
-  else refund(world, player, lesserPrice(priceOf(player.picks, building.kind), building.paid), RULES.removeRefund)
+  const { to, price, share } = givenBack(player, building)
+  refund(world, world.players.get(to) ?? player, price, share)
   removeBuilding(world, building)
   return null
 }

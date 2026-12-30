@@ -1,0 +1,124 @@
+// How strong something is, after its Levels, talents, Gear and formation. The server fights with these and the browser shows them.
+// What's only for a moment, such as being slowed, isn't here: systems/stats.ts adds that.
+
+import type { FormationEffects } from '../content/formations.ts'
+import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from '../content/kinds.ts'
+import type { Held } from '../content/gear.ts'
+import { TUNING } from '../content/tuning.ts'
+import { rowOf } from './formation.ts'
+import { gainOf } from './gear.ts'
+import type { Picks } from './talents.ts'
+
+const GROWTH = TUNING.growth
+
+/** Everything that decides it. `level`, `picks` and `gear` are its owner's. */
+export type Strong = {
+  kind: Kind
+  teamLevel: number
+  level: number
+  picks: Picks
+  gear: readonly Pick<Held, 'gear'>[]
+  /** Its Team's, and whether the big monster's boost is on. */
+  trophies: number
+  buffed: boolean
+  /** What its formation does, while that counts. */
+  formation: FormationEffects
+}
+
+const roleOf = (kind: Kind) => (kindOf(kind).shape === 'body' ? bodyOf(kind as BodyKind).role : null)
+
+/** Anything a Tower is: it shoots for itself and isn't the Core. */
+export function isTower(kind: Kind): boolean {
+  const stats = kindOf(kind)
+  return stats.shape === 'building' && stats.attack !== undefined && stats.cost !== undefined
+}
+
+/** A Core's is its Team's size's business, and isn't here. */
+export function healthOf({ kind, teamLevel, level, picks, gear }: Strong): number {
+  const stats = kindOf(kind)
+  if (stats.shape === 'building') {
+    let health = stats.health * (1 + GROWTH.teamBuildingHealth * (teamLevel - 1))
+    if ((isTower(kind) || buildingOf(kind as BuildingKind).ownPass) && picks.includes('strongWalls')) health *= GROWTH.strongWallsHealth
+    return health
+  }
+  const role = roleOf(kind)
+  if (role === 'champion') {
+    let health = stats.health * (1 + GROWTH.championHealth * (level - 1))
+    if (picks.includes('brawler')) health *= GROWTH.brawlerHealth
+    if (picks.includes('thickPlate')) health *= GROWTH.thickPlate
+    health *= 1 + gainOf(gear, 'health')
+    return health
+  }
+  // a turret grows with whoever put it there
+  if (role === 'turret') return stats.health * (1 + GROWTH.championHealth * (level - 1)) * (picks.includes('toughCasing') ? GROWTH.toughCasing : 1)
+  const health = stats.health * (1 + GROWTH.armyHealth * (teamLevel - 1))
+  return role === 'army' && picks.includes('elite') ? health * GROWTH.elite : health
+}
+
+/** Of one hit, before what it's good or bad against. */
+export function damageBy({ kind, teamLevel, level, picks, gear, trophies, buffed }: Strong): number {
+  const damage = kindOf(kind).attack?.damage ?? 0
+  const fromTeam = 1 + GROWTH.teamDamage * (teamLevel - 1)
+  const { trophy, buff } = TUNING.bigMonster
+  const fromTrophies = 1 + trophy.damage * trophies
+  const role = roleOf(kind)
+  if (role === null) return damage * fromTeam * (isTower(kind) && picks.includes('strongWalls') ? GROWTH.strongWallsDamage : 1) * fromTrophies
+  const fromWins = fromTrophies * (buffed ? buff.times : 1)
+  if (role === 'champion') {
+    const sharp = picks.includes('sharpshooter') ? GROWTH.sharpshooterDamage : picks.includes('thornStaff') ? GROWTH.thornStaff : 1
+    return damage * (1 + GROWTH.championDamage * (level - 1)) * sharp * (1 + gainOf(gear, 'damage')) * fromWins
+  }
+  if (role === 'turret') return damage * (1 + GROWTH.championDamage * (level - 1)) * fromWins
+  return damage * fromTeam * (picks.includes('elite') ? GROWTH.elite : 1) * fromWins
+}
+
+/** A monster's grows all match, and the big one's with each that has fallen. */
+export function monsterDamage(kind: BodyKind, seconds: number, fallen: number): number {
+  const damage = bodyOf(kind).attack?.damage ?? 0
+  return kind === 'bigMonster' ? damage * (1 + TUNING.bigMonster.growDamage * fallen) : damage * (1 + seconds / TUNING.monsters.growOver)
+}
+
+export function reachBy({ kind, picks }: Strong): number {
+  const reach = kindOf(kind).attack?.reach ?? 0
+  const champion = roleOf(kind) === 'champion'
+  if (champion && picks.includes('sharpshooter')) return reach + GROWTH.sharpshooterReach
+  if (champion && picks.includes('longBarrel')) return reach + GROWTH.longBarrelReach
+  if (isTower(kind) && picks.includes('strongWalls')) return reach + GROWTH.strongWallsReach
+  return reach
+}
+
+export function splashBy({ kind, picks }: Strong): number {
+  const champion = roleOf(kind) === 'champion'
+  if (champion && picks.includes('brawler')) return GROWTH.brawlerSplash
+  if (champion && picks.includes('heavyMace')) return GROWTH.heavyMaceSplash
+  if (isTower(kind) && picks.includes('frostTowers')) return GROWTH.frostSplash
+  return kindOf(kind).attack?.splash ?? 0
+}
+
+/** How much faster it hits. */
+export function rateBy({ kind, picks, gear, formation }: Strong): number {
+  const role = roleOf(kind)
+  if (role === null) return 1
+  let rate = 1
+  if (rowOf(kind as BodyKind) === 'shooters') rate *= formation.shootersRate ?? 1
+  if (role === 'turret' && picks.includes('rapidTurrets')) rate *= GROWTH.rapidTurrets
+  if (role === 'champion') rate *= 1 + gainOf(gear, 'rate')
+  return rate
+}
+
+/** Pixels a second. */
+export function speedBy({ kind, picks, gear, formation }: Strong): number {
+  const role = roleOf(kind)
+  if (role === null) return 0
+  let now = bodyOf(kind as BodyKind).speed
+  if (role === 'champion' && picks.includes('dash')) now *= GROWTH.dashSpeed
+  if (role === 'champion') now *= 1 + gainOf(gear, 'speed')
+  if (role === 'army' && picks.includes('raiders')) now *= GROWTH.raidersSpeed
+  return now * (formation.speed ?? 1)
+}
+
+/** What this many more Team levels give, in words. Each adds a share of what things begin with. */
+export function teamLevelsGive(levels: number): string {
+  const share = (each: number): string => `+${Math.round(each * levels * 100)}%`
+  return `Units ${share(GROWTH.armyHealth)} health, ${share(GROWTH.teamDamage)} damage. Buildings ${share(GROWTH.teamBuildingHealth)} health. Room for ${TUNING.population.eachTeamLevel * levels} more Units`
+}

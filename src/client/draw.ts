@@ -6,12 +6,13 @@ import type { Item } from '../sim/content/items.ts'
 import { buildingOf, kindOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre, worldSize } from '../sim/map/shape.ts'
+import type { GameMap } from '../sim/map/types.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { effectIn } from '../sim/shared/gear.ts'
 import { hasMark } from '../sim/shared/looks.ts'
 import { buildArea } from '../sim/shared/placement.ts'
 import { addPrice, priced, priceOf } from '../sim/shared/prices.ts'
-import { areaOf, centreOf, hasPorts, indexOf, onGrid, stepFrom, tileUnder, type Dir } from '../sim/shared/tiles.ts'
+import { areaOf, centreOf, DIRS, hasPorts, indexOf, onGrid, stepFrom, tileUnder, type Dir } from '../sim/shared/tiles.ts'
 import type { Seen, View } from '../sim/view.ts'
 import { drawBody } from './body-shapes.ts'
 import { drawBuilding, drawFooting, drawPorts, drawWreck, type BuildingPicture } from './building-shapes.ts'
@@ -19,6 +20,7 @@ import { toWorld, type Camera } from './camera.ts'
 import { mayHandIn, priceText } from './commands.ts'
 import { abilityOf, type Mode } from './controls.ts'
 import type { Backdrop } from './backdrop.ts'
+import { isCamp, patchOf, type Spot } from './details.ts'
 import type { Effects } from './effects.ts'
 import type { Fog } from './fog.ts'
 import type { Ground } from './ground.ts'
@@ -98,6 +100,10 @@ export function drawMatch(g: G, scene: Scene): void {
     drawBuilding(g, { kind, dir, tier, marks, busy: false, look: sideLook(seen.team) }, seen.x, seen.y * SLANT, map.tile, 0)
     g.globalAlpha = 1
   }
+
+  const spot = selection.spot()
+  if (spot) drawSpot(g, map, spot)
+  for (const { id, kind, x, y } of view.remembered) if (selection.has(id)) square(g, { x, y }, (buildingOf(kind).size * map.tile) / 2 + 3, '#ff9a8b')
 
   for (const wreck of view.wrecks) {
     if (!onScreen(wreck)) continue
@@ -253,6 +259,28 @@ function square(g: G, at: Point, half: number, color: string): void {
   g.strokeStyle = color
   g.lineWidth = 3
   g.strokeRect(at.x - half, (at.y - half) * SLANT, half * 2, half * 2 * SLANT)
+}
+
+/** A line round the patch that was clicked, or a Camp's place. */
+function drawSpot(g: G, map: GameMap, spot: Spot): void {
+  const size = map.tile
+  g.strokeStyle = '#6dff9c'
+  g.lineWidth = 3
+  if (isCamp(spot.is)) return ring(g, { x: ((spot.tile % map.width) + 0.5) * size, y: (Math.floor(spot.tile / map.width) + 0.5) * size }, size * 1.5, '#6dff9c')
+  const patch = patchOf(map, spot)
+  g.beginPath()
+  for (const tile of patch) {
+    const at = { x: tile % map.width, y: Math.floor(tile / map.width) }
+    for (const dir of DIRS) {
+      const next = stepFrom(at, dir)
+      if (onGrid(map, next) && patch.has(indexOf(map, next))) continue
+      const x = (at.x + (dir === 0 ? 1 : 0)) * size
+      const y = (at.y + (dir === 1 ? 1 : 0)) * size * SLANT
+      g.moveTo(x, y)
+      g.lineTo(x + (dir % 2 ? size : 0), y + (dir % 2 ? 0 : size * SLANT))
+    }
+  }
+  g.stroke()
 }
 
 /** Its head goes ahead of its feet, which stay where they are. Restore after. */

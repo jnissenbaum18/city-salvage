@@ -89,6 +89,7 @@ export const SIGNS = {
   menu: 'M3 5h18v2.500H3zM3 10.800h18v2.500H3zM3 16.600h18v2.500H3z',
   pause: 'M6 4h4v16H6zM14 4h4v16h-4z',
   play: 'M6 3l15 9-15 9z',
+  rubble: 'M9 3l6 1 3 6-4 4H7L4 9zM2 20l2-5 5 1 2 5zM13 21l2-6 5-1 3 5-2 2z',
   ask: 'M12 2a6 6 0 0 1 6 6c0 4-4.500 4.500-4.500 8h-3c0-5 4.500-5 4.500-8a3 3 0 0 0-6 0H6a6 6 0 0 1 6-6zM10.500 18h3v3.500h-3z',
 } as const
 export type Sign = keyof typeof SIGNS

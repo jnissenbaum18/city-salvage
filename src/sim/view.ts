@@ -4,21 +4,22 @@
 //   once seen     the ground: Nodes, rocks and Camp places, by tile
 //   by sight      whatever stands or moves, how built it is, what's on a Belt or the ground
 //   the Team's    its store of goods, what's inside its buildings, and its Players' Gear (which the other Team sees on a Champion in sight)
-//   the Player's  gold, XP, inventory, population, Rally points, and where they're going
+//   the Player's  gold, XP, inventory, population, Rally points, what removing a building gives back, and where they're going
 
 import { TEAMS, ticks, type EntityId, type PlayerId, type Point, type Side, type TeamId } from './basics.ts'
 import { MADE, type AbilityKind, type Loadout, type Slot } from './content/abilities.ts'
 import type { HeroKind } from './content/heroes.ts'
 import type { CombatTest } from './content/combat-test.ts'
 import type { FormationKind } from './content/formations.ts'
-import { eachGood, type Counts, type Good, type Item } from './content/items.ts'
-import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
+import { eachGood, GOODS, type Counts, type Good, type Item } from './content/items.ts'
+import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Cost, type Kind } from './content/kinds.ts'
 import type { GearId, GearWait, Held } from './content/gear.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { worldSize, type Grid } from './map/shape.ts'
 import type { Land } from './map/types.ts'
 import type { Dir } from './shared/tiles.ts'
+import { givenBack } from './systems/building.ts'
 import { formedAmong, inFormation } from './systems/formations.ts'
 import { toNextLevel } from './systems/rewards.ts'
 import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, speedOfJob, teamLevelOf } from './systems/stats.ts'
@@ -81,6 +82,8 @@ export type Inside = {
   jobs: { id: number; kind: BodyKind; by: PlayerId; left: number; training: boolean }[]
   /** Only its owner is told. */
   rally: Point | null
+  /** Only its owner is told, and only if it's something: what removing it gives back. */
+  back?: Cost
 }
 
 /** What both Teams are told about every Player. Champion deaths are announced, without saying where. */
@@ -339,7 +342,16 @@ function insideOf(world: World, building: Building, viewer: PlayerId): Inside {
       id: job.id, kind: job.kind, by: job.by, left: Math.ceil(job.left / speedOfJob(world, building, job)), training: now.includes(job),
     })),
     rally: building.owner === viewer && building.rally ? rounded(building.rally) : null,
+    ...(building.owner === viewer ? backFrom(world, building) : {}),
   }
+}
+
+function backFrom(world: World, building: Building): { back?: Cost } {
+  const player = world.players.get(building.owner!)!
+  const { to, price, share } = givenBack(player, building)
+  const back: Cost = { gold: Math.floor(price.gold * share) }
+  for (const good of GOODS) if (price[good] * share >= 1) back[good] = Math.floor(price[good] * share)
+  return to === player.id && (back.gold > 0 || Object.keys(back).length > 1) ? { back } : {}
 }
 
 /** Most events kept for one update. A fight bigger than this only loses effects. */
