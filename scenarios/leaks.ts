@@ -402,6 +402,7 @@ export const leaks: Scenarios = {
         if (meet) {
           const scout = champion(world, watching.view.you.player)
           const theirs = addBody(world, 'grunt', actor, acting.view.you.player, { x: scout.x + 100, y: scout.y })
+          theirs.health = theirs.maxHealth = 1e9 // everyone at home hits it
           game.update()
           same('seen on it', watching.view.entities.find(({ id }) => id === theirs.id)?.upgrades, world.players.get(acting.view.you.player)!.upgrades.grunt ?? 0)
         }
