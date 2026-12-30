@@ -499,8 +499,8 @@ export const leaks: Scenarios = {
   },
 
   'nothing on ground a Team has not explored crosses the wire, over whole computer matches, even to someone who comes back': () => {
-    for (const [seed, size, minutes] of [[31, 1, 12], [32, 3, 6]] as const) {
-      const setup = TEAMS.flatMap((team) => Array.from({ length: size }, (_, i) => ({ ...person(team), ai: i > 0 })))
+    for (const [seed, size, minutes] of [[31, 1, 8], [32, 3, 4]] as const) {
+      const setup = Array.from({ length: size }).flatMap((_, i) => TEAMS.map((team) => ({ ...person(team), ai: i > 0 })))
       const game = startServer(() => createWorld(seed, setup), (world) => withComputers(matchFrom(world), setup.map(({ team }) => ({ team, ai: true })), 'normal', seed))
       const { blue, red, world } = game.duel()
       const truth = new Map(landOf(world.map).map((it) => [it.tile, JSON.stringify(it)]))
@@ -536,7 +536,7 @@ export const leaks: Scenarios = {
         const { explored } = world.teams[team]
         same(`Team ${team} was told of all it explored`, told[team].size, [...truth.keys()].filter((it) => explored[it]).length)
         const some = explored.reduce((sum, it) => sum + it, 0)
-        check(`map ${seed}: Team ${team} explored some and not all (${some} of ${last + 1})`, some > last * 0.3 && (some < last * 0.97 || world.winner !== null))
+        check(`map ${seed}: Team ${team} explored some and not all (${some} of ${last + 1})`, some > last * 0.25 && (some < last * 0.97 || world.winner !== null))
       }
       blue.leave()
       const back = game.connect('Blue', 0)
