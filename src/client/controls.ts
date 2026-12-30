@@ -514,6 +514,8 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       else selection.set([thing.id])
       lastClick = { kind: thing.wreck ? `wreck ${thing.kind}` : thing.kind, at: clicked }
       follow(now)
+      // the Core is where the Shop is
+      if (!add && thing.kind === 'core' && thing.team === now.view.you.team && panelsFor(roleOf(now.view)).includes('hero')) controls.toggleShop(true)
     },
     selectBox(from: Point, to: Point, add: boolean): void {
       const now = playing()

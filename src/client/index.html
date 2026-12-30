@@ -329,7 +329,7 @@
   #tree .row:hover .talent, #tree .row:has(:focus-visible) .talent { z-index: 3; }
 
   /* the shop, in the tree's style: a border of gold can be bought, and what's missing is red */
-  #shop { --ware: clamp(46px, 11.5vh, 72px); position: fixed; z-index: 2; left: 50%; top: calc(var(--bar) + 3px); transform: translateX(-50%); padding: 10px 58px 8px; background: linear-gradient(rgba(38,43,49,.97), rgba(16,19,22,.98)); border: 1px solid #5b6470; border-radius: 3px; }
+  #shop { --ware: clamp(46px, 11.5vh, 72px); position: fixed; z-index: 2; left: 50%; top: calc(var(--bar) + 3px); bottom: 1.25rem; height: fit-content; margin-block: auto; transform: translateX(-50%); padding: 10px 58px 8px; background: linear-gradient(rgba(38,43,49,.97), rgba(16,19,22,.98)); border: 1px solid #5b6470; border-radius: 3px; }
   #shop > .close { position: absolute; right: 9px; top: 9px; width: 40px; height: 40px; padding: 0; background: linear-gradient(#2b3037, #14171b); border: 1px solid #4a525c; border-radius: 3px; font-size: 15px; }
   #shop .place { position: absolute; left: 9px; top: 9px; display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid #f2c14e; border-radius: 3px; background: #171a1f; }
   #shop .place img { width: 32px; height: 32px; object-fit: contain; }

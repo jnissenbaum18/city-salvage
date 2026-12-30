@@ -232,6 +232,23 @@ export const client: Scenarios = {
     same('neither', open(), [false, false])
   },
 
+  'a click on your own Core opens the Shop, and one on theirs does not': () => {
+    const it = yard()
+    const known = knownFrom(it.match.view(BLUE), it.world.map)
+    const camera = createCamera()
+    useMap(camera, it.world.map)
+    const controls = createControls({
+      known: () => known, camera, motion: createMotion(), selection: createSelection(), send: () => {}, say: () => {},
+    })
+    for (const team of [1, 0] as const) {
+      const { x, y } = it.world.entities.get(it.world.teams[team].core)!
+      camera.x = x
+      camera.y = y
+      controls.selectAt(toScreen(camera, { x, y }), false)
+      same(`Team ${team}`, controls.shopOpen(), team === 0)
+    }
+  },
+
   "a queue shows what's training, then what waits, with several in a row as one": () => {
     const [me, mate] = [0, 1] as PlayerId[]
     const job = (id: number, kind: BodyKind, by = me!, training = false) => ({ id, kind, by, left: 5, training })
