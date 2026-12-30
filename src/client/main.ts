@@ -4,7 +4,8 @@ import type { ToClient, ToServer } from '../protocol.ts'
 import type { TeamId } from '../sim/basics.ts'
 import { knownFrom, type Known } from '../sim/shared/known.ts'
 import { createBackdrop } from './backdrop.ts'
-import { createCamera, lookAt, useMap } from './camera.ts'
+import { createCamera, keepZoom, lookAt, useMap, widestFor } from './camera.ts'
+import { roleOf } from './panels.ts'
 import { createControls, type Meaning } from './controls.ts'
 import { drawMatch, drawMinimap, type Scene } from './draw.ts'
 import { createDevPanel } from './dev-panel.ts'
@@ -284,6 +285,10 @@ function frame(now: number): void {
   last = now
   const { map, view } = state
   if (!map || !view || !land || !fog || !known) return
+  const zoom = camera.zoom
+  camera.widest = widestFor(roleOf(view)) * map.tile
+  keepZoom(camera)
+  if (camera.zoom !== zoom && !camera.follow) lookAt(camera, camera)
   input.scroll(seconds, now)
   hud.tick(now)
   if (camera.follow) centreOnChampion()
