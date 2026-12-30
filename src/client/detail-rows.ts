@@ -59,7 +59,7 @@ export function numberRow(known: Known, it: Seen): HTMLElement {
   return el('div', 'numbers',
     chip('heart', it.team === null ? `${it.health}%` : String(it.health), 'Health', ['health'], () => [
       el('span', '', it.team === null ? `${it.health}% left` : `${it.health} of ${it.maxHealth}`),
-      it.barrier ? el('span', '', `and a shield that takes ${it.barrier}`) : null,
+      it.barrier ? el('span', '', `and a barrier that takes ${it.barrier}`) : null,
     ]),
     attack ? chip('sword', String(Math.round(damage)), 'Damage', ['damage', 'attack speed', 'burst'], () => [
       el('span', '', `${Math.round(damage)} a hit, every ${oneDecimal(every)}s: ${oneDecimal(damage / every)} a second`),

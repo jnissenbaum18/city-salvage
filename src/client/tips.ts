@@ -27,7 +27,7 @@ export function createTips(box: HTMLElement) {
 
   const under = (target: EventTarget | null): Element | null => (target instanceof Element ? target.closest('[data-tip]') : null)
 
-  /** Clear of the whole panel it belongs to, on the side with the map. `data-tips` on a panel says which. */
+  /** Clear of the whole panel it belongs to, on the side with the map. `data-tips` on a panel says which. In a wide one it's beside what's pointed at. */
   function place(from: Element): void {
     const panel = from.closest<HTMLElement>('[data-tips]')
     const side = panel?.dataset['tips']
@@ -39,6 +39,10 @@ export function createTips(box: HTMLElement) {
     if (side === 'below') y = all.bottom + GAP
     if (side === 'right') {
       x = all.right + GAP
+      y = at.top
+    }
+    if (side === 'beside') {
+      x = at.right + GAP + width > innerWidth - 4 ? at.left - GAP - width : at.right + GAP
       y = at.top
     }
     if (side === 'left') {

@@ -29,7 +29,7 @@ export function giveGear(world: World, player: Player, gear: GearId, paid = 0): 
   return null
 }
 
-/** With the parts it holds, and paying for the rest at once. */
+/** With the parts it holds, which it has to have. */
 export function buyGear(world: World, player: Player, gear: GearId): string | null {
   const shopper = shopperOf(world, player)
   const why = whyNotGear(shopper, gear)

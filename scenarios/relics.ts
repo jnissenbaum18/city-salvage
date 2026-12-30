@@ -267,7 +267,7 @@ export const relics: Scenarios = {
     same('nothing', champion(it.world, 0).maxHealth, bodyOf('champion').health)
     for (const gear of ['redGrip', 'twinBlade', 'guardPlate'] as const) same(gear, giveGear(it.world, it.player(), gear), null)
     check('no fourth', giveGear(it.world, it.player(), 'stepBoots') !== null)
-    same('the browser counts it too', whyNotGear(shopperFrom(knownFrom(it.match.view(BLUE), it.world.map)), 'stepBoots'), `You can only hold ${SHOP.holds}. Combine or sell some first`)
+    same('the browser counts it too', whyNotGear(shopperFrom(knownFrom(it.match.view(BLUE), it.world.map)), 'quickBand'), `You can only hold ${SHOP.holds}. Combine or sell some first`)
     same('and still carried', it.player().relics, 1)
   },
 
@@ -316,6 +316,7 @@ export const relics: Scenarios = {
     Object.assign(world.teams[0].goods, { planks: 200, iron: 200, plates: 50, weapons: 50, steel: 0 })
     for (const id of [0, 1]) {
       it.player(id).gold = 9000
+      for (const gear of ['redGrip', 'guardPlate'] as const) giveGear(it.world, it.player(id), gear)
       same('without steel', it.ask({ type: 'buyGear', gear: 'emberShell' }, id), [])
     }
     same('no steel used', world.teams[0].goods.steel, 0)

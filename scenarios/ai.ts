@@ -4,8 +4,7 @@ import { distance, TEAMS, ticks, TICKS_PER_SECOND, type EntityId, type PlayerId,
 import { levelFor, playsRoles, withComputers } from '../src/ai/computers.ts'
 import { DIFFICULTY } from '../src/ai/tuning.ts'
 import { setUpPlayers, startMatch } from '../src/server/matches.ts'
-import { kinOf } from '../src/client/shop.ts'
-import { isFound, SUGGESTED } from '../src/sim/content/gear.ts'
+import { GEAR, isFound, SUGGESTED, type GearId } from '../src/sim/content/gear.ts'
 import { BODIES, bodyOf, BUILDINGS } from '../src/sim/content/kinds.ts'
 import { BIG_MAP } from '../src/sim/content/map.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
@@ -13,6 +12,7 @@ import { worldSize } from '../src/sim/map/shape.ts'
 import { matchFrom, type Match } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
 import { priced } from '../src/sim/shared/prices.ts'
+import { stepsTo } from '../src/sim/shared/shop.ts'
 import { hasPorts, surveyOf, tilesOf } from '../src/sim/shared/tiles.ts'
 import { addBuilding, createWorld, footprint, type Body, type Building, type Entity, type World } from '../src/sim/world.ts'
 import { check, person, same, startServer, type Scenarios } from './harness.ts'
@@ -122,10 +122,22 @@ export const ai: Scenarios = {
     const { gear: held, hero } = world.players.get(0 as PlayerId)!
     // it may have found a weak Relic by now, which nobody buys
     const gear = held.filter((it) => !isFound(it.gear))
-    const { parts } = kinOf(SUGGESTED[hero][0]!)
-    check(`it has ${gear.map((it) => it.gear).join() || 'nothing'}`, gear.length > 0 && gear.every((it) => parts.has(it.gear) || it.gear === SUGGESTED[hero][0]))
+    const parts = new Set(stepsTo([], SUGGESTED[hero][0]!))
+    check(`it has ${gear.map((it) => it.gear).join() || 'nothing'}`, gear.length > 0 && gear.every((it) => parts.has(it.gear)))
     // every one it holds was made of no more than its parts
     check('no Order it could have known was hopeless', buys() <= gear.length * 7 + 2)
+  },
+
+  'with no place left for the parts of its next piece, it sells a weak Relic and goes on': () => {
+    const world = createWorld(3, [bot(0), bot(1)])
+    const me = world.players.get(0 as PlayerId)!
+    const [first, second] = GEAR[SUGGESTED[me.hero][0]!].from
+    me.gear = (['weakRelic', 'weakRelic', first, GEAR[second!].from[0]] as GearId[]).map((gear) => ({ gear, paid: 0 }))
+    me.gold = 1000
+    const { run } = play(world, undefined, 3)
+    run(20)
+    const now = me.gear.map(({ gear }) => gear)
+    check(`one sold: ${now.join()}`, now.filter((it) => it === 'weakRelic').length < 2 && now.length >= 3)
   },
 
   'without a Barracks it trains at the Core, but keeps what a Barracks costs, and never waits behind anyone': () => {

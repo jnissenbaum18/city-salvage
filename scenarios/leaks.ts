@@ -513,7 +513,7 @@ export const leaks: Scenarios = {
       const { blue, red, world } = game.duel()
       world.players.get(0 as PlayerId)!.gold = 2000
       if (shops) {
-        for (const gear of ['sharpEdge', 'quickBand', 'stepBoots'] as const) blue.say({ type: 'order', order: { type: 'buyGear', gear } })
+        for (const gear of ['sharpEdge', 'quickBand', 'quickBand', 'stepBoots'] as const) blue.say({ type: 'order', order: { type: 'buyGear', gear } })
         blue.say({ type: 'order', order: { type: 'sellGear', gear: 'sharpEdge' } })
         blue.say({ type: 'order', order: { type: 'pressGear', button: 'jump', to: MIDDLE } })
       }
