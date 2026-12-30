@@ -258,6 +258,14 @@ export const TUNING = {
     /** Up to here needs no Forge. */
     withoutForge: 1,
   },
+  /** Gear and Relics (content/relics.ts) are bought and sold with a Champion this near its Core. */
+  shop: {
+    within: 260,
+    /** How many Relics a Champion holds. Gear has places of its own. */
+    holds: 6,
+    /** The share of what was paid that selling one gives back. */
+    sellsFor: 0.5,
+  },
   loot: 8,
   healer: { below: 0.97, walksFor: 300, closeBy: 0.7 },
   kite: { unless: 0.15, meleeReach: 100, within: 120, step: 30 },

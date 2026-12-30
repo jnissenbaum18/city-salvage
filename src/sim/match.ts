@@ -4,8 +4,8 @@ import { TEAMS, type PlayerId } from './basics.ts'
 import type { CombatTest } from './content/combat-test.ts'
 import { TUNING } from './content/tuning.ts'
 import type { GameMap } from './map/types.ts'
-import { applyOrder, orderKey, withoutOverruled, type Order } from './orders.ts'
-import { moves, tickFlying } from './systems/abilities.ts'
+import { applyOrder, movesChampion, orderKey, withoutOverruled, type Order } from './orders.ts'
+import { tickFlying } from './systems/abilities.ts'
 import { tickBehavior } from './systems/behavior.ts'
 import { finishSites, tickSelfRepair } from './systems/building.ts'
 import { tickChampions, tickMedics, tickRaiders } from './systems/champions.ts'
@@ -88,7 +88,7 @@ export function matchFrom(world: World): Match {
           for (const player of players) {
             if ((player.team === world.tick % 2) !== first) continue
             for (const order of given.get(player.id)!)
-              if ((order.type === 'cast' && moves(player, order.slot)) === dashes) queue.push([player.id, order])
+              if (movesChampion(player, order) === dashes) queue.push([player.id, order])
           }
         }
       }

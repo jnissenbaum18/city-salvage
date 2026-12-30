@@ -6,6 +6,7 @@ import { ABILITIES, CHANGES, isMade, MADE, madeFor, type MadeKind, type Slot } f
 import { HERO, HEROES, type HeroKind } from '../src/sim/content/heroes.ts'
 import { bodyOf, type BodyKind } from '../src/sim/content/kinds.ts'
 import { HERO_TREES, stepsOf, type TalentId } from '../src/sim/content/talents.ts'
+import { RELICS } from '../src/sim/content/relics.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { damageOf, maxHealthOf, reachOf, sightOf } from '../src/sim/systems/stats.ts'
@@ -48,8 +49,9 @@ export const heroes: Scenarios = {
       same(`${hero} is a Champion`, bodyOf(hero).role, 'champion')
     }
     same('no two alike', new Set(HEROES.map((hero) => JSON.stringify(bodyOf(hero)))).size, HEROES.length)
-    const used = HEROES.flatMap((hero) => [HERO[hero].q, HERO[hero].w, ...HERO[hero].e, ...HERO[hero].r])
-    same('every ability is someone\'s, once', [...used].sort(), Object.keys(ABILITIES).sort())
+    const used: string[] = HEROES.flatMap((hero) => [HERO[hero].q, HERO[hero].w, ...HERO[hero].e, ...HERO[hero].r])
+    for (const { ability } of Object.values(RELICS)) if (ability) used.push(ability)
+    same('every ability is someone\'s or a Relic\'s, once', [...used].sort(), Object.keys(ABILITIES).sort())
   },
 
   'every talent that changes an ability does': () => {

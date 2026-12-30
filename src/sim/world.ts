@@ -7,6 +7,7 @@ import { abilitiesFor, HERO, type HeroKind } from './content/heroes.ts'
 import { eachGood, type Counts, type Good, type Item } from './content/items.ts'
 import { bodyOf, buildingOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
 import type { CampKind } from './content/map.ts'
+import type { Held, RelicId } from './content/relics.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { generateMap } from './map/generate.ts'
@@ -183,8 +184,11 @@ export type Player = {
   /** To spend on talents. */
   points: number
   picks: TalentId[]
+  /** Gear, Relics and the inventory outlive the Champion. */
   gear: Record<GearKind, number>
-  /** It outlives the Champion. */
+  relics: Held[]
+  /** The tick each Relic's ability is ready. It outlasts selling the Relic, or buying it back would skip the wait. */
+  relicReady: Partial<Record<RelicId, number>>
   inventory: Counts
   /** Where their new Army Units go. */
   rally: Point
@@ -410,6 +414,8 @@ export function createWorld(
       points: 1,
       picks: [],
       gear: { weapon: 0, armor: 0 },
+      relics: [],
+      relicReady: {},
       inventory: {},
       champion: 0 as EntityId,
       rally: fromCore(world, team, TUNING.rally.ahead, TUNING.rally.aside[place]!),

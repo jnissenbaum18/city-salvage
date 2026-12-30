@@ -2,13 +2,9 @@
 
 import { kindOf } from '../sim/content/kinds.ts'
 import { BRANCHES, BRANCH_NAMES, stepsOf, type Branch, type TalentId } from '../sim/content/talents.ts'
-import { TUNING } from '../sim/content/tuning.ts'
 import type { Known } from '../sim/shared/known.ts'
-import { GEAR, gearPrice, whyShort, type GearKind } from '../sim/shared/prices.ts'
 import { stepsIn, whyNotBuy, type Picks } from '../sim/shared/talents.ts'
-import { priceText } from './commands.ts'
 import { button, createPanel, el } from './dom.ts'
-import { itemPicture } from './item-shapes.ts'
 import { ownerLook, type Look } from './look.ts'
 import { isSimple } from './stamps.ts'
 import { signOf, svg, talentPicture, type Sign } from './talent-icons.ts'
@@ -49,7 +45,7 @@ function place(made: HTMLElement, { x, y }: Point, height: number): HTMLElement 
   return made
 }
 
-export function createTree(box: HTMLElement, buy: (id: TalentId) => void, buyGear: (gear: GearKind) => void, close: () => void) {
+export function createTree(box: HTMLElement, buy: (id: TalentId) => void, close: () => void) {
   const show = createPanel(box)
   let shown: Branch | null = null
 
@@ -130,42 +126,16 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, buyGea
     }))
   }
 
-  const hasForge = ({ buildings, view }: Known): boolean => buildings.some((it) => it.kind === 'forge' && it.team === view.you.team && it.built)
-
-  /** Your Champion's sword and armor, until the Hero's shop sells them. */
-  function gear(known: Known): HTMLElement {
-    const { you, base } = known.view
-    return el('div', 'gear', ...GEAR.map((kind) => {
-      const name = kind === 'weapon' ? 'Weapon' : 'Armor'
-      const level = you.gear[kind]
-      const price = gearPrice(kind, level)
-      const why = !price ? null : level >= TUNING.gear.withoutForge && !hasForge(known) ? 'Needs a Forge, an Engineer building' : whyShort(you.gold, base, price)
-      const gains = `+${Math.round(TUNING.gear.eachLevel * 100)}% ${kind === 'weapon' ? 'damage' : 'health'}`
-      const made = button(!price ? 'got' : why ? 'far' : 'can', () => { if (price) buyGear(kind) })
-      const picture = el('img')
-      picture.alt = ''
-      picture.src = itemPicture(kind === 'weapon' ? 'weapons' : 'plates')
-      const about = price ? [el('b', '', `${name} ${level + 1}`), el('span', '', `${gains}. ${priceText(price)}`), why ? el('em', '', why) : null] : [el('b', '', `${name} ${level}`), el('span', '', 'The best there is')]
-      made.append(picture, el('i', '', String(level)), el('span', 'tip', ...about))
-      made.dataset['gear'] = kind
-      made.setAttribute('aria-label', price ? `${name} ${level + 1}: ${gains}, for ${priceText(price)}. ${why ?? ''}` : `${name} ${level}, the best`)
-      return made
-    }))
-  }
-
   function draw(known: Known): void {
     const branch = branchOf(known)
-    const { you, base } = known.view
+    const { you } = known.view
     const look = ownerLook(known.view, you.team, known.me.id)
     const focused = box.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset['talent'] : undefined
-    show([branch, you.points, known.me.picks, known.me.hero, look, isSimple(), you.gear, hasForge(known), GEAR.map((kind) => {
-      const price = gearPrice(kind, you.gear[kind])
-      return price && whyShort(you.gold, base, price)
-    })], () => {
+    show([branch, you.points, known.me.picks, known.me.hero, look, isSimple()], () => {
       const shut = button('close', close, '✕')
       shut.title = 'Close (Tab)'
       shut.setAttribute('aria-label', 'Close')
-      return [pointsLeft(known), tabs(known, branch), shut, tree(known, branch, look), branch === 'hero' ? gear(known) : null]
+      return [pointsLeft(known), tabs(known, branch), shut, tree(known, branch, look)]
     })
     // someone using the keyboard stays where they were
     if (focused && !box.contains(document.activeElement)) box.querySelector<HTMLElement>(`[data-talent="${focused}"]`)?.focus()

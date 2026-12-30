@@ -16,7 +16,7 @@ import { drawBody } from './body-shapes.ts'
 import { drawBuilding, drawFooting, drawPorts, drawWreck, type BuildingPicture } from './building-shapes.ts'
 import { toWorld, type Camera } from './camera.ts'
 import { mayHandIn, priceText } from './commands.ts'
-import type { Mark, Mode } from './controls.ts'
+import { abilityOf, type Mark, type Mode } from './controls.ts'
 import type { Backdrop } from './backdrop.ts'
 import type { Effects } from './effects.ts'
 import type { Fog } from './fog.ts'
@@ -130,7 +130,7 @@ export function drawMatch(g: G, scene: Scene): void {
       continue
     }
     if (stats.attack && stats.role !== 'monster' && !entity.gear?.weapon) weapon(g, at, entity.facing, stats.role === 'champion')
-    drawBody(g, entity.kind as BodyKind, ownerLook(view, entity.team, entity.owner), entity.tier, entity.marks, at.x, at.y * SLANT, entity.gear)
+    drawBody(g, entity.kind as BodyKind, ownerLook(view, entity.team, entity.owner), entity.tier, entity.marks, at.x, at.y * SLANT, entity.gear, entity.relics)
   }
 
   drawFlying(g, scene)
@@ -383,7 +383,7 @@ function drawAim(g: G, scene: Scene): void {
   const { view } = known
   if (mode.aim === 'cast') {
     const champion = known.champion
-    const kind = view.you.abilities[mode.slot]
+    const kind = abilityOf(view, mode.by)
     if (!champion || !kind) return
     ring(g, motion.position(champion, now), furthestOf(kind, known.me.picks), 'rgba(255,255,255,.6)')
     return

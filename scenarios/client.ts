@@ -21,6 +21,7 @@ import type { Order } from '../src/sim/orders.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
 import { whyNotBuy } from '../src/sim/shared/talents.ts'
+import { giveRelic } from '../src/sim/systems/shop.ts'
 import { check, person, same, type Scenarios } from './harness.ts'
 import { BLUE, yard } from './yard.ts'
 
@@ -159,6 +160,43 @@ export const client: Scenarios = {
       controls.train('grunt', false)
     }
     same('where', sent.map((order) => order.type === 'train' && (order.at ?? null)), [null, core, barracks.id, null])
+  },
+
+  "Shift and a letter uses the Relic with that key, and means what it always did without one": () => {
+    const it = yard()
+    const known = () => knownFrom(it.match.view(BLUE), it.world.map)
+    const sent: Order[] = []
+    const said: string[] = []
+    const controls = createControls({
+      known, camera: createCamera(), motion: createMotion(), selection: createSelection(), send: (order) => void sent.push(order), say: (text) => void said.push(text),
+    })
+    const mouse = { x: 400, y: 300 }
+    same('not held', [controls.relicLetter('q', mouse), sent.length], [false, 0])
+    for (const relic of ['flask', 'blinkStone'] as const) giveRelic(it.world, it.player(), relic, 0)
+    same('held', [controls.relicLetter('q', mouse), controls.relicLetter('e', mouse), controls.relicLetter('w', mouse)], [true, true, false])
+    same('used', sent.map((order) => order.type === 'useRelic' && order.relic), ['flask', 'blinkStone'])
+    it.player().relicReady.flask = it.world.tick + 100
+    controls.relicLetter('q', mouse)
+    same('it has to wait', [sent.length, said.length], [2, 1])
+    controls.castButton('blinkStone')
+    same('its button asks where', controls.mode(), { aim: 'cast', by: 'blinkStone' })
+  },
+
+  'the shop and the talent tree are never open at once': () => {
+    const it = yard()
+    const known = knownFrom(it.match.view(BLUE), it.world.map)
+    const controls = createControls({
+      known: () => known, camera: createCamera(), motion: createMotion(), selection: createSelection(), send: () => {}, say: () => {},
+    })
+    const open = () => [controls.treeOpen(), controls.shopOpen()]
+    controls.toggleTree()
+    controls.toggleShop()
+    same('the shop', open(), [false, true])
+    controls.toggleTree()
+    same('the tree', open(), [true, false])
+    controls.toggleShop()
+    controls.cancel()
+    same('neither', open(), [false, false])
   },
 
   "a queue shows what's training, then what waits, with several in a row as one": () => {

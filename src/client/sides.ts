@@ -11,6 +11,7 @@ import type { Order } from '../sim/orders.ts'
 import type { PublicPlayer } from '../sim/view.ts'
 import { button, createPanel, el, type Child } from './dom.ts'
 import { BRANCH_COLOR, ownerLook } from './look.ts'
+import { carriedRow } from './relic-pictures.ts'
 
 const GIFT = 50
 
@@ -77,8 +78,10 @@ export function createSides(foesBox: HTMLElement, matesBox: HTMLElement, todoBox
     const canGive = view.you.gold >= GIFT
     showMates([mates, canGive, mates.map((player) => (player.respawnAt === null ? 0 : seconds))], () => [
       el('h4', '', 'Your teammates'),
-      ...mates.map((player) =>
-        row(known, player, button(canGive ? 'give' : 'give off', () => send({ type: 'gift', player: player.id, gold: GIFT }), `Give ${GIFT}`))),
+      ...mates.flatMap((player) => [
+        row(known, player, button(canGive ? 'give' : 'give off', () => send({ type: 'gift', player: player.id, gold: GIFT }), `Give ${GIFT}`)),
+        carriedRow(player),
+      ]),
     ])
 
     const everyone = [...mates, known.me]

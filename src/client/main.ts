@@ -216,7 +216,7 @@ const input = listen(canvas, minimap, camera, {
   controls,
   centre: findChampion,
   playing: () => state.view !== null,
-  mayEdgeScroll: () => settings.get().edgeScrolling && !menu.isOpen() && !controls.treeOpen(),
+  mayEdgeScroll: () => settings.get().edgeScrolling && !menu.isOpen() && !controls.treeOpen() && !controls.shopOpen(),
   togglePause,
   toggleHelp: () => { help.hidden = !help.hidden },
   buy: (choice) => { if (known) hud.buy(known, choice) },

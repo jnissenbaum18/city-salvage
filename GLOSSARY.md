@@ -91,8 +91,16 @@ The Player who gets the kept half of an XP reward: the owner of the building tha
 _Avoid_: Item owner, producer tag
 
 **Gear**:
-A Champion's weapon and armor levels.
+A Champion's weapon and armor levels: the best the Shop has. They cost goods as well as gold, have places of their own, and can't be sold.
 _Avoid_: Items, loadout
+
+**Relic**:
+Something that makes a Champion stronger, bought with gold at the Shop. A Champion holds up to six, one of each, and keeps them when it dies. A few have an ability of their own.
+_Avoid_: Item (that's what a Belt carries), artifact, trinket, Gear (that's the weapon and armor)
+
+**Shop**:
+Where Gear and Relics are bought, and Relics sold. It's at a Team's own Core, for a Champion beside it, and can be looked at from anywhere.
+_Avoid_: Store (that's a Team's goods), market
 
 **Trophy**:
 A Team-wide damage bonus for killing the big monster with a Champion nearby.

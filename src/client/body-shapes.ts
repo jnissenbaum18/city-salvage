@@ -2,11 +2,13 @@
 // Team colors never change, and neither does the rough outline, so a Grunt always reads as a Grunt.
 
 import { bodyOf, type BodyKind } from '../sim/content/kinds.ts'
+import type { RelicId } from '../sim/content/relics.ts'
 import type { TalentId } from '../sim/content/talents.ts'
 import { hasMark } from '../sim/shared/looks.ts'
 import { bulwark, longshot, mender, mortar, tinker, turret } from './hero-shapes.ts'
 import type { Look } from './look.ts'
 import { block, dot, drum, flag, polygon, shade, stroke, type G } from './paint.ts'
+import { drawRelics } from './relic-pictures.ts'
 import { stamp, type Box } from './stamps.ts'
 
 const SKIN = '#f0c9a0'
@@ -294,8 +296,11 @@ const boxOf = (kind: BodyKind): Box => {
   return role === 'champion' ? HERO : radius > 12 ? BIG : UNIT
 }
 
-export function drawBody(g: G, kind: BodyKind, look: Look, tier: number, marks: number, x: number, base: number, gear: Gear = NO_GEAR): void {
+export function drawBody(g: G, kind: BodyKind, look: Look, tier: number, marks: number, x: number, base: number, gear: Gear = NO_GEAR, relics: readonly RelicId[] = []): void {
   const shown = bodyOf(kind).role === 'champion' ? gradeOf(tier) : tier
-  const key = `${kind} ${look.color} ${shown} ${marks} ${gear.weapon} ${gear.armor}`
-  stamp(g, key, boxOf(kind), 1.2, (to) => PAINTERS[kind](to, look, (id) => hasMark(kind, marks, id), tier, gear), x, base)
+  const key = `${kind} ${look.color} ${shown} ${marks} ${gear.weapon} ${gear.armor} ${[...relics].sort()}`
+  stamp(g, key, boxOf(kind), 1.2, (to) => {
+    PAINTERS[kind](to, look, (id) => hasMark(kind, marks, id), tier, gear)
+    drawRelics(to, relics)
+  }, x, base)
 }

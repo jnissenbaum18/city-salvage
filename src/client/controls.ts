@@ -1,9 +1,10 @@
 // What clicks and keys mean, given what's selected and what's being aimed or placed.
 
 import { TICKS_PER_SECOND, type EntityId, type Point } from '../sim/basics.ts'
-import { ABILITIES, type Slot } from '../sim/content/abilities.ts'
+import { ABILITIES, type AbilityKind, type Slot } from '../sim/content/abilities.ts'
 import { ITEMS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { buildingOf, placedBy, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
+import { RELICS, type RelicId } from '../sim/content/relics.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import { priceOf, whyShort } from '../sim/shared/prices.ts'
@@ -11,8 +12,8 @@ import type { Known, KnownStanding } from '../sim/shared/known.ts'
 import { indexOf, onGrid, tileUnder } from '../sim/shared/tiles.ts'
 import { whyLocked } from '../sim/shared/talents.ts'
 import { insideMap, toWorld, type Camera } from './camera.ts'
-import type { Seen } from '../sim/view.ts'
-import { holdsThings, mayHandIn, MENU_KEYS, offersFor, WALL_KEY, type MenuName } from './commands.ts'
+import type { Seen, View } from '../sim/view.ts'
+import { holdsThings, mayHandIn, MENU_KEYS, offersFor, RELIC_KEYS, WALL_KEY, type MenuName } from './commands.ts'
 import { bodyRole } from './look.ts'
 import type { Motion } from './motion.ts'
 import { extendDrag, preview, startPlacing, turnNow, turnPlacing, type Placing } from './placing.ts'
@@ -20,7 +21,7 @@ import { thingAt, type Selection } from './selection.ts'
 
 export type Mode =
   | { aim: 'attackMove' }
-  | { aim: 'cast'; slot: Slot }
+  | { aim: 'cast'; by: Slot | RelicId }
   | { aim: 'rally' }
   | { aim: 'remove' }
   | { aim: 'place'; placing: Placing }
@@ -38,6 +39,13 @@ type Uses = {
   say(text: string, bad?: boolean): void
 }
 
+const isRelic = (by: Slot | RelicId): by is RelicId => Object.hasOwn(RELICS, by)
+const holds = ({ you }: View, relic: RelicId): boolean => you.relics.some((held) => held.relic === relic)
+
+/** The Champion's own, or that of a Relic it holds. */
+export const abilityOf = (view: View, by: Slot | RelicId): AbilityKind | null =>
+  isRelic(by) ? ((holds(view, by) && RELICS[by].ability) || null) : view.you.abilities[by]
+
 const DOUBLE_CLICK_MS = 350
 const SEVERAL = 5
 
@@ -45,6 +53,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
   let mode: Mode = null
   let menu: MenuName | null = null
   let treeOpen = false
+  let shopOpen = false
   let mark: Mark | null = null
   let lastClick = { kind: '', at: 0 }
   /** Asked for in this drag. */
@@ -68,20 +77,20 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     return onGrid(now.map, tile) ? now.standingOn(indexOf(now.map, tile)) : null
   }
 
-  function cast(slot: Slot, to: Point): void {
+  function cast(by: Slot | RelicId, to: Point): void {
     const now = playing()
     if (!now) return
     mode = null
-    if (notReady(now, slot)) return
-    send({ type: 'cast', slot, to })
+    if (notReady(now, by)) return
+    send(isRelic(by) ? { type: 'useRelic', relic: by, to } : { type: 'cast', slot: by, to })
   }
 
   /** Why it can't be cast now, said, so that nobody is asked where to aim it. */
-  function notReady(now: Known, slot: Slot): boolean {
+  function notReady(now: Known, by: Slot | RelicId): boolean {
     const { view } = now
-    const ability = view.you.abilities[slot]
-    const wait = view.you.ready[slot] - view.tick
-    if (!ability) say(`${slot.toUpperCase()} needs a Hero talent (Tab)`, true)
+    const ability = abilityOf(view, by)
+    const wait = (isRelic(by) ? (view.you.relicReady[by] ?? 0) : view.you.ready[by]) - view.tick
+    if (!ability) say(isRelic(by) ? `You don't have the ${RELICS[by].name}` : `${by.toUpperCase()} needs a Hero talent (Tab)`, true)
     else if (!now.champion) say('Your Champion is down', true)
     else if (wait > 0) say(`${ABILITIES[ability].name} is ready in ${Math.ceil(wait / TICKS_PER_SECOND)}s`, true)
     else return false
@@ -171,6 +180,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     mark: (): Mark | null => mark,
     menu: (): MenuName | null => menu,
     treeOpen: (): boolean => treeOpen,
+    shopOpen: (): boolean => shopOpen,
     /** The building whose inside is open: one of your Team's, picked alone, that holds things. */
     opened(): Seen | null {
       const now = playing()
@@ -181,16 +191,23 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     },
     toggleTree(open = !treeOpen): void {
       treeOpen = open && playing() !== null
+      if (treeOpen) shopOpen = false
+    },
+    toggleShop(open = !shopOpen): void {
+      shopOpen = open && playing() !== null
+      if (shopOpen) treeOpen = false
     },
     reset(): void {
       mode = null
       menu = null
       treeOpen = false
+      shopOpen = false
       removed = null
     },
     /** Esc: the nearest thing open. */
     cancel(): void {
       if (treeOpen) treeOpen = false
+      else if (shopOpen) shopOpen = false
       else if (mode) {
         mode = null
         removed = null
@@ -366,7 +383,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       const to = place(pointer)
       switch (mode.aim) {
         case 'cast':
-          cast(mode.slot, to)
+          cast(mode.by, to)
           break
         case 'rally':
           send({ type: 'rally', to })
@@ -471,21 +488,28 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       mode = null
     },
     /** From a key: at the pointer, at once. */
-    castAt(slot: Slot, pointer: Point | null): void {
+    castAt(by: Slot | RelicId, pointer: Point | null): void {
       const now = playing()
-      if (!now || notReady(now, slot)) return
-      const ability = now.view.you.abilities[slot]
+      if (!now || notReady(now, by)) return
+      const ability = abilityOf(now.view, by)
       // with the pointer off the map, ask where
-      if (ability && ABILITIES[ability].aimed && !pointer) mode = { aim: 'cast', slot }
-      else cast(slot, pointer ? place(pointer) : { x: 0, y: 0 })
+      if (ability && ABILITIES[ability].aimed && !pointer) mode = { aim: 'cast', by }
+      else cast(by, pointer ? place(pointer) : { x: 0, y: 0 })
     },
     /** From its button: those that go somewhere ask where first. */
-    castButton(slot: Slot): void {
+    castButton(by: Slot | RelicId): void {
       const now = playing()
-      if (!now || notReady(now, slot)) return
-      const ability = now.view.you.abilities[slot]
-      if (ability && ABILITIES[ability].aimed) mode = { aim: 'cast', slot }
-      else cast(slot, { x: 0, y: 0 })
+      if (!now || notReady(now, by)) return
+      const ability = abilityOf(now.view, by)
+      if (ability && ABILITIES[ability].aimed) mode = { aim: 'cast', by }
+      else cast(by, { x: 0, y: 0 })
+    },
+    /** Shift and a letter. False without the Relic it's for, so that the letter means what it always does. */
+    relicLetter(key: string, pointer: Point | null): boolean {
+      const now = playing()
+      const relic = now?.view.you.relics.find((held) => RELIC_KEYS[held.relic] === key)?.relic
+      if (relic) controls.castAt(relic, pointer)
+      return relic !== undefined
     },
   }
   return controls

@@ -1,13 +1,15 @@
 // The panels of a match: your Champion, abilities, what's selected, the commands, messages, and the end.
 
 import { TICKS_PER_SECOND, type PlayerId } from '../sim/basics.ts'
-import { ABILITIES, isMade, madeFor, SLOTS, type Slot } from '../sim/content/abilities.ts'
+import { ABILITIES, SLOTS, type Slot } from '../sim/content/abilities.ts'
 import { countOf, GOODS, ITEMS, ITEM_NAMES, type Counts } from '../sim/content/items.ts'
 import { bodyOf, buildingOf, kindOf, type BuildingKind } from '../sim/content/kinds.ts'
+import { RELICS } from '../sim/content/relics.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { addPrice, priced, repairPrice } from '../sim/shared/prices.ts'
+import { waitOf } from '../sim/shared/relics.ts'
 import type { Inside, Seen, View } from '../sim/view.ts'
 import { offersFor, priceText, queueOf, recipeText, usedBy, type Offer } from './commands.ts'
 import type { Controls, Mode } from './controls.ts'
@@ -15,7 +17,9 @@ import { createBags } from './bags.ts'
 import { button, createPanel, el, find, type Child } from './dom.ts'
 import { createTrainingStrip } from './training.ts'
 import { TEAM_LOOK } from './look.ts'
+import { carriedRow, relicAbout, relicKey, relicPicture, secondsLeft } from './relic-pictures.ts'
 import type { Selection } from './selection.ts'
+import { canShop, createShop } from './shop.ts'
 import { createSides } from './sides.ts'
 import { createTree } from './tree.ts'
 
@@ -92,12 +96,17 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
   const tree = createTree(
     find('tree'),
     (talent) => send({ type: 'talent', talent }),
-    (gear) => send({ type: 'gear', gear }),
     () => {
       controls.toggleTree(false)
       changed()
     },
   )
+  const shop = createShop(find('shop'), send, () => {
+    controls.toggleShop(false)
+    changed()
+  })
+  const relicsBox = find('relics')
+  const showRelics = createPanel(relicsBox)
   const showTalentsButton = createPanel(talents)
   const bags = createBags({ controls, send, changed })
   const showTraining = createTrainingStrip(find('training'), (id) => {
@@ -247,7 +256,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     }
     const tick = Math.floor(view.tick / TICKS_PER_SECOND)
     const locked = chosen.some((entity) => entity.inside?.lockedUntil)
-    showSelected([chosen.map((e) => [e.id, e.health, e.maxHealth, e.built, e.inside]), view.you.player, locked ? tick : 0, bags.dragging(), chosen.length === 1 && controls.opened() ? view.base : null], (): Child[] => {
+    showSelected([chosen.map((e) => [e.id, e.health, e.maxHealth, e.built, e.inside, e.gear, e.relics]), view.you.player, locked ? tick : 0, bags.dragging(), chosen.length === 1 && controls.opened() ? view.base : null], (): Child[] => {
       if (chosen.length > 1) {
         const counts = new Map<string, number>()
         for (const { kind } of chosen) counts.set(kindOf(kind).name, (counts.get(kindOf(kind).name) ?? 0) + 1)
@@ -261,6 +270,8 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       const heading = el('h4', '', `${whose}${stats.name}`)
       heading.title = stats.about ?? ''
       const lines: Child[] = [heading]
+      const carried = carriedRow(entity)
+      if (carried) lines.push(carried)
       lines.push(el('small', '', entity.team === null ? `Health ${entity.health}%` : `Health ${entity.health} / ${entity.maxHealth}`))
       if (entity.built !== undefined && entity.built < 1) {
         lines.push(el('small', '', `Being built: ${Math.round(entity.built * 100)}%. Right-click it with your Champion to help`))
@@ -301,9 +312,10 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     const menu = controls.menu()
     const mode = controls.mode()
     const offers = offersFor(known).filter((offer) => offer.menu === menu && !offer.locked)
-    showCommands([menu, mode?.aim], () => {
-      const command = (key: string, short: string, full: string, on: boolean, act: () => void): HTMLElement => {
-        const made = button(on ? 'command on' : 'command', () => {
+    const buys = canShop(known)
+    showCommands([menu, mode?.aim, controls.shopOpen(), buys], () => {
+      const command = (key: string, short: string, full: string, on: boolean, act: () => void, can = false): HTMLElement => {
+        const made = button(`command${on ? ' on' : ''}${can ? ' can' : ''}`, () => {
           act()
           changed()
         }, el('kbd', '', key.toUpperCase()), el('b', '', short))
@@ -311,6 +323,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
         return made
       }
       return [
+        command('0', 'Shop', buys ? 'Sword, armor and Relics. You can buy something now' : 'Sword, armor and Relics', controls.shopOpen(), () => controls.toggleShop(), buys),
         command('b', 'Build', 'Build', menu === 'build', () => controls.toggleMenu('build')),
         command('d', 'Factory', 'Belts and machines', menu === 'factory', () => controls.toggleMenu('factory')),
         command('v', 'Army', 'Train Units', menu === 'army', () => controls.toggleMenu('army')),
@@ -347,6 +360,33 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     })
   }
 
+  /** What you hold, and its keys. */
+  function relics({ view, me, champion }: Known): void {
+    const { you, tick } = view
+    relicsBox.hidden = you.relics.length === 0
+    const mode = controls.mode()
+    const aiming = mode?.aim === 'cast' ? mode.by : null
+    showRelics([you.relics, me.picks, champion === null, aiming, you.relics.map(({ relic }) => secondsLeft(you.relicReady[relic], tick))], () => you.relics.map(({ relic }) => {
+      const { name, ability } = RELICS[relic]
+      const about = `${name}: ${relicAbout(relic)}.`
+      if (!ability) {
+        const made = el('span', 'relic')
+        made.append(relicPicture(relic))
+        made.title = about
+        return made
+      }
+      const left = secondsLeft(you.relicReady[relic], tick)
+      const made = button(`relic${left || !champion ? ' off' : ''}${aiming === relic ? ' aiming' : ''}`, () => {
+        controls.castButton(relic)
+        changed()
+      }, el('kbd', '', relicKey(relic)), left ? el('small', '', String(left)) : null)
+      made.prepend(relicPicture(relic))
+      made.title = `${about} Every ${Math.round(waitOf(ability, me.picks, you.relics))}s (${relicKey(relic)})`
+      made.dataset['relic'] = relic
+      return made
+    }))
+  }
+
   return {
     say,
     /** Buys with a number while the tree is open. */
@@ -357,12 +397,15 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
     refresh(known: Known | null): void {
       if (!known) {
         tree.show(null, false)
+        shop.show(null, false)
         return
       }
       commands(known)
+      relics(known)
       selected(known)
       bags.bag(known)
       tree.show(known, controls.treeOpen())
+      shop.show(known, controls.shopOpen())
     },
     /** For each new View. */
     update(known: Known | null, host: boolean): void {
@@ -372,6 +415,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
         said = []
         before = null
         tree.show(null, false)
+        shop.show(null, false)
         tree.reset()
         return
       }
@@ -412,7 +456,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
         name.textContent = ability ? ABILITIES[ability].name : '–'
         note.textContent = ability && left > 0 ? String(inSeconds(left)) : ''
         made.classList.toggle('off', !ability || left > 0 || !champion)
-        const wait = ability && (isMade(ability) ? madeFor(ability, known.me.picks) : ABILITIES[ability]).cooldown
+        const wait = ability && waitOf(ability, known.me.picks, view.you.relics)
         made.title = ability ? `${ABILITIES[ability].name}: ${ABILITIES[ability].about}. Every ${Math.round(wait! * 10) / 10}s.` : 'A Hero talent gives it (Tab)'
       }
 
@@ -421,8 +465,10 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       selected(known)
       bags.bag(known)
       commands(known)
+      relics(known)
       showSides(known)
       tree.show(known, controls.treeOpen() && !view.result)
+      shop.show(known, controls.shopOpen() && !view.result)
     },
     /** Every frame: what changes between Views. */
     tick(now: number): void {
@@ -430,7 +476,7 @@ export function createHud({ controls, selection, send, again, lobby, changed }: 
       document.body.classList.toggle('placing', mode?.aim === 'place' || mode?.aim === 'remove')
       const text = modeText(mode)
       if (modeLine.textContent !== text) modeLine.textContent = text
-      for (const slot of SLOTS) buttons[slot].button.classList.toggle('aiming', mode?.aim === 'cast' && mode.slot === slot)
+      for (const slot of SLOTS) buttons[slot].button.classList.toggle('aiming', mode?.aim === 'cast' && mode.by === slot)
 
       said = said.filter((line) => now - line.at < NOTE_MS)
       const lines = said.map((line) => line.text)

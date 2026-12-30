@@ -3,6 +3,7 @@
 import type { PlayerId } from '../sim/basics.ts'
 import { GOODS, isGood, ITEMS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { bodyOf, BUILDING_KINDS, buildingOf, takesItem, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
+import type { RelicId } from '../sim/content/relics.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { priceOf, whyShort, type Price } from '../sim/shared/prices.ts'
 import type { Inside, Seen } from '../sim/view.ts'
@@ -49,6 +50,9 @@ export const FACTORY_KEYS: readonly Key<BuildingKind>[] = [
 export const MENU_KEYS: Readonly<Record<string, MenuName>> = { b: 'build', d: 'factory', v: 'army', i: 'items' }
 /** Takes Walls in hand. */
 export const WALL_KEY = 'l'
+
+/** With Shift: a Relic's ability. Q, W, E and R by themselves are the Champion's own. */
+export const RELIC_KEYS: Readonly<Partial<Record<RelicId, 'q' | 'w' | 'e'>>> = { flask: 'q', wardStone: 'w', blinkStone: 'e' }
 
 export const TRAIN_KEYS: readonly Key<BodyKind>[] = [
   { kind: 'grunt', key: 'z' },

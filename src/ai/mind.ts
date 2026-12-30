@@ -52,6 +52,8 @@ export type Mind = {
   saving: Price | null
   /** A place to go so that it can build there. */
   visit: Point | null
+  /** There's something it could buy, and it isn't beside its Core. */
+  shops: boolean
   out: Set<EntityId>
   /** Out for the big monster. */
   monster: boolean
@@ -77,6 +79,7 @@ export function createMind(id: PlayerId, map: GameMap, random: Random, lean: Bra
     pending: [],
     saving: null,
     visit: null,
+    shops: false,
     out: new Set(),
     monster: false,
     wary: 0,

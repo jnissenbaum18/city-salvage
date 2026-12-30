@@ -88,7 +88,7 @@ document.body.innerHTML=`<main>
 <p>Follow the lines left to right. Each machine lists what goes in and what comes out. <b>“coal ×1 per 4”</b> means it also burns one coal every four cycles, and stops without it. Logs burn too, half as long. So a coal or log line has to be split to every one of those machines. To keep the map readable, only the Smelter’s fuel line is drawn (dashed).</p>
 ${fmap}
 <p>Stone, planks, iron and steel can also go to the Core or a Storage, where they pay for buildings and Gear. So can weapons, plates and siege parts. Rock, wood, ore, coal, gears, arrows and shells can’t be stored. Patches never run out.</p>
-<p>Hero Gear uses the chains too. Level 1 needs no building, and the rest need a Forge.</p>
+<p>Hero Gear uses the chains too, and is bought in the shop at the Core. Level 1 needs no building, and the rest need a Forge.</p>
 <div class="wide"><table>${th('','Level 1','Level 2','Level 3','Level 4')}<tr><th>Weapon, +15% damage each</th>${costs('weapon')}</tr><tr><th>Armor, +15% health each</th>${costs('armor')}</tr></table></div>
 
 <h2 id="build">What can be built</h2>

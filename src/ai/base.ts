@@ -5,13 +5,14 @@ import { GOODS, type Item } from '../sim/content/items.ts'
 import { BUILDING_KINDS, bodyOf, buildingOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import type { HeroKind } from '../sim/content/heroes.ts'
 import { BRANCHES, stepsOf, type Branch, type Talent } from '../sim/content/talents.ts'
-import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre } from '../sim/map/shape.ts'
 import { whyNotPlace } from '../sim/shared/placement.ts'
 import { addPrice, GEAR, gearPrice, priced, priceOf, repairPrice, whyShort, type Price } from '../sim/shared/prices.ts'
+import { shopperFrom, whyNotGear, whyNotRelic, type Shopper } from '../sim/shared/shop.ts'
 import { stepsIn, whyLocked, whyNotBuy, whyUntrainable, type Picks } from '../sim/shared/talents.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
 import { areaOf, centreOf, indexOf, tilesOf, type Tile } from '../sim/shared/tiles.ts'
+import type { Order } from '../sim/orders.ts'
 import type { Inside } from '../sim/view.ts'
 import { factoryGround, fromHome, nodesByDistance, openSpot } from './atlas.ts'
 import { ordersFor, planDigger, planFeeder, planJoin, planPair, planTapped, type Works } from './lines.ts'
@@ -316,21 +317,25 @@ const WANTED: readonly { kind: BodyKind; share: number; least: number }[] = [
   { kind: 'grunt', share: 1, least: 99 },
 ]
 
-/** A Hero buys Gear, and anyone spends steel. */
-export function buyBetterGear({ mind, known, atlas, send }: Look, saving: Price | null): void {
-  if (saving) return
-  const { you, base } = known.view
-  const forge = atlas.ours.some((it) => it.kind === 'forge' && it.built)
+/** What it would buy at the shop next. A Hero buys Gear, and anyone spends steel. Relics are for gold to spare. */
+function nextBuy({ mind }: Look, shopper: Shopper): Order | null {
   for (const gear of GEAR) {
-    const level = you.gear[gear]
-    const price = gearPrice(gear, level)
+    const price = gearPrice(gear, shopper.gear[gear])
     // the rest of the Team's goods are for Units
     if (!price || (mind.lean !== 'hero' && !price.steel && !price.iron)) continue
-    if (level >= TUNING.gear.withoutForge && !forge) continue
-    if (whyShort(you.gold, base, price)) continue
-    send({ type: 'gear', gear })
-    return
+    if (!whyNotGear(shopper, gear)) return { type: 'gear', gear }
   }
+  const spare = mind.lean === 'hero' ? AI.shop.spareAsHero : AI.shop.spare
+  const relic = AI.shop.relics.find((it) => !whyNotRelic({ ...shopper, gold: shopper.gold - spare }, it))
+  return relic ? { type: 'buyRelic', relic } : null
+}
+
+/** Buys one thing a look beside its Core. From further off, its Champion goes there when it has nothing better to do (war.ts). */
+export function buyAtShop(look: Look, saving: Price | null): void {
+  const shopper = shopperFrom(look.known)
+  const buy = saving ? null : nextBuy(look, { ...shopper, near: true })
+  if (buy && shopper.near) look.send(buy)
+  look.mind.shops = buy !== null && !shopper.near
 }
 
 /** Trains with what isn't being saved. */
