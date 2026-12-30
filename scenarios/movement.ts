@@ -7,7 +7,7 @@ import { areaCentre, canStand, tileCentre, tileIndex } from '../src/sim/map/terr
 import { createRandom } from '../src/sim/random.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import { addBody, createWorld, refreshTerrain } from '../src/sim/world.ts'
-import { away, champion, check, MIDDLE, near, openWorld, peaceful, person, put, same, type Scenarios } from './harness.ts'
+import { away, champion, check, MID, MIDDLE, near, openWorld, peaceful, person, put, same, type Scenarios } from './harness.ts'
 
 const WORLD = worldSize(MAP)
 
@@ -150,12 +150,12 @@ export const movement: Scenarios = {
 
   'it walks round a wall of rocks without touching it': () => {
     const world = peaceful(openWorld())
-    world.map.rocks = [{ x: 40, y: 17, w: 2, h: 16 }]
+    world.map.rocks = [{ x: MID.x, y: MID.y - 8, w: 2, h: 16 }]
     refreshTerrain(world)
     const match = matchFrom(world)
     const it = champion(world, 0)
-    put(it, { x: 1480, y: 1000 })
-    const to = { x: 1800, y: 1000 }
+    put(it, { x: MIDDLE.x - 120, y: MIDDLE.y })
+    const to = { x: MIDDLE.x + 200, y: MIDDLE.y }
     match.send(BLUE, { type: 'move', to })
     for (let i = 0; i < 20 * TICKS_PER_SECOND && it.destination !== null || i === 0; i++) {
       match.tick()
@@ -260,7 +260,7 @@ export const movement: Scenarios = {
 
   'Units setting off again in one tick each go their own way, and not by way of each other': () => {
     const world = peaceful(openWorld([person(0), person(1)]))
-    world.map.rocks = [{ x: 36, y: 22, w: 1, h: 7 }, { x: 44, y: 22, w: 1, h: 7 }]
+    world.map.rocks = [{ x: MID.x - 4, y: MID.y - 3, w: 1, h: 7 }, { x: MID.x + 4, y: MID.y - 3, w: 1, h: 7 }]
     refreshTerrain(world)
     const match = matchFrom(world)
     const units = [-40, 40].map((dx) => addBody(world, 'grunt', 0, BLUE, { x: MIDDLE.x + dx, y: MIDDLE.y }))

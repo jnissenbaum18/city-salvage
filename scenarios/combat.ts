@@ -8,7 +8,7 @@ import { canSee, tickVision } from '../src/sim/systems/vision.ts'
 import { wins } from '../src/sim/systems/geometry.ts'
 import { inReach } from '../src/sim/systems/combat.ts'
 import { addBody, addBuilding, createWorld, type Body, type World } from '../src/sim/world.ts'
-import { away, champion, check, MIDDLE, near, openWorld, person, put, same, type Scenarios } from './harness.ts'
+import { away, champion, check, MID, MIDDLE, near, openWorld, person, put, same, type Scenarios } from './harness.ts'
 
 const BLUE = 0 as PlayerId
 const RED = 1 as PlayerId
@@ -68,8 +68,8 @@ export const combat: Scenarios = {
   'Grunts and Champions hit buildings less hard': () => {
     for (const [kind, share] of [['champion', 0.7], ['grunt', 0.6]] as const) {
       const { world, match } = field()
-      const hitter = add(world, kind, 0, tile(40, 25))
-      const tower = addBuilding(world, 'tower', 1, null, tile(43, 25))
+      const hitter = add(world, kind, 0, tile(MID.x, MID.y))
+      const tower = addBuilding(world, 'tower', 1, null, tile(MID.x + 3, MID.y))
       tower.readyAt = Infinity
       hitter.task = { do: 'attack', target: tower.id }
       for (let i = 0; i < 90 && tower.health === tower.maxHealth; i++) match.tick()
@@ -79,9 +79,9 @@ export const combat: Scenarios = {
 
   'a Tower does 15% less to Champions': () => {
     const { world, match } = field()
-    addBuilding(world, 'tower', 0, null, tile(40, 25))
+    addBuilding(world, 'tower', 0, null, tile(MID.x, MID.y))
     const victim = champion(world, 1)
-    put(victim, { x: 1600 + 200, y: 1000 })
+    put(victim, { x: MIDDLE.x + 200, y: MIDDLE.y })
     calm(victim)
     match.tick()
     near('taken', victim.maxHealth - victim.health, 20 * 0.85, 1e-6)
@@ -89,10 +89,10 @@ export const combat: Scenarios = {
 
   "a Tower's shot bursts for half on enemies next to its target, and never on friends": () => {
     const { world, match } = field()
-    addBuilding(world, 'tower', 0, null, tile(40, 25))
-    const target = add(world, 'grunt', 1, { x: 1600 + 150, y: 1000 })
-    const beside = add(world, 'grunt', 1, { x: 1600 + 180, y: 1000 })
-    const friend = add(world, 'grunt', 0, { x: 1600 + 150, y: 1025 })
+    addBuilding(world, 'tower', 0, null, tile(MID.x, MID.y))
+    const target = add(world, 'grunt', 1, { x: MIDDLE.x + 150, y: MIDDLE.y })
+    const beside = add(world, 'grunt', 1, { x: MIDDLE.x + 180, y: MIDDLE.y })
+    const friend = add(world, 'grunt', 0, { x: MIDDLE.x + 150, y: MIDDLE.y + 25 })
     for (const grunt of [target, beside, friend]) calm(grunt)
     match.tick()
     same('target', target.health, 105 - 20)
@@ -256,7 +256,7 @@ export const combat: Scenarios = {
     }
     check('found one', hidden !== null)
     calm(add(world, 'grunt', 1, hidden!))
-    const tower = addBuilding(world, 'tower', 1, null, tile(34, 25))
+    const tower = addBuilding(world, 'tower', 1, null, tile(MID.x - 6, MID.y))
     tower.readyAt = Infinity
     match.tick()
     same('goes for the Tower', eye.target, tower.id)
@@ -334,9 +334,9 @@ export const combat: Scenarios = {
 
   'abilities do half to buildings': () => {
     const { world, match } = field()
-    put(champion(world, 0), { x: 1600 + 110, y: 1000 })
+    put(champion(world, 0), { x: MIDDLE.x + 110, y: MIDDLE.y })
     champion(world, 0).readyAt = Infinity
-    const tower = addBuilding(world, 'tower', 1, null, tile(40, 25))
+    const tower = addBuilding(world, 'tower', 1, null, tile(MID.x, MID.y))
     tower.readyAt = Infinity
     match.send(BLUE, { type: 'cast', slot: 'w', to: MIDDLE })
     match.tick()
@@ -379,7 +379,7 @@ export const combat: Scenarios = {
     world.players.get(BLUE)!.abilities.e = 'dash'
     const it = champion(world, 0)
     put(it, MIDDLE)
-    world.map.rocks = [{ x: 42, y: 22, w: 1, h: 6 }]
+    world.map.rocks = [{ x: MID.x + 2, y: MID.y - 3, w: 1, h: 6 }]
     world.terrain.solid[25 * world.map.width + 42] = 1
     world.terrain.roomy.fill(0)
     match.send(BLUE, { type: 'cast', slot: 'e', to: at(700) })
@@ -528,7 +528,7 @@ export const combat: Scenarios = {
   'time changes nothing: late in a match buildings are as strong as at first': () => {
     const taken = [0, 15, 40].map((minutes) => {
       const { world, match } = field()
-      const tower = addBuilding(world, 'tower', 1, null, tile(40, 25))
+      const tower = addBuilding(world, 'tower', 1, null, tile(MID.x, MID.y))
       tower.readyAt = Infinity
       world.tick = ticks(minutes * 60)
       world.bigMonster.backAt = Infinity
@@ -541,11 +541,11 @@ export const combat: Scenarios = {
 
   'destroying a building frees the ground it stood on': () => {
     const { world, match } = field()
-    const tower = addBuilding(world, 'tower', 1, null, tile(43, 25))
+    const tower = addBuilding(world, 'tower', 1, null, tile(MID.x + 3, MID.y))
     tower.readyAt = Infinity
     tower.health = 1
-    const grunt = add(world, 'grunt', 0, tile(41, 25))
-    const index = 24 * world.map.width + 42
+    const grunt = add(world, 'grunt', 0, tile(MID.x + 1, MID.y))
+    const index = (MID.y - 1) * world.map.width + MID.x + 2
     same('solid', world.terrain.solid[index], 1)
     grunt.task = { do: 'attack', target: tower.id }
     match.tick()

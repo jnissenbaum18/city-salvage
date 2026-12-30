@@ -71,6 +71,8 @@ export const put = (at: Body, to: Point): void => {
 }
 /** Of the map for up to two a Team. On the bigger one it's only a place. */
 export const MIDDLE: Point = { x: WORLD.width / 2, y: WORLD.height / 2 }
+/** And the tile it's the corner of. */
+export const MID: Point = { x: MAP.width / 2, y: MAP.height / 2 }
 export const away = distance
 
 /** As the real server's matches, which can use dev mode, but never slowed by the clock of the computer they're on. */

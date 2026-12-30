@@ -7,7 +7,7 @@ import { matchFrom } from '../src/sim/match.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { viewFor } from '../src/sim/view.ts'
 import { refreshTerrain } from '../src/sim/world.ts'
-import { away, champion, check, MIDDLE, openWorld, person, put, same, type Scenarios } from './harness.ts'
+import { away, champion, check, MID, MIDDLE, openWorld, person, put, same, type Scenarios } from './harness.ts'
 
 const WORLD = worldSize(MAP)
 
@@ -81,10 +81,10 @@ export const vision: Scenarios = {
       }
     }
     for (let back = 250; back < 400; back++) {
-      for (const y of [1000, 1010, 1020]) {
+      for (const y of [MIDDLE.y, MIDDLE.y + 10, MIDDLE.y + 20]) {
         const world = openWorld()
-        put(champion(world, 0), { x: 1600 - back / 2, y })
-        put(champion(world, 1), { x: 1600 + back / 2, y: 2000 - y })
+        put(champion(world, 0), { x: MIDDLE.x - back / 2, y })
+        put(champion(world, 1), { x: MIDDLE.x + back / 2, y: MIDDLE.y * 2 - y })
         matchFrom(world)
         const sees = (player: PlayerId, other: number) => viewFor(world, player).entities.some((e) => e.id === champion(world, other).id)
         same(`Champion, ${back} away`, sees(BLUE, 1), sees(RED, 0))
@@ -110,7 +110,7 @@ export const vision: Scenarios = {
 
   "rocks don't block sight": () => {
     const world = openWorld()
-    world.map.rocks = [{ x: 41, y: 22, w: 1, h: 6 }]
+    world.map.rocks = [{ x: MID.x + 1, y: MID.y - 3, w: 1, h: 6 }]
     refreshTerrain(world)
     put(champion(world, 0), MIDDLE)
     put(champion(world, 1), { x: MIDDLE.x + 140, y: MIDDLE.y })

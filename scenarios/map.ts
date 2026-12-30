@@ -31,15 +31,15 @@ export const map: Scenarios = {
     for (const some of bySize()) check('over 450 different maps in 500', new Set(some.map((m) => JSON.stringify(m))).size > 450)
   },
 
-  '3v3 and up is played on a bigger map, 120 by 75, and up to 2v2 on the usual 80 by 50': () => {
+  '3v3 and up is played on a bigger map, 136 by 85, and up to 2v2 on the usual 96 by 60': () => {
     const size = (blue: number, red: number): number[] => {
       const { map: m, standing, teams } = createWorld(5, [...Array.from({ length: blue }, () => person(0)), ...Array.from({ length: red }, () => person(1))])
       same('everything kept by tile fits it', [standing.length, ...TEAMS.map((team) => teams[team].visible.length)], Array.from({ length: 3 }, () => m.width * m.height))
       return [m.width, m.height]
     }
-    for (const [blue, red] of [[1, 1], [2, 1], [2, 2]] as const) same(`${blue}v${red}`, size(blue, red), [80, 50])
+    for (const [blue, red] of [[1, 1], [2, 1], [2, 2]] as const) same(`${blue}v${red}`, size(blue, red), [96, 60])
     // it's the bigger Team that needs the room, whichever that is
-    for (const [blue, red] of [[3, 3], [5, 5], [3, 1], [1, 3]] as const) same(`${blue}v${red}`, size(blue, red), [120, 75])
+    for (const [blue, red] of [[3, 3], [5, 5], [3, 1], [1, 3]] as const) same(`${blue}v${red}`, size(blue, red), [136, 85])
   },
 
   'every size of map has the shape of the minimap, 8 by 5': () => {
@@ -59,9 +59,9 @@ export const map: Scenarios = {
     }
   },
 
-  'every map has 26 to 38 Nodes and 16 to 18 Camps, and the bigger one 42 to 56 and 28 to 32': () => {
+  'every map has 30 to 44 Nodes and 16 to 18 Camps, and the bigger one 42 to 56 and 28 to 32': () => {
     for (const m of maps()) {
-      const [fewestNodes, mostNodes, fewestCamps, mostCamps] = isBig(m) ? [42, 56, 28, 32] as const : [26, 38, 16, 18] as const
+      const [fewestNodes, mostNodes, fewestCamps, mostCamps] = isBig(m) ? [42, 56, 28, 32] as const : [30, 44, 16, 18] as const
       check(`${fewestNodes} to ${mostNodes} Nodes, not ${m.nodes.length}`, m.nodes.length >= fewestNodes && m.nodes.length <= mostNodes)
       check(`${fewestCamps} to ${mostCamps} Camps, not ${m.camps.length}`, m.camps.length >= fewestCamps && m.camps.length <= mostCamps)
     }
@@ -103,6 +103,18 @@ export const map: Scenarios = {
         const home = core.team === 0 ? planOf(m).home : turned(m, planOf(m).home)
         const kinds = m.nodes.filter((n) => !n.contested && touches(n, home)).map((n) => n.kind)
         check(`home has what it needs: ${kinds}`, kinds.filter((k) => k === 'gold').length >= 2 && (['rock', 'forest', 'iron', 'coal'] as const).every((kind) => kinds.includes(kind)))
+      }
+    }
+  },
+
+  'everything at home is 6 to 8 tiles from the Core: room to build, and all of it in reach from the start': () => {
+    for (const m of maps()) {
+      const core = m.cores.find((area) => area.team === 0)!
+      const near = m.nodes.filter((node) => !node.contested && touches(node, planOf(m).home))
+      same('all of it', near.length, 6)
+      for (const node of near) {
+        const away = Math.max(node.x - core.x - core.w, core.x - node.x - node.w, node.y - core.y - core.h, core.y - node.y - node.h)
+        check(`${node.kind} is ${away} away`, away >= 6 && away <= 8)
       }
     }
   },

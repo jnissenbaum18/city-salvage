@@ -15,7 +15,6 @@ export function placeToLook(look: Look, from: Point): Point | null {
   const { mind, known, atlas, seconds } = look
   const { map } = known
   const { looks, hopeless } = mind.team
-  const size = RULES.square * map.tile
   const was = looks.get(mind.id)
   // rocks can shut a place off, or a Camp keep it from one
   if (was && seconds - was.since > RULES.giveUpAfter) hopeless.add(was.square)
@@ -28,9 +27,10 @@ export function placeToLook(look: Look, from: Point): Point | null {
   const down = Math.ceil(map.height / RULES.square)
   for (let square = 0; square < across * down; square++) {
     const [column, row] = [square % across, Math.floor(square / across)]
-    const at = { x: (column + 0.5) * size, y: (row + 0.5) * size }
+    const area = squareAt(look, column, row)
+    const at = { x: ((area.left + area.right) / 2) * map.tile, y: ((area.top + area.bottom) / 2) * map.tile }
     if (hopeless.has(square) || (at.x - middle) * atlas.forward > middle * RULES.past) continue
-    if (seen(look, column, row) >= RULES.enough) continue
+    if (seen(look, area) >= RULES.enough) continue
     let score = distance(at, from) + distance(at, atlas.core) * RULES.homeFirst
     if (mates.some((mate) => distance(mate, at) < RULES.apart)) score += RULES.crowded
     if (score > bestScore + SAME || (best && score >= bestScore - SAME && atlas.before(at, best.at) >= 0)) continue
@@ -42,16 +42,21 @@ export function placeToLook(look: Look, from: Point): Point | null {
   return best && best.at
 }
 
-/** The share of a square that's been explored. */
-function seen({ known }: Look, column: number, row: number): number {
-  const { width, height } = known.map
-  let tiles = 0
-  let explored = 0
-  for (let y = row * RULES.square; y < Math.min(height, (row + 1) * RULES.square); y++) {
-    for (let x = column * RULES.square; x < Math.min(width, (column + 1) * RULES.square); x++) {
-      tiles++
-      if (known.explored(y * width + x)) explored++
-    }
+type Square = { left: number; right: number; top: number; bottom: number }
+
+/** Counted from its own corner of the map, as its Team faces: a map needn't be a whole number of squares, and the last ones are smaller. */
+function squareAt({ known: { map }, atlas }: Look, column: number, row: number): Square {
+  const part = (at: number, all: number): [number, number] => {
+    const [from, to] = [at * RULES.square, Math.min(all, (at + 1) * RULES.square)]
+    return atlas.forward > 0 ? [from, to] : [all - to, all - from]
   }
-  return explored / tiles
+  const [[left, right], [top, bottom]] = [part(column, map.width), part(row, map.height)]
+  return { left, right, top, bottom }
+}
+
+/** The share of a square that's been explored. */
+function seen({ known }: Look, { left, right, top, bottom }: Square): number {
+  let explored = 0
+  for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) if (known.explored(y * known.map.width + x)) explored++
+  return explored / ((right - left) * (bottom - top))
 }

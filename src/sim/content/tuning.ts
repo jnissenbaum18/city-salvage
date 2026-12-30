@@ -142,7 +142,7 @@ export const TUNING = {
   rally: { ahead: 230, aside: [-60, -130, 10, -200, 80] },
   start: {
     /** This far round its Core, a Team knows the ground from the start: on every map, that's all of the Nodes at home. */
-    explored: 500,
+    explored: 660,
     gold: 260,
     /** A Team's, for one Player. The made ones are enough for a few better Units before there's a factory. */
     goods: { stone: 40, planks: 40, iron: 0, steel: 0, weapons: 8, plates: 6, parts: 6 },
@@ -182,8 +182,8 @@ export const TUNING = {
 
   building: {
     /** By Team level. */
-    aroundCore: [440, 520, 600, 680],
-    aroundStorage: 250,
+    aroundCore: [600, 680, 760, 840],
+    aroundStorage: 320,
     aroundContested: 230,
     forward: 260,
     forwardKinds: ['tower', 'barracks'],
