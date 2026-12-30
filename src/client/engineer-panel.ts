@@ -11,7 +11,7 @@ import { ownerLook } from './look.ts'
 import { costRow, itemIcon, keyOf, picture, recipeRow, sign, tile } from './pieces.ts'
 import { isSimple } from './stamps.ts'
 import { buildingPicture } from './talent-icons.ts'
-import { problem, tipped } from './tips.ts'
+import { doing, problem, tipped } from './tips.ts'
 
 export function createEngineerPanel(box: HTMLElement, controls: Controls, changed: () => void) {
   const groups = el('div', 'groups plate')
@@ -64,7 +64,7 @@ export function createEngineerPanel(box: HTMLElement, controls: Controls, change
       made.dataset['kind'] = kind
       const next = makes ? usedBy(makes.item) : []
       tipped(made, name, () => [
-        problem(locked ?? short), costRow(price, { gold: view.you.gold, goods: view.base }), recipeRow(kind),
+        problem(locked ?? short), !locked && !works && doing(`${offer.menu === 'build' ? 'B' : 'D'}, then ${key.toUpperCase()}`), costRow(price, { gold: view.you.gold, goods: view.base }), recipeRow(kind),
         makes ? el('span', 'plain', paceText(kind)) : null, el('span', '', about ?? ''), next.length > 0 && el('span', '', `For: ${next.join(', ')}`),
       ])
       return el('span', 'ware', made, el('span', `gold ${short || locked ? 'short' : ''}`, String(price.gold)))

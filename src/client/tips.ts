@@ -35,7 +35,7 @@ export function createTips(box: HTMLElement) {
     const all = (panel ?? from).getBoundingClientRect()
     const { width, height } = box.getBoundingClientRect()
     let x = at.left + at.width / 2 - width / 2
-    let y = all.top - GAP - height
+    let y = Math.min(all.top, ...[...(panel?.querySelectorAll('.plate') ?? [])].map((part) => part.getBoundingClientRect().top || all.top)) - GAP - height
     if (side === 'below') y = all.bottom + GAP
     if (side === 'left') {
       x = all.left - GAP - width

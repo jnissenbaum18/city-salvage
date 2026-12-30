@@ -74,6 +74,7 @@ export function createHud({ controls, selection, send, again, lobby, changed, lo
   const decks: Record<Branch, HTMLElement> = { hero: find('hero-panel'), army: find('army-panel'), engineer: find('engineer-panel') }
   const purse = find('purse')
   const places = find('places')
+  const trainList = find('train-list')
   const showTabs = createPanel(find('tabs'))
   const showPoint = createPanel(find('point'))
   const tree = createTree(
@@ -92,7 +93,7 @@ export function createHud({ controls, selection, send, again, lobby, changed, lo
   const topBar = createTopBar()
   const crew = createCrew({ controls, selection, changed, look, teams, hints })
   const hero = createHeroPanel(decks.hero, purse, controls, changed)
-  const army = createArmyPanel({ deck: decks.army, places, list: find('train-list'), controls, selection, changed })
+  const army = createArmyPanel({ deck: decks.army, places, list: trainList, controls, selection, changed })
   const engineer = createEngineerPanel(decks.engineer, controls, changed)
   const bags = createBags({ controls, send, changed })
   const picked = createPicked({ controls, selection, bags, send })
@@ -208,7 +209,8 @@ export function createHud({ controls, selection, send, again, lobby, changed, lo
     places.hidden = now !== 'army'
     if (now === 'hero') hero.update(known)
     if (now === 'engineer') engineer(known)
-    army(known)
+    if (now === 'army') army(known)
+    else trainList.hidden = true
     picked(known)
     bags.bag(known)
     crew(known)

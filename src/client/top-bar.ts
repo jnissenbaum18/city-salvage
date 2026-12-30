@@ -70,7 +70,8 @@ export function createTopBar() {
     strip(known)
     const monster: Look = sideLook(null)
     const total = Math.floor(view.tick / TICKS_PER_SECOND)
-    clock.textContent = clockText(total)
+    const now = clockText(total)
+    if (clock.textContent !== now) clock.textContent = now
     const team = view.you.team
     const { teamLevels, base } = view
     time.style.setProperty('--team', TEAM_LOOK[team].color)

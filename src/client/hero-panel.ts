@@ -105,7 +105,8 @@ export function createHeroPanel(box: HTMLElement, purse: HTMLElement, controls: 
       }
 
       const share = champion ? champion.health / champion.maxHealth : 0
-      healthText.textContent = champion ? String(champion.health) : ''
+      const left = champion ? String(champion.health) : ''
+      if (healthText.textContent !== left) healthText.textContent = left
       healthBar.classList.toggle('low', share < 0.35)
       ;(healthBar.firstChild as HTMLElement).style.width = `${share * 100}%`
       tipped(health, 'Health', () => [

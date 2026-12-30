@@ -13,7 +13,7 @@
   html { font-size: clamp(70px, min(6.25vw, 11.111vh), 130px); }
   :root { --bar: .46rem; --dim: #a9b1bb; --ink: #17130a; --light: #f1f3f5; --gold: #f2c14e; --red: #ff6b57; --line: #5b6470; --edge: #4a525c; --face: linear-gradient(#2b3037, #14171b); --dark: linear-gradient(#262b31, #101316); }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #131a24; color: #eef1f6; user-select: none; }
-  body { font: 12px/1.25 Bahnschrift, 'Avenir Next Condensed', system-ui, sans-serif; font-stretch: semi-condensed; font-variant-numeric: tabular-nums; }
+  body { font: 12px/1.25 Bahnschrift, 'Avenir Next Condensed', system-ui, 'Segoe UI Symbol', sans-serif; font-stretch: semi-condensed; font-variant-numeric: tabular-nums; }
   canvas { display: block; }
   #map { position: fixed; inset: 0; width: 100%; height: 100%; }
   button, select, input { font: inherit; color: inherit; background: #2b3850; border: 1px solid #3a475e; border-radius: 4px; padding: 2px 6px; }
@@ -169,7 +169,7 @@
   .orders { display: flex; flex: none; gap: .06rem; }
   .tile.order { width: .54rem; height: .54rem; }
   .places-box { display: flex; flex-direction: column; align-items: flex-end; margin-left: auto; min-width: 0; }
-  #places { --tl: var(--cut); display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: .08rem; max-width: 3.68rem; padding: .14rem; }
+  #places { --tl: var(--cut); display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: .08rem; width: max-content; max-width: 2.94rem; padding: .14rem; }
   .place .rising { position: absolute; inset: 0; background: linear-gradient(0deg, transparent calc(var(--done) * 100%), rgba(5,6,8,.6) 0); pointer-events: none; }
   .tile.idle { border-color: var(--gold); box-shadow: 0 0 .12rem rgba(242,193,78,.6); }
   .idle svg { fill: var(--gold); }
@@ -382,11 +382,11 @@
   #over { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; padding: 8px; overflow: auto; background: rgba(8,12,20,.72); }
   #over table { border-collapse: collapse; margin: 8px 0; }
   #over td, #over th { padding: 2px 9px 2px 0; text-align: left; }
-  #menu { position: fixed; right: .08rem; top: calc(.12rem + max(28px, .4rem)); z-index: 4; width: 210px; padding: 9px 12px; font-size: 13px; }
+  #menu { position: fixed; right: .08rem; top: calc(.12rem + max(28px, .4rem)); z-index: 4; width: 250px; padding: 9px 12px; font-size: 13px; }
   #menu label { display: flex; gap: 8px; align-items: center; min-height: 25px; cursor: pointer; }
   #menu input { margin: 0; accent-color: var(--gold); }
   #game { gap: 5px; margin-bottom: 7px; }
-  #game button { position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 40px; height: 38px; padding: 0 7px; background: var(--face); border-color: var(--edge); border-radius: 3px; font-weight: 700; }
+  #game button { position: relative; display: flex; flex: none; align-items: center; justify-content: center; gap: 5px; min-width: 40px; height: 38px; padding: 0 7px; background: var(--face); border-color: var(--edge); border-radius: 3px; font-weight: 700; }
   #game button:hover { border-color: #a9b1bb; }
   #game svg { width: 19px; height: 19px; fill: var(--light); }
   #game kbd { position: absolute; left: 3px; top: 1px; font-size: 10px; }
@@ -522,7 +522,7 @@
     <div id="lobby"></div>
   </div>
 </main>
-<button id="menu-button" class="square" aria-expanded="false" aria-controls="menu"></button>
+<button id="menu-button" class="square" data-tips="left" aria-expanded="false" aria-controls="menu"></button>
 <aside id="menu" class="sheet" data-tips="left" hidden>
   <div id="game" class="in-match">
     <button id="pause"></button>
