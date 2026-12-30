@@ -1,5 +1,5 @@
 // What a match starts each Player with. One army and its room are shared out among those of a Team who lead Units.
-// That's everyone for now. Once there are Roles it's the Army player alone: one sharer, who then has all of it.
+// Without Roles that's everyone. With them it's the Army player alone: one sharer, who then has all of it.
 
 import type { BodyKind } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'

@@ -8,6 +8,7 @@ import { BUILDING_KINDS, buildingOf, type BuildingKind } from '../content/kinds.
 import { TUNING } from '../content/tuning.ts'
 import { areaCentre } from '../map/shape.ts'
 import type { GameMap, MapNode } from '../map/types.ts'
+import type { Role } from './roles.ts'
 import { whyLocked, type Picks } from './talents.ts'
 import { centreOf, indexOf, onGrid, surveyOf, tilesOf, type Tile } from './tiles.ts'
 
@@ -20,6 +21,7 @@ export type Site = {
   team: TeamId
   player: PlayerId
   picks: Picks
+  role: Role | null
   teamLevel: number
   core: Point | null
   /** Its Team's finished Storages. */
@@ -66,7 +68,7 @@ function besideNode(map: GameMap, area: Area, kind: string): boolean {
 
 /** Why not, or null. `first` is the first tile of its footprint. */
 export function whyNotPlace(site: Site, kind: BuildingKind, first: Tile): string | null {
-  const locked = whyLocked(site.picks, kind)
+  const locked = whyLocked(site.picks, kind, site.role)
   if (locked) return locked
   const { map } = site
   const { size, name, on, beside, item } = buildingOf(kind)

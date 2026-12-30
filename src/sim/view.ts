@@ -29,6 +29,7 @@ import { asksOf, missingOf } from './systems/requests.ts'
 import { toNextLevel } from './systems/rewards.ts'
 import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, speedOfJob, teamLevelOf } from './systems/stats.ts'
 import { canSee, canSeePoint } from './systems/vision.ts'
+import type { Role } from './shared/roles.ts'
 import { waveNews, type WaveNews } from './systems/waves.ts'
 import { championOf, type Body, type Building, type Entity, type Happening, type Player, type Team, type Told, type Witnessed, type World } from './world.ts'
 
@@ -102,6 +103,7 @@ export type PublicPlayer = {
   team: TeamId
   ai: boolean
   hero: HeroKind
+  role: Role | null
   connected: boolean
   level: number
   picks: TalentId[]
@@ -155,6 +157,7 @@ export type View = {
     gold: number
     points: number
     inventory: Counts
+    /** Of the army they lead. With Roles, everyone on a Team is told of its Army player's: the Engineer builds the Houses. */
     population: number
     populationRoom: number
     rally: Point
@@ -299,7 +302,7 @@ export function viewFor(world: World, id: PlayerId): View {
     },
     wave: waveNews(world, team.id),
     players: [...world.players.values()].map((p) => ({
-      id: p.id, name: p.name, team: p.team, ai: p.ai, hero: p.hero, connected: p.connected, level: p.level, picks: [...p.picks], respawnAt: p.respawnAt,
+      id: p.id, name: p.name, team: p.team, ai: p.ai, hero: p.hero, role: p.role, connected: p.connected, level: p.level, picks: [...p.picks], respawnAt: p.respawnAt,
       ...(p.team === team.id ? carriedBy(p) : {}),
     })),
     teamLevels: levels,

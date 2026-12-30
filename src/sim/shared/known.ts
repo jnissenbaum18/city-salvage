@@ -91,6 +91,7 @@ export function knownFrom(view: View, start: GameMap): Known {
         team: view.you.team,
         player: view.you.player,
         picks: me.picks,
+        role: me.role,
         teamLevel: view.teamLevels[view.you.team],
         core,
         storages: own.filter((it) => it.kind === 'storage' && it.built),

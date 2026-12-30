@@ -11,6 +11,7 @@ import { buildingOf, takesItem, type BuildingKind } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { tileCentre } from '../map/terrain.ts'
 import { indexOf, onGrid, tilesOf } from '../shared/tiles.ts'
+import { onlyByBelt } from '../shared/roles.ts'
 import { priceOf } from '../shared/prices.ts'
 import { itemsHeld } from '../shared/removal.ts'
 import { championOf, footprint, type Body, type Building, type Move, type Player, type World } from '../world.ts'
@@ -106,17 +107,19 @@ export function pickUp(world: World, player: Player, champion: Body): void {
   }
 }
 
+const BY_BELT = 'Only a Belt can bring a Tower its arrows or shells'
 const isStore = (building: Building): boolean => building.kind === 'core' || building.kind === 'storage'
 
 /** How many more of something a building would take. */
-function spaceFor(world: World, building: Building, item: Item): number {
+function spaceFor(world: World, player: Player, building: Building, item: Item): number {
+  if (onlyByBelt(player.role, building.kind, item)) return 0
   if (isStore(building)) return isGood(item) ? Math.floor(roomFor(world, world.teams[building.team]) - world.teams[building.team].goods[item]) : 0
   const { takes } = buildingOf(building.kind)
   return takes && takesItem(building.kind, item) ? takes.each - (building.stock[item] ?? 0) : 0
 }
 
 function putIn(world: World, player: Player, building: Building, item: Item, most: number): number {
-  const count = Math.min(player.inventory[item] ?? 0, most, spaceFor(world, building, item))
+  const count = Math.min(player.inventory[item] ?? 0, most, spaceFor(world, player, building, item))
   if (count <= 0) return 0
   if (isStore(building) && isGood(item)) world.teams[building.team].goods[item] += count
   else building.stock[item] = (building.stock[item] ?? 0) + count
@@ -150,6 +153,10 @@ export function trade(world: World, player: Player, building: Building, { item, 
   const { name } = buildingOf(building.kind)
   if (into) {
     if (putIn(world, player, building, item, count) || !player.inventory[item]) return
+    if (onlyByBelt(player.role, building.kind, item)) {
+      tellPlayer(world, player.id, BY_BELT)
+      return
+    }
     const uses = isStore(building) ? isGood(item) : takesItem(building.kind, item)
     tellPlayer(world, player.id, uses ? `The ${name} has no room for more ${ITEM_NAMES[item]}` : `The ${name} has no use for ${ITEM_NAMES[item]}`)
   } else if (!takeOut(world, player, building, item, count) && spaceIn(player) === 0) {
@@ -162,5 +169,8 @@ export function handIn(world: World, player: Player, building: Building): void {
   if (building.team !== player.team || !isBuilt(building)) return
   let moved = 0
   for (const item of ITEMS) moved += putIn(world, player, building, item, Infinity)
-  if (!moved) tellPlayer(world, player.id, `The ${buildingOf(building.kind).name} has no use or room for anything in your Backpack`)
+  if (moved) return
+  const { shoots } = buildingOf(building.kind)
+  const byBelt = shoots !== undefined && onlyByBelt(player.role, building.kind, shoots) && player.inventory[shoots]
+  tellPlayer(world, player.id, byBelt ? BY_BELT : `The ${buildingOf(building.kind).name} has no use or room for anything in your Backpack`)
 }

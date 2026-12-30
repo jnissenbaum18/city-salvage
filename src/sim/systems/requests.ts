@@ -5,7 +5,7 @@ import { ITEM_NAMES } from '../content/items.ts'
 import { bodyOf, buildingOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { beltsThrough } from '../shared/belts.ts'
-import { askKey, inAll, whyNotAsk, type Ask, type Need, type Purpose } from '../shared/requests.ts'
+import { askKey, canHelp, inAll, whyNotAsk, type Ask, type Need, type Purpose } from '../shared/requests.ts'
 import type { LineWorld } from '../shared/routes.ts'
 import { centreOf, indexOf, tileUnder } from '../shared/tiles.ts'
 import { footprint, type Body, type Player, type Request, type Team, type World } from '../world.ts'
@@ -46,8 +46,8 @@ function end(team: Team, request: Request): void {
 }
 
 /** Why they can't ask now, or null, and then it counts. */
-function whyWait(world: World, player: Player, joins: Request | undefined): string | null {
-  const nobody = whyNotAsk(world.players.values(), player)
+function whyWait(world: World, player: Player, need: Need | null, joins: Request | undefined): string | null {
+  const nobody = whyNotAsk(world.players.values(), player, need)
   if (nobody) return nobody
   const { requests } = world.teams[player.team]
   if (!joins?.asks.some(({ by }) => by === player.id) && requests.filter((it) => askers(it).includes(player.id)).length >= RULES.each)
@@ -84,7 +84,7 @@ export function ask(world: World, player: Player, need: Need, count: number, pur
   const total = purpose ? count : (others.length ? 0 : have) + count
   if ((purpose || need === 'gold') && have >= total) return `You have the ${need === 'gold' ? 'gold' : ITEM_NAMES[need]} for that`
   if (need !== 'gold' && have >= roomFor(world, team)) return 'Team storage is full of that'
-  const why = whyWait(world, player, found)
+  const why = whyWait(world, player, need, found)
   if (why) return why
   put(world, player, found, { need, at: null, building: null }, { count, for: purpose, total })
   return null
@@ -123,19 +123,19 @@ export function askDefense(world: World, player: Player, to: Point, target: Enti
     return own !== null && buildingOf(own.kind).flat === true && it.building !== null &&
       placesOf(world, team, it.at, it.building).some((place) => indexOf(world.map, tileUnder(world.map, place)) === indexOf(world.map, tileUnder(world.map, own)))
   })
-  const why = whyWait(world, player, found)
+  const why = whyWait(world, player, null, found)
   if (why) return why
   put(world, player, found, { need: null, at, building: own?.id ?? null }, { count: 0, for: null, total: 0 })
   return null
 }
 
-const mayAnswer = (request: Request, id: Player['id']): boolean => request.asks.some(({ by }) => by !== id)
+const mayAnswer = ({ asks, need }: Request, { id, role }: Player): boolean => canHelp(role, need) && asks.some(({ by }) => by !== id)
 
 /** They may change their mind. */
 export function answer(world: World, player: Player, id: number, can: boolean): string | null {
   const team = world.teams[player.team]
   const request = team.requests.find((it) => it.id === id)
-  if (!request || !mayAnswer(request, player.id) || (can ? request.onIt : request.cant).includes(player.id)) return null
+  if (!request || !mayAnswer(request, player) || (can ? request.onIt : request.cant).includes(player.id)) return null
   request.onIt = request.onIt.filter((it) => it !== player.id)
   request.cant = request.cant.filter((it) => it !== player.id)
   ;(can ? request.onIt : request.cant).push(player.id)
@@ -143,7 +143,7 @@ export function answer(world: World, player: Player, id: number, can: boolean): 
   const others = askers(request).filter((it) => it !== player.id)
   tell(world, others, `${player.name} ${can ? 'is on it' : "can't"}: ${named(world, team, request)}`, !can)
   if (request.onIt.length) return null
-  const could = [...world.players.values()].filter((it) => mayAnswer(request, it.id) && it.team === team.id && !it.ai && it.connected)
+  const could = [...world.players.values()].filter((it) => mayAnswer(request, it) && it.team === team.id && !it.ai && it.connected)
   if (could.every((it) => request.cant.includes(it.id))) end(team, request)
   return null
 }

@@ -9,6 +9,7 @@ import { bodyOf } from '../content/kinds.ts'
 import { EARLY_CAMPS, RELICS, type RelicKind } from '../content/relics.ts'
 import { standingSpot } from '../map/paths.ts'
 import { canStand } from '../map/terrain.ts'
+import { takesRelics } from '../shared/roles.ts'
 import { nearShop, whyNoPlace, whyNotHold } from '../shared/shop.ts'
 import { championOf, type Body, type CampState, type Player, type Relic, type Team, type World } from '../world.ts'
 import { SAME, wins } from './geometry.ts'
@@ -84,7 +85,7 @@ export function tickRelics(world: World): void {
   const champions: { player: Player; body: Body }[] = []
   for (const player of world.players.values()) {
     const body = championOf(world, player.id)
-    if (body) champions.push({ player, body })
+    if (body && takesRelics(player.role)) champions.push({ player, body })
   }
   for (const { player, body } of champions) bringHome(world, player, body)
   for (const relic of [...world.relics]) {
@@ -107,7 +108,7 @@ const whyNotTake = (player: Player, kind: RelicKind): string | null =>
 export function staysForRelic(world: World, body: Body): boolean {
   if (world.relics.length === 0 || body.owner === null || bodyOf(body.kind).role !== 'champion') return false
   const player = world.players.get(body.owner)!
-  return world.relics.some((relic) => isOn(relic, body) && !whyNotTake(player, relic.kind))
+  return takesRelics(player.role) && world.relics.some((relic) => isOn(relic, body) && !whyNotTake(player, relic.kind))
 }
 
 function grab(world: World, relic: Relic, on: { player: Player; body: Body }[]): void {

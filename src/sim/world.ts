@@ -22,6 +22,7 @@ import { standInRows } from './shared/formation.ts'
 import { landOf, mapWith, startOf } from './shared/land.ts'
 import { priced, type Price } from './shared/prices.ts'
 import type { Ask, Need } from './shared/requests.ts'
+import { leadsUnits, type Role } from './shared/roles.ts'
 import { startingUnits } from './shared/starting.ts'
 import { areaOf, indexOf, onGrid, tilesOf, type Dir } from './shared/tiles.ts'
 import type { Upgrades } from './shared/upgrades.ts'
@@ -201,6 +202,8 @@ export type Player = {
   id: PlayerId
   name: string
   team: TeamId
+  /** The one part of the game that's theirs, or null where anyone does anything: shared/roles.ts. */
+  role: Role | null
   ai: boolean
   connected: boolean
   /** Who their Champion is, all match. */
@@ -421,7 +424,7 @@ export type World = {
 /** A random whole number nobody can predict. */
 export type Secret = () => number
 
-export type PlayerSetup = { name: string; team: TeamId; ai: boolean; income?: number; hero?: HeroKind }
+export type PlayerSetup = { name: string; team: TeamId; ai: boolean; income?: number; hero?: HeroKind; role?: Role | null }
 
 export function createWorld(
   seed: number,
@@ -494,11 +497,11 @@ export function createWorld(
   for (const id of TEAMS) explore(map, teams[id], world.entities.get(teams[id].core)!, TUNING.start.explored)
 
   const places: Record<TeamId, number> = { 0: 0, 1: 0 }
-  setup.forEach(({ name, team, ai, income = 1, hero = 'champion' }, index) => {
+  setup.forEach(({ name, team, ai, income = 1, hero = 'champion', role = null }, index) => {
     const id = index as PlayerId
     const place = places[team]++
     const player: Player = {
-      id, name, team, ai, connected: !ai, place, income, hero,
+      id, name, team, role, ai, connected: !ai, place, income, hero,
       level: 1,
       xp: 0,
       gold: TUNING.start.gold,
@@ -543,10 +546,11 @@ export function fromCore(world: World, team: TeamId, ahead: number, aside: numbe
 /** A Team's stands together, Grunts in front and Archers behind, each Player's as near their own Champion as the rows allow. */
 function addStartingArmy(world: World, team: TeamId): void {
   const { ahead, aside, wide } = TUNING.startingArmy
-  const { footing, forward, size } = world.teams[team]
-  const units = [...world.players.values()].filter((player) => player.team === team).flatMap((player) => {
+  const { footing, forward } = world.teams[team]
+  const leaders = [...world.players.values()].filter((player) => player.team === team && leadsUnits(player.role))
+  const units = leaders.flatMap((player, i) => {
     const from = fromCore(world, team, ahead, TUNING.spawnAside[player.place]!)
-    return startingUnits(size, player.place).map((kind) => ({ kind, formation: STARTING_FORMATION, owner: player.id, ...from }))
+    return startingUnits(leaders.length, i).map((kind) => ({ kind, formation: STARTING_FORMATION, owner: player.id, ...from }))
   })
   const end = (side: number): Point => fromCore(world, team, ahead, aside + (side * wide) / 2)
   const { places } = standInRows(footing, units, end(1), end(-1), forward)

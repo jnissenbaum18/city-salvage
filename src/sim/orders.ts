@@ -13,6 +13,7 @@ import type { UnitKind } from './content/upgrades.ts'
 import { standingSpot } from './map/paths.ts'
 import { keepsFacing, marchTogether, rowsFor, wayTo } from './shared/sending.ts'
 import { abilityOn } from './shared/gear.ts'
+import { whyNotYours } from './shared/roles.ts'
 import type { Need, Purpose } from './shared/requests.ts'
 import { boughtOf } from './shared/upgrades.ts'
 import type { Dir, Tile } from './shared/tiles.ts'
@@ -138,6 +139,11 @@ export function withoutOverruled(world: World, player: Player, orders: readonly 
 export function applyOrder(world: World, from: PlayerId, order: Order): void {
   const player = world.players.get(from)
   if (!player) return
+  const notYours = whyNotYours(player.role, order)
+  if (notYours) {
+    tellPlayer(world, from, notYours)
+    return
+  }
   if (order.type === 'cast') {
     cast(world, player, order.slot, order.to)
     return

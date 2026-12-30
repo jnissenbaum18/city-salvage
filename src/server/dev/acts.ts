@@ -99,7 +99,7 @@ export const firstTile = (world: World, kind: BuildingKind, to: Point): Tile => 
 export function whyNotStand(world: World, player: Player, kind: BuildingKind, first: Tile): string | null {
   const at = centreOf(world.map, kind, first)
   return whyNotPlace({
-    map: world.map, team: player.team, player: player.id, picks: TALENT_IDS, teamLevel: 1,
+    map: world.map, team: player.team, player: player.id, picks: TALENT_IDS, role: null, teamLevel: 1,
     // as if it had a Storage and its Champion right there
     core: null, storages: [at], champion: at,
     canSee: () => true, explored: () => true,
@@ -172,7 +172,7 @@ export function setTeamLevel(world: World, team: Team, level: number): void {
 
 export function setTalents(world: World, player: Player, all: boolean): void {
   if (all) {
-    const theirs = BRANCHES.flatMap((branch) => stepsOf(player.hero, branch).flatMap(({ options }) => options.map(({ id }) => id)))
+    const theirs = BRANCHES.filter((branch) => player.role === null || branch === player.role).flatMap((branch) => stepsOf(player.hero, branch).flatMap(({ options }) => options.map(({ id }) => id)))
     player.picks = [...new Set([...player.picks, ...theirs])]
   } else {
     player.picks = []

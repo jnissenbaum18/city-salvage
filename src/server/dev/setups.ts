@@ -17,6 +17,7 @@ import { createRandom } from '../../sim/random.ts'
 import { standInRows } from '../../sim/shared/formation.ts'
 import { knownFrom } from '../../sim/shared/known.ts'
 import { startOf } from '../../sim/shared/land.ts'
+import { leadsUnits, mayDo } from '../../sim/shared/roles.ts'
 import { tileUnder } from '../../sim/shared/tiles.ts'
 import { finishSites } from '../../sim/systems/building.ts'
 import { fillCamp } from '../../sim/systems/monsters.ts'
@@ -94,14 +95,18 @@ function openGround(world: World): Point {
   return best
 }
 
-/** A mixed army each side, in rows, face to face. Yours is all yours, and the other Team's belongs to its first Player. */
+/** Whoever's job it is on their Team: with Roles that may be somebody else. */
+const whoCan = (world: World, by: Player, type: 'build' | 'formation'): Player => (mayDo(by.role, type) ? by : teamOf(world, by.team).find(({ role }) => mayDo(role, type)) ?? by)
+
+/** A mixed army each side, in rows, face to face. Yours is all yours, or your Army player's, and the other Team's belongs to its first Player who may have one. */
 export function twoArmies(world: World, by: Player): Point {
   emptyMap(world)
   quiet(world)
   const at = openGround(world)
   for (const team of TEAMS) {
-    const owner = team === by.team ? by : teamOf(world, team)[0]
-    if (!owner) continue
+    const first = team === by.team ? by : teamOf(world, team)[0]
+    if (!first) continue
+    const owner = whoCan(world, first, 'formation')
     const out = world.teams[team].forward * (APART / 2 + ROWS_DEEP)
     addInRows(world, owner, each(MIXED), { x: at.x - out, y: at.y })
     moveTo(world, back(world, owner), { x: at.x - out * 1.5, y: at.y })
@@ -124,7 +129,8 @@ export type Steps = Generator<void, void, void>
  * The base a computer player would build with all the gold and time it wants, finished as it goes: they already know how to
  * lay a factory out on any map. The Player keeps the gold, points and talents they had.
  */
-export function* bigBase(world: World, owner: Player): Steps {
+export function* bigBase(world: World, by: Player): Steps {
+  const owner = whoCan(world, by, 'build')
   const team = world.teams[owner.team]
   emptyBase(world, owner.team)
   refreshTerrain(world)
@@ -185,7 +191,7 @@ const SOONER: readonly TalentId[] = ['trebuchets', 'catapults', 'steelworks']
 
 /** One talent of every Step, as if they'd had the points. */
 function oneOfEach(player: Player): void {
-  player.picks = BRANCHES.flatMap((branch) => stepsOf(player.hero, branch).map(({ options }) => (options.find(({ id }) => SOONER.includes(id)) ?? options[0]!).id))
+  player.picks = BRANCHES.filter((branch) => player.role === null || branch === player.role).flatMap((branch) => stepsOf(player.hero, branch).map(({ options }) => (options.find(({ id }) => SOONER.includes(id)) ?? options[0]!).id))
   player.abilities = abilitiesFor(player.hero, player.picks)
 }
 
@@ -203,10 +209,10 @@ export function* lateMatch(world: World): Steps {
     for (const player of players) {
       setLevel(world, player, LATE.level)
       oneOfEach(player)
-      lateItems(world, player)
+      if (mayDo(player.role, 'buyGear')) lateItems(world, player)
       Object.assign(player, { gold: LATE.gold, points: 0 })
       moveTo(world, back(world, player), fromCore(world, team, TUNING.spawnAhead + 60, TUNING.spawnAside[player.place]!))
-      addInRows(world, player, each(LATE_ARMY), fromCore(world, team, 330, TUNING.rally.aside[player.place]! * 1.4))
+      if (leadsUnits(player.role)) addInRows(world, player, each(LATE_ARMY), fromCore(world, team, 330, TUNING.rally.aside[player.place]! * 1.4))
     }
   }
   for (const camp of world.camps) fillCamp(world, camp)

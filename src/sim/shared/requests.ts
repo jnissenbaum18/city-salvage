@@ -7,6 +7,7 @@ import { FUELS, GOODS, ITEMS, type Good, type Item } from '../content/items.ts'
 import { buildingOf, makerOf, type BodyKind, type BuildingKind } from '../content/kinds.ts'
 import type { UnitKind } from '../content/upgrades.ts'
 import type { Price } from './prices.ts'
+import type { Role } from './roles.ts'
 
 /** What can be asked for, besides defense. Gold is a Player's own, and a teammate can give some. */
 export const NEEDS = ['gold', ...GOODS] as const
@@ -23,15 +24,23 @@ export type Purpose =
 /** One Player's part of a request. For defense there's nothing to count. */
 export type Ask = { by: PlayerId; count: number; for: Purpose | null }
 
-type Person = { id: PlayerId; team: TeamId; ai: boolean; connected: boolean }
+type Person = { id: PlayerId; team: TeamId; ai: boolean; connected: boolean; role: Role | null }
 
-/** Who on their Team could answer them: everyone else, until Players have Roles. Computer players don't answer yet. */
-export const helpersOf = <P extends Person>(players: Iterable<P>, me: Person): P[] =>
-  [...players].filter((it) => it.team === me.team && it.id !== me.id && !it.ai && it.connected)
+/** Whether someone with this Role could do anything about it: only an Engineer makes goods, everyone else can defend, and anyone can give gold. Null is defense. */
+export const canHelp = (role: Role | null, need: Need | null): boolean =>
+  role === null || need === 'gold' || (need === null ? role !== 'engineer' : role === 'engineer')
+
+/** Who on their Team could answer them: everyone else, and with Roles whoever's job it is. Computer players don't answer yet. */
+export const helpersOf = <P extends Person>(players: Iterable<P>, me: Person, need: Need | null): P[] =>
+  [...players].filter((it) => it.team === me.team && it.id !== me.id && !it.ai && it.connected && canHelp(it.role, need))
 
 /** Why there's no point in asking, or null. */
-export const whyNotAsk = (players: Iterable<Person>, me: Person): string | null =>
-  helpersOf(players, me).length ? null : "Nobody to ask: computer teammates don't answer yet"
+export function whyNotAsk(players: Iterable<Person>, me: Person, need: Need | null): string | null {
+  const all = [...players]
+  if (helpersOf(all, me, need).length) return null
+  const others = all.filter((it) => it.team === me.team && it.id !== me.id)
+  return others.length && !others.some((it) => canHelp(it.role, need)) ? "That's your own job" : "Nobody to ask: computer teammates don't answer yet"
+}
 
 /** Two people who want the same building mean one of it. Anything else is each Player's own. */
 export const askKey = ({ by, for: purpose }: Pick<Ask, 'by' | 'for'>): string =>

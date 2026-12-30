@@ -35,6 +35,7 @@ export function siteFor(world: World, player: Player): Site {
     team: team.id,
     player: player.id,
     picks: player.picks,
+    role: player.role,
     teamLevel: teamLevelOf(team),
     core: world.entities.get(team.core) ?? null,
     storages,
@@ -183,7 +184,7 @@ export function repair(world: World, player: Player, targets: readonly EntityId[
   for (const id of new Set(targets)) {
     const wreck = world.wrecks.get(id)
     if (!wreck || wreck.team !== player.team) continue
-    const locked = whyLocked(player.picks, wreck.kind)
+    const locked = whyLocked(player.picks, wreck.kind, player.role)
     if (locked) {
       why = locked
       continue
