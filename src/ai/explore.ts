@@ -10,6 +10,8 @@ const RULES = AI.explore
 
 /** The best place to go and look, or null once its side is known. Teammates look in different places. */
 export function placeToLook(look: Look, from: Point): Point | null {
+  // whoever builds the base has enough to do, and there's somebody else to go
+  if (staysHome(look)) return null
   const { mind, known, atlas, seconds } = look
   const { map } = known
   const { looks, hopeless } = mind.team
@@ -28,7 +30,6 @@ export function placeToLook(look: Look, from: Point): Point | null {
     const [column, row] = [square % across, Math.floor(square / across)]
     const at = { x: (column + 0.5) * size, y: (row + 0.5) * size }
     if (hopeless.has(square) || (at.x - middle) * atlas.forward > middle * RULES.past) continue
-    if (staysHome(look) && distance(at, atlas.core) > RULES.engineer) continue
     if (seen(look, column, row) >= RULES.enough) continue
     let score = distance(at, from) + distance(at, atlas.core) * RULES.homeFirst
     if (mates.some((mate) => distance(mate, at) < RULES.apart)) score += RULES.crowded

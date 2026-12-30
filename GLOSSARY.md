@@ -43,8 +43,12 @@ Everything a Player is allowed to know at one moment: what their Team knows, plu
 _Avoid_: Snapshot, state
 
 **Fog of war**:
-What hides the parts of the map that nothing of the Team's can see.
+What hides the parts of the map that nothing of the Team's can see now. Ground that isn't explored is black. Explored ground is dark, with what the Team last saw there.
 _Avoid_: Scanner, Mapped, Observed
+
+**Explored**:
+Ground that something of the Team's has seen at least once. It stays explored. What lies on it (Nodes, rocks, Camps) is found tile by tile, and until then the Team isn't told of it.
+_Avoid_: Discovered, revealed, Mapped
 
 ### Before a match
 

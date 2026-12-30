@@ -127,8 +127,6 @@ export const AI = {
     homeFirst: 0.8,
     /** It goes no further past the middle than this share of a side: an army sees the rest. */
     past: 0.1,
-    /** Whoever builds the base stays this near it. */
-    engineer: 720,
     /** Teammates look this far apart, unless what's left is this much nearer. */
     apart: 400,
     crowded: 600,
@@ -150,6 +148,8 @@ export const AI = {
     lowHealth: 0.32,
     healedTo: 0.9,
     nearby: 260,
+    /** This near where it was going, it's there. */
+    atPlace: 60,
     homeWithin: 160,
     bolt: 380,
     slam: 120,

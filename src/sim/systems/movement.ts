@@ -227,8 +227,11 @@ export function reroute(world: World, team: number): void {
     for (const corner of body.path) {
       if (!clearWalk(ground, here, corner, radius)) {
         const { task } = body
-        const march = task.do === 'move' || task.do === 'attackMove' ? task.march : undefined
-        trips.push({ body, to: body.destination, errand: body.errand ?? 'task', shared: march === undefined ? `round${body.id}` : `march${march}` })
+        const marching = task.do === 'move' || task.do === 'attackMove' ? task : null
+        const march = marching?.march
+        // to where it was sent, and not to where it last had to settle for: seen bit by bit, rocks would push that along ahead of it
+        const to = marching && body.errand === 'task' ? marching.to : body.destination
+        trips.push({ body, to, errand: body.errand ?? 'task', shared: march === undefined ? `round${body.id}` : `march${march}` })
         break
       }
       here = corner

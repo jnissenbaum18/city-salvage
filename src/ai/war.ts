@@ -273,7 +273,7 @@ export function commandChampion(look: Look): void {
     return
   }
   const goal = whereTo(look)
-  if (goal && distance(champion, goal) > 60) send({ type: 'attackMove', to: goal })
+  if (goal && distance(champion, goal) > rules.atPlace) send({ type: 'attackMove', to: goal })
 
   function whereTo(look: Look): Point | null {
     const out = look.army.filter((unit) => mind.out.has(unit.id))
@@ -314,12 +314,15 @@ function campToHunt(look: Look, from: Point, brute: boolean): Point | null {
   const home = staysHome(look)
   let best: Point | null = null
   let bestAway = Infinity
+  const places = map.camps.map((camp) => areaCentre(map, { x: camp.x, y: camp.y, w: 1, h: 1 }))
   map.camps.forEach((camp) => {
     const index = camp.y * map.width + camp.x
     const at = areaCentre(map, { x: camp.x, y: camp.y, w: 1, h: 1 })
     if ((at.x - world.width * (forward > 0 ? 0.55 : 0.45)) * forward > 0) return
     if (home && distance(at, atlas.core) >= AI.roles.engineerCamps) return
-    const monsters = view.entities.some((it) => it.team === null && distance(it, at) < TUNING.monsters.leash)
+    // Camps can be so near each other that one's monsters are within the other's leash. If it's standing there with nothing to fight, they're another's
+    const nearest = (it: Point): boolean => places.every((place) => distance(it, at) <= distance(it, place) + SAME)
+    const monsters = distance(from, at) > AI.champion.atPlace && view.entities.some((it) => it.team === null && distance(it, at) < TUNING.monsters.leash && nearest(it))
     if (!monsters && known.canSee(index)) mind.team.camps.set(index, seconds + TUNING.monsters.campBack)
     else if (monsters) mind.team.camps.delete(index)
     if ((mind.team.camps.get(index) ?? 0) > seconds) return

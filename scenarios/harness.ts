@@ -6,7 +6,7 @@ import { distance, type EntityId, type PlayerId, type Point, type TeamId } from 
 import { isHero } from '../src/sim/content/heroes.ts'
 import { MAP } from '../src/sim/content/map.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
-import { matchFrom } from '../src/sim/match.ts'
+import { matchFrom, type Match } from '../src/sim/match.ts'
 import { kindOf } from '../src/sim/content/kinds.ts'
 import { createWorld, refreshTerrain, type Body, type PlayerSetup, type World } from '../src/sim/world.ts'
 import { createState, receive } from '../src/client/state.ts'
@@ -68,13 +68,13 @@ export const put = (at: Body, to: Point): void => {
 export const MIDDLE: Point = { x: WORLD.width / 2, y: WORLD.height / 2 }
 export const away = distance
 
-export function startServer(makeWorld: (players: PlayerSetup[]) => World = (players) => openWorld(players)) {
+export function startServer(makeWorld: (players: PlayerSetup[]) => World = (players) => openWorld(players), begin: (world: World) => Match = matchFrom) {
   const worlds: World[] = []
   const server = createServer((asked) => {
     const players = asked.map(({ hero, ...player }) => ({ ...player, hero: hero ?? 'champion' }))
     const world = makeWorld(players)
     worlds.push(world)
-    return matchFrom(world)
+    return begin(world)
   })
   const run = (ticks: number): void => { for (let i = 0; i < ticks; i++) server.step() }
 
