@@ -3,6 +3,7 @@ import { createControls } from '../src/client/controls.ts'
 import { ABILITY_ICONS } from '../src/client/ability-pictures.ts'
 import { troopsOf } from '../src/client/army-panel.ts'
 import { createMotion } from '../src/client/motion.ts'
+import { askedFor, createOrderMarks, ORDER_STYLES } from '../src/client/order-options/index.ts'
 import { createSelection } from '../src/client/selection.ts'
 import { EDGE_BAND, edgePush } from '../src/client/edges.ts'
 import { isSimple, onRestyle, useSimple } from '../src/client/stamps.ts'
@@ -32,9 +33,32 @@ import { createRandom } from '../src/sim/random.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
 import { whyNotBuy } from '../src/sim/shared/talents.ts'
 import { giveRelic } from '../src/sim/systems/shop.ts'
-import { addBody, createWorld } from '../src/sim/world.ts'
+import { addBody, createWorld, refreshTerrain } from '../src/sim/world.ts'
 import { check, person, same, type Scenarios } from './harness.ts'
 import { BLUE, yard } from './yard.ts'
+
+/** Pointing at a yard with something of each kind in it. */
+function pointing() {
+  const it = yard()
+  const { map } = it.world
+  const middle = ({ x, y }: { x: number; y: number }) => ({ x: (x + 0.5) * map.tile, y: (y + 0.5) * map.tile })
+  const hero = addBody(it.world, 'grunt', 0, BLUE, middle(it.spot(3, 3)))
+  const more = [4, 5].map((dx) => addBody(it.world, 'grunt', 0, BLUE, middle(it.spot(dx, 4))))
+  const builder = addBody(it.world, 'builder', 0, BLUE, middle(it.spot(2, 5)))
+  const foe = addBody(it.world, 'brute', null, null, middle(it.spot(6, 1)))
+  const hurt = it.stand('barracks', it.spot(1, -5))
+  hurt.health = hurt.maxHealth / 2
+  it.world.map.rocks = [{ ...it.spot(8, 5), w: 3, h: 3 }]
+  refreshTerrain(it.world)
+  const camera = { ...createCamera(), width: 1280, height: 720 }
+  useMap(camera, map)
+  const sent: Order[] = []
+  const selection = createSelection()
+  const motion = createMotion()
+  const known = () => knownFrom(it.match.view(BLUE), map)
+  const controls = createControls({ known, camera, motion, selection, send: (order) => void sent.push(order), say: () => {} })
+  return { ...it, hero, more, builder, foe, hurt, camera, sent, selection, motion, known, controls, rock: middle(it.spot(9, 6)), open: middle(it.spot(4, 7)), on: (point: { x: number; y: number }) => toScreen(camera, point) }
+}
 
 const THREE_EACH = [person(0), person(0), person(0), person(1), person(1), person(1)]
 
@@ -419,5 +443,97 @@ export const client: Scenarios = {
       const half = seen[Math.floor(seen.length / 2)]!
       check(`half way at half time: ${half}`, half > 0.4 && half < 0.72)
     }
+  },
+
+  'a right-click says what it was: a walk, a fight, something to do, or nobody to go': () => {
+    const { controls, selection, world, hero, builder, foe, hurt, rock, open, on } = pointing()
+    const press = (at: { x: number; y: number }) => {
+      controls.rightClick(on(at))
+      controls.release()
+      const { kind, cant, target, goes } = controls.mark()!
+      return [kind, cant, target?.id ?? null, goes.length]
+    }
+    selection.set([hero.id])
+    same('ground', press(open), ['move', false, null, 1])
+    same('an enemy', press(foe), ['attack', false, foe.id, 1])
+    check('a rock: they go beside it, and it says where', press(rock)[0] === 'move' && Math.hypot(controls.mark()!.at.x - rock.x, controls.mark()!.at.y - rock.y) > world.map.tile)
+    selection.set([builder.id])
+    same('a Builder at an enemy', press(foe), ['attack', true, foe.id, 0])
+    selection.set([world.players.get(BLUE)!.champion])
+    same('a building that needs work', press(hurt), ['act', false, hurt.id, 1])
+  },
+
+  'pointing promises just what the click then does': () => {
+    const { controls, selection, world, hero, more, builder, camera, sent } = pointing()
+    const random = createRandom(5)
+    const champion = world.players.get(BLUE)!.champion
+    for (const chosen of [[], [champion], [hero.id], [builder.id], [champion, builder.id, ...more.map(({ id }) => id)]]) {
+      selection.set(chosen)
+      for (let i = 0; i < 40; i++) {
+        const at = { x: random.whole(0, camera.width), y: random.whole(0, camera.height) }
+        const { kind, cant, target, goes } = controls.meaning(at)!
+        check('pointing asks for nothing', sent.length === 0)
+        controls.rightClick(at)
+        controls.release()
+        const mark = controls.mark()!
+        same('the same', [mark.kind, mark.cant, mark.target?.id, mark.goes], [kind, cant, target?.id, goes])
+        sent.length = 0
+      }
+    }
+  },
+
+  'holding the button steers one Unit, a tap never does, and several draw a line as before': () => {
+    const { controls, selection, hero, more, open, on, sent } = pointing()
+    const wait = (ms: number): void => { for (const until = performance.now() + ms; performance.now() < until;); }
+    const hold = { every: 50, shown: 'follows' } as const
+    const held = (ms: number): number => {
+      sent.length = 0
+      controls.rightClick(on(open))
+      wait(ms)
+      controls.steer(on({ x: open.x + 60, y: open.y }), hold)
+      controls.release()
+      return sent.length
+    }
+    selection.set([hero.id])
+    same('a tap', held(20), 1)
+    same('held: the press, on the way, and where it was let go', held(200), 3)
+    same('for that one', sent.every((order) => order.type === 'move' && (!order.units || order.units[0] === hero.id)), true)
+    selection.set([hero.id, ...more.map(({ id }) => id)])
+    same('several', held(200), 1)
+  },
+
+  'every answer to a right-click draws every kind of Order in the frame of the press': () => {
+    const it = pointing()
+    const { controls, selection, hero, more, builder, foe, hurt, rock, open, on, motion, world } = it
+    const champion = world.players.get(BLUE)!.champion
+    let drawn = 0
+    const g = new Proxy({} as Record<string, unknown>, {
+      get: (of, name) => of[String(name)] ?? (() => { if (name === 'stroke' || name === 'fill') drawn++ }),
+      set: (of, name, value) => { of[String(name)] = value; return true },
+    }) as unknown as CanvasRenderingContext2D
+    ORDER_STYLES.forEach((style, chosen) => {
+      let noises = 0
+      const marks = createOrderMarks(() => chosen, (played) => { noises += played.length })
+      for (const [who, at] of [[[champion], open], [[champion], foe], [[champion], hurt], [[champion], rock], [[builder.id], foe], [[hero.id, ...more.map(({ id }) => id)], open], [[hero.id, ...more.map(({ id }) => id)], foe]] as const) {
+        selection.set(who)
+        const meaning = controls.meaning(on(at))!
+        controls.rightClick(on(at))
+        controls.release()
+        const mark = controls.mark()!
+        const around = { known: it.known(), motion, camera: { zoom: 1 }, now: mark.since - 5 }
+        marks.clear()
+        marks.notice(mark, meaning, around.now)
+        drawn = 0
+        for (const part of ['under', 'ground', 'above'] as const) marks[part](g, around)
+        check(`${chosen} answers ${mark.kind}`, drawn > 0)
+        check(`${chosen} has a pointer for it`, chosen === 0 || style.cursor(meaning).startsWith('url('))
+        marks.notice(mark, null, mark.since + style.lasts + 1)
+        drawn = 0
+        marks.under(g, { ...around, known: { ...around.known, view: { ...around.known.view, you: { ...around.known.view.you, destination: null } } } })
+        same(`${chosen} is gone in time`, drawn, 0)
+      }
+      check(`${chosen} is heard, or says it's quiet`, noises > 0 || chosen === 0)
+    })
+    same('asked for in the address', ['?orders=3', '?orders=0', '?orders=9', '?orders=x', ''].map(askedFor), [3, 0, null, null, null])
   },
 }

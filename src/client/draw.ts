@@ -16,7 +16,7 @@ import { drawBody } from './body-shapes.ts'
 import { drawBuilding, drawFooting, drawPorts, drawWreck, type BuildingPicture } from './building-shapes.ts'
 import { toWorld, type Camera } from './camera.ts'
 import { mayHandIn, priceText } from './commands.ts'
-import { abilityOf, type Mark, type Mode } from './controls.ts'
+import { abilityOf, type Mode } from './controls.ts'
 import type { Backdrop } from './backdrop.ts'
 import type { Effects } from './effects.ts'
 import type { Fog } from './fog.ts'
@@ -26,6 +26,7 @@ import type { DrawnLine } from './line-drawing.ts'
 import { drawLinePreview } from './line-preview.ts'
 import { bodyRole, heightOf, NODE_COLOR, ownerLook, SLANT, sideLook } from './look.ts'
 import type { Motion } from './motion.ts'
+import type { Nod, OrderMarks } from './order-options/index.ts'
 import { drawTraining } from './training.ts'
 import { dot, flag, label, shadow, stroke, type G } from './paint.ts'
 import { preview } from './placing.ts'
@@ -47,7 +48,7 @@ export type Scene = {
   effects: Effects
   selection: Selection
   mode: Mode
-  mark: Mark | null
+  orders: OrderMarks
   line: DrawnLine | null
   box: SelectionBox | null
   pointer: Point | null
@@ -59,7 +60,7 @@ type Placed = { entity: Seen; at: Point }
 const MARGIN = 120
 
 export function drawMatch(g: G, scene: Scene): void {
-  const { known, land, fog, camera, motion, selection, mark, mode, now } = scene
+  const { known, land, fog, camera, motion, selection, orders, mode, now } = scene
   const { map, view } = known
   beginFrame(camera.zoom)
   const corner = scene.backdrop(g, camera, map, land, fog)
@@ -68,8 +69,7 @@ export function drawMatch(g: G, scene: Scene): void {
   const from = toWorld(camera, { x: 0, y: 0 })
   const to = toWorld(camera, { x: camera.width, y: camera.height })
 
-  if (view.you.destination) ring(g, view.you.destination, 9, '#8dffb6')
-  if (mark && now - mark.since < 450) ring(g, mark.at, 6 + (1 - (now - mark.since) / 450) * 22, mark.attack ? '#ff6b5c' : '#ffffff')
+  orders.under(g, scene)
   if (mode?.aim === 'place') drawArea(g, scene, mode.placing.kind)
 
   const onScreen = ({ x, y }: Point): boolean =>
@@ -104,6 +104,8 @@ export function drawMatch(g: G, scene: Scene): void {
   drawLying(g, scene, onScreen)
   for (const zone of view.zones) if (onScreen(zone)) drawZone(g, zone, view, now)
 
+  orders.ground(g, scene)
+
   const brightPorts = mode?.aim === 'place' && (mode.placing.kind === 'belt' || hasPorts(mode.placing.kind))
   for (const { entity, at } of tall) {
     const stats = kindOf(entity.kind)
@@ -135,12 +137,25 @@ export function drawMatch(g: G, scene: Scene): void {
       paintBuilding(g, scene, entity, at, time)
       continue
     }
-    if (stats.attack && stats.role !== 'monster' && !entity.gear?.weapon) weapon(g, at, entity.facing, stats.role === 'champion')
-    drawBody(g, entity.kind as BodyKind, ownerLook(view, entity.team, entity.owner), entity.tier, entity.marks, at.x, at.y * SLANT, entity.gear, entity.relics)
+    const nod = orders.nod(entity.id, at, scene)
+    if (nod) lean(g, at, nod)
+    if (stats.attack && stats.role !== 'monster' && !entity.gear?.weapon) weapon(g, at, nod?.angle ?? entity.facing, stats.role === 'champion')
+    const picture = (): void => drawBody(g, entity.kind as BodyKind, ownerLook(view, entity.team, entity.owner), entity.tier, entity.marks, at.x, at.y * SLANT, entity.gear, entity.relics)
+    picture()
+    const lit = orders.flash(entity.id, now)
+    if (lit) {
+      g.globalCompositeOperation = 'lighter'
+      g.globalAlpha = lit * 0.8
+      picture()
+      g.globalCompositeOperation = 'source-over'
+      g.globalAlpha = 1
+    }
+    if (nod) g.restore()
   }
 
   drawFlying(g, scene)
   scene.effects.draw(g, now)
+  orders.above(g, scene)
   for (const { entity, at } of [...flat, ...tall]) drawAbove(g, entity, at, scene)
   drawBigMonsterDue(g, scene)
   drawWaveDue(g, known, now)
@@ -228,6 +243,15 @@ function square(g: G, at: Point, half: number, color: string): void {
   g.strokeStyle = color
   g.lineWidth = 3
   g.strokeRect(at.x - half, (at.y - half) * SLANT, half * 2, half * 2 * SLANT)
+}
+
+/** Its head goes ahead of its feet, which stay where they are. Restore after. */
+function lean(g: G, at: Point, { amount, angle }: Nod): void {
+  const y = at.y * SLANT
+  g.save()
+  g.translate(at.x, y)
+  g.transform(1, 0, -Math.cos(angle) * 0.2 * amount, 1 - Math.sin(angle) * 0.08 * amount, 0, 0)
+  g.translate(-at.x, -y)
 }
 
 function weapon(g: G, at: Point, facing: number, champion: boolean): void {
@@ -479,6 +503,7 @@ export function drawMinimap(g: G, scene: Scene): void {
     g.arc(at.x * scale, at.y * scale, 4 + ((scene.now / 110) % 8), 0, Math.PI * 2)
     g.stroke()
   }
+  scene.orders.minimap(g, scale, scene.now)
   const from = toWorld(camera, { x: 0, y: 0 })
   const to = toWorld(camera, { x: camera.width, y: camera.height })
   g.strokeStyle = '#fff'

@@ -204,6 +204,8 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
   return {
     box: (): SelectionBox | null => (press?.boxing ? press : null),
     aiming: (): Point | null => aim,
+    /** Where the right button is being held down. */
+    holding: (): Point | null => (sending ? aim : null),
     /** Called every frame. */
     scroll(seconds: number, now: number): void {
       let x = Number(held.has('arrowright')) - Number(held.has('arrowleft'))
