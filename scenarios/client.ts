@@ -50,6 +50,7 @@ function pointing() {
   hurt.health = hurt.maxHealth / 2
   it.world.map.rocks = [{ ...it.spot(8, 5), w: 3, h: 3 }]
   refreshTerrain(it.world)
+  it.match.tick() // a Team only knows of a rock it has seen
   const camera = { ...createCamera(), width: 1280, height: 720 }
   useMap(camera, map)
   const sent: Order[] = []
