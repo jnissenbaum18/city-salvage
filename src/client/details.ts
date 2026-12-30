@@ -15,7 +15,8 @@ import { DIRS, indexOf, onGrid, stepFrom, surveyOf, tileUnder } from '../sim/sha
 import { worthOf, type Worth } from '../sim/shared/worth.ts'
 import type { Seen, View } from '../sim/view.ts'
 import { bodyRole } from './look.ts'
-import { panelsFor, roleOf } from './panels.ts'
+import { mayDo } from '../sim/shared/roles.ts'
+import { roleOf } from './panels.ts'
 
 /** As far as this Team knows: another Team's Trophies and boosts aren't told. */
 export function strongFrom(view: View, it: Seen): Strong {
@@ -130,7 +131,7 @@ export function whyItStays({ view }: Known, it: Seen): string | null {
 export const mayRemove = (view: View, it: Seen): boolean => kindOf(it.kind).shape === 'building' && it.owner === view.you.player
 
 /** Whether this Player removes buildings at all: with Roles, only an Engineer does. */
-export const removes = (view: View): boolean => panelsFor(roleOf(view)).includes('engineer')
+export const removes = (view: View): boolean => mayDo(roleOf(view), 'remove')
 
 type NodeKind = MapNode['kind']
 /** The one building that uses a Node, and what it gets from it: null for gold, which isn't an item. */

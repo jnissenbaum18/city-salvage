@@ -9,7 +9,7 @@ import { UPGRADES } from '../sim/content/upgrades.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
 import type { Price } from '../sim/shared/prices.ts'
-import { askKey, helpersOf, shortOf, stillToBuild, whyNotAsk, type Ask, type Need, type Purpose } from '../sim/shared/requests.ts'
+import { askKey, canHelp, shortOf, stillToBuild, whyNotAsk, type Ask, type Need, type Purpose } from '../sim/shared/requests.ts'
 import type { SeenRequest } from '../sim/view.ts'
 import { button, createPanel, el, type Child } from './dom.ts'
 import { ownerLook } from './look.ts'
@@ -93,9 +93,9 @@ export function shownRequests(known: Known): SeenRequest[] {
     .sort((a, b) => rank(a) - rank(b) || a.id - b.id)
 }
 
-/** The Orders that ask for all of a price that's missing. */
-export function ordersToAsk({ view }: Known, price: Price, purpose: Purpose): Order[] {
-  return shortOf(price, view.you.gold, view.base).map((need) => ({ type: 'ask', need, count: price[need], for: purpose }))
+/** The Orders that ask for all of a price that's missing, from whoever could help. */
+export function ordersToAsk(known: Known, price: Price, purpose: Purpose): Order[] {
+  return wanted(known, price).map((need) => ({ type: 'ask', need, count: price[need], for: purpose }))
 }
 
 /** What you've asked for it already. */
@@ -104,14 +104,18 @@ const askedFor = ({ view, me }: Known, purpose: Purpose): SeenRequest[] => {
   return view.requests.filter((it) => it.need !== null && it.asks.some((ask) => ask.by === me.id && askKey(ask) === key))
 }
 
+/** What's missing of a price that someone could help with. */
+const wanted = ({ view, me }: Known, price: Price): Need[] =>
+  shortOf(price, view.you.gold, view.base).filter((need) => !whyNotAsk(view.players, me, need))
+
 /** What makes the button below look different, for a panel to know when to draw it again. */
 export const askState = (known: Known, price: Price, purpose: Purpose): unknown =>
-  [helpersOf(known.view.players, known.me).length > 0, shortOf(price, known.view.you.gold, known.view.base), askedFor(known, purpose).map(({ id }) => id)]
+  [wanted(known, price), shortOf(price, known.view.you.gold, known.view.base), askedFor(known, purpose).map(({ id }) => id)]
 
 /** The small button on what's too expensive, or null when there's nothing to ask for or nobody to ask. */
 export function askButton(known: Known, price: Price, purpose: Purpose, uses: { ask(): void; cancel(requests: readonly number[]): void }): HTMLElement | null {
-  const short = shortOf(price, known.view.you.gold, known.view.base)
-  if (!short.length || whyNotAsk(known.view.players, known.me)) return null
+  const short = wanted(known, price)
+  if (!short.length) return null
   const asked = askedFor(known, purpose)
   if (asked.length) return tipped(button('request asked', () => uses.cancel(asked.map(({ id }) => id)), sign('tick')), 'Asked your Team', () => [doing('Click to take it back')])
   return tipped(button('request', uses.ask, sign('shout')), `Ask your Team for ${listed(short.map((need) => `${price[need] - (need === 'gold' ? known.view.you.gold : known.view.base[need])} ${needName(need)}`))}`, () => [doing('Or Alt-click the picture')])
@@ -162,9 +166,10 @@ export function createRequests(box: HTMLElement, { send, look, teams }: Uses) {
       return made
     })
     const on = onIt.includes(me.id)
+    const answers = theirs(known, request) && canHelp(me.role, need)
     const made = el('div', `ask ${old.has(id) || !theirs(known, request) ? '' : 'new'} ${onIt.length ? 'going' : ''}`, what, ...answered(onIt, 'tick'), ...answered(cant, 'cross'),
-      theirs(known, request) && tipped(button(`tile yes ${on ? 'on' : ''}`, () => { if (!on) send({ type: 'answer', request: id, can: true }) }, sign('tick')), on ? "You're on it" : 'On it'),
-      theirs(known, request) && tipped(button('tile no', () => send({ type: 'answer', request: id, can: false }), sign('cross')), "Can't"),
+      answers && tipped(button(`tile yes ${on ? 'on' : ''}`, () => { if (!on) send({ type: 'answer', request: id, can: true }) }, sign('tick')), on ? "You're on it" : 'On it'),
+      answers && tipped(button('tile no', () => send({ type: 'answer', request: id, can: false }), sign('cross')), "Can't"),
       mine(known, request) && tipped(button('tile', () => send({ type: 'unask', request: id }), sign('bin')), 'Take it back'))
     made.dataset['request'] = String(id)
     return made

@@ -5,6 +5,7 @@ import { GOODS, ITEM_NAMES } from '../sim/content/items.ts'
 import { buildingOf, makerOf } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Known } from '../sim/shared/known.ts'
+import { leadsUnits, mayDo } from '../sim/shared/roles.ts'
 import { whyNotAsk, type Need } from '../sim/shared/requests.ts'
 import { teamLevelsGive } from '../sim/shared/strength.ts'
 import type { View } from '../sim/view.ts'
@@ -28,7 +29,8 @@ export function createTopBar(controls: Controls) {
   function strip({ view, me }: Known): void {
     const { you, base } = view
     const some = TUNING.requests.some
-    const mayAsk = whyNotAsk(view.players, me) === null
+    const mayAsk = (need: Need): boolean => whyNotAsk(view.players, me, need) === null
+    const asked = [mayAsk('gold'), mayAsk(GOODS[0])]
     /** Alt-click: some more of it, for nothing in particular. */
     const asks = (made: HTMLElement, need: Need, count: number): HTMLElement => {
       made.onmousedown = (event) => {
@@ -38,13 +40,13 @@ export function createTopBar(controls: Controls) {
       }
       return made
     }
-    showStrip([you.gold, base, you.population, you.populationRoom, mayAsk, isSimple()], () => {
+    showStrip([you.gold, base, you.population, you.populationRoom, asked, isSimple()], () => {
       const look = ownerLook(view, you.team, me.id)
       const amount = (className: string, icon: HTMLElement, value: string, name: string, more: () => Child[]): HTMLElement =>
         tipped(el('span', `amount ${className}`, icon, el('b', '', value)), name, more)
       const crowded = you.population >= you.populationRoom
       return [
-        asks(amount('', el('i', 'coin'), String(you.gold), 'Your gold', () => [el('span', '', 'From Gold Mines and kills'), mayAsk && doing(`Alt-click to ask teammates for ${some.gold}`)]), 'gold', some.gold),
+        asks(amount('', el('i', 'coin'), String(you.gold), 'Your gold', () => [el('span', '', 'From Gold Mines and kills'), mayAsk('gold') && doing(`Alt-click to ask teammates for ${some.gold}`)]), 'gold', some.gold),
         ...GOODS.map((good) => {
           const have = base[good]
           const maker = makerOf(good)!
@@ -52,12 +54,12 @@ export function createTopBar(controls: Controls) {
             el('span', '', `Team storage: ${have} of ${base.room}`),
             el('span', 'maker', picture(buildingPicture(maker, look)), `Made by a ${buildingOf(maker).name}`),
             recipeRow(maker),
-            have >= base.room ? problem('Full: spend some, or build Storage') : mayAsk && doing(`Alt-click to ask teammates for ${some.goods}`),
+            have >= base.room ? problem('Full: spend some, or build Storage') : mayAsk(good) && doing(`Alt-click to ask teammates for ${some.goods}`),
           ]), good, some.goods)
         }),
         amount(crowded ? 'full' : '', picture(buildingPicture('house', look)), `${you.population}/${you.populationRoom}`, 'Population', () => [
-          el('span', '', 'Your Units, and room for them'),
-          crowded && problem('Full: build a House (H)'),
+          el('span', '', leadsUnits(me.role) ? 'Your Units, and room for them' : "Your Team's army, and room for it"),
+          crowded && problem(mayDo(me.role, 'build') ? 'Full: build a House (H)' : 'Full: your Engineer can build a House'),
         ]),
       ]
     })

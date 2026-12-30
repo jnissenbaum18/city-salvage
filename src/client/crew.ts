@@ -9,6 +9,7 @@ import type { PublicPlayer } from '../sim/view.ts'
 import type { Controls } from './controls.ts'
 import { createPanel, el, find, type Child } from './dom.ts'
 import { bodyRole, ownerLook } from './look.ts'
+import { armyNumber } from './panels.ts'
 import { nextSteps, type Step } from './next-steps.ts'
 import { keyOf, meter, picture, sign, tile } from './pieces.ts'
 import { carriedRow } from './gear-pictures.ts'
@@ -76,7 +77,7 @@ export function createCrew({ controls, selection, changed, look, teams, hints }:
     const picked = builders.length > 0 && builders.every((it) => selection.has(it.id))
 
     show([alone, mates, me, bodies.map((it) => [it.id, it.health, it.maxHealth, selection.has(it.id)]), second, builders.length, picked, enemies.length, near, steps, isSimple()], () => [
-      alone && champion(known, me, then(() => controls.selectChampion()), '1', () => [doing('Click to pick your Champion')]),
+      alone && champion(known, me, then(() => controls.selectChampion()), armyNumber(me.role) === 1 ? null : '1', () => [doing('Click to pick your Champion')]),
       ...mates.map((player) => champion(known, player, teams, null, about(player))),
       builders.length > 0 && tipped(
         tile(picked ? 'on' : '', then(() => controls.selectBuilders()), picture(bodyPicture('builder', ownerLook(view, view.you.team, me.id))), keyOf('3'), el('b', 'count', String(builders.length))),

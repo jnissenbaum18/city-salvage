@@ -1,14 +1,15 @@
-// Which of the three bottom panels is up. With Roles a Player will have only their own: `roleOf` is the one place to change.
+// Which of the three bottom panels is up. With Roles a Player has only their own.
 
 import type { EntityId } from '../sim/basics.ts'
 import { buildingOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import { BRANCHES, type Branch } from '../sim/content/talents.ts'
+import type { Role } from '../sim/shared/roles.ts'
 import type { View } from '../sim/view.ts'
 import { TRAIN_KEYS, type MenuName } from './commands.ts'
 import { bodyRole } from './look.ts'
 
-/** A Player's Role, or null in a match without them, which is every match for now. */
-export const roleOf = (_view: View): Branch | null => null
+/** Your Role, or null in a match without them. */
+export const roleOf = ({ players, you }: Pick<View, 'players' | 'you'>): Role | null => players.find((player) => player.id === you.player)?.role ?? null
 
 /** The panels, and the talent trees, that a Player may look at. */
 export const panelsFor = (role: Branch | null): readonly Branch[] => (role ? [role] : BRANCHES)

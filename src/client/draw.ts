@@ -465,7 +465,7 @@ function drawAim(g: G, scene: Scene): void {
 
 /** What's in hand, and everywhere it could go. */
 function drawPutting(g: G, { known }: Scene, item: Item, at: Point): void {
-  for (const it of known.buildings) if (it.team === known.view.you.team && it.built && mayHandIn(it.kind, item)) square(g, it, (buildingOf(it.kind).size * known.map.tile) / 2 + 3, '#6dff9c')
+  for (const it of known.buildings) if (it.team === known.view.you.team && it.built && mayHandIn(known.me.role, it.kind, item)) square(g, it, (buildingOf(it.kind).size * known.map.tile) / 2 + 3, '#6dff9c')
   drawItem(g, item, at.x, at.y * SLANT + 8)
 }
 

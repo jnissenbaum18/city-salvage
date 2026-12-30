@@ -9,9 +9,10 @@ import type { FormationKind } from '../sim/content/formations.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import { priceOf, whyShort, type Price } from '../sim/shared/prices.ts'
-import { whyNotAsk, type Need, type Purpose } from '../sim/shared/requests.ts'
+import { shortOf, whyNotAsk, type Need, type Purpose } from '../sim/shared/requests.ts'
 import type { Known, KnownStanding } from '../sim/shared/known.ts'
 import { abilityOn } from '../sim/shared/gear.ts'
+import { mayDo, onlyByBelt, trainsAt, whyNotYours } from '../sim/shared/roles.ts'
 import { standingSpot } from '../sim/shared/standing.ts'
 import { indexOf, onGrid, tileUnder } from '../sim/shared/tiles.ts'
 import { whyLocked, whyUntrainable } from '../sim/shared/talents.ts'
@@ -142,6 +143,13 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     return onGrid(now.map, tile) ? now.standingOn(indexOf(now.map, tile)) : null
   }
 
+  /** Whether that's your Role's to do, and it's said whose it is if not. */
+  function mine(now: Known, order: Order): boolean {
+    const why = whyNotYours(now.me.role, order)
+    if (why) say(why, true)
+    return !why
+  }
+
   function cast(by: Slot | GearButton, to: Point): void {
     const now = playing()
     if (!now) return
@@ -153,6 +161,8 @@ export function createControls({ known, camera, motion, selection, send, say }: 
   /** Why it can't be cast now, said, so that nobody is asked where to aim it. */
   function notReady(now: Known, by: Slot | GearButton): boolean {
     const { view } = now
+    const at = { x: 0, y: 0 }
+    if (!mine(now, isGear(by) ? { type: 'pressGear', button: by, to: at } : { type: 'cast', slot: by, to: at })) return true
     const ability = abilityOf(view, by)
     const wait = (isGear(by) ? (view.you.gearReady[by] ?? 0) : view.you.ready[by]) - view.tick
     if (!ability) say(isGear(by) ? 'None of your Gear does that' : `${by.toUpperCase()} needs a Hero talent (Tab)`, true)
@@ -175,11 +185,12 @@ export function createControls({ known, camera, motion, selection, send, say }: 
 
   /** Whether a Champion can put any of what it carries in there. */
   function takesCarried(now: Known, kind: BuildingKind): boolean {
-    return ITEMS.some((item) => (now.view.you.inventory[item] ?? 0) > 0 && mayHandIn(kind, item))
+    return ITEMS.some((item) => (now.view.you.inventory[item] ?? 0) > 0 && mayHandIn(now.me.role, kind, item))
   }
 
   /** What a right-click means for the Champion beyond walking, or null. */
   function championErrand(now: Known, pointer: Point): Order | null {
+    if (!mayDo(now.me.role, 'work')) return null
     const thing = under(now, pointer)
     const standing = thing?.team === now.view.you.team ? now.buildings.find((it) => it.id === thing.id) : standingUnder(now, pointer)
     if (standing?.seen && standing.team === now.view.you.team) {
@@ -202,13 +213,13 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     const selected = selection.units(view)
     const to = place(pointer)
     if (selected.length === 0) {
-      const barracks = now.buildings.filter((it) => selection.has(it.id) && it.kind === 'barracks' && it.owner === view.you.player)
-      if (barracks.length) return { meaning: told(to), orders: barracks.map((it) => ({ type: 'rally', to, at: it.id })) }
+      const barracks = now.buildings.filter((it) => selection.has(it.id) && it.kind === 'barracks' && trainsAt(now.me, it))
+      if (barracks.length && mayDo(now.me.role, 'rally')) return { meaning: told(to), orders: barracks.map((it) => ({ type: 'rally', to, at: it.id })) }
     }
     const target = under(now, pointer)
     if (target?.enemy) return { meaning: meant(now, 'attack', to, aimedAt(target, map.tile)), orders: [{ type: 'attack', target: target.id, ...units(now) }] }
     const forChampion = selected.length === 0 || selected.includes(champion)
-    if (target?.wreck && target.team === view.you.team && forChampion)
+    if (target?.wreck && target.team === view.you.team && forChampion && mayDo(now.me.role, 'repair'))
       return { meaning: meant(now, 'act', to, aimedAt(target, map.tile), [champion]), orders: [{ type: 'repair', targets: [target.id] }] }
     const errand = forChampion && now.champion ? championErrand(now, pointer) : null
     if (!errand) return { meaning: meant(now, 'move', to, null), orders: [{ type: 'move', to, ...units(now) }] }
@@ -232,11 +243,12 @@ export function createControls({ known, camera, motion, selection, send, say }: 
   /** Into a building of your Team's, if it has a use for it. */
   function putInto(now: Known, standing: KnownStanding | null, item: Item, count: number): boolean {
     if (!standing?.seen || standing.team !== now.view.you.team || !standing.built) return false
-    if (mayHandIn(standing.kind, item)) {
+    if (mayHandIn(now.me.role, standing.kind, item)) {
       send({ type: 'trade', target: standing.id, item, count, into: true })
       return true
     }
-    say(`The ${buildingOf(standing.kind).name} has no use for ${ITEM_NAMES[item]}`, true)
+    if (onlyByBelt(now.me.role, standing.kind, item)) say('Only a Belt can bring a Tower its arrows or shells', true)
+    else say(`The ${buildingOf(standing.kind).name} has no use for ${ITEM_NAMES[item]}`, true)
     return false
   }
 
@@ -280,28 +292,34 @@ export function createControls({ known, camera, motion, selection, send, say }: 
   }
 
   /** Whether there's a teammate to ask, and it's said if there isn't. */
-  function mayAsk(now: Known): boolean {
-    const why = whyNotAsk(now.view.players, now.me)
+  function mayAsk(now: Known, need: Need | null): boolean {
+    const why = whyNotAsk(now.view.players, now.me, need)
     if (why) say(why, true)
     return !why
   }
   function askDefense(now: Known, to: Point, standing: KnownStanding | null | undefined): void {
-    if (!mayAsk(now)) return
+    if (!mayAsk(now, null)) return
     send(standing?.team === now.view.you.team ? { type: 'askDefense', to, at: standing.id } : { type: 'askDefense', to })
   }
 
   const controls = {
+    /** Whether an Order that depends only on its type is your Role's. */
+    may: (type: Parameters<typeof mayDo>[1]): boolean => mayDo(known()?.me.role ?? null, type),
     /** Asks teammates for one thing: `count` is as many as it takes in all, or how many more when it's for nothing in particular. */
     askFor(need: Need, count: number, purpose: Purpose | null): void {
       const now = playing()
-      if (now && mayAsk(now)) send({ type: 'ask', need, count, for: purpose })
+      if (now && mayAsk(now, need)) send({ type: 'ask', need, count, for: purpose })
     },
     /** Asks for everything that's missing of a price. */
     askForAll(price: Price, purpose: Purpose): void {
       const now = playing()
-      if (!now || !mayAsk(now)) return
+      if (!now) return
       const orders = ordersToAsk(now, price, purpose)
-      if (!orders.length) say('You have the gold and goods for that')
+      if (!orders.length) {
+        const [need] = shortOf(price, now.view.you.gold, now.view.base)
+        if (need) mayAsk(now, need)
+        else say('You have the gold and goods for that')
+      }
       for (const order of orders) send(order)
     },
     unask(requests: readonly number[]): void {
@@ -361,7 +379,9 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       if (treeOpen) shopOpen = false
     },
     toggleShop(open = !shopOpen): void {
-      shopOpen = open && playing() !== null
+      const now = playing()
+      if (open && now && !mayDo(now.me.role, 'buyGear')) return
+      shopOpen = open && now !== null
       if (shopOpen) treeOpen = false
     },
     reset(): void {
@@ -397,6 +417,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       }
       const on = panelOfMenu(name)
       const now = known()
+      if (name === 'items' && now && !mayDo(now.me.role, 'trade')) return
       if (on && now && !panelsFor(roleOf(now.view)).includes(on)) return
       menu = menu === name ? null : name
       if (on) controls.showPanel(on)
@@ -406,7 +427,8 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     startPlace(kind: BuildingKind): void {
       const now = playing()
       if (!now) return
-      const locked = whyLocked(now.me.picks, kind)
+      if (!mine(now, { type: 'build', kind, first: { x: 0, y: 0 }, dir: 0 })) return
+      const locked = whyLocked(now.me.picks, kind, now.me.role)
       if (locked) return say(locked, true)
       if (mode?.aim === 'place' && mode.placing.kind === kind) {
         mode = null
@@ -447,20 +469,21 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       if (playing()) send({ type: 'make', kind, count })
     },
     startRally(): void {
-      if (playing()) mode = { aim: 'rally' }
+      const now = playing()
+      if (now && mine(now, { type: 'rally', to: { x: 0, y: 0 } })) mode = { aim: 'rally' }
     },
     startRemove(): void {
-      if (playing()) mode = { aim: 'remove' }
+      const now = playing()
+      if (now && mine(now, { type: 'remove', target: now.view.you.champion })) mode = { aim: 'remove' }
     },
     train(kind: BodyKind, several: boolean): void {
       const now = playing()
-      if (!now) return
+      if (!now || !mine(now, { type: 'train', kind })) return
       const offer = offersFor(now).find((it) => it.menu === 'army' && it.kind === kind)
       const why = offer?.locked ?? offer?.short
       if (why) return say(why, true)
-      const { player, team } = now.view.you
       const place = now.buildings.find((it) =>
-        selection.has(it.id) && it.built && buildingOf(it.kind).trains && (it.owner === player || (it.owner === null && it.team === team)))
+        selection.has(it.id) && it.built && buildingOf(it.kind).trains && trainsAt(now.me, it))
       for (let i = 0; i < (several ? SEVERAL : 1); i++) send(place ? { type: 'train', kind, at: place.id } : { type: 'train', kind })
     },
     /** The next one for this kind, from anywhere. */
@@ -503,6 +526,10 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       const offers = offersFor(now).filter((offer) => offer.key === key)
       const inMenu = menu ? offers.find((offer) => offer.menu === menu && !offer.locked) : undefined
       const opens = MENU_KEYS[key]
+      if (!inMenu && opens === 'army' && now.me.role === 'engineer') {
+        controls.train('builder', several)
+        return true
+      }
       if (!inMenu && opens) {
         controls.toggleMenu(opens)
         return true
