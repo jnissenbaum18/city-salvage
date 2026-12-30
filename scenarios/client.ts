@@ -7,17 +7,74 @@ import { isSimple, onRestyle, useSimple } from '../src/client/stamps.ts'
 import { shade } from '../src/client/paint.ts'
 import { extendDrag, startPlacing } from '../src/client/placing.ts'
 import { offersFor, queueOf } from '../src/client/commands.ts'
+import { TALENT_ICONS } from '../src/client/talent-icons.ts'
+import { TALENT_LABELS } from '../src/client/talent-labels.ts'
 import { trainingOf } from '../src/client/training.ts'
+import { lineOf, placesOf, TILE, TREE_WIDTH, treeHeight } from '../src/client/tree-shape.ts'
+import { stateOf, talentByNumber, treesFor } from '../src/client/tree.ts'
 import { parseToServer } from '../src/protocol.ts'
 import type { PlayerId } from '../src/sim/basics.ts'
+import { HEROES } from '../src/sim/content/heroes.ts'
 import type { BodyKind } from '../src/sim/content/kinds.ts'
+import { BRANCHES, stepsOf } from '../src/sim/content/talents.ts'
 import type { Order } from '../src/sim/orders.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
+import { whyNotBuy } from '../src/sim/shared/talents.ts'
 import { check, person, same, type Scenarios } from './harness.ts'
 import { BLUE, yard } from './yard.ts'
 
 export const client: Scenarios = {
+  'with a Role you see only its own talent tree, and without one all three': () => {
+    for (const branch of BRANCHES) same(branch, treesFor(branch), [branch])
+    same('no Role', treesFor(null), BRANCHES)
+  },
+
+  'no two talents on a tree look the same': () => {
+    for (const hero of HEROES) for (const branch of BRANCHES) {
+      const pictures = stepsOf(hero, branch).flatMap(({ options }) => options.map(({ id }) => JSON.stringify([TALENT_ICONS[id], TALENT_LABELS[id]])))
+      same(`${hero} ${branch}`, new Set(pictures).size, pictures.length)
+    }
+  },
+
+  'a number under a talent is one that it says': () => {
+    const spelled: Record<string, string> = { half: '50', quarter: '25', fifth: '20', three: '3', twice: '2', two: '2', once: '1' }
+    for (const hero of HEROES) for (const branch of BRANCHES) for (const { options } of stepsOf(hero, branch)) for (const { id, about } of options) {
+      const said = [...about.matchAll(/[\d.]*\d/g)].map(String).concat(Object.keys(spelled).filter((word) => about.toLowerCase().includes(word)).map((word) => spelled[word]!))
+      const number = TALENT_LABELS[id].text.match(/[\d.]*\d/)?.[0]
+      check(`${id}: ${TALENT_LABELS[id].text}`, !number || said.includes(number))
+    }
+  },
+
+  'talents on a tree never overlap or leave it, however many Steps it has': () => {
+    for (let steps = 1; steps <= 12; steps++) for (const single of [-1, 0, steps - 1, 2]) {
+      const places = placesOf(Array.from({ length: steps }, (_, step) => (step === single ? 1 : 2))).flat()
+      places.forEach((a, i) => {
+        check(`${steps} steps, ${i} inside`, a.x > TILE / 2 && a.x < TREE_WIDTH - TILE / 2 && a.y > TILE / 2 && a.y < treeHeight(steps) - TILE / 2)
+        for (const b of places.slice(i + 1)) check(`${steps} steps, ${i} apart`, Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) > TILE + 10)
+      })
+    }
+  },
+
+  'your way through the tree is lit, and leads on to the next choice only': () => {
+    same('lines', [lineOf(true, true, false), lineOf(true, false, true), lineOf(false, false, true), lineOf(true, false, false), lineOf(false, false, false)], ['path', 'open', 'dark', 'dark', 'dark'])
+  },
+
+  'the talent tree shows what you have, gave up, can buy, are short for, and have to wait for': () => {
+    const it = yard()
+    const picks = ['drill'] as const
+    const state = (id: Parameters<typeof stateOf>[1], step: number, points: number) => stateOf(picks, id, step, 1, whyNotBuy(it.player().hero, picks, points, id))
+    same('states', [state('drill', 0, 1), state('looters', 0, 1), state('giants', 1, 1), state('giants', 1, 0), state('outriders', 2, 9)], ['got', 'gone', 'can', 'next', 'far'])
+  },
+
+  '1 and 2 are the next choice on the tree in view': () => {
+    const it = yard()
+    it.learn(BLUE, 'drill')
+    const known = knownFrom(it.match.view(BLUE), it.world.map)
+    same('Army', [1, 2, 3].map((choice) => talentByNumber(known, 'army', choice)), ['giants', 'archers', null])
+    same('Engineer', [1, 2].map((choice) => talentByNumber(known, 'engineer', choice)), ['bigCrew', 'thrifty'])
+  },
+
   'edge scrolling pushes toward each edge and corner': () => {
     const at = (x: number, y: number) => edgePush({ x, y }, 800, 600)
     same('left', at(0, 300), { x: -1, y: 0 })
