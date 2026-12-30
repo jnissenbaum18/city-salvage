@@ -19,7 +19,7 @@ import {
   addBody, addBuilding, championOf, isSolid, removeBuilding, spawnChampion,
   type Body, type Building, type Entity, type Player, type Team, type World,
 } from '../../sim/world.ts'
-import { setGear, toggleRelic } from './items.ts'
+import { dropGear, toggleGear } from './items.ts'
 
 const teamsOf = (world: World, who: readonly Player[]): Team[] => TEAMS.filter((team) => who.some((player) => player.team === team)).map((team) => world.teams[team])
 const isMonster = (kind: Kind): boolean => {
@@ -274,8 +274,8 @@ export function actOn(world: World, act: DevAct): string | null {
       return null
     case 'talents': return each((player) => setTalents(world, player, act.all))
     case 'swap': return each((player) => swap(player, act.slot))
-    case 'relic': return each((player) => toggleRelic(world, player, act.relic))
-    case 'gear': return each((player) => setGear(world, player, act.level))
+    case 'gear': return each((player) => toggleGear(world, player, act.gear))
+    case 'dropGear': return each((player) => dropGear(world, player, act.at))
     case 'picked': return treat(world, act.how, act.ids)
     case 'clear':
       clear(world, act.what)

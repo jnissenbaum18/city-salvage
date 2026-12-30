@@ -1,6 +1,7 @@
 // Dev mode: what its panel can do, and that nobody without it can do any of it.
 
 import { readdirSync } from 'node:fs'
+import { effectTexts, gainText } from '../src/client/gear-pictures.ts'
 import { stepped } from '../src/client/dev-panel.ts'
 import { allowed, CONTENT, findNumbers, GAME_NUMBERS, NOT_TUNED, numberAt, numbersAsText, withNumbers } from '../src/dev-numbers.ts'
 import type { DevAct } from '../src/dev-messages.ts'
@@ -11,7 +12,9 @@ import { TEAMS, ticks, type PlayerId, type Point } from '../src/sim/basics.ts'
 import { HEROES, isHero } from '../src/sim/content/heroes.ts'
 import { GOODS } from '../src/sim/content/items.ts'
 import { BODY_KINDS, bodyOf, BUILDING_KINDS, buildingOf, type Kind } from '../src/sim/content/kinds.ts'
-import { RELIC_IDS } from '../src/sim/content/relics.ts'
+import { GEAR, GEAR_ABILITIES, GEAR_IDS, SHOP, type GearId } from '../src/sim/content/gear.ts'
+import { effectOf } from '../src/sim/shared/gear.ts'
+import { rulesFor } from '../src/sim/shared/shop.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { centreOf } from '../src/sim/shared/tiles.ts'
 import { teamLevelOf } from '../src/sim/systems/stats.ts'
@@ -37,7 +40,7 @@ export const dev: Scenarios = {
   'every number in the content files can be found, but for the files left out on purpose': () => {
     const files = readdirSync(new URL('../src/sim/content/', import.meta.url))
     same('files', files.filter((file) => !(file in CONTENT) && !NOT_TUNED.includes(file)), [])
-    for (const path of ['BODIES.grunt.health', 'BUILDINGS.tower.attack.damage', 'RELICS.whetstone.gains.damage', 'ABILITIES.drink.cooldown', 'WAVES.every', 'TUNING.shop.sellsFor'])
+    for (const path of ['BODIES.grunt.health', 'BUILDINGS.tower.attack.damage', 'GEAR.sharpEdge.gains.damage', 'GEAR_ABILITIES.stepJump.cooldown', 'WAVES.every', 'SHOP.sellsFor', 'TIERS.top.goods.steel', 'MOST_GAIN.sooner'])
       check(path, numberAt(path) !== undefined)
     for (const it of GAME_NUMBERS) same(`${it.path} may stay as it is`, allowed(it, it.usual), it.usual)
     same('paths', new Set(GAME_NUMBERS.map(({ path }) => path)).size, GAME_NUMBERS.length)
@@ -45,7 +48,7 @@ export const dev: Scenarios = {
 
   'part of a name finds a number': () => {
     same('grunt hea', findNumbers('grunt hea')[0]?.path, 'BODIES.grunt.health')
-    same('whet dam', findNumbers('whet dam')[0]?.path, 'RELICS.whetstone.gains.damage')
+    same('sharp dam', findNumbers('sharp dam')[0]?.path, 'GEAR.sharpEdge.gains.damage')
     same('nothing typed', findNumbers('  '), [])
   },
 
@@ -136,16 +139,83 @@ export const dev: Scenarios = {
     it.run(1)
     it.ok({ type: 'talents', who, all: false })
     same('none, and the points back', [me.picks, me.points, me.abilities.e], [[], 10, null])
-    for (const relic of RELIC_IDS) {
-      it.ok({ type: 'relic', who, relic })
-      same(relic, me.relics.map((held) => held.relic), [relic])
-      it.ok({ type: 'relic', who, relic })
+    same('the other Team', it.world.players.get(FOE)!.level, 1)
+  },
+
+  'every item is given in a click, taken away in another, and one too many goes in place of the last': () => {
+    const it = playing()
+    const me = it.world.players.get(ME)!
+    const held = (): GearId[] => me.gear.map((has) => has.gear)
+    const give = (gear: GearId): void => it.ok({ type: 'gear', who: [ME], gear })
+    const usual = champion(it.world, 0).maxHealth
+    for (const gear of GEAR_IDS) {
+      const { most } = rulesFor(gear)
+      for (let i = 0; i < most; i++) give(gear)
+      same(gear, held(), Array(most).fill(gear))
+      check('its health', (champion(it.world, 0).maxHealth > usual) === (GEAR[gear].gains.health !== undefined))
+      give(gear)
+      same(`${gear} taken away`, [held(), champion(it.world, 0).maxHealth], [[], usual])
     }
-    it.ok({ type: 'relic', who, relic: null })
-    same('all it can hold', me.relics.length, Math.min(TUNING.shop.holds, RELIC_IDS.length))
-    it.ok({ type: 'gear', who, level: 4 })
-    same('Gear', me.gear, { weapon: 4, armor: 4 })
-    same('the other Team', [it.world.players.get(FOE)!.level, it.world.players.get(FOE)!.relics], [1, []])
+    const five: GearId[] = ['redGrip', 'twinBlade', 'guardPlate', 'stepBoots', 'emberShell']
+    five.forEach(give)
+    same('no more than fit', held().length, SHOP.holds)
+    same('the last gave way', held(), [...five.slice(0, SHOP.holds - 1), 'emberShell'])
+    it.ok({ type: 'dropGear', who: [ME], at: 1 })
+    same('one place emptied', held(), ['redGrip', 'guardPlate', 'emberShell'])
+    it.ok({ type: 'dropGear', who: [ME], at: null })
+    same('all of them', held(), [])
+    same('the other Team', it.world.players.get(FOE)!.gear, [])
+  },
+
+  "every number of every item can be found by the item's name, and changed": () => {
+    const paths = new Set(GAME_NUMBERS.map(({ path }) => path))
+    const numbersIn = (value: object, path: string): string[] => Object.entries(value).flatMap(([key, it]) =>
+      (typeof it === 'number' ? [`${path}.${key}`] : typeof it === 'object' && it ? numbersIn(it, `${path}.${key}`) : []))
+    for (const gear of GEAR_IDS) {
+      const { name, button } = GEAR[gear]
+      const all = numbersIn(GEAR[gear], `GEAR.${gear}`)
+      if (button) all.push(...numbersIn(GEAR_ABILITIES[button.ability], `GEAR_ABILITIES.${button.ability}`))
+      check(gear, all.length > 1)
+      const found = findNumbers(name).map(({ path }) => path)
+      same(`${name}: listed`, all.filter((path) => !paths.has(path)), [])
+      same(`${name}: found by name`, all.filter((path) => !found.includes(path)), [])
+      for (const path of all) {
+        const it = numberAt(path)!
+        const text = numbersAsText({ [path]: stepped(it, it.usual, 1) })
+        check(`${path} is copied with its item and file`, text.includes(name) && text.includes(`${path} in src/sim/content/gear.ts`))
+      }
+    }
+  },
+
+  "a changed item counts at once: in the Shop's words, in its Champion and in a fight": () => {
+    const it = playing()
+    const me = it.world.players.get(ME)!
+    it.ok({ type: 'gear', who: [ME], gear: 'thickCoat' })
+    const before = champion(it.world, 0).maxHealth
+    it.act({ type: 'numbers', to: [{ path: 'GEAR.thickCoat.gains.health', value: 1 }, { path: 'GEAR.redGrip.effects.leech.share', value: 0.5 }] })
+    check('health', champion(it.world, 0).maxHealth > before * 1.5)
+    withNumbers(it.match.dev.state(ME).numbers, () => {
+      same('words', gainText('thickCoat'), '+100% health')
+      check('effect', effectTexts('redGrip').some((text) => text.includes('50%')))
+    })
+    // resting heals as well, so what the change adds is the difference
+    const fight = (share: number) => {
+      const other = playing()
+      other.ok({ type: 'gear', who: [ME], gear: 'redGrip' })
+      other.act({ type: 'numbers', to: [{ path: 'GEAR.redGrip.effects.leech.share', value: share }] })
+      other.act({ type: 'practice', target: 'champion' })
+      const [mine, foe] = [champion(other.world, 0), champion(other.world, 1)]
+      put(mine, { x: foe.x - 60, y: foe.y })
+      mine.health = 1
+      other.match.send(ME, { type: 'attack', target: foe.id })
+      other.run(3)
+      return other.match.dev.state(ME).meter.total
+    }
+    const [none, half] = [fight(0), fight(0.5)]
+    same('as much damage', half.champion, none.champion)
+    near('half of it healed', half.healed - none.healed, half.champion / 2, 2)
+    it.ok({ type: 'gear', who: [ME], gear: 'redGrip' })
+    same('put back', effectOf(me.gear, 'leech')!.share, 0.12)
   },
 
   'a Champion can be another hero, and come here at once, even while it is down': () => {
@@ -242,10 +312,10 @@ export const dev: Scenarios = {
     const core = it.world.entities.get(it.world.teams[0].core)!
     put(champion(it.world, 0), { x: core.x + 130, y: core.y })
     it.match.send(ME, { type: 'cast', slot: 'q', to: SPOT })
-    it.match.send(ME, { type: 'buyRelic', relic: RELIC_IDS[0]! })
+    it.match.send(ME, { type: 'buyGear', gear: 'sharpEdge' })
     it.match.tick()
     same('ready again', me.ready.q, 0)
-    same('bought', me.relics.length, 1)
+    same('bought', me.gear.length, 1)
     check('still rich', me.gold > 10_000)
     it.ok({ type: 'quick', who: [ME], on: false })
     it.ok({ type: 'free', who: [ME], on: false })
@@ -255,6 +325,26 @@ export const dev: Scenarios = {
     check('waiting', me.ready.q > it.world.tick)
     it.ok({ type: 'ready', who: [ME] })
     same('ready', me.ready.q, 0)
+  },
+
+  "Gear's own waits end too: its jump, and its barrier when low": () => {
+    const it = playing()
+    const me = it.world.players.get(ME)!
+    for (const gear of ['stepBoots', 'guardPlate'] as const) it.ok({ type: 'gear', who: [ME], gear })
+    const jump = (): void => {
+      it.match.send(ME, { type: 'pressGear', button: 'jump', to: SPOT })
+      it.run(0.5)
+    }
+    jump()
+    check('waiting', me.gearReady.jump! > it.world.tick)
+    me.gearReady.guard = it.world.tick + ticks(30)
+    it.ok({ type: 'ready', who: [ME] })
+    same('ready', me.gearReady, {})
+    it.ok({ type: 'quick', who: [ME], on: true })
+    const from = champion(it.world, 0).x
+    jump()
+    check('jumped', champion(it.world, 0).x > from + 50)
+    same('and ready again', me.gearReady, {})
   },
 
   'practice targets stand still, never hit back, and are whole again once left alone': () => {
@@ -276,6 +366,7 @@ export const dev: Scenarios = {
     same('whole again', foe.health, foe.maxHealth)
     it.ok({ type: 'practice', target: null })
     same('gone', [it.of('grunt', 1).length, it.match.dev.state(ME).targets], [0, 0])
+    check('and the Champion went home', Math.hypot(foe.x - at.x, foe.y - at.y) > 300)
   },
 
   'the meter counts the damage really done, whose it was, and health got back': () => {
@@ -292,13 +383,6 @@ export const dev: Scenarios = {
     check('each second', rate.champion > 0 && total.units === 0)
     same('not theirs', it.match.dev.state(FOE).meter.total.champion, 0)
     near('what they took', it.match.dev.state(FOE).meter.total.taken, total.champion, 1)
-    it.act({ type: 'relic', who: [ME], relic: 'flask' })
-    it.act({ type: 'picked', how: 'hurt', ids: [mine.id] })
-    it.act({ type: 'picked', how: 'hurt', ids: [mine.id] })
-    const before = mine.health
-    it.match.send(ME, { type: 'useRelic', relic: 'flask', to: mine })
-    it.run(0.5)
-    near('healed', it.match.dev.state(ME).meter.total.healed, mine.health - before, 1)
     it.act({ type: 'clearMeter' })
     same('cleared', it.match.dev.state(ME).meter.total.champion, 0)
   },
@@ -332,7 +416,7 @@ export const dev: Scenarios = {
     const it = playing(startWorld())
     it.act({ type: 'setup', setup: 'late' })
     check('twenty minutes in', it.world.tick >= ticks(20 * 60))
-    for (const player of it.world.players.values()) check('Level, talents and items', player.level > 9 && player.picks.length > 8 && player.relics.length > 0)
+    for (const player of it.world.players.values()) check('Level, talents and items', player.level > 9 && player.picks.length > 8 && player.gear.length > 0)
     for (const team of TEAMS) check('base and army', it.of('smelter', team).length > 0 && it.of('trebuchet', team).length > 0)
     it.run(20)
   },

@@ -3,9 +3,9 @@
 import { listOf, number, object, oneOf, orNull, tagged, text, whole, type Check } from './checks.ts'
 import type { Numbers } from './dev-numbers.ts'
 import type { EntityId, PlayerId, Point, TeamId } from './sim/basics.ts'
+import { GEAR_IDS, type GearId } from './sim/content/gear.ts'
 import { HEROES, type HeroKind } from './sim/content/heroes.ts'
 import { BODY_KINDS, BUILDING_KINDS, type Kind } from './sim/content/kinds.ts'
-import { RELIC_IDS, type RelicId } from './sim/content/relics.ts'
 import { DIRS, type Dir } from './sim/shared/tiles.ts'
 
 /** Times the usual, on top of the match's own speed. */
@@ -35,10 +35,11 @@ export type DevAct =
   | { type: 'talents'; who: PlayerId[]; all: boolean }
   /** With both of a pair, which of the two that ability is. */
   | { type: 'swap'; who: PlayerId[]; slot: 'e' | 'r' }
-  /** One they have is taken away. Null is as many as they can hold, or none if they're full. */
-  | { type: 'relic'; who: PlayerId[]; relic: RelicId | null }
-  | { type: 'gear'; who: PlayerId[]; level: number }
-  /** Every ability can be used at once: now, or all the time. */
+  /** Gives one, in place of the last when they're full. With as many as they may have, it's taken away. */
+  | { type: 'gear'; who: PlayerId[]; gear: GearId }
+  /** Takes away the one in this place. Null is all of them. */
+  | { type: 'dropGear'; who: PlayerId[]; at: number | null }
+  /** Every ability, and whatever Gear waits for, can be used at once: now, or all the time. */
   | { type: 'ready'; who: PlayerId[] }
   | { type: 'quick'; who: PlayerId[]; on: boolean }
   /** Gold and goods that never run out. What they had before comes back after. */
@@ -103,8 +104,8 @@ const ACTS: Parameters<typeof tagged<DevAct>>[0] = {
   teamLevel: { who, level: whole(1, 4) },
   talents: { who, all: yes },
   swap: { who, slot: oneOf<'e' | 'r'>('e', 'r') },
-  relic: { who, relic: orNull(oneOf<RelicId>(...RELIC_IDS)) },
-  gear: { who, level: whole(0, 4) },
+  gear: { who, gear: oneOf<GearId>(...GEAR_IDS) },
+  dropGear: { who, at: orNull(whole(0, 20)) },
   ready: { who },
   quick: { who, on: yes },
   free: { who, on: yes },

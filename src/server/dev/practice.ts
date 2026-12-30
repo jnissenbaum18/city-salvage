@@ -5,9 +5,10 @@ import type { PracticeTarget } from '../../dev-messages.ts'
 import { ticks, type EntityId, type Point } from '../../sim/basics.ts'
 import { GOODS } from '../../sim/content/items.ts'
 import { bodyOf, type BodyKind } from '../../sim/content/kinds.ts'
+import { TUNING } from '../../sim/content/tuning.ts'
 import type { Price } from '../../sim/shared/prices.ts'
 import { roomFor } from '../../sim/systems/stats.ts'
-import { championOf, spawnChampion, type Body, type Player, type World } from '../../sim/world.ts'
+import { championOf, fromCore, spawnChampion, type Body, type Player, type World } from '../../sim/world.ts'
 import { addBodies, moveTo, takeAway } from './acts.ts'
 
 /** How far from your Champion they're put: past most reaches, so that nothing starts by itself. */
@@ -52,12 +53,15 @@ export function createPractice(world: World) {
       return why
     },
 
-    /** The Champion may move and fight again, and the rest are gone. */
+    /** The Champion goes home, free to move and fight again, and the rest are gone. */
     release(): void {
       for (const id of targets.keys()) {
         const thing = world.entities.get(id)
         if (thing?.shape !== 'body') continue
-        if (bodyOf(thing.kind).role === 'champion') thing.readyAt = world.tick
+        if (bodyOf(thing.kind).role === 'champion') {
+          thing.readyAt = world.tick
+          moveTo(world, thing, fromCore(world, thing.team!, TUNING.spawnAhead, 0))
+        }
         else takeAway(world, thing)
       }
       targets.clear()
@@ -66,7 +70,7 @@ export function createPractice(world: World) {
 
     ready(player: Player): void {
       player.ready = { q: 0, w: 0, e: 0, r: 0 }
-      player.relicReady = {}
+      player.gearReady = {}
     },
     quick(player: Player, on: boolean): void {
       if (on) quick.add(player)

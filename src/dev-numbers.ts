@@ -5,11 +5,12 @@
 // The page puts them in place too, or its tooltips and previews would be wrong.
 
 import * as abilities from './sim/content/abilities.ts'
+import * as gear from './sim/content/gear.ts'
+import { GEAR } from './sim/content/gear.ts'
 import * as items from './sim/content/items.ts'
 import { ITEM_NAMES, type Item } from './sim/content/items.ts'
 import * as kinds from './sim/content/kinds.ts'
 import { BODIES, BUILDINGS, kindOf, type Kind } from './sim/content/kinds.ts'
-import * as relics from './sim/content/relics.ts'
 import * as tuning from './sim/content/tuning.ts'
 import * as waves from './sim/content/waves.ts'
 import { WAVES } from './sim/content/waves.ts'
@@ -20,7 +21,8 @@ import { WAVES } from './sim/content/waves.ts'
  * and talents.ts keeps a second copy of its own.
  */
 export const CONTENT: Readonly<Record<string, object>> = {
-  'kinds.ts': kinds, 'abilities.ts': abilities, 'relics.ts': relics, 'items.ts': items, 'waves.ts': waves, 'tuning.ts': tuning,
+  // before abilities.ts, which lists the buttons' abilities too: they're written in gear.ts
+  'gear.ts': gear, 'kinds.ts': kinds, 'abilities.ts': abilities, 'items.ts': items, 'waves.ts': waves, 'tuning.ts': tuning,
 }
 export const NOT_TUNED: readonly string[] = ['map.ts', 'combat-test.ts', 'heroes.ts', 'talents.ts']
 
@@ -68,7 +70,9 @@ function limitsOf(path: string, usual: number): { low: number; high: number } {
   if (name === 'across') return { low: 1, high: 40 }
   // each of these makes Units or monsters, without end
   if (path === 'WAVES.every' || name === 'levySeconds') return { low: 5, high: 3600 }
-  if (path === 'TUNING.shop.holds') return { low: 1, high: 8 }
+  if (path === 'SHOP.holds' || /^TIERS\.\w+\.most$/.test(path)) return { low: 1, high: 8 }
+  if (name === 'sooner') return { low: 0, high: 0.9 }
+  if (path.startsWith('GEAR.') && path.includes('.gains.')) return { low: 0, high: 10 }
   if (path === 'TUNING.xp.level.most') return { low: 1, high: 50 }
   if (path.startsWith('WAVES.monsters.')) return { low: 0, high: 60 }
   if (/^(BUILDINGS|ABILITIES)\./.test(path) && /^(amount|holds|each|most|bolts)$/.test(name)) return { low: 1, high: 100 }
@@ -84,8 +88,14 @@ function limitsOf(path: string, usual: number): { low: number; high: number } {
   return { low: 0, high: usual <= 5 ? 1000 : Math.max(1000, usual * 100) }
 }
 
+const capital = (text: string): string => text[0]!.toUpperCase() + text.slice(1)
 const words = (name: string): string => name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
-const SMALL: Record<string, string> = { attack: '', makes: '', cooldown: 'cooldown', gains: '', time: 'seconds to make', xp: 'XP' }
+const SMALL: Record<string, string> = {
+  attack: '', makes: '', cooldown: 'cooldown', gains: '', time: 'seconds to make', xp: 'XP', sooner: 'shorter waits',
+  effects: '', opener: 'first attack', rest: 'left alone', stride: 'walk after an ability', leech: 'healing from attacks', followUp: 'attack after an ability', guard: 'barrier when low',
+}
+/** A button's ability is said with the Gear that has it. */
+const wearers = (ability: string): string => Object.values(GEAR).filter(({ button }) => button?.ability === ability).map(({ name }) => name).join(' and ')
 
 /** `attack.against.archer` is said as `damage against Archer, times`. */
 function said(keys: readonly string[]): string {
@@ -107,15 +117,20 @@ function collect(value: unknown, path: string, about: About): void {
   for (const [key, it] of Object.entries(value)) {
     const at = `${path}.${key}`
     if (typeof it === 'object') collect(it, at, about)
-    if (typeof it !== 'number' || FIXED.some((rule) => rule.test(at))) continue
-    PLACES.set(at, { holder: value as Holder, key })
-    const text = said(at.split('.').slice(about.from))
-    FOUND.push({
-      path: at, file: about.file, kind: about.kind, usual: it, ...limitsOf(at, it),
-      label: about.name ? `${about.name}: ${text}` : text[0]!.toUpperCase() + text.slice(1),
-      whole: Number.isInteger(it) && COUNTS.test(at) && !PARTS.test(at),
-    })
+    if (typeof it === 'number') note(value as Holder, key, at, about)
   }
+}
+
+function note(holder: Holder, key: string, path: string, about: About): void {
+  if (FIXED.some((rule) => rule.test(path))) return
+  const usual = holder[key] as number
+  PLACES.set(path, { holder, key })
+  const text = said(path.split('.').slice(about.from))
+  FOUND.push({
+    path, file: about.file, kind: about.kind, usual, ...limitsOf(path, usual),
+    label: about.name ? `${about.name}: ${text}` : capital(text),
+    whole: Number.isInteger(usual) && COUNTS.test(path) && !PARTS.test(path),
+  })
 }
 
 for (const [name, exported] of Object.entries(CONTENT)) {
@@ -125,13 +140,16 @@ for (const [name, exported] of Object.entries(CONTENT)) {
     if (table === 'TUNING') collect(value, table, { file, kind: null, name: '', from: 1 })
     else if (table === 'WAVES') collect(value, table, { file, kind: null, name: 'Waves', from: 1 })
     else {
+      // numbers of its own
+      const called = capital(words(table.toLowerCase().replace('_', ' ')))
+      for (const [key, it] of Object.entries(value)) if (typeof it === 'number') note(value as Holder, key, `${table}.${key}`, { file, kind: null, name: called, from: 1 })
       // a line each, said by its own name if it has one
       for (const [key, line] of Object.entries(value)) {
         const { name: called, talent, item } = (line ?? {}) as Record<string, unknown>
         const own = called ?? talent ?? item
         const kind = table === 'BODIES' || table === 'BUILDINGS' ? (key as Kind) : null
-        const by = typeof own === 'string' ? (own === called ? own : words(own)) : `${words(table)} ${/^\d+$/.test(key) ? Number(key) + 1 : words(key)}`
-        collect(line, `${table}.${key}`, { file, kind, name: by[0]!.toUpperCase() + by.slice(1), from: 2 })
+        const by = table === 'GEAR_ABILITIES' ? `${wearers(key)}, ${String(called).toLowerCase()}` : typeof own === 'string' ? (own === called ? own : words(own)) : `${words(table)} ${/^\d+$/.test(key) ? Number(key) + 1 : words(key)}`
+        collect(line, `${table}.${key}`, { file, kind, name: capital(by), from: 2 })
       }
     }
   }

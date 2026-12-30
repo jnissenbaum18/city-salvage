@@ -11,7 +11,7 @@ import { BODY_KINDS, bodyOf, BUILDING_KINDS, kindOf, type BodyKind, type Buildin
 import type { View } from '../sim/view.ts'
 import type { Camera } from './camera.ts'
 import { createAim } from './dev-aim.ts'
-import { allItems, devItems, GEAR_LEVELS, gearAct, gearIs, SHOP_REACH } from './dev-items.ts'
+import { bestItems, devItems, dropItem, heldItems, SHOP_REACH } from './dev-items.ts'
 import { button, createPanel, el, refreshPanels, type Child } from './dom.ts'
 import { sideLook, TEAM_LOOK } from './look.ts'
 import { picture } from './pieces.ts'
@@ -140,10 +140,16 @@ export function createDevPanel({ canvas, camera, state, selection, send, say, lo
   const viewNow = (): View => state.view!
   const teamOf = (view: View): TeamId => view.players.find((player) => player.id === who[0])?.team ?? view.you.team
 
-  function tile(name: string, on: boolean, face: Element, act: () => void, more: string[], corner: HTMLElement | null = null): HTMLElement {
-    const made = tipped(button(`tile ${on ? 'on' : ''}`, () => { act(); update() }), name, () => more.map((text) => el('span', '', text)))
+  function tile(name: string, on: boolean, face: Element, act: () => void, more: (string | HTMLElement)[], corner: HTMLElement | null = null): HTMLElement {
+    const made = tipped(button(`tile ${on ? 'on' : ''}`, () => { act(); update() }), name, () => more.map((it) => (typeof it === 'string' ? doing(it) : it)))
     made.append(face)
     return el('span', 'dev-tile', made, corner)
+  }
+
+  function small(...as: Parameters<typeof tile>): HTMLElement {
+    const made = tile(...as)
+    made.classList.add('small')
+    return made
   }
 
   function showNumbers(name: string, from: string[]): void {
@@ -179,35 +185,39 @@ export function createDevPanel({ canvas, camera, state, selection, send, say, lo
 
   function itemsTab(view: View, dev: DevState): Child[] {
     const mine = who.length === 1 && who[0] === view.you.player
-    const tiles = devItems().map((it) =>
-      tile(it.name, mine && it.held(view), it.picture(), () => send(it.act(who)), [it.about, mine && it.held(view) ? 'Click to take it away' : 'Click to give it'].filter(Boolean), toNumbers(it.name, it.numbers)))
-    const gear = mine ? gearIs(view) : null
+    const tiers = devItems().map(({ tier, items }) => row(tier, ...items.map((it) => {
+      const count = mine ? it.count(view) : 0
+      const made = small(it.name, count > 0, it.picture(), () => send(it.act(who)), [...it.about(), mine ? it.click(view) : "Click to give it, or take it away if it's there"], toNumbers(it.name, it.numbers))
+      if (count > 1) made.append(el('b', 'dev-count', String(count)))
+      return made
+    })))
+    const hero = view.players.find((player) => player.id === who[0])!.hero
+    const held = heldItems(view).map((it, i) =>
+      it ? small(it.name, true, it.picture(), () => send(dropItem(who, i)), [...it.about(), 'Click to take it away']) : el('span', 'dev-tile small', el('span', 'tile none')))
     const every = who.every((id) => dev.quick.includes(id))
     const free = who.every((id) => dev.free.includes(id))
     const anywhere = SHOP_REACH in dev.numbers
     const target = (text: string, what: PracticeTarget, tip: string): HTMLElement =>
       doIt(text, { type: 'practice', target: what }, tip, "Stands still, never hits back, and heals once you've left it alone for 4 seconds. Computer players are frozen")
     return [
-      el('div', 'dev-tiles', ...tiles),
-      row('Items', doIt('All or none', allItems(who), 'As many as fit', 'Click again to take them all away')),
-      row('Sword, armor', ...GEAR_LEVELS.map((level) => choice(String(level), gear === level, () => send(gearAct(who, level)), `Sword and armor ${level}`))),
-      row('Hero', ...HEROES.map((hero) => {
-        const { name } = bodyOf(hero)
-        const team = teamOf(view)
-        const made = tile(name, who.every((id) => view.players.find((player) => player.id === id)?.hero === hero), picture(bodyPicture(hero, sideLook(team))),
-          () => send({ type: 'hero', who, hero }), ['Talents of the hero before are taken back'])
-        made.classList.add('small')
-        return made
-      })),
+      ...tiers,
+      mine ? row('Held', ...held) : null,
+      row('Items', choice('Best three', false, () => bestItems(who, hero).forEach(send), 'All three top ones', 'In place of what they hold'), doIt('None', dropItem(who, null), 'Take them all away')),
       row('Abilities',
         doIt('Ready now', { type: 'ready', who }, 'Every waiting time is over'),
         choice('Never wait', every, () => send({ type: 'quick', who, on: !every }), 'No waiting at all', "Leave it off to feel an item's own waiting time")),
+      row('Targets', target('Champion', 'champion', 'An enemy Champion near yours'), target('Crowd', 'crowd', '12 enemy Units near your Champion'), target('Siege', 'siege', 'An enemy siege engine near your Champion'),
+        choice('Clear', false, () => send({ type: 'practice', target: null }), 'Take them away', 'The Champion goes home')),
+      meterTable(dev),
+      row('Hero', ...HEROES.map((hero) => {
+        const { name } = bodyOf(hero)
+        const team = teamOf(view)
+        return small(name, who.every((id) => view.players.find((player) => player.id === id)?.hero === hero), picture(bodyPicture(hero, sideLook(team))),
+          () => send({ type: 'hero', who, hero }), ['Talents of the hero before are taken back'])
+      })),
       row('Buying',
         choice('Free', free, () => send({ type: 'free', who, on: !free }), 'Gold and goods never run out', 'What they had comes back when it goes off'),
         choice('From anywhere', anywhere, () => send({ type: 'numbers', to: [{ path: SHOP_REACH, value: anywhere ? null : numberAt(SHOP_REACH)!.high }] }), 'The Shop sells to you wherever you are')),
-      row('Targets', target('Champion', 'champion', 'An enemy Champion near yours'), target('Crowd', 'crowd', '12 enemy Units near your Champion'), target('Siege', 'siege', 'An enemy siege engine near your Champion'),
-        choice('Clear', false, () => send({ type: 'practice', target: null }), 'Take them away', 'The Champion may fight again')),
-      meterTable(dev),
     ]
   }
 
@@ -397,10 +407,10 @@ export function createDevPanel({ canvas, camera, state, selection, send, say, lo
     body.hidden = tab === 'numbers'
     search.hidden = found.hidden = tab !== 'numbers'
     if (tab === 'numbers') return numbersList(dev)
-    const { gear, relics } = view.you
+    const { gear } = view.you
     const heroes = view.players.map(({ hero, level }) => [hero, level])
     showBody([tab, who, count, BODY_KINDS.filter((kind) => aim.holds(kindOf(kind).name)), BUILDING_KINDS.filter((kind) => aim.holds(kindOf(kind).name)), aim.holds('Champion here'),
-      tab === 'items' ? dev : { ...dev, meter: null }, gear, relics, heroes, view.teamLevels],
+      tab === 'items' ? dev : { ...dev, meter: null }, gear, heroes, view.teamLevels],
     () => (tab === 'items' ? itemsTab(view, dev) : tab === 'add' ? addTab(view) : tab === 'give' ? giveTab(view) : matchTab(view, dev)))
   }
 

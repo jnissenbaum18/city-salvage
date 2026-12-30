@@ -60,7 +60,7 @@ export const leaks: Scenarios = {
       const asked: DevAct[] = [
         { type: 'add', kind: 'giant', who, to, count: 5, dir: 0 }, { type: 'bring', who, to }, { type: 'hero', who, hero: 'tinker' }, { type: 'gold', who, more: 1000 },
         { type: 'goods', who, full: true }, { type: 'points', who, more: 5 }, { type: 'level', who, level: 10 }, { type: 'teamLevel', who, level: 4 }, { type: 'talents', who, all: true },
-        { type: 'swap', who, slot: 'e' }, { type: 'relic', who, relic: null }, { type: 'gear', who, level: 4 }, { type: 'ready', who }, { type: 'quick', who, on: true }, { type: 'free', who, on: true },
+        { type: 'swap', who, slot: 'e' }, { type: 'gear', who, gear: 'emberShell' }, { type: 'dropGear', who, at: null }, { type: 'ready', who }, { type: 'quick', who, on: true }, { type: 'free', who, on: true },
         { type: 'practice', target: 'crowd' }, { type: 'clearMeter' }, { type: 'picked', how: 'kill', ids }, { type: 'clear', what: 'units' }, { type: 'attack', who }, { type: 'wave' },
         { type: 'bigMonster' }, { type: 'sight', all: true }, { type: 'freeze', frozen: true }, { type: 'speed', speed: 8 }, { type: 'setup', setup: 'late' },
         { type: 'numbers', to: [{ path: 'BODIES.grunt.health', value: 1 }] }, { type: 'usualNumbers' },
