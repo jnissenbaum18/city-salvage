@@ -26,6 +26,7 @@ import { createMotion } from './motion.ts'
 import { askedFor, createOrderMarks } from './order-options/index.ts'
 import { createOrderPicker } from './order-options/picker.ts'
 import { createSelection } from './selection.ts'
+import { createSharing } from './sharing.ts'
 import { createSettings } from './settings.ts'
 import { createSound } from './sound.ts'
 import { createState, receive } from './state.ts'
@@ -59,6 +60,9 @@ const asked = params.get('team')
 const preferred: TeamId | null = asked === 'blue' ? 0 : asked === 'red' ? 1 : null
 const name = params.get('name')?.trim().slice(0, 24) || (preferred === null ? 'Player' : TEAM_LOOK[preferred].name)
 
+/** In a link the host sent to you alone. It's used once, and this browser is remembered after that. */
+let back = params.get('back')?.slice(0, 64) || null
+
 // Each Team's link is a different person, so both can be played side by side.
 let token = ''
 
@@ -75,7 +79,8 @@ let known: Known | null = null
 const send = (message: ToServer): void => {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
 }
-const updateLobby = createLobbyScreen(lobbyBox, send)
+const sharing = createSharing(find('menu'), find('link-news'), room, send)
+const updateLobby = createLobbyScreen(lobbyBox, send, sharing.inLobby)
 const effects = createEffects()
 const selection = createSelection()
 const controls = createControls({
@@ -101,6 +106,7 @@ const hud = createHud({
   hints: () => settings.get().hints,
 })
 const dev = createDevPanel({
+  onOff: find<HTMLInputElement>('dev-mode'), over: find('over-title').parentElement!,
   canvas, camera, state, selection,
   send: (act) => send({ type: 'dev', act }),
   say: (text, bad) => hud.say(text, bad),
@@ -116,7 +122,7 @@ function connect(): void {
   ws.onopen = () => {
     problem.textContent = ''
     const known = state.lobby?.members.find((m) => m.id === state.you)?.name
-    send({ type: 'join', room, token, name: known ?? name, team: preferred })
+    send({ type: 'join', room, token, name: known ?? name, team: preferred, ...(back && { back }) })
   }
   ws.onmessage = (event) => {
     const message = JSON.parse(String(event.data)) as ToClient
@@ -145,16 +151,24 @@ function connect(): void {
       })
     }
     problem.textContent = state.refused ?? state.notice ?? ''
+    if (message.type === 'joined' && back) {
+      // out of the address bar, which people copy to invite others
+      back = null
+      params.delete('back')
+      history.replaceState(null, '', `?${params}`)
+    }
     if (message.type === 'joined' || message.type === 'lobby') updateLobby(state)
+    if (message.type === 'joined' || message.type === 'lobby' || message.type === 'sharing') sharing.update(state)
     // the side-by-side page waits for this, so that Blue is the host
     if (message.type === 'joined' && parent !== window) parent.postMessage('joined', location.origin)
+    if (!state.lobby?.playing) dev.off()
     dev.update()
     if (message.type === 'dev') dev.told(message)
     showPanels()
   }
   ws.onclose = () => {
     if (state.refused) return
-    problem.textContent = 'Connection lost. Trying again…'
+    problem.textContent = `Connection lost. Trying again…${location.protocol === 'https:' ? ' If the host sends you a new link, open that.' : ''}`
     setTimeout(connect, 1000)
   }
 }
@@ -202,7 +216,7 @@ settings.watch(({ simpleGraphics }) => {
 const { hear, sound } = createSound(settings)
 const askedOrders = askedFor(location.search)
 if (askedOrders !== null) settings.set({ orders: askedOrders })
-createOrderPicker(find('menu'), settings)
+createOrderPicker(endButton, settings)
 const orders = createOrderMarks(() => settings.get().orders, sound)
 let cursor = ''
 let meaning: Meaning | null = null
@@ -227,11 +241,15 @@ const input = listen(canvas, minimap, camera, {
   mayEdgeScroll: () => settings.get().edgeScrolling && !menu.isOpen() && !controls.treeOpen() && !controls.shopOpen(),
   togglePause,
   toggleHelp: () => { help.hidden = !help.hidden },
+  escape() {
+    if (help.hidden) menu.open()
+    else help.hidden = true
+  },
   buy: (choice) => { if (known) hud.buy(known, choice) },
   changed: () => hud.refresh(known),
 })
 menuButton.append(signOf('menu'))
-tipped(menuButton, 'Menu')
+tipped(menuButton, 'Menu', () => (state.view ? [keyOf('Esc')] : []))
 teamsButton.prepend(signOf('crowd'))
 tipped(teamsButton, 'Both Teams, and gifts')
 teamsButton.addEventListener('click', menu.close)
@@ -291,7 +309,7 @@ function frame(now: number): void {
     pointer: input.aiming(),
   }
   drawMatch(g, scene)
-  if (state.dev) dev.frame()
+  dev.frame()
   if (now - minimapDrawn >= MINIMAP_EVERY_MS) {
     minimapDrawn = now
     drawMinimap(miniG, scene)

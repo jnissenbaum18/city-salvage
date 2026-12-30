@@ -1,8 +1,8 @@
-// Dev mode's panel: set up any situation, try items, and change the game's numbers while it runs. It's only ever made when the
-// server says the match is a dev match (state.dev), which only `npm run dev-mode` starts.
+// Dev mode's panel: set up any situation, try items, and change the game's numbers while it runs. Each person turns it on for
+// themselves in the Menu, for one match. Once anyone has used it (state.dev), everyone sees the DEV mark.
 
 import {
-  DEV_SPEEDS, METER_SECONDS, type DevAct, type DevAnswer, type DevState, type Meter, type PracticeTarget, type Setup, type Treatment,
+  DEV_SPEEDS, METER_SECONDS, UNUSED, type DevAct, type DevAnswer, type DevState, type Meter, type PracticeTarget, type Setup, type Treatment,
 } from '../dev-messages.ts'
 import { findNumbers, GAME_NUMBERS, numberAt, numbersAsText, useNumbers, type GameNumber, type Numbers } from '../dev-numbers.ts'
 import type { PlayerId, Point, TeamId } from '../sim/basics.ts'
@@ -26,6 +26,10 @@ const COUNTS = [1, 5, 10, 20, 40]
 const SAVED = { numbers: 'dev-numbers', at: 'dev-panel-at' }
 
 type Uses = {
+  /** The Menu's switch. */
+  onOff: HTMLInputElement
+  /** Where the result screen has its own mark. */
+  over: HTMLElement
   canvas: HTMLCanvasElement
   camera: Camera
   state: State
@@ -57,7 +61,7 @@ export function stepped(it: GameNumber, value: number, by: 1 | -1): number {
   return tidy(value + by * step)
 }
 
-export function createDevPanel({ canvas, camera, state, selection, send, say, look }: Uses) {
+export function createDevPanel({ onOff, over, canvas, camera, state, selection, send, say, look }: Uses) {
   let tab: Tab = 'items'
   let who: PlayerId[] = []
   let count = 1
@@ -65,13 +69,14 @@ export function createDevPanel({ canvas, camera, state, selection, send, say, lo
   /** Numbers of one thing, until something is typed. */
   let about: { name: string; from: string[] } | null = null
   let last = (saved(SAVED.numbers) ?? {}) as Numbers
-  let open = true
+  let on = false
+  let open = false
   let had: DevState | null = null
 
   const box = el('aside', 'panel sheet')
   box.id = 'dev'
   box.dataset['tips'] = 'right'
-  const opener = button('panel', () => toggle(), 'DEV')
+  const opener = button('panel', () => toggle(), 'DEV ', el('kbd', '', '`'))
   opener.id = 'dev-open'
   tipped(opener, 'Dev mode', () => [doing('Or press the ` key, under Esc')])
   const tabs = el('nav')
@@ -88,6 +93,27 @@ export function createDevPanel({ canvas, camera, state, selection, send, say, lo
   const head = el('header', '', el('b', '', 'DEV MODE'), button('dev-x', () => toggle(), '×'))
   box.append(head, tabs, people, body, search, found)
   document.body.append(box, opener)
+
+  const markTip = () => {
+    const { last } = state.dev ?? UNUSED
+    return last ? [el('span', '', `Last: ${last.by} ${last.what}`)] : []
+  }
+  const mark = (): HTMLElement => tipped(el('span', 'dev-mark', 'DEV'), 'Dev mode was used in this match', markTip)
+  const corner = mark()
+  corner.dataset['tips'] = 'left'
+  const atTheEnd = mark()
+  atTheEnd.dataset['tips'] = 'below'
+  over.append(atTheEnd)
+  const busy = el('div', 'sheet')
+  busy.id = 'dev-busy'
+  document.body.append(corner, busy)
+
+  onOff.onchange = () => {
+    on = open = onOff.checked
+    onOff.blur() // or the game's keys would go to it
+    if (!on) aim.drop()
+    update()
+  }
 
   const aim = createAim(canvas, camera, () => state.map, () => update())
 
@@ -116,7 +142,7 @@ export function createDevPanel({ canvas, camera, state, selection, send, say, lo
   if (wasAt) putAt(wasAt)
 
   addEventListener('keydown', (event) => {
-    if (event.code !== 'Backquote' || !state.dev || event.ctrlKey || event.altKey || event.metaKey) return
+    if (event.code !== 'Backquote' || !on || !state.view || state.view.result || event.ctrlKey || event.altKey || event.metaKey) return
     event.preventDefault()
     event.stopImmediatePropagation()
     toggle()
@@ -221,10 +247,10 @@ export function createDevPanel({ canvas, camera, state, selection, send, say, lo
     ]
   }
 
-  function meterTable({ meter }: DevState): HTMLElement {
+  function meterTable({ meter, last }: DevState): HTMLElement {
     const line = (name: string, part: keyof Meter): HTMLElement =>
       el('tr', '', el('td', '', name), el('td', '', String(meter.rate[part])), el('td', '', String(meter.total[part])))
-    const clear = tipped(button('', () => send({ type: 'clearMeter' }), 'Clear'), 'Count from nothing again')
+    const clear = tipped(button('', () => send({ type: 'clearMeter' }), last ? 'Clear' : 'Start'), last ? 'Count from nothing again' : 'Count from now on')
     return el('table', 'dev-meter',
       el('tr', '', el('th', '', clear), tipped(el('th', '', 'each second'), `Over the last ${METER_SECONDS} seconds`), el('th', '', 'in all')),
       line('Champion’s damage', 'champion'), line('Units’ damage', 'units'), line('Champion took', 'taken'),
@@ -386,11 +412,16 @@ export function createDevPanel({ canvas, camera, state, selection, send, say, lo
   // ---- everything
 
   function update(): void {
-    const { dev, view } = state
-    const on = dev !== null && view !== null && view.result === null
-    box.hidden = !on || !open
-    opener.hidden = !on || open
-    if (!on) {
+    const { view } = state
+    const dev = state.dev ?? UNUSED
+    corner.hidden = !view || !dev.last || view.result !== null
+    atTheEnd.hidden = !dev.last
+    busy.hidden = !view || !dev.busy
+    if (dev.busy) busy.textContent = `${dev.last?.by ?? 'Someone'} is setting up ${dev.busy}…`
+    const shown = on && view !== null && view.result === null
+    box.hidden = !shown || !open
+    opener.hidden = !shown || open
+    if (!shown) {
       aim.drop()
       return
     }
@@ -415,6 +446,10 @@ export function createDevPanel({ canvas, camera, state, selection, send, say, lo
   }
 
   return {
+    /** No match, or another one: it starts off. */
+    off(): void {
+      onOff.checked = on = open = false
+    },
     /** What the server sent. Its numbers go in place here too, before any panel is drawn from them. */
     update(): void {
       const { dev } = state

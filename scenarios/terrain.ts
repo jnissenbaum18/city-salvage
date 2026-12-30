@@ -8,6 +8,7 @@ import { generateMap, touches, turned } from '../src/sim/map/generate.ts'
 import { connected, tileCentre } from '../src/sim/map/terrain.ts'
 import { areaCentre } from '../src/sim/map/shape.ts'
 import type { GameMap } from '../src/sim/map/types.ts'
+import { devMatch } from '../src/server/dev/match.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import { canStand, createTerrain } from '../src/sim/shared/standing.ts'
@@ -193,6 +194,40 @@ export const terrain: Scenarios = {
           check(`${digger} at ${dx},${dy} was hit`, building.health < before)
           allOnFreeGround(it.world)
         }
+      }
+    }
+  },
+
+  'Builders with nothing to do go home and stop, though only one place beside the Core is free': () => {
+    const it = yard()
+    const core = it.world.entities.get(it.world.teams[0].core)!
+    const { x, y } = it.spot(0, 0)
+    put(champion(it.world, 0), { x: 200, y: 200 })
+    // machines all along this side, but for one tile
+    for (const dy of [-1, 1, 3]) it.stand('house', { x, y: y + dy })
+    const builders = [0, 1, 2].map((i) => addBody(it.world, 'builder', 0, null, { x: core.x + 420, y: core.y + i * 24 }))
+    it.run(15)
+    for (const builder of builders) same('stopped', builder.destination, null)
+    allOnFreeGround(it.world)
+  },
+
+  'a ready-made setup puts nobody and no building on solid ground, on any map': () => {
+    for (let seed = 0; seed < 8; seed++) {
+      for (const setup of ['armies', 'base', 'late'] as const) {
+        const players = TEAMS.flatMap((team) => Array.from({ length: seed % 2 ? 3 : 1 }, () => person(team)))
+        const world = createWorld(seed, players)
+        const match = devMatch(world, undefined, () => 0)
+        same('set up', match.dev.act(BLUE, { type: 'setup', setup }).why, null)
+        for (let i = 0; i < 3; i++) match.tick()
+        allOnFreeGround(world, ` in ${setup} on map ${seed}`)
+        for (const it of world.entities.values()) {
+          if (it.shape !== 'building' || it.kind === 'core') continue
+          const area = areaOf(world.map, it.kind, it)
+          const on = world.map.nodes.filter((node) => touches(node, area))
+          check(`${it.kind} in ${setup} on map ${seed} stands on ${on.map(({ kind }) => kind)}`, on.length === 0 || DIGGERS.some(([digger, kind]) => digger === it.kind && on.every((node) => node.kind === kind)))
+        }
+        for (const target of ['champion', 'crowd', 'siege'] as const) match.dev.act(BLUE, { type: 'practice', target })
+        allOnFreeGround(world, ` with targets on map ${seed}`)
       }
     }
   },

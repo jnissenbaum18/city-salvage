@@ -1,4 +1,4 @@
-// What an answer to a right-click is made of. Peter picks one of the five in this folder, and the others are deleted.
+// What an answer to a right-click is made of. All five in this folder are in the Menu, for everyone to try.
 // Everything here is only shown in this browser: the server decides what happens.
 
 import type { EntityId, Point } from '../../sim/basics.ts'
@@ -13,12 +13,11 @@ import type { Noise } from '../sound.ts'
 export type Look = { g: G; now: number; zoom: number; known: Known; motion: Motion }
 
 export type OrderStyle = {
-  /** For the picker's tooltip. */
+  /** On its button in the Menu, and what it does. */
   name: string
+  about: string
   /** How long a mark is drawn, in ms. */
   lasts: number
-  /** Below the buildings. Only today's needs it. */
-  under?(look: Look, mark: Mark, age: number): void
   /** On the ground, over Belts and under whatever stands. */
   ground?(look: Look, mark: Mark, age: number): void
   /** Over everything. */

@@ -11,7 +11,7 @@ import { HEROES, isHero } from '../src/sim/content/heroes.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind } from '../src/sim/content/kinds.ts'
 import { tileCentre, tileCount } from '../src/sim/map/terrain.ts'
 import { createRandom } from '../src/sim/random.ts'
-import { matchFrom } from '../src/sim/match.ts'
+import { matchFrom, type Match } from '../src/sim/match.ts'
 import { landOf } from '../src/sim/shared/land.ts'
 import { areaOf, indexOf, tilesOf } from '../src/sim/shared/tiles.ts'
 import { priced } from '../src/sim/shared/prices.ts'
@@ -19,7 +19,7 @@ import { giveGear } from '../src/sim/systems/shop.ts'
 import { canSeePoint } from '../src/sim/systems/vision.ts'
 import { viewFor } from '../src/sim/view.ts'
 import { addBody, addBuilding, createWorld, refreshTerrain, type Building, type Entity, type PlayerSetup, type World } from '../src/sim/world.ts'
-import { away, champion, check, MIDDLE, openWorld, person, put, same, startServer, type Scenarios } from './harness.ts'
+import { away, champion, check, MIDDLE, openWorld, person, put, same, startServer, steady, type Scenarios } from './harness.ts'
 
 /** On the bigger map: as if each Team had two more people, who only stand there. */
 const withMore = (players: PlayerSetup[]): PlayerSetup[] => [...players, ...TEAMS.flatMap((team) => [person(team), person(team)])]
@@ -54,30 +54,56 @@ const keysIn = (value: unknown): string[] =>
   typeof value === 'object' && value !== null ? Object.entries(value).flatMap(([key, inside]) => [key, ...keysIn(inside)]) : []
 
 export const leaks: Scenarios = {
-  'a normal server ignores every dev message: not one byte back, and nothing changes': () => {
-    const play = (asking: boolean): string[] => {
-      const game = startServer((players) => createWorld(11, players))
-      const { blue, red, world } = game.duel()
-      const ids = [world.teams[1].core]
-      const who = [0, 1] as PlayerId[]
-      const to = MIDDLE
-      const asked: DevAct[] = [
-        { type: 'add', kind: 'giant', who, to, count: 5, dir: 0 }, { type: 'bring', who, to }, { type: 'hero', who, hero: 'tinker' }, { type: 'gold', who, more: 1000 },
-        { type: 'goods', who, full: true }, { type: 'points', who, more: 5 }, { type: 'level', who, level: 10 }, { type: 'teamLevel', who, level: 4 }, { type: 'talents', who, all: true },
-        { type: 'swap', who, slot: 'e' }, { type: 'gear', who, gear: 'emberShell' }, { type: 'dropGear', who, at: null }, { type: 'ready', who }, { type: 'quick', who, on: true }, { type: 'free', who, on: true },
-        { type: 'practice', target: 'crowd' }, { type: 'clearMeter' }, { type: 'picked', how: 'kill', ids }, { type: 'clear', what: 'units' }, { type: 'attack', who }, { type: 'wave' },
-        { type: 'bigMonster' }, { type: 'sight', all: true }, { type: 'freeze', frozen: true }, { type: 'speed', speed: 8 }, { type: 'setup', setup: 'late' },
-        { type: 'numbers', to: [{ path: 'BODIES.grunt.health', value: 1 }] }, { type: 'usualNumbers' },
-      ]
-      same('every one is tried', asked.map(({ type }) => type).sort(), [...DEV_ACTS].sort())
-      for (const act of asked) {
-        if (asking) for (const client of [blue, red]) client.say({ type: 'dev', act })
-        // over time, or the limit on messages would be what stops them
-        for (let i = 0; i < 6; i++) game.update()
+  'a match nobody uses dev mode in sends exactly what one without it would': () => {
+    const play = (start: (world: World) => Match): string[] => {
+      const game = startServer((players) => createWorld(11, players), null, start)
+      const { blue, red } = game.duel()
+      for (let i = 0; i < 100; i++) {
+        if (i % 25 === 0) for (const them of [blue, red]) them.say({ type: 'order', order: { type: 'attackMove', to: { x: MIDDLE.x + i, y: MIDDLE.y } } })
+        game.update()
       }
       return [...blue.wire, ...red.wire]
     }
-    same('what both are sent', play(true), play(false))
+    same('what both are sent', play(steady), play(matchFrom))
+  },
+
+  'Whole map shows only the Team it was chosen for': () => {
+    for (const chosen of TEAMS) {
+      const play = (asking: boolean) => {
+        const game = startServer((players) => createWorld(11, players))
+        const { blue, red, world } = game.duel()
+        const [asks, other] = chosen === 0 ? [blue, red] : [red, blue]
+        if (asking) asks.say({ type: 'dev', act: { type: 'sight', all: true } })
+        for (let i = 0; i < 40; i++) game.update()
+        if (asking) same('it sees everything', asks.view.visible.length, world.map.width * world.map.height)
+        return other.wire.filter((text) => !text.startsWith('{"type":"dev"'))
+      }
+      same(`what the other Team is sent, with it chosen by ${chosen}`, play(true), play(false))
+    }
+  },
+
+  'whatever is done with dev mode, a Team is only sent what it can see': () => {
+    const who = [0, 1] as PlayerId[]
+    const to = MIDDLE
+    const asked: DevAct[] = [
+      { type: 'gold', who, more: 1000 }, { type: 'goods', who, full: true }, { type: 'points', who, more: 5 }, { type: 'level', who, level: 10 }, { type: 'teamLevel', who, level: 4 },
+      { type: 'talents', who, all: true }, { type: 'swap', who, slot: 'e' }, { type: 'gear', who, gear: 'emberShell' }, { type: 'dropGear', who, at: null }, { type: 'ready', who },
+      { type: 'quick', who, on: true }, { type: 'free', who, on: true }, { type: 'hero', who, hero: 'tinker' }, { type: 'numbers', to: [{ path: 'BODIES.grunt.health', value: 1 }] },
+      { type: 'usualNumbers' }, { type: 'wave' }, { type: 'bigMonster' }, { type: 'freeze', frozen: true }, { type: 'speed', speed: 2 }, { type: 'setup', setup: 'base' }, { type: 'setup', setup: 'late' },
+      { type: 'add', kind: 'giant', who, to, count: 5, dir: 0 }, { type: 'attack', who }, { type: 'practice', target: 'crowd' }, { type: 'clearMeter' }, { type: 'bring', who: [0 as PlayerId], to },
+      { type: 'sight', all: true }, { type: 'sight', all: false }, { type: 'setup', setup: 'armies' }, { type: 'clear', what: 'units' }, { type: 'picked', how: 'kill', ids: [1 as EntityId] },
+    ]
+    same('every one is tried', [...new Set(asked.map(({ type }) => type))].sort(), [...DEV_ACTS].sort())
+    const game = startServer((players) => createWorld(11, players))
+    const { blue, red, world } = game.duel()
+    for (const act of asked) {
+      blue.say({ type: 'dev', act })
+      for (let i = 0; i < 4; i++) game.update()
+      for (const [team, them] of [[0, blue], [1, red]] as const) {
+        if (team === 0 && act.type === 'sight' && act.all) continue
+        for (const { id } of them.view.entities) check(`${act.type}: Team ${team} may see ${id}`, maySee(world, team, world.entities.get(id)!))
+      }
+    }
   },
 
   'a fight out of sight changes not one byte: no shots, deaths, health or buildings': () => {
@@ -530,7 +556,7 @@ export const leaks: Scenarios = {
   'nothing on ground a Team has not explored crosses the wire, over whole computer matches, even to someone who comes back': () => {
     for (const [seed, size, minutes] of [[31, 1, 8], [32, 3, 4]] as const) {
       const setup = Array.from({ length: size }).flatMap((_, i) => TEAMS.map((team) => ({ ...person(team), ai: i > 0 })))
-      const game = startServer(() => createWorld(seed, setup), (world) => withComputers(matchFrom(world), setup.map(({ team }) => ({ team, ai: true })), 'normal', seed))
+      const game = startServer(() => createWorld(seed, setup), null, (world) => withComputers(matchFrom(world), setup.map(({ team }) => ({ team, ai: true })), 'normal', seed))
       const { blue, red, world } = game.duel()
       const truth = new Map(landOf(world.map).map((it) => [it.tile, JSON.stringify(it)]))
       const { width, height, tile, cores } = world.map

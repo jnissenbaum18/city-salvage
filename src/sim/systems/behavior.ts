@@ -243,8 +243,10 @@ function actBuilder(world: World, body: Body, team: TeamId, trips: Trip[]): void
     return
   }
   const core = world.entities.get(world.teams[team].core)
-  if (core?.shape === 'building' && distance(body, core) > TUNING.building.builderHome)
-    goTo(world, body, besideBuilding(world, body, core), 'job', `job${body.id}`, trips)
+  if (core?.shape !== 'building') return
+  if (distance(body, core) > TUNING.building.builderHome) goTo(world, body, besideBuilding(world, body, core), 'job', `job${body.id}`, trips)
+  // near is home: several would press toward the one free place beside it
+  else if (body.destination) halt(body)
 }
 
 /** The nearest of the other Team's buildings that it could hit from here. */

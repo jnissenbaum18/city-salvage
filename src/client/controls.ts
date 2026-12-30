@@ -330,16 +330,18 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       steering = null
       mark = null
     },
-    /** Esc: the nearest thing open. */
-    cancel(): void {
-      if (drawing.cancel()) return
+    /** Esc: the nearest thing open. False if there was nothing, and only having your Champion picked is nothing. */
+    cancel(): boolean {
+      if (drawing.cancel()) return true
       if (treeOpen) treeOpen = false
       else if (shopOpen) shopOpen = false
       else if (mode) {
         mode = null
         removed = null
       } else if (menu) menu = null
-      else selection.set([])
+      else if (selection.ids().some((id) => id !== known()?.view.you.champion)) selection.set([])
+      else return false
+      return true
     },
     toggleMenu(name: MenuName): void {
       // an open building shows the inventory already, so this closes both

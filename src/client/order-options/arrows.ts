@@ -26,7 +26,8 @@ function heads(g: G, away: number, long: number, turn: number, color: string): v
 }
 
 export const arrows: OrderStyle = {
-  name: 'Arrows close in on the point',
+  name: 'Arrows',
+  about: 'Arrows close in on the point',
   lasts: LASTS,
   ground(look, mark, age) {
     if (mark.cant) return

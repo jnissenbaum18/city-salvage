@@ -1,4 +1,4 @@
-// What the dev panel asks for, and what it's told. Only a server started in dev mode does any of it: every other one ignores these.
+// What the dev panel asks for, and what it's told. Anyone playing in a match may ask, and until somebody has, nothing is told.
 
 import { listOf, number, object, oneOf, orNull, tagged, text, whole, type Check } from './checks.ts'
 import type { Numbers } from './dev-numbers.ts'
@@ -64,6 +64,10 @@ export type DevAct =
 
 /** What the panel shows as on. The rest is in a Player's View. */
 export type DevState = {
+  /** Who used it last and for what, which everyone in the match is told. */
+  last: { by: string; what: string } | null
+  /** What's being set up right now, while nothing else happens. */
+  busy: string | null
   numbers: Numbers
   frozen: boolean
   speed: DevSpeed
@@ -82,9 +86,18 @@ export type Meter = { champion: number; units: number; taken: number; healed: nu
 /** What came of it: why not, and where to look. */
 export type DevAnswer = { why: string | null; look?: Point }
 
-/** What a match has if it's a dev match. */
+const NOTHING: Meter = { champion: 0, units: 0, taken: 0, healed: 0, unitsHealed: 0 }
+/** Before anybody has used it. */
+export const UNUSED: DevState = {
+  last: null, busy: null, numbers: {}, frozen: false, speed: 1, seesAll: [], quick: [], free: [], targets: 0, meter: { rate: NOTHING, total: NOTHING },
+}
+
+/** A match's way in for dev mode. */
 export type Dev = {
-  state(player: PlayerId): DevState
+  /** Null until somebody has used it. */
+  state(player: PlayerId): DevState | null
+  /** Something is being set up, which goes on while the match is paused too. */
+  busy(): boolean
   act(by: PlayerId, act: DevAct): DevAnswer
 }
 

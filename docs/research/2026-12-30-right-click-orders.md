@@ -55,7 +55,7 @@ Confirmed means a source below says it, or its code does. Where I only remember 
 
 ## Five answers to try
 
-**In the Menu: "Right-click 0 1 2 3 4 5".** 0 is today's. Or add `?orders=3` to the address. The browser remembers it.
+**In the Menu, by name.** Arrows is what everyone starts with (Peter, 30 Dec), and all five stay for playtesters to try. Or add `?orders=3` to the address. The browser remembers it. The shrinking ring there was before is gone.
 
 | | Idea | Walk | Attack | Building or item | Group | Pointer | Sound | Holding, with one Unit |
 |---|---|---|---|---|---|---|---|---|

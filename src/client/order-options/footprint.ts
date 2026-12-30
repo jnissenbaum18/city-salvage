@@ -45,7 +45,8 @@ function print(g: G, radius: number, color: string, filled: number): void {
 }
 
 export const footprint: OrderStyle = {
-  name: 'The place they will stand, until they get there',
+  name: 'Footprint',
+  about: 'The place they will stand, until they get there',
   lasts: LASTS,
   ground(look, mark, age) {
     if (mark.cant) return

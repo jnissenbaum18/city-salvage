@@ -1,16 +1,20 @@
-// What play-dev-windows.cmd runs: installs what's missing, builds, starts the game in dev mode on this computer only, and
-// opens the lobby in the browser. On ports of its own, so that it can run beside a normal game.
+// What play-windows.cmd and play-mac.command run: installs what's missing, builds, starts the game on this computer
+// only, and opens the lobby in the browser. If the game is already running, it opens that one.
 //
-// Plain JavaScript, so that it can say when Node is too old. --no-open leaves the browser alone.
+// Plain JavaScript, and nothing newer than old versions of Node know, so that it can say when Node is too old.
+// --no-open leaves the browser alone.
 
 import { spawn, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, statSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
-const FIRST_PORT = Number(process.env.PORT || 8090)
+/** As src/server/web.ts writes it, from the same folder with a separator at its end. */
+const RUNNING = `hero-army-factory ${createHash('sha256').update(fileURLToPath(new URL('../', import.meta.url))).digest('hex').slice(0, 16)}`
+const FIRST_PORT = Number(process.env.PORT || 8080)
 const PORTS_TO_TRY = 10
 const NEEDS = [22, 18]
 const windows = process.platform === 'win32'
@@ -18,6 +22,16 @@ const windows = process.platform === 'win32'
 const stopWith = (text) => {
   console.error(`\n${text}\n`)
   process.exit(1)
+}
+
+/** Whether this very copy of the game is what answers there (RUNNING, in src/server/web.ts). Another folder's may be older. */
+async function isOurs(port) {
+  try {
+    const answer = await fetch(`http://127.0.0.1:${port}/running`, { signal: AbortSignal.timeout(1000) })
+    return (await answer.text()) === RUNNING
+  } catch {
+    return false
+  }
 }
 
 const isFree = (port) => new Promise((resolve) => {
@@ -50,9 +64,21 @@ async function play() {
   if (major < NEEDS[0] || (major === NEEDS[0] && minor < NEEDS[1]))
     stopWith(`The game needs Node ${NEEDS.join('.')} or later, and this computer has ${process.versions.node}. Get the newest from https://nodejs.org, then open this again.`)
 
-  let port = FIRST_PORT
-  while (port < FIRST_PORT + PORTS_TO_TRY && !(await isFree(port))) port++
-  if (port === FIRST_PORT + PORTS_TO_TRY) stopWith(`Other programs are using ports ${FIRST_PORT} to ${port - 1}. Close some, then open this again.`)
+  const ports = Array.from({ length: PORTS_TO_TRY }, (_, i) => FIRST_PORT + i)
+  const ours = await Promise.all(ports.map(isOurs))
+  const running = ports[ours.indexOf(true)]
+  if (running !== undefined) {
+    console.log('The game is already running in another window, so this opens that one. After an update, close that window first.')
+    openInBrowser(`http://localhost:${running}/`)
+    return
+  }
+  let port
+  for (const it of ports) {
+    if (!(await isFree(it))) continue
+    port = it
+    break
+  }
+  if (port === undefined) stopWith(`Other programs are using ports ${ports[0]} to ${ports[ports.length - 1]}. Close some, then open this again.`)
 
   if (!isInstalled()) {
     console.log('Getting what the game needs. This only happens the first time, and after some updates…')
@@ -62,9 +88,8 @@ async function play() {
 
   process.env.PORT = String(port)
   delete process.env.HOST // this computer only
-  process.argv.push('--dev')
   await import('../src/server/main.ts')
-  console.log('\nThe game is open in your browser. Keep this window open: closing it ends the game.')
+  console.log('\nThe game is open in your browser. Keep this window open: closing it ends the game, and any link you shared.')
   openInBrowser(`http://localhost:${port}/`)
 }
 

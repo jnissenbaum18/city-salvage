@@ -54,6 +54,9 @@ function crowd(count: number, space: number): Point[] {
 /** Camps' monsters and waves' grow with the clock, so these do too. */
 const grown = (world: World): number => 1 + seconds(world) / TUNING.monsters.growOver
 
+/** Units and monsters on the map. With more, a tick takes longer than there is for one. */
+export const MOST_BODIES = 600
+
 export function addBodies(world: World, kind: BodyKind, owners: readonly Player[], to: Point, count: number): string | null {
   const { radius, health } = bodyOf(kind)
   if (kind === 'bigMonster') {
@@ -66,6 +69,9 @@ export function addBodies(world: World, kind: BodyKind, owners: readonly Player[
     if (monster?.shape === 'body') moveTo(world, monster, to)
     return null
   }
+  let bodies = 0
+  for (const thing of world.entities.values()) if (thing.shape === 'body') bodies++
+  if (bodies + count > MOST_BODIES) return `There are ${bodies} on the map, and ${MOST_BODIES} is the most. Clear some first`
   const monster = isMonster(kind)
   if (!monster && owners.length === 0) return 'Pick who gets it first'
   crowd(count, radius * 2 + TUNING.elbowRoom.above).forEach(({ x, y }, i) => {
@@ -282,6 +288,7 @@ export function actOn(world: World, act: DevAct): string | null {
       clear(world, act.what)
       return null
     case 'wave':
+      if (world.waves.nextAt <= world.tick) return 'One is coming already'
       world.waves.nextAt = world.tick
       return null
     case 'bigMonster':

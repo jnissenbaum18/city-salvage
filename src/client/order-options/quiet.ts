@@ -6,7 +6,8 @@ import { circle, COLOR, colorOf, corners, edged, fade, flat, NO, placeOf, sender
 const LASTS = 280
 
 export const quiet: OrderStyle = {
-  name: 'Quiet: your Units and the pointer answer',
+  name: 'Quiet',
+  about: 'Only your Units and the pointer answer',
   lasts: LASTS,
   ground(look, mark, age) {
     if (mark.cant) return

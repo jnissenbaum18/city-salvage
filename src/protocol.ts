@@ -18,11 +18,16 @@ import { TUNING } from './sim/content/tuning.ts'
 import type { GameMap } from './sim/map/types.ts'
 import type { Order } from './sim/orders.ts'
 import type { View } from './sim/view.ts'
+import type { Sharing } from './sharing-state.ts'
 import { SPEEDS, type LobbyState, type SeatKind, type Speed } from './lobby-state.ts'
 
 export type ToServer =
   /** The browser keeps the token, to come back as the same person. */
-  | { type: 'join'; room: string; token: string; name: string; team: TeamId | null }
+  | {
+      type: 'join'; room: string; token: string; name: string; team: TeamId | null
+      /** From a link made for one person, whose browser forgot them because the game's address changed. Works once. */
+      back?: string
+    }
   | { type: 'name'; name: string }
   /** Who your Champion is, before a match. */
   | { type: 'hero'; hero: HeroKind }
@@ -49,8 +54,10 @@ export type ToServer =
   /** Host only. */
   | { type: 'end' }
   | { type: 'order'; order: Order }
-  /** Only a match in dev mode takes any notice (dev-messages.ts). */
+  /** From anyone playing: dev mode (dev-messages.ts). */
   | { type: 'dev'; act: DevAct }
+  /** Only from the computer running the game. Gets this room a public link, or ends it. */
+  | { type: 'share'; on: boolean }
 
 export type ToClient =
   | { type: 'joined'; you: number }
@@ -61,6 +68,8 @@ export type ToClient =
   /** The whole View: at the start, and on coming back. */
   | { type: 'view'; view: View }
   | { type: 'changes'; changes: Changes }
+  /** Only to the computer running the game. */
+  | { type: 'sharing'; sharing: Sharing }
   | { type: 'notice'; text: string }
   /** Only in dev mode: what's on, and for whoever asked, why not and where to look. */
   | { type: 'dev'; dev: DevState; why?: string; look?: Point }
@@ -111,7 +120,7 @@ const order = tagged<Order>({
 })
 
 const toServer: Check<ToServer> = tagged<ToServer>({
-  join: { room: text(32), token: text(64), name: text(24), team: orNull(team) },
+  join: { room: text(32), token: text(64), name: text(24), team: orNull(team), back: maybe(text(64)) },
   name: { name: text(24) },
   hero: { hero: oneOf<HeroKind>(...HEROES) },
   sit: { team, seat },
@@ -127,6 +136,7 @@ const toServer: Check<ToServer> = tagged<ToServer>({
   end: {},
   order: { order },
   dev: { act: devAct },
+  share: { on: oneOf<boolean>(true, false) },
 })
 
 /** Null for anything malformed. */

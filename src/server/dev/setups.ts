@@ -117,11 +117,14 @@ const MOST_LOOKS = 90
 const HOUSES: readonly [number, number][] = [[-330, -40], [-330, 160], [-330, -200]]
 const WALLS = { ahead: 520, each: 3 }
 
+/** Work done a little at a time, so that a server with other matches on it never waits long: each step is a few ms. */
+export type Steps = Generator<void, void, void>
+
 /**
  * The base a computer player would build with all the gold and time it wants, finished as it goes: they already know how to
  * lay a factory out on any map. The Player keeps the gold, points and talents they had.
  */
-export function bigBase(world: World, owner: Player): void {
+export function* bigBase(world: World, owner: Player): Steps {
   const team = world.teams[owner.team]
   emptyBase(world, owner.team)
   refreshTerrain(world)
@@ -139,7 +142,7 @@ export function bigBase(world: World, owner: Player): void {
     return atlas && lookAround(mind, known, atlas, order)
   }
   try {
-    seeAllFor(world, team, () => {
+    yield* seeAllFor(world, team, function* () {
       for (let i = 0, idle = 0; i < MOST_LOOKS && idle < GIVE_UP; i++) {
         owner.gold = ENOUGH
         for (const good of GOODS) team.goods[good] = ENOUGH
@@ -151,6 +154,7 @@ export function bigBase(world: World, owner: Player): void {
         buildBase({ ...look, seconds: 3600 })
         finishAll(world)
         idle = world.entities.size > had || mind.pending.length ? 0 : idle + 1
+        yield
       }
       for (const [ahead, aside] of HOUSES) {
         const look = lookNow()
@@ -186,7 +190,7 @@ function oneOfEach(player: Player): void {
 }
 
 /** Twenty minutes in: both bases up, and everyone with Levels, talents, items and an army at home. */
-export function lateMatch(world: World): void {
+export function* lateMatch(world: World): Steps {
   emptyMap(world)
   world.tick = Math.max(world.tick, ticks(LATE.minutes * 60))
   world.waves = { nextAt: world.tick + ticks(90), sent: Math.max(world.waves.sent, Math.floor((LATE.minutes * 60 - WAVES.first) / WAVES.every) + 1) }
@@ -194,7 +198,7 @@ export function lateMatch(world: World): void {
   for (const team of TEAMS) {
     const players = teamOf(world, team)
     if (!players[0]) continue
-    bigBase(world, players[0])
+    yield* bigBase(world, players[0])
     setTeamLevel(world, world.teams[team], LATE.teamLevel)
     for (const player of players) {
       setLevel(world, player, LATE.level)
