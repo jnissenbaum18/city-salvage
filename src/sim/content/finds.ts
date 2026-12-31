@@ -32,7 +32,7 @@ export const FINDS = {
     aside: 480,
   },
   /** Where one may lie, in pixels from other things. */
-  places: { fromCores: 900, fromCamps: 300, fromMiddle: 420, apart: 320 },
+  places: { fromCores: 900, fromCamps: 300, fromMiddle: 420, fromEdge: 120, apart: 320 },
 } as const satisfies {
   goods: Record<'early' | 'late', readonly Good[]>
   [rule: string]: unknown

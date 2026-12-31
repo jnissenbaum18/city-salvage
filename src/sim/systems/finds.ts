@@ -58,14 +58,15 @@ const goodsNow = (world: World, random: Random): FindHolds => random.pick<FindHo
 /** The middle of every tile on one side where it and its twin are open ground, out of everyone's sight and away from everything. */
 function placesFor(world: World): Point[] {
   const { map, camps, finds, teams } = world
-  const { fromCores, fromCamps, fromMiddle, apart } = FINDS.places
+  const { fromCores, fromCamps, fromMiddle, fromEdge, apart } = FINDS.places
   const middle = middleOf(world)
+  const { width, height } = worldSize(map)
   const cores = TEAMS.map((team) => world.entities.get(teams[team].core)).filter((core) => core !== undefined)
   const places: Point[] = []
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width / 2; x++) {
       const at = { x: (x + 0.5) * map.tile, y: (y + 0.5) * map.tile }
-      if (distance(at, middle) < fromMiddle || cores.some((core) => distance(at, core) < fromCores)) continue
+      if (Math.min(at.x, at.y, width - at.x, height - at.y) < fromEdge || distance(at, middle) < fromMiddle || cores.some((core) => distance(at, core) < fromCores)) continue
       const twin = twinOf(world, at)
       const good = [at, twin].every((it) =>
         isOpen(world, it) && camps.every((camp) => distance(camp.at, it) >= fromCamps) && finds.every((find) => distance(find, it) >= apart)

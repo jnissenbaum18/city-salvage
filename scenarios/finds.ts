@@ -44,7 +44,7 @@ function standing(holds: FindHolds, players: PlayerSetup[] = [person(0), person(
 const skipTo = (world: World, seconds: number): void => { world.tick = ticks(seconds) - 1 }
 
 export const finds: Scenarios = {
-  'three lie on each side at the start, the same for both Teams, on open ground, away from Cores and Camps, and nobody is told': () => {
+  'three lie on each side at the start, the same for both Teams, on open ground, away from Cores, Camps and the edge, and nobody is told': () => {
     const kinds = new Set<string>()
     const places = new Set<string>()
     for (const players of [[person(0), person(1)], THREE]) {
@@ -65,6 +65,7 @@ export const finds: Scenarios = {
         for (const find of world.finds) {
           check('open ground', canStand(world.terrain, find, WIDEST))
           check('away from Cores', cores.every((core) => distance(core, find) >= FINDS.places.fromCores))
+          check('away from the edge', Math.min(find.x, find.y, width - find.x, height - find.y) >= FINDS.places.fromEdge)
           check('away from Camps', world.camps.every((camp) => distance(camp.at, find) >= FINDS.places.fromCamps))
         }
         const match = matchFrom(world)
