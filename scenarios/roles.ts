@@ -571,6 +571,24 @@ export const roles: Scenarios = {
     same('and back', [host.state.lobby?.game, host.state.lobby?.seats[0].map(({ kind }) => kind)], ['open', ['open', 'closed', 'closed', 'closed', 'closed']])
   },
 
+  'with Roles the host picks wild or open land, and the match is played on it': () => {
+    const played = (land: 'wild' | 'open' | null): number[] => {
+      const game = startServer((players, options) => createWorld(5, players, undefined, 'off', options.land))
+      const [host, other] = [game.connect('A', 0), game.connect('B', 1)]
+      host.say({ type: 'setGame', game: 'roles' })
+      same('to begin with', host.state.lobby?.land, 'wild')
+      other.say({ type: 'setLand', land: 'open' })
+      same('not for others to change', host.state.lobby?.land, 'wild')
+      if (land) host.say({ type: 'setLand', land })
+      host.say({ type: 'start' })
+      const { width, height } = host.state.map!
+      return [width, height]
+    }
+    same('as it comes', played(null), [240, 150])
+    same('wild', played('wild'), [240, 150])
+    same('open', played('open'), [136, 85])
+  },
+
   'going from five seats to three leaves nobody in two places': () => {
     const game = startServer()
     const people = ['A', 'B', 'C', 'D', 'E'].map((name) => game.connect(name, 0))

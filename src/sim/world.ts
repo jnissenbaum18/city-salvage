@@ -18,7 +18,7 @@ import { WAVES } from './content/waves.ts'
 import { surveyMap } from './map/generate.ts'
 import { standingSpot } from './map/paths.ts'
 import { areaCentre, createTerrain, tileCount, worldSize, type Terrain } from './map/terrain.ts'
-import type { GameMap, Land } from './map/types.ts'
+import type { GameMap, Land, MapKind } from './map/types.ts'
 import { createRandom } from './random.ts'
 import { standInRows } from './shared/formation.ts'
 import { areasOf, landOf, landTiles, mapWith, NO_THORNS, startOf } from './shared/land.ts'
@@ -533,9 +533,10 @@ export function createWorld(
   setup: readonly PlayerSetup[],
   secret: Secret = repeatable(seed),
   test: CombatTest = 'off',
+  land: MapKind = 'wild',
 ): World {
   const sizeOf = (team: TeamId): number => setup.filter((p) => p.team === team).length
-  const { map, gateways } = surveyMap(createRandom(seed), Math.max(...TEAMS.map(sizeOf)))
+  const { map, gateways } = surveyMap(createRandom(seed), Math.max(...TEAMS.map(sizeOf)), land)
   const terrain = createTerrain(map)
   const middle = worldSize(map).width / 2
   const shutOff = gateways.length > 0

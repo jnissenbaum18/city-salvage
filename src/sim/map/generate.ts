@@ -1,18 +1,18 @@
 // A new map every match, always the same for both Teams.
 
 import type { Area, Point } from '../basics.ts'
-import { BIG_FROM, BIG_MAP, MAP, type MapPlan, type CampKind, type NodeKind } from '../content/map.ts'
+import { BIG_FROM, BIG_MAP, MAP, OPEN_MAP, type MapPlan, type CampKind, type NodeKind } from '../content/map.ts'
 import type { Random } from '../random.ts'
 import { makeRelief, MOUNTAIN, RIVER, runsOf, type Crossing, type Relief } from './relief.ts'
 import type { Grid } from './shape.ts'
 import { connected, createTerrain } from './terrain.ts'
-import type { Camp, GameMap, MapNode } from './types.ts'
+import type { Camp, GameMap, MapKind, MapNode } from './types.ts'
 
 const ATTEMPTS = 500
 const TRIES_PER_SPOT = 400
 
 /** How big the map is follows how many Players the bigger Team has. */
-export const generateMap = (random: Random, biggestTeam: number): GameMap => surveyMap(random, biggestTeam).map
+export const generateMap = (random: Random, biggestTeam: number, land: MapKind = 'wild'): GameMap => surveyMap(random, biggestTeam, land).map
 
 /** Where a crossing is shut: the tiles, in order, and the middle of it in tiles. */
 export type Gateway = Point & { tiles: readonly number[] }
@@ -20,8 +20,8 @@ export type Gateway = Point & { tiles: readonly number[] }
 export type Surveyed = { map: GameMap; crossings: Crossing[]; gateways: Gateway[] }
 
 /** And what isn't on the map, so that no Team is told it. */
-export function surveyMap(random: Random, biggestTeam: number): Surveyed {
-  const plan = biggestTeam >= BIG_FROM ? BIG_MAP : MAP
+export function surveyMap(random: Random, biggestTeam: number, land: MapKind = 'wild'): Surveyed {
+  const plan = biggestTeam < BIG_FROM ? MAP : land === 'open' ? OPEN_MAP : BIG_MAP
   for (let i = 0; i < ATTEMPTS; i++) {
     const made = attempt(random, plan)
     if (made && connected(made.map, createTerrain(made.map))) return made

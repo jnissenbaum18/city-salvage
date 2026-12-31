@@ -152,7 +152,8 @@ export const MAP: MapPlan = {
 
 /** Everything at home is where it is on the other map, this much further from the corner. */
 const HOME = { x: 6, y: 58 }
-const inward = <T extends Point>(at: T): T => ({ ...at, x: at.x + HOME.x, y: at.y + HOME.y })
+const movedBy = (by: Point) => <T extends Point>(at: T): T => ({ ...at, x: at.x + by.x, y: at.y + by.y })
+const inward = movedBy(HOME)
 
 /** Matches get the bigger map once the bigger Team has this many Players. */
 export const BIG_FROM = 3
@@ -232,5 +233,60 @@ export const BIG_MAP: MapPlan = {
 
   furthestX: 134,
   storageFurthestX: MAP.storageFurthestX + HOME.x,
+  emptiestOf: 6,
+}
+
+const OPEN_HOME = { x: 4, y: 16 }
+const inOpen = movedBy(OPEN_HOME)
+
+/** The bigger map of 30 Dec, with nothing on it to go round: for a Lobby that picks open land. Half as long again each way as the usual one, and 8 by 5. */
+export const OPEN_MAP: MapPlan = {
+  ...MAP,
+  width: 136,
+  height: 85,
+
+  core: inOpen(MAP.core),
+  // to the edge, as on the other map
+  home: { x: 0, y: MAP.home.y + OPEN_HOME.y, w: MAP.home.w + OPEN_HOME.x, h: MAP.home.h },
+  flipAround: MAP.flipAround + 2 * OPEN_HOME.y,
+  homeGold: MAP.homeGold.map(inOpen),
+  homeForest: MAP.homeForest.map(inOpen),
+
+  // round the middle as on the other map but wider apart, and one more gold vein on each side of it, out toward the map's edge
+  contested: [
+    [{ kind: 'gold', x: 67, y: 29, w: 2, h: 2 }, { kind: 'forest', x: 55, y: 31, w: 5, h: 4 }, { kind: 'rock', x: 57, y: 48, w: 4, h: 3 }, { kind: 'gold', x: 72, y: 65, w: 2, h: 2 }],
+    [{ kind: 'gold', x: 55, y: 41, w: 2, h: 2 }, { kind: 'forest', x: 66, y: 23, w: 5, h: 4 }, { kind: 'rock', x: 54, y: 56, w: 4, h: 3 }, { kind: 'gold', x: 74, y: 70, w: 2, h: 2 }],
+    [{ kind: 'gold', x: 63, y: 30, w: 2, h: 2 }, { kind: 'forest', x: 52, y: 41, w: 5, h: 4 }, { kind: 'rock', x: 66, y: 60, w: 4, h: 3 }, { kind: 'gold', x: 61, y: 14, w: 2, h: 2 }],
+  ],
+
+  outer: [
+    { kind: 'gold', w: 2, h: 2, from: 25, to: 34 },
+    { kind: 'rock', w: 4, h: 3, from: 19, to: 31 },
+    { kind: 'forest', w: 4, h: 3, from: 19, to: 31 },
+    { kind: 'gold', w: 2, h: 2, from: 34, to: 49 },
+    { kind: 'iron', w: 4, h: 3, from: 24, to: 49 },
+    { kind: 'coal', w: 4, h: 3, from: 24, to: 49 },
+  ],
+  extra: [
+    { kind: 'gold', w: 2, h: 2, from: 40, to: 60 },
+    { kind: 'gold', w: 2, h: 2, from: 28, to: 60 },
+    { kind: 'rock', w: 4, h: 3, from: 29, to: 60 },
+    { kind: 'rock', w: 4, h: 3, from: 29, to: 60 },
+    { kind: 'forest', w: 5, h: 4, from: 20, to: 44 },
+    { kind: 'forest', w: 6, h: 4, from: 29, to: 60 },
+    { kind: 'forest', w: 5, h: 4, from: 29, to: 60 },
+    { kind: 'forest', w: 4, h: 3, from: 26, to: 60 },
+    { kind: 'iron', w: 4, h: 3, from: 19, to: 60 },
+    { kind: 'coal', w: 4, h: 3, from: 19, to: 60 },
+  ],
+
+  camps: ['beasts3', 'beasts3', 'beasts2', 'beasts2', 'brute', 'beasts3', 'beasts3', 'beasts2', 'beasts2', 'brute', 'brute', 'beasts3'],
+  moreCamps: ['beasts3', 'brute', 'beasts3', 'beasts2'],
+  campsNeeded: 14,
+
+  rockCount: { fewest: 8, most: 14, needed: 6 },
+
+  furthestX: 74,
+  storageFurthestX: MAP.storageFurthestX + OPEN_HOME.x,
   emptiestOf: 6,
 }

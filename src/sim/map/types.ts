@@ -3,6 +3,9 @@
 import type { Area, TeamId } from '../basics.ts'
 import type { CampKind, NodeKind } from '../content/map.ts'
 
+/** What a 3v3 is played on: `wild` has rivers, mountains and all that comes with them, and `open` is smaller and has none of it. */
+export type MapKind = 'wild' | 'open'
+
 export type MapNode = Area & { kind: NodeKind; contested: boolean }
 export type Camp = { x: number; y: number; kind: CampKind }
 

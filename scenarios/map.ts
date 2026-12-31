@@ -1,6 +1,7 @@
-import { distance, TEAMS, type Area, type PlayerId, type Point } from '../src/sim/basics.ts'
+import { distance, TEAMS, ticks, type Area, type PlayerId, type Point } from '../src/sim/basics.ts'
 import { buildingOf } from '../src/sim/content/kinds.ts'
-import { BIG_FROM, BIG_MAP, MAP, type MapPlan } from '../src/sim/content/map.ts'
+import { BIG_FROM, BIG_MAP, MAP, OPEN_MAP, type MapPlan } from '../src/sim/content/map.ts'
+import { TUNING } from '../src/sim/content/tuning.ts'
 import { generateMap, touches, turned } from '../src/sim/map/generate.ts'
 import { areaCentre } from '../src/sim/map/shape.ts'
 import { connected, createTerrain } from '../src/sim/map/terrain.ts'
@@ -47,8 +48,23 @@ export const map: Scenarios = {
     for (const [blue, red] of [[3, 3], [5, 5], [3, 1], [1, 3]] as const) same(`${blue}v${red}`, size(blue, red), [240, 150])
   },
 
+  'open land is the bigger map of 30 Dec: 136 by 85, fair, with a way everywhere and nothing to go round, and its matches go as they did': () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const m = generateMap(createRandom(seed), BIG_FROM, 'open')
+      same('size', [m.width, m.height], [OPEN_MAP.width, OPEN_MAP.height])
+      same('no rivers or mountains', [m.rivers.length, m.mountains.length], [0, 0])
+      check('Camps', m.camps.length >= 2 * OPEN_MAP.campsNeeded)
+      const all = new Set(everythingOn(m).map(key))
+      for (const area of everythingOn(m)) check(`a twin for ${key(area)}`, all.has(key(turned(m, area))))
+      check('a way everywhere', connected(m, createTerrain(m)))
+    }
+    const world = createWorld(5, [person(0), person(0), person(0), person(1), person(1), person(1)].map((it, i) => ({ ...it, role: (['hero', 'army', 'engineer'] as const)[i % 3]! })), undefined, 'off', 'open')
+    same('no crossing is shut', world.gates.length, 0)
+    same('the first big monster', world.bigMonster.backAt, ticks(TUNING.bigMonster.first))
+  },
+
   'every size of map has the shape of the minimap, 8 by 5': () => {
-    for (const { width, height } of [MAP, BIG_MAP]) same(`${width} by ${height}`, width / height, 8 / 5)
+    for (const { width, height } of [MAP, OPEN_MAP, BIG_MAP]) same(`${width} by ${height}`, width / height, 8 / 5)
   },
 
   'every map is the same for both Teams, turned half round': () => {

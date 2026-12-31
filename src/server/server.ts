@@ -294,10 +294,10 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
       send(by, { type: 'notice', text: setup.problem })
       return
     }
-    const { difficulty, roles, game } = room.lobby
+    const { difficulty, roles, game, land } = room.lobby
     // a combat test gives everyone everything, which Roles don't
     const test = game === 'roles' ? 'off' : room.lobby.test
-    const match = startMatch(setup.players.map(({ member: _member, ...player }) => player), { test, difficulty, roles })
+    const match = startMatch(setup.players.map(({ member: _member, ...player }) => player), { test, difficulty, roles, land: game === 'roles' ? land : 'wild' })
     const playerOf = new Map<number, PlayerId>()
     setup.players.forEach(({ member }, index) => { if (member !== null) playerOf.set(member, index as PlayerId) })
     room.playing = { match, playerOf, over: false, due: 0, changed: false, fault: null }
@@ -390,6 +390,10 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
         break
       case 'setDifficulty':
         if (host) lobby.difficulty = message.difficulty
+        else problem = 'Only the host can change that'
+        break
+      case 'setLand':
+        if (host) lobby.land = message.land
         else problem = 'Only the host can change that'
         break
       case 'setGame':

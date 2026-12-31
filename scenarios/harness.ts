@@ -1,5 +1,6 @@
 // Pretend browsers, connected to the real server and rules in memory.
 
+import type { MatchOptions } from '../src/server/matches.ts'
 import type { ToClient, ToServer } from '../src/protocol.ts'
 import type { OpenLink } from '../src/sharing-state.ts'
 import { createServer, TICKS_PER_UPDATE, type Connection } from '../src/server/server.ts'
@@ -111,11 +112,11 @@ export const away = distance
 /** As the real server's matches, which can use dev mode, but never slowed by the clock of the computer they're on. */
 export const steady = (world: World): DevMatch => devMatch(world, undefined, () => 0)
 
-export function startServer(makeWorld: (players: PlayerSetup[]) => World = (players) => openWorld(players), openLink: OpenLink | null = null, start: (world: World) => Match = steady) {
+export function startServer(makeWorld: (players: PlayerSetup[], options: MatchOptions) => World = (players) => openWorld(players), openLink: OpenLink | null = null, start: (world: World) => Match = steady) {
   const worlds: World[] = []
-  const server = createServer((asked) => {
+  const server = createServer((asked, options) => {
     const players = asked.map(({ hero, ...player }) => ({ ...player, hero: hero ?? 'champion' }))
-    const world = makeWorld(players)
+    const world = makeWorld(players, options)
     worlds.push(world)
     return start(world)
   }, openLink)

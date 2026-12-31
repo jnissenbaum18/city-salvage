@@ -3,8 +3,9 @@
 
 import { DIFFICULTIES, DIFFICULTY_LABELS, type Difficulty } from '../difficulty.ts'
 import type { ToServer } from '../protocol.ts'
-import { GAMES, ROLE_SEATS, type GameKind, type Member, type SeatKind } from '../lobby-state.ts'
+import { GAMES, MAP_KINDS, ROLE_SEATS, type GameKind, type Member, type SeatKind } from '../lobby-state.ts'
 import { TEAMS, type TeamId } from '../sim/basics.ts'
+import type { MapKind } from '../sim/map/types.ts'
 import { COMBAT_TEST, type CombatTest } from '../sim/content/combat-test.ts'
 import { ABILITIES, type AbilityKind } from '../sim/content/abilities.ts'
 import { HERO, HEROES, type HeroKind } from '../sim/content/heroes.ts'
@@ -35,6 +36,11 @@ const KINDS: Record<SeatKind, string> = {
 const GAME_NAMES: Record<GameKind, { name: string; about: string }> = {
   open: { name: 'Anyone does anything', about: 'Up to five a Team, and everyone builds, trains and fights' },
   roles: { name: '3v3 Roles', about: 'A Hero, an Army and an Engineer a Team. AI plays the Roles nobody takes' },
+}
+
+const LAND_NAMES: Record<MapKind, { name: string; about: string }> = {
+  wild: { name: 'Wild land', about: 'The big map: rivers, mountains and guarded crossings' },
+  open: { name: 'Open land', about: 'The map of 30 Dec: smaller, with nothing in the way' },
 }
 
 const TESTS: Record<CombatTest, string> = {
@@ -75,6 +81,15 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     made.dataset['game'] = game
     made.onclick = () => send({ type: 'setGame', game })
     games.append(made)
+    return made
+  })
+  const lands = element('div', '', 'games lands')
+  const pickLand = MAP_KINDS.map((land) => {
+    const made = element('button', LAND_NAMES[land].name)
+    made.title = LAND_NAMES[land].about
+    made.dataset['land'] = land
+    made.onclick = () => send({ type: 'setLand', land })
+    lands.append(made)
     return made
   })
   // who you are
@@ -150,12 +165,12 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
   rolesBox.title = 'An Engineer stays home to build while the others hunt and attack. AI beside people always does.'
   const invite = element('p', '', 'lobby-note invite')
   invite.id = 'invite'
-  for (const part of [games, teams, heroes, waiting, level, rolesBox, invite, testing, about, start, end]) part.hidden = true
+  for (const part of [games, lands, teams, heroes, waiting, level, rolesBox, invite, testing, about, start, end]) part.hidden = true
   const startRow = element('div', '', 'start-row')
   startRow.append(message, start, end)
   const options = element('div', '', 'options')
   options.append(level, testing, rolesBox)
-  into.replaceChildren(startRow, sharing, games, teams, heroes, waiting, options, about, invite)
+  into.replaceChildren(startRow, sharing, games, lands, teams, heroes, waiting, options, about, invite)
 
   return ({ lobby, you }) => {
     if (!lobby) return
@@ -165,6 +180,11 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     for (const made of pickGame) {
       made.disabled = !host
       made.setAttribute('aria-pressed', String(made.dataset['game'] === lobby.game))
+    }
+    lands.hidden = lobby.playing || !roles
+    for (const made of pickLand) {
+      made.disabled = !host
+      made.setAttribute('aria-pressed', String(made.dataset['land'] === lobby.land))
     }
     teams.hidden = lobby.playing
     testing.hidden = lobby.playing || roles

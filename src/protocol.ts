@@ -16,13 +16,13 @@ import { BRANCHES, TALENT_IDS, type Branch, type TalentId } from './sim/content/
 import { DIRS, type Dir, type Tile } from './sim/shared/tiles.ts'
 import type { CombatTest } from './sim/content/combat-test.ts'
 import { TUNING } from './sim/content/tuning.ts'
-import type { GameMap } from './sim/map/types.ts'
+import type { GameMap, MapKind } from './sim/map/types.ts'
 import { MOST_UPGRADES, UNIT_KINDS, type UnitKind } from './sim/content/upgrades.ts'
 import type { Order } from './sim/orders.ts'
 import { NEEDS, type Need, type Purpose } from './sim/shared/requests.ts'
 import type { View } from './sim/view.ts'
 import type { Sharing } from './sharing-state.ts'
-import { GAMES, SPEEDS, type GameKind, type LobbyState, type SeatKind, type Speed } from './lobby-state.ts'
+import { GAMES, MAP_KINDS, SPEEDS, type GameKind, type LobbyState, type SeatKind, type Speed } from './lobby-state.ts'
 
 export type ToServer =
   /** The browser keeps the token, to come back as the same person. */
@@ -42,6 +42,7 @@ export type ToServer =
   | { type: 'setTest'; test: CombatTest }
   /** Host only. */
   | { type: 'setDifficulty'; difficulty: Difficulty }
+  | { type: 'setLand'; land: MapKind }
   /** Host only. Anyone doing anything, or 3v3 with Roles. */
   | { type: 'setGame'; game: GameKind }
   /** Host only. */
@@ -147,6 +148,7 @@ const toServer: Check<ToServer> = tagged<ToServer>({
   setSeat: { team, seat, kind: oneOf<SeatKind>('open', 'ai', 'closed') },
   setTest: { test: oneOf<CombatTest>('off', 'dash', 'warCry') },
   setDifficulty: { difficulty: oneOf<Difficulty>(...DIFFICULTIES) },
+  setLand: { land: oneOf<MapKind>(...MAP_KINDS) },
   setLean: { team, seat, lean: orNull(oneOf<Branch>(...BRANCHES)) },
   setSeatHero: { team, seat, hero: orNull(oneOf<HeroKind>(...HEROES)) },
   setGame: { game: oneOf<GameKind>(...GAMES) },
