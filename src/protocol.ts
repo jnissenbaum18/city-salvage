@@ -42,7 +42,7 @@ export type ToServer =
   | { type: 'setTest'; test: CombatTest }
   /** Host only. */
   | { type: 'setDifficulty'; difficulty: Difficulty }
-  | { type: 'setLand'; land: MapKind }
+  | { type: 'setMapKind'; mapKind: MapKind }
   /** Host only. Anyone doing anything, or 3v3 with Roles. */
   | { type: 'setGame'; game: GameKind }
   /** Host only. */
@@ -148,7 +148,7 @@ const toServer: Check<ToServer> = tagged<ToServer>({
   setSeat: { team, seat, kind: oneOf<SeatKind>('open', 'ai', 'closed') },
   setTest: { test: oneOf<CombatTest>('off', 'dash', 'warCry') },
   setDifficulty: { difficulty: oneOf<Difficulty>(...DIFFICULTIES) },
-  setLand: { land: oneOf<MapKind>(...MAP_KINDS) },
+  setMapKind: { mapKind: oneOf<MapKind>(...MAP_KINDS) },
   setLean: { team, seat, lean: orNull(oneOf<Branch>(...BRANCHES)) },
   setSeatHero: { team, seat, hero: orNull(oneOf<HeroKind>(...HEROES)) },
   setGame: { game: oneOf<GameKind>(...GAMES) },

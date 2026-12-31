@@ -576,10 +576,10 @@ export const roles: Scenarios = {
       const game = startServer((players, options) => createWorld(5, players, undefined, 'off', options.land))
       const [host, other] = [game.connect('A', 0), game.connect('B', 1)]
       host.say({ type: 'setGame', game: 'roles' })
-      same('to begin with', host.state.lobby?.land, 'wild')
-      other.say({ type: 'setLand', land: 'open' })
-      same('not for others to change', host.state.lobby?.land, 'wild')
-      if (land) host.say({ type: 'setLand', land })
+      same('to begin with', host.state.lobby?.mapKind, 'wild')
+      other.say({ type: 'setMapKind', mapKind: 'open' })
+      same('not for others to change', host.state.lobby?.mapKind, 'wild')
+      if (land) host.say({ type: 'setMapKind', mapKind: land })
       host.say({ type: 'start' })
       const { width, height } = host.state.map!
       return [width, height]

@@ -30,7 +30,7 @@ export type LobbyState = {
   playing: boolean
   game: GameKind
   /** What a 3v3 with Roles is played on. */
-  land: MapKind
+  mapKind: MapKind
   test: CombatTest
   difficulty: Difficulty
   /** Whether AI plays teammates' parts on Teams without people too. Nothing to do with the Roles of a 3v3. */

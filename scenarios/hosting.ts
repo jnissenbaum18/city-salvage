@@ -150,7 +150,7 @@ export const hosting: Scenarios = {
       const before = JSON.stringify(guest.state.lobby)
       const hostOnly: ToServer[] = [
         { type: 'share', on: false }, { type: 'share', on: true }, { type: 'setSeat', team: 0, seat: 3, kind: 'ai' }, { type: 'setTest', test: 'dash' },
-        { type: 'setDifficulty', difficulty: 'hard' }, { type: 'setLand', land: 'open' }, { type: 'setRoles', roles: true }, { type: 'setLean', team: 0, seat: 1, lean: 'army' },
+        { type: 'setDifficulty', difficulty: 'hard' }, { type: 'setMapKind', mapKind: 'open' }, { type: 'setRoles', roles: true }, { type: 'setLean', team: 0, seat: 1, lean: 'army' },
         { type: 'setSeatHero', team: 0, seat: 1, hero: 'champion' }, { type: 'start' }, { type: 'end' },
       ]
       for (const message of hostOnly) guest.say(message)

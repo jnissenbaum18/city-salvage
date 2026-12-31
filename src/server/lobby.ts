@@ -19,7 +19,7 @@ const seatsFor = (game: GameKind): Seat[] =>
   game === 'roles' ? ROLE_SEATS.map(() => emptySeat('open')) : Array.from({ length: TUNING.maxTeamSize }, (_, i) => emptySeat(i === 0 ? 'open' : 'closed'))
 
 export function createLobby(): LobbyState {
-  return { host: null, members: [], seats: { 0: seatsFor('open'), 1: seatsFor('open') }, playing: false, game: 'open', land: 'wild', test: 'off', difficulty: 'normal', roles: false, paused: false, speed: 1 }
+  return { host: null, members: [], seats: { 0: seatsFor('open'), 1: seatsFor('open') }, playing: false, game: 'open', mapKind: 'wild', test: 'off', difficulty: 'normal', roles: false, paused: false, speed: 1 }
 }
 
 export const seatOf = (lobby: LobbyState, id: number): { team: TeamId; seat: Seat } | null => {

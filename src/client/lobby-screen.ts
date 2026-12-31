@@ -88,7 +88,7 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     const made = element('button', LAND_NAMES[land].name)
     made.title = LAND_NAMES[land].about
     made.dataset['land'] = land
-    made.onclick = () => send({ type: 'setLand', land })
+    made.onclick = () => send({ type: 'setMapKind', mapKind: land })
     lands.append(made)
     return made
   })
@@ -184,7 +184,7 @@ export function createLobbyScreen(into: HTMLElement, send: (message: ToServer) =
     lands.hidden = lobby.playing || !roles
     for (const made of pickLand) {
       made.disabled = !host
-      made.setAttribute('aria-pressed', String(made.dataset['land'] === lobby.land))
+      made.setAttribute('aria-pressed', String(made.dataset['land'] === lobby.mapKind))
     }
     teams.hidden = lobby.playing
     testing.hidden = lobby.playing || roles
