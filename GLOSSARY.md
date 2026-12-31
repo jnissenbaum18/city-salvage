@@ -83,7 +83,7 @@ One of the three talent trees: Hero, Army or Engineer. A Player can mix them, ex
 _Avoid_: Class, role, Suit
 
 **Step**:
-One row of a Branch, holding a choice of two talents or a single talent. Steps are bought in order.
+One row of a Branch, holding a choice of two talents or a single talent. Steps are bought in order. With Roles both talents of a row can be bought, unless they are abilities for the same key.
 _Avoid_: Tier, node (that's on the map)
 
 **Talent**:
@@ -113,6 +113,10 @@ _Avoid_: Item (that's what a Belt carries), loadout, weapon and armor levels
 **Relic**:
 What a Champion takes by standing still on it for a second. There are three in a match. A **weak Relic** lies in one easy Camp on each side until that's cleared, and is Gear of its own from then on. The **strong Relic** comes to the middle when the big monster first falls. A Champion carries it to its Core, where it opens top Gear for the whole Team without the steel, and drops it when it dies.
 _Avoid_: Artifact, trinket, orb
+
+**Find**:
+A crate on the map that a Champion takes by standing still on it for a second. It holds goods, which go straight to Team storage, or a **boost** for that Champion alone. They come in pairs, one on each side with the same in it. The **big find** lands near the middle, and both Teams are told before.
+_Avoid_: Loot, treasure, chest, power-up, Relic
 
 **Shop**:
 Where Gear is bought, combined and sold. It's at a Team's own Core, for a Champion beside it, and can be looked at from anywhere.
@@ -159,6 +163,18 @@ _Avoid_: stance, Row (that's a kind's place in the group)
 **Together, Free**:
 How army Units march: Together at the slowest one's speed, keeping their Rows and their Formation, or Free, each at its own speed with no Formation.
 _Avoid_: grouped, scatter
+
+**Army ability**:
+What an Army player has their Units do at once, with Roles: Rush, Shields skyward, Patch up, Stand fast, Mark, Volley or Breakthrough. It needs enough Units of the right kinds, and one wait counts for the whole army.
+_Avoid_: spell, order (that's anything a Player sends)
+
+**Stand fast**:
+An Army ability: for a few seconds those Units can't move, take less up close, and stop an enemy's Rush or Breakthrough.
+_Avoid_: Hold (that lasts until another Order, and makes nobody tougher)
+
+**Volley, Breakthrough**:
+The two Army abilities that warn first, with a circle or a strip on the ground: arrows in waves, or a charge that stuns.
+_Avoid_: Meteor (that's a Champion's), barrage
 
 **Rally point**:
 Where a Player's new army Units go and fight what they meet. Each Player has one, which their Units from the Core go to as well, and may set another for a single Barracks.

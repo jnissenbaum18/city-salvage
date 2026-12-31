@@ -129,7 +129,7 @@ export const economy: Scenarios = {
     it.player().points = 9
     for (const talent of ['brawler', 'warCry', 'tripleBolt', 'rage'] as const) it.ask({ type: 'talent', talent })
     same('E and R', [it.player().abilities.e, it.player().abilities.r], ['warCry', 'rage'])
-    same('none without', abilitiesFor('champion', []).r, null)
+    same('none without', abilitiesFor('champion', [], null).r, null)
   },
 
   'the first Engineer talents bring Builders': () => {

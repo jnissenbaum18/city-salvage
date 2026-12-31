@@ -7,6 +7,7 @@ import { distance, ticks, type PlayerId, type Point, type TeamId } from '../basi
 import { GOODS, type Good } from '../content/items.ts'
 import { buildingOf, kindOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
+import { toNextLevel } from '../shared/levels.ts'
 import { teamLevelsGive } from '../shared/strength.ts'
 import { bigMonsterBonus, worthOf } from '../shared/worth.ts'
 import { championOf, type Entity, type Hit, type Player, type World } from '../world.ts'
@@ -14,12 +15,6 @@ import { tellPlayer } from './notices.ts'
 import { picked, refreshHealth, roomFor, teamLevelOf } from './stats.ts'
 
 export { teamLevelOf }
-
-/** XP from a Level to the next, or null at the highest. */
-export function toNextLevel(level: number): number | null {
-  const { most, base, each } = TUNING.xp.level
-  return level < most ? base + each * level : null
-}
 
 /** The one split. */
 export function splitShares(world: World, team: TeamId, earner: PlayerId | null, amount: number): Map<PlayerId, number> {
@@ -42,7 +37,7 @@ export function giveXp(world: World, team: TeamId, earner: PlayerId | null, amou
 
 function levelUp(world: World, player: Player): void {
   const level = player.level
-  for (let needed = toNextLevel(player.level); needed !== null && player.xp >= needed; needed = toNextLevel(player.level)) {
+  for (let needed = toNextLevel(player.level, player.role); needed !== null && player.xp >= needed; needed = toNextLevel(player.level, player.role)) {
     player.xp -= needed
     player.level++
     player.points++

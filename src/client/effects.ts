@@ -1,11 +1,13 @@
 // Short-lived marks of what this Team witnessed. Nothing here is invented: it's all from the View's events.
 
 import { ABILITIES, isMade, MADE } from '../sim/content/abilities.ts'
+import { isArmyAbility } from '../sim/content/army-abilities.ts'
 import type { EntityId, Point } from '../sim/basics.ts'
 import type { GearId } from '../sim/content/gear.ts'
 import { isHero } from '../sim/content/heroes.ts'
 import { kindOf } from '../sim/content/kinds.ts'
 import type { View } from '../sim/view.ts'
+import { drawArrows } from './army-abilities.ts'
 import { SLANT, sideLook } from './look.ts'
 
 type Event = View['events'][number]
@@ -16,7 +18,7 @@ function lifeOf(event: Event): number {
   if (event.type === 'shot') return 160
   if (event.type === 'fell') return 500
   if (event.type === 'landed') return 600
-  if (event.type === 'relic') return 900
+  if (event.type === 'relic' || event.type === 'find') return 900
   return 400
 }
 
@@ -125,6 +127,12 @@ function drawOne(g: CanvasRenderingContext2D, event: Event, part: number): void 
       ring(g, event.at.x, event.at.y, (event.kind === 'strong' ? 110 : 55) * (0.3 + 0.7 * part))
       g.stroke()
       return
+    case 'find':
+      g.strokeStyle = event.holds === 'boost' ? `rgba(180,242,90,${1 - part})` : `rgba(224,178,108,${1 - part})`
+      g.lineWidth = 7 * (1 - part) + 1
+      ring(g, event.at.x, event.at.y, (event.big ? 100 : 55) * (0.3 + 0.7 * part))
+      g.stroke()
+      return
     case 'fell':
       g.fillStyle = `rgba(245,240,225,${0.6 * (1 - part)})`
       ring(g, event.at.x, event.at.y, (event.kind === 'core' ? 70 : event.kind === 'tower' ? 45 : 14) * (0.6 + part))
@@ -137,6 +145,10 @@ function drawOne(g: CanvasRenderingContext2D, event: Event, part: number): void 
       return
     case 'burst': {
       const { ability, at, radius, team } = event
+      if (ability === 'volley') {
+        drawArrows(g, at, radius, part)
+        return
+      }
       const made = isMade(ability) ? MADE[ability] : null
       const helps = made && (made.heal || made.healShare || made.barrier || made.haste || made.mend || made.overclock)
       g.strokeStyle = helps ? '#8dffb6' : sideLook(team).color
@@ -149,7 +161,7 @@ function drawOne(g: CanvasRenderingContext2D, event: Event, part: number): void 
     }
     case 'cast': {
       // the others burst where they are, which is drawn as that
-      if (isMade(event.ability)) return
+      if (isMade(event.ability) || isArmyAbility(event.ability)) return
       const ability = ABILITIES[event.ability]
       const radius = 'radius' in ability && event.ability !== 'meteor' ? ability.radius : 40
       g.strokeStyle = event.ability === 'warCry' || event.ability === 'rage' ? '#ff9d3c' : sideLook(event.team).color

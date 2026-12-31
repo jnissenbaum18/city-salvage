@@ -192,7 +192,7 @@ function pushApart(world: World, bodies: readonly Body[], radii: readonly number
   bodies.forEach((body, i) => {
     const x = px[i]!
     const y = py[i]!
-    if ((!x && !y) || bodyOf(body.kind).speed === 0) return
+    if ((!x && !y) || bodyOf(body.kind).speed === 0 || body.under.standFast > world.tick) return
     // in a crowd the pushes add up: never more than its own width in a tick
     const scale = Math.min(1, radii[i]! / Math.hypot(x, y))
     slide(world, body, { x: body.x + x * scale, y: body.y + y * scale })

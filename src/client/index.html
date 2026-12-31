@@ -454,6 +454,12 @@
   .tree .two { display: flex; justify-content: center; }
   #tree .talent .two img { width: 72%; height: auto; margin: 0 -13%; }
   .tree .label { position: absolute; left: 50%; top: calc(100% - 5px); translate: -50% 0; display: flex; align-items: center; gap: 3px; padding: 0 5px; background: #0d0f12; border: 1px solid #4a525c; border-radius: 3px; color: #f1f3f5; font-size: max(11px, 4.6cqw); line-height: 1.3; white-space: nowrap; }
+  /* ten rows on a low screen: what a Talent says goes beside it, or it would cover the next one */
+  @media (max-height: 600px) {
+    #tree:has(.deep) { padding: 4px 104px; }
+    .deep .talent .label { left: calc(100% - 3px); top: 50%; translate: 0 -50%; }
+    .deep .talent.left .label { left: auto; right: calc(100% - 3px); }
+  }
   #tree .label svg { width: 1em; height: 1em; }
   .tree .label u { padding: 0 3px; border-radius: 2px; background: #4a525c; font-weight: 700; text-decoration: none; }
   .tree .can .label { border-color: #fff; }
@@ -741,6 +747,7 @@
   <p><b>Army.</b> Your Core trains Units from the start: one of each kind at a time, for the whole Team, so a second Grunt waits its turn. Every place that trains is at the bottom right of the Army panel (V), with a gold plus when it's idle. Click one to train there, or to cancel yours. A Barracks (K) trains more at once. New Units go to your Rally point (Y).</p>
   <p><b>In a fight.</b> Sent to attack (A), a group stands in rows: tough Units in front, shooters behind, then Healers and siege engines. Or draw the front row with the right button held: down to face right, up to face left.</p>
   <p><b>Formations.</b> Wide (Z) shoots faster, Tight (X) is tougher and slower, Loose (C) is hard to hit with bursts. They need 6 Units near each other. Together, a group marches as fast as its slowest. Free (F), each goes at its own speed without its formation: use it to retreat.</p>
+  <p><b>The army's abilities.</b> In a 3v3 with Roles, the Army has four on Q, W, E and R. The Units you've picked do them, or the whole army with none picked, and it takes enough of the right kinds. Q is a Rush, and talents give the rest. Step out of a circle or a strip on the ground: something is about to land there.</p>
   <p><b>Factories.</b> Put a Quarry on rock, then drag Belts from it to a Masonry, and from there to your Core. A Lumber Camp beside a forest and a Sawmill do the same for planks. Green arrows are inputs and orange are outputs. Build only on free tiles your Team can see, and never on a forest. Rock, forests, gold, iron and coal are solid ground: everyone walks around them.</p>
   <p><b>Items.</b> What's in a building you remove goes into your Backpack, which holds 20. If it doesn't fit, it can't be removed. <b>I</b> opens it. What your Core holds is <b>Team storage</b>, for all of you. Click any of your Team's buildings to see inside it, and drag between the two: coal into a Smelter, say, or iron out of it. Your Champion carries it there. Or right-click a building to hand in everything it takes. What's in a destroyed building lands on the ground: right-click it to pick it up.</p>
   <p><b>Walls</b> are made of stone in your Backpack (I), beside your Core or a Storage. Carry them, and drag to set them down anywhere near your Champion (L). Remove one that isn't damaged to take it up again.</p>
@@ -748,13 +755,14 @@
   <p><b>Metal.</b> An Iron Mine and a Coal Pit feed a Smelter, which makes iron. From there: a Weaponsmith (weapons), a Gearworks then a Siege Works (siege parts), a Shellworks (shells for Cannon Towers), or a Steelworks then an Armorer (armor plates). Machines that work metal burn coal or logs, and stop without either. A log burns half as long. Point at one in the bar of buildings (D) to see what it takes and where it goes.</p>
   <p><b>The shop</b> (0) is at your Core. Your Champion buys there while it's beside the Core, or down. It sells <b>Gear</b>. Click a piece to see what it does, what it goes into and what it's made of. Two pieces make a better one: you need both parts first, and they're used up. <b>Buy</b> buys the piece you see, and <b>Next</b> the next part for it. Your Champion holds four, and sells one for half its gold. A star is your goal among the best pieces, whose next part is always beside your Gear. The better pieces cost goods too, and the best need a Forge and steel.</p>
   <p><b>Relics.</b> One easy Camp on each side guards a weak Relic: you see it once you see the Camp. Clear the Camp, then stand still on the Relic for a second. It makes that Champion stronger at once, in one of the four places. When the big monster first falls, a <b>strong Relic</b> comes to the middle, for whoever gets it. Carry it to your Core, and your whole Team's best Gear needs no steel. Whoever falls on the way drops it.</p>
+  <p><b>Finds.</b> Crates lie about the map, and more come all the time. Stand still on one for a second with your Champion, and its goods go straight to Team storage. A glowing flask heals you and makes you faster for a while. A big crate lands near the middle at 6:00 and every 6 minutes after, and you are told 30 seconds before.</p>
   <p><b>The big monster</b> comes to the middle at 3:00, and again 3 minutes after it dies. Whoever kills it gets gold, XP, goods, a damage boost and, for a minute, 30% more damage to buildings, and a Trophy for good if a Champion is near. Giants, Outriders, Shieldbearers, Catapults and Trebuchets need made goods too: your Team starts with a few. <b>Trebuchets</b> break a base from beyond its Towers, but throw further than they see.</p>
   <p><b>Asking your Team.</b> Alt-click what you're short of, or press the gold button on it: teammates see who needs what at the left edge, and answer On it or Can't. Alt-click the ground, a building, a Belt or the minimap to ask for help there. A Belt lights up its whole line. A request goes away once it's met, or after 45 seconds if nobody answers.</p>
   <p><b>Waves</b> of monsters set out for both bases at 4:00 and every 4 minutes after, more and stronger each time. You are told 30 seconds before, and the minimap shows where yours comes from. They break what is near their way, though never Belts, and then your Core. Kills pay as any monster does.</p>
   <dl id="help-keys">
     <dt>Right-click</dt><dd>move, attack, help build or repair, hand in, pick up</dd>
     <dt>Alt-click</dt><dd>ask your Team: for what you're short of, or for help at a place</dd>
-    <dt>Q W E R</dt><dd>abilities, toward the mouse</dd>
+    <dt>Q W E R</dt><dd>abilities, toward the mouse. With Roles, the army's too</dd>
     <dt>Shift+Q</dt><dd>jump, with Gear that has one</dd>
     <dt>R while placing</dt><dd>turns what you're placing</dd>
     <dt>B / D / V / I</dt><dd>buildings, factory, training and your Backpack. Their letters work while open</dd>

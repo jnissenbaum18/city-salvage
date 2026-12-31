@@ -7,6 +7,7 @@ import {
 import { findNumbers, GAME_NUMBERS, numberAt, numbersAsText, useNumbers, type GameNumber, type Numbers } from '../dev-numbers.ts'
 import type { PlayerId, Point, TeamId } from '../sim/basics.ts'
 import { HEROES } from '../sim/content/heroes.ts'
+import { FIND_HOLDS, FINDS, type FindHolds } from '../sim/content/finds.ts'
 import { RELIC_KINDS, RELIC_NAMES } from '../sim/content/relics.ts'
 import { BODY_KINDS, bodyOf, BUILDING_KINDS, kindOf, type BodyKind, type BuildingKind, type Kind } from '../sim/content/kinds.ts'
 import { UNIT_KINDS, type UnitKind } from '../sim/content/upgrades.ts'
@@ -18,6 +19,7 @@ import { bestItems, devItems, dropItem, heldItems, SHOP_REACH } from './dev-item
 import { button, createPanel, el, refreshPanels, type Child } from './dom.ts'
 import { sideLook, TEAM_LOOK } from './look.ts'
 import { picture } from './pieces.ts'
+import { findLines, findName, findPicture } from './find-marks.ts'
 import { relicLines, relicPicture } from './relic-marks.ts'
 import type { Selection } from './selection.ts'
 import type { State } from './state.ts'
@@ -64,6 +66,8 @@ export function stepped(it: GameNumber, value: number, by: 1 | -1): number {
   const step = 10 ** Math.floor(Math.log10(Math.abs(value) || 1) - 0.7)
   return tidy(value + by * step)
 }
+
+const findLabel = (holds: FindHolds): string => findName({ holds, count: FINDS.amount })
 
 export function createDevPanel({ onOff, over, canvas, camera, state, selection, send, say, look }: Uses) {
   let tab: Tab = 'items'
@@ -236,6 +240,9 @@ export function createDevPanel({ onOff, over, canvas, camera, state, selection, 
       row('On the map', ...RELIC_KINDS.map((kind) => small(RELIC_NAMES[kind], aim.holds(RELIC_NAMES[kind]), relicPicture(kind), () => aim.take({
         kind: null, name: RELIC_NAMES[kind], picture: null, place: (to) => send({ type: 'relic', kind, to }),
       }), [...relicLines(kind), 'Then click the map']))),
+      row('Finds', ...FIND_HOLDS.map((holds) => small(findLabel(holds), aim.holds(findLabel(holds)), findPicture(holds), () => aim.take({
+        kind: null, name: findLabel(holds), picture: null, place: (to) => send({ type: 'find', holds, to }),
+      }), [...findLines(holds), 'Then click the map'])), doIt('Big one now', { type: 'bigFind' }, 'The next big find lands at once')),
       row('In the Core', choice('Strong Relic', opened, () => send({ type: 'coreRelic', who, has: true }), "Put a strong Relic into their Team's Core", 'Top items need no steel'), doIt('None', { type: 'coreRelic', who, has: false }, 'Take it out again')),
       mine ? row('Held', ...held) : null,
       row('Items', choice('Best three', false, () => bestItems(who, hero).forEach(send), 'All three top ones', 'In place of what they hold'), doIt('None', dropItem(who, null), 'Take them all away')),
@@ -301,7 +308,7 @@ export function createDevPanel({ onOff, over, canvas, camera, state, selection, 
       row('Level', ...[1, 5, 10, 15, 20].map((to) => choice(String(to), level === to, () => send({ type: 'level', who, level: to }), `Level ${to}`, 'With its talent points'))),
       row('Team level', ...[1, 2, 3, 4].map((to) => choice(String(to), one !== undefined && view.teamLevels[one.team] === to, () => send({ type: 'teamLevel', who, level: to }), `Team level ${to}`))),
       row('Talents', doIt('+1 point', { type: 'points', who, more: 1 }), doIt('All', { type: 'talents', who, all: true }, 'Every talent there is', 'Both of each pair too'), doIt('None', { type: 'talents', who, all: false }, 'Take them all back', 'The points come back')),
-      row('Other of pair', doIt('E', { type: 'swap', who, slot: 'e' }, 'The other E', 'With every talent, they have both and use one'), doIt('R', { type: 'swap', who, slot: 'r' }, 'The other R', 'With every talent, they have both and use one')),
+      row('Other of pair', one?.role === 'army' && doIt('W', { type: 'swap', who, slot: 'w' }, 'The other W', 'With every talent, they have both and use one'), doIt('E', { type: 'swap', who, slot: 'e' }, 'The other E', 'With every talent, they have both and use one'), doIt('R', { type: 'swap', who, slot: 'r' }, 'The other R', 'With every talent, they have both and use one')),
       ...upgradeRows(view),
       ...pickedRow(),
     ]
@@ -471,7 +478,7 @@ export function createDevPanel({ onOff, over, canvas, camera, state, selection, 
     if (tab === 'numbers') return numbersList(dev)
     const { gear } = view.you
     const heroes = view.players.map(({ hero, level }) => [hero, level])
-    showBody([tab, who, count, BODY_KINDS.filter((kind) => aim.holds(kindOf(kind).name)), BUILDING_KINDS.filter((kind) => aim.holds(kindOf(kind).name)), aim.holds('Champion here'), RELIC_KINDS.map((kind) => aim.holds(RELIC_NAMES[kind])), view.base.relics,
+    showBody([tab, who, count, BODY_KINDS.filter((kind) => aim.holds(kindOf(kind).name)), BUILDING_KINDS.filter((kind) => aim.holds(kindOf(kind).name)), aim.holds('Champion here'), RELIC_KINDS.map((kind) => aim.holds(RELIC_NAMES[kind])), FIND_HOLDS.map((holds) => aim.holds(findLabel(holds))), view.base.relics,
       tab === 'items' ? dev : { ...dev, meter: null }, gear, heroes, view.teamLevels],
     () => (tab === 'items' ? itemsTab(view, dev) : tab === 'add' ? addTab(view) : tab === 'give' ? giveTab(view) : matchTab(view, dev)))
   }

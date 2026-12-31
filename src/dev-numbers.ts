@@ -5,6 +5,8 @@
 // The page puts them in place too, or its tooltips and previews would be wrong.
 
 import * as abilities from './sim/content/abilities.ts'
+import * as armyAbilities from './sim/content/army-abilities.ts'
+import * as finds from './sim/content/finds.ts'
 import * as formations from './sim/content/formations.ts'
 import * as gear from './sim/content/gear.ts'
 import { GEAR } from './sim/content/gear.ts'
@@ -24,8 +26,8 @@ import { WAVES } from './sim/content/waves.ts'
  * and talents.ts keeps a second copy of its own.
  */
 export const CONTENT: Readonly<Record<string, object>> = {
-  // before abilities.ts, which lists the buttons' abilities too: they're written in gear.ts
-  'gear.ts': gear, 'kinds.ts': kinds, 'abilities.ts': abilities, 'items.ts': items, 'waves.ts': waves, 'formations.ts': formations, 'relics.ts': relics, 'upgrades.ts': upgrades, 'tuning.ts': tuning,
+  // before abilities.ts, which lists the buttons' and the Army's abilities too
+  'gear.ts': gear, 'finds.ts': finds, 'kinds.ts': kinds, 'army-abilities.ts': armyAbilities, 'abilities.ts': abilities, 'items.ts': items, 'waves.ts': waves, 'formations.ts': formations, 'relics.ts': relics, 'upgrades.ts': upgrades, 'tuning.ts': tuning,
 }
 export const NOT_TUNED: readonly string[] = ['camps.ts', 'map.ts', 'combat-test.ts', 'heroes.ts', 'talents.ts']
 
@@ -55,13 +57,13 @@ const FOUND: GameNumber[] = []
 /** Read only as a match begins, or by the messages' own checks. Changing one while it runs would do nothing, or break it. */
 const FIXED = [
   /^TUNING\.(maxTeamSize|spawnAside|startingArmy|coreForEachTeammate|limits|start|rally)\b/, /^TUNING\.bigMonster\.first$/,
-  /^TUNING\.inventory\.holds$/, /^RELICS\.earlyCamps$/, /^WAVES\.(first$|from\.sides\b)/, /^BUILDINGS\.\w+\.size$/,
+  /^TUNING\.inventory\.holds$/, /^RELICS\.earlyCamps$/, /^FINDS\.eachSide$/, /^WAVES\.(first$|from\.sides\b)/, /^BUILDINGS\.\w+\.size$/,
 ]
 
 /** Used as counts or steps, so halves make no sense. */
-const COUNTS = /\.(cost|prices|from|goods)\.|\.(amount|holds|each|most|first|count|across|population|pushes|queue|burns|withoutForge|bolts|bigCrew|thrifty|masterBuilder|start|house|horde|eachTeamLevel|loot|needs|extra)$/
+const COUNTS = /\.(cost|prices|from|goods)\.|\.(amount|holds|each|most|first|count|across|population|pushes|queue|burns|withoutForge|bolts|bigCrew|thrifty|masterBuilder|start|house|horde|eachTeamLevel|loot|needs|extra|waves)$/
 /** Shares and multipliers that happen to have the names of counts. */
-const PARTS = /^TUNING\.(prices|training\.drill|monsters|income|xp|factory|champion)\b/
+const PARTS = /^TUNING\.(prices|training\.drill|monsters|income|xp|factory|champion)\b|^ARMY_ABILITIES\.\w+\.more\./
 
 /** What a number may be, so that a slip can't stop the match: nothing the rules divide by or count down is ever 0. */
 function limitsOf(path: string, usual: number): { low: number; high: number } {
@@ -80,8 +82,10 @@ function limitsOf(path: string, usual: number): { low: number; high: number } {
   if (name === 'sooner') return { low: 0, high: 0.9 }
   if (path.startsWith('GEAR.') && path.includes('.gains.')) return { low: 0, high: 10 }
   if (/^UPGRADES\.\w+\.\d\.does\.(damage|heals|health|speed|reach|wider)$/.test(path)) return { low: 0, high: 10 }
-  if (path === 'TUNING.xp.level.most') return { low: 1, high: 50 }
+  if (path === 'TUNING.xp.level.most' || path === 'TUNING.xp.levelWithRoles.most') return { low: 1, high: 50 }
   if (path.startsWith('WAVES.monsters.')) return { low: 0, high: 60 }
+  if (path.startsWith('ARMY_ABILITIES.') && /^(count|waves)$/.test(name)) return { low: 1, high: 100 }
+  if (path.startsWith('ARMY_ABILITIES.') && /^(lasts|delay)$/.test(name)) return { low: 0.1, high: 600 }
   if (/^(BUILDINGS|ABILITIES)\./.test(path) && /^(amount|holds|each|most|bolts)$/.test(name)) return { low: 1, high: 100 }
   if (/^TUNING\.training\.(bigCrew|thrifty|masterBuilder)$/.test(path)) return { low: 0, high: 60 }
   if (name === 'speed' && path.startsWith('BODIES.')) return { low: 0, high: 600 }

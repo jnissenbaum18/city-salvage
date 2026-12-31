@@ -10,15 +10,18 @@ import { speedOf } from './stats.ts'
 
 /** Speeds for those marching Together with others. Nothing here depends on the order they're listed in. */
 export function pacesOf(world: World, bodies: readonly Body[]): Map<Body, number> {
-  const marches = new Map<number, Body[]>()
+  const marches = new Map<string, Body[]>()
   for (const body of bodies) {
     const { task } = body
     if (!body.together || !body.destination || (task.do !== 'move' && task.do !== 'attackMove' && task.do !== 'attack') || task.march === undefined) continue
     // whoever has met something to fight, or nearly reached what it was sent after, goes its own way
     if (task.do === 'attack' ? task.lag === undefined || stillToWalk(body) < TUNING.rows.breaksOff : body.errand !== 'task' || task.facing === undefined) continue
-    const group = marches.get(task.march)
+    // nobody waits for those who stand fast, and those who rush leave the rest behind
+    if (body.under.standFast > world.tick || body.under.breakthrough > world.tick) continue
+    const key = `${task.march}${body.under.rush > world.tick ? ' rush' : ''}`
+    const group = marches.get(key)
     if (group) group.push(body)
-    else marches.set(task.march, [body])
+    else marches.set(key, [body])
   }
   const paces = new Map<Body, number>()
   for (const group of marches.values()) if (group.length > 1 && group.some(isArmy)) keepRows(world, group, paces)

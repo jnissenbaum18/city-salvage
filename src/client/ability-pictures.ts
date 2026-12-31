@@ -1,4 +1,4 @@
-// A picture for every ability a hero can have. A button of Gear has the Gear's.
+// A picture for every ability a hero or an army can have. A button of Gear has the Gear's.
 
 import type { AbilityKind } from '../sim/content/abilities.ts'
 import type { GearAbility } from '../sim/content/gear.ts'
@@ -14,6 +14,7 @@ export const ABILITY_ICONS: Readonly<Record<HeroAbility, { sign: Sign } | { body
   charge: { sign: 'reach' }, brace: { sign: 'shields' }, challenge: { sign: 'bang' }, hurlShield: { sign: 'thrown' }, bastion: { sign: 'dome' }, avalanche: { sign: 'burst' },
   piercingShot: { sign: 'reach' }, snare: { sign: 'trap' }, vault: { sign: 'leap' }, quickstep: { sign: 'boot' }, barrage: { sign: 'rain' }, deadeye: { sign: 'aim' },
   mendingBolt: { sign: 'plus' }, mire: { sign: 'drops' }, quicken: { sign: 'faster' }, lifeline: { sign: 'pulse' }, sanctuary: { sign: 'haven' }, secondDawn: { sign: 'sun' },
+  rush: { sign: 'boot' }, skyward: { sign: 'shields' }, patchUp: { sign: 'hearts' }, standFast: { sign: 'bricks' }, markTarget: { sign: 'marked' }, volley: { sign: 'rain' }, breakthrough: { sign: 'reach' },
   turret: { body: 'turret' }, repairPulse: { sign: 'wrench' }, overclock: { sign: 'spark' }, shockMine: { sign: 'mine' }, mortar: { body: 'mortar' }, magneticStorm: { sign: 'storm' },
 }
 

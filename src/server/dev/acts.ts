@@ -2,6 +2,7 @@
 
 import type { DevAct, Treatment } from '../../dev-messages.ts'
 import { TEAMS, ticks, type EntityId, type PlayerId, type Point, type TeamId } from '../../sim/basics.ts'
+import { ARMY_PAIRS } from '../../sim/content/army-abilities.ts'
 import { abilitiesFor, HERO, type HeroKind } from '../../sim/content/heroes.ts'
 import { GOODS } from '../../sim/content/items.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from '../../sim/content/kinds.ts'
@@ -13,9 +14,11 @@ import { canStand } from '../../sim/map/terrain.ts'
 import { joinArmy } from '../../sim/systems/formations.ts'
 import { whyNotPlace } from '../../sim/shared/placement.ts'
 import { hasChampion } from '../../sim/shared/roles.ts'
+import { levelsFor } from '../../sim/shared/levels.ts'
 import { boughtOf } from '../../sim/shared/upgrades.ts'
 import { centreOf, indexOf, tilesOf, tileUnder, type Dir, type Tile } from '../../sim/shared/tiles.ts'
 import { seconds, landHits } from '../../sim/systems/combat.ts'
+import { layFind } from '../../sim/systems/finds.ts'
 import { tickBigMonster } from '../../sim/systems/monsters.ts'
 import { halt } from '../../sim/systems/movement.ts'
 import { layRelic } from '../../sim/systems/relics.ts'
@@ -150,7 +153,7 @@ function setHero(world: World, player: Player, hero: HeroKind): void {
   player.picks = player.picks.filter((id) => talentOf(id).hero === null)
   player.hero = hero
   pointsBack(player)
-  player.abilities = abilitiesFor(hero, player.picks)
+  player.abilities = abilitiesFor(hero, player.picks, player.role)
   const old = championOf(world, player.id)
   if (!old) return
   const share = old.health / old.maxHealth
@@ -161,7 +164,7 @@ function setHero(world: World, player: Player, hero: HeroKind): void {
 }
 
 export function setLevel(world: World, player: Player, level: number): void {
-  const wanted = Math.min(TUNING.xp.level.most, level)
+  const wanted = Math.min(levelsFor(player.role).most, level)
   if (wanted > player.level) player.points += wanted - player.level
   player.level = wanted
   player.xp = 0
@@ -175,18 +178,19 @@ export function setTeamLevel(world: World, team: Team, level: number): void {
 
 export function setTalents(world: World, player: Player, all: boolean): void {
   if (all) {
-    const theirs = BRANCHES.filter((branch) => player.role === null || branch === player.role).flatMap((branch) => stepsOf(player.hero, branch).flatMap(({ options }) => options.map(({ id }) => id)))
+    const theirs = BRANCHES.filter((branch) => player.role === null || branch === player.role).flatMap((branch) => stepsOf(player.hero, branch, player.role).flatMap(({ options }) => options.map(({ id }) => id)))
     player.picks = [...new Set([...player.picks, ...theirs])]
   } else {
     player.picks = []
     pointsBack(player)
   }
-  player.abilities = abilitiesFor(player.hero, player.picks)
+  player.abilities = abilitiesFor(player.hero, player.picks, player.role)
   refreshHealth(world)
 }
 
-function swap(player: Player, slot: 'e' | 'r'): string | null {
-  const [one, other] = HERO[player.hero][slot]
+function swap(player: Player, slot: 'w' | 'e' | 'r'): string | null {
+  if (slot === 'w' && player.role !== 'army') return 'Only an Army player has a choice there'
+  const [one, other] = player.role === 'army' ? ARMY_PAIRS[slot] : HERO[player.hero][slot as 'e' | 'r']
   if (!player.picks.includes(one) || !player.picks.includes(other)) return 'They need both talents of that pair first. All talents gives them'
   player.abilities = { ...player.abilities, [slot]: player.abilities[slot] === one ? other : one }
   player.ready[slot] = 0
@@ -297,6 +301,12 @@ export function actOn(world: World, act: DevAct): string | null {
       })
     case 'relic':
       layRelic(world, act.kind, act.to)
+      return null
+    case 'find':
+      layFind(world, act.holds, act.to)
+      return null
+    case 'bigFind':
+      world.bigFind.landsAt = world.tick
       return null
     case 'coreRelic':
       for (const team of teamsOf(world, who)) team.relics = Number(act.has)

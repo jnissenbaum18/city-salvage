@@ -5,6 +5,7 @@
 
 import { distance, TEAMS, ticks, TICKS_PER_SECOND, type EntityId } from '../basics.ts'
 import { ABILITIES } from '../content/abilities.ts'
+import { ARMY_ABILITIES } from '../content/army-abilities.ts'
 import { againstKind, bodyOf, kindOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { championOf, leaveWreck, removeBuilding, type Entity, type Hit, type World } from '../world.ts'
@@ -109,13 +110,17 @@ function damageTaken(world: World, victim: Entity, hit: Hit): number {
   const { growth, bigMonster } = TUNING
   const by = kindOf(hit.byKind)
   const byChampion = by.shape === 'body' && by.role === 'champion'
-  let amount = by.attack ? hit.amount * againstKind(by.attack, victim.kind) : hit.amount
+  const byArmyAbility = hit.way === 'volley' || hit.way === 'charge'
+  let amount = by.attack && !byArmyAbility ? hit.amount * againstKind(by.attack, victim.kind) : hit.amount
   if (victim.shape === 'building') {
     if (hit.team !== null && world.teams[hit.team].breakingUntil > world.tick) amount *= bigMonster.breaking.times
     return amount * (byChampion && picked(world, { owner: hit.player }, 'siegebreaker') ? growth.siegebreaker : 1)
   }
   const { role } = bodyOf(victim.kind)
-  if (hit.way) amount *= (hit.way === 'close' ? effectsOn(world, victim).takesClose : effectsOn(world, victim).takesAfar) ?? 1
+  if (hit.team !== null && victim.under.marked[hit.team] > world.tick) amount *= ARMY_ABILITIES.markTarget.takes
+  if (hit.way === 'close' && victim.under.standFast > world.tick) amount *= ARMY_ABILITIES.standFast.takesClose
+  if ((hit.way === 'afar' || hit.way === 'volley') && victim.under.skyward > world.tick) amount *= victim.under.takesAfar
+  if (hit.way && !byArmyAbility) amount *= (hit.way === 'close' ? effectsOn(world, victim).takesClose : effectsOn(world, victim).takesAfar) ?? 1
   if (victim.domeUntil > world.tick) amount *= growth.domeTakes
   if (byChampion && role === 'monster' && (picked(world, { owner: hit.player }, 'hunter') || picked(world, { owner: hit.player }, 'bigGame'))) amount *= growth.hunterDamage
   if (byChampion && role === 'champion' && picked(world, { owner: hit.player }, 'headhunter')) amount *= growth.headhunter

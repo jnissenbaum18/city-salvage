@@ -4,6 +4,7 @@ import { TICK, TICKS_PER_SECOND, type Point } from '../sim/basics.ts'
 import type { MapNode } from '../sim/map/types.ts'
 import { ABILITIES, furthestOf, isMade, MADE } from '../sim/content/abilities.ts'
 import type { Item } from '../sim/content/items.ts'
+import { isArmyAbility } from '../sim/content/army-abilities.ts'
 import { buildingOf, kindOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre, worldSize } from '../sim/map/shape.ts'
@@ -20,6 +21,7 @@ import { drawBuilding, drawFooting, drawPorts, drawWreck, type BuildingPicture }
 import { toWorld, type Camera } from './camera.ts'
 import { mayHandIn, priceText } from './commands.ts'
 import { abilityOf, type Mode } from './controls.ts'
+import { drawArmyAim, drawStrike, drawUnder } from './army-abilities.ts'
 import type { Backdrop } from './backdrop.ts'
 import { isCamp, patchOf, type Spot } from './details.ts'
 import type { Effects } from './effects.ts'
@@ -29,6 +31,7 @@ import { drawFormations, type Formed } from './formations.ts'
 import type { SelectionBox } from './input.ts'
 import { hasPictures, type HeroPictures } from './hero-pictures.ts'
 import { GEAR_PICTURES } from './gear-pictures.ts'
+import { drawFinds, drawFindsOnMinimap } from './find-marks.ts'
 import { drawItem } from './item-shapes.ts'
 import type { DrawnLine } from './line-drawing.ts'
 import { drawLinePreview } from './line-preview.ts'
@@ -121,6 +124,7 @@ export function drawMatch(g: G, scene: Scene): void {
   for (const zone of view.zones) if (onScreen(zone)) drawZone(g, zone, view, now)
 
   drawRelicSpots(g, known, scene.viewAt, now)
+  drawFinds(g, known, scene.viewAt, now)
   orders.ground(g, scene)
 
   const brightPorts = mode?.aim === 'place' && (mode.placing.kind === 'belt' || hasPorts(mode.placing.kind))
@@ -206,7 +210,10 @@ const FRIENDLY = ['#8dffb6', '#9fd0ff'] as const
 function drawZone(g: G, zone: View['zones'][number], view: View, now: number): void {
   const ability = zone.ability
   const made = isMade(ability) ? MADE[ability] : null
-  if (!made) return
+  if (!made) {
+    drawStrike(g, zone, view)
+    return
+  }
   const ours = zone.team === view.you.team
   const y = zone.y * SLANT
   if (made.trigger) {
@@ -374,6 +381,7 @@ function drawAbove(g: G, entity: Seen, at: Point, { known, selection }: Scene): 
     } else g.fillRect(at.x - width / 2, top, (width * (site ? (entity.built ?? 0) : entity.health / entity.maxHealth)), 4)
   }
   if (entity.holding) drawHolding(g, at.x, top - 7)
+  drawUnder(g, entity, at)
   if (building && !site && entity.owner === view.you.player) {
     const wrong = whatsWrong(entity)
     if (wrong) label(g, wrong.why, at.x, top - 6, '#ffcf6e', 11)
@@ -454,6 +462,10 @@ function drawAim(g: G, scene: Scene): void {
   if (mode.aim === 'cast') {
     const champion = known.champion
     const kind = abilityOf(view, mode.by)
+    if (kind && isArmyAbility(kind)) {
+      drawArmyAim(g, known, scene.selection.has, motion, kind, pointer && toWorld(camera, pointer), now)
+      return
+    }
     if (!champion || !kind) return
     ring(g, motion.position(champion, now), furthestOf(kind, known.me.picks), 'rgba(255,255,255,.6)')
     return
@@ -564,6 +576,7 @@ export function drawMinimap(g: G, scene: Scene): void {
     g.arc(width / 2, height / 2, 5 + ((scene.now / 120) % 7), 0, Math.PI * 2)
     g.stroke()
   }
+  drawFindsOnMinimap(g, known, scale, scene.now)
   drawRelicsOnMinimap(g, known, scale)
   drawWaveOnMinimap(g, known, scale, scene.now)
   drawHelpOnMinimap(g, known, scale, scene.now)

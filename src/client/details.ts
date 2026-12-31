@@ -8,6 +8,7 @@ import { againstKind, BODY_KINDS, BUILDING_KINDS, buildingOf, kindOf, type BodyK
 import { TALENT_IDS, type TalentId } from '../sim/content/talents.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Camp, GameMap, Land, MapNode } from '../sim/map/types.ts'
+import { strengthLevel } from '../sim/shared/levels.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { itemsHeld, whyNotRemove } from '../sim/shared/removal.ts'
 import { damageBy, healBy, healthOf, isTower, monsterDamage, rateBy, reachBy, speedBy, splashBy, type Strong } from '../sim/shared/strength.ts'
@@ -23,7 +24,7 @@ export function strongFrom(view: View, it: Seen): Strong {
   const owner = view.players.find((player) => player.id === it.owner)
   const ours = it.team === view.you.team
   return {
-    kind: it.kind, teamLevel: it.team === null ? 1 : view.teamLevels[it.team], level: owner?.level ?? 1, picks: owner?.picks ?? [],
+    kind: it.kind, teamLevel: it.team === null ? 1 : view.teamLevels[it.team], level: owner ? strengthLevel(owner.level, owner.role) : 1, picks: owner?.picks ?? [],
     gear: (it.gear ?? []).map((gear) => ({ gear })),
     trophies: ours ? view.base.trophies : 0, buffed: ours && view.base.buffUntil > view.tick,
     formation: it.formed ? FORMATIONS[it.formed].effects : {}, upgrades: it.upgrades ?? 0,

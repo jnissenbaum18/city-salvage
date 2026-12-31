@@ -4,7 +4,7 @@
 //   attack-move  walks there, fighting what it meets
 //   hold         keeps its place, and fights only what's in reach
 //   attack       that one thing, for as long as its Team can see it, or remembers it if it's a building
-//   idle         fights what comes near, then goes back to where it was left. On a Relic it stays on it, and fights only what's in reach
+//   idle         fights what comes near, then goes back to where it was left. On a Relic or a find it stays on it, and fights only what's in reach
 //   work         a Champion building or repairing, then its owner's next site
 //   hand in      a Champion carrying its inventory into a building
 //   trade        a Champion moving chosen things between its inventory and a building
@@ -21,12 +21,14 @@ import { standingSpot } from '../map/paths.ts'
 import { canStand } from '../map/terrain.ts'
 import { spotBeside } from '../shared/standing.ts'
 import { footprint, groundFor, type Body, type Building, type Entity, type World } from '../world.ts'
+import { isStanding } from './army-abilities.ts'
 import { canWorkOn, findJob, nearestSite, needsWork, workOn } from './building.ts'
 import { inReach, isEnemy, keepsToItself, strike } from './combat.ts'
 import { gapTo, SAME, snap, wins } from './geometry.ts'
 import { hasRole, isBuilder } from './hands.ts'
 import { handIn, pickUp, reachesInto, trade } from './inventory.ts'
 import { halt, type Trip } from './movement.ts'
+import { staysForFind } from './finds.ts'
 import { staysForRelic } from './relics.ts'
 import { healOf, isBuilt, reachOf, speedOf } from './stats.ts'
 import { patientsOf } from './upgrades.ts'
@@ -44,8 +46,14 @@ export function tickBehavior(world: World): Trip[] {
 }
 
 function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
-  if (body.stunUntil > world.tick) return
+  if (body.stunUntil > world.tick || body.under.breakthrough > world.tick) return
   if (bodyOf(body.kind).role === 'turret') {
+    strikeFromHere(world, body, team)
+    return
+  }
+  if (isStanding(world, body)) {
+    const wanted = body.task.do === 'attack' ? world.entities.get(body.task.target) : undefined
+    if (wanted && inReach(world, body, wanted)) body.target = wanted.id
     strikeFromHere(world, body, team)
     return
   }
@@ -69,7 +77,7 @@ function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
     actHealer(world, body, team, trips)
     return
   }
-  if (task.do === 'idle' && staysForRelic(world, body)) {
+  if (task.do === 'idle' && (staysForRelic(world, body) || staysForFind(world, body))) {
     // going after someone would start it over
     if (body.destination || body.errand) halt(body)
     strikeFromHere(world, body, team)
@@ -454,7 +462,7 @@ export function besideBuilding(world: World, body: Body, building: { kind: Build
 function lookForFight(world: World, body: Body, team: TeamId): Entity | null {
   const { role, attack, prefers, only } = bodyOf(body.kind)
   if (!attack) return null
-  const holds = body.task.do === 'hold'
+  const holds = body.task.do === 'hold' || isStanding(world, body)
   const idle = holds || body.task.do === 'idle'
   const champion = role === 'champion'
   const within = holds || role === 'turret' ? reachOf(world, body) : champion && idle ? reachOf(world, body) + FIGHT.championNotice : prefers === 'buildings' ? reachOf(world, body) + 10 : FIGHT.notice

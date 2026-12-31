@@ -214,7 +214,7 @@ export function createHud({ controls, selection, send, again, lobby, changed, lo
     places.hidden = now !== 'army'
     if (now === 'hero') hero.update(known)
     if (now === 'engineer') engineer(known)
-    if (now === 'army') army(known)
+    if (now === 'army') army.update(known)
     else trainList.hidden = true
     picked(known)
     bags.bag(known)
@@ -273,6 +273,7 @@ export function createHud({ controls, selection, send, again, lobby, changed, lo
       const text = modeText(mode, before && roleOf(before))
       if (modeLine.textContent !== text) modeLine.textContent = text
       hero.aiming(mode?.aim === 'cast' ? mode.by : null)
+      army.aiming(mode?.aim === 'cast' ? mode.by : null)
 
       said = said.filter((line) => now - line.at < NOTE_MS)
       const lines = said.map((line) => line.text)

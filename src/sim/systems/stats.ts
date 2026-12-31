@@ -2,10 +2,13 @@
 
 import { TICKS_PER_SECOND, type Point, type TeamId } from '../basics.ts'
 import { ABILITIES } from '../content/abilities.ts'
+import { ARMY_ABILITIES } from '../content/army-abilities.ts'
+import { FINDS } from '../content/finds.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind } from '../content/kinds.ts'
 import type { Held } from '../content/gear.ts'
 import { TUNING } from '../content/tuning.ts'
 import type { TalentId } from '../content/talents.ts'
+import { strengthLevel } from '../shared/levels.ts'
 import { marksOn } from '../shared/looks.ts'
 import { effectOf } from '../shared/gear.ts'
 import { leadsUnits, type Role } from '../shared/roles.ts'
@@ -40,7 +43,7 @@ function strong(world: World, thing: Entity, side: TeamId): Strong {
   const team = world.teams[side]
   const owner = ownerOf(world, thing)
   return {
-    kind: thing.kind, teamLevel: teamLevelOf(team), level: owner?.level ?? 1, picks: owner?.picks ?? [], gear: gearOf(world, thing),
+    kind: thing.kind, teamLevel: teamLevelOf(team), level: owner ? strengthLevel(owner.level, owner.role) : 1, picks: owner?.picks ?? [], gear: gearOf(world, thing),
     trophies: team.trophies, buffed: team.buffUntil > world.tick, formation: thing.shape === 'body' ? effectsOn(world, thing) : {},
     upgrades: boughtOf(owner?.upgrades ?? {}, thing.kind),
   }
@@ -110,10 +113,13 @@ export function rateOf(world: World, thing: Entity): number {
 }
 
 export function speedOf(world: World, body: Body): number {
-  if (body.stunUntil > world.tick) return 0
+  if (body.stunUntil > world.tick || body.under.standFast > world.tick || body.under.breakthrough > world.tick) return 0
   let now = body.team === null ? bodyOf(body.kind).speed : speedBy(strong(world, body, body.team))
   if (body.strideUntil > world.tick) now *= 1 + (effectOf(gearOf(world, body), 'stride')?.faster ?? 0)
   if (body.cryUntil > world.tick) now *= ABILITIES.warCry.haste
+  if (body.under.rush > world.tick) now *= ARMY_ABILITIES.rush.speed
+  if (body.under.skyward > world.tick) now *= ARMY_ABILITIES.skyward.speed
+  if (body.boostUntil > world.tick) now *= FINDS.boost.faster
   if (body.slowUntil > world.tick) now *= TUNING.fight.slowedSpeed
   return now
 }
@@ -179,6 +185,6 @@ export function lookOf(world: World, thing: Entity, levels?: Record<TeamId, numb
   if (thing.team === null) return { tier: 1, marks: 0 }
   const owner = ownerOf(world, thing)
   const champion = thing.shape === 'body' && bodyOf(thing.kind).role === 'champion'
-  const tier = champion && owner ? owner.level : (levels?.[thing.team] ?? teamLevelOf(world.teams[thing.team]))
+  const tier = champion && owner ? Math.floor(strengthLevel(owner.level, owner.role)) : (levels?.[thing.team] ?? teamLevelOf(world.teams[thing.team]))
   return { tier, marks: owner ? marksOn(thing.kind, owner.picks) : 0 }
 }

@@ -18,7 +18,7 @@ import { giveGear } from '../src/sim/systems/shop.ts'
 import { canSeePoint } from '../src/sim/systems/vision.ts'
 import type { Order } from '../src/sim/orders.ts'
 import { addBody, addBuilding, createWorld, type World } from '../src/sim/world.ts'
-import { champion, check, MIDDLE, near, openWorld, person, put, same, type Scenarios } from './harness.ts'
+import { champion, check, MIDDLE, near, noFinds, openWorld, person, put, same, type Scenarios } from './harness.ts'
 import { yard } from './yard.ts'
 
 const BLUE = 0 as PlayerId
@@ -437,6 +437,7 @@ export const relics: Scenarios = {
     const setup = ([0, 1] as const).map((team) => ({ ...person(team), ai: true, lean: 'hero' as const }))
     const world = createWorld(4, setup)
     world.bigMonster.backAt = Infinity
+    noFinds(world)
     const match = withComputers(matchFrom(world), setup, 'normal', 4, true)
     const { width, height } = worldSize(world.map)
     const where = (team: TeamId): string[] => [...world.entities.values()].filter((e) => e.team === team)

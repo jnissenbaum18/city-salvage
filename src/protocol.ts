@@ -109,7 +109,7 @@ const order = tagged<Order>({
   stop: { units },
   hold: { units },
   formation: { formation: maybe(oneOf<FormationKind>(...FORMATION_KINDS)), together: maybe(oneOf<boolean>(true, false)), units: listOf(id, MOST_UNITS) },
-  cast: { slot: oneOf<Slot>(...SLOTS), to: point },
+  cast: { slot: oneOf<Slot>(...SLOTS), to: point, units },
   build: { kind: building, first: tile, dir, units },
   line: { kind: building, path: listOf(tile, LONGEST_LINE), turn: orNull(dir), units },
   remove: { target: id },

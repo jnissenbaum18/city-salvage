@@ -10,7 +10,7 @@ import { giveGear } from '../src/sim/systems/shop.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
 import { createRandom } from '../src/sim/random.ts'
-import { createWorld, type Entity, type World } from '../src/sim/world.ts'
+import { addBody, createWorld, type Entity, type World } from '../src/sim/world.ts'
 import { check, person, same, type Scenarios } from './harness.ts'
 
 /** The entity that is this one turned half round. */
@@ -130,6 +130,49 @@ export const fairness: Scenarios = {
       used += world.teams[0].relics + [...world.players.values()].filter((p) => p.gear.length).length
     }
     check('some were taken, so this tested something', used > 0)
+  },
+
+  "and with the Army's abilities, all of them at once": () => {
+    const pairs = [['skyward', 'standFast', 'volley'], ['patchUp', 'standFast', 'breakthrough'], ['skyward', 'markTarget', 'breakthrough'], ['patchUp', 'markTarget', 'volley']] as const
+    pairs.forEach(([w, e, r], n) => {
+      const roles = ['hero', 'army', 'engineer'] as const
+      const world = createWorld(n + 20, ([0, 1] as const).flatMap((team) => roles.map((role) => ({ ...person(team), role }))))
+      const { width, height } = worldSize(world.map)
+      const random = createRandom(n + 900)
+      const armies = [1, 4] as const
+      const turn = ({ x, y }: Point): Point => ({ x: width - x, y: height - y })
+      for (const [kind, count] of [['grunt', 8], ['archer', 10], ['giant', 4], ['outrider', 5], ['shieldbearer', 3], ['healer', 2]] as const) {
+        for (let i = 0; i < count; i++) {
+          const at = { x: width / 2 - random.whole(120, 300), y: height / 2 + random.whole(-150, 150) }
+          addBody(world, kind, 0, armies[0] as PlayerId, at)
+          addBody(world, kind, 1, armies[1] as PlayerId, turn(at))
+        }
+      }
+      for (const id of armies) Object.assign(world.players.get(id as PlayerId)!.abilities, { w, e, r })
+      const match = matchFrom(world)
+      const unitsOf = (player: number) => [...world.entities.values()].filter((it) => it.owner === player && it.shape === 'body').map((it) => it.id)
+      let used = 0
+      for (let tick = 0; tick < 40 * 30; tick++) {
+        const to = { x: width / 2 + random.whole(-150, 150), y: height / 2 + random.whole(-120, 120) }
+        const slot = random.pick(['q', 'w', 'e', 'r'] as const)
+        for (const id of armies) {
+          const at = id === armies[0] ? to : turn(to)
+          if (tick % 90 === 0) match.send(id as PlayerId, { type: 'attackMove', to: at, units: unitsOf(id) })
+          if (tick % 25 === 7) match.send(id as PlayerId, { type: 'cast', slot, to: at })
+        }
+        // so that each is used several times
+        if (tick % 300 === 0) for (const id of armies) world.players.get(id as PlayerId)!.ready = { q: 0, w: 0, e: 0, r: 0 }
+        match.tick()
+        used += world.strikes.length
+        if (tick % 30 !== 29) continue
+        const twin = twins(world)
+        for (const entity of world.entities.values()) {
+          const odd = twin(entity)
+          if (odd) throw new Error(`${w}, ${e}, ${r}, tick ${tick}: no twin for ${odd}`)
+        }
+      }
+      check('it was used', used > 0)
+    })
   },
 
   'and in a normal match': () => {

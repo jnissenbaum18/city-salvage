@@ -7,6 +7,7 @@ import type { Known } from '../sim/shared/known.ts'
 import { toScreen, toWorld, type Camera } from './camera.ts'
 import { groundSays, patchOf, spotAt } from './details.ts'
 import { el, type Child } from './dom.ts'
+import { findName, findSays, findUnder } from './find-marks.ts'
 import { relicSays, relicUnder } from './relic-marks.ts'
 import { tipped } from './tips.ts'
 
@@ -39,6 +40,13 @@ function relicTip(known: Known, camera: Camera, mouse: Point, now: number): Unde
   return { key: `${relic.id} ${relic.guarded} ${relic.inSight}`, name: RELIC_NAMES[relic.kind], says: () => relicSays(relic), left, top, width: size, height: size, rest: 0 }
 }
 
+function findTip(known: Known, camera: Camera, mouse: Point): Under | null {
+  const under = findUnder(known, camera, mouse)
+  if (!under) return null
+  const { find, left, top, size } = under
+  return { key: `${find.id} ${find.count} ${find.inSight}`, name: findName(find), says: () => findSays(find, known), left, top, width: size, height: size, rest: 0 }
+}
+
 export function createMapTips(canvas: HTMLCanvasElement, camera: Camera) {
   const spot = el('div', 'map-spot')
   document.body.append(spot)
@@ -51,7 +59,7 @@ export function createMapTips(canvas: HTMLCanvasElement, camera: Camera) {
 
   /** Called every frame. The ground says nothing while the mouse is busy placing, aiming or dragging. */
   return (known: Known, now: number, busy: boolean): void => {
-    const under = mouse && (relicTip(known, camera, mouse, now) ?? (busy ? null : groundUnder(known, camera, mouse)))
+    const under = mouse && (relicTip(known, camera, mouse, now) ?? findTip(known, camera, mouse) ?? (busy ? null : groundUnder(known, camera, mouse)))
     if (under && under.key !== waiting.key) waiting = { key: under.key, since: now }
     if (!under) waiting = { key: '', since: 0 }
     const found = under && now - waiting.since >= under.rest ? under : null

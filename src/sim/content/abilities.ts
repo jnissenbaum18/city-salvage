@@ -8,6 +8,7 @@
 //   where and when                           at its Champion, or up to `place` away, after `delay`, and again every `every` for `lasts`
 //   as something else                        a bolt (`speed`, `travel`), a jump, a trap (`trigger`), or something that stands there (`summons`)
 
+import { ARMY_ABILITIES, type ArmyAbility } from './army-abilities.ts'
 import { GEAR_ABILITIES, type GearAbility } from './gear.ts'
 import type { BodyKind } from './kinds.ts'
 import type { TalentId } from './talents.ts'
@@ -215,8 +216,9 @@ export const MADE: Readonly<Record<MadeKind, Made>> = {
 }
 
 export type OwnKind = keyof typeof OWN_RULES
-export type AbilityKind = OwnKind | MadeKind
-export const ABILITIES = { ...OWN_RULES, ...MADE }
+/** The Army's have rules of their own too (content/army-abilities.ts), and no Champion ever has one. */
+export type AbilityKind = OwnKind | MadeKind | ArmyAbility
+export const ABILITIES = { ...OWN_RULES, ...MADE, ...ARMY_ABILITIES }
 export const isMade = (kind: AbilityKind): kind is MadeKind => Object.hasOwn(MADE, kind)
 
 type Numbers = { [Field in keyof Made as Made[Field] extends number | undefined ? Field : never]?: number }
@@ -250,7 +252,7 @@ export function madeFor(kind: MadeKind, picks: readonly TalentId[]): Made {
 }
 
 /** How far from its Champion it goes, for showing where it could. */
-export function furthestOf(kind: AbilityKind, picks: readonly TalentId[]): number {
+export function furthestOf(kind: Exclude<AbilityKind, ArmyAbility>, picks: readonly TalentId[]): number {
   if (isMade(kind)) {
     const { jump, travel, place } = madeFor(kind, picks)
     return travel ?? place ?? jump ?? 0

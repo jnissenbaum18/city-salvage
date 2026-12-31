@@ -9,6 +9,7 @@ import { worldSize } from '../src/sim/map/shape.ts'
 import { isMade, MADE } from '../src/sim/content/abilities.ts'
 import { HEROES, isHero } from '../src/sim/content/heroes.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind } from '../src/sim/content/kinds.ts'
+import { FIND_HOLDS, type FindHolds } from '../src/sim/content/finds.ts'
 import { tileAt, tileCentre, tileCount } from '../src/sim/map/terrain.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { matchFrom, type Match } from '../src/sim/match.ts'
@@ -16,6 +17,7 @@ import type { Order } from '../src/sim/orders.ts'
 import { landOf } from '../src/sim/shared/land.ts'
 import { areaOf, indexOf, tilesOf } from '../src/sim/shared/tiles.ts'
 import { priced } from '../src/sim/shared/prices.ts'
+import { putFind } from '../src/sim/systems/finds.ts'
 import { giveGear } from '../src/sim/systems/shop.ts'
 import { canSeePoint } from '../src/sim/systems/vision.ts'
 import { viewFor } from '../src/sim/view.ts'
@@ -50,6 +52,9 @@ function watched(watcher: TeamId, act: (step: number) => Point | null): string[]
   }
   return watching.wire
 }
+
+/** Places are sent in whole pixels, so one on the edge of a tile may be a pixel off. */
+const nearlySees = (sees: (at: Point) => boolean, { x, y }: Point): boolean => [-1, 0, 1].some((dx) => [-1, 0, 1].some((dy) => sees({ x: x + dx, y: y + dy })))
 
 const keysIn = (value: unknown): string[] =>
   typeof value === 'object' && value !== null ? Object.entries(value).flatMap(([key, inside]) => [key, ...keysIn(inside)]) : []
@@ -90,7 +95,7 @@ export const leaks: Scenarios = {
       { type: 'gold', who, more: 1000 }, { type: 'goods', who, full: true }, { type: 'points', who, more: 5 }, { type: 'level', who, level: 10 }, { type: 'teamLevel', who, level: 4 },
       { type: 'talents', who, all: true }, { type: 'swap', who, slot: 'e' }, { type: 'gear', who, gear: 'emberShell' }, { type: 'dropGear', who, at: null }, { type: 'ready', who }, { type: 'upgrade', who, kind: null, take: false }, { type: 'relic', kind: 'weak', to }, { type: 'relic', kind: 'strong', to }, { type: 'coreRelic', who, has: true },
       { type: 'quick', who, on: true }, { type: 'free', who, on: true }, { type: 'hero', who, hero: 'tinker' }, { type: 'numbers', to: [{ path: 'BODIES.grunt.health', value: 1 }] },
-      { type: 'usualNumbers' }, { type: 'wave' }, { type: 'bigMonster' }, { type: 'freeze', frozen: true }, { type: 'speed', speed: 2 }, { type: 'setup', setup: 'base' }, { type: 'setup', setup: 'late' },
+      { type: 'usualNumbers' }, { type: 'wave' }, { type: 'bigMonster' }, { type: 'find', holds: 'iron', to }, { type: 'bigFind' }, { type: 'freeze', frozen: true }, { type: 'speed', speed: 2 }, { type: 'setup', setup: 'base' }, { type: 'setup', setup: 'late' },
       { type: 'add', kind: 'giant', who, to, count: 5, dir: 0 }, { type: 'attack', who }, { type: 'practice', target: 'crowd' }, { type: 'clearMeter' }, { type: 'bring', who: [0 as PlayerId], to },
       { type: 'sight', all: true }, { type: 'sight', all: false }, { type: 'setup', setup: 'armies' }, { type: 'clear', what: 'units' }, { type: 'picked', how: 'kill', ids: [1 as EntityId] },
     ]
@@ -355,9 +360,32 @@ export const leaks: Scenarios = {
           if (last?.type === 'changes') for (const e of last.changes.entities ?? []) check('only allowed ids on the wire', allowed.includes(e.id))
           if (allowed.length > 2) met++
           for (const relic of client.view.relics) check('a Relic only where it has looked', client.view.explored.includes(tileAt(world.map, relic)) && (!relic.inSight || canSeePoint(world.map, world.teams[team], relic)))
+          for (const find of client.view.finds) check('a find only where it has looked', client.view.explored.includes(tileAt(world.map, find)) && (!find.inSight || canSeePoint(world.map, world.teams[team], find)))
         }
       }
       if (seed === 0) check('the Teams met, so this tested something', met > 0)
+    }
+  },
+
+  'a find out of sight, what it holds and who takes it change not one byte of what the other Team is sent': () => {
+    for (const watcher of TEAMS) {
+      const play = (holds: FindHolds | null, takes: boolean, meet = false): string => {
+        const game = startServer((players) => openWorld(players))
+        const { blue, red, world } = game.duel()
+        const [watching, acting] = watcher === 0 ? [blue, red] : [red, blue]
+        const far = { x: watcher === 0 ? worldSize(world.map).width - 300 : 300, y: 300 }
+        put(champion(world, acting.view.you.player), { x: far.x, y: takes ? far.y : far.y + 90 })
+        if (meet) put(champion(world, watching.view.you.player), { x: far.x, y: far.y + 160 })
+        if (holds) putFind(world, holds, far)
+        const from = watching.wire.length
+        for (let i = 0; i < 30; i++) game.update()
+        if (holds) same('taken', world.finds.length, takes ? 0 : 1)
+        return watching.wire.slice(from).join('\n')
+      }
+      const quiet = play(null, true)
+      for (const holds of FIND_HOLDS) same(`Team ${watcher}: ${holds}`, play(holds, true) === quiet, true)
+      same('left lying', play('iron', false) === play(null, false), true)
+      check('and in sight it would', play('iron', false, true) !== play(null, false, true))
     }
   },
 
@@ -413,6 +441,71 @@ export const leaks: Scenarios = {
       same(`messages to Team ${watcher}`, play(true, false), play(false, false))
       play(true, true)
     }
+  },
+
+  "an Army's abilities used out of sight change not one byte, a Volley's circle and a Breakthrough's strip included": () => {
+    const roles = ['hero', 'army', 'engineer'] as const
+    const setup = TEAMS.flatMap((team) => roles.map((role) => ({ ...person(team), role })))
+    for (const watcher of TEAMS) {
+      const actor = (1 - watcher) as TeamId
+      const [ours, theirs] = [watcher * 3 + 1, actor * 3 + 1] as [PlayerId, PlayerId]
+      const play = (using: boolean): string[] => {
+        const world = createWorld(12, setup)
+        const player = world.players.get(theirs)!
+        const core = world.entities.get(world.teams[actor].core)!
+        const ahead = world.teams[actor].forward
+        for (const [kind, count] of [['archer', 9], ['giant', 4], ['grunt', 6]] as const)
+          for (let i = 0; i < count; i++) addBody(world, kind, actor, theirs, { x: core.x + ahead * (150 + (i % 3) * 34), y: core.y - 60 + Math.floor(i / 3) * 34 })
+        const match = matchFrom(world)
+        const wire: string[] = []
+        for (let tick = 0; tick < 300; tick++) {
+          if (using && tick % 60 === 5) {
+            const n = Math.floor(tick / 60)
+            Object.assign(player, { ready: { q: 0, w: 0, e: 0, r: 0 }, abilities: { q: 'rush', w: n % 2 ? 'skyward' : 'patchUp', e: 'standFast', r: n % 2 ? 'volley' : 'breakthrough' } })
+            for (const slot of ['q', 'w', 'r', 'e'] as const) match.send(theirs, { type: 'cast', slot, to: { x: core.x + ahead * 300, y: core.y } })
+          }
+          match.tick()
+          if (using && tick % 60 === 6) check('one is on its way', world.strikes.length > 0)
+          for (const member of [ours - 1, ours, ours + 1] as PlayerId[]) wire.push(JSON.stringify(match.view(member)))
+          match.updateSent()
+        }
+        return wire
+      }
+      same(`Team ${watcher}`, play(true), play(false))
+    }
+  },
+
+  "in battles with them, a Team is only sent the circles and strips it can see": () => {
+    const roles = ['hero', 'army', 'engineer'] as const
+    const world = createWorld(14, TEAMS.flatMap((team) => roles.map((role) => ({ ...person(team), role }))))
+    const { width, height } = worldSize(world.map)
+    const match = matchFrom(world)
+    const random = createRandom(77)
+    let hidden = 0
+    let shown = 0
+    for (const team of TEAMS) for (const [kind, count] of [['archer', 12], ['giant', 5]] as const)
+      for (let i = 0; i < count; i++) addBody(world, kind, team, (team * 3 + 1) as PlayerId, { x: width / 2 + (team ? 1 : -1) * (150 + (i % 4) * 34), y: height / 2 - 60 + Math.floor(i / 4) * 34 })
+    for (let tick = 0; tick < 900; tick++) {
+      for (const team of TEAMS) {
+        const player = world.players.get((team * 3 + 1) as PlayerId)!
+        if (tick % 80 === 3) {
+          player.ready.r = 0
+          player.abilities.r = random.next() < 0.5 ? 'volley' : 'breakthrough'
+          match.send(player.id, { type: 'cast', slot: 'r', to: { x: width / 2 + random.whole(-450, 450), y: height / 2 + random.whole(-350, 350) } })
+        }
+        const seen = match.view(player.id).zones.filter((zone) => zone.team !== team)
+        const sees = (at: Point): boolean => canSeePoint(world.map, world.teams[team], at)
+        shown += seen.length
+        hidden += world.strikes.filter((strike) => strike.team !== team).length - Math.min(seen.length, 1)
+        for (const { x, y, to } of seen) {
+          check('where it is', nearlySees(sees, { x, y }))
+          if (!to) continue
+          for (let part = 0; part <= 1; part += 0.1) check('all of the strip', nearlySees(sees, { x: x + (to.x - x) * part, y: y + (to.y - y) * part }))
+        }
+      }
+      match.tick()
+    }
+    check(`both happen: ${shown} and ${hidden}`, shown > 0 && hidden > 0)
   },
 
   'who is on Hold, and where a line will put them, is told to nobody else': () => {

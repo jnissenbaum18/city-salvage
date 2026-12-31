@@ -4,7 +4,7 @@ import { kindOf } from '../sim/content/kinds.ts'
 import { inWordsOf } from '../sim/shared/roles.ts'
 import { BRANCH_NAMES, stepsOf, type Branch, type TalentId } from '../sim/content/talents.ts'
 import type { Known } from '../sim/shared/known.ts'
-import { stepsIn, whyNotBuy, type Picks } from '../sim/shared/talents.ts'
+import { mayHaveBoth, nextStep, stepsIn, whyNotBuy, type Picks } from '../sim/shared/talents.ts'
 import { button, createPanel, el } from './dom.ts'
 import { ownerLook, type Look } from './look.ts'
 import { panelsFor, roleOf } from './panels.ts'
@@ -15,17 +15,17 @@ import { lineOf, placesOf, TILE, TREE_WIDTH, treeHeight, type Lit, type Point } 
 
 export type TalentState = 'got' | 'gone' | 'can' | 'next' | 'far'
 
-/** `gone` is what you gave up for the other one, `next` is only short of points, and `far` is further up. */
-export function stateOf(picks: Picks, id: TalentId, step: number, done: number, why: string | null): TalentState {
+/** `gone` is what you gave up for the other one, `next` is only short of points, and `far` is further up. `both` is whether you may have the other one too. */
+export function stateOf(picks: Picks, id: TalentId, step: number, done: number, why: string | null, both = false): TalentState {
   if (picks.includes(id)) return 'got'
-  if (step < done) return 'gone'
+  if (step < done && !both) return 'gone'
   if (!why) return 'can'
-  return step === done ? 'next' : 'far'
+  return step <= done ? 'next' : 'far'
 }
 
 /** 1 and 2 are the next choice on the tree you're looking at. */
 export function talentByNumber(known: Known, branch: Branch, choice: number): TalentId | null {
-  return stepsOf(known.me.hero, branch)[stepsIn(known.me.picks, branch)]?.options[choice - 1]?.id ?? null
+  return stepsOf(known.me.hero, branch, known.me.role)[nextStep(known.me.hero, known.me.picks, branch, known.me.role)]?.options[choice - 1]?.id ?? null
 }
 
 export const BRANCH_SIGN: Record<Branch, Sign> = { hero: 'sword', army: 'crowd', engineer: 'gear' }
@@ -61,19 +61,22 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, close:
   function tree(known: Known, branch: Branch, look: Look): HTMLElement {
     const { picks, hero } = known.me
     const { points } = known.view.you
-    const steps = stepsOf(hero, branch)
-    const done = stepsIn(picks, branch)
+    const steps = stepsOf(hero, branch, known.me.role)
+    const done = nextStep(hero, picks, branch, known.me.role)
     const height = treeHeight(steps.length)
     const places = placesOf(steps.map(({ options }) => options.length))
     const lines: Record<Lit, SVGElement[]> = { dark: [], open: [], path: [] }
     const rows: HTMLElement[] = []
 
-    steps.forEach(({ points: price, options }, step) => {
+    steps.forEach((it, step) => {
+      const { points: price, options } = it
+      const both = mayHaveBoth(hero, it, known.me.role)
+      const left = step >= done || (both && options.some(({ id }) => !picks.includes(id)))
       const row = el('div', 'row')
       options.forEach((talent, option) => {
         const at = places[step]![option]!
         const why = whyNotBuy(hero, picks, points, talent.id, known.me.role)
-        const state = stateOf(picks, talent.id, step, done, why)
+        const state = stateOf(picks, talent.id, step, done, why, both)
         steps[step - 1]?.options.forEach((before, i) => {
           const from = places[step - 1]![i]!
           const lit = lineOf(picks.includes(before.id), state === 'got', step === done)
@@ -82,7 +85,7 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, close:
 
         const note = state === 'got' ? null : el('em', '', state === 'gone' ? 'You chose the other one' : state === 'far' ? 'Choose from the row above first' : state === 'next' ? `Needs ${counted(price)}` : counted(price))
         const side = options.length === 1 ? ' middle' : at.x < TREE_WIDTH / 2 ? ' left' : ''
-        const made = button(`talent ${state}`, () => buy(talent.id))
+        const made = button(`talent ${state}${side}`, () => buy(talent.id))
         made.append(talentPicture(talent.id, look), labelOf(talent.id), el('span', `tip${side}${step < 2 ? ' high' : ''}`, el('b', '', talent.name), el('span', '', inWordsOf(known.me.role, talent.about)), note))
         if (step === done) made.append(el('kbd', '', String(option + 1)))
         made.dataset['talent'] = talent.id
@@ -90,11 +93,11 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, close:
         row.append(place(made, at, height))
       })
       const middle = places[step]![0]!
-      if (step >= done) row.append(place(el('i', `price${step === done && points >= price ? ' can' : ''}`, el('span', '', String(price))), { x: TREE_WIDTH / 2 + (options.length === 1 ? TILE : 0), y: middle.y }, height))
+      if (left) row.append(place(el('i', `price${step <= done && points >= price ? ' can' : ''}`, el('span', '', String(price))), { x: TREE_WIDTH / 2 + (options.length === 1 ? TILE : 0), y: middle.y }, height))
       rows.push(row)
     })
 
-    const made = el('div', 'tree')
+    const made = el('div', steps.length > 8 ? 'tree deep' : 'tree')
     made.style.setProperty('--shape', String(TREE_WIDTH / height))
     made.style.setProperty('--tile', `${(TILE / TREE_WIDTH) * 100}cqw`)
     // the lit ones last, so that no dark one crosses them

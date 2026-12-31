@@ -132,6 +132,8 @@ export const TUNING = {
     killTimesValue: 1.8,
     /** From a Level to the next: base, plus each times the Level. */
     level: { base: 450, each: 420, most: 14 },
+    /** With Roles: 20 Levels, for the XP that 14 take without (Peter, 30 Dec). */
+    levelWithRoles: { base: 349, each: 197, most: 20 },
     /** A Team's total for Team levels 2, 3 and 4, times its size. */
     teamLevels: [4000, 10500, 19500],
   },

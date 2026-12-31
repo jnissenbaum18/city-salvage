@@ -9,6 +9,7 @@ import { eachGood, type Counts, type Good, type Item } from './content/items.ts'
 import { bodyOf, buildingOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
 import type { CampKind } from './content/map.ts'
 import type { GearWait, Held } from './content/gear.ts'
+import { FINDS, type FindHolds } from './content/finds.ts'
 import type { RelicKind } from './content/relics.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
@@ -26,6 +27,7 @@ import { hasChampion, leadsUnits, type Role } from './shared/roles.ts'
 import { startingUnits } from './shared/starting.ts'
 import { areaOf, indexOf, onGrid, tilesOf, type Dir } from './shared/tiles.ts'
 import type { Upgrades } from './shared/upgrades.ts'
+import { hideFinds } from './systems/finds.ts'
 import { hideRelics } from './systems/relics.ts'
 import { isBuilt, lookOf, maxHealthOf, refreshHealth } from './systems/stats.ts'
 
@@ -108,8 +110,12 @@ export type Body = OnMap & {
   cryUntil: number
   rageUntil: number
   shieldUntil: number
+  /** What the Army's abilities do to it now. */
+  under: Under
   /** From its Gear, after an ability: until when it walks faster, and its next attack is stronger. */
   strideUntil: number
+  /** From a find. */
+  boostUntil: number
   followUntil: number
   /** With an upgrade that covers friends: the tick it may next. */
   coverAt: number
@@ -129,6 +135,22 @@ export type Body = OnMap & {
   retreating: boolean
   /** A wave's monster, or null for everything else. */
   wave: Raid | null
+}
+
+/** The tick each of the Army's abilities is over for it (content/army-abilities.ts). */
+export type Under = {
+  rush: number
+  skyward: number
+  /** What it takes of a shot from afar meanwhile. */
+  takesAfar: number
+  patchUp: number
+  /** Health a tick. */
+  heals: number
+  standFast: number
+  /** Getting ready to charge. */
+  breakthrough: number
+  /** By the Team that marked it. */
+  marked: Record<TeamId, number>
 }
 
 /** Whose base a wave's monster is going for. Until `restUntil` it won't turn aside, and `breaking` is what's in its way. */
@@ -280,6 +302,8 @@ export type Team = {
   relics: number
   /** Where it last saw each Relic that's on the map. */
   knownRelics: Map<EntityId, KnownRelic>
+  /** And each find. */
+  knownFinds: Map<EntityId, KnownFind>
   /** Until this tick it hits harder, for the big monster. */
   buffUntil: number
   /** And until this one, harder still against buildings. */
@@ -342,6 +366,23 @@ export type Zone = Point & {
   endsAt: number
 }
 
+/** A Volley or a Breakthrough on its way, from where to where. A Volley is all in one place. */
+export type Strike = Point & {
+  ability: 'volley' | 'breakthrough'
+  to: Point
+  radius: number
+  team: TeamId
+  player: PlayerId
+  /** Who does it: only those still there charge, but arrows ordered are shot. */
+  those: EntityId[]
+  by: EntityId
+  byKind: BodyKind
+  /** Each time. */
+  damage: number
+  nextAt: number
+  endsAt: number
+}
+
 export type Meteor = { byKind: BodyKind } & { x: number; y: number; landsAt: number; damage: number; team: TeamId; player: PlayerId; by: EntityId }
 
 /** A hit decided this tick. They all land together at its end, so that nobody gains from acting first. */
@@ -354,8 +395,8 @@ export type Hit = {
   byKind: Kind
   /** Seconds it slows what it hits. */
   slows?: number
-  /** An ordinary attack, and how it came. Splash, bursts and abilities have none. */
-  way?: 'close' | 'afar'
+  /** An ordinary attack, and how it came. Splash, bursts and Champions' abilities have none, and the Army's have their own. */
+  way?: 'close' | 'afar' | 'volley' | 'charge'
   /** It's what Spikes gave back, which they don't do again. */
   spiked?: true
 }
@@ -371,6 +412,8 @@ export type Happening =
   | { type: 'healed'; at: Point; team: TeamId }
   /** Grabbed, or put into the Core. */
   | { type: 'relic'; kind: RelicKind; at: Point; team: TeamId }
+  /** Taken, or some of it. */
+  | { type: 'find'; holds: FindHolds; big: boolean; at: Point; team: TeamId }
   | { type: 'alarm'; at: Point; kind: Kind; team: TeamId; owner: PlayerId | null }
 
 /** What a Team saw of them. */
@@ -389,6 +432,10 @@ export type Relic = Point & { id: EntityId; kind: RelicKind; guarded: boolean; g
 export type Grab = Point & { by: EntityId; team: TeamId; since: number }
 export type KnownRelic = Point & { kind: RelicKind; guarded: boolean }
 
+/** A crate on the map. `count` is of goods, and 0 for a boost. */
+export type Find = Point & { id: EntityId; holds: FindHolds; count: number; big: boolean; grab: Grab | null; /** Who was told there's no room for it. */ told: PlayerId[] }
+export type KnownFind = Point & Pick<Find, 'holds' | 'count' | 'big'>
+
 export type World = {
   tick: number
   map: GameMap
@@ -405,6 +452,11 @@ export type World = {
   wrecks: Map<EntityId, Wreck>
   camps: CampState[]
   relics: Relic[]
+  finds: Find[]
+  /** The tick the next pair of finds comes. */
+  nextFinds: number
+  /** When the next big find lands and on which side of the middle, by turns. `at` is where, once both Teams are told. */
+  bigFind: { landsAt: number; side: 1 | -1; at: Point | null }
   bigMonster: BigMonster
   /** When the next wave sets out for both bases, and how many have. */
   waves: { nextAt: number; sent: number }
@@ -413,6 +465,7 @@ export type World = {
   bolts: Bolt[]
   meteors: Meteor[]
   zones: Zone[]
+  strikes: Strike[]
   hits: Hit[]
   happened: Happening[]
   winner: TeamId | 'draw' | null
@@ -455,6 +508,7 @@ export function createWorld(
       trophies: 0,
       relics: 0,
       knownRelics: new Map(),
+      knownFinds: new Map(),
       buffUntil: 0,
       breakingUntil: 0,
       goods: eachGood((good) => TUNING.start.goods[good] * more),
@@ -480,10 +534,11 @@ export function createWorld(
     standing: new Array<Building | null>(tileCount(map)).fill(null),
     lying: new Map(),
     wrecks: new Map(),
-    camps: [], relics: [], heals: [],
+    camps: [], relics: [], finds: [], heals: [],
+    nextFinds: ticks(FINDS.every), bigFind: { landsAt: ticks(FINDS.big.every), side: secret() % 2 ? 1 : -1, at: null },
     bigMonster: { id: null, backAt: ticks(TUNING.bigMonster.first), fallen: 0, lastKilledBy: null },
     waves: { nextAt: ticks(WAVES.first), sent: 0 },
-    bolts: [], meteors: [], zones: [], hits: [], happened: [],
+    bolts: [], meteors: [], zones: [], strikes: [], hits: [], happened: [],
     winner: null, marches: 0, secret,
   }
 
@@ -516,7 +571,7 @@ export function createWorld(
       champion: null,
       rally: fromCore(world, team, TUNING.rally.ahead, TUNING.rally.aside[place]!),
       respawnAt: null,
-      abilities: abilitiesFor(hero, test === 'off' ? [] : [HERO[hero].e[COMBAT_TEST.choice[test]], HERO[hero].r[COMBAT_TEST.choice[test]]]),
+      abilities: abilitiesFor(hero, test === 'off' ? [] : [HERO[hero].e[COMBAT_TEST.choice[test]], HERO[hero].r[COMBAT_TEST.choice[test]]], role),
       ready: { q: 0, w: 0, e: 0, r: 0 },
       told: [],
       askedUntil: 0,
@@ -535,6 +590,7 @@ export function createWorld(
     world.camps.push({ at, kind: camp.kind, forward: at.x < middle ? 1 : -1, monsters: [], backAt: null })
   }
   hideRelics(world)
+  hideFinds(world)
   return world
 }
 
@@ -621,8 +677,10 @@ export function addBody(world: World, kind: BodyKind, team: Side, owner: PlayerI
     stunUntil: 0,
     cryUntil: 0,
     rageUntil: 0,
+    under: { rush: 0, skyward: 0, takesAfar: 1, patchUp: 0, heals: 0, standFast: 0, breakthrough: 0, marked: { 0: 0, 1: 0 } },
     shieldUntil: 0,
     strideUntil: 0,
+    boostUntil: 0,
     followUntil: 0,
     coverAt: 0,
     barrier: 0,

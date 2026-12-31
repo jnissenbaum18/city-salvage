@@ -7,6 +7,7 @@ import { countOf, GOODS } from '../sim/content/items.ts'
 import { buildingOf, kindOf } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre, worldSize } from '../sim/map/shape.ts'
+import { strengthLevel } from '../sim/shared/levels.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
 import { hasChampion, mayDo, takesRelics } from '../sim/shared/roles.ts'
 import type { Seen } from '../sim/view.ts'
@@ -15,6 +16,7 @@ import { breaksBases, isChampion, useAbilities, useGear } from './heroes.ts'
 import { placeToLook } from './explore.ts'
 import { form, formOuting } from './formations.ts'
 import { isArmy, populationOf, staysHome, type Look } from './mind.ts'
+import { seekFind } from './finds.ts'
 import { carryHome, seekRelic } from './relics.ts'
 import { AI } from './tuning.ts'
 import { meetWave, waitForWave } from './waves.ts'
@@ -255,6 +257,7 @@ export function commandChampion(look: Look): void {
     return
   }
   if (takesRelics(known.me.role) && seekRelic(look)) return
+  if (seekFind(look)) return
   const builders = view.entities.some((it) => it.team === you.team && it.kind === 'builder')
   const fighting = enemies.some((it) => distance(it, champion) < rules.nearby)
   if (!builders && !fighting) {
@@ -309,7 +312,7 @@ export function commandChampion(look: Look): void {
       if (distance(champion!, { x: world.width / 2, y: world.height / 2 }) < rules.nearby) mind.scoutAt = seconds + rules.scoutEvery
       else return { x: world.width / 2, y: world.height / 2 }
     }
-    const camp = campToHunt(look, champion!, known.me.level >= rules.bruteFromLevel)
+    const camp = campToHunt(look, champion!, strengthLevel(known.me.level, known.me.role) >= rules.bruteFromLevel)
     const unseen = placeToLook(look, champion!)
     if (camp && unseen) return distance(camp, champion!) < distance(unseen, champion!) ? camp : unseen
     return camp ?? unseen ?? you.rally
