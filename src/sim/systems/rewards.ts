@@ -143,7 +143,7 @@ export const standingsOf = (world: World): Standings => ({
 export function rewardKill(world: World, victim: Entity, killer: Hit, standings: Standings = standingsOf(world)): void {
   if (killer.team === null) return
   const { income } = TUNING
-  const { gold: full, xp } = worthOf(victim.kind)
+  const { gold: full, xp } = worthOf(victim.kind, victim.shape === 'body' ? victim.times.xp : 1)
   let gold = full
   if (victim.team !== null && standings[victim.team] > standings[killer.team] * income.behind.margin) gold *= income.behind.times
   const by = kindOf(killer.byKind)

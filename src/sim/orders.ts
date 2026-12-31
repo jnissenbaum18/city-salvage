@@ -85,7 +85,8 @@ export type Order =
   /** The chest of a Relic their Team knows of, for their Champion. */
   | { type: 'open'; target: EntityId }
   /** Their Champion, home. */
-  | { type: 'recall' }
+  /** Home, or to the flag on this tile, also while it's recalling already. */
+  | { type: 'recall'; flag?: number }
   /** Of teammates: `count` is as many as it takes in all, or without `for`, how many more. */
   | { type: 'ask'; need: Need; count: number; for: Purpose | null }
   /** For defense of a place, or of a building of their Team's. A Belt stands for its whole line. */
@@ -257,7 +258,7 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
     case 'answer': return answer(world, player, order.request, order.can)
     case 'unask': return unask(world, player, order.request)
     case 'signal': return signal(world, player, order.kind, order.to)
-    case 'recall': return recall(world, player)
+    case 'recall': return recall(world, player, order.flag)
     case 'gift': return gift(world, player, order.player, order.gold)
     case 'work':
     case 'handIn': {

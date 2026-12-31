@@ -5,9 +5,10 @@ import { TUNING } from '../content/tuning.ts'
 
 export type Worth = { gold: number; xp: number }
 
-export function worthOf(kind: Kind): Worth {
+/** `xpTimes` is a Camp's monster's: shared/camps.ts. */
+export function worthOf(kind: Kind, xpTimes = 1): Worth {
   const { value } = kindOf(kind)
-  return { gold: value * TUNING.income.killTimesValue, xp: value * TUNING.xp.killTimesValue }
+  return { gold: value * TUNING.income.killTimesValue, xp: value * TUNING.xp.killTimesValue * xpTimes }
 }
 
 /** The big monster's as well, for each Player of the Team that kills it. `fallen` is how many have before. */

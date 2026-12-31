@@ -7,6 +7,7 @@ import { areaCentre, worldSize } from '../sim/map/shape.ts'
 import { canHelp, isNeed } from '../sim/shared/requests.ts'
 import { hasChampion, leadsUnits } from '../sim/shared/roles.ts'
 import type { Seen, SeenRequest } from '../sim/view.ts'
+import { isEmpty } from './camps.ts'
 import { breaksBases, isChampion } from './heroes.ts'
 import { populationOf, type Look } from './mind.ts'
 import { championWorth } from './relics.ts'
@@ -98,7 +99,7 @@ function nextToBreak({ known, atlas }: Look, at: Point): Point | null {
 
 /** Its own army and Champion, with those it would fight beside, against what its Team knows is there. */
 function strongEnough(look: Look, at: Point, beside: readonly PlayerId[], fit: boolean, share: number): boolean {
-  const { mind, known, seconds, enemies } = look
+  const { mind, known, enemies } = look
   const { view, map, me } = known
   const { near, tower } = RULES.attack
   const there = (it: Point): boolean => distance(it, at) < near
@@ -118,8 +119,8 @@ function strongEnough(look: Look, at: Point, beside: readonly PlayerId[], fit: b
   for (const camp of map.camps) {
     if (!there(areaCentre(map, { x: camp.x, y: camp.y, w: 1, h: 1 }))) continue
     // empty for now, or no trouble for its Champion
-    if ((mind.team.camps.get(camp.y * map.width + camp.x) ?? 0) > seconds || (fit && championTakes(look, camp.kind))) continue
-    theirs += armyFor(look, camp.kind)
+    if (isEmpty(look, camp) || (fit && championTakes(look, camp.kind, camp))) continue
+    theirs += armyFor(look, camp.kind, camp)
   }
   return ours >= theirs * share
 }

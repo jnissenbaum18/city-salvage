@@ -132,7 +132,7 @@ const order = tagged<Order>({
   make: { kind: oneOf<BuildingKind>(...CARRIED), count: whole(1, TUNING.inventory.holds) },
   pickUp: { to: point, units },
   open: { target: id },
-  recall: {},
+  recall: { flag: maybe(whole(0, MOST_TILES * MOST_TILES)) },
   ask: { need: oneOf<Need>(...NEEDS), count: whole(1, MOST_ASKED), for: orNull(purpose) },
   askDefense: { to: point, at: maybe(id) },
   answer: { request: whole(1, Number.MAX_SAFE_INTEGER), can: oneOf<boolean>(true, false) },

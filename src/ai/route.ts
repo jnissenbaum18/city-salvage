@@ -5,6 +5,7 @@ import { distance, type Point } from '../sim/basics.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre } from '../sim/map/shape.ts'
 import type { Known } from '../sim/shared/known.ts'
+import { isEmpty } from './camps.ts'
 import type { Look } from './mind.ts'
 import { AI } from './tuning.ts'
 
@@ -16,11 +17,12 @@ export const monsterAt = ({ map }: Known): Point => ({ x: (map.width * map.tile)
 type Round = Point & { r: number }
 
 /** What it keeps clear of, unless that's where it's going. */
-function dangers({ known, mind, seconds }: Look, to: Point): Round[] {
+function dangers(look: Look, to: Point): Round[] {
+  const { known, mind } = look
   const { map, view } = known
   const rounds: Round[] = []
   for (const camp of map.camps) {
-    if ((mind.team.camps.get(camp.y * map.width + camp.x) ?? 0) > seconds) continue
+    if (isEmpty(look, camp)) continue
     rounds.push({ ...areaCentre(map, { x: camp.x, y: camp.y, w: 1, h: 1 }), r: TUNING.monsters.notice + RULES.clear })
   }
   for (const gate of mind.team.gates) if (!gate.open) rounds.push({ ...gate.at, r: TUNING.gates.notice + RULES.clear })
@@ -85,6 +87,7 @@ export function legTo(look: Look, from: Point, to: Point): Point {
   const inside = (at: Point): boolean => around.some((it) => distance(it, at) < it.r)
   // as far along it as it can go straight without coming near any
   let end = start
+  let rest = start
   for (let at = start, i = 0; at !== goal && i < RULES.longest; i++) {
     at = next[at]!
     const there = centre(at)
@@ -97,6 +100,9 @@ export function legTo(look: Look, from: Point, to: Point): Point {
     if (!clear && i >= RULES.shortest) break
     if (at === goal) return to
     end = at
+    if (i >= RULES.shortest && rounds.every((it) => distance(it, there) >= RULES.rest)) rest = at
   }
-  return centre(end)
+  // it waits there for the last of them, and whoever stands near a Camp starts a fight. Never for only a few steps, or it would get nowhere
+  const [far, stops] = [centre(end), centre(rest)]
+  return distance(from, stops) >= Math.max(RULES.rest, distance(from, far) / 2) ? stops : far
 }

@@ -249,8 +249,20 @@ export const AI = {
     /** An army a teammate calls to one, without the Hero: this much population as a match begins, and as much more as monsters have grown since. */
     armyHunts: { beasts2: 10, beasts3: 12, brute: 14 },
   },
-  /** The way round what an army should not walk into: this much further off than its Units go for monsters from, for how wide it walks. In tiles, how much longer a way it takes to stay clear by one, and how long a leg is. */
-  route: { clear: 110, wide: 130, danger: 12, near: 4, dark: 3, shortest: 3, longest: 40, beside: 4 },
+  /** Where cleared Camps stay cleared and belong to a Team (camps.ts). */
+  flags: {
+    /** Furthest out a Camp takes a Hero of so many Levels more than one near home. */
+    levelsMore: 2,
+    /** A Champion or an army out in the open goes this far out of its way for a flag, */
+    champion: 750,
+    army: 550,
+    /** this far from their Towers, and leaves one alone for so long after trying for so long. */
+    clear: 380,
+    giveUpAfter: 35,
+    leaveFor: 60,
+  },
+  /** The way round what an army should not walk into: this much further off than its Units go for monsters from, for how wide it walks. And this far off it may stop for the rest to catch up. In tiles, how much longer a way it takes to stay clear by one, and how long a leg is. */
+  route: { clear: 110, wide: 130, rest: 430, danger: 12, near: 4, dark: 3, shortest: 3, longest: 40, beside: 4 },
   /** An Army player with Roles leaves Camps to the Hero. Its Units are for the other Team, crossings, the big monster and defending. In population. */
   strictArmy: {
     /** One Grunt goes and looks from this many seconds, if there are this many Units. The next one goes this long after it fell. */

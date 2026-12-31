@@ -119,7 +119,7 @@ What a Champion gets by opening a **chest**, which takes 3 seconds that nothing 
 _Avoid_: Artifact, trinket, orb
 
 **Recall**:
-A Hero standing still for 5 seconds to be back beside its Core. Being hurt or doing anything else stops it.
+A Hero standing still for 5 seconds to be back beside its Core, or at a Flag on a Crossing its Team has. Being hurt or doing anything else stops it.
 _Avoid_: teleport, return, town portal
 
 **Find**:
@@ -317,8 +317,12 @@ A Node between the Teams that either may build beside.
 _Avoid_: Objective
 
 **Camp**:
-A group of neutral monsters that comes back after it is cleared. With Roles its monsters are tougher than a wave's.
+A group of neutral monsters that comes back after it is cleared. With Roles its monsters are tougher than a wave's, and on a map with Crossings it stays cleared and leaves a Flag.
 _Avoid_: Crash Site, lair
+
+**Flag**:
+What stands where a Camp was cleared for good, or a Crossing's guards fell. It belongs to a Team, which sees the ground round it. The other Team takes it by standing there for 5 seconds with nobody of the owner's.
+_Avoid_: Outpost, control point, tower
 
 **Wave**:
 Neutral monsters that set out for both bases at set times, the same for each Team. Unlike a Camp's, they don't guard a spot: they go for the Core and attack what's in their way.

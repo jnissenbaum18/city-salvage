@@ -6,6 +6,7 @@ import { withComputers } from '../src/ai/computers.ts'
 import { TEAMS, type EntityId, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
 import { MAP } from '../src/sim/content/map.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
+import { FLAGS } from '../src/sim/content/camps.ts'
 import { isMade, MADE } from '../src/sim/content/abilities.ts'
 import { HEROES, isHero } from '../src/sim/content/heroes.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind } from '../src/sim/content/kinds.ts'
@@ -40,7 +41,8 @@ function maySee(world: World, team: TeamId, it: Entity): boolean {
       if (Math.abs(centre.x - it.x) <= reach && Math.abs(centre.y - it.y) <= reach) centres.push(centre)
     }
   const eyes = [...world.entities.values()].filter((e) => e.team === team)
-  return centres.some((centre) => eyes.some((e) => away(e, centre) < kindOf(e.kind).sight && clearBetween(world.map, e, centre)))
+  const flags = world.flags.filter(({ owner }) => owner === team)
+  return centres.some((centre) => eyes.some((e) => away(e, centre) < kindOf(e.kind).sight && clearBetween(world.map, e, centre)) || flags.some((flag) => away(flag, centre) < FLAGS.sight && clearBetween(world.map, flag, centre)))
 }
 
 /** What each Team receives when the other does `act` out of its sight. */
@@ -368,6 +370,39 @@ export const leaks: Scenarios = {
       }
       if (seed === 0) check('the Teams met, so this tested something', met > 0)
     }
+  },
+
+  'over a whole computer match with Camps to own, a Team is told of a flag only as it sees it or last saw it, and of nobody out of sight': () => {
+    const setup = TEAMS.flatMap((team) => (['hero', 'army', 'engineer'] as const).map((role) => ({ ...person(team), role, ai: true })))
+    const world = createWorld(5, setup)
+    const match = withComputers(matchFrom(world), setup, 'normal', 5)
+    const last = { 0: new Map<number, TeamId | null>(), 1: new Map<number, TeamId | null>() }
+    const heard = { 0: 0, 1: 0 }
+    for (let tick = 0; tick < 11 * 60 * 30 && world.winner === null; tick++) {
+      match.tick()
+      for (const team of TEAMS) {
+        const known = last[team]
+        for (const flag of world.flags) {
+          // one it lost a moment ago it watched being taken
+          const lost = known.get(flag.tile) === team && flag.owner !== team
+          if (lost || canSeePoint(world.map, world.teams[team], flag)) known.set(flag.tile, flag.owner)
+        }
+        if (tick % 15) continue
+        const { flags, entities } = match.view((team * 3) as PlayerId)
+        for (const { id } of entities) check(`Team ${team} may see ${id}`, maySee(world, team, world.entities.get(id)!))
+        for (const { tile, owner, inSight, taking } of flags ?? []) {
+          check(`Team ${team} has seen the flag on ${tile}`, known.has(tile))
+          same('whose, as last seen', owner, known.get(tile))
+          same('in sight', inSight, canSeePoint(world.map, world.teams[team], world.flags.find((it) => it.tile === tile)!))
+          if (!inSight) same('nothing of who is there', taking, null)
+          heard[team]++
+        }
+        for (const flag of world.flags) if (flag.owner === team) same('its own it always knows', known.get(flag.tile), team)
+        same('all it knows of, and no others', flags?.length, known.size)
+      }
+      match.updateSent()
+    }
+    check('there were some', heard[0] > 0 && heard[1] > 0)
   },
 
   'a find out of sight, what it holds and who takes it change not one byte of what the other Team is sent': () => {

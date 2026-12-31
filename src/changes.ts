@@ -13,6 +13,7 @@ export type Changes = {
   wrecks?: View['wrecks']
   relics?: View['relics']
   finds?: View['finds']
+  flags?: View['flags']
   bigFind?: View['bigFind']
   requests?: View['requests']
   signals?: View['signals']
@@ -50,6 +51,7 @@ export function changesBetween(before: View, after: View): Changes {
   if (!alike(before.wrecks, after.wrecks)) changes.wrecks = after.wrecks
   if (!alike(before.relics, after.relics)) changes.relics = after.relics
   if (!alike(before.finds, after.finds)) changes.finds = after.finds
+  if (!alike(before.flags, after.flags)) changes.flags = after.flags
   if (!alike(before.bigFind, after.bigFind)) changes.bigFind = after.bigFind
   if (!alike(before.requests, after.requests)) changes.requests = after.requests
   if (!alike(before.signals, after.signals)) changes.signals = after.signals
@@ -115,6 +117,7 @@ export function applyChanges(before: View, changes: Changes): View {
     wrecks: changes.wrecks ?? before.wrecks,
     relics: changes.relics ?? before.relics,
     finds: changes.finds ?? before.finds,
+    flags: changes.flags ?? before.flags,
     bigFind: changes.bigFind === undefined ? before.bigFind : changes.bigFind,
     requests: changes.requests ?? before.requests,
     signals: changes.signals ?? before.signals,

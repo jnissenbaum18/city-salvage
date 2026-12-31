@@ -170,8 +170,8 @@ function connect(): void {
       heroes.notice(state.view, viewAt)
       monsters.notice(state.view, viewAt)
       effects.noticeUpgrades(state.view, viewAt)
-      // home by recall: look there too
-      if (state.view && recallReady !== null && state.view.you.recallReady > recallReady) findHome()
+      // back by recall: look there too
+      if (state.view && recallReady !== null && state.view.you.recallReady > recallReady) findRecalled()
       recallReady = state.view?.you.recallReady ?? null
       effects.noticeAlarms(state.view?.events ?? [], viewAt)
       hear(state.view, (at) => {
@@ -234,9 +234,9 @@ function centreOnChampion(): void {
 }
 
 let recallReady: number | null = null
-function findHome(): void {
-  const core = state.view?.entities.find((it) => it.kind === 'core' && it.team === state.view?.you.team)
-  if (core) lookAt(camera, core)
+function findRecalled(): void {
+  const champion = state.view?.entities.find((it) => it.id === state.view?.you.champion)
+  if (champion) lookAt(camera, champion)
 }
 
 /** Space. While your Champion is down, it's where it comes back, and with none it's your Core. */
