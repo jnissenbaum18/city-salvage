@@ -62,7 +62,7 @@ function emptyMap(world: World): void {
   clear(world, 'units')
   clear(world, 'monsters')
   world.lying.clear()
-  Object.assign(world, { bolts: [], meteors: [], zones: [], hits: [], heals: [] })
+  Object.assign(world, { bolts: [], meteors: [], zones: [], strikes: [], hits: [], heals: [] })
   refreshTerrain(world)
 }
 
@@ -194,8 +194,8 @@ const SOONER: readonly TalentId[] = ['trebuchets', 'catapults', 'steelworks']
 
 /** One talent of every Step, as if they'd had the points. */
 function oneOfEach(player: Player): void {
-  player.picks = BRANCHES.filter((branch) => player.role === null || branch === player.role).flatMap((branch) => stepsOf(player.hero, branch).map(({ options }) => (options.find(({ id }) => SOONER.includes(id)) ?? options[0]!).id))
-  player.abilities = abilitiesFor(player.hero, player.picks)
+  player.picks = BRANCHES.filter((branch) => player.role === null || branch === player.role).flatMap((branch) => stepsOf(player.hero, branch, player.role).map(({ options }) => (options.find(({ id }) => SOONER.includes(id)) ?? options[0]!).id))
+  player.abilities = abilitiesFor(player.hero, player.picks, player.role)
 }
 
 /** Twenty minutes in: both bases up, and everyone with Levels, talents, items and an army at home. */

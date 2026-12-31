@@ -66,7 +66,7 @@ const EVERY: { [T in Order['type']]: { order: Extract<Order, { type: T }>; by: r
   askDefense: { order: { type: 'askDefense', to: HERE }, by: ALL },
   answer: { order: { type: 'answer', request: 1, can: true }, by: ALL },
   unask: { order: { type: 'unask', request: 1 }, by: ALL },
-  cast: { order: { type: 'cast', slot: 'q', to: HERE }, by: ['hero'] },
+  cast: { order: { type: 'cast', slot: 'q', to: HERE }, by: ['hero', 'army'] },
   buyGear: { order: { type: 'buyGear', gear: 'guardPlate' }, by: ['hero'] },
   sellGear: { order: { type: 'sellGear', gear: 'guardPlate' }, by: ['hero'] },
   pressGear: { order: { type: 'pressGear', button: 'jump', to: HERE }, by: ['hero'] },

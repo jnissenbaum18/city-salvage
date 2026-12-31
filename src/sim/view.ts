@@ -7,7 +7,7 @@
 //   the Player's  gold, XP, inventory, population, Rally points, what removing a building gives back, where they're going,
 //                 and their army's upgrades (which everyone sees on a Unit in sight)
 
-import { TEAMS, ticks, type EntityId, type PlayerId, type Point, type Side, type TeamId } from './basics.ts'
+import { distance, TEAMS, ticks, type EntityId, type PlayerId, type Point, type Side, type TeamId } from './basics.ts'
 import { MADE, type AbilityKind, type Loadout, type Slot } from './content/abilities.ts'
 import type { HeroKind } from './content/heroes.ts'
 import type { CombatTest } from './content/combat-test.ts'
@@ -31,7 +31,10 @@ import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, s
 import { canSee, canSeePoint } from './systems/vision.ts'
 import type { Role } from './shared/roles.ts'
 import { waveNews, type WaveNews } from './systems/waves.ts'
-import { championOf, type Body, type Building, type Entity, type Happening, type Player, type Team, type Told, type Witnessed, type World } from './world.ts'
+import { championOf, type Body, type Building, type Entity, type Happening, type Player, type Strike, type Team, type Told, type Witnessed, type World } from './world.ts'
+
+const UNDER = ['rush', 'skyward', 'patchUp', 'standFast', 'breakthrough'] as const
+export type UnderNow = (typeof UNDER)[number] | 'marked'
 
 /** An entity as seen. No task, path, target or cooldown: nothing its owner alone should know. */
 export type Seen = {
@@ -63,6 +66,8 @@ export type Seen = {
   formed?: FormationKind | null
   /** Army Units only: how many upgrades it has. */
   upgrades?: number
+  /** Bodies only, in a match with Roles: what the Army's abilities do to it now. A mark shows to whoever made it, and on what's yours. */
+  under?: UnderNow[]
   /** Champions only. */
   gear?: GearId[]
   /** Champions only: strong Relics it carries. */
@@ -192,8 +197,8 @@ export type View = {
   requests: SeenRequest[]
   bolts: { x: number; y: number; dx: number; dy: number; width: number; ability: AbilityKind; team: TeamId }[]
   meteors: { x: number; y: number; landsAt: number; team: TeamId }[]
-  /** Abilities on the ground: your Team's, and the other's in sight that don't hide. */
-  zones: { x: number; y: number; radius: number; ability: AbilityKind; from: number; until: number; team: TeamId }[]
+  /** Abilities on the ground: your Team's, and the other's in sight that don't hide. With `to`, it's a strip to there: of the other Team's, only as much as is in sight. */
+  zones: { x: number; y: number; radius: number; ability: AbilityKind; from: number; until: number; team: TeamId; to?: Point }[]
   /** What your Team witnessed since the last update. */
   events: Witnessed[]
   /** Said to you alone since the last update. */
@@ -322,9 +327,9 @@ export function viewFor(world: World, id: PlayerId): View {
     meteors: world.meteors
       .filter((meteor) => meteor.team === team.id || canSeePoint(map, team, meteor))
       .map((meteor) => ({ ...rounded(meteor), landsAt: meteor.landsAt, team: meteor.team })),
-    zones: world.zones
+    zones: [...world.zones
       .filter((zone) => zone.team === team.id || (!MADE[zone.ability].trigger && canSeePoint(map, team, zone)))
-      .map((zone) => ({ ...rounded(zone), radius: zone.radius, ability: zone.ability, from: zone.nextAt, until: zone.endsAt, team: zone.team })),
+      .map((zone) => ({ ...rounded(zone), radius: zone.radius, ability: zone.ability, from: zone.nextAt, until: zone.endsAt, team: zone.team })), ...world.strikes.flatMap((strike) => strikeSeen(world, team, strike))],
     events: [...team.events],
     told: [...player.told],
     result: world.winner === null ? null : {
@@ -337,6 +342,32 @@ export function viewFor(world: World, id: PlayerId): View {
     explored: tilesSet(team.explored),
     land: team.land,
   }
+}
+
+/** Everyone has one, or nobody does. */
+function withRoles(world: World): boolean {
+  for (const { role } of world.players.values()) return role !== null
+  return false
+}
+
+/** A Volley in sight, or as much of a Breakthrough's strip as is. */
+function strikeSeen(world: World, team: Team, { ability, x, y, to, radius, nextAt: from, endsAt: until, team: whose }: Strike): View['zones'] {
+  const rounded = roundedOn(world.map)
+  const ours = whose === team.id
+  const inSight = (at: Point): boolean => ours || canSeePoint(world.map, team, at)
+  if (ability === 'volley') return inSight({ x, y }) ? [{ ...rounded({ x, y }), radius, ability, from, until, team: whose }] : []
+  const steps = Math.ceil(distance({ x, y }, to) / (world.map.tile / 4))
+  const places = Array.from({ length: steps + 1 }, (_, i) => ({ x: x + ((to.x - x) * i) / steps, y: y + ((to.y - y) * i) / steps }))
+  const strips: View['zones'] = []
+  let start: Point | null = null
+  places.forEach((place, i) => {
+    if (inSight(place)) start ??= place
+    const last = inSight(place) ? (i === steps ? place : null) : (places[i - 1] ?? null)
+    if (!start || !last) return
+    strips.push({ ...rounded(start), radius, ability, from, until, team: whose, to: rounded(last) })
+    start = null
+  })
+  return strips
 }
 
 const carriedBy = ({ gear }: Player): { gear: GearId[] } => ({ gear: gear.map((held) => held.gear) })
@@ -358,6 +389,11 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
     ...lookOf(world, entity, levels),
   }
   if (entity.shape === 'body') {
+    if (withRoles(world)) {
+      const { under } = entity
+      const marked = under.marked[to.id] > world.tick || (team === to.id && under.marked[(1 - to.id) as TeamId] > world.tick)
+      seen.under = [...UNDER.filter((it) => under[it] > world.tick), ...(marked ? (['marked'] as const) : [])]
+    }
     if (owner === viewer) {
       seen.holding = entity.task.do === 'hold'
       seen.ahead = entity.rows?.ahead ?? null

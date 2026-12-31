@@ -19,6 +19,7 @@ import type { Need, Purpose } from './shared/requests.ts'
 import { boughtOf } from './shared/upgrades.ts'
 import type { Dir, Tile } from './shared/tiles.ts'
 import { cast, moves, pressGear } from './systems/abilities.ts'
+import { castArmy } from './systems/army-abilities.ts'
 import { build, buildLine, clearWreck, needsWork, remove, repair } from './systems/building.ts'
 import { buyTalent, gift, setRally, train, untrain } from './systems/economy.ts'
 import { handsFor, takeOn } from './systems/hands.ts'
@@ -44,7 +45,8 @@ export type Order =
   | { type: 'hold'; units?: EntityId[] }
   /** How army Units stand, and whether they march Together or each at its own speed. It interrupts nothing. */
   | { type: 'formation'; formation?: FormationKind; together?: boolean; units: EntityId[] }
-  | { type: 'cast'; slot: Slot; to: Point }
+  /** An Army player's is done by these Units, or the whole army. */
+  | { type: 'cast'; slot: Slot; to: Point; units?: EntityId[] }
   /** `first` is the first tile of its footprint. */
   | { type: 'build'; kind: BuildingKind; first: Tile; dir: Dir; units?: EntityId[] }
   /** A drag. `turn` is the last Belt's way, if it was turned by hand. */
@@ -144,6 +146,11 @@ export function applyOrder(world: World, from: PlayerId, order: Order): void {
   const notYours = whyNotYours(player.role, order)
   if (notYours) {
     tellPlayer(world, from, notYours)
+    return
+  }
+  if (order.type === 'cast' && player.role === 'army') {
+    const why = castArmy(world, player, order.slot, order.to, order.units ? whoFor(world, from, order.units) : null)
+    if (why) tellPlayer(world, from, why)
     return
   }
   if (order.type === 'cast') {

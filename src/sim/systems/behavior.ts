@@ -21,6 +21,7 @@ import { standingSpot } from '../map/paths.ts'
 import { canStand } from '../map/terrain.ts'
 import { spotBeside } from '../shared/standing.ts'
 import { footprint, groundFor, type Body, type Building, type Entity, type World } from '../world.ts'
+import { isStanding } from './army-abilities.ts'
 import { canWorkOn, findJob, nearestSite, needsWork, workOn } from './building.ts'
 import { inReach, isEnemy, keepsToItself, strike } from './combat.ts'
 import { gapTo, SAME, snap, wins } from './geometry.ts'
@@ -44,8 +45,14 @@ export function tickBehavior(world: World): Trip[] {
 }
 
 function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
-  if (body.stunUntil > world.tick) return
+  if (body.stunUntil > world.tick || body.under.breakthrough > world.tick) return
   if (bodyOf(body.kind).role === 'turret') {
+    strikeFromHere(world, body, team)
+    return
+  }
+  if (isStanding(world, body)) {
+    const wanted = body.task.do === 'attack' ? world.entities.get(body.task.target) : undefined
+    if (wanted && inReach(world, body, wanted)) body.target = wanted.id
     strikeFromHere(world, body, team)
     return
   }
@@ -454,7 +461,7 @@ export function besideBuilding(world: World, body: Body, building: { kind: Build
 function lookForFight(world: World, body: Body, team: TeamId): Entity | null {
   const { role, attack, prefers, only } = bodyOf(body.kind)
   if (!attack) return null
-  const holds = body.task.do === 'hold'
+  const holds = body.task.do === 'hold' || isStanding(world, body)
   const idle = holds || body.task.do === 'idle'
   const champion = role === 'champion'
   const within = holds || role === 'turret' ? reachOf(world, body) : champion && idle ? reachOf(world, body) + FIGHT.championNotice : prefers === 'buildings' ? reachOf(world, body) + 10 : FIGHT.notice

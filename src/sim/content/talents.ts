@@ -1,6 +1,7 @@
 // The three Branches. Each Step is a choice of two Talents, or a single one, and Steps are bought in order.
-// Army and Engineer are the same for everyone. Each hero has a Hero Branch of its own, with the same costs.
+// Army and Engineer are the same for everyone, but for the Army's abilities, which are only for its player in a 3v3 with Roles. Each hero has a Hero Branch of its own, with the same costs.
 
+import type { ArmyAbilityTalent } from './army-abilities.ts'
 import type { HeroKind } from './heroes.ts'
 
 export const BRANCHES = ['hero', 'army', 'engineer'] as const
@@ -15,6 +16,7 @@ export type TalentId =
   | 'gentleHands' | 'thornStaff' | 'quicken' | 'lifeline' | 'deepMire' | 'echo' | 'sanctuary' | 'secondDawn' | 'fieldMedic' | 'swiftRecovery' | 'selfless'
   | 'extraParts' | 'toughCasing' | 'overclock' | 'shockMine' | 'widePulse' | 'rapidTurrets' | 'mortar' | 'magneticStorm' | 'foreman' | 'fieldEngineer' | 'failSafe'
   | 'drill' | 'looters' | 'giants' | 'outriders' | 'shieldbearers' | 'horde' | 'elite' | 'healers' | 'catapults' | 'massTraining' | 'raiders' | 'levies' | 'trebuchets'
+  | ArmyAbilityTalent
   | 'bigCrew' | 'thrifty' | 'underpass' | 'fastWorks' | 'deepMines' | 'strongWalls' | 'frostTowers' | 'salvageCrews' | 'masterBuilder' | 'forwardBase' | 'steelworks'
 
 export type Talent = {
@@ -212,18 +214,37 @@ const SHARED: Readonly<Record<Exclude<Branch, 'hero'>, readonly Step[]>> = {
   ],
 }
 
-/** A Branch, as someone playing this hero has it. */
-export const stepsOf = (hero: HeroKind, branch: Branch): readonly Step[] => (branch === 'hero' ? HERO_TREES[hero] : SHARED[branch])
+/** The Army player's abilities, each a Step after so many of the others. */
+const ARMY_STEPS: readonly (Step & { after: number })[] = [
+  { after: 2, points: 1, options: [
+    { id: 'skyward', name: 'Shields skyward', about: 'W: Grunts and Shieldbearers raise their shields against shots from afar' },
+    { id: 'patchUp', name: 'Patch up', about: 'W: your Units get back part of their health' },
+  ] },
+  { after: 3, points: 1, options: [
+    { id: 'standFast', name: 'Stand fast', about: "E: Grunts, Giants and Shieldbearers can't be moved, and are hard to beat up close" },
+    { id: 'markTarget', name: 'Mark', about: 'E: one enemy takes more damage from your whole Team' },
+  ] },
+  { after: 5, points: 2, options: [
+    { id: 'volley', name: 'Volley', about: 'R: your Archers rain arrows on a circle' },
+    { id: 'breakthrough', name: 'Breakthrough', about: 'R: Giants or Outriders charge along a strip, and stun whoever is in it' },
+  ] },
+]
+const ARMY_WITH_ROLES: readonly Step[] = SHARED.army.flatMap((step, i) => [step, ...ARMY_STEPS.filter(({ after }) => after === i + 1)])
 
-type Found = { branch: Branch; step: number; talent: Talent; points: number; hero: HeroKind | null }
+/** A Branch, as someone playing this hero has it. With Roles, the Army's has its abilities as well. */
+export const stepsOf = (hero: HeroKind, branch: Branch, role: Branch | null = null): readonly Step[] =>
+  branch === 'hero' ? HERO_TREES[hero] : branch === 'army' && role !== null ? ARMY_WITH_ROLES : SHARED[branch]
+
+type Found = { branch: Branch; talent: Talent; points: number; hero: HeroKind | null }
 const FOUND = new Map<TalentId, Found>()
 const find = (branch: Branch, steps: readonly Step[], hero: HeroKind | null): void =>
-  steps.forEach(({ points, options }, step) => {
-    for (const talent of options) FOUND.set(talent.id, { branch, step, talent, points, hero })
+  steps.forEach(({ points, options }) => {
+    for (const talent of options) FOUND.set(talent.id, { branch, talent, points, hero })
   })
 for (const [hero, steps] of Object.entries(HERO_TREES)) find('hero', steps, hero as HeroKind)
 find('army', SHARED.army, null)
 find('engineer', SHARED.engineer, null)
+find('army', ARMY_STEPS, null)
 
 export const TALENT_IDS = [...FOUND.keys()]
 /** `hero` is whose it is, if it isn't everyone's. */

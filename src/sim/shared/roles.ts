@@ -20,7 +20,7 @@ const RULES: Readonly<Record<Order['type'], Rule>> = {
   gift: 'everyone', ask: 'everyone', askDefense: 'everyone', answer: 'everyone', unask: 'everyone',
   talent: 'everyone', train: 'everyone',
 
-  cast: { by: ['hero'], does: 'use abilities' },
+  cast: { by: ['hero', 'army'], does: 'use abilities' },
   buyGear: { by: ['hero'], does: 'buy items' },
   sellGear: { by: ['hero'], does: 'sell items' },
   pressGear: { by: ['hero'], does: 'use items' },

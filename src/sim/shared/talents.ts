@@ -2,7 +2,7 @@
 
 import type { HeroKind } from '../content/heroes.ts'
 import { kindOf, type BodyKind, type BuildingKind } from '../content/kinds.ts'
-import { BRANCH_NAMES, talentOf, type Branch, type TalentId } from '../content/talents.ts'
+import { BRANCH_NAMES, stepsOf, talentOf, type Branch, type TalentId } from '../content/talents.ts'
 import { whyNotYours, type Role } from './roles.ts'
 
 export type Picks = readonly TalentId[]
@@ -12,10 +12,12 @@ export const stepsIn = (picks: Picks, branch: Branch): number => picks.filter((i
 
 /** Why a Talent can't be bought now, or null. */
 export function whyNotBuy(hero: HeroKind, picks: Picks, points: number, id: TalentId, role: Role | null): string | null {
-  const { branch, step, talent, points: needed, hero: whose } = talentOf(id)
+  const { branch, talent, points: needed, hero: whose } = talentOf(id)
   if (whose !== null && whose !== hero) return "That's another hero's"
   const notYours = whyNotYours(role, { type: 'talent', talent: id })
   if (notYours) return notYours
+  const step = stepsOf(hero, branch, role).findIndex(({ options }) => options.some((it) => it.id === id))
+  if (step < 0) return `${talent.name} is only in a 3v3 with Roles`
   const done = stepsIn(picks, branch)
   if (step < done) return picks.includes(id) ? 'Already bought' : 'You chose the other one in this match'
   if (step > done) return `Buy the row above it in ${BRANCH_NAMES[branch]} first`

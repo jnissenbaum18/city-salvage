@@ -1,6 +1,7 @@
 // Who a Player's Champion can be: each has its own stats (content/kinds.ts), abilities, and Hero Branch.
 
 import type { AbilityKind, Loadout } from './abilities.ts'
+import { armyLoadout } from './army-abilities.ts'
 import type { BodyKind } from './kinds.ts'
 import type { Branch, TalentId } from './talents.ts'
 
@@ -45,7 +46,8 @@ export const HERO: Readonly<Record<HeroKind, Hero>> = {
 }
 
 /** What a Champion has, by its talents. */
-export function abilitiesFor(hero: HeroKind, picks: readonly TalentId[]): Loadout {
+export function abilitiesFor(hero: HeroKind, picks: readonly TalentId[], role: Branch | null): Loadout {
+  if (role === 'army') return armyLoadout(picks)
   const { q, w, e, r } = HERO[hero]
   return { q, w, e: e.find((id) => picks.includes(id)) ?? null, r: r.find((id) => picks.includes(id)) ?? null }
 }

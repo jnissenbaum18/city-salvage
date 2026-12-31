@@ -8,6 +8,7 @@ import type { GameMap } from './map/types.ts'
 import { startOf } from './shared/land.ts'
 import { applyOrder, movesChampion, orderKey, withoutOverruled, type Order } from './orders.ts'
 import { tickFlying } from './systems/abilities.ts'
+import { tickArmyAbilities } from './systems/army-abilities.ts'
 import { tickBehavior } from './systems/behavior.ts'
 import { finishSites, tickSelfRepair } from './systems/building.ts'
 import { tickChampions, tickMedics, tickRaiders } from './systems/champions.ts'
@@ -117,6 +118,7 @@ export function matchFrom(world: World): Match {
       setOff(world, trips)
       tickMovement(world)
       tickFlying(world)
+      tickArmyAbilities(world)
       tickRings(world)
       landHits(world)
       tickRelics(world)

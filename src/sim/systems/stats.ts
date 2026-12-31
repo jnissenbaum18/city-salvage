@@ -2,6 +2,7 @@
 
 import { TICKS_PER_SECOND, type Point, type TeamId } from '../basics.ts'
 import { ABILITIES } from '../content/abilities.ts'
+import { ARMY_ABILITIES } from '../content/army-abilities.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind } from '../content/kinds.ts'
 import type { Held } from '../content/gear.ts'
 import { TUNING } from '../content/tuning.ts'
@@ -110,10 +111,12 @@ export function rateOf(world: World, thing: Entity): number {
 }
 
 export function speedOf(world: World, body: Body): number {
-  if (body.stunUntil > world.tick) return 0
+  if (body.stunUntil > world.tick || body.under.standFast > world.tick || body.under.breakthrough > world.tick) return 0
   let now = body.team === null ? bodyOf(body.kind).speed : speedBy(strong(world, body, body.team))
   if (body.strideUntil > world.tick) now *= 1 + (effectOf(gearOf(world, body), 'stride')?.faster ?? 0)
   if (body.cryUntil > world.tick) now *= ABILITIES.warCry.haste
+  if (body.under.rush > world.tick) now *= ARMY_ABILITIES.rush.speed
+  if (body.under.skyward > world.tick) now *= ARMY_ABILITIES.skyward.speed
   if (body.slowUntil > world.tick) now *= TUNING.fight.slowedSpeed
   return now
 }

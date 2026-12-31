@@ -176,7 +176,7 @@ export function buyTalent(world: World, player: Player, id: TalentId): string | 
   if (why) return why
   player.points -= talentOf(id).points
   player.picks.push(id)
-  if (world.test === 'off') player.abilities = abilitiesFor(player.hero, player.picks)
+  if (world.test === 'off') player.abilities = abilitiesFor(player.hero, player.picks, player.role)
   refreshHealth(world, [...world.entities.values()].filter((thing) => thing.owner === player.id))
   const rules = TUNING.training
   const builders = id === 'bigCrew' ? rules.bigCrew : id === 'thrifty' ? rules.thrifty : id === 'masterBuilder' ? rules.masterBuilder : 0

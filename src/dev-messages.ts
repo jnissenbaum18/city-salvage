@@ -36,7 +36,7 @@ export type DevAct =
   /** Every talent, both of each pair, or none and the points back. */
   | { type: 'talents'; who: PlayerId[]; all: boolean }
   /** With both of a pair, which of the two that ability is. */
-  | { type: 'swap'; who: PlayerId[]; slot: 'e' | 'r' }
+  | { type: 'swap'; who: PlayerId[]; slot: 'w' | 'e' | 'r' }
   /** Gives one, in place of the last when they're full. With as many as they may have, it's taken away. */
   | { type: 'gear'; who: PlayerId[]; gear: GearId }
   /** Takes away the one in this place. Null is all of them. */
@@ -123,7 +123,7 @@ const ACTS: Parameters<typeof tagged<DevAct>>[0] = {
   level: { who, level: whole(1, 50) },
   teamLevel: { who, level: whole(1, 4) },
   talents: { who, all: yes },
-  swap: { who, slot: oneOf<'e' | 'r'>('e', 'r') },
+  swap: { who, slot: oneOf<'w' | 'e' | 'r'>('w', 'e', 'r') },
   gear: { who, gear: oneOf<GearId>(...GEAR_IDS) },
   dropGear: { who, at: orNull(whole(0, 20)) },
   upgrade: { who, kind: orNull(oneOf<UnitKind>(...UNIT_KINDS)), take: yes },
