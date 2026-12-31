@@ -5,7 +5,7 @@
 **Everything finished by 30 Dec is in `main`.** That's the first three parts of the 3v3 demo, listed under [Done](#done): the Hero's items, Relics, army upgrades, formations, a map that starts black, solid terrain, dev mode and Invite friends. Peter approved the merge on 30 Dec. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
 1. **Start from `main`.** The third part of the 3v3 demo is the newest thing in it: **3v3 Roles** in the Lobby (tickets 26, 27 and 28), where only the Hero has a Champion and Builders are the Engineer's hands, bigger maps where most resources have to be found, the new Shop, and team requests. **Not in it yet, on `dev-in-game`:** the Army player's abilities on Q, W, E and R ([ticket 66](https://github.com/jnissenbaum18/city-salvage/issues/66)). Peter has approved how the buttons look. Also there: finds on the map ([ticket 38](https://github.com/jnissenbaum18/city-salvage/issues/38)), whose look Peter has yet to judge. **Towers are James's to decide** ([ticket 42](https://github.com/jnissenbaum18/city-salvage/issues/42)) and work as in today's game. **Still open:** a whole match over the internet through Invite friends.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (850, about five to twenty minutes). Needs Node 22.18 or later.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (856, about five to twenty minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`, then http://localhost:8080. **To play with someone else,** press Invite friends in the Lobby for a link that works over the internet, or use `npm run host` on the same network. **To set up any situation:** Esc, Menu, Dev mode. Everyone in the match can use it.
 4. **Next: the 3v3 demo, one Role each.** Peter and James played together over the internet on 29 Dec, had a great time, and agreed on this. **Read [the plan](docs/feedback/2026-12-29-3v3-demo-plan.md), then take a ticket from [the milestone](https://github.com/jnissenbaum18/city-salvage/milestone/1)** that's assigned to the person you work for and isn't blocked. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
@@ -65,7 +65,11 @@ Ticket 26, 30 Dec, on `strict-roles`, then 27 and 28 on `no-champion`, which sta
 - **`stepsOf` takes the Role,** because the Army's tree has three more Steps with it.
 - **The row of four is in `client/army-abilities.ts`,** in the style of the Hero's. Peter wants to see its design before it's final.
 - **Claude's choices, not confirmed by Peter:** Stand fast lasts 5 seconds. Shields skyward gains 2% for each Shieldbearer, up to 10, and Patch up 3% for each Healer, up to 12. A Volley's circle is 130 pixels and gains 5 damage for each Archer past 8. Volley and Breakthrough do a tenth to buildings. A Breakthrough is 330 by 110 pixels, by those within 170 of each other. A Mark works at any distance on an enemy in sight, monsters included.
-- **The tree has 16 points and Levels give 14,** so the last Step (3 points) can't be reached together with all the others, and since Steps go in order nobody gets to it.
+- **With Roles there are 20 Levels, a talent point for each, and you may have both Talents of a row** (Peter, 30 Dec), but only one of a pair that puts an ability on W, E or R. A row still opens once you have one of the row above. Today's game is as it was: 14 points, one of each row.
+  - Level 20 takes the XP that 14 takes in today's game (`xp.levelWithRoles`). It's as strong as 14 is there, so each Level adds a little less health and damage (`shared/levels.ts`): Claude's choice.
+  - `mayHaveBoth` in `shared/talents.ts` says which rows are a choice of one.
+  - All that can be had costs 27 for Army, 18 for Engineer and 16 for every hero, so an Engineer or a Hero ends with points to spare until their trees grow.
+  - AI goes down its tree first, then buys what it left.
 - **AI** uses each in one plain situation (`src/ai/army-abilities.ts`), and steps out of a Volley it sees. It uses none against monsters.
 
 ### What team requests built
@@ -417,7 +421,7 @@ These are the numbered questions in the progress note. Build James's version, an
 
 | # | Question | Build this for now |
 |---|---|---|
-| 1 | Talent point budget | Costs as in the prototype: 11, 12 and 11, with 14 points at most |
+| 1 | Talent point budget | Costs as in the prototype: 11, 12 and 11, with 14 points at most. With Roles 20, and both of a row (Peter, 30 Dec) |
 | 3 | Multiply other XP numbers by 5 | Yes (Claude's suggestion, not explicitly confirmed by James) |
 | 4 | Fixed inputs and outputs on every factory building | Yes |
 | 5 | Single talents in the tree | Yes. Underpass and Salvage crews can't be skipped on the way down |

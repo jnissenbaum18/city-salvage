@@ -14,6 +14,7 @@ import { canStand } from '../../sim/map/terrain.ts'
 import { joinArmy } from '../../sim/systems/formations.ts'
 import { whyNotPlace } from '../../sim/shared/placement.ts'
 import { hasChampion } from '../../sim/shared/roles.ts'
+import { levelsFor } from '../../sim/shared/levels.ts'
 import { boughtOf } from '../../sim/shared/upgrades.ts'
 import { centreOf, indexOf, tilesOf, tileUnder, type Dir, type Tile } from '../../sim/shared/tiles.ts'
 import { seconds, landHits } from '../../sim/systems/combat.ts'
@@ -163,7 +164,7 @@ function setHero(world: World, player: Player, hero: HeroKind): void {
 }
 
 export function setLevel(world: World, player: Player, level: number): void {
-  const wanted = Math.min(TUNING.xp.level.most, level)
+  const wanted = Math.min(levelsFor(player.role).most, level)
   if (wanted > player.level) player.points += wanted - player.level
   player.level = wanted
   player.xp = 0

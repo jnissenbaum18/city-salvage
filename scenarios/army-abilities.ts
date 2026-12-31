@@ -11,10 +11,10 @@ import { SLOTS, type Slot } from '../src/sim/content/abilities.ts'
 import { ARMY_ABILITIES, ARMY_PAIRS, type ArmyAbility } from '../src/sim/content/army-abilities.ts'
 import type { BodyKind } from '../src/sim/content/kinds.ts'
 import { stepsOf } from '../src/sim/content/talents.ts'
-import { TUNING } from '../src/sim/content/tuning.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
+import { levelsFor } from '../src/sim/shared/levels.ts'
 import { whyNotBuy } from '../src/sim/shared/talents.ts'
 import { speedOf } from '../src/sim/systems/stats.ts'
 import { tickVision } from '../src/sim/systems/vision.ts'
@@ -109,10 +109,10 @@ export const armyAbilities: Scenarios = {
     check('and nothing happens to them', theirs.every((unit) => unit.under.rush === 0))
   },
 
-  'the three Steps are only in the tree with Roles: a choice of two each, 16 points in all': () => {
+  'the three Steps are only in the tree with Roles: a choice of two each, and 20 points reach the end': () => {
     const steps = stepsOf('champion', 'army', 'army')
-    same('points', steps.reduce((sum, { points }) => sum + points, 0), 16)
-    same('to earn', TUNING.xp.level.most, 14)
+    same('one of each Step', steps.reduce((sum, { points }) => sum + points, 0), 16)
+    same('to earn', levelsFor('army').most, 20)
     same('pairs', steps.flatMap(({ points, options }) => (options.some(({ id }) => id in ARMY_ABILITIES) ? [[points, ...options.map(({ id }) => id)]] : [])),
       [[1, 'skyward', 'patchUp'], [1, 'standFast', 'markTarget'], [2, 'volley', 'breakthrough']])
     same('today’s', stepsOf('champion', 'army').flatMap(({ options }) => options).filter(({ id }) => id in ARMY_ABILITIES), [])
