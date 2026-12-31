@@ -145,7 +145,7 @@ export const map: Scenarios = {
         places.add(key(near.find((node) => node.kind === 'rock')!))
         // as a Team would that has seen it all, for the first of each that the plan promises
         const site: Site = {
-          map: m, team: 0, player: 0 as PlayerId, picks: ['bigCrew'], role: null, teamLevel: 1, core, storages: [], champion: null,
+          map: m, team: 0, player: 0 as PlayerId, picks: ['bigCrew'], role: null, teamLevel: 1, core, storages: [], hands: [],
           explored: () => true, canSee: () => true, standingOn: () => null,
         }
         for (const kind of ['rock', 'iron', 'coal', 'gold'] as const) {

@@ -88,7 +88,7 @@ export const starting: Scenarios = {
   },
 
   'an Archer needs no talent and costs only gold, and that Step of the Army Branch is Giants alone': () => {
-    same('no talent', whyUntrainable([], 'archer'), null)
+    same('no talent', whyUntrainable([], 'archer', null), null)
     const { gold, ...goods } = priceOf([], 'archer')
     same('gold', gold, 45)
     check('no goods', Object.values(goods).every((many) => many === 0))

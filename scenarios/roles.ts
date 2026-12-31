@@ -11,17 +11,19 @@ import { createSelection } from '../src/client/selection.ts'
 import { placesToTrain } from '../src/client/training.ts'
 import type { DevAct } from '../src/dev-messages.ts'
 import { startMatch } from '../src/server/matches.ts'
-import { TEAMS, ticks, type EntityId, type PlayerId, type TeamId } from '../src/sim/basics.ts'
-import { bodyOf } from '../src/sim/content/kinds.ts'
-import { BRANCHES, stepsOf } from '../src/sim/content/talents.ts'
+import { TEAMS, ticks, type EntityId, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
+import { bodyOf, kindOf, type BodyKind } from '../src/sim/content/kinds.ts'
+import { BRANCHES, stepsOf, talentOf } from '../src/sim/content/talents.ts'
+import { TUNING } from '../src/sim/content/tuning.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
-import { whyNotYours, type Role } from '../src/sim/shared/roles.ts'
+import { inWordsOf, whyNotYours, type Role } from '../src/sim/shared/roles.ts'
+import { centreOf } from '../src/sim/shared/tiles.ts'
 import { startingRoom } from '../src/sim/shared/starting.ts'
 import { populationRoom, populationUsed } from '../src/sim/systems/stats.ts'
 import { putRelic } from '../src/sim/systems/relics.ts'
-import { addBody, createWorld, type PlayerSetup } from '../src/sim/world.ts'
+import { addBody, createWorld, type Body, type PlayerSetup, type World } from '../src/sim/world.ts'
 import { champion, check, person, put, same, startServer, steady, type Scenarios } from './harness.ts'
 import { yard } from './yard.ts'
 
@@ -45,6 +47,9 @@ function screen(it: ReturnType<typeof threes>, by: number) {
   const controls = createControls({ known: () => it.known(by), camera: createCamera(), motion: createMotion(), selection, send: (order) => void sent.push(order), say: (text) => void said.push(text) })
   return { sent, said, controls, selection }
 }
+
+/** One of Blue's Engineer's. */
+const builderAt = (world: World, at: Point): Body => addBody(world, 'builder', 0, ENGINEER as PlayerId, at)
 
 const HERE = { x: 500, y: 500 }
 const id = 999 as EntityId
@@ -177,51 +182,243 @@ export const roles: Scenarios = {
     same('nothing trains there', theirs.jobs.length, 0)
   },
 
-  'an Engineer builds the Towers that a Belt feeds, and nobody the one that needs nothing': () => {
+  'an Engineer builds every Tower, the plain one too, and nobody else builds any': () => {
     const it = threes()
     it.learn(ENGINEER, 'bigCrew')
     for (const good of ['stone', 'planks', 'iron', 'parts'] as const) it.world.teams[0].goods[good] = 60
-    const said = (kind: 'tower' | 'archerTower' | 'cannonTower', dy: number) => it.ask({ type: 'build', kind, first: it.spot(1, dy), dir: 0 }, ENGINEER)
+    const said = (kind: 'tower' | 'archerTower' | 'cannonTower', dy: number, by: number = ENGINEER) => it.ask({ type: 'build', kind, first: it.spot(1, dy), dir: 0 }, by)
     same('Archer Tower', said('archerTower', 0), [])
     same('Cannon Tower', said('cannonTower', 4), [])
-    same('Tower', said('tower', -4), ['With Roles, every Tower needs a Belt that brings it arrows or shells'])
+    same('Tower', said('tower', -4), [])
     const offered = offersFor(it.known(ENGINEER)).map(({ kind }) => kind)
-    same('and it isn’t in the menu', GROUPS.towers.kinds.filter((kind) => offered.includes(kind)), ['archerTower', 'cannonTower'])
+    same('all in the menu', GROUPS.towers.kinds.filter((kind) => !offered.includes(kind)), [])
+    for (const by of [HERO, ARMY]) check('not theirs', NOT_YOURS.test(said('tower', 8, by)[0]!))
   },
 
-  'with Roles only a Belt brings a Tower its arrows, and by hand they can only be taken out': () => {
+  'a Tower can be loaded by hand, by a Builder with Roles and a Champion without': () => {
+    for (const it of [threes(), yard()]) {
+      const by = it.world.players.size > 2 ? ENGINEER : 0
+      const tower = it.stand('archerTower', it.spot(3, 0), 0, by)
+      const beside = { x: tower.x, y: tower.y + 60 }
+      if (by) builderAt(it.world, beside)
+      else put(champion(it.world, 0), beside)
+      it.player(by).inventory = { arrow: 6 }
+      same('put in', it.ask({ type: 'trade', target: tower.id, item: 'arrow', count: 6, into: true }, by), [])
+      same('it has them', tower.stock.arrow, 6)
+    }
+  },
+
+  'only the Hero has a Champion, and nobody else’s ever comes': () => {
+    const world = createWorld(4, both())
+    const match = matchFrom(world)
+    const champions = () => [...world.entities.values()].filter((it) => it.shape === 'body' && bodyOf(it.kind).role === 'champion').map((it) => it.owner)
+    same('one a Team', champions(), [HERO, RED])
+    for (let i = 0; i < ticks(5); i++) match.tick()
+    same('still', champions(), [HERO, RED])
+    ROLES.forEach((role, player) => {
+      const view = match.view(player as PlayerId)
+      same(`${role}: its own`, view.you.champion !== null, role === 'hero')
+      same(`${role}: not waiting for one`, view.players[player]!.respawnAt, null)
+    })
+  },
+
+  'Army and Engineer earn XP with no Champion there, and spend their points': () => {
     const it = threes()
-    const tower = it.stand('archerTower', it.spot(3, 0), 0, ENGINEER)
-    put(champion(it.world, ENGINEER), { x: tower.x, y: tower.y + 60 })
-    it.player(ENGINEER).inventory = { arrow: 6 }
-    const why = ['Only a Belt can bring a Tower its arrows or shells']
-    same('put in', it.ask({ type: 'trade', target: tower.id, item: 'arrow', count: 6, into: true }, ENGINEER), why)
-    same('handed in', [...it.ask({ type: 'handIn', target: tower.id }, ENGINEER), ...it.ask({ type: 'stop' }, ENGINEER)], why)
-    same('it has none', tower.stock.arrow ?? 0, 0)
-    tower.stock.arrow = 3
-    same('taken out', it.ask({ type: 'trade', target: tower.id, item: 'arrow', count: 3, into: false }, ENGINEER), [])
-    same('all of it', it.player(ENGINEER).inventory.arrow, 9)
-    // the last tile of a line leads into it
-    it.stand('belt', it.spot(2, 0), 0, ENGINEER).carried = { item: 'arrow', since: 0, dir: 0, from: null }
-    it.run(3)
-    check('and a Belt brings them', (tower.stock.arrow ?? 0) > 0)
+    const foe = addBody(it.world, 'giant', 1, RED + 1 as PlayerId, { x: 900, y: 900 })
+    it.world.hits.push({ victim: foe.id, amount: 1e6, team: 0, player: HERO as PlayerId, by: it.player(HERO).champion!, byKind: 'champion' })
+    it.run(0.1)
+    const [hero, army, engineer] = [HERO, ARMY, ENGINEER].map((by) => it.player(by).xp)
+    check('an even share each', army! > 0 && Math.abs(army! - engineer!) < 1e-6 && hero! > army!)
+    it.player(ARMY).points = it.player(ENGINEER).points = 1
+    same('Army', it.ask({ type: 'talent', talent: 'drill' }, ARMY), [])
+    same('Engineer', it.ask({ type: 'talent', talent: 'thrifty' }, ENGINEER), [])
+    same('spent', [it.player(ARMY).points, it.player(ENGINEER).points], [0, 0])
   },
 
-  'in today’s match a Tower can still be loaded by hand': () => {
-    const it = yard()
-    const tower = it.stand('archerTower', it.spot(3, 0))
-    put(champion(it.world, 0), { x: tower.x, y: tower.y + 60 })
-    it.player().inventory = { arrow: 6 }
-    same('put in', it.ask({ type: 'trade', target: tower.id, item: 'arrow', count: 6, into: true }), [])
-    same('it has them', tower.stock.arrow, 6)
+  'an Army has its starting Units in hand from the first second, and picks them by number': () => {
+    const world = createWorld(4, both())
+    const match = matchFrom(world)
+    const known = () => knownFrom(match.view(ARMY as PlayerId), world.map)
+    const selection = createSelection()
+    const sent: Order[] = []
+    const controls = createControls({ known, camera: createCamera(), motion: createMotion(), selection, send: (order) => void sent.push(order), say: () => {} })
+    selection.update(known().view)
+    same('all ten', selection.ids().length, 10)
+    controls.startAttackMove()
+    controls.press({ x: 10, y: 10 }, false)
+    check('and they go', sent[0]?.type === 'attackMove' && sent[0].units?.length === 10)
+    selection.set([])
+    check('1 is everyone', controls.armyDigit(1) && selection.ids().length === 10)
+    check('2 is the Grunts', controls.armyDigit(2) && selection.ids().length > 0 && selection.ids().every((it) => world.entities.get(it)?.kind === 'grunt'))
+    selection.set([])
+    selection.update(known().view)
+    same('and nothing is picked again', selection.ids(), [])
+  },
+
+  'with nobody picked and no Champion, a click on the ground sends nothing': () => {
+    const it = threes()
+    for (const by of [ARMY, ENGINEER]) {
+      const { sent, controls } = screen(it, by)
+      controls.rightClick({ x: 0, y: 0 })
+      controls.minimapRightClick({ x: 600, y: 600 })
+      controls.stop()
+      controls.hold()
+      same('nothing', [sent, controls.meaning({ x: 0, y: 0 })], [[], null])
+    }
+  },
+
+  'with Roles too, a Team sees nothing where it has nobody': () => {
+    const it = threes()
+    const far = { x: it.world.map.width * it.world.map.tile / 2, y: 200 }
+    const tile = Math.floor(far.y / it.world.map.tile) * it.world.map.width + Math.floor(far.x / it.world.map.tile)
+    it.run(0.1)
+    for (const by of [ARMY, ENGINEER]) check('dark', !it.known(by).canSee(tile))
+    builderAt(it.world, far)
+    it.run(0.1)
+    for (const by of [HERO, ARMY, ENGINEER]) check('a Builder there shows it to all of them', it.known(by).canSee(tile))
+  },
+
+  'an Engineer begins with two Builders, trains more with no talent, and the first talent adds its own': () => {
+    const world = createWorld(4, both())
+    const count = () => [...world.entities.values()].filter((it) => it.kind === 'builder' && it.owner === ENGINEER).length
+    same('at the start', count(), TUNING.start.builders)
+    same('the Army has none', [...world.entities.values()].filter((it) => it.kind === 'builder' && it.owner === ARMY).length, 0)
+    const match = matchFrom(world)
+    match.send(ENGINEER as PlayerId, { type: 'train', kind: 'builder' })
+    match.tick()
+    same('one in training', match.view(ENGINEER as PlayerId).entities.flatMap((it) => it.inside?.jobs ?? []).map(({ kind }) => kind), ['builder'])
+    match.send(ENGINEER as PlayerId, { type: 'talent', talent: 'bigCrew' })
+    match.tick()
+    same('and the talent’s', count(), TUNING.start.builders + TUNING.training.bigCrew)
+    check('without Roles they still need the talent', yard().ask({ type: 'train', kind: 'builder' })[0]!.includes('first Engineer talent'))
+  },
+
+  'with no Builders left the next one is free, and only that one': () => {
+    const it = threes()
+    const engineer = it.player(ENGINEER)
+    const price = () => offersFor(it.known(ENGINEER)).find(({ kind }) => kind === 'builder')!.price.gold
+    engineer.gold = 0
+    same('shown as free', price(), 0)
+    same('trained', it.ask({ type: 'train', kind: 'builder' }, ENGINEER), [])
+    check('the second is not', price() > 0 && it.ask({ type: 'train', kind: 'builder' }, ENGINEER)[0]!.startsWith('Not enough gold'))
+    const core = it.world.entities.get(it.world.teams[0].core)!
+    const { gold } = engineer
+    if (core.shape === 'building') it.ask({ type: 'untrain', from: core.id, job: core.jobs[0]!.id }, ENGINEER)
+    check('cancelling pays nothing', engineer.gold - gold < 1)
+    it.ask({ type: 'train', kind: 'builder' }, ENGINEER)
+    it.run(12)
+    same('there', it.known(ENGINEER).builders.length, 1)
+    check('and the next is paid for', price() > 0)
+  },
+
+  'a building goes to the Builders picked, or else to the nearest free one, and the others stay free': () => {
+    const it = threes()
+    const [near, far] = [it.spot(3, 0), it.spot(3, 6)].map((spot) => builderAt(it.world, centreOf(it.world.map, 'belt', spot)))
+    const place = (dy: number, units?: EntityId[]) => {
+      same('taken', it.ask({ type: 'build', kind: 'house', first: it.spot(5, dy), dir: 0, ...(units && { units }) }, ENGINEER), [])
+      return it.at(it.spot(5, dy))!
+    }
+    const first = place(0)
+    same('the nearest', [near!.job, far!.job], [first.id, null])
+    it.run(1)
+    same('the other is left free', far!.job, null)
+    const second = place(-4)
+    same('then the one that’s free', [near!.job, far!.job], [first.id, second.id])
+    const third = place(4)
+    same('with none free it waits', [near!.job, far!.job], [first.id, second.id])
+    it.run(40)
+    check('and all get built', [first, second, third].every((site) => site.built >= 1))
+    const fourth = place(8, [near!.id, far!.id])
+    same('those picked', [near!.job, far!.job], [fourth.id, fourth.id])
+  },
+
+  'Builders repair what an Engineer points at, and put Wreckage right': () => {
+    const it = threes()
+    const builder = builderAt(it.world, centreOf(it.world.map, 'belt', it.spot(1, 0)))
+    const house = it.stand('house', it.spot(4, 0), 0, ENGINEER)
+    // too little for them to see to by themselves
+    house.health = house.maxHealth * 0.97
+    it.run(1)
+    same('left alone', builder.job, null)
+    it.ask({ type: 'work', target: house.id }, ENGINEER)
+    it.run(5)
+    check('whole', house.health > house.maxHealth - 1e-6)
+    it.world.hits.push({ victim: house.id, amount: 1e6, team: 1, player: null, by: it.world.teams[1].core, byKind: 'core' })
+    it.run(0.1)
+    const [wreck] = it.world.wrecks.values()
+    same('repair', it.ask({ type: 'repair', targets: [wreck!.id], units: [builder.id] }, ENGINEER), [])
+    it.run(20)
+    same('stands again', it.at(it.spot(4, 0))?.built, 1)
+  },
+
+  'a Builder carries for the Engineer, into the one Backpack, and goes back to where it was': () => {
+    const it = threes()
+    const builder = builderAt(it.world, { ...centreOf(it.world.map, 'belt', it.spot(8, 0)) })
+    const was = { x: builder.x, y: builder.y }
+    const heap = centreOf(it.world.map, 'belt', it.spot(8, 6))
+    const tile = it.spot(8, 6).y * it.world.map.width + it.spot(8, 6).x
+    it.world.lying.set(tile, Array.from({ length: 25 }, () => 'stone'))
+    same('sent', it.ask({ type: 'pickUp', to: heap }, ENGINEER), [])
+    it.run(6)
+    same('as many as the Backpack holds', [it.player(ENGINEER).inventory.stone, it.world.lying.get(tile)?.length], [TUNING.inventory.holds, 25 - TUNING.inventory.holds])
+    const { stone } = it.world.teams[0].goods
+    it.ask({ type: 'handIn', target: it.world.teams[0].core }, ENGINEER)
+    it.run(8)
+    same('home', [it.player(ENGINEER).inventory, it.world.teams[0].goods.stone - stone], [{}, TUNING.inventory.holds])
+    it.run(8)
+    check('back where it was', Math.hypot(builder.x - was.x, builder.y - was.y) < 40)
+    it.ask({ type: 'move', to: heap, units: [builder.id] }, ENGINEER)
+    it.run(10)
+    check('and it stays where it’s sent', Math.hypot(builder.x - heap.x, builder.y - heap.y) < 40)
+  },
+
+  'taking out and putting in is done by whichever Builder is there': () => {
+    const it = threes()
+    const core = it.world.entities.get(it.world.teams[0].core)!
+    const away = builderAt(it.world, { x: core.x + 700, y: core.y })
+    const there = builderAt(it.world, { x: core.x + 90, y: core.y })
+    it.world.teams[0].goods.stone = 30
+    it.ask({ type: 'trade', target: core.id, item: 'stone', count: 5, into: false }, ENGINEER)
+    same('at once, and nobody walks', [it.player(ENGINEER).inventory.stone, away.task.do, there.task.do], [5, 'idle', 'idle'])
+  },
+
+  'an Engineer’s Walls are made beside a Builder at the Core, and set down near any Builder': () => {
+    const it = threes()
+    const wall = (dx: number) => it.ask({ type: 'build', kind: 'wall', first: it.spot(dx, 0), dir: 0 }, ENGINEER)
+    const make: Order = { type: 'make', kind: 'wall', count: 2 }
+    same('with none', it.ask(make, ENGINEER), ['You have no Builders. Train one at your Core'])
+    const builder = builderAt(it.world, centreOf(it.world.map, 'belt', it.spot(1, 0)))
+    it.world.teams[0].goods.stone = 40
+    same('made', it.ask(make, ENGINEER), [])
+    same('two', it.player(ENGINEER).inventory.wall, 2)
+    same('too far', wall(14), ['Too far from your Builders'])
+    put(builder, centreOf(it.world.map, 'belt', it.spot(12, 0)))
+    it.run(0.1)
+    same('near one', wall(14), [])
+    same('one left', it.player(ENGINEER).inventory.wall, 1)
+  },
+
+  'Forward base is round an Engineer’s Builders, and what it says of Champions names them': () => {
+    const it = threes()
+    it.learn(ENGINEER, 'bigCrew', 'forwardBase')
+    it.world.teams[0].goods.stone = 60
+    const at = it.spot(40, 0)
+    const tower = () => it.ask({ type: 'build', kind: 'tower', first: at, dir: 0 }, ENGINEER)
+    check('nobody there', tower().length === 1)
+    builderAt(it.world, centreOf(it.world.map, 'belt', { x: at.x - 3, y: at.y }))
+    it.run(0.1)
+    same('with a Builder there', tower(), [])
+    const { about } = talentOf('forwardBase').talent
+    check('its text', inWordsOf('engineer', about).includes('one of your Builders') && !inWordsOf('engineer', about).includes('Champion') && inWordsOf(null, about) === about)
   },
 
   'only a Hero picks up a Relic': () => {
     for (const [role, player] of [['hero', HERO], ['army', ARMY], ['engineer', ENGINEER]] as const) {
       const it = threes()
-      const me = champion(it.world, player)
-      put(me, { x: me.x + 200, y: me.y })
-      putRelic(it.world, 'weak', me)
+      const at = { x: 900, y: 900 }
+      if (role === 'hero') put(champion(it.world, HERO), at)
+      else addBody(it.world, role === 'army' ? 'grunt' : 'builder', 0, player as PlayerId, at)
+      putRelic(it.world, 'weak', at)
       it.run(12)
       same(role, it.player(player).gear.length, role === 'hero' ? 1 : 0)
     }
@@ -253,7 +450,7 @@ export const roles: Scenarios = {
       const offers = offersFor(known)
       same(`${role}: builds`, offers.some(({ menu }) => menu === 'build'), role === 'engineer')
       same(`${role}: trains`, [offers.some(({ kind }) => kind === 'grunt'), offers.some(({ kind }) => kind === 'builder')], [role === 'army', role === 'engineer'])
-      for (const { do: act } of nextSteps(known)) check(`${role} isn't told to do another's job`, 'place' in act ? role === 'engineer' : 'train' in act ? role === 'army' : true)
+      for (const { do: act } of nextSteps(known)) check(`${role} isn't told to do another's job`, 'place' in act ? role === 'engineer' : 'train' in act ? role === (act.train === 'builder' ? 'engineer' : 'army') : true)
     })
   },
 
@@ -373,6 +570,24 @@ export const roles: Scenarios = {
     }
   },
 
+  'an Engineer that is AI, with no gold, trains another when it has lost all its Builders': () => {
+    const setup = both(true).map((it) => ({ ...it, lean: it.role! }))
+    const world = createWorld(6, setup)
+    const match = withComputers(matchFrom(world), setup, 'normal', 5)
+    const builders = () => [...world.entities.values()].filter((it) => it.kind === 'builder' && it.owner === ENGINEER)
+    for (const { id } of builders()) world.entities.delete(id)
+    world.players.get(ENGINEER as PlayerId)!.gold = 0
+    for (let i = 0; i < ticks(20); i++) match.tick()
+    check('back', builders().length > 0)
+  },
+
+  'dev mode gives nobody a Champion but a Hero': () => {
+    const world = createWorld(5, both())
+    const match = steady(world)
+    match.dev.act(HERO as PlayerId, { type: 'bring', who: [HERO, ARMY, ENGINEER] as PlayerId[], to: { x: 700, y: 700 } })
+    same('only the Hero', [HERO, ARMY, ENGINEER].map((by) => world.players.get(by as PlayerId)!.champion !== null), [true, false, false])
+  },
+
   'six computer players with Roles keep a match going, and none is refused for its Role': () => {
     const match = startMatch(5, 5, [...trio(0, true), ...trio(1, true)].map((it) => ({ ...it, hero: null, lean: it.role! })), { test: 'off', difficulty: 'normal', roles: false })
     const refused: string[] = []
@@ -387,7 +602,8 @@ export const roles: Scenarios = {
       check(`${team}: a base`, own(2, (kind) => ['goldMine', 'barracks', 'quarry'].includes(kind)) >= 3)
       const players = views[0]!.players.filter((player) => player.team === team)
       players.forEach(({ role, picks }) => check(`${role} buys its own talents: ${picks}`, picks.length > 0 && picks.every((talent) => whyNotYours(role, { type: 'talent', talent }) === null)))
-      same('nobody has a plain Tower', views[0]!.entities.filter((it) => it.kind === 'tower').length, 0)
+      check('Towers', own(2, (kind) => kind === 'tower') > 0)
+      same('no Champion but the Hero’s', views[0]!.entities.filter((it) => it.team === team && it.owner !== team * 3 && kindOf(it.kind).shape === 'body' && bodyOf(it.kind as BodyKind).role === 'champion').length, 0)
       check(`${team}: an army`, own(1, (kind) => ['grunt', 'archer', 'giant', 'outrider', 'shieldbearer', 'healer', 'catapult'].includes(kind)) > 0 || views[1]!.you.population > 0)
       check('only the Army has Units', views[1]!.entities.every((it) => it.team !== team || it.owner === null || !['grunt', 'archer', 'giant'].includes(it.kind) || it.owner === team * 3 + 1))
     }

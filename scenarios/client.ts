@@ -279,7 +279,7 @@ export const client: Scenarios = {
 
   'Esc cancels the nearest thing, and with nothing to cancel it is left for the Menu': () => {
     const { controls, selection, world, more } = pointing()
-    const champion = world.players.get(BLUE)!.champion
+    const champion = world.players.get(BLUE)!.champion!
     selection.set([])
     same('nothing open or picked', controls.cancel(), false)
     selection.set([champion])
@@ -534,14 +534,14 @@ export const client: Scenarios = {
     check('a rock: they go beside it, and it says where', press(rock)[0] === 'move' && Math.hypot(controls.mark()!.at.x - rock.x, controls.mark()!.at.y - rock.y) > world.map.tile)
     selection.set([builder.id])
     same('a Builder at an enemy', press(foe), ['attack', true, foe.id, 0])
-    selection.set([world.players.get(BLUE)!.champion])
+    selection.set([world.players.get(BLUE)!.champion!])
     same('a building that needs work', press(hurt), ['act', false, hurt.id, 1])
   },
 
   'pointing promises just what the click then does': () => {
     const { controls, selection, world, hero, more, builder, camera, sent } = pointing()
     const random = createRandom(5)
-    const champion = world.players.get(BLUE)!.champion
+    const champion = world.players.get(BLUE)!.champion!
     for (const chosen of [[], [champion], [hero.id], [builder.id], [champion, builder.id, ...more.map(({ id }) => id)]]) {
       selection.set(chosen)
       for (let i = 0; i < 40; i++) {
@@ -606,7 +606,7 @@ export const client: Scenarios = {
   'every answer to a right-click draws every kind of Order in the frame of the press': () => {
     const it = pointing()
     const { controls, selection, hero, more, builder, foe, hurt, rock, open, on, motion, world } = it
-    const champion = world.players.get(BLUE)!.champion
+    const champion = world.players.get(BLUE)!.champion!
     let drawn = 0
     const g = new Proxy({} as Record<string, unknown>, {
       get: (of, name) => of[String(name)] ?? (() => { if (name === 'stroke' || name === 'fill') drawn++ }),

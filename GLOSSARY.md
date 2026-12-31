@@ -15,7 +15,7 @@ One to five Players sharing a Core, base, Goods, team level and vision.
 _Avoid_: Crew, side, Party
 
 **Champion**:
-A Player's single character in a match, with four abilities. It respawns at the Core.
+A Player's single character in a match, with four abilities. It respawns at the Core. With Roles, only the Hero player has one.
 _Avoid_: avatar
 
 **Hero**:
@@ -23,7 +23,7 @@ Who a Champion is: Captain, Bulwark, Longshot, Mender or Tinker. Picked in the L
 _Avoid_: class, character
 
 **Role**:
-The one part of the game a Player has in a 3v3 with strict Roles: Hero, Army or Engineer. It says which Orders they may give, and which Branch they buy from. In a match without Roles, anyone does anything. In the end only the Hero player will have a Champion: for now all three do.
+The one part of the game a Player has in a 3v3 with strict Roles: Hero, Army or Engineer. It says which Orders they may give, and which Branch they buy from. In a match without Roles, anyone does anything. Only the Hero has a Champion. The Army has the army, and the Engineer has Builders.
 _Avoid_: Class, Branch (that's a talent tree)
 
 **Barrier**:
@@ -133,7 +133,7 @@ A Grunt, Giant, Archer, Outrider, Shieldbearer, Healer, Catapult or Trebuchet. T
 _Avoid_: Troop, bot
 
 **Builder**:
-A Unit that builds and repairs by itself for the whole Team, and can't fight.
+A Unit that builds and repairs by itself for the whole Team, and can't fight. With Roles they're all the Engineer's, and do for them what a Champion does by hand: carry, pick up and set down.
 _Avoid_: Worker, Engineer (that's the Branch)
 
 **Population**:
@@ -227,7 +227,7 @@ A factory building's fixed input or output tile.
 _Avoid_: Socket, slot
 
 **Tower**:
-The free-firing defense. It doesn't include the Archer Tower: name both when a rule covers both. There's none in a 3v3 with Roles.
+The free-firing defense. It doesn't include the Archer Tower: name both when a rule covers both. With Roles only the Engineer builds one.
 _Avoid_: Turret
 
 **Archer Tower**:
@@ -247,11 +247,11 @@ What a Player carries: up to 20 Items, from what they removed, picked up, made o
 _Avoid_: Inventory (only the code still calls it that), cargo, bag
 
 **Trade**:
-A Champion moving chosen Items between its Backpack and one of its Team's buildings, whoever owns it.
+A Champion, or an Engineer's Builder with Roles, moving chosen Items between the Backpack and one of its Team's buildings, whoever owns it.
 _Avoid_: Gift (that's gold), loot
 
 **Wall**:
-A building that's carried as an Item: **made** of stone beside a Core or Storage, **set down** near its Champion, and **taken up** again.
+A building that's carried as an Item: **made** of stone beside a Core or Storage, **set down** near its Champion, or an Engineer's Builders with Roles, and **taken up** again.
 _Avoid_: crafted, dropped
 
 **Wreckage**:

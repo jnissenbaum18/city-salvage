@@ -206,7 +206,7 @@ export const factory: Scenarios = {
   "an inventory outlives its Champion": () => {
     const it = yard()
     it.player().inventory = { rock: 6 }
-    it.world.hits.push({ victim: it.player().champion, amount: 1e6, team: 1, player: null, by: it.world.teams[1].core, byKind: 'core' })
+    it.world.hits.push({ victim: it.player().champion!, amount: 1e6, team: 1, player: null, by: it.world.teams[1].core, byKind: 'core' })
     it.match.tick()
     check('down', it.player().respawnAt !== null)
     it.run(12)
