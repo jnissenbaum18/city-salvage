@@ -60,6 +60,8 @@ export type Mind = {
   saving: Price | null
   /** A place to go so that it can build there. */
   visit: Point | null
+  /** With Roles, the Engineer's Builder that's out to see something, and where. */
+  walks: { id: EntityId; to: Point } | null
   /** There's something it could buy, and it isn't beside its Core. */
   shops: boolean
   out: Set<EntityId>
@@ -92,6 +94,7 @@ export function createMind(id: PlayerId, random: Random, lean: Branch, pace: num
     pendingUntil: 0,
     saving: null,
     visit: null,
+    walks: null,
     shops: false,
     out: new Set(),
     monster: false,

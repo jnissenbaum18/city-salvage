@@ -10,7 +10,7 @@ import { UNIT_KINDS, type UnitKind } from '../sim/content/upgrades.ts'
 import { areaCentre } from '../sim/map/shape.ts'
 import type { MapNode } from '../sim/map/types.ts'
 import { whyNotPlace } from '../sim/shared/placement.ts'
-import { addPrice, priced, priceOf, repairPrice, whyShort, type Price } from '../sim/shared/prices.ts'
+import { addPrice, priced, priceOf, repairPrice, trainingPrice, whyShort, type Price } from '../sim/shared/prices.ts'
 import type { GearId } from '../sim/content/gear.ts'
 import { dealFor, goalFor, nextToward, shopperFrom, whyNoPlace, whyNotGear, type Shopper } from '../sim/shared/shop.ts'
 import { mayDo, trainsAt, type Role } from '../sim/shared/roles.ts'
@@ -109,7 +109,7 @@ export function buildBase(look: Look): Price | null {
   }
   if (view.tick < mind.planAt) return mind.saving
   if (mind.team.lead === you.player) {
-    const wreck = view.wrecks.find((it) => it.team === you.team && tilesOf(areaOf(known.map, it.kind, it)).every((tile) => known.canSee(indexOf(known.map, tile))) && !whyLocked(me.picks, it.kind, me.role) && !whyShort(you.gold, base, repairPrice(me.picks, it.kind)))
+    const wreck = view.wrecks.find((it) => it.team === you.team && tilesOf(areaOf(known.map, it.kind, it)).every((tile) => known.canSee(indexOf(known.map, tile))) && !whyLocked(me.picks, it.kind) && !whyShort(you.gold, base, repairPrice(me.picks, it.kind)))
     if (wreck) {
       send({ type: 'repair', targets: [wreck.id] })
       mind.planAt = view.tick + ticks(AI.planEvery)
@@ -216,8 +216,6 @@ function nextWish(look: Look): Wish | null {
   const place = mates.findIndex((player) => player.id === you.player)
   const lead = mind.team.lead === you.player
   const engineer = stepsIn(me.picks, 'engineer') > 0
-  // with Roles there are only those that a Belt feeds
-  const plainTowers = !whyLocked(me.picks, 'tower', me.role)
   const single = (kind: BuildingKind, at: Point, kept: ReadonlySet<number> = clear): Wish | null => {
     const first = openSpot(atlas, kind, at, kept)
     return first ? { is: 'single', kind, first } : null
@@ -290,7 +288,7 @@ function nextWish(look: Look): Wish | null {
     for (const [digger, refinery, nodeKind] of [['quarry', 'masonry', 'rock'], ['lumberCamp', 'sawmill', 'forest']] as const) {
       if (count(digger) > 0) continue
       // a Tower comes between the two lines
-      if (digger === 'lumberCamp' && plainTowers && count('tower') === 0 && view.base.stone >= 20) break
+      if (digger === 'lumberCamp' && count('tower') === 0 && view.base.stone >= 20) break
       const nodes = nodesByDistance(atlas, atlas.core, (node) => node.kind === nodeKind && distance(areaCentre(map, node), atlas.core) <= near)
       for (const node of nodes) {
         const works = search(`${digger} ${node.x} ${node.y}`, () => planDigger(atlas, digger, node, refinery))
@@ -301,7 +299,7 @@ function nextWish(look: Look): Wish | null {
     }
   }
   const towers = count('tower')
-  if (plainTowers && towers < Math.min(AI.build.mostTowers, Math.floor(seconds / AI.build.towerEvery) + 1) && view.base.stone >= priceOf(me.picks, 'tower').stone) {
+  if (towers < Math.min(AI.build.mostTowers, Math.floor(seconds / AI.build.towerEvery) + 1) && view.base.stone >= priceOf(me.picks, 'tower').stone) {
     const [ahead, aside] = TOWERS_AT[towers]!
     const wish = single('tower', fromHome(atlas, ahead, aside))
     if (wish) return wish
@@ -337,7 +335,7 @@ function nextWish(look: Look): Wish | null {
     for (const kind of ['fletcher', 'siegeWorks', 'gearworks', 'weaponsmith', 'steelworks', 'armorer', 'shellworks'] as const) {
       // siege parts are only for those who can use them
       if (kind === 'siegeWorks' && !mates.some(({ picks }) => picks.includes('catapults') || picks.includes('trebuchets'))) continue
-      if (count(kind) || whyLocked(me.picks, kind, me.role) || whyShort(you.gold, view.base, priceOf(me.picks, kind))) continue
+      if (count(kind) || whyLocked(me.picks, kind) || whyShort(you.gold, view.base, priceOf(me.picks, kind))) continue
       if (kind === 'shellworks' && count('cannonTower') === 0) {
         if (!count('smelter') || whyShort(you.gold, view.base, priceOf(me.picks, 'cannonTower'))) continue
         const spot = single('cannonTower', fromHome(atlas, 230, place % 2 ? 60 : -60))
@@ -431,15 +429,14 @@ export function buyUpgrades({ known, send, army }: Look, saving: Price | null): 
   if (may.length) send({ type: 'upgrade', kind: may.reduce((best, kind) => (size(kind) > size(best) ? kind : best)) })
 }
 
-/** With Roles, for an Engineer: a few Builders, so that the base goes up without its Champion. */
-export function trainBuilders({ known, mine, send }: Look): void {
+/** With Roles, for an Engineer: in the place of those it has lost. */
+export function trainBuilders({ known, send }: Look): void {
+  const { me } = known
   const { you, base } = known.view
   const core = known.buildings.find((it) => it.kind === 'core' && it.team === you.team)
-  const waiting = core?.seen?.inside?.jobs.filter((job) => job.by === you.player).length ?? 0
-  const has = mine.filter((it) => it.kind === 'builder').length
-  // the first Gold Mine pays for them
-  if (!core || has + waiting >= AI.build.builders || !known.buildings.some((it) => it.kind === 'goldMine' && it.owner === you.player)) return
-  if (!whyUntrainable(known.me.picks, 'builder') && !whyShort(you.gold, base, priceOf(known.me.picks, 'builder'))) send({ type: 'train', kind: 'builder', at: core.id })
+  const has = known.builders.length + known.training
+  if (!core || has >= AI.build.builders) return
+  if (!whyUntrainable(me.picks, 'builder', me.role) && !whyShort(you.gold, base, trainingPrice(me.role, me.picks, 'builder', you.upgrades, has))) send({ type: 'train', kind: 'builder', at: core.id })
 }
 
 /** Trains with what isn't being saved. */
@@ -461,7 +458,7 @@ export function trainUnits({ known, seconds, send, army }: Look, saving: Price |
     // not before there's a base worth breaking, and an army to go with it
     if (kind === 'trebuchet' && (seconds < AI.army.siegeFrom || army.length < AI.army.siegeWith)) continue
     const most = kind === 'trebuchet' && seconds > AI.army.siegeLate.after ? AI.army.siegeLate.share : share
-    if (whyUntrainable(known.me.picks, kind) || army.filter((unit) => unit.kind === kind).length >= army.length * most + least) continue
+    if (whyUntrainable(known.me.picks, kind, known.me.role) || army.filter((unit) => unit.kind === kind).length >= army.length * most + least) continue
     if ((bodyOf(kind).population ?? 0) > room) continue
     // at the Core it never waits behind anyone, so that a person isn't far down the queue
     const at = open ?? (core && !queue(core).some((job) => job.kind === kind) ? core : null)

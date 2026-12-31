@@ -1,4 +1,4 @@
-// Where a computer player's Champion goes to see what nobody on its Team has: home's surroundings first, then the rest of its side.
+// Where a computer player's Champion, or with Roles its Engineer's Builder, goes to see what nobody on its Team has: home's surroundings first, then the rest of its side.
 
 import { distance, type Point } from '../sim/basics.ts'
 import { areaCentre, worldSize } from '../sim/map/shape.ts'

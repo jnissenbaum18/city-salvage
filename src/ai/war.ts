@@ -8,7 +8,7 @@ import { buildingOf, kindOf } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre, worldSize } from '../sim/map/shape.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
-import { mayDo, takesRelics } from '../sim/shared/roles.ts'
+import { hasChampion, mayDo, takesRelics } from '../sim/shared/roles.ts'
 import type { Seen } from '../sim/view.ts'
 import { fromHome } from './atlas.ts'
 import { breaksBases, isChampion, useAbilities, useGear } from './heroes.ts'
@@ -166,8 +166,8 @@ export function commandArmy(look: Look): void {
   const big = rules.bigMonster
   const middle = { x: (known.map.width * known.map.tile) / 2, y: (known.map.height * known.map.tile) / 2 }
   const hunts =
-    known.view.bigMonster.here && !threat && !meet && !home && !outing.length && known.champion !== null &&
-    known.champion.health > known.champion.maxHealth * big.healthy &&
+    known.view.bigMonster.here && !threat && !meet && !home && !outing.length &&
+    (!hasChampion(known.me.role) || (known.champion !== null && known.champion.health > known.champion.maxHealth * big.healthy)) &&
     strength >= big.base + big.each * known.view.bigMonster.fallen + mind.wary
   if (hunts && !joins) {
     if (!war) team.war = { id: ++team.wars, until: seconds + rules.warLasts, at: middle }

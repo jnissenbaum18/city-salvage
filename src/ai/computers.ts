@@ -9,10 +9,11 @@ import type { Match } from '../sim/match.ts'
 import type { View } from '../sim/view.ts'
 import { createRandom } from '../sim/random.ts'
 import { knownFrom } from '../sim/shared/known.ts'
-import { leadsUnits, mayDo, whyNotYours, type Role } from '../sim/shared/roles.ts'
+import { hasChampion, leadsUnits, mayDo, whyNotYours, type Role } from '../sim/shared/roles.ts'
 import { stepsIn } from '../sim/shared/talents.ts'
 import { atlasOf } from './atlas.ts'
 import { buildBase, buyAtShop, buyTalents, buyUpgrades, trainBuilders, trainUnits } from './base.ts'
+import { commandBuilders } from './builders.ts'
 import { createMind, createTeamMind, lookAround, type Mind, type TeamMind } from './mind.ts'
 import { AI, DIFFICULTY } from './tuning.ts'
 import { commandArmy, commandChampion } from './war.ts'
@@ -126,7 +127,8 @@ export function withComputers(
       buyUpgrades(look, keeping)
       commandArmy(look)
     }
-    commandChampion(look)
+    if (hasChampion(role)) commandChampion(look)
+    else if (role === 'engineer') commandBuilders(look)
   }
 
   return {
