@@ -3,6 +3,7 @@
 import { listOf, number, object, oneOf, orNull, tagged, text, whole, type Check } from './checks.ts'
 import type { Numbers } from './dev-numbers.ts'
 import type { EntityId, PlayerId, Point, TeamId } from './sim/basics.ts'
+import { FIND_HOLDS, type FindHolds } from './sim/content/finds.ts'
 import { GEAR_IDS, type GearId } from './sim/content/gear.ts'
 import { HEROES, type HeroKind } from './sim/content/heroes.ts'
 import { RELIC_KINDS, type RelicKind } from './sim/content/relics.ts'
@@ -45,6 +46,9 @@ export type DevAct =
   | { type: 'upgrade'; who: PlayerId[]; kind: UnitKind | null; take: boolean }
   /** Puts one on the ground, or the strong one into their Teams' Cores or out of them. */
   | { type: 'relic'; kind: RelicKind; to: Point }
+  | { type: 'find'; holds: FindHolds; to: Point }
+  /** The next one lands now. */
+  | { type: 'bigFind' }
   | { type: 'coreRelic'; who: PlayerId[]; has: boolean }
   /** Every ability, and whatever Gear waits for, can be used at once: now, or all the time. */
   | { type: 'ready'; who: PlayerId[] }
@@ -128,6 +132,8 @@ const ACTS: Parameters<typeof tagged<DevAct>>[0] = {
   dropGear: { who, at: orNull(whole(0, 20)) },
   upgrade: { who, kind: orNull(oneOf<UnitKind>(...UNIT_KINDS)), take: yes },
   relic: { kind: oneOf<RelicKind>(...RELIC_KINDS), to: point },
+  find: { holds: oneOf<FindHolds>(...FIND_HOLDS), to: point },
+  bigFind: {},
   coreRelic: { who, has: yes },
   ready: { who },
   quick: { who, on: yes },
