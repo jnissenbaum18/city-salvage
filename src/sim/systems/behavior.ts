@@ -24,6 +24,7 @@ import { footprint, groundFor, type Body, type Building, type Entity, type World
 import { canWorkOn, findJob, nearestSite, needsWork, workOn } from './building.ts'
 import { inReach, isEnemy, keepsToItself, strike } from './combat.ts'
 import { gapTo, SAME, snap, wins } from './geometry.ts'
+import { hasRole, isBuilder } from './hands.ts'
 import { handIn, pickUp, reachesInto, trade } from './inventory.ts'
 import { halt, type Trip } from './movement.ts'
 import { staysForRelic } from './relics.ts'
@@ -188,10 +189,12 @@ type Errands = Extract<Body['task'], { do: 'work' | 'handIn' | 'trade' | 'pickUp
 
 function doErrand(world: World, body: Body, team: TeamId, task: Errands, trips: Trip[]): void {
   const owner = world.players.get(body.owner!)!
+  // a Builder goes back to where it was
+  const done = (): void => settle(world, body, isBuilder(body) ? body.post : body)
   if (task.do === 'pickUp') {
     if (distance(body, task.to) <= TUNING.inventory.reach / 2 || (body.errand === 'task' && !body.destination)) {
       pickUp(world, owner, body)
-      settle(world, body)
+      done()
     } else {
       goTo(world, body, task.to, 'task', `pick${body.id}`, trips)
     }
@@ -208,18 +211,18 @@ function doErrand(world: World, body: Body, team: TeamId, task: Errands, trips: 
     }
   }
   if (!building) {
-    settle(world, body)
+    done()
     return
   }
   if (task.do === 'trade' ? reachesInto(world, body, building) : canWorkOn(world, body, building)) {
     if (body.destination) halt(body)
     if (task.do === 'trade') {
       for (const move of task.moves) trade(world, owner, building, move)
-      settle(world, body)
+      done()
     } else if (task.do === 'work') workOn(world, body, building)
     else {
       handIn(world, owner, building)
-      settle(world, body)
+      done()
     }
     return
   }
@@ -248,6 +251,12 @@ function actBuilder(world: World, body: Body, team: TeamId, trips: Trip[]): void
     }
     if (body.destination) halt(body)
     workOn(world, body, job)
+    return
+  }
+  if (hasRole(world, body)) {
+    // with Roles it's told where to go like any Unit, and so it goes back there
+    if (body.errand === 'job') halt(body)
+    goHome(world, body, trips)
     return
   }
   const core = world.entities.get(world.teams[team].core)

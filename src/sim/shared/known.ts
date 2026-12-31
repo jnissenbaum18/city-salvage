@@ -6,6 +6,7 @@ import type { GameMap } from '../map/types.ts'
 import type { PublicPlayer, Seen, View } from '../view.ts'
 import { mapWith } from './land.ts'
 import type { Site } from './placement.ts'
+import { hasChampion } from './roles.ts'
 import type { LineWorld } from './routes.ts'
 import { createTerrain, type Terrain } from './standing.ts'
 import { areaOf, indexOf, onGrid, tilesOf, type Dir, type Tile } from './tiles.ts'
@@ -32,6 +33,11 @@ export type Known = {
   byId: ReadonlyMap<EntityId, Seen>
   buildings: readonly KnownStanding[]
   champion: Seen | null
+  /** Yours, and `training` counts those on their way out of the Core. */
+  builders: readonly Seen[]
+  training: number
+  /** Who does what's done by hand: your Champion, or an Engineer's Builders with Roles. */
+  hands: readonly Seen[]
   explored(tile: number): boolean
   canSee(tile: number): boolean
   standingOn(tile: number): KnownStanding | null
@@ -67,7 +73,11 @@ export function knownFrom(view: View, start: GameMap): Known {
   }
 
   const me = view.players.find((player) => player.id === view.you.player)!
-  const champion = byId.get(view.you.champion) ?? null
+  const champion = (view.you.champion !== null && byId.get(view.you.champion)) || null
+  const isBuilder = (kind: Seen['kind']): boolean => { const stats = kindOf(kind); return stats.shape === 'body' && stats.role === 'builder' }
+  const builders = view.entities.filter((it) => it.owner === view.you.player && isBuilder(it.kind))
+  const training = view.entities.flatMap((it) => it.inside?.jobs ?? []).filter((job) => job.by === view.you.player && isBuilder(job.kind)).length
+  const hands = !hasChampion(me.role) ? builders : champion ? [champion] : []
   const standingOn = (tile: number): KnownStanding | null => standing.get(tile) ?? null
   let site: Site | null = null
   let ground: Terrain | null = null
@@ -79,6 +89,9 @@ export function knownFrom(view: View, start: GameMap): Known {
     byId,
     buildings,
     champion,
+    builders,
+    training,
+    hands,
     explored: (tile) => explored[tile] === 1,
     canSee: (tile) => visible[tile] === 1,
     standingOn,
@@ -91,10 +104,11 @@ export function knownFrom(view: View, start: GameMap): Known {
         team: view.you.team,
         player: view.you.player,
         picks: me.picks,
+        role: me.role,
         teamLevel: view.teamLevels[view.you.team],
         core,
         storages: own.filter((it) => it.kind === 'storage' && it.built),
-        champion,
+        hands,
         explored: (tile) => explored[tile] === 1,
         canSee: (tile) => visible[tile] === 1,
         standingOn,

@@ -1,6 +1,7 @@
 // The talent tree: a choice in each row, with your way through it lit. The match runs on behind it.
 
 import { kindOf } from '../sim/content/kinds.ts'
+import { inWordsOf } from '../sim/shared/roles.ts'
 import { BRANCH_NAMES, stepsOf, type Branch, type TalentId } from '../sim/content/talents.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { stepsIn, whyNotBuy, type Picks } from '../sim/shared/talents.ts'
@@ -71,7 +72,7 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, close:
       const row = el('div', 'row')
       options.forEach((talent, option) => {
         const at = places[step]![option]!
-        const why = whyNotBuy(hero, picks, points, talent.id)
+        const why = whyNotBuy(hero, picks, points, talent.id, known.me.role)
         const state = stateOf(picks, talent.id, step, done, why)
         steps[step - 1]?.options.forEach((before, i) => {
           const from = places[step - 1]![i]!
@@ -82,10 +83,10 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, close:
         const note = state === 'got' ? null : el('em', '', state === 'gone' ? 'You chose the other one' : state === 'far' ? 'Choose from the row above first' : state === 'next' ? `Needs ${counted(price)}` : counted(price))
         const side = options.length === 1 ? ' middle' : at.x < TREE_WIDTH / 2 ? ' left' : ''
         const made = button(`talent ${state}`, () => buy(talent.id))
-        made.append(talentPicture(talent.id, look), labelOf(talent.id), el('span', `tip${side}${step < 2 ? ' high' : ''}`, el('b', '', talent.name), el('span', '', talent.about), note))
+        made.append(talentPicture(talent.id, look), labelOf(talent.id), el('span', `tip${side}${step < 2 ? ' high' : ''}`, el('b', '', talent.name), el('span', '', inWordsOf(known.me.role, talent.about)), note))
         if (step === done) made.append(el('kbd', '', String(option + 1)))
         made.dataset['talent'] = talent.id
-        made.setAttribute('aria-label', `${talent.name}: ${talent.about}. ${note?.textContent ?? 'Bought'}`)
+        made.setAttribute('aria-label', `${talent.name}: ${inWordsOf(known.me.role, talent.about)}. ${note?.textContent ?? 'Bought'}`)
         row.append(place(made, at, height))
       })
       const middle = places[step]![0]!

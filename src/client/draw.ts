@@ -37,6 +37,7 @@ import type { Nod, OrderMarks } from './order-options/index.ts'
 import { drawTraining } from './training.ts'
 import { dot, flag, label, shadow, stroke, type G } from './paint.ts'
 import { preview } from './placing.ts'
+import { drawHelp, drawHelpLines, drawHelpOnMinimap } from './request-marks.ts'
 import { drawCarriedRelic, drawRelics, drawRelicSpots, drawRelicsOnMinimap } from './relic-marks.ts'
 import type { Selection } from './selection.ts'
 import { beginFrame, isSimple } from './stamps.ts'
@@ -113,6 +114,7 @@ export function drawMatch(g: G, scene: Scene): void {
   }
   for (const { entity, at } of flat) paintBuilding(g, scene, entity, at, time)
   for (const { entity, at } of flat) drawCarried(g, scene, entity, at)
+  drawHelpLines(g, known, now)
   drawLying(g, scene, onScreen)
   for (const zone of view.zones) if (onScreen(zone)) drawZone(g, zone, view, now)
 
@@ -178,6 +180,7 @@ export function drawMatch(g: G, scene: Scene): void {
   drawFormations(g, view, motion, scene.formed, now)
   drawBigMonsterDue(g, scene)
   drawWaveDue(g, known, now)
+  drawHelp(g, known, now)
   drawRally(g, scene)
   drawAim(g, scene)
   if (scene.line) drawLinePreview(g, known, selection.units(view), scene.line)
@@ -462,7 +465,7 @@ function drawAim(g: G, scene: Scene): void {
 
 /** What's in hand, and everywhere it could go. */
 function drawPutting(g: G, { known }: Scene, item: Item, at: Point): void {
-  for (const it of known.buildings) if (it.team === known.view.you.team && it.built && mayHandIn(it.kind, item)) square(g, it, (buildingOf(it.kind).size * known.map.tile) / 2 + 3, '#6dff9c')
+  for (const it of known.buildings) if (it.team === known.view.you.team && it.built && mayHandIn(known.me.role, it.kind, item)) square(g, it, (buildingOf(it.kind).size * known.map.tile) / 2 + 3, '#6dff9c')
   drawItem(g, item, at.x, at.y * SLANT + 8)
 }
 
@@ -560,6 +563,7 @@ export function drawMinimap(g: G, scene: Scene): void {
   }
   drawRelicsOnMinimap(g, known, scale)
   drawWaveOnMinimap(g, known, scale, scene.now)
+  drawHelpOnMinimap(g, known, scale, scene.now)
   for (const { at } of scene.effects.alarms(scene.now)) {
     g.strokeStyle = '#ff3b28'
     g.lineWidth = 2

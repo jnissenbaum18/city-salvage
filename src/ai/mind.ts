@@ -25,14 +25,16 @@ export type TeamMind = {
   /** Where each Player's Champion last went to look (explore.ts), and the squares it couldn't get a look at. */
   looks: Map<PlayerId, { square: number; at: Point; since: number }>
   hopeless: Set<number>
+  /** Kept for lines, and how many Nodes were known when it was worked out. */
   keptClear: Set<number> | null
+  clearFor: number
   /** By Relic: when it's worth trying for again. */
   relicsLeft: Map<EntityId, number>
   /** Who's doing the factory. */
   lead: PlayerId | null
 }
 
-export const createTeamMind = (): TeamMind => ({ war: null, wars: 0, lastSeen: new Map(), camps: new Map(), looks: new Map(), hopeless: new Set(), keptClear: null, relicsLeft: new Map(), lead: null })
+export const createTeamMind = (): TeamMind => ({ war: null, wars: 0, lastSeen: new Map(), camps: new Map(), looks: new Map(), hopeless: new Set(), keptClear: null, clearFor: -1, relicsLeft: new Map(), lead: null })
 
 export type Mind = {
   id: PlayerId
@@ -52,10 +54,14 @@ export type Mind = {
   tapped: Map<string, number>
   /** The rest of what it's building, still to be ordered. */
   pending: Order[]
+  /** When it gives up on those it can't get in sight of. */
+  pendingUntil: number
   /** What it's saving for, since it last looked. */
   saving: Price | null
   /** A place to go so that it can build there. */
   visit: Point | null
+  /** With Roles, the Engineer's Builder that's out to see something, and where. */
+  walks: { id: EntityId; to: Point } | null
   /** There's something it could buy, and it isn't beside its Core. */
   shops: boolean
   out: Set<EntityId>
@@ -85,8 +91,10 @@ export function createMind(id: PlayerId, random: Random, lean: Branch, pace: num
     retryAt: new Map(),
     tapped: new Map(),
     pending: [],
+    pendingUntil: 0,
     saving: null,
     visit: null,
+    walks: null,
     shops: false,
     out: new Set(),
     monster: false,
@@ -126,6 +134,11 @@ export function staysHome({ mind, known }: Pick<Look, 'mind' | 'known'>): boolea
   const { you } = known.view
   // somebody else has to be there to go out
   return known.view.players.some((player) => player.team === you.team && player.id !== you.player)
+}
+
+export function isArmy(seen: Seen): boolean {
+  const stats = kindOf(seen.kind)
+  return stats.shape === 'body' && stats.role === 'army'
 }
 
 export const populationOf = (seen: Seen): number => (kindOf(seen.kind).shape === 'body' ? (bodyOf(seen.kind as BodyKind).population ?? 0) : 0)

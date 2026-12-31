@@ -8,6 +8,7 @@ import { TUNING } from '../content/tuning.ts'
 import type { TalentId } from '../content/talents.ts'
 import { marksOn } from '../shared/looks.ts'
 import { effectOf } from '../shared/gear.ts'
+import { leadsUnits, type Role } from '../shared/roles.ts'
 import { startingRoom } from '../shared/starting.ts'
 import { damageBy, healBy, healthOf, isTower, monsterDamage, rateBy, reachBy, speedBy, splashBy, type Strong } from '../shared/strength.ts'
 import { trainingSpeed } from '../shared/training.ts'
@@ -50,6 +51,19 @@ const fromUpgrades = (world: World, thing: Entity, share: Parameters<typeof shar
   const owner = ownerOf(world, thing)
   return owner ? shareOf(owner.upgrades, thing.kind, share) : 0
 }
+
+/** Who on a Team has this Role, or null in a match without them. */
+export function playing(world: World, team: TeamId, role: Role): Player | null {
+  for (const player of world.players.values()) if (player.team === team && player.role === role) return player
+  return null
+}
+
+/** Whose army trains in a Barracks: its owner's, and with Roles the Army player's, whoever built it. */
+export const trainerAt = (world: World, building: Building): Player | null =>
+  building.owner === null ? null : (playing(world, building.team, 'army') ?? ownerOf(world, building))
+
+/** Whose army a Player's Team level, Houses and Units are counted for. */
+const leaderFor = (world: World, player: Player): Player => (leadsUnits(player.role) ? player : (playing(world, player.team, 'army') ?? player))
 
 export const isBuilt = (building: Building): boolean => building.built >= 1
 
@@ -121,18 +135,21 @@ export function roomFor(world: World, team: Team): number {
 /** How much one of these heals at once. */
 export const healOf = (world: World, healer: Body): number => healBy({ kind: healer.kind, upgrades: boughtOf(ownerOf(world, healer)?.upgrades ?? {}, healer.kind) })
 
-export function populationRoom(world: World, player: Player): number {
+/** With Roles there's one army, and all the room is for that. */
+export function populationRoom(world: World, of: Player): number {
   const rules = TUNING.population
-  let room = startingRoom(world.teams[player.team].size) + rules.eachTeamLevel * (teamLevelOf(world.teams[player.team]) - 1)
+  const player = leaderFor(world, of)
+  let room = startingRoom(player.role === null ? world.teams[player.team].size : 1) + rules.eachTeamLevel * (teamLevelOf(world.teams[player.team]) - 1)
   if (player.picks.includes('horde')) room += rules.horde
   for (const thing of world.entities.values())
     if (thing.kind === 'house' && thing.shape === 'building' && thing.team === player.team && isBuilt(thing))
-      room += rules.house * (thing.owner === player.id ? 1 : rules.houseForTeammates)
+      room += rules.house * (thing.owner === player.id || player.role !== null ? 1 : rules.houseForTeammates)
   return Math.floor(room)
 }
 
 /** What's alive, and what they've ordered, at whoever's building. */
-export function populationUsed(world: World, player: Player): number {
+export function populationUsed(world: World, of: Player): number {
+  const player = leaderFor(world, of)
   let used = 0
   for (const thing of world.entities.values()) {
     if (thing.shape === 'building') {
@@ -146,7 +163,7 @@ export function populationUsed(world: World, player: Player): number {
 export function inTraining(world: World, building: Building): Job[] {
   const { trains } = buildingOf(building.kind)
   if (!trains || !isBuilt(building)) return []
-  if (trains === 'inTurn') return building.jobs.slice(0, picked(world, building, 'massTraining') ? 2 : 1)
+  if (trains === 'inTurn') return building.jobs.slice(0, trainerAt(world, building)?.picks.includes('massTraining') ? 2 : 1)
   const kinds = new Set<BodyKind>()
   return building.jobs.filter(({ kind }) => !kinds.has(kind) && kinds.add(kind))
 }

@@ -15,8 +15,9 @@ export const AI = {
   /**
    * For someone who dropped out. A reload costs nothing, so it waits before it plays for them, and before it spends
    * their points, which can't be taken back, as long as they have to come back.
+   * With Roles nobody else can do their job, but it's theirs for a whole minute (Peter, 30 Dec).
    */
-  takeover: { after: 10, talentsAfter: 60 },
+  takeover: { after: 10, afterWithRole: 60, talentsAfter: 60 },
   /** Looks for somewhere to put things no more often than this. */
   planEvery: 2,
   /** A factory job with no way to do it isn't searched for again this soon: the search is the slowest thing it does. */
@@ -37,8 +38,14 @@ export const AI = {
   } satisfies Record<string, Record<Branch, readonly Branch[]>>,
 
   build: {
-    /** Further than this from the Core isn't home. In tiles. */
-    homeNodes: 12,
+    /** Further than this from the Core isn't home, and this is as far as it goes to begin with, by a Storage. In tiles. */
+    homeNodes: 15,
+    nearNodes: 24,
+    /** A Storage for something out of reach stands this many tiles from it, on the way home: near enough to dig there. */
+    storageBack: 4.8,
+    /** It counts as in reach of a Storage this many tiles away: a digger has to fit besides. */
+    storageReach: 7.4,
+    mostStorages: 6,
     /** How many places it tries for a machine, and how many that work it compares. */
     tries: 90,
     compare: 5,
@@ -49,6 +56,9 @@ export const AI = {
     /** How many places along the lines it tries tapping, one a look. */
     taps: 6,
     /** Orders it sends in one look: a tick takes only so many lines from anyone. */
+    /** A line goes down in parts of at least this many Belts as its Champion walks along it, and what it can't get to in this many seconds is left. */
+    linePart: 6,
+    walkFor: 60,
     ordersALook: { all: 12, lines: 4 },
     searchRound: 9,
     /** A building that stands alone looks this far round where it's wanted. */
@@ -57,6 +67,8 @@ export const AI = {
     houseWhenRoom: 4,
     houseUntil: 40,
     barracksWith: 420,
+    /** With Roles, an Engineer keeps this many Builders. */
+    builders: 2,
     mostBarracks: [4, 4, 3, 3, 2],
     mostTowers: 5,
     towerEvery: 100,
@@ -141,6 +153,8 @@ export const AI = {
     homeFirst: 0.8,
     /** It goes no further past the middle than this share of a side: an army sees the rest. */
     past: 0.1,
+    /** Who stays home to build looks no further than this from the Core, and only for what the factory still misses. */
+    byBuilder: 1000,
     /** Teammates look this far apart, unless what's left is this much nearer. */
     apart: 400,
     crowded: 600,

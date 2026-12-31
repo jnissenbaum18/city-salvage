@@ -5,10 +5,12 @@
 import { TICKS_PER_SECOND, type PlayerId } from '../sim/basics.ts'
 import { CAMPS } from '../sim/content/camps.ts'
 import { HERO } from '../sim/content/heroes.ts'
-import { ITEM_NAMES } from '../sim/content/items.ts'
-import { buildingOf, kindOf, type Kind } from '../sim/content/kinds.ts'
+import { isGood, ITEM_NAMES } from '../sim/content/items.ts'
+import { buildingOf, kindOf, type BuildingKind, type Kind } from '../sim/content/kinds.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
+import { whyNotAsk } from '../sim/shared/requests.ts'
+import { inWordsOf, mayDo } from '../sim/shared/roles.ts'
 import { whyLocked } from '../sim/shared/talents.ts'
 import { addPrice, priced, priceOf, repairPrice, type Price } from '../sim/shared/prices.ts'
 import { TUNING } from '../sim/content/tuning.ts'
@@ -18,7 +20,7 @@ import { queueOf, usedBy } from './commands.ts'
 import type { Controls } from './controls.ts'
 import { boostRow, matchupRow, numberRow, payFor, payForCamp, pictureOf } from './detail-rows.ts'
 import { campWorth, GROUND_NAMES, isCamp, mayRemove, removes, userOf, whyItStays, type Spot } from './details.ts'
-import { createPanel, el, find, type Child } from './dom.ts'
+import { button, createPanel, el, find, type Child } from './dom.ts'
 import { bodyRole, ownerLook, sideLook } from './look.ts'
 import { capital, costRow, itemIcon, meter, picture, sign, tile } from './pieces.ts'
 import { carriedRow } from './gear-pictures.ts'
@@ -40,16 +42,17 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
     const first = wrecks[0]!
     const face = tile('face wreck', null, picture(buildingPicture(first.kind, sideLook(first.team))), wrecks.length > 1 && el('b', 'count', String(wrecks.length)))
     const name = wrecks.length === 1 ? `Wreckage: ${buildingOf(first.kind).name}` : `${wrecks.length} pieces of Wreckage`
-    tipped(face, name, () => [ours.length > 0 && el('span', '', 'Repair it, or clear it away')])
+    tipped(face, name, () => [ours.length > 0 && el('span', '', mayDo(me.role, 'repair') ? 'Repair it, or clear it away' : 'Your Engineer can repair it, or clear it away')])
     if (!ours.length) return [face]
     const total = priced({ gold: 0 })
     for (const { kind } of ours) addPrice(total, repairPrice(me.picks, kind))
     const has = { gold: view.you.gold, goods: view.base }
+    if (!mayDo(me.role, 'repair')) return [face]
     const repair = tile('repair', () => send({ type: 'repair', targets: ours.map((wreck) => wreck.id) }), sign('wrench'), costRow(total, has))
     const clear = removes(view) && tipped(tile('remove', () => ours.forEach((wreck) => send({ type: 'clearWreck', target: wreck.id })), sign('bin')), 'Clear away', () => [
       el('span', '', 'Wreckage gives nothing back'), doing('X clears several'),
     ])
-    return [el('div', 'row', face, tipped(repair, 'Repair', () => [costRow(total, has), el('span', '', 'Or right-click it with your Champion')]), clear)]
+    return [el('div', 'row', face, tipped(repair, 'Repair', () => [costRow(total, has), el('span', '', inWordsOf(me.role, 'Or right-click it with your Champion'))]), clear)]
   }
 
   /** What it trains and what waits. Click one of yours to cancel it, the last first. */
@@ -92,6 +95,14 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
     ])
   }
 
+  /** With Roles: some more of what a teammate's machine makes, from whoever runs it. */
+  function askMore({ view, me }: Known, { kind, team, built = 1 }: Seen): HTMLElement | null {
+    const item = kindOf(kind).shape === 'building' && team === view.you.team && built >= 1 ? buildingOf(kind as BuildingKind).makes?.item : undefined
+    if (me.role === null || !item || !isGood(item) || whyNotAsk(view.players, me, item)) return null
+    const { goods } = TUNING.requests.some
+    return tipped(button('request', () => controls.askFor(item, goods, null), sign('shout')), `Ask your Team for ${goods} ${ITEM_NAMES[item]}`)
+  }
+
   /** An enemy building out of sight: what it is, and nothing of how it's doing. */
   function recalled(known: Known, { kind, team, built }: View['remembered'][number]): Child[] {
     const stats = buildingOf(kind)
@@ -124,7 +135,7 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
       item && el('span', '', `For: ${usedBy(item).join(', ')}`),
     ])
     const user = tile('', removes(view) ? () => controls.startPlace(kind) : null, pictureOf(kind, look))
-    tipped(user, name, () => [costRow(priceOf(me.picks, kind), { gold: view.you.gold, goods: view.base }), el('span', '', about ?? ''), problem(whyLocked(me.picks, kind)), removes(view) && doing('Click to place one')])
+    tipped(user, name, () => [costRow(priceOf(me.picks, kind), { gold: view.you.gold, goods: view.base }), el('span', '', inWordsOf(me.role, about ?? '')), problem(whyLocked(me.picks, kind)), removes(view) && doing('Click to place one')])
     const made = item && makes ? tipped(tile('small-item', null, itemIcon(item)), capital(ITEM_NAMES[item]), () => [el('span', '', `${makes.amount} every ${makes.seconds}s`)])
       : tipped(tile('small-item', null, el('i', 'coin')), 'Gold', () => [el('span', '', `${TUNING.income.mine.gold} every ${TUNING.income.mine.seconds}s, and half for each teammate`)])
     return [el('div', 'row uses', face, sign('reach'), user, sign('reach'), made, tipped(el('span', 'endless', '∞'), 'It never runs out'))]
@@ -140,16 +151,17 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
     const wrong = stats.shape === 'building' && entity.team === view.you.team && !going ? whatsWrong(entity) : null
     const share = entity.health / entity.maxHealth
     const { hero } = owner ?? {}
+    const helps = mayDo(known.me.role, 'work')
     const face = tipped(tile('face', null, pictureOf(entity.kind, ownerLook(view, entity.team, entity.owner))), `${mine || !owner ? (enemy ? 'Enemy ' : '') : `${owner.name}'s `}${stats.name}`, () => [
       owner && hero === entity.kind && el('span', '', `Level ${owner.level}. ${HERO[hero].about}`),
-      going && el('span', '', `${Math.round(entity.built! * 100)}% built. Right-click it with your Champion to help`),
-      el('span', '', stats.about ?? ''),
-      !going && !enemy && stats.shape === 'building' && share < 0.97 && doing('Right-click it with your Champion to repair it'),
+      going && el('span', '', `${Math.round(entity.built! * 100)}% built${helps ? inWordsOf(known.me.role, '. Right-click it with your Champion to help') : ''}`),
+      el('span', '', inWordsOf(known.me.role, stats.about ?? '')),
+      helps && !going && !enemy && stats.shape === 'building' && share < 0.97 && doing(`Right-click it with ${known.me.role === null ? 'a Builder or your Champion' : 'one of your Builders'} to repair it`),
     ])
     const bar = going ? meter(entity.built!, 'going') : meter(share, enemy ? 'enemy' : share < 0.35 ? 'low' : '')
     return [
       el('div', 'row', el('div', 'who-is', face, bar), numberRow(known, entity), entity.team !== view.you.team && payFor(view, entity.kind),
-        wrong && tipped(tile('alert small', null, sign('bang')), wrong.why, () => [el('span', '', 'It has stopped until then')]), removeButton(known, entity)),
+        wrong && tipped(tile('alert small', null, sign('bang')), wrong.why, () => [el('span', '', 'It has stopped until then')]), removeButton(known, entity), askMore(known, entity)),
       going ? null : bags.contents(entity, known, wrong),
       // what only stands there has it in its health's tooltip
       stats.shape === 'body' || stats.attack ? boostRow(known, entity) : null,

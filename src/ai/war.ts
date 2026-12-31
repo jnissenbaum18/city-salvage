@@ -8,12 +8,13 @@ import { buildingOf, kindOf } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre, worldSize } from '../sim/map/shape.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
+import { hasChampion, mayDo, takesRelics } from '../sim/shared/roles.ts'
 import type { Seen } from '../sim/view.ts'
 import { fromHome } from './atlas.ts'
 import { breaksBases, isChampion, useAbilities, useGear } from './heroes.ts'
 import { placeToLook } from './explore.ts'
 import { form, formOuting } from './formations.ts'
-import { populationOf, staysHome, type Look } from './mind.ts'
+import { isArmy, populationOf, staysHome, type Look } from './mind.ts'
 import { carryHome, seekRelic } from './relics.ts'
 import { AI } from './tuning.ts'
 import { meetWave, waitForWave } from './waves.ts'
@@ -165,8 +166,8 @@ export function commandArmy(look: Look): void {
   const big = rules.bigMonster
   const middle = { x: (known.map.width * known.map.tile) / 2, y: (known.map.height * known.map.tile) / 2 }
   const hunts =
-    known.view.bigMonster.here && !threat && !meet && !home && !outing.length && known.champion !== null &&
-    known.champion.health > known.champion.maxHealth * big.healthy &&
+    known.view.bigMonster.here && !threat && !meet && !home && !outing.length &&
+    (!hasChampion(known.me.role) || (known.champion !== null && known.champion.health > known.champion.maxHealth * big.healthy)) &&
     strength >= big.base + big.each * known.view.bigMonster.fallen + mind.wary
   if (hunts && !joins) {
     if (!war) team.war = { id: ++team.wars, until: seconds + rules.warLasts, at: middle }
@@ -253,7 +254,7 @@ export function commandChampion(look: Look): void {
     if (look.idle(champion)) send({ type: 'attackMove', to: { x: threat.x, y: threat.y } })
     return
   }
-  if (seekRelic(look)) return
+  if (takesRelics(known.me.role) && seekRelic(look)) return
   const builders = view.entities.some((it) => it.team === you.team && it.kind === 'builder')
   const fighting = enemies.some((it) => distance(it, champion) < rules.nearby)
   if (!builders && !fighting) {
@@ -293,6 +294,12 @@ export function commandChampion(look: Look): void {
     if (out.length) {
       const lead = out.reduce((best, unit) => (distance(unit, champion!) < distance(best, champion!) ? unit : best))
       return { x: lead.x - 30 * forward, y: lead.y }
+    }
+    // with Roles, a Hero has no Units of its own to go with
+    if (known.me.role === 'hero' && (mind.team.war?.until ?? 0) > seconds) {
+      const { at } = mind.team.war!
+      const units = view.entities.filter((it) => it.team === you.team && isArmy(it))
+      if (units.length) return units.reduce((best, it) => (distance(it, at) < distance(best, at) ? it : best))
     }
     const meet = meetWave(look)
     if (meet) return meet
@@ -342,7 +349,7 @@ function campToHunt(look: Look, from: Point, brute: boolean): Point | null {
 function castWell(look: Look, low: boolean): void {
   const { known, atlas, send, enemies } = look
   const { champion, view } = known
-  if (!champion) return
+  if (!champion || !mayDo(known.me.role, 'cast')) return
   useGear(look, low)
   if (known.me.hero !== 'champion') {
     useAbilities(look, low)

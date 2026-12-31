@@ -8,7 +8,7 @@ import { TUNING } from '../src/sim/content/tuning.ts'
 import { rewardLoot } from '../src/sim/systems/rewards.ts'
 import { tickVision } from '../src/sim/systems/vision.ts'
 import { addBody, type Body, type Hit } from '../src/sim/world.ts'
-import { champion, check, near, person, put, same, type Scenarios } from './harness.ts'
+import { MID, champion, check, near, person, put, same, type Scenarios, MIDDLE } from './harness.ts'
 import { BLUE, yard, type Yard } from './yard.ts'
 
 const RED = 1 as PlayerId
@@ -76,20 +76,20 @@ export const content: Scenarios = {
 
   'Outriders go for factories before fighters': () => {
     const it = yard()
-    const rider = unit(it, 'outrider', 0, 1600, 1000)
-    const grunt = unit(it, 'grunt', 1, 1660, 1000)
+    const rider = unit(it, 'outrider', 0, MIDDLE.x, MIDDLE.y)
+    const grunt = unit(it, 'grunt', 1, MIDDLE.x + 60, MIDDLE.y)
     grunt.readyAt = Infinity
-    const quarry = it.stand('quarry', { x: 42, y: 27 }, 0, 1)
+    const quarry = it.stand('quarry', { x: MID.x + 2, y: MID.y + 2 }, 0, 1)
     it.match.tick()
     same('the Quarry', rider.target, quarry.id)
   },
 
   'Catapults go for buildings first': () => {
     const it = yard()
-    const catapult = unit(it, 'catapult', 0, 1600, 1000)
-    const grunt = unit(it, 'grunt', 1, 1700, 1000)
+    const catapult = unit(it, 'catapult', 0, MIDDLE.x, MIDDLE.y)
+    const grunt = unit(it, 'grunt', 1, MIDDLE.x + 100, MIDDLE.y)
     grunt.readyAt = Infinity
-    const house = it.stand('house', { x: 45, y: 24 }, 0, 1)
+    const house = it.stand('house', { x: MID.x + 5, y: MID.y - 1 }, 0, 1)
     it.match.tick()
     same('the House', catapult.target, house.id)
   },
@@ -99,14 +99,14 @@ export const content: Scenarios = {
     check('further than any Tower', BODIES.trebuchet.attack.reach > strongest)
     check('than it sees', BODIES.trebuchet.attack.reach > BODIES.trebuchet.sight)
     const it = yard()
-    const trebuchet = unit(it, 'trebuchet', 0, 1200, 1000)
-    const grunt = unit(it, 'grunt', 1, 1300, 1000)
+    const trebuchet = unit(it, 'trebuchet', 0, MIDDLE.x - 400, MIDDLE.y)
+    const grunt = unit(it, 'grunt', 1, MIDDLE.x - 300, MIDDLE.y)
     grunt.readyAt = Infinity
-    const tower = it.stand('tower', { x: 41, y: 24 }, 0, 1)
+    const tower = it.stand('tower', { x: MID.x + 1, y: MID.y - 1 }, 0, 1)
     tower.readyAt = Infinity
     it.run(2)
     same('not the Grunt, and it sees no Tower', [grunt.health, trebuchet.target], [grunt.maxHealth, null])
-    unit(it, 'grunt', 0, 1500, 1000).readyAt = Infinity
+    unit(it, 'grunt', 0, MIDDLE.x - 100, MIDDLE.y).readyAt = Infinity
     it.run(1)
     near('then it throws', tower.maxHealth - tower.health, BODIES.trebuchet.attack.damage * BODIES.trebuchet.attack.againstBuildings, 1e-6)
   },
@@ -126,7 +126,7 @@ export const content: Scenarios = {
     const it = yard()
     killBigMonster(it)
     it.world.bigMonster.backAt = Infinity
-    const house = it.stand('house', { x: 45, y: 24 }, 0, 1)
+    const house = it.stand('house', { x: MID.x + 5, y: MID.y - 1 }, 0, 1)
     const grunt = unit(it, 'giant', 1, 1600)
     const hit = (): number[] => {
       house.health = house.maxHealth
@@ -188,13 +188,13 @@ export const content: Scenarios = {
     const it = yard()
     killBigMonster(it)
     same('none from afar', it.world.teams[0].trophies, 0)
-    put(champion(it.world, 0), { x: 1500, y: 1000 })
+    put(champion(it.world, 0), { x: MIDDLE.x - 100, y: MIDDLE.y })
     champion(it.world, 0).readyAt = Infinity
     it.learn(0, 'hunter')
     killBigMonster(it)
     same('two', it.world.teams[0].trophies, 2)
     it.world.teams[0].trophies = 3
-    put(champion(it.world, 0), { x: 1500, y: 1000 })
+    put(champion(it.world, 0), { x: MIDDLE.x - 100, y: MIDDLE.y })
     killBigMonster(it)
     same('four', it.world.teams[0].trophies, 4)
   },
@@ -213,9 +213,9 @@ export const content: Scenarios = {
     const it = yard()
     it.world.bigMonster.backAt = 0
     it.match.tick()
-    const belt = it.stand('belt', { x: 40, y: 25 })
+    const belt = it.stand('belt', { x: MID.x, y: MID.y })
     const hero = champion(it.world, 0)
-    put(hero, { x: 1630, y: 1020 })
+    put(hero, { x: MIDDLE.x + 30, y: MIDDLE.y + 20 })
     hero.readyAt = Infinity
     it.run(4)
     same('unhurt', belt.health, belt.maxHealth)

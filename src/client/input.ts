@@ -10,6 +10,7 @@ import { SLANT } from './look.ts'
 type Hands = {
   controls: Controls
   centre(): void
+  follow(): void
   playing(): boolean
   mayEdgeScroll(): boolean
   toggleHelp(): void
@@ -71,6 +72,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
       sending = true
     }
     else if (event.button === 1) pan = at
+    else if (event.button === 0 && event.altKey) controls.askHelp(at)
     else if (event.button === 0) {
       if (controls.press(at, event.shiftKey)) using = true
       else press = { from: at, to: at, boxing: false }
@@ -82,6 +84,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     takeKeys()
     const at = onMinimap(event)
     if (event.button === 2 || (event.button === 0 && event.ctrlKey)) controls.minimapRightClick(at)
+    else if (event.button === 0 && event.altKey) controls.minimapAskHelp(at)
     else if (event.button === 0 && !controls.minimapClick(at)) {
       scrubbing = true
       look(at)
@@ -130,6 +133,8 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
   }, { passive: false })
 
   addEventListener('keydown', (event) => {
+    // by itself it would go to the browser's own menu, and take the keys with it
+    if (event.key === 'Alt' && hands.playing()) event.preventDefault()
     if (!hands.playing() || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
     const key = event.key.toLowerCase()
     if (key === 'tab' || key === 'f1') event.preventDefault()
@@ -162,7 +167,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     else if (!save && controls.armyDigit(digit)) return
     else if (digit >= 4) controls.savedGroup(digit, save)
     else if (save) return
-    else if (digit === 1) controls.selectChampion()
+    else if (digit === 1) controls.selectFirst()
     else if (digit === 2) controls.selectArmy()
     else controls.selectBuilders()
   }
@@ -180,7 +185,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     else if (code === 'KeyH' && controls.holdKey()) return true
     else if (!shift && /^Key[A-Z]$/.test(code) && controls.formationKey(code.slice(3).toLowerCase())) return true
     else if (/^Key[A-Z]$/.test(code) && controls.letter(code.slice(3).toLowerCase(), shift)) return true
-    else if (code === 'KeyF') camera.follow = !camera.follow
+    else if (code === 'KeyF') hands.follow()
     else if (code === 'KeyS') controls.stop()
     else if (code === 'KeyA') controls.startAttackMove()
     else if (code === 'KeyY') controls.startRally()
@@ -190,7 +195,10 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     return true
   }
 
-  addEventListener('keyup', (event) => held.delete(event.key.toLowerCase()))
+  addEventListener('keyup', (event) => {
+    if (event.key === 'Alt' && hands.playing()) event.preventDefault()
+    held.delete(event.key.toLowerCase())
+  })
   document.documentElement.addEventListener('mouseleave', () => {
     pointer = null
     aim = null

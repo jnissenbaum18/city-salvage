@@ -1,14 +1,15 @@
-import { TEAMS, type Area } from '../src/sim/basics.ts'
+import { distance, TEAMS, type Area, type PlayerId, type Point } from '../src/sim/basics.ts'
+import { buildingOf } from '../src/sim/content/kinds.ts'
 import { BIG_FROM, BIG_MAP, MAP, type MapPlan } from '../src/sim/content/map.ts'
 import { generateMap, touches, turned } from '../src/sim/map/generate.ts'
+import { areaCentre } from '../src/sim/map/shape.ts'
 import { connected, createTerrain } from '../src/sim/map/terrain.ts'
 import type { GameMap } from '../src/sim/map/types.ts'
 import { createRandom } from '../src/sim/random.ts'
-import type { PlayerId } from '../src/sim/basics.ts'
 import { matchFrom } from '../src/sim/match.ts'
-import { knownFrom } from '../src/sim/shared/known.ts'
-import { whyNotPlace } from '../src/sim/shared/placement.ts'
-import { tilesOf } from '../src/sim/shared/tiles.ts'
+import { isNode } from '../src/sim/shared/land.ts'
+import { whyNotPlace, type Site } from '../src/sim/shared/placement.ts'
+import { centreOf, tilesOf } from '../src/sim/shared/tiles.ts'
 import { createWorld } from '../src/sim/world.ts'
 import { check, person, same, type Scenarios } from './harness.ts'
 
@@ -22,6 +23,11 @@ const planOf = (m: GameMap): MapPlan => (isBig(m) ? BIG_MAP : MAP)
 const everythingOn = (m: GameMap): Area[] => [...m.nodes, ...m.rocks, ...m.cores, ...m.camps.map((c) => ({ x: c.x - 1, y: c.y - 1, w: 3, h: 3 }))]
 const key = (a: Area): string => `${a.x},${a.y},${a.w},${a.h}`
 
+/** Where a Storage could go from the start, near enough to a Node. */
+const storagesToward = (site: Site, node: Area): Point[] =>
+  tilesOf({ x: node.x - 9, y: node.y - 9, w: node.w + 18, h: node.h + 18 }).filter((first) => whyNotPlace(site, 'storage', first) === null)
+    .map((first) => centreOf(site.map, 'storage', first)).filter((at) => distance(at, areaCentre(site.map, node)) <= 8 * site.map.tile)
+
 export const map: Scenarios = {
   'the same seed makes the same map': () => {
     for (const many of [1, BIG_FROM]) same('map', generateMap(createRandom(99), many), generateMap(createRandom(99), many))
@@ -31,15 +37,15 @@ export const map: Scenarios = {
     for (const some of bySize()) check('over 450 different maps in 500', new Set(some.map((m) => JSON.stringify(m))).size > 450)
   },
 
-  '3v3 and up is played on a bigger map, 120 by 75, and up to 2v2 on the usual 80 by 50': () => {
+  '3v3 and up is played on a bigger map, 136 by 85, and up to 2v2 on the usual 96 by 60': () => {
     const size = (blue: number, red: number): number[] => {
       const { map: m, standing, teams } = createWorld(5, [...Array.from({ length: blue }, () => person(0)), ...Array.from({ length: red }, () => person(1))])
       same('everything kept by tile fits it', [standing.length, ...TEAMS.map((team) => teams[team].visible.length)], Array.from({ length: 3 }, () => m.width * m.height))
       return [m.width, m.height]
     }
-    for (const [blue, red] of [[1, 1], [2, 1], [2, 2]] as const) same(`${blue}v${red}`, size(blue, red), [80, 50])
+    for (const [blue, red] of [[1, 1], [2, 1], [2, 2]] as const) same(`${blue}v${red}`, size(blue, red), [96, 60])
     // it's the bigger Team that needs the room, whichever that is
-    for (const [blue, red] of [[3, 3], [5, 5], [3, 1], [1, 3]] as const) same(`${blue}v${red}`, size(blue, red), [120, 75])
+    for (const [blue, red] of [[3, 3], [5, 5], [3, 1], [1, 3]] as const) same(`${blue}v${red}`, size(blue, red), [136, 85])
   },
 
   'every size of map has the shape of the minimap, 8 by 5': () => {
@@ -59,22 +65,22 @@ export const map: Scenarios = {
     }
   },
 
-  'every map has 26 to 38 Nodes and 16 to 18 Camps, and the bigger one 42 to 56 and 28 to 32': () => {
+  'every map has 30 to 44 Nodes and 16 to 18 Camps, and the bigger one 42 to 56 and 28 to 32': () => {
     for (const m of maps()) {
-      const [fewestNodes, mostNodes, fewestCamps, mostCamps] = isBig(m) ? [42, 56, 28, 32] as const : [26, 38, 16, 18] as const
+      const [fewestNodes, mostNodes, fewestCamps, mostCamps] = isBig(m) ? [42, 56, 28, 32] as const : [30, 44, 16, 18] as const
       check(`${fewestNodes} to ${mostNodes} Nodes, not ${m.nodes.length}`, m.nodes.length >= fewestNodes && m.nodes.length <= mostNodes)
       check(`${fewestCamps} to ${mostCamps} Camps, not ${m.camps.length}`, m.camps.length >= fewestCamps && m.camps.length <= mostCamps)
     }
   },
 
-  'no large part of a map is empty: from anywhere, something is within 14 tiles': () => {
+  'no large part of a map is empty: from anywhere but the strip behind a Core, something is within 15 tiles': () => {
     for (const some of bySize()) {
       for (const m of some.slice(0, 60)) {
         const all = everythingOn(m)
         for (let y = 0; y < m.height; y++) {
-          for (let x = 0; x < m.width; x++) {
-            const near = all.some((a) => Math.hypot(Math.max(0, a.x - x, x - a.x - a.w + 1), Math.max(0, a.y - y, y - a.y - a.h + 1)) <= 14)
-            if (!near) throw new Error(`nothing within 14 tiles of ${x},${y} on a map ${m.width} wide`)
+          for (let x = planOf(m).core.x + 4; x < m.width - planOf(m).core.x - 4; x++) {
+            const near = all.some((a) => Math.hypot(Math.max(0, a.x - x, x - a.x - a.w + 1), Math.max(0, a.y - y, y - a.y - a.h + 1)) <= 15)
+            if (!near) throw new Error(`nothing within 15 tiles of ${x},${y} on a map ${m.width} wide`)
           }
         }
       }
@@ -97,30 +103,59 @@ export const map: Scenarios = {
     }
   },
 
-  'each Team has two gold veins, rock, a forest, iron and coal at home': () => {
+  'home has one gold vein and one forest, 6 to 8 tiles from the Core: in reach from the start, with room to build': () => {
     for (const m of maps()) {
-      for (const core of m.cores) {
-        const home = core.team === 0 ? planOf(m).home : turned(m, planOf(m).home)
-        const kinds = m.nodes.filter((n) => !n.contested && touches(n, home)).map((n) => n.kind)
-        check(`home has what it needs: ${kinds}`, kinds.filter((k) => k === 'gold').length >= 2 && (['rock', 'forest', 'iron', 'coal'] as const).every((kind) => kinds.includes(kind)))
+      const core = m.cores.find((area) => area.team === 0)!
+      const near = m.nodes.filter((node) => !node.contested && touches(node, planOf(m).home, -1))
+      same('at home', near.map(({ kind }) => kind).sort(), ['forest', 'gold'])
+      for (const node of near) {
+        const away = Math.max(node.x - core.x - core.w, core.x - node.x - node.w, node.y - core.y - core.h, core.y - node.y - node.h)
+        check(`${node.kind} is ${away} away`, away >= 6 && away <= 8)
       }
     }
   },
 
-  'from the start a Team sees enough of its iron and coal to dig there': () => {
-    const three = TEAMS.flatMap((team) => [person(team), person(team), person(team)])
-    for (let seed = 0; seed < 40; seed++) {
-      const setup = seed % 2 ? three : [person(0), person(1)]
-      const world = createWorld(seed, setup)
+  'all a Team knows at the start is that vein, whole, and its forest: the rest has to be found': () => {
+    const teams = (many: number) => TEAMS.flatMap((team) => Array.from({ length: many }, () => person(team)))
+    for (let seed = 0; seed < 60; seed++) {
+      const many = [1, 2, 3, 5][seed % 4]!
+      const world = createWorld(seed, teams(many))
       const match = matchFrom(world)
+      match.tick()
       for (const id of TEAMS) {
-        const known = knownFrom(match.view(setup.findIndex((player) => player.team === id) as PlayerId), world.map)
-        known.me.picks.push('bigCrew')
-        for (const [kind, digger] of [['iron', 'ironMine'], ['coal', 'coalPit']] as const) {
-          const spots = world.map.nodes.filter((node) => node.kind === kind).flatMap((node) => tilesOf(node))
-          check(`map ${seed}, Team ${id}: ${digger}`, spots.some((first) => whyNotPlace(known.site(), digger, first) === null))
+        const { land } = match.view((id === 0 ? 0 : many) as PlayerId)
+        const tiles = (kind: string): number => land.filter(({ is }) => is === kind).length
+        const where = `map ${seed}, ${many} a side, Team ${id}`
+        same(`${where}: the kinds`, [...new Set(land.map(({ is }) => is).filter(isNode))].sort(), ['forest', 'gold'])
+        same(`${where}: one vein, whole`, tiles('gold'), 4)
+        check(`${where}: one forest, ${tiles('forest')} tiles of it`, tiles('forest') >= 10 && tiles('forest') <= 12)
+      }
+    }
+  },
+
+  'stone, iron, coal and two more veins are just out of sight, somewhere else each match, and a first Storage reaches each': () => {
+    for (const some of bySize()) {
+      const places = new Set<string>()
+      for (const m of some.slice(0, 150)) {
+        const core = areaCentre(m, m.cores.find((area) => area.team === 0)!)
+        const away = (node: Area): number => distance(areaCentre(m, node), core) / m.tile
+        const near = m.nodes.filter((node) => !node.contested && !touches(node, planOf(m).home, -1) && away(node) <= 21.6)
+        for (const [kind, many] of [['rock', 1], ['iron', 1], ['coal', 1], ['gold', 2]] as const) check(`${many} ${kind}`, near.filter((node) => node.kind === kind).length >= many)
+        for (const node of near) check(`${node.kind} is out of the Core's sight`, tilesOf(node).every((tile) => distance({ x: (tile.x + 0.5) * m.tile, y: (tile.y + 0.5) * m.tile }, core) > buildingOf('core').sight))
+        places.add(key(near.find((node) => node.kind === 'rock')!))
+        // as a Team would that has seen it all, for the first of each that the plan promises
+        const site: Site = {
+          map: m, team: 0, player: 0 as PlayerId, picks: ['bigCrew'], role: null, teamLevel: 1, core, storages: [], hands: [],
+          explored: () => true, canSee: () => true, standingOn: () => null,
+        }
+        for (const kind of ['rock', 'iron', 'coal', 'gold'] as const) {
+          const digger = ({ rock: 'quarry', iron: 'ironMine', coal: 'coalPit', gold: 'goldMine' } as const)[kind]
+          const reached = near.some((node) => node.kind === kind && storagesToward(site, node).some((at) =>
+            tilesOf({ x: node.x - 2, y: node.y - 2, w: node.w + 4, h: node.h + 4 }).some((first) => whyNotPlace({ ...site, storages: [at] }, digger, first) === null)))
+          check(`${kind} can be dug`, reached)
         }
       }
+      check(`${places.size} places for the rock in 150 maps`, places.size > 75)
     }
   },
 

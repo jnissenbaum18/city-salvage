@@ -57,7 +57,7 @@ export const upgradePrice = ({ cost }: Upgrade): Price => priced(cost)
 export function whyNotUpgrade({ picks, upgrades, forge, gold, goods }: Upgrader, kind: UnitKind): string | null {
   const next = nextUpgrade(upgrades, kind)
   if (!next) return `${bodyOf(kind).name}s have all ${MOST_UPGRADES} upgrades`
-  return whyUntrainable(picks, kind) ?? (forge ? whyShort(gold, goods, upgradePrice(next)) : 'Needs a Forge, an Engineer building')
+  return whyUntrainable(picks, kind, null) ?? (forge ? whyShort(gold, goods, upgradePrice(next)) : 'Needs a Forge, an Engineer building')
 }
 
 const percent = (share: number): string => `${Math.round(share * 100)}%`

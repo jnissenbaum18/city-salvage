@@ -16,11 +16,12 @@ import { DIRS, type Dir, type Tile } from './sim/shared/tiles.ts'
 import type { CombatTest } from './sim/content/combat-test.ts'
 import { TUNING } from './sim/content/tuning.ts'
 import type { GameMap } from './sim/map/types.ts'
-import { UNIT_KINDS, type UnitKind } from './sim/content/upgrades.ts'
+import { MOST_UPGRADES, UNIT_KINDS, type UnitKind } from './sim/content/upgrades.ts'
 import type { Order } from './sim/orders.ts'
+import { NEEDS, type Need, type Purpose } from './sim/shared/requests.ts'
 import type { View } from './sim/view.ts'
 import type { Sharing } from './sharing-state.ts'
-import { SPEEDS, type LobbyState, type SeatKind, type Speed } from './lobby-state.ts'
+import { GAMES, SPEEDS, type GameKind, type LobbyState, type SeatKind, type Speed } from './lobby-state.ts'
 
 export type ToServer =
   /** The browser keeps the token, to come back as the same person. */
@@ -40,6 +41,8 @@ export type ToServer =
   | { type: 'setTest'; test: CombatTest }
   /** Host only. */
   | { type: 'setDifficulty'; difficulty: Difficulty }
+  /** Host only. Anyone doing anything, or 3v3 with Roles. */
+  | { type: 'setGame'; game: GameKind }
   /** Host only. */
   | { type: 'setRoles'; roles: boolean }
   /** Anyone playing. */
@@ -82,6 +85,7 @@ const MOST_UNITS = 300
 /** A drag across the whole map and back, about. */
 const LONGEST_LINE = 260
 const MOST_TILES = 1000
+const MOST_ASKED = 9999
 const team = oneOf<TeamId>(0, 1)
 const seat = whole(0, TUNING.maxTeamSize - 1)
 // the server also checks it's on the map being played, whose size isn't known here
@@ -92,6 +96,12 @@ const tile = object<Tile>({ x: whole(0, MOST_TILES), y: whole(0, MOST_TILES) })
 const dir = oneOf<Dir>(...DIRS)
 const building = oneOf<BuildingKind>(...BUILDABLE)
 const gear = oneOf<GearId>(...GEAR_IDS)
+const purpose = tagged<Purpose>({
+  train: { kind: oneOf<BodyKind>(...TRAINABLE) },
+  build: { kind: building },
+  upgrade: { kind: oneOf<UnitKind>(...UNIT_KINDS), which: whole(0, MOST_UPGRADES - 1) },
+  gear: { gear },
+})
 const order = tagged<Order>({
   move: { to: point, from: maybe(point), units },
   attackMove: { to: point, from: maybe(point), units },
@@ -100,10 +110,10 @@ const order = tagged<Order>({
   hold: { units },
   formation: { formation: maybe(oneOf<FormationKind>(...FORMATION_KINDS)), together: maybe(oneOf<boolean>(true, false)), units: listOf(id, MOST_UNITS) },
   cast: { slot: oneOf<Slot>(...SLOTS), to: point },
-  build: { kind: building, first: tile, dir },
-  line: { kind: building, path: listOf(tile, LONGEST_LINE), turn: orNull(dir) },
+  build: { kind: building, first: tile, dir, units },
+  line: { kind: building, path: listOf(tile, LONGEST_LINE), turn: orNull(dir), units },
   remove: { target: id },
-  repair: { targets: listOf(id, MOST_UNITS) },
+  repair: { targets: listOf(id, MOST_UNITS), units },
   clearWreck: { target: id },
   train: { kind: oneOf<BodyKind>(...TRAINABLE), at: maybe(id) },
   untrain: { from: id, job: whole(1, Number.MAX_SAFE_INTEGER) },
@@ -114,11 +124,15 @@ const order = tagged<Order>({
   sellGear: { gear },
   pressGear: { button: oneOf<GearButton>('jump'), to: point },
   gift: { player: whole(0, 2 * TUNING.maxTeamSize - 1) as Check<PlayerId>, gold: whole(1, 1e5) },
-  work: { target: id },
-  handIn: { target: id },
-  trade: { target: id, item: oneOf<Item>(...ITEMS), count: whole(1, TUNING.inventory.holds), into: oneOf<boolean>(true, false) },
+  work: { target: id, units },
+  handIn: { target: id, units },
+  trade: { target: id, item: oneOf<Item>(...ITEMS), count: whole(1, TUNING.inventory.holds), into: oneOf<boolean>(true, false), units },
   make: { kind: oneOf<BuildingKind>(...CARRIED), count: whole(1, TUNING.inventory.holds) },
-  pickUp: { to: point },
+  pickUp: { to: point, units },
+  ask: { need: oneOf<Need>(...NEEDS), count: whole(1, MOST_ASKED), for: orNull(purpose) },
+  askDefense: { to: point, at: maybe(id) },
+  answer: { request: whole(1, Number.MAX_SAFE_INTEGER), can: oneOf<boolean>(true, false) },
+  unask: { request: whole(1, Number.MAX_SAFE_INTEGER) },
 })
 
 const toServer: Check<ToServer> = tagged<ToServer>({
@@ -131,6 +145,7 @@ const toServer: Check<ToServer> = tagged<ToServer>({
   setDifficulty: { difficulty: oneOf<Difficulty>(...DIFFICULTIES) },
   setLean: { team, seat, lean: orNull(oneOf<Branch>(...BRANCHES)) },
   setSeatHero: { team, seat, hero: orNull(oneOf<HeroKind>(...HEROES)) },
+  setGame: { game: oneOf<GameKind>(...GAMES) },
   setRoles: { roles: oneOf<boolean>(true, false) },
   pause: { paused: oneOf<boolean>(true, false) },
   speed: { speed: oneOf<Speed>(...SPEEDS) },

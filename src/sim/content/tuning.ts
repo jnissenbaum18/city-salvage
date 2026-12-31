@@ -136,16 +136,18 @@ export const TUNING = {
     teamLevels: [4000, 10500, 19500],
   },
 
-  /** Where a talent's new Builders appear. */
+  /** Where Builders that nobody trained appear: at the start, or with a talent. */
   spawnBuilders: { ahead: 110, aside: -30 },
   /** Where new Army Units go, until told: this far ahead of the Core, and aside by place in the Team. */
   rally: { ahead: 230, aside: [-60, -130, 10, -200, 80] },
   start: {
-    /** This far round its Core, a Team knows the ground from the start: on every map, that's all of the Nodes at home. */
-    explored: 500,
+    /** This far round its Core, a Team knows the ground from the start: the vein and forest at home, and nothing that has to be found. */
+    explored: 600,
     gold: 260,
     /** A Team's, for one Player. The made ones are enough for a few better Units before there's a factory. */
     goods: { stone: 40, planks: 40, iron: 0, steel: 0, weapons: 8, plates: 6, parts: 6 },
+    /** An Engineer's with Roles, who has no Champion to build with. */
+    builders: 2,
   },
   income: {
     /** Gold a second, just for being there. */
@@ -165,9 +167,25 @@ export const TUNING = {
   inventory: {
     holds: 20,
     reach: 100,
-    /** What's carried is set down this near its Champion, and made this near a Core or Storage. */
+    /** What's carried is set down this near whoever does it, and made this near a Core or Storage. */
     setDown: 260,
     make: 230,
+  },
+  /** What teammates ask each other for. */
+  requests: {
+    /** It ends this long after it was asked, unless someone is on it. */
+    patience: 45,
+    /** A Player has a part in this many at once. */
+    each: 3,
+    /** And may ask this many times in a row, then once more every so many seconds. */
+    inARow: 4,
+    every: 4,
+    /** How many more, when it's for nothing in particular. */
+    some: { goods: 20, gold: 50 },
+    /** Defense asked for this near another place is the same request. */
+    samePlace: 200,
+    /** It's met once whoever is on it has had a Champion or army Unit this near for so long, with no enemy in sight that near. */
+    defended: { within: 320, seconds: 10 },
   },
   /** Against a hostile browser, and well past what anyone playing reaches. */
   limits: {
@@ -182,8 +200,8 @@ export const TUNING = {
 
   building: {
     /** By Team level. */
-    aroundCore: [440, 520, 600, 680],
-    aroundStorage: 250,
+    aroundCore: [600, 680, 760, 840],
+    aroundStorage: 320,
     aroundContested: 230,
     forward: 260,
     forwardKinds: ['tower', 'barracks'],

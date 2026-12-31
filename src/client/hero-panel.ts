@@ -9,6 +9,7 @@ import { TUNING } from '../sim/content/tuning.ts'
 import type { Known } from '../sim/shared/known.ts'
 import type { Order } from '../sim/orders.ts'
 import { abilityOn, effectOf, holderOf, waitOf } from '../sim/shared/gear.ts'
+import { mayDo } from '../sim/shared/roles.ts'
 import { dealFor } from '../sim/shared/shop.ts'
 import { abilityPicture } from './ability-pictures.ts'
 import type { Controls } from './controls.ts'
@@ -178,7 +179,7 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
         return [
           tipped(step, `Next: ${GEAR[next].name}`, () => [
             ...gearLines(next),
-            costRow(dealFor(you.gear, next, view.base.relics > 0).price, { gold: you.gold, goods: view.base }),
+            costRow(dealFor(you.gear, next, view.base.relics > 0, you.relics).price, { gold: you.gold, goods: view.base }),
             problem(why),
             doing(why ? 'Click for the Shop' : 'Click to buy it now'),
           ]),
@@ -207,7 +208,7 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
           changed()
         }, keyOf('0'), el('i', 'coin'), el('b', '', String(you.gold)))
         return [
-          bagTile(known, controls, changed),
+          mayDo(me.role, 'trade') && bagTile(known, controls, changed),
           tipped(shop, 'Shop', () => [el('span', '', 'Gear for your Champion. Buy beside your Core'), buys && doing('You can buy something now')]),
         ]
       })

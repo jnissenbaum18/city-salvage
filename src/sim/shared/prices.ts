@@ -1,9 +1,10 @@
 // What things cost a Player, after talents.
 
 import { eachGood, GOODS, ITEM_NAMES, type Good } from '../content/items.ts'
-import { kindOf, type Cost, type Kind } from '../content/kinds.ts'
+import { bodyOf, kindOf, type BodyKind, type Cost, type Kind } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { UPGRADED } from '../content/upgrades.ts'
+import type { Role } from './roles.ts'
 import type { Picks } from './talents.ts'
 import { boughtOf, isUnitKind, type Upgrades } from './upgrades.ts'
 
@@ -34,6 +35,10 @@ export function priceOf(picks: Picks, kind: Kind, upgrades: Upgrades = {}): Pric
   }
   return stats.role === 'army' && picks.includes('drill') ? { ...full, gold: Math.max(1, Math.round(full.gold * prices.drill)) } : full
 }
+
+/** With no Builders left, alive or in training, an Engineer's next one costs nothing: they have nobody else to work for them. */
+export const trainingPrice = (role: Role | null, picks: Picks, kind: BodyKind, upgrades: Upgrades, builders: number): Price =>
+  role !== null && builders === 0 && bodyOf(kind).role === 'builder' ? priced({ gold: 0 }) : priceOf(picks, kind, upgrades)
 
 /** The less of two prices, in each thing. */
 export function lesserPrice(a: Price, b: Price): Price {

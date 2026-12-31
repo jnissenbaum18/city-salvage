@@ -47,7 +47,7 @@ export function mirroredMatch(seed: number, size: number, test: 'off' | 'dash' |
       if (tick % 37 === i) {
         const slot = random.pick(['q', 'w', 'e', 'r'] as const)
         const near = world.players.get(blue)!
-        const champion = world.entities.get(near.champion)
+        const champion = world.entities.get(near.champion!)
         const aim = champion ? { x: champion.x + random.whole(-250, 250), y: champion.y + random.whole(-250, 250) } : to
         match.send(blue, { type: 'cast', slot, to: aim })
         match.send(red, { type: 'cast', slot, to: turn(aim) })

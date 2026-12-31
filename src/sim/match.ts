@@ -20,6 +20,7 @@ import { fillCamp, tickBigMonster, tickCamps, tickMonsters } from './systems/mon
 import { setOff, tickMovement } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
 import { tickRelics } from './systems/relics.ts'
+import { tickRequests } from './systems/requests.ts'
 import { tickTowers } from './systems/towers.ts'
 import { tickTurrets } from './systems/turrets.ts'
 import { tickVision } from './systems/vision.ts'
@@ -121,6 +122,8 @@ export function matchFrom(world: World): Match {
       tickRelics(world)
       finishSites(world)
       tickSelfRepair(world)
+
+      tickRequests(world)
 
       tickVision(world) // last, so every View is of the finished tick
       witness(world)

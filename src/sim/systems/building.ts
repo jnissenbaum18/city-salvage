@@ -6,6 +6,7 @@ import { TUNING } from '../content/tuning.ts'
 import { standingSpot } from '../map/paths.ts'
 import { canStand } from '../map/terrain.ts'
 import { whyNotPlace, type Site } from '../shared/placement.ts'
+import { hasChampion } from '../shared/roles.ts'
 import { whyLocked } from '../shared/talents.ts'
 import { lesserPrice, priced, priceOf, repairPrice, repairShare, type Price } from '../shared/prices.ts'
 import { whyNotRemove } from '../shared/removal.ts'
@@ -17,9 +18,11 @@ import {
 } from '../world.ts'
 import { refund, tryPay } from './economy.ts'
 import { gapTo, SAME, snap, wins } from './geometry.ts'
+import { handsFor, handsOf, hasRole, isFree, takeOn } from './hands.ts'
 import { itemsIn, spaceIn, stow, useUp } from './inventory.ts'
 import { halt } from './movement.ts'
 import { tellPlayer } from './notices.ts'
+import { gotIt } from './requests.ts'
 import { isBuilt, picked, teamLevelOf } from './stats.ts'
 
 const RULES = TUNING.building
@@ -34,10 +37,11 @@ export function siteFor(world: World, player: Player): Site {
     team: team.id,
     player: player.id,
     picks: player.picks,
+    role: player.role,
     teamLevel: teamLevelOf(team),
     core: world.entities.get(team.core) ?? null,
     storages,
-    champion: championOf(world, player.id),
+    hands: handsOf(world, player),
     explored: (tile) => team.explored[tile] === 1,
     canSee: (tile) => team.visible[tile] === 1,
     standingOn: (tile) => world.standing[tile] ?? null,
@@ -99,6 +103,7 @@ function putDown(world: World, player: Player, site: Site, kind: BuildingKind, f
   const short = tryPay(world, player, price)
   if (short) return { why: short }
   if (item) useUp(player, item, 1)
+  else gotIt(world, player, { type: 'build', kind })
   if (old) {
     stow(player, itemsIn(old))
     removeBuilding(world, old)
@@ -107,15 +112,16 @@ function putDown(world: World, player: Player, site: Site, kind: BuildingKind, f
   return { placed: addBuilding(world, kind, player.team, player.id, at, { dir, site: { by: player.id, price } }) }
 }
 
-export function build(world: World, player: Player, kind: BuildingKind, first: Tile, dir: Dir): string | null {
+/** `units` are the Builders asked, where there's a choice: hands.ts. */
+export function build(world: World, player: Player, kind: BuildingKind, first: Tile, dir: Dir, units?: readonly EntityId[]): string | null {
   if (!BUILDABLE.includes(kind)) return "That can't be built"
   const done = putDown(world, player, siteFor(world, player), kind, first, dir)
   if ('why' in done) return done.why
-  if (done.placed && !buildingOf(kind).item) sendToWork(world, player, done.placed)
+  if (done.placed && !buildingOf(kind).item) sendToWork(world, player, done.placed, units)
   return null
 }
 
-export function buildLine(world: World, player: Player, kind: BuildingKind, dragged: readonly Tile[], turn: Dir | null): string | null {
+export function buildLine(world: World, player: Player, kind: BuildingKind, dragged: readonly Tile[], turn: Dir | null, units?: readonly EntityId[]): string | null {
   if (!BUILDABLE.includes(kind) || !buildingOf(kind).line) return "That isn't laid in lines"
   if (!dragged.every((tile) => onGrid(world.map, tile))) return 'Off the map'
   // as a drag is. With gaps, one line could ask for hundreds of searches
@@ -135,12 +141,18 @@ export function buildLine(world: World, player: Player, kind: BuildingKind, drag
     if ('why' in done) why = done.why
     else first ??= done.placed
   }
-  if (first && !buildingOf(kind).item) sendToWork(world, player, first)
+  if (first && !buildingOf(kind).item) sendToWork(world, player, first, units)
   return why
 }
 
-/** With no Builders, the Champion does it. */
-function sendToWork(world: World, player: Player, building: Building): void {
+/** With no Builders, the Champion does it. An Engineer's Builders do with Roles: those asked, or else the nearest free one, and with none it waits. */
+function sendToWork(world: World, player: Player, building: Building, units: readonly EntityId[] | undefined): void {
+  if (!hasChampion(player.role)) {
+    const hands = handsFor(world, player, units, building)
+    const asked = hands.filter((body) => units?.includes(body.id))
+    for (const body of asked.length ? asked : hands.filter(isFree).slice(0, 1)) takeOn(body, building)
+    return
+  }
   for (const thing of world.entities.values()) if (thing.team === player.team && thing.kind === 'builder') return
   const champion = championOf(world, player.id)
   if (!champion || champion.task.do === 'work') return
@@ -175,7 +187,7 @@ export function remove(world: World, player: Player, id: EntityId): string | nul
 }
 
 /** Wreckage becomes a site again: the same owner and the same way round, for a share of the price. */
-export function repair(world: World, player: Player, targets: readonly EntityId[]): string | null {
+export function repair(world: World, player: Player, targets: readonly EntityId[], units?: readonly EntityId[]): string | null {
   let why: string | null = null
   let first: Building | null = null
   for (const id of new Set(targets)) {
@@ -206,7 +218,7 @@ export function repair(world: World, player: Player, targets: readonly EntityId[
     const site = addBuilding(world, wreck.kind, wreck.team, wreck.owner, wreck, { dir: wreck.dir, site: { by: player.id, price }, repairing: true })
     first ??= site
   }
-  if (first) sendToWork(world, player, first)
+  if (first) sendToWork(world, player, first, units)
   return why
 }
 
@@ -302,7 +314,8 @@ export function findJob(world: World, builder: Body): Building | null {
   return (
     nearestSite(world, builder, (it) => site(it) && it.owner === builder.owner && !taken.has(it.id)) ??
     nearestSite(world, builder, (it) => site(it) && !taken.has(it.id)) ??
-    nearestSite(world, builder, site) ??
+    // with Roles, whoever is wanted elsewhere is left free
+    (hasRole(world, builder) ? null : nearestSite(world, builder, site)) ??
     nearestSite(world, builder, hurt)
   )
 }

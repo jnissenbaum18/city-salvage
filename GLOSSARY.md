@@ -15,7 +15,7 @@ One to five Players sharing a Core, base, Goods, team level and vision.
 _Avoid_: Crew, side, Party
 
 **Champion**:
-A Player's single character in a match, with four abilities. It respawns at the Core.
+A Player's single character in a match, with four abilities. It respawns at the Core. With Roles, only the Hero player has one.
 _Avoid_: avatar
 
 **Hero**:
@@ -23,7 +23,7 @@ Who a Champion is: Captain, Bulwark, Longshot, Mender or Tinker. Picked in the L
 _Avoid_: class, character
 
 **Role**:
-The one part of the game a Player has in a 3v3 with strict Roles: Hero, Army or Engineer. Agreed 29 Dec 2026, not built yet. Only the Hero player has a Champion.
+The one part of the game a Player has in a 3v3 with strict Roles: Hero, Army or Engineer. It says which Orders they may give, and which Branch they buy from. In a match without Roles, anyone does anything. Only the Hero has a Champion. The Army has the army, and the Engineer has Builders.
 _Avoid_: Class, Branch (that's a talent tree)
 
 **Barrier**:
@@ -50,6 +50,14 @@ _Avoid_: Scanner, Mapped, Observed
 Ground that something of the Team's has seen at least once. It stays explored. What lies on it (Nodes, rocks, Camps) is found tile by tile, and until then the Team isn't told of it.
 _Avoid_: Discovered, revealed, Mapped
 
+**Request**:
+What a Player asks their teammates for: goods or gold they're short of, or defense of a place. Only their own Team ever learns of it. Two for the same good are one. It ends when it's met, taken back, or left unanswered for 45 seconds.
+_Avoid_: Ping, call, order
+
+**Answer**:
+"On it" or "Can't", from a teammate, to a Request. After "On it" the Request stays until it's met or taken back.
+_Avoid_: Accept, decline, reply
+
 ### Before a match
 
 **Room**:
@@ -65,13 +73,13 @@ The person who may change seats and start or end the match. It passes on when th
 _Avoid_: Server, owner
 
 **Seat**:
-One of a Team's five places in the Lobby: open, AI or closed. A Seat becomes a Player when the match starts.
+One of a Team's five places in the Lobby: open, AI or closed. In a 3v3 with Roles there are three, one for each Role. A Seat becomes a Player when the match starts.
 _Avoid_: Slot
 
 ### Progression
 
 **Branch**:
-One of the three talent trees: Hero, Army or Engineer. A Player can mix them. Each hero has a Hero Branch of its own.
+One of the three talent trees: Hero, Army or Engineer. A Player can mix them, except with Roles: then they have only their own. Each hero has a Hero Branch of its own.
 _Avoid_: Class, role, Suit
 
 **Step**:
@@ -99,7 +107,7 @@ The Player who gets the kept half of an XP reward: the owner of the building tha
 _Avoid_: Item owner, producer tag
 
 **Gear**:
-What makes a Champion stronger, bought and combined at the Shop. It's basic, middle or top, and each of the last two is made of two others. A Champion holds four pieces and keeps them when it dies. A weak Relic is a piece too, found and never bought.
+What makes a Champion stronger, bought and combined at the Shop. It's basic, middle or top, and each of the last two is made of two others, which the Champion has to hold first, and still does what they did. A Champion holds four pieces and keeps them when it dies. A weak Relic is a piece too, found and never bought.
 _Avoid_: Item (that's what a Belt carries), loadout, weapon and armor levels
 
 **Relic**:
@@ -125,11 +133,11 @@ A Grunt, Giant, Archer, Outrider, Shieldbearer, Healer, Catapult or Trebuchet. T
 _Avoid_: Troop, bot
 
 **Builder**:
-A Unit that builds and repairs by itself for the whole Team, and can't fight.
+A Unit that builds and repairs by itself for the whole Team, and can't fight. With Roles they're all the Engineer's, and do for them what a Champion does by hand: carry, pick up and set down.
 _Avoid_: Worker, Engineer (that's the Branch)
 
 **Population**:
-How much army and how many Builders a Player has room for. What they've ordered and is still in a Queue counts too.
+How much army and how many Builders a Player has room for. What they've ordered and is still in a Queue counts too. With Roles, all the room is the Army player's, and Builders need none.
 _Avoid_: Supply, Unit cap
 
 **Hold**:
@@ -202,6 +210,10 @@ _Avoid_: Delivery, tick
 A tile that moves one item along. It never earns anything.
 _Avoid_: Conveyor, pipe
 
+**Belt line**:
+Every Belt, Splitter and Underpass an item on one of them could have come along or could go on to. Asking for defense of one Belt lights up all of it.
+_Avoid_: Supply line, conveyor
+
 **Splitter**:
 A tile that shares items evenly between the belts leading away from it.
 _Avoid_: Junction
@@ -215,7 +227,7 @@ A factory building's fixed input or output tile.
 _Avoid_: Socket, slot
 
 **Tower**:
-The free-firing defense. It doesn't include the Archer Tower: name both when a rule covers both.
+The free-firing defense. It doesn't include the Archer Tower: name both when a rule covers both. With Roles only the Engineer builds one.
 _Avoid_: Turret
 
 **Archer Tower**:
@@ -235,11 +247,11 @@ What a Player carries: up to 20 Items, from what they removed, picked up, made o
 _Avoid_: Inventory (only the code still calls it that), cargo, bag
 
 **Trade**:
-A Champion moving chosen Items between its Backpack and one of its Team's buildings, whoever owns it.
+A Champion, or an Engineer's Builder with Roles, moving chosen Items between the Backpack and one of its Team's buildings, whoever owns it.
 _Avoid_: Gift (that's gold), loot
 
 **Wall**:
-A building that's carried as an Item: **made** of stone beside a Core or Storage, **set down** near its Champion, and **taken up** again.
+A building that's carried as an Item: **made** of stone beside a Core or Storage, **set down** near its Champion, or an Engineer's Builders with Roles, and **taken up** again.
 _Avoid_: crafted, dropped
 
 **Wreckage**:

@@ -93,8 +93,8 @@ export function firstNear({ known, forward }: Atlas, at: Point, size: number): T
     : { x: width - size - Math.round(width - size - x), y: height - size - Math.round(height - size - y) }
 }
 
-/** Somewhere for a building near a place, with room to walk round it and off what the factory needs. */
-export function openSpot(atlas: Atlas, kind: BuildingKind, near: Point, keptClear: ReadonlySet<number>): Tile | null {
+/** Somewhere for a building near a place, with room to walk round it and off what the factory needs, no further than `within` from another if asked. */
+export function openSpot(atlas: Atlas, kind: BuildingKind, near: Point, keptClear: ReadonlySet<number>, within?: { of: Point; most: number }): Tile | null {
   const { known, planning, before } = atlas
   const { map } = known
   const { size } = buildingOf(kind)
@@ -110,7 +110,8 @@ export function openSpot(atlas: Atlas, kind: BuildingKind, near: Point, keptClea
   spots.sort((a, b) => (Math.abs(a.away - b.away) > SAME ? a.away - b.away : before(a.at, b.at)))
   // off the factory's ground if there's room, and anywhere with a way round it if there isn't
   for (const offLines of [true, false]) {
-    for (const { first } of spots) {
+    for (const { first, at } of spots) {
+      if (within && distance(at, within.of) > within.most) continue
       if (whyNotPlace(planning, kind, first)) continue
       const round = tilesOf({ x: first.x - 1, y: first.y - 1, w: size + 2, h: size + 2 })
       // the margin only has to be open ground, so it may reach past the build area

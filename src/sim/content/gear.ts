@@ -73,7 +73,7 @@ export type Gear = {
   /** What it sells for, when that isn't a share of what was paid. */
   sells?: number
   gains: Readonly<Partial<Record<Gain, number>>>
-  /** A top one also keeps its parts' effects, unless it has a better one of its own. Their gains go. */
+  /** It also keeps what its parts did, and theirs, unless it has a better one of its own: an upgrade never loses an ability. Their gains go. */
   effects?: Effects
   button?: { of: GearButton; ability: GearAbility }
 }

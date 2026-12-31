@@ -205,7 +205,7 @@ export const BODIES = {
 
 export const BUILDINGS = {
   core: {
-    shape: 'building', name: 'Core', health: 3200, size: 4, sight: 420, priority: 60, value: 0, trains: 'eachKind',
+    shape: 'building', name: 'Core', health: 3200, size: 4, sight: 560, priority: 60, value: 0, trains: 'eachKind',
     about: 'Lose this and you lose the match. Belts can end here. It trains one of each kind of Unit at a time, for the whole Team.',
     attack: { damage: 34, cooldown: 0.8, reach: 306 },
   },
@@ -364,7 +364,7 @@ export const BUILDINGS = {
     about: 'Lets every Champion on the Team buy the best Gear in the Shop, which takes steel as well, and every army buy upgrades.',
   },
   storage: {
-    shape: 'building', name: 'Storage', health: 420, size: 2, sight: 260, priority: 260, value: 50,
+    shape: 'building', name: 'Storage', health: 420, size: 2, sight: 380, priority: 260, value: 50,
     cost: { gold: 50, planks: 8 }, time: 6, needs: 'engineer',
     about: 'Belts can end here. It adds room in Team storage for 150 more of each good, and lets your Team build around it.',
   },
@@ -396,6 +396,8 @@ export const buildingOf = (kind: BuildingKind): BuildingStats => BUILDINGS[kind]
 export const BUILDABLE = BUILDING_KINDS.filter((kind) => kindOf(kind).cost !== undefined)
 /** What's carried as an item first. */
 export const CARRIED = BUILDING_KINDS.filter((kind) => buildingOf(kind).item !== undefined)
+/** What makes this, if anything does. */
+export const makerOf = (item: Item): BuildingKind | undefined => BUILDING_KINDS.find((kind) => buildingOf(kind).makes?.item === item)
 /** What setting this item down puts there, if it can be. */
 export const placedBy = (item: Item): BuildingKind | null => CARRIED.find((kind) => buildingOf(kind).item === item) ?? null
 

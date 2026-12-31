@@ -7,9 +7,11 @@ import type { Known } from '../sim/shared/known.ts'
 import { priceOf, type Price } from '../sim/shared/prices.ts'
 import { whyUntrainable } from '../sim/shared/talents.ts'
 import { boughtOf, nextUpgrade, saysOf, upgradePrice, upgraderFrom, upgradesOf, whyNotUpgrade } from '../sim/shared/upgrades.ts'
+import type { Controls } from './controls.ts'
 import { el, type Child } from './dom.ts'
 import type { Look } from './look.ts'
 import { costRow, keyOf, picture, sign, tile } from './pieces.ts'
+import { askButton, askState } from './requests.ts'
 import { buildingPicture, signOf, type Sign } from './talent-icons.ts'
 import { doing, problem, tipped } from './tips.ts'
 
@@ -43,7 +45,7 @@ export function upgradeOffers(known: Known): UpgradeOffer[] {
     const next = nextUpgrade(upgrader.upgrades, kind)
     return {
       kind, next, bought: boughtOf(upgrader.upgrades, kind), price: next && upgradePrice(next), forge: upgrader.forge,
-      locked: whyUntrainable(upgrader.picks, kind), why: whyNotUpgrade(upgrader, kind),
+      locked: whyUntrainable(upgrader.picks, kind, null), why: whyNotUpgrade(upgrader, kind),
     }
   })
 }
@@ -62,7 +64,7 @@ export function upgradeMark(bought: number): HTMLElement | null {
 const nameOf = (upgrade: Upgrade | null, kind: UnitKind): string => upgrade?.name ?? `${bodyOf(kind).name}s: every upgrade`
 
 /** The square to buy the next one, and what goes under it: its price, or the Forge that's missing. */
-export function upgradeTile(offer: UpgradeOffer, known: Known, look: Look, key: string, buy: () => void): [HTMLElement, HTMLElement | null] {
+export function upgradeTile(offer: UpgradeOffer, known: Known, look: Look, key: string, buy: (event: MouseEvent) => void, controls: Pick<Controls, 'askUpgrade' | 'unask'>): [HTMLElement, HTMLElement | null] {
   const { kind, bought, next, price, locked, forge, why } = offer
   const { view, me } = known
   const has = { gold: view.you.gold, goods: view.base }
@@ -82,13 +84,14 @@ export function upgradeTile(offer: UpgradeOffer, known: Known, look: Look, key: 
       next && !why && doing(`Click to buy (Shift+${key})`),
     ]
   })
-  if (locked || !next) return [made, null]
+  if (locked || !next || !price) return [made, null]
   if (!forge) return [made, tipped(el('span', 'needs-forge', picture(buildingPicture('forge', look))), 'Upgrades need a Forge', () => [problem('Your Team has none. An Engineer builds it')])]
-  const cost = costRow(price!, has)
+  const cost = costRow(price, has)
   cost.classList.add('slim')
-  return [made, cost]
+  const ask = askButton(known, price, { type: 'upgrade', kind, which: bought }, { ask: () => controls.askUpgrade(kind), cancel: controls.unask })
+  return [el('span', 'askable', made, ask), cost]
 }
 
 /** What makes the squares look different, for a panel to know when to draw them again. */
-export const upgradeState = ({ kind, bought, locked, forge, why, price }: UpgradeOffer, { view }: Known): unknown =>
-  [kind, bought, locked, forge, why, price && [view.you.gold < price.gold, ...GOODS.map((good) => view.base[good] < price[good])]]
+export const upgradeState = ({ kind, bought, locked, forge, why, price }: UpgradeOffer, known: Known): unknown =>
+  [kind, bought, locked, forge, why, price && [askState(known, price, { type: 'upgrade', kind, which: bought }), known.view.you.gold < price.gold, ...GOODS.map((good) => known.view.base[good] < price[good])]]

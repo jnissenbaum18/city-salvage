@@ -4,14 +4,15 @@ import { distance, TEAMS, ticks, TICKS_PER_SECOND, type EntityId, type PlayerId,
 import { levelFor, playsRoles, withComputers } from '../src/ai/computers.ts'
 import { DIFFICULTY } from '../src/ai/tuning.ts'
 import { setUpPlayers, startMatch } from '../src/server/matches.ts'
-import { kinOf } from '../src/client/shop.ts'
-import { isFound, SUGGESTED } from '../src/sim/content/gear.ts'
+import { GEAR, isFound, SHOP_GEAR, SUGGESTED, type GearId } from '../src/sim/content/gear.ts'
 import { BODIES, bodyOf, BUILDINGS } from '../src/sim/content/kinds.ts'
+import { BIG_MAP } from '../src/sim/content/map.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
 import { matchFrom, type Match } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
 import { priced } from '../src/sim/shared/prices.ts'
+import { stepsTo } from '../src/sim/shared/shop.ts'
 import { hasPorts, surveyOf, tilesOf } from '../src/sim/shared/tiles.ts'
 import { addBuilding, createWorld, footprint, type Body, type Building, type Entity, type World } from '../src/sim/world.ts'
 import { check, person, same, startServer, type Scenarios } from './harness.ts'
@@ -105,6 +106,30 @@ export const ai: Scenarios = {
     }
   },
 
+  'it finds stone it could not see at the start, builds a Storage toward it and digs there, on both sizes of map': () => {
+    for (const [seed, many] of [[2, 1], [3, 3]] as const) {
+      const setup = TEAMS.flatMap((team) => Array.from({ length: many }, () => bot(team)))
+      const world = createWorld(seed, setup)
+      const { match, run } = play(world, setup, seed)
+      const knows = (team: TeamId): boolean => match.view((team === 0 ? 0 : many) as PlayerId).land.some(({ is }) => is === 'rock')
+      for (const team of TEAMS) check(`map ${seed}, Team ${team}: no stone at first`, !knows(team))
+      run(240)
+      for (const team of TEAMS) {
+        check(`map ${seed}, Team ${team}: found`, knows(team))
+        for (const kind of ['storage', 'quarry'] as const) check(`map ${seed}, Team ${team}: a ${kind}`, count(world, team, kind) > 0)
+      }
+    }
+  },
+
+  'an Engineer who builds for a person goes and looks for what the base still misses': () => {
+    const setup = [person(0), { ...bot(0), lean: 'engineer' as const }, person(1)]
+    const world = createWorld(4, setup)
+    const { match, run } = play(world, setup, 4)
+    run(200)
+    const kinds = new Set(match.view(1 as PlayerId).land.map(({ is }) => is))
+    for (const kind of ['rock', 'iron', 'coal'] as const) check(`it knows ${[...kinds].join()}`, kinds.has(kind))
+  },
+
   'it buys Gear as anyone must: beside its Core, and it goes there when it can afford something': () => {
     const world = createWorld(3, [bot(0), bot(1)])
     for (const player of world.players.values()) player.gold = 3000
@@ -121,10 +146,37 @@ export const ai: Scenarios = {
     const { gear: held, hero } = world.players.get(0 as PlayerId)!
     // it may have found a weak Relic by now, which nobody buys
     const gear = held.filter((it) => !isFound(it.gear))
-    const { parts } = kinOf(SUGGESTED[hero][0]!)
-    check(`it has ${gear.map((it) => it.gear).join() || 'nothing'}`, gear.length > 0 && gear.every((it) => parts.has(it.gear) || it.gear === SUGGESTED[hero][0]))
+    const parts = new Set(stepsTo([], SUGGESTED[hero][0]!))
+    check(`it has ${gear.map((it) => it.gear).join() || 'nothing'}`, gear.length > 0 && gear.every((it) => parts.has(it.gear)))
     // every one it holds was made of no more than its parts
     check('no Order it could have known was hopeless', buys() <= gear.length * 7 + 2)
+  },
+
+  'with no place left for the parts of its next piece, it sells a weak Relic and goes on': () => {
+    const world = createWorld(3, [bot(0), bot(1)])
+    const me = world.players.get(0 as PlayerId)!
+    const [first, second] = GEAR[SUGGESTED[me.hero][0]!].from
+    // a middle one that's no part of what it's after, so neither part of the next one has a place
+    const other = SHOP_GEAR.find((id) => GEAR[id].tier === 'middle' && id !== first && id !== second)!
+    me.gear = (['weakRelic', 'weakRelic', first, other] as GearId[]).map((gear) => ({ gear, paid: 0 }))
+    me.gold = 1000
+    const { run } = play(world, undefined, 3)
+    run(20)
+    const now = me.gear.map(({ gear }) => gear)
+    check(`one sold: ${now.join()}`, now.filter((it) => it === 'weakRelic').length < 2 && now.length >= 3)
+  },
+
+  'with no place left for only the last part, it buys that along with its piece and sells nothing': () => {
+    const world = createWorld(3, [bot(0), bot(1)])
+    const me = world.players.get(0 as PlayerId)!
+    const [first, second] = GEAR[SUGGESTED[me.hero][0]!].from
+    me.gear = (['weakRelic', 'weakRelic', first, GEAR[second!].from[0]] as GearId[]).map((gear) => ({ gear, paid: 0 }))
+    // enough for the base it builds first as well
+    me.gold = 3000
+    Object.assign(world.teams[0].goods, { iron: 40, planks: 40 })
+    const { run } = play(world, undefined, 3)
+    run(20)
+    same('made', me.gear.map(({ gear }) => gear), ['weakRelic', 'weakRelic', first, second])
   },
 
   'without a Barracks it trains at the Core, but keeps what a Barracks costs, and never waits behind anyone': () => {
@@ -200,7 +252,7 @@ export const ai: Scenarios = {
 
   'and build their bases mirrored: everything with Ports faces as its Team does': () => {
     // a map where they build an Archer Tower, and a line that crosses another
-    const { world } = playThreeEach(3)
+    const { world } = playThreeEach(2)
     const { width, height } = worldSize(world.map)
     const built = (team: TeamId): string[] =>
       [...world.entities.values()].flatMap((e) => {
@@ -216,10 +268,10 @@ export const ai: Scenarios = {
   'on the bigger map of a 3v3 they expand past home, get to the other base, and finish their walks': () => {
     // they put their planks into the factory first, and expand after it
     const { world, core, nearest, longestStuck } = playThreeEach(3, 16.5)
-    same('the bigger map', world.map.width, 120)
+    same('the bigger map', world.map.width, BIG_MAP.width)
     const mines = [...world.entities.values()].filter((it) => it.team === 0 && it.kind === 'goldMine')
     const away = Math.max(...mines.map((it) => distance(it, core))) / world.map.tile
-    check(`a Gold Mine at an expansion, not ${away.toFixed(1)} tiles away at most`, away > 14)
+    check(`a Gold Mine at an expansion, not ${away.toFixed(1)} tiles away at most`, away > 16)
     check(`an army at their base: ${nearest.toFixed(0)} from their Core`, nearest < 700)
     check(`nobody walks on the spot: ${(longestStuck / TICKS_PER_SECOND).toFixed(0)} seconds`, longestStuck < ticks(20))
   },
@@ -262,11 +314,19 @@ export const ai: Scenarios = {
     let further = 0
     for (let seed = 2; seed <= 5; seed++) {
       const world = createWorld(seed, [bot(0), bot(1)])
-      play(world, undefined, seed).run(780)
-      for (const team of TEAMS) {
-        if (count(world, team, 'smelter') && world.teams[team].goods.iron > 10) iron++
-        if ((['siegeWorks', 'weaponsmith', 'shellworks', 'steelworks'] as const).some((kind) => count(world, team, kind))) further++
+      const { run } = play(world, undefined, seed)
+      // at any time: who loses a match loses these with it
+      const smelted = new Set<TeamId>()
+      const used = new Set<TeamId>()
+      for (let i = 0; i < 78; i++) {
+        run(10)
+        for (const team of TEAMS) {
+          if (count(world, team, 'smelter') && world.teams[team].goods.iron > 10) smelted.add(team)
+          if ((['siegeWorks', 'weaponsmith', 'shellworks', 'steelworks'] as const).some((kind) => count(world, team, kind))) used.add(team)
+        }
       }
+      iron += smelted.size
+      further += used.size
     }
     check(`iron for ${iron} of 8 Teams`, iron >= 6)
     check(`more for ${further} of 8`, further >= 4)

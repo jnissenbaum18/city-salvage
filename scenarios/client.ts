@@ -9,7 +9,6 @@ import { createSelection } from '../src/client/selection.ts'
 import { EDGE_BAND, edgePush } from '../src/client/edges.ts'
 import { isSimple, onRestyle, useSimple } from '../src/client/stamps.ts'
 import { whatsWrong } from '../src/client/stopped.ts'
-import { makerOf } from '../src/client/top-bar.ts'
 import { waveClock } from '../src/client/wave-marks.ts'
 import { shade } from '../src/client/paint.ts'
 import { nextSteps } from '../src/client/next-steps.ts'
@@ -25,7 +24,7 @@ import { parseToServer } from '../src/protocol.ts'
 import { TICKS_PER_SECOND, type PlayerId } from '../src/sim/basics.ts'
 import { HERO, HEROES } from '../src/sim/content/heroes.ts'
 import { GOODS } from '../src/sim/content/items.ts'
-import { BODY_KINDS, bodyOf, buildingOf, type BodyKind } from '../src/sim/content/kinds.ts'
+import { BODY_KINDS, bodyOf, buildingOf, makerOf, type BodyKind } from '../src/sim/content/kinds.ts'
 import { BRANCHES, stepsOf } from '../src/sim/content/talents.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
@@ -58,8 +57,9 @@ function pointing() {
   const selection = createSelection()
   const motion = createMotion()
   const known = () => knownFrom(it.match.view(BLUE), map)
-  const controls = createControls({ known, camera, motion, selection, send: (order) => void sent.push(order), say: () => {} })
-  return { ...it, hero, more, builder, foe, hurt, camera, sent, selection, motion, known, controls, rock: middle(it.spot(9, 6)), open: middle(it.spot(4, 7)), on: (point: { x: number; y: number }) => toScreen(camera, point) }
+  const said: string[] = []
+  const controls = createControls({ known, camera, motion, selection, send: (order) => void sent.push(order), say: (text) => void said.push(text) })
+  return { ...it, said, hero, more, builder, foe, hurt, camera, sent, selection, motion, known, controls, rock: middle(it.spot(9, 6)), open: middle(it.spot(4, 7)), on: (point: { x: number; y: number }) => toScreen(camera, point) }
 }
 
 const THREE_EACH = [person(0), person(0), person(0), person(1), person(1), person(1)]
@@ -103,7 +103,7 @@ export const client: Scenarios = {
   'the talent tree shows what you have, gave up, can buy, are short for, and have to wait for': () => {
     const it = yard()
     const picks = ['drill'] as const
-    const state = (id: Parameters<typeof stateOf>[1], step: number, points: number) => stateOf(picks, id, step, 1, whyNotBuy(it.player().hero, picks, points, id))
+    const state = (id: Parameters<typeof stateOf>[1], step: number, points: number) => stateOf(picks, id, step, 1, whyNotBuy(it.player().hero, picks, points, id, null))
     same('states', [state('drill', 0, 1), state('looters', 0, 1), state('giants', 1, 1), state('giants', 1, 0), state('outriders', 2, 9)], ['got', 'gone', 'can', 'next', 'far'])
   },
 
@@ -280,7 +280,7 @@ export const client: Scenarios = {
 
   'Esc cancels the nearest thing, and with nothing to cancel it is left for the Menu': () => {
     const { controls, selection, world, more } = pointing()
-    const champion = world.players.get(BLUE)!.champion
+    const champion = world.players.get(BLUE)!.champion!
     selection.set([])
     same('nothing open or picked', controls.cancel(), false)
     selection.set([champion])
@@ -433,7 +433,7 @@ export const client: Scenarios = {
       const own = [q, w, ...e, ...r].map((ability) => JSON.stringify(ABILITY_ICONS[ability as keyof typeof ABILITY_ICONS]))
       check(`${hero}: ${own}`, own.every(Boolean) && new Set(own).size === 6)
     }
-    for (const good of GOODS) same(`who makes ${good}`, buildingOf(makerOf(good)).makes?.item, good)
+    for (const good of GOODS) same(`who makes ${good}`, buildingOf(makerOf(good)!).makes?.item, good)
   },
 
   'the clock says when the next wave sets out, and which one is on its way': () => {
@@ -535,14 +535,35 @@ export const client: Scenarios = {
     check('a rock: they go beside it, and it says where', press(rock)[0] === 'move' && Math.hypot(controls.mark()!.at.x - rock.x, controls.mark()!.at.y - rock.y) > world.map.tile)
     selection.set([builder.id])
     same('a Builder at an enemy', press(foe), ['attack', true, foe.id, 0])
-    selection.set([world.players.get(BLUE)!.champion])
+    selection.set([world.players.get(BLUE)!.champion!])
     same('a building that needs work', press(hurt), ['act', false, hurt.id, 1])
+  },
+
+  'a right-click with Builders picked repairs what is hurt, and says so when nothing is': () => {
+    const { controls, selection, hero, builder, hurt, sent, on, world, said } = pointing()
+    selection.set([builder.id])
+    controls.rightClick(on(hurt))
+    controls.release()
+    same('the Builder mends it', sent, [{ type: 'work', target: hurt.id, units: [builder.id] }])
+    same('nothing to say', said, [])
+    sent.length = 0
+    selection.set([hero.id, builder.id])
+    controls.rightClick(on(hurt))
+    controls.release()
+    same('a Grunt picked with it walks', sent.map((order) => [order.type, 'units' in order ? order.units : null]), [['work', [builder.id]], ['move', [hero.id]]])
+    world.entities.get(hurt.id)!.health = hurt.maxHealth
+    sent.length = 0
+    selection.set([builder.id])
+    controls.rightClick(on(hurt))
+    controls.release()
+    same('whole, so no work', sent.map(({ type }) => type), ['move'])
+    same('and why', said, ["The Barracks isn't damaged"])
   },
 
   'pointing promises just what the click then does': () => {
     const { controls, selection, world, hero, more, builder, camera, sent } = pointing()
     const random = createRandom(5)
-    const champion = world.players.get(BLUE)!.champion
+    const champion = world.players.get(BLUE)!.champion!
     for (const chosen of [[], [champion], [hero.id], [builder.id], [champion, builder.id, ...more.map(({ id }) => id)]]) {
       selection.set(chosen)
       for (let i = 0; i < 40; i++) {
@@ -607,7 +628,7 @@ export const client: Scenarios = {
   'every answer to a right-click draws every kind of Order in the frame of the press': () => {
     const it = pointing()
     const { controls, selection, hero, more, builder, foe, hurt, rock, open, on, motion, world } = it
-    const champion = world.players.get(BLUE)!.champion
+    const champion = world.players.get(BLUE)!.champion!
     let drawn = 0
     const g = new Proxy({} as Record<string, unknown>, {
       get: (of, name) => of[String(name)] ?? (() => { if (name === 'stroke' || name === 'fill') drawn++ }),

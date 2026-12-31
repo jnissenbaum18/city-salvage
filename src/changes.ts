@@ -12,6 +12,7 @@ export type Changes = {
   lying?: View['lying']
   wrecks?: View['wrecks']
   relics?: View['relics']
+  requests?: View['requests']
   players?: View['players']
   teamLevels?: View['teamLevels']
   bigMonster?: View['bigMonster']
@@ -44,6 +45,7 @@ export function changesBetween(before: View, after: View): Changes {
   if (base) changes.base = base
   if (!alike(before.wrecks, after.wrecks)) changes.wrecks = after.wrecks
   if (!alike(before.relics, after.relics)) changes.relics = after.relics
+  if (!alike(before.requests, after.requests)) changes.requests = after.requests
   if (!alike(before.lying, after.lying)) changes.lying = after.lying
   if (!alike(before.players, after.players)) changes.players = after.players
   if (!alike(before.bigMonster, after.bigMonster)) changes.bigMonster = after.bigMonster
@@ -104,6 +106,7 @@ export function applyChanges(before: View, changes: Changes): View {
     lying: changes.lying ?? before.lying,
     wrecks: changes.wrecks ?? before.wrecks,
     relics: changes.relics ?? before.relics,
+    requests: changes.requests ?? before.requests,
     bolts: changes.bolts ?? before.bolts,
     meteors: changes.meteors ?? before.meteors,
     zones: changes.zones ?? before.zones,

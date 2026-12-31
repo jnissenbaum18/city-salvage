@@ -4,11 +4,13 @@ import { distance, TICKS_PER_SECOND, type Point } from '../sim/basics.ts'
 import { bodyOf, kindOf } from '../sim/content/kinds.ts'
 import { BRANCHES, BRANCH_NAMES } from '../sim/content/talents.ts'
 import type { Known } from '../sim/shared/known.ts'
+import { hasChampion } from '../sim/shared/roles.ts'
 import { stepsIn } from '../sim/shared/talents.ts'
 import type { PublicPlayer } from '../sim/view.ts'
 import type { Controls } from './controls.ts'
 import { createPanel, el, find, type Child } from './dom.ts'
 import { bodyRole, ownerLook } from './look.ts'
+import { buildersNumber, playsAs } from './panels.ts'
 import { nextSteps, type Step } from './next-steps.ts'
 import { keyOf, meter, picture, sign, tile } from './pieces.ts'
 import { carriedRow } from './gear-pictures.ts'
@@ -50,6 +52,12 @@ export function createCrew({ controls, selection, changed, look, teams, hints }:
     return [steps.length > 0 && el('span', '', steps.join(', ')), carriedRow(player), doing('Click for both Teams, and to give gold')]
   }
 
+  /** A teammate with no Champion of their own, by what they lead. */
+  function inRole({ view }: Known, player: PublicPlayer): HTMLElement {
+    const made = tile('', teams, picture(bodyPicture(player.role === 'army' ? 'grunt' : 'builder', ownerLook(view, player.team, player.id))))
+    return tipped(made, player.name, () => [el('span', '', `${playsAs(player)}, level ${player.level}`), ...about(player)()])
+  }
+
   function step(known: Known, { what, how, bad, do: it }: Step): HTMLElement {
     const mine = ownerLook(known.view, known.view.you.team, known.me.id)
     const act = then(() => {
@@ -70,16 +78,16 @@ export function createCrew({ controls, selection, changed, look, teams, hints }:
     const core = known.buildings.find((it) => it.kind === 'core' && it.team === view.you.team)
     const near = core ? enemies.filter((it) => distance(it, core) < AT_BASE).length : 0
     const steps = hints() ? nextSteps(known) : []
-    const alone = controls.panel() !== 'hero'
+    const alone = controls.panel() !== 'hero' && hasChampion(me.role)
     const bodies = view.entities.filter((it) => it.team === view.you.team && bodyRole(it.kind) === 'champion')
     const second = [me, ...mates].some((player) => player.respawnAt !== null) ? Math.floor(view.tick / TICKS_PER_SECOND) : 0
     const picked = builders.length > 0 && builders.every((it) => selection.has(it.id))
 
     show([alone, mates, me, bodies.map((it) => [it.id, it.health, it.maxHealth, selection.has(it.id)]), second, builders.length, picked, enemies.length, near, steps, isSimple()], () => [
       alone && champion(known, me, then(() => controls.selectChampion()), '1', () => [doing('Click to pick your Champion')]),
-      ...mates.map((player) => champion(known, player, teams, null, about(player))),
+      ...mates.map((player) => hasChampion(player.role) ? champion(known, player, teams, null, about(player)) : inRole(known, player)),
       builders.length > 0 && tipped(
-        tile(picked ? 'on' : '', then(() => controls.selectBuilders()), picture(bodyPicture('builder', ownerLook(view, view.you.team, me.id))), keyOf('3'), el('b', 'count', String(builders.length))),
+        tile(picked ? 'on' : '', then(() => controls.selectBuilders()), picture(bodyPicture('builder', ownerLook(view, view.you.team, me.id))), keyOf(String(buildersNumber(me.role))), el('b', 'count', String(builders.length))),
         `${builders.length} Builder${builders.length > 1 ? 's' : ''}`,
         () => [el('span', '', bodyOf('builder').about ?? ''), doing('Click to pick them')],
       ),

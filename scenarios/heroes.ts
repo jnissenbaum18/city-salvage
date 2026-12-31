@@ -13,7 +13,7 @@ import { damageOf, maxHealthOf, reachOf, sightOf } from '../src/sim/systems/stat
 import { tickMovement } from '../src/sim/systems/movement.ts'
 import { tickVision } from '../src/sim/systems/vision.ts'
 import { addBody, type Body } from '../src/sim/world.ts'
-import { away, champion, check, MIDDLE, near, openWorld, person, put, same, startServer, type Scenarios } from './harness.ts'
+import { away, champion, check, MID, MIDDLE, near, openWorld, person, put, same, startServer, type Scenarios } from './harness.ts'
 import { BLUE, yard } from './yard.ts'
 
 const RED = 1 as PlayerId
@@ -86,7 +86,7 @@ export const heroes: Scenarios = {
           const foe = it.add('brute', 1, 60)
           const friend = it.add('grunt', 0, 50, 30)
           friend.health = 20
-          const house = it.stand('quarry', { x: 41, y: 26 })
+          const house = it.stand('quarry', { x: MID.x + 1, y: MID.y + 1 })
           house.health = 50
           const before = JSON.stringify([it.me.x, foe.x, foe.health, foe.slowUntil, foe.stunUntil, foe.tauntUntil, friend.health, it.me.cryUntil, it.me.rageUntil, it.me.barrier, it.me.domeUntil, friend.cryUntil, house.health, house.overclockUntil, it.world.entities.size])
           const kind = it.player().abilities[slot]!
@@ -154,15 +154,15 @@ export const heroes: Scenarios = {
 
   'nobody is thrown into a rock': () => {
     const it = arena('bulwark', 'avalanche')
-    it.world.map.rocks = [{ x: 43, y: 20, w: 2, h: 10 }]
+    it.world.map.rocks = [{ x: MID.x + 3, y: MID.y - 5, w: 2, h: 10 }]
     it.world.terrain.solid.fill(0)
     const foe = it.add('grunt', 1, 70)
     foe.health = foe.maxHealth = 1000
-    for (let y = 20; y < 30; y++) it.world.teams[1].footing.solid[y * it.world.map.width + 43] = 1
+    for (let y = MID.y - 5; y < MID.y + 5; y++) it.world.teams[1].footing.solid[y * it.world.map.width + MID.x + 3] = 1
     it.world.teams[1].footing.roomy.fill(0)
     it.cast('r', 0)
     it.run(0.8)
-    check(`stopped short: ${foe.x - MIDDLE.x}`, foe.x < 43 * 40)
+    check(`stopped short: ${foe.x - MIDDLE.x}`, foe.x < (MID.x + 3) * 40)
   },
 
   'Brace: a barrier takes damage first, and wears off': () => {
@@ -329,7 +329,7 @@ export const heroes: Scenarios = {
 
   'Repair pulse mends buildings, and Overclock hurries machines': () => {
     const it = arena('tinker', 'overclock')
-    const quarry = it.stand('quarry', { x: 41, y: 26 })
+    const quarry = it.stand('quarry', { x: MID.x + 1, y: MID.y + 1 })
     quarry.health = 100
     it.cast('w', 0)
     near('mended', quarry.health, 100 + quarry.maxHealth * 0.2, 1e-6)
@@ -340,10 +340,10 @@ export const heroes: Scenarios = {
 
   'Foreman hurries machines nearby, and Field engineer builds three times as fast': () => {
     const it = arena('tinker', 'foreman', 'fieldEngineer')
-    const quarry = it.stand('quarry', { x: 41, y: 26 })
+    const quarry = it.stand('quarry', { x: MID.x + 1, y: MID.y + 1 })
     it.run(2.1 / 1.3 + 0.1)
     same('made sooner', quarry.ready, 1)
-    const site = it.stand('barracks', { x: 37, y: 26 })
+    const site = it.stand('barracks', { x: MID.x - 3, y: MID.y + 1 })
     site.built = 0
     it.ask({ type: 'work', target: site.id })
     it.run(4.5)

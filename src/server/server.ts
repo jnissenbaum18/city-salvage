@@ -13,7 +13,7 @@ import { worldSize, type Grid } from '../sim/map/shape.ts'
 import type { Match } from '../sim/match.ts'
 import type { View } from '../sim/view.ts'
 import type { MatchOptions, MatchPlayer } from './matches.ts'
-import { addMember, createLobby, pickHost, removeMember, seatOf, seatWaiting, setSeat, setupMatch, sit } from './lobby.ts'
+import { addMember, changeSeat, createLobby, pickHost, removeMember, seatOf, seatWaiting, setGame, setSeat, setupMatch, sit } from './lobby.ts'
 import { createSharer, NOT_SHARING } from './sharing.ts'
 
 export type Connection = {
@@ -294,7 +294,9 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
       send(by, { type: 'notice', text: setup.problem })
       return
     }
-    const { test, difficulty, roles } = room.lobby
+    const { difficulty, roles, game } = room.lobby
+    // a combat test gives everyone everything, which Roles don't
+    const test = game === 'roles' ? 'off' : room.lobby.test
     const match = startMatch(setup.players.map(({ member: _member, ...player }) => player), { test, difficulty, roles })
     const playerOf = new Map<number, PlayerId>()
     setup.players.forEach(({ member }, index) => { if (member !== null) playerOf.set(member, index as PlayerId) })
@@ -390,17 +392,19 @@ export function createServer(startMatch: (players: MatchPlayer[], options: Match
         if (host) lobby.difficulty = message.difficulty
         else problem = 'Only the host can change that'
         break
+      case 'setGame':
+        if (host) setGame(lobby, message.game)
+        else problem = 'Only the host can change that'
+        break
       case 'setRoles':
         if (host) lobby.roles = message.roles
         else problem = 'Only the host can change that'
         break
       case 'setLean':
-        if (host) lobby.seats[message.team][message.seat]!.lean = message.lean
-        else problem = 'Only the host can change that'
+        problem = host ? changeSeat(lobby, message.team, message.seat, { lean: message.lean }) : 'Only the host can change that'
         break
       case 'setSeatHero':
-        if (host) lobby.seats[message.team][message.seat]!.hero = message.hero
-        else problem = 'Only the host can change that'
+        problem = host ? changeSeat(lobby, message.team, message.seat, { hero: message.hero }) : 'Only the host can change that'
         break
       case 'hero': {
         const member = lobby.members.find((m) => m.id === id)

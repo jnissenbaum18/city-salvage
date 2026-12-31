@@ -10,7 +10,7 @@ import { portsOf, type Tile } from '../src/sim/shared/tiles.ts'
 import { itemsIn } from '../src/sim/systems/inventory.ts'
 import { addBody } from '../src/sim/world.ts'
 import { FACTORY_KEYS, BUILD_KEYS, GROUPS, MENU_KEYS, paceText, TRAIN_KEYS, WALL_KEY } from '../src/client/commands.ts'
-import { check, near, same, type Scenarios } from './harness.ts'
+import { MID, check, near, same, type Scenarios } from './harness.ts'
 import { yard } from './yard.ts'
 
 /** Made by hand, and set down from the inventory: scenarios/carried.ts. */
@@ -235,19 +235,19 @@ export const chains: Scenarios = {
     const turns = (line: readonly Tile[]): number =>
       line.filter((tile, i) => i > 0 && i < line.length - 1 && (line[i + 1]!.x - tile.x !== tile.x - line[i - 1]!.x || line[i + 1]!.y - tile.y !== tile.y - line[i - 1]!.y)).length
     for (const [dx, dy] of [[6, 4], [-5, 7], [8, -3], [-4, -4]] as const) {
-      const from = { x: 40, y: 25 }
+      const from = { x: MID.x, y: MID.y }
       const line = wayRound(world, from, { x: from.x + dx, y: from.y + dy })!
       same('the shortest', line.length, Math.abs(dx) + Math.abs(dy) + 1)
       same('one turn', turns(line), 1)
     }
-    check('and a drag of its ends is laid', layBelts(world, [{ x: 40, y: 25 }], null).length === 1)
+    check('and a drag of its ends is laid', layBelts(world, [{ x: MID.x, y: MID.y }], null).length === 1)
   },
 
   'and it still finds the way round what is there': () => {
     const it = yard()
-    const wall = new Set([23, 24, 25, 26, 27].map((y) => y * it.world.map.width + 43))
-    const world: LineWorld = { map: it.world.map, team: 0, standingOn: (tile) => (wall.has(tile) ? { kind: 'wall', team: 0, first: { x: 43, y: 25 }, dir: 0 } : null) }
-    const line = wayRound(world, { x: 40, y: 25 }, { x: 46, y: 25 })!
+    const wall = new Set([-2, -1, 0, 1, 2].map((dy) => (MID.y + dy) * it.world.map.width + MID.x + 3))
+    const world: LineWorld = { map: it.world.map, team: 0, standingOn: (tile) => (wall.has(tile) ? { kind: 'wall', team: 0, first: { x: MID.x + 3, y: MID.y }, dir: 0 } : null) }
+    const line = wayRound(world, { x: MID.x, y: MID.y }, { x: MID.x + 6, y: MID.y })!
     check('round', line.length === 13 && line.every(({ x, y }) => !wall.has(y * it.world.map.width + x)))
     check('one tile at a time', line.every((tile, i) => i === 0 || Math.abs(tile.x - line[i - 1]!.x) + Math.abs(tile.y - line[i - 1]!.y) === 1))
   },

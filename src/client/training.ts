@@ -3,9 +3,11 @@
 
 import type { EntityId, PlayerId } from '../sim/basics.ts'
 import { bodyOf, buildingOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
+import { trainsAt } from '../sim/shared/roles.ts'
 import { trainingSpeed } from '../sim/shared/training.ts'
 import type { Inside, Seen, View } from '../sim/view.ts'
 import { drawBody } from './body-shapes.ts'
+import { roleOf } from './panels.ts'
 import { heightOf, ownerLook, type Look } from './look.ts'
 import type { G } from './paint.ts'
 
@@ -21,7 +23,7 @@ export type TrainingEntry = {
   waiting: number
 }
 
-/** Somewhere you can train: the Core, or a Barracks of yours. */
+/** Somewhere you can train: the Core, a Barracks of yours, or with Roles any of your Team's. */
 export type TrainingPlace = { at: EntityId; kind: BuildingKind; name: string; entries: TrainingEntry[] }
 
 type Job = Inside['jobs'][number]
@@ -35,9 +37,9 @@ export function doneOf(view: View, at: Seen, { kind, by, left }: Job): number {
 
 /** Every place you can train at, busy or not. At the Core it says what teammates train too, because yours of that kind waits for theirs. */
 export function placesToTrain(view: View): TrainingPlace[] {
-  const me = view.you.player
-  const places = view.entities.filter((it) => it.team === view.you.team && it.inside && (it.built ?? 1) >= 1 && buildingOf(it.kind as BuildingKind).trains)
-  const mine = places.filter((it) => it.owner === me)
+  const me = { id: view.you.player, team: view.you.team, role: roleOf(view) }
+  const places = view.entities.filter((it) => it.inside && (it.built ?? 1) >= 1 && buildingOf(it.kind as BuildingKind).trains && trainsAt(me, it))
+  const mine = places.filter((it) => it.owner !== null)
   return [...places.filter((it) => it.owner === null), ...mine].map((it) => {
     const { name } = buildingOf(it.kind as BuildingKind)
     const { jobs } = it.inside!

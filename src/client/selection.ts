@@ -50,6 +50,7 @@ export function thingAt(view: View, camera: Camera, motion: Motion, tile: number
 export function createSelection() {
   let chosen = new Set<EntityId>()
   let lastChampion: EntityId | null = null
+  let begun = false
   const groups = new Map<number, EntityId[]>()
   /** Part of the map, picked with nothing else. */
   let spot: Spot | null = null
@@ -81,12 +82,16 @@ export function createSelection() {
         set([])
         groups.clear()
         lastChampion = null
+        begun = false
         return
       }
       const present = new Set([...view.entities, ...view.wrecks, ...view.remembered].map((e) => e.id))
       for (const id of chosen) if (!present.has(id)) chosen.delete(id)
+      // whoever has an army and no Champion begins with it in hand
+      if (!begun && view.you.champion === null) this.army(view)
+      begun = true
       const champion = view.you.champion
-      if (champion === lastChampion || !present.has(champion)) return
+      if (champion === null || champion === lastChampion || !present.has(champion)) return
       lastChampion = champion
       if (chosen.size === 0 && !spot) chosen.add(champion)
     },

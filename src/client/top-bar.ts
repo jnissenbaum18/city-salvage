@@ -1,24 +1,24 @@
 // The top edge: your gold and the Team's goods at the left, and the clock with what's coming in the middle.
 
 import { TICKS_PER_SECOND } from '../sim/basics.ts'
-import { GOODS, ITEM_NAMES, type Good } from '../sim/content/items.ts'
-import { BUILDING_KINDS, buildingOf } from '../sim/content/kinds.ts'
+import { GOODS, ITEM_NAMES } from '../sim/content/items.ts'
+import { buildingOf, makerOf } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Known } from '../sim/shared/known.ts'
+import { leadsUnits, mayDo } from '../sim/shared/roles.ts'
+import { whyNotAsk, type Need } from '../sim/shared/requests.ts'
 import { teamLevelsGive } from '../sim/shared/strength.ts'
 import type { View } from '../sim/view.ts'
+import type { Controls } from './controls.ts'
 import { createPanel, el, find, type Child } from './dom.ts'
 import { ownerLook, sideLook, TEAM_LOOK, type Look } from './look.ts'
 import { capital, clockText, itemIcon, picture, recipeRow, sign } from './pieces.ts'
 import { isSimple } from './stamps.ts'
 import { bodyPicture, buildingPicture } from './talent-icons.ts'
-import { problem, tipped } from './tips.ts'
+import { doing, problem, tipped } from './tips.ts'
 import { waveClock } from './wave-marks.ts'
 
-/** What makes each good: there's always one. */
-export const makerOf = (good: Good) => BUILDING_KINDS.find((kind) => buildingOf(kind).makes?.item === good)!
-
-export function createTopBar() {
+export function createTopBar(controls: Controls) {
   const showStrip = createPanel(find('strip'))
   const showWave = createPanel(find('wave'))
   const showMonster = createPanel(find('big-monster'))
@@ -28,26 +28,38 @@ export function createTopBar() {
 
   function strip({ view, me }: Known): void {
     const { you, base } = view
-    showStrip([you.gold, base, you.population, you.populationRoom, isSimple()], () => {
+    const some = TUNING.requests.some
+    const mayAsk = (need: Need): boolean => whyNotAsk(view.players, me, need) === null
+    const asked = [mayAsk('gold'), mayAsk(GOODS[0])]
+    /** Alt-click: some more of it, for nothing in particular. */
+    const asks = (made: HTMLElement, need: Need, count: number): HTMLElement => {
+      made.onmousedown = (event) => {
+        if (event.button !== 0 || !event.altKey) return
+        event.preventDefault()
+        controls.askFor(need, count, null)
+      }
+      return made
+    }
+    showStrip([you.gold, base, you.population, you.populationRoom, asked, isSimple()], () => {
       const look = ownerLook(view, you.team, me.id)
       const amount = (className: string, icon: HTMLElement, value: string, name: string, more: () => Child[]): HTMLElement =>
         tipped(el('span', `amount ${className}`, icon, el('b', '', value)), name, more)
       const crowded = you.population >= you.populationRoom
       return [
-        amount('', el('i', 'coin'), String(you.gold), 'Your gold', () => [el('span', '', 'From Gold Mines and kills')]),
+        asks(amount('', el('i', 'coin'), String(you.gold), 'Your gold', () => [el('span', '', 'From Gold Mines and kills'), mayAsk('gold') && doing(`Alt-click to ask teammates for ${some.gold}`)]), 'gold', some.gold),
         ...GOODS.map((good) => {
           const have = base[good]
-          const maker = makerOf(good)
-          return amount(have >= base.room ? 'full' : have ? '' : 'none', itemIcon(good), String(have), capital(ITEM_NAMES[good]), () => [
+          const maker = makerOf(good)!
+          return asks(amount(have >= base.room ? 'full' : have ? '' : 'none', itemIcon(good), String(have), capital(ITEM_NAMES[good]), () => [
             el('span', '', `Team storage: ${have} of ${base.room}`),
             el('span', 'maker', picture(buildingPicture(maker, look)), `Made by a ${buildingOf(maker).name}`),
             recipeRow(maker),
-            have >= base.room && problem('Full: spend some, or build Storage'),
-          ])
+            have >= base.room ? problem('Full: spend some, or build Storage') : mayAsk(good) && doing(`Alt-click to ask teammates for ${some.goods}`),
+          ]), good, some.goods)
         }),
         amount(crowded ? 'full' : '', picture(buildingPicture('house', look)), `${you.population}/${you.populationRoom}`, 'Population', () => [
-          el('span', '', 'Your Units, and room for them'),
-          crowded && problem('Full: build a House (H)'),
+          el('span', '', leadsUnits(me.role) ? 'Your Units, and room for them' : "Your Team's army, and room for it"),
+          crowded && problem(mayDo(me.role, 'build') ? 'Full: build a House (H)' : 'Full: your Engineer can build a House'),
         ]),
       ]
     })

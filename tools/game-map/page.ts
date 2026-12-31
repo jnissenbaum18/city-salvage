@@ -16,7 +16,7 @@ import { WAVES } from '../../src/sim/content/waves.ts'
 import { priceText } from '../../src/client/commands.ts'
 import { priced } from '../../src/sim/shared/prices.ts'
 import { GAINS, GEAR, SHOP_GEAR } from '../../src/sim/content/gear.ts'
-import { dealFor } from '../../src/sim/shared/shop.ts'
+import { dealFor, wholePrice } from '../../src/sim/shared/shop.ts'
 const pic=(k:any,w=64,h=64)=>{let made='';inDetail(2,()=>{made=paintPic(k,w,h)});return made}
 const paintPic=(k:any,w:number,h:number)=>{const c=document.createElement('canvas');c.width=w*2;c.height=h*2;const g=c.getContext('2d')!;g.scale(2,2)
  const s=kindOf(k);if(s.shape==='body'){const z=Math.min(1.1,h/72)*(k==='bigMonster'?.6:k==='trebuchet'?.72:1);g.translate(w/2,h-8);g.scale(z,z);drawBody(g,k,TEAM_LOOK[0],1,0,0,0)}
@@ -68,7 +68,7 @@ table{border-collapse:collapse;width:100%;background:var(--card);font-size:14px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.yes{border-left:5px solid var(--army)}.no{border-left:5px solid var(--eng)}
 .q{padding-left:26px}.q li{margin:0 0 20px;padding-left:6px}.q li::marker{font-weight:700;font-size:18px}.q p{margin:3px 0}.rec{color:var(--eng)}
 @media(max-width:820px){.three,.two,.time{grid-template-columns:1fr}.heroes{grid-template-columns:1fr}.wide{overflow-x:auto}.wide table{min-width:820px}}`
-const gearRows=SHOP_GEAR.map((id)=>{const g=GEAR[id];return `<tr><th>${g.name}</th><td>${g.from.map((part)=>GEAR[part].name).join(' + ')||'–'}</td><td>${priceText(dealFor(g.from.map((gear)=>({gear,paid:0})),id).price)}</td><td>${priceText(dealFor([],id).price)}</td><td>${GAINS.filter((gain)=>g.gains[gain]).map((gain)=>`${gain==='sooner'?'−':'+'}${Math.round(g.gains[gain]!*100)}% ${gain==='sooner'?'ability waits':gain}`).join(', ')}</td></tr>`}).join('')
+const gearRows=SHOP_GEAR.map((id)=>{const g=GEAR[id];return `<tr><th>${g.name}</th><td>${g.from.map((part)=>GEAR[part].name).join(' + ')||'–'}</td><td>${priceText(dealFor([],id).price)}</td><td>${priceText(wholePrice([],id))}</td><td>${GAINS.filter((gain)=>g.gains[gain]).map((gain)=>`${gain==='sooner'?'−':'+'}${Math.round(g.gains[gain]!*100)}% ${gain==='sooner'?'ability waits':gain}`).join(', ')}</td></tr>`}).join('')
 declare const MADE_ON: string
 const dated = new Date(`${MADE_ON}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 document.title='Hero, Army, Factory: the game map'
@@ -92,7 +92,7 @@ document.body.innerHTML=`<main>
 ${fmap}
 <p>Stone, planks, iron and steel can also go to the Core or a Storage, where they pay for buildings and Gear. So can weapons, plates and siege parts. Rock, wood, ore, coal, gears, arrows and shells can’t be stored. Patches never run out.</p>
 <p>Hero Gear uses the chains too, and is bought in the shop at the Core. Two pieces make a better one, and a Champion holds four. The best need a Forge.</p>
-<div class="wide"><table>${th('','Made of','With both parts','From nothing','Adds')}${gearRows}</table></div>
+<div class="wide"><table>${th('','Made of','Its own price','With all its parts','Adds')}${gearRows}</table></div>
 
 <h2 id="build">What can be built</h2>
 <p>The machines in the map above all need the first Engineer talent, except the Steelworks and Armorer, which need the Steelworks talent.</p>

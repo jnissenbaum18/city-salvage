@@ -8,6 +8,7 @@ import { bodyOf, type BodyKind } from '../../sim/content/kinds.ts'
 import { TUNING } from '../../sim/content/tuning.ts'
 import type { Price } from '../../sim/shared/prices.ts'
 import { roomFor } from '../../sim/systems/stats.ts'
+import { hasChampion, leadsUnits } from '../../sim/shared/roles.ts'
 import { championOf, fromCore, spawnChampion, type Body, type Player, type World } from '../../sim/world.ts'
 import { addBodies, moveTo, takeAway } from './acts.ts'
 
@@ -35,13 +36,16 @@ export function createPractice(world: World) {
 
   return {
     put(by: Player, what: PracticeTarget): string | null {
-      const mine = championOf(world, by.id)
+      // near whoever has no Champion it's near their Core
+      const mine = hasChampion(by.role) ? championOf(world, by.id) : fromCore(world, by.team, TUNING.spawnAhead, 0)
       if (!mine) return 'Your Champion is down'
       const { forward } = world.teams[by.team]
       const { ahead, aside } = AWAY[what]
       const at = { x: mine.x + forward * ahead, y: mine.y + aside }
-      const other = [...world.players.values()].find((player) => player.team !== by.team)
-      if (!other) return 'The other Team has nobody in it'
+      const others = [...world.players.values()].filter((player) => player.team !== by.team)
+      // with Roles, each thing is somebody's in particular
+      const other = others.find(({ role }) => (what === 'champion' ? hasChampion(role) : leadsUnits(role)))
+      if (!other) return 'The other Team has nobody for that'
       if (what === 'champion') {
         still(championOf(world, other.id) ?? spawnChampion(world, other), at)
         return null

@@ -3,17 +3,23 @@
 //   the first person in is the host -> the host opens, closes or gives seats to AI -> people take open seats
 //   -> the host starts -> open seats nobody took become AI
 //
+// With Roles a Team's three seats are its Hero, Army and Engineer, and AI takes whatever nobody does.
+//
 // While testing, people can take seats on both Teams.
 
-import type { LobbyState, Seat, SeatKind } from '../lobby-state.ts'
+import { ROLE_SEATS, type GameKind, type LobbyState, type Seat, type SeatKind } from '../lobby-state.ts'
 import { TEAMS, type TeamId } from '../sim/basics.ts'
+import type { HeroKind } from '../sim/content/heroes.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { MatchPlayer } from './matches.ts'
 
+const emptySeat = (kind: SeatKind): Seat => ({ kind, member: null, lean: null, hero: null })
+/** With Roles every seat is played: whoever isn't there is AI. */
+const seatsFor = (game: GameKind): Seat[] =>
+  game === 'roles' ? ROLE_SEATS.map(() => emptySeat('open')) : Array.from({ length: TUNING.maxTeamSize }, (_, i) => emptySeat(i === 0 ? 'open' : 'closed'))
+
 export function createLobby(): LobbyState {
-  const seats = (): Seat[] =>
-    Array.from({ length: TUNING.maxTeamSize }, (_, i) => ({ kind: i === 0 ? 'open' : 'closed', member: null, lean: null, hero: null }))
-  return { host: null, members: [], seats: { 0: seats(), 1: seats() }, playing: false, test: 'off', difficulty: 'normal', roles: false, paused: false, speed: 1 }
+  return { host: null, members: [], seats: { 0: seatsFor('open'), 1: seatsFor('open') }, playing: false, game: 'open', test: 'off', difficulty: 'normal', roles: false, paused: false, speed: 1 }
 }
 
 export const seatOf = (lobby: LobbyState, id: number): { team: TeamId; seat: Seat } | null => {
@@ -70,6 +76,19 @@ export function seatSomewhere(lobby: LobbyState, id: number, prefer: TeamId | nu
   }
 }
 
+/** Everyone keeps their Team, as far as it has seats for them. */
+export function setGame(lobby: LobbyState, game: GameKind): void {
+  if (lobby.game === game) return
+  lobby.game = game
+  for (const team of TEAMS) {
+    const members = lobby.seats[team].flatMap(({ member }) => member ?? [])
+    const seats = seatsFor(game)
+    members.slice(0, seats.length).forEach((member, i) => Object.assign(seats[i]!, { kind: 'open', member }))
+    lobby.seats[team] = seats
+  }
+  seatWaiting(lobby)
+}
+
 /** Returns why not, or null. */
 export function sit(lobby: LobbyState, id: number, team: TeamId, index: number): string | null {
   const seat = lobby.seats[team][index]
@@ -82,9 +101,18 @@ export function sit(lobby: LobbyState, id: number, team: TeamId, index: number):
 
 /** Returns why not, or null. */
 export function setSeat(lobby: LobbyState, team: TeamId, index: number, kind: SeatKind): string | null {
+  if (lobby.game === 'roles') return 'With Roles, AI plays whatever nobody takes'
   const seat = lobby.seats[team][index]
   if (!seat || seat.member !== null) return 'Someone is sitting there'
   seat.kind = kind
+  return null
+}
+
+/** For when AI plays it. Returns why not, or null. */
+export function changeSeat(lobby: LobbyState, team: TeamId, index: number, to: Partial<Pick<Seat, 'lean' | 'hero'>>): string | null {
+  const seat = lobby.seats[team][index]
+  if (!seat) return "There's no such seat"
+  Object.assign(seat, to)
   return null
 }
 
@@ -97,10 +125,19 @@ export function setupMatch(lobby: LobbyState): Setup {
   for (const team of TEAMS) {
     let size = 0
     let computers = 0
-    for (const { kind, member, lean, hero } of lobby.seats[team]) {
+    for (const [index, { kind, member, lean, hero }] of lobby.seats[team].entries()) {
       if (kind === 'closed') continue
       size++
       const person = lobby.members.find((m) => m.id === member)
+      if (lobby.game === 'roles') {
+        const role = ROLE_SEATS[index]!
+        // Army and Engineer have no Champion, so whichever they had picked says nothing
+        const plays = (its: HeroKind | null): HeroKind | null => (role === 'hero' ? its : 'champion')
+        players.push(person
+          ? { name: person.name, team, ai: false, role, hero: plays(person.hero), member: person.id }
+          : { name: `${AI_NAMES[team][computers++]} (AI)`, team, ai: true, role, lean: role, hero: plays(hero), member: null })
+        continue
+      }
       players.push(person
         ? { name: person.name, team, ai: false, hero: person.hero, member: person.id }
         : { name: `${AI_NAMES[team][computers++]} (AI)`, team, ai: true, lean, hero, member: null })

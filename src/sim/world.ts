@@ -21,6 +21,8 @@ import { createRandom } from './random.ts'
 import { standInRows } from './shared/formation.ts'
 import { landOf, mapWith, startOf } from './shared/land.ts'
 import { priced, type Price } from './shared/prices.ts'
+import type { Ask, Need } from './shared/requests.ts'
+import { hasChampion, leadsUnits, type Role } from './shared/roles.ts'
 import { startingUnits } from './shared/starting.ts'
 import { areaOf, indexOf, onGrid, tilesOf, type Dir } from './shared/tiles.ts'
 import type { Upgrades } from './shared/upgrades.ts'
@@ -52,13 +54,13 @@ export type Task =
   | { do: 'attack'; target: EntityId; march?: number; lag?: number }
   /** Keeps its place, and fights only what comes in reach. */
   | { do: 'hold' }
-  /** A Champion building or repairing. */
+  /** A Champion building or repairing. A Builder has its `job`. */
   | { do: 'work'; target: EntityId }
-  /** A Champion carrying its inventory into a building. */
+  /** Carrying their Player's inventory into a building: a Champion, or an Engineer's Builder, as in the next two. */
   | { do: 'handIn'; target: EntityId }
-  /** A Champion moving chosen things between its inventory and a building. */
+  /** Moving chosen things between the inventory and a building. */
   | { do: 'trade'; target: EntityId; moves: Move[] }
-  /** A Champion picking up what lies on the ground round a place. */
+  /** Picking up what lies on the ground round a place. */
   | { do: 'pickUp'; to: Point }
 
 /** How it was last sent to stand in rows. `to` and `from` are that Order's, or null once it has no place of its own there. */
@@ -200,11 +202,14 @@ export type Player = {
   id: PlayerId
   name: string
   team: TeamId
+  /** The one part of the game that's theirs, or null where anyone does anything: shared/roles.ts. */
+  role: Role | null
   ai: boolean
   connected: boolean
   /** Who their Champion is, all match. */
   hero: HeroKind
-  champion: EntityId
+  /** The last one, alive or not, or null for whoever never has one: shared/roles.ts. */
+  champion: EntityId | null
   /** Their place in their Team. */
   place: number
   level: number
@@ -234,7 +239,28 @@ export type Player = {
   ready: Record<Slot, number>
   /** Said to this Player alone since the last update. */
   told: Told[]
+  /** When all it asked its Team for would have been spread out enough: systems/requests.ts. */
+  askedUntil: number
   stats: Stats
+}
+
+/** What Players of one Team ask of the others: goods, gold, or defense of a place. */
+export type Request = {
+  /** Counted for each Team by itself, or it would tell how much the other one asks. */
+  id: number
+  /** Null for defense. */
+  need: Need | null
+  /** `total` is how many there have to be before that one is met. */
+  asks: (Ask & { total: number })[]
+  /** Where to defend, and what stands there if it's a building of theirs. */
+  at: Point | null
+  building: EntityId | null
+  onIt: PlayerId[]
+  cant: PlayerId[]
+  /** The tick it ends, put off while someone is on it. */
+  until: number
+  /** Since when whoever is on it has been there with no enemy near. */
+  quietSince: number | null
 }
 
 /** Good news, or why an Order didn't happen. */
@@ -280,6 +306,9 @@ export type Team = {
   events: Witnessed[]
   alarmAt: number
   coreAlarmAt: number
+  /** What its Players ask each other for, the oldest first, and how many there have ever been. */
+  requests: Request[]
+  asked: number
 }
 
 export type Bolt = {
@@ -396,7 +425,7 @@ export type World = {
 /** A random whole number nobody can predict. */
 export type Secret = () => number
 
-export type PlayerSetup = { name: string; team: TeamId; ai: boolean; income?: number; hero?: HeroKind }
+export type PlayerSetup = { name: string; team: TeamId; ai: boolean; income?: number; hero?: HeroKind; role?: Role | null }
 
 export function createWorld(
   seed: number,
@@ -441,6 +470,8 @@ export function createWorld(
       events: [],
       alarmAt: 0,
       coreAlarmAt: 0,
+      requests: [],
+      asked: 0,
     }
   }
   const world: World = {
@@ -467,11 +498,11 @@ export function createWorld(
   for (const id of TEAMS) explore(map, teams[id], world.entities.get(teams[id].core)!, TUNING.start.explored)
 
   const places: Record<TeamId, number> = { 0: 0, 1: 0 }
-  setup.forEach(({ name, team, ai, income = 1, hero = 'champion' }, index) => {
+  setup.forEach(({ name, team, ai, income = 1, hero = 'champion', role = null }, index) => {
     const id = index as PlayerId
     const place = places[team]++
     const player: Player = {
-      id, name, team, ai, connected: !ai, place, income, hero,
+      id, name, team, role, ai, connected: !ai, place, income, hero,
       level: 1,
       xp: 0,
       gold: TUNING.start.gold,
@@ -482,16 +513,18 @@ export function createWorld(
       upgrades: {},
       relics: 0,
       inventory: {},
-      champion: 0 as EntityId,
+      champion: null,
       rally: fromCore(world, team, TUNING.rally.ahead, TUNING.rally.aside[place]!),
       respawnAt: null,
       abilities: abilitiesFor(hero, test === 'off' ? [] : [HERO[hero].e[COMBAT_TEST.choice[test]], HERO[hero].r[COMBAT_TEST.choice[test]]]),
       ready: { q: 0, w: 0, e: 0, r: 0 },
       told: [],
+      askedUntil: 0,
       stats: { kills: 0, deaths: 0, lost: 0, trained: 0, mined: 0, fought: 0, made: 0 },
     }
     world.players.set(id, player)
-    spawnChampion(world, player)
+    if (hasChampion(role)) spawnChampion(world, player)
+    if (role === 'engineer') addBuilders(world, player, TUNING.start.builders)
   })
   for (const id of TEAMS) addStartingArmy(world, id)
 
@@ -515,14 +548,24 @@ export function fromCore(world: World, team: TeamId, ahead: number, aside: numbe
 /** A Team's stands together, Grunts in front and Archers behind, each Player's as near their own Champion as the rows allow. */
 function addStartingArmy(world: World, team: TeamId): void {
   const { ahead, aside, wide } = TUNING.startingArmy
-  const { footing, forward, size } = world.teams[team]
-  const units = [...world.players.values()].filter((player) => player.team === team).flatMap((player) => {
+  const { footing, forward } = world.teams[team]
+  const leaders = [...world.players.values()].filter((player) => player.team === team && leadsUnits(player.role))
+  const units = leaders.flatMap((player, i) => {
     const from = fromCore(world, team, ahead, TUNING.spawnAside[player.place]!)
-    return startingUnits(size, player.place).map((kind) => ({ kind, formation: STARTING_FORMATION, owner: player.id, ...from }))
+    return startingUnits(leaders.length, i).map((kind) => ({ kind, formation: STARTING_FORMATION, owner: player.id, ...from }))
   })
   const end = (side: number): Point => fromCore(world, team, ahead, aside + (side * wide) / 2)
   const { places } = standInRows(footing, units, end(1), end(-1), forward)
   units.forEach(({ kind, owner }, i) => addBody(world, kind, team, owner, places[i]!))
+}
+
+/** Beside their Core, for free. */
+export function addBuilders(world: World, player: Player, count: number): void {
+  const { footing, core } = world.teams[player.team]
+  for (let i = 0; i < count; i++) {
+    const wanted = fromCore(world, player.team, TUNING.spawnBuilders.ahead, TUNING.spawnBuilders.aside + i * TUNING.formation)
+    addBody(world, 'builder', player.team, player.id, standingSpot(footing, wanted, bodyOf('builder').radius, world.entities.get(core)!))
+  }
 }
 
 function setUpCombatTest(world: World): void {
@@ -746,6 +789,6 @@ function repeatable(seed: number): Secret {
 
 export function championOf(world: World, player: PlayerId): Body | null {
   const found = world.players.get(player)
-  const entity = found && world.entities.get(found.champion)
-  return entity?.shape === 'body' ? entity : null
+  const entity = found && found.champion !== null && world.entities.get(found.champion)
+  return entity && entity.shape === 'body' ? entity : null
 }

@@ -8,10 +8,18 @@ import type { Picks } from './talents.ts'
 export const gainOf = (held: readonly Pick<Held, 'gear'>[], gain: Gain): number =>
   Math.min(MOST_GAIN[gain] ?? Infinity, held.reduce((sum, { gear }) => sum + (GEAR[gear].gains[gain] ?? 0), 0))
 
-/** One piece's effect: its own, or for a top one what its parts did. */
+/** A piece and all that's in it, itself first and each once: its parts, and then theirs. */
+export function insideOf(gear: GearId): GearId[] {
+  const all = new Set([gear])
+  // it grows while it's gone through
+  for (const it of all) for (const part of GEAR[it].from) all.add(part)
+  return [...all]
+}
+
+/** One piece's effect: its own, or what a part of it did. An upgrade never loses one. */
 export function effectIn<E extends keyof Effects>(gear: GearId, effect: E): Effects[E] | undefined {
-  const { effects, tier, from } = GEAR[gear]
-  return effects?.[effect] ?? (tier === 'top' ? from.map((part) => GEAR[part].effects?.[effect]).find(Boolean) : undefined)
+  const from = insideOf(gear).find((it) => GEAR[it].effects?.[effect])
+  return from && GEAR[from].effects![effect]
 }
 
 /** The best held piece that fits, or null. */

@@ -1,8 +1,9 @@
-// The top Gear a Player is after: the one they pinned, or what's suggested for their hero until they do. Only this browser knows it.
+// The top Gear a Player is after: the one they pinned, or what's suggested for their hero until they do. And the piece they're looking at
+// in the Shop. Only this browser knows them.
 
-import type { GearId } from '../sim/content/gear.ts'
+import { TOP_GEAR, type GearId } from '../sim/content/gear.ts'
 import type { Known } from '../sim/shared/known.ts'
-import { dealFor, goalFor, nextToward, shopperFrom, whyNotGear } from '../sim/shared/shop.ts'
+import { goalFor, nextToward, shopperFrom, whyNotGear, wholePrice } from '../sim/shared/shop.ts'
 
 export type Aim = {
   goal: GearId
@@ -16,6 +17,7 @@ export type Aim = {
 
 export function createGoal() {
   let pinned: GearId | null = null
+  let picked: GearId | null = null
   return {
     /** Null once they have every top one. */
     aim(known: Known): Aim | null {
@@ -25,13 +27,16 @@ export function createGoal() {
       const next = nextToward(shopper, goal)
       return {
         goal, pinned: goal === pinned, next, why: whyNotGear(shopper, next),
-        done: 1 - dealFor(shopper.held, goal, shopper.opened).price.gold / dealFor([], goal).price.gold,
+        done: 1 - wholePrice(shopper.held, goal).gold / wholePrice([], goal).gold,
       }
     },
     /** Pinning it again takes the pin out. */
     pin(gear: GearId): void { pinned = pinned === gear ? null : gear },
+    /** What the Shop shows: the last one they looked at, or else what they're after. There's always one. */
+    picked(aim: Aim | null): GearId { return picked ?? aim?.goal ?? TOP_GEAR[0]! },
+    pick(gear: GearId): void { picked = gear },
     /** For a new match. */
-    reset(): void { pinned = null },
+    reset(): void { pinned = picked = null },
   }
 }
 

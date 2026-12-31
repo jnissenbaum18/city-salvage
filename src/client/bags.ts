@@ -12,6 +12,7 @@ import { buildingOf, CARRIED, placedBy, type BuildingKind } from '../sim/content
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
+import { inWordsOf, mayDo } from '../sim/shared/roles.ts'
 import { addPrice, priced, priceOf, whyShort } from '../sim/shared/prices.ts'
 import type { Seen } from '../sim/view.ts'
 import { mayHandIn, usedBy, WALL_KEY } from './commands.ts'
@@ -108,7 +109,7 @@ export function createBags({ controls, send, changed }: Uses) {
     event.preventDefault() // so the game keeps the keys
     window.focus()
     const count = Number(from.dataset['count'])
-    if (count > 0) held = { item: from.dataset['item'] as Item, count, from: side, half: event.button === 2, shift: event.shiftKey, x: event.clientX, y: event.clientY, moved: false }
+    if (count > 0 && controls.may('trade')) held = { item: from.dataset['item'] as Item, count, from: side, half: event.button === 2, shift: event.shiftKey, x: event.clientX, y: event.clientY, moved: false }
   }
 
   const amount = ({ count, half, from }: Held): number => {
@@ -140,7 +141,7 @@ export function createBags({ controls, send, changed }: Uses) {
     box.addEventListener('click', (event) => {
       const from = event.detail === 0 && event.target instanceof Element ? event.target.closest<HTMLElement>('.slot[data-item]') : null
       const count = Number(from?.dataset['count'])
-      if (!from || !count) return
+      if (!from || !count || !controls.may('trade')) return
       click({ item: from.dataset['item'] as Item, count, from: building.contains(from) ? 'building' : 'bag', half: false, shift: event.shiftKey, x: 0, y: 0, moved: false })
       changed()
     })
@@ -181,7 +182,7 @@ export function createBags({ controls, send, changed }: Uses) {
       return it && { item: it.item, from: it.from }
     },
     /** For the panel of the building that's open: what goes in, its fire, an arrow, and what comes out. What it's waiting for is red. */
-    contents(entity: Seen, { view }: Known, wrong: Stopped | null): Child {
+    contents(entity: Seen, { view, me }: Known, wrong: Stopped | null): Child {
       const parts = contentsOf(entity, view)
       if (parts.length === 0) return null
       const it = dragging()
@@ -192,9 +193,9 @@ export function createBags({ controls, send, changed }: Uses) {
           const place = slot('building', item, count, capital(ITEM_NAMES[item]), () => [
             el('span', '', `${title === 'Team storage' ? 'Team storage: ' : ''}${count} of ${most}`),
             title === 'Fuel' ? el('span', '', 'Coal or logs, to burn') : null,
-            count > 0 && doing('Click or drag to take it. Right-drag: half'),
+            count > 0 && mayDo(me.role, 'trade') && doing('Click or drag to take it. Right-drag: half'),
           ], most)
-          if (it?.from === 'bag' && it.item === item && mayHandIn(kind, item) && title !== 'Out') place.classList.add('here')
+          if (it?.from === 'bag' && it.item === item && mayHandIn(me.role, kind, item) && title !== 'Out') place.classList.add('here')
           if (title === 'In' && wrong?.missing.includes(item) || title === 'Fuel' && wrong?.fire || title === 'Out' && wrong?.out) place.classList.add('wrong')
           return place
         })
@@ -210,7 +211,7 @@ export function createBags({ controls, send, changed }: Uses) {
     },
     bag(now: Known | null): void {
       const open = now && controls.opened()
-      bag.hidden = !now || (controls.menu() !== 'items' && !(open && controls.menu() === null)) || now.view.result !== null
+      bag.hidden = !now || !mayDo(now.me.role, 'trade') || (controls.menu() !== 'items' && !(open && controls.menu() === null)) || now.view.result !== null
       if (!now || bag.hidden) return
       const { view, me } = now
       const { inventory, gold } = view.you
@@ -228,7 +229,7 @@ export function createBags({ controls, send, changed }: Uses) {
           if (!item) return slot('bag', null, 0, '', () => [])
           const kind = placedBy(item)
           const made = slot('bag', item, inventory[item]!, capital(ITEM_NAMES[item]), () => [
-            el('span', '', kind ? 'Click, then drag on the map near your Champion to set them down' : `For: ${usedBy(item).join(', ') || 'Team storage'}`),
+            el('span', '', kind ? inWordsOf(me.role, 'Click, then drag on the map near your Champion to set them down') : `For: ${usedBy(item).join(', ') || 'Team storage'}`),
             doing(kind ? WALL_KEY.toUpperCase() : open ? 'Drag it over, or Shift-click. Right-drag: half' : 'Drag it onto a building that uses it'),
           ])
           if (mode?.aim === 'put' && mode.item === item) made.classList.add('held')
@@ -241,7 +242,7 @@ export function createBags({ controls, send, changed }: Uses) {
           addPrice(all, priceOf(me.picks, kind), count)
           const made = button(`make${shorts[i] ? ' lacks' : ''}`, () => controls.make(kind, count), itemIcon(buildingOf(kind).item!), `+${count}`)
           return tipped(made, `Make ${count} ${name}${count > 1 ? 's' : ''}`, () => [
-            problem(shorts[i]), costRow(all, { gold, goods: view.base }), el('span', '', about ?? ''),
+            problem(shorts[i]), costRow(all, { gold, goods: view.base }), el('span', '', inWordsOf(me.role, about ?? '')),
           ])
         }))
         const most = TUNING.inventory.holds

@@ -13,6 +13,7 @@ import { FORMATION_KEYS, formationState, formationTiles } from './formations.ts'
 import { bodyRole, ownerLook } from './look.ts'
 import { armyNumber, numberOf, roleOf } from './panels.ts'
 import { costRow, itemIcon, keyOf, meter, picture, sign, tile } from './pieces.ts'
+import { askButton, askState } from './requests.ts'
 import type { Selection } from './selection.ts'
 import { isSimple } from './stamps.ts'
 import { soldiersIn } from './stance.ts'
@@ -128,19 +129,20 @@ export function createArmyPanel({ deck, places, list, controls, selection, chang
     const units = offersFor(known).filter((offer) => offer.menu === 'army')
     const upgrades = upgradeOffers(known)
     const role = roleOf(view)
-    showList([units, upgrades.map((it) => upgradeState(it, known)), look, isSimple()], () => units.map((offer) => {
+    showList([units, units.map(({ kind, price }) => askState(known, price, { type: 'train', kind: kind as BodyKind })), upgrades.map((it) => upgradeState(it, known)), look, isSimple()], () => units.map((offer) => {
       const { kind, price, locked, short } = offer
+      const ask = (): void => controls.askForAll(price, { type: 'train', kind })
       const has = { gold: view.you.gold, goods: view.base }
       const lacks = locked ? undefined : GOODS.find((good) => view.base[good] < price[good])
-      const made = tile(locked ? 'locked' : short ? 'lacks' : '', then((event) => controls.train(kind, event.shiftKey)), picture(bodyPicture(kind, look)), keyOf(offer.key), lacks && itemIcon(lacks), upgradeMark(boughtOf(view.you.upgrades, kind)))
+      const made = tile(locked ? 'locked' : short ? 'lacks' : '', then((event) => (event.altKey && !locked ? ask() : controls.train(kind, event.shiftKey))), picture(bodyPicture(kind, look)), keyOf(offer.key), lacks && itemIcon(lacks), upgradeMark(boughtOf(view.you.upgrades, kind)))
       made.dataset['kind'] = kind
       tipped(made, bodyOf(kind).name, (): Child[] => [
         problem(locked ?? short), costRow(price, has), el('span', '', bodyOf(kind).about ?? ''),
         el('span', 'plain', `${bodyOf(kind).time}s to train. Room for ${bodyOf(kind).population}`), !locked && !short && doing('Shift: five'),
       ])
       const upgrade = upgrades.find((it) => it.kind === kind)
-      const [beside, under] = upgrade ? upgradeTile(upgrade, known, look, String(numberOf(role, kind)), then(() => controls.upgrade(upgrade.kind)) as () => void) : [null, null]
-      return el('div', 'ware pair', made, beside ?? el('span'), el('span', `gold ${short || locked ? 'short' : ''}`, String(price.gold)), under ?? el('span'))
+      const [beside, under] = upgrade ? upgradeTile(upgrade, known, look, String(numberOf(role, kind)), then((event) => (event.altKey ? controls.askUpgrade(upgrade.kind) : controls.upgrade(upgrade.kind))), controls) : [null, null]
+      return el('div', 'ware pair', el('span', 'askable', made, !locked && askButton(known, price, { type: 'train', kind }, { ask, cancel: controls.unask })), beside ?? el('span'), el('span', `gold ${short || locked ? 'short' : ''}`, String(price.gold)), under ?? el('span'))
     }))
   }
 
