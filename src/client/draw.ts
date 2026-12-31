@@ -28,6 +28,7 @@ import type { Ground } from './ground.ts'
 import { drawFormations, type Formed } from './formations.ts'
 import type { SelectionBox } from './input.ts'
 import { GEAR_PICTURES } from './gear-pictures.ts'
+import { drawFinds, drawFindsOnMinimap } from './find-marks.ts'
 import { drawItem } from './item-shapes.ts'
 import type { DrawnLine } from './line-drawing.ts'
 import { drawLinePreview } from './line-preview.ts'
@@ -119,6 +120,7 @@ export function drawMatch(g: G, scene: Scene): void {
   for (const zone of view.zones) if (onScreen(zone)) drawZone(g, zone, view, now)
 
   drawRelicSpots(g, known, scene.viewAt, now)
+  drawFinds(g, known, scene.viewAt, now)
   orders.ground(g, scene)
 
   const brightPorts = mode?.aim === 'place' && (mode.placing.kind === 'belt' || hasPorts(mode.placing.kind))
@@ -561,6 +563,7 @@ export function drawMinimap(g: G, scene: Scene): void {
     g.arc(width / 2, height / 2, 5 + ((scene.now / 120) % 7), 0, Math.PI * 2)
     g.stroke()
   }
+  drawFindsOnMinimap(g, known, scale, scene.now)
   drawRelicsOnMinimap(g, known, scale)
   drawWaveOnMinimap(g, known, scale, scene.now)
   drawHelpOnMinimap(g, known, scale, scene.now)
