@@ -174,6 +174,15 @@ export const AI = {
     giveUpAfter: 60,
     leaveFor: 60,
   },
+  finds: {
+    /** It goes for one this near, and for the big one from anywhere. */
+    near: 650,
+    monstersWithin: 260,
+    /** Seconds it tries for one, and leaves it alone after. */
+    giveUpAfter: 25,
+    giveUpBigAfter: 60,
+    leaveFor: 90,
+  },
   /** For teammates, and for every Team if the Lobby says so. */
   roles: {
     engineerHomeUntil: 840,

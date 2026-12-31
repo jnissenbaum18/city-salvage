@@ -23,12 +23,12 @@ export function carryHome({ known, atlas, send }: Look): boolean {
   return true
 }
 
-function goTo(going: Point | null, from: Point, to: Point, within: number, send: (to: Point) => void): void {
+export function goTo(going: Point | null, from: Point, to: Point, within: number, send: (to: Point) => void): void {
   if (distance(from, to) > within && (!going || distance(going, to) > RULES.near)) send({ x: to.x, y: to.y })
 }
 
 /** What each side has near a place: a Champion counts as a few Units. */
-function outnumbered({ known, enemies }: Look, at: Point): boolean {
+export function outnumbered({ known, enemies }: Look, at: Point): boolean {
   const weight = (it: Seen): number => (isChampion(it) ? RULES.championCounts : populationOf(it))
   const total = (things: readonly Seen[], round: Point): number => things.reduce((sum, it) => (distance(it, round) < RULES.around ? sum + weight(it) : sum), 0)
   const ours = known.view.entities.filter((it) => it.team === known.view.you.team)

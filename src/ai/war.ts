@@ -15,6 +15,7 @@ import { breaksBases, isChampion, useAbilities, useGear } from './heroes.ts'
 import { placeToLook } from './explore.ts'
 import { form, formOuting } from './formations.ts'
 import { isArmy, populationOf, staysHome, type Look } from './mind.ts'
+import { seekFind } from './finds.ts'
 import { carryHome, seekRelic } from './relics.ts'
 import { AI } from './tuning.ts'
 import { meetWave, waitForWave } from './waves.ts'
@@ -255,6 +256,7 @@ export function commandChampion(look: Look): void {
     return
   }
   if (takesRelics(known.me.role) && seekRelic(look)) return
+  if (seekFind(look)) return
   const builders = view.entities.some((it) => it.team === you.team && it.kind === 'builder')
   const fighting = enemies.some((it) => distance(it, champion) < rules.nearby)
   if (!builders && !fighting) {
