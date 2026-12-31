@@ -45,6 +45,7 @@ export function heardIn(before: View | null, view: View, onScreen: (at: Point) =
       if (at && onScreen(at)) heard.push(isClose(event.by) ? 'sword' : 'arrow')
     } else if (event.type !== 'healed' && event.type !== 'find' && onScreen(event.at)) {
       if (event.type === 'cast') heard.push('cast')
+      else if (event.type === 'recall') { if (event.what !== 'cancelled') heard.push('cast') }
       else if (event.type === 'relic') { if (event.what === 'opened') heard.push('chest') }
       else if (event.type === 'burst' && event.ability === 'volley') heard.push('arrow')
       else if (event.type === 'landed' || event.type === 'burst' || event.kind === 'core') heard.push('explosion')

@@ -74,6 +74,7 @@ const EVERY: { [T in Order['type']]: { order: Extract<Order, { type: T }>; by: r
   sellGear: { order: { type: 'sellGear', gear: 'guardPlate' }, by: ['hero'] },
   pressGear: { order: { type: 'pressGear', button: 'jump', to: HERE }, by: ['hero'] },
   open: { order: { type: 'open', target: id }, by: ['hero'] },
+  recall: { order: { type: 'recall' }, by: ['hero'] },
   talent: { order: { type: 'talent', talent: 'drill' }, by: ['army'] },
   upgrade: { order: { type: 'upgrade', kind: 'grunt' }, by: ['army'] },
   formation: { order: { type: 'formation', together: true, units: [id] }, by: ['army'] },

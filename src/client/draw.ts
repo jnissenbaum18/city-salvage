@@ -42,6 +42,7 @@ import { drawTraining } from './training.ts'
 import { dot, flag, label, shadow, stroke, type G } from './paint.ts'
 import { preview } from './placing.ts'
 import { drawHelp, drawHelpLines, drawHelpOnMinimap } from './request-marks.ts'
+import { drawRecalling } from './recall-marks.ts'
 import { drawCarriedRelic, drawChestMarks, drawChests, drawRelicsOnMinimap } from './relic-marks.ts'
 import type { Selection } from './selection.ts'
 import { beginFrame, isSimple } from './stamps.ts'
@@ -157,6 +158,7 @@ export function drawMatch(g: G, scene: Scene): void {
     if (entity.slowed) ring(g, at, stats.radius + 2, '#96dcff')
     if (entity.hasted) ring(g, at, stats.radius + 3, '#ff9d3c')
     if (entity.barrier) ring(g, at, stats.radius + 6, '#bfe3ff')
+    if (entity.recalling != null && entity.team !== null) drawRecalling(g, at, entity.team, entity.recalling, view.tick, scene.viewAt, now)
   }
   for (const { entity, at } of tall) {
     const stats = kindOf(entity.kind)

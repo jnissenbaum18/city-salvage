@@ -138,6 +138,8 @@ export const TUNING = {
     awayHeal: 0.01,
     /** Down for this, plus this for each minute played, and no more than this. */
     respawn: { base: 8, eachMinute: 1.6, most: 45 },
+    /** With Roles: standing still for this long takes it home, and then it waits this long for the next (Peter, 31 Dec). */
+    recall: { lasts: 5, wait: 30 },
   },
 
   monsters: {

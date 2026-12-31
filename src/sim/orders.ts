@@ -31,6 +31,7 @@ import { answer, ask, askDefense, gotIt, unask } from './systems/requests.ts'
 import { asSent, changeFormation, lags } from './systems/regroup.ts'
 import { buyGear, sellGear } from './systems/shop.ts'
 import { buyUpgrade } from './systems/upgrades.ts'
+import { recall } from './systems/recall.ts'
 import { whyNotOpen } from './systems/relics.ts'
 import { isBuilt } from './systems/stats.ts'
 import { canSee } from './systems/vision.ts'
@@ -81,6 +82,8 @@ export type Order =
   | { type: 'pickUp'; to: Point; units?: EntityId[] }
   /** The chest of a Relic their Team knows of, for their Champion. */
   | { type: 'open'; target: EntityId }
+  /** Their Champion, home. */
+  | { type: 'recall' }
   /** Of teammates: `count` is as many as it takes in all, or without `for`, how many more. */
   | { type: 'ask'; need: Need; count: number; for: Purpose | null }
   /** For defense of a place, or of a building of their Team's. A Belt stands for its whole line. */
@@ -107,6 +110,7 @@ export function orderKey(order: Order): string | null {
     case 'pickUp':
       return order.units ? [...order.units].sort((a, b) => a - b).join() : 'champion'
     case 'open':
+    case 'recall':
       return 'champion'
     default:
       return null
@@ -248,6 +252,7 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
     case 'askDefense': return askDefense(world, player, order.to, order.at)
     case 'answer': return answer(world, player, order.request, order.can)
     case 'unask': return unask(world, player, order.request)
+    case 'recall': return recall(world, player)
     case 'gift': return gift(world, player, order.player, order.gold)
     case 'work':
     case 'handIn': {

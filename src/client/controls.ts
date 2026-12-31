@@ -601,6 +601,11 @@ export function createControls({ known, camera, motion, selection, send, say }: 
         controls.train('builder', several)
         return true
       }
+      // a Hero builds nothing, so B is for going home
+      if (!inMenu && opens === 'build' && now.me.role === 'hero') {
+        controls.recall()
+        return true
+      }
       if (!inMenu && opens) {
         controls.toggleMenu(opens)
         return true
@@ -859,6 +864,8 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       if (!now) return
       const fighters = selection.units(now.view).filter((id) => bodyRole(now.byId.get(id)!.kind) !== 'builder')
       if (fighters.length === 0) selection.army(now.view)
+      // without an army it's your Champion's, picked or not, as moving is
+      if (selection.units(now.view).length === 0 && now.champion) selection.set([now.champion.id])
       if (selection.units(now.view).length) mode = { aim: 'attackMove' }
       else say('You have no Units', true)
     },
@@ -871,6 +878,16 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       const now = playing()
       if (now && !nobody(now)) send({ type: 'hold', ...units(now) })
       mode = null
+    },
+    /** Your Champion, home. */
+    recall(): void {
+      const now = playing()
+      if (!now || !mine(now, { type: 'recall' })) return
+      mode = null
+      const wait = now.view.you.recallReady - now.view.tick
+      if (!now.champion) say('Your Champion is down', true)
+      else if (wait > 0) say(`Recall is ready in ${Math.ceil(wait / TICKS_PER_SECOND)}s`, true)
+      else send({ type: 'recall' })
     },
     /** H. False with none of your Army Units selected or a menu open, when it means something else. */
     holdKey(): boolean {

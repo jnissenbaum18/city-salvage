@@ -10,6 +10,7 @@ import type { View } from '../sim/view.ts'
 import { drawArrows } from './army-abilities.ts'
 import { SHOOTS_FROM } from './heard.ts'
 import { SLANT, sideLook } from './look.ts'
+import { drawRecallEvent } from './recall-marks.ts'
 import { drawChestEvent } from './relic-marks.ts'
 
 type Event = View['events'][number]
@@ -21,6 +22,7 @@ function lifeOf(event: Event): number {
   if (event.type === 'fell') return 500
   if (event.type === 'landed') return 600
   if (event.type === 'relic' || event.type === 'find') return 900
+  if (event.type === 'recall') return 700
   return 400
 }
 
@@ -123,6 +125,9 @@ function drawOne(g: CanvasRenderingContext2D, event: Event, part: number, now: n
     }
     case 'relic':
       drawChestEvent(g, event, now, part)
+      return
+    case 'recall':
+      drawRecallEvent(g, event, part)
       return
     case 'find':
       g.strokeStyle = event.holds === 'boost' ? `rgba(180,242,90,${1 - part})` : `rgba(224,178,108,${1 - part})`

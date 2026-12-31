@@ -114,6 +114,10 @@ _Avoid_: Item (that's what a Belt carries), loadout, weapon and armor levels
 What a Champion gets by opening a **chest**, which takes 3 seconds that nothing may interrupt. There are three in a match. A **weak Relic** lies in one easy Camp on each side, can be opened once that's cleared, and is then Gear for every Champion on the Team. The **strong Relic** comes to the middle when the big monster first falls. A Champion carries it to its Core, where it opens top Gear for the whole Team without the steel, and drops it, in a chest again, when it dies.
 _Avoid_: Artifact, trinket, orb
 
+**Recall**:
+A Hero standing still for 5 seconds to be back beside its Core. Being hurt or doing anything else stops it.
+_Avoid_: teleport, return, town portal
+
 **Find**:
 A crate on the map that a Champion takes by standing still on it for a second. It holds goods, which go straight to Team storage, or a **boost** for that Champion alone. They come in pairs, one on each side with the same in it. The **big find** lands near the middle, and both Teams are told before.
 _Avoid_: Loot, treasure, chest, power-up, Relic
