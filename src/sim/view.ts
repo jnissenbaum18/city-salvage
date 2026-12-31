@@ -28,7 +28,7 @@ import { givenBack } from './systems/building.ts'
 import { bigNews } from './systems/finds.ts'
 import { formedAmong, inFormation } from './systems/formations.ts'
 import { asksOf, missingOf } from './systems/requests.ts'
-import { toNextLevel } from './systems/rewards.ts'
+import { toNextLevel } from './shared/levels.ts'
 import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, speedOfJob, teamLevelOf } from './systems/stats.ts'
 import { canSee, canSeePoint } from './systems/vision.ts'
 import type { Role } from './shared/roles.ts'
@@ -292,7 +292,7 @@ export function viewFor(world: World, id: PlayerId): View {
       team: team.id,
       champion: player.champion,
       xp: Math.floor(player.xp),
-      nextLevel: toNextLevel(player.level),
+      nextLevel: toNextLevel(player.level, player.role),
       gold: Math.floor(player.gold),
       points: player.points,
       inventory: { ...player.inventory },

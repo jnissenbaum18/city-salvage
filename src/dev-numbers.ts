@@ -82,7 +82,7 @@ function limitsOf(path: string, usual: number): { low: number; high: number } {
   if (name === 'sooner') return { low: 0, high: 0.9 }
   if (path.startsWith('GEAR.') && path.includes('.gains.')) return { low: 0, high: 10 }
   if (/^UPGRADES\.\w+\.\d\.does\.(damage|heals|health|speed|reach|wider)$/.test(path)) return { low: 0, high: 10 }
-  if (path === 'TUNING.xp.level.most') return { low: 1, high: 50 }
+  if (path === 'TUNING.xp.level.most' || path === 'TUNING.xp.levelWithRoles.most') return { low: 1, high: 50 }
   if (path.startsWith('WAVES.monsters.')) return { low: 0, high: 60 }
   if (path.startsWith('ARMY_ABILITIES.') && /^(count|waves)$/.test(name)) return { low: 1, high: 100 }
   if (path.startsWith('ARMY_ABILITIES.') && /^(lasts|delay)$/.test(name)) return { low: 0.1, high: 600 }

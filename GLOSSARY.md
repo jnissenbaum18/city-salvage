@@ -83,7 +83,7 @@ One of the three talent trees: Hero, Army or Engineer. A Player can mix them, ex
 _Avoid_: Class, role, Suit
 
 **Step**:
-One row of a Branch, holding a choice of two talents or a single talent. Steps are bought in order.
+One row of a Branch, holding a choice of two talents or a single talent. Steps are bought in order. With Roles both talents of a row can be bought, unless they are abilities for the same key.
 _Avoid_: Tier, node (that's on the map)
 
 **Talent**:
