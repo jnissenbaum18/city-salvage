@@ -10,7 +10,7 @@ import { bodyOf, buildingOf, type BodyKind } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { WAVES } from '../content/waves.ts'
 import { clearWalk, findPath, standingSpot } from '../map/paths.ts'
-import { worldSize } from '../map/shape.ts'
+import { areaCentre, worldSize } from '../map/shape.ts'
 import { canStand, createTerrain } from '../map/terrain.ts'
 import { addBody, isSolid, type Body, type Building, type Entity, type Raid, type World } from '../world.ts'
 import { besideBuilding, fight } from './behavior.ts'
@@ -37,20 +37,34 @@ export function waveFrom(world: World, team: TeamId, sent: number): Point {
   return { x: (core.x + core.w / 2) * world.map.tile + forward * Math.min(ahead, width / 2), y: side < 0 ? edge : height - edge }
 }
 
+/** Whether this Team has seen its own Lair. */
+const foundLair = ({ teams, lord }: World, team: TeamId): boolean =>
+  teams[team].map.lairs.some(({ x, y }) => distance({ x: (x + 0.5) * teams[team].map.tile, y: (y + 0.5) * teams[team].map.tile }, lord!.lairs[team]) < 1)
+
+/**
+ * As a Team is told it. The monster lord's come out of its Lair, and until it has found that, only that they're coming to its Core: the way
+ * they'll come would say where to look.
+ */
+function toldFrom(world: World, team: TeamId, sent: number): Point {
+  if (!world.lord) return waveFrom(world, team, sent)
+  return foundLair(world, team) ? world.lord.lairs[team] : areaCentre(world.map, world.map.cores.find((core) => core.team === team)!)
+}
+
 /** What a Team is told: when the next sets out, and around that time where its own comes from. Only the clock decides it. */
 export type WaveNews = { number: number; at: number; coming: { from: Point; at: number } | null }
 
 export function waveNews(world: World, team: TeamId): WaveNews {
   const { nextAt, sent } = world.waves
   const news: WaveNews = { number: sent + 1, at: nextAt, coming: null }
+  if (world.lord?.over) return news
   const last = nextAt - ticks(WAVES.every)
-  if (world.tick >= nextAt - ticks(WAVES.warning)) news.coming = { from: waveFrom(world, team, sent), at: nextAt }
-  else if (sent > 0 && world.tick >= last && world.tick <= last + ticks(WAVES.shownFor)) news.coming = { from: waveFrom(world, team, sent - 1), at: last }
+  if (world.tick >= nextAt - ticks(WAVES.warning)) news.coming = { from: toldFrom(world, team, sent), at: nextAt }
+  else if (sent > 0 && world.tick >= last && world.tick <= last + ticks(WAVES.shownFor)) news.coming = { from: toldFrom(world, team, sent - 1), at: last }
   return news
 }
 
 export function tickWaves(world: World): void {
-  if (world.tick >= world.waves.nextAt) sendWave(world)
+  if (world.tick >= world.waves.nextAt && !world.lord?.over) sendWave(world)
 }
 
 export function sendWave(world: World): void {
@@ -60,22 +74,29 @@ export function sendWave(world: World): void {
   const kinds = size.flatMap(({ kind, count }) => Array.from({ length: count }, () => kind))
   const stronger = 1 + seconds(world) / TUNING.monsters.growOver
   for (const team of TEAMS) {
-    const from = waveFrom(world, team, waves.sent)
-    const { forward, core } = world.teams[team]
+    const from = world.lord?.lairs[team] ?? waveFrom(world, team, waves.sent)
     // the rows go inward from the edge
-    const inward = from.y < worldSize(world.map).height / 2 ? 1 : -1
-    kinds.forEach((kind, i) => {
-      const { health, radius } = bodyOf(kind)
-      const wanted = {
-        x: from.x + forward * ((i % across) - (across - 1) / 2) * spacing,
-        y: from.y + inward * Math.floor(i / across) * spacing,
-      }
-      const it = addBody(world, kind, null, null, standingSpot(world.wilds, wanted, radius, world.entities.get(core)!), health * stronger)
-      it.wave = { team, restUntil: 0, breaking: null }
-    })
+    const inward = world.lord ? world.teams[team].forward : from.y < worldSize(world.map).height / 2 ? 1 : -1
+    sendOut(world, team, kinds, from, inward, { across, spacing }, stronger)
   }
   waves.sent++
   waves.nextAt += ticks(WAVES.every)
+}
+
+/** Sets out for a Team's Core, in rows. */
+export function sendOut(world: World, team: TeamId, kinds: readonly BodyKind[], from: Point, inward: number, { across, spacing }: { across: number; spacing: number }, stronger: number): void {
+  const { forward, core } = world.teams[team]
+  // a few minions come out of the middle of their Lair
+  const wide = world.lord ? Math.min(across, kinds.length) : across
+  kinds.forEach((kind, i) => {
+    const { health, radius } = bodyOf(kind)
+    const wanted = {
+      x: from.x + forward * ((i % across) - (wide - 1) / 2) * spacing,
+      y: from.y + inward * Math.floor(i / across) * spacing,
+    }
+    const it = addBody(world, kind, null, null, standingSpot(world.wilds, wanted, radius, world.entities.get(core)!), health * stronger)
+    it.wave = { team, restUntil: 0, breaking: null }
+  })
 }
 
 /** What every monster of a wave does this tick. */

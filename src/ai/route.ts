@@ -6,27 +6,29 @@ import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre } from '../sim/map/shape.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { isEmpty } from './camps.ts'
+import { bossHere } from '../sim/shared/lord.ts'
 import type { Look } from './mind.ts'
 import { AI } from './tuning.ts'
 
 const RULES = AI.route
 
-/** Where the big monster is, when it's here. The one place that says so for an army with Roles. */
-export const monsterAt = ({ map }: Known): Point => ({ x: (map.width * map.tile) / 2, y: (map.height * map.tile) / 2 })
+/** Where the big monster, the monster lord or his little boss is, or null while none of them is here. The one place that says so. */
+export const monsterAt = ({ view, map }: Known): Point | null => bossHere(view, map)?.where ?? null
 
 type Round = Point & { r: number }
 
 /** What it keeps clear of, unless that's where it's going. */
 function dangers(look: Look, to: Point): Round[] {
   const { known, mind } = look
-  const { map, view } = known
+  const { map } = known
   const rounds: Round[] = []
   for (const camp of map.camps) {
     if (isEmpty(look, camp)) continue
     rounds.push({ ...areaCentre(map, { x: camp.x, y: camp.y, w: 1, h: 1 }), r: TUNING.monsters.notice + RULES.clear })
   }
   for (const gate of mind.team.gates) if (!gate.open) rounds.push({ ...gate.at, r: TUNING.gates.notice + RULES.clear })
-  if (view.bigMonster.here) rounds.push({ ...monsterAt(known), r: TUNING.bigMonster.notice + RULES.clear })
+  const boss = monsterAt(known)
+  if (boss) rounds.push({ ...boss, r: TUNING.bigMonster.notice + RULES.clear })
   return rounds.filter((it) => distance(it, to) > it.r)
 }
 

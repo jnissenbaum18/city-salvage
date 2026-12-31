@@ -11,6 +11,7 @@ import type { BodyKind } from '../../sim/content/kinds.ts'
 import { BRANCHES, stepsOf, type TalentId } from '../../sim/content/talents.ts'
 import { TUNING } from '../../sim/content/tuning.ts'
 import { WAVES } from '../../sim/content/waves.ts'
+import { lordCame } from '../../sim/systems/lord.ts'
 import { canStand } from '../../sim/map/terrain.ts'
 import { applyOrder, type Order } from '../../sim/orders.ts'
 import { createRandom } from '../../sim/random.ts'
@@ -70,6 +71,10 @@ function quiet(world: World): void {
   const later = world.tick + ticks(QUIET)
   world.waves.nextAt = Math.max(world.waves.nextAt, later)
   world.bigMonster.backAt = Math.max(world.bigMonster.backAt, later)
+  if (world.lord) {
+    world.lord.minions.nextAt = Math.max(world.lord.minions.nextAt, later)
+    world.lord.little.at = Math.max(world.lord.little.at, later)
+  }
   for (const camp of world.camps) Object.assign(camp, { monsters: [], backAt: world.ownCamps ? Infinity : later })
 }
 
@@ -204,6 +209,8 @@ export function* lateMatch(world: World): Steps {
   world.tick = Math.max(world.tick, ticks(LATE.minutes * 60))
   world.waves = { nextAt: world.tick + ticks(90), sent: Math.max(world.waves.sent, Math.floor((LATE.minutes * 60 - WAVES.first) / WAVES.every) + 1) }
   Object.assign(world.bigMonster, { fallen: LATE.fallen, backAt: world.tick + ticks(120) })
+  // he has come by then, and nobody else sets out
+  if (world.lord) lordCame(world)
   for (const team of TEAMS) {
     const players = teamOf(world, team)
     if (!players[0]) continue

@@ -19,6 +19,7 @@ import * as relics from './sim/content/relics.ts'
 import * as tuning from './sim/content/tuning.ts'
 import * as upgrades from './sim/content/upgrades.ts'
 import * as waves from './sim/content/waves.ts'
+import * as lord from './sim/content/lord.ts'
 import { WAVES } from './sim/content/waves.ts'
 
 /**
@@ -28,7 +29,7 @@ import { WAVES } from './sim/content/waves.ts'
  */
 export const CONTENT: Readonly<Record<string, object>> = {
   // before abilities.ts, which lists the buttons' and the Army's abilities too
-  'gear.ts': gear, 'finds.ts': finds, 'kinds.ts': kinds, 'army-abilities.ts': armyAbilities, 'abilities.ts': abilities, 'items.ts': items, 'waves.ts': waves, 'formations.ts': formations, 'relics.ts': relics, 'signals.ts': signals, 'upgrades.ts': upgrades, 'tuning.ts': tuning,
+  'gear.ts': gear, 'finds.ts': finds, 'kinds.ts': kinds, 'army-abilities.ts': armyAbilities, 'abilities.ts': abilities, 'items.ts': items, 'waves.ts': waves, 'lord.ts': lord, 'formations.ts': formations, 'relics.ts': relics, 'signals.ts': signals, 'upgrades.ts': upgrades, 'tuning.ts': tuning,
 }
 export const NOT_TUNED: readonly string[] = ['camps.ts', 'map.ts', 'combat-test.ts', 'heroes.ts', 'talents.ts']
 
@@ -58,11 +59,11 @@ const FOUND: GameNumber[] = []
 /** Read only as a match begins, or by the messages' own checks. Changing one while it runs would do nothing, or break it. */
 const FIXED = [
   /^TUNING\.(maxTeamSize|spawnAside|startingArmy|coreForEachTeammate|limits|start|rally)\b/, /^TUNING\.bigMonster\.first$/, /^TUNING\.gates\.(health|ring|first\w+)$/,
-  /^TUNING\.inventory\.holds$/, /^RELICS\.earlyCamps$/, /^FINDS\.(eachSide|onBigMaps\.(tiles|eachSide))$/, /^WAVES\.(first$|from\.sides\b)/, /^BUILDINGS\.\w+\.size$/,
+  /^TUNING\.inventory\.holds$/, /^RELICS\.earlyCamps$/, /^FINDS\.(eachSide|onBigMaps\.(tiles|eachSide))$/, /^WAVES\.(first$|from\.sides\b)/, /^LORD\.(places\b|minions\.first$|little\.at$|lord\.latest$)/, /^BUILDINGS\.\w+\.size$/,
 ]
 
 /** Used as counts or steps, so halves make no sense. */
-const COUNTS = /\.(cost|prices|from|goods)\.|\.(amount|holds|each|most|first|count|across|population|pushes|queue|burns|withoutForge|bolts|bigCrew|thrifty|masterBuilder|start|house|horde|eachTeamLevel|loot|needs|extra|waves)$/
+const COUNTS = /\.(cost|prices|from|goods)\.|\.(amount|atOnce|holds|each|most|first|count|across|population|pushes|queue|burns|withoutForge|bolts|bigCrew|thrifty|masterBuilder|start|house|horde|eachTeamLevel|loot|needs|extra|waves)$/
 /** Shares and multipliers that happen to have the names of counts. */
 const PARTS = /^TUNING\.(prices|training\.drill|monsters|income|xp|factory|champion)\b|^ARMY_ABILITIES\.\w+\.more\./
 
@@ -80,13 +81,13 @@ function limitsOf(path: string, usual: number): { low: number; high: number } {
   if (name === 'pushes') return { low: 1, high: 8 }
   if (name === 'across') return { low: 1, high: 40 }
   // each of these makes Units or monsters, without end
-  if (path === 'WAVES.every' || name === 'levySeconds') return { low: 5, high: 3600 }
+  if (path === 'WAVES.every' || path === 'LORD.minions.every' || name === 'levySeconds') return { low: 5, high: 3600 }
   if (path === 'SHOP.holds' || /^TIERS\.\w+\.most$/.test(path)) return { low: 1, high: 8 }
   if (name === 'sooner') return { low: 0, high: 0.9 }
   if (path.startsWith('GEAR.') && path.includes('.gains.')) return { low: 0, high: 10 }
   if (/^UPGRADES\.\w+\.\d\.does\.(damage|heals|health|speed|reach|wider)$/.test(path)) return { low: 0, high: 10 }
   if (path === 'TUNING.xp.level.most' || path === 'TUNING.xp.levelWithRoles.most') return { low: 1, high: 50 }
-  if (path.startsWith('WAVES.monsters.')) return { low: 0, high: 60 }
+  if (path.startsWith('WAVES.monsters.') || /^LORD\.minions\.(count|atOnce)$/.test(path)) return { low: 0, high: 60 }
   if (path.startsWith('ARMY_ABILITIES.') && /^(count|waves)$/.test(name)) return { low: 1, high: 100 }
   if (path.startsWith('ARMY_ABILITIES.') && /^(lasts|delay)$/.test(name)) return { low: 0.1, high: 600 }
   if (/^(BUILDINGS|ABILITIES)\./.test(path) && /^(amount|holds|each|most|bolts)$/.test(name)) return { low: 1, high: 100 }
@@ -157,6 +158,7 @@ for (const [name, exported] of Object.entries(CONTENT)) {
     if (typeof value !== 'object' || value === null || Array.isArray(value) && value.every((it) => typeof it !== 'object')) continue
     if (table === 'TUNING') collect(value, table, { file, kind: null, name: '', from: 1 })
     else if (table === 'WAVES') collect(value, table, { file, kind: null, name: 'Waves', from: 1 })
+    else if (table === 'LORD') collect(value, table, { file, kind: null, name: 'Monster lord', from: 1 })
     else {
       // numbers of its own
       const called = table === 'FORMING' ? 'Formations' : capital(words(table.toLowerCase().replace('_', ' ')))

@@ -7,6 +7,7 @@ import { distance, TEAMS, ticks, TICKS_PER_SECOND, type EntityId } from '../basi
 import { ABILITIES } from '../content/abilities.ts'
 import { ARMY_ABILITIES } from '../content/army-abilities.ts'
 import { againstKind, bodyOf, kindOf } from '../content/kinds.ts'
+import { LORD } from '../content/lord.ts'
 import { TUNING } from '../content/tuning.ts'
 import { championOf, leaveWreck, removeBuilding, type Entity, type Hit, type World } from '../world.ts'
 import { championFell } from './champions.ts'
@@ -17,7 +18,8 @@ import { campFell } from './flags.ts'
 import { gapTo, SAME } from './geometry.ts'
 import { spill } from './inventory.ts'
 import { dropRelics, strongAppears } from './relics.ts'
-import { rewardBigMonster, rewardKill, rewardLoot, standingsOf } from './rewards.ts'
+import { littleFell } from './lord.ts'
+import { rewardBigMonster, rewardKill, rewardLittleBoss, rewardLoot, standingsOf } from './rewards.ts'
 import { countsAgainst, damageOf, isSharedOut, picked, rateOf, reachOf, slowsFor, splashOf } from './stats.ts'
 import { alsoShot, coverFriends } from './upgrades.ts'
 import { canSee } from './vision.ts'
@@ -112,13 +114,13 @@ function addHit(world: World, attacker: Entity, victim: EntityId, amount: number
 }
 
 function damageTaken(world: World, victim: Entity, hit: Hit): number {
-  const { growth, bigMonster } = TUNING
+  const { growth } = TUNING
   const by = kindOf(hit.byKind)
   const byChampion = by.shape === 'body' && by.role === 'champion'
   const byArmyAbility = hit.way === 'volley' || hit.way === 'charge'
   let amount = by.attack && !byArmyAbility ? hit.amount * againstKind(by.attack, victim.kind) : hit.amount
   if (victim.shape === 'building') {
-    if (hit.team !== null && world.teams[hit.team].breakingUntil > world.tick) amount *= bigMonster.breaking.times
+    if (hit.team !== null && world.teams[hit.team].breakingUntil > world.tick) amount *= world.teams[hit.team].breakingTimes
     return amount * (byChampion && picked(world, { owner: hit.player }, 'siegebreaker') ? growth.siegebreaker : 1)
   }
   const { role } = bodyOf(victim.kind)
@@ -281,9 +283,13 @@ function settleUp(world: World, victim: Entity, killer: Hit, standings: ReturnTy
     if (killer.team !== null) rewardBigMonster(world, killer.team, victim)
     big.id = null
     big.fallen++
-    big.backAt = world.tick + ticks(TUNING.bigMonster.back)
+    big.backAt = world.tick + ticks(world.lord ? LORD.lord.back : TUNING.bigMonster.back)
     big.lastKilledBy = killer.team
     if (big.fallen === 1) strongAppears(world)
+  }
+  if (victim.id === world.lord?.little.id) {
+    if (killer.team !== null) rewardLittleBoss(world, killer.team)
+    littleFell(world, killer.team)
   }
   if (killer.player !== null) world.players.get(killer.player)!.stats.kills++
   if (victim.owner === null) return

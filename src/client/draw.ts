@@ -32,7 +32,9 @@ import type { SelectionBox } from './input.ts'
 import { hasPictures, type HeroPictures } from './hero-pictures.ts'
 import { hasMonsterPictures, type MonsterPictures } from './monster-pictures.ts'
 import { GEAR_PICTURES } from './gear-pictures.ts'
+import { drawBossDue, drawBossOnMinimap } from './boss-marks.ts'
 import { drawFinds, drawFindsOnMinimap } from './find-marks.ts'
+import { drawLairs, drawLairsOnMinimap } from './lair-marks.ts'
 import { drawItem } from './item-shapes.ts'
 import type { DrawnLine } from './line-drawing.ts'
 import { drawLinePreview } from './line-preview.ts'
@@ -131,6 +133,7 @@ export function drawMatch(g: G, scene: Scene): void {
   for (const zone of view.zones) if (onScreen(zone)) drawZone(g, zone, view, now)
 
   drawFlags(g, known, now)
+  drawLairs(g, known, onScreen, now)
   drawChests(g, known, scene.viewAt, now)
   drawFinds(g, known, scene.viewAt, now)
   orders.ground(g, scene)
@@ -202,7 +205,7 @@ export function drawMatch(g: G, scene: Scene): void {
   orders.above(g, scene)
   for (const { entity, at } of [...flat, ...tall]) drawAbove(g, entity, at, scene)
   drawFormations(g, view, motion, scene.formed, now)
-  drawBigMonsterDue(g, scene)
+  drawBossDue(g, known, now)
   drawWaveDue(g, known, now)
   drawHelp(g, known, now)
   drawSignals(g, known, now)
@@ -301,7 +304,7 @@ function drawSpot(g: G, map: GameMap, spot: Spot): void {
   const size = map.tile
   g.strokeStyle = '#6dff9c'
   g.lineWidth = 3
-  if (isCamp(spot.is)) return ring(g, { x: ((spot.tile % map.width) + 0.5) * size, y: (Math.floor(spot.tile / map.width) + 0.5) * size }, size * 1.5, '#6dff9c')
+  if (isCamp(spot.is) || spot.is === 'lair') return ring(g, { x: ((spot.tile % map.width) + 0.5) * size, y: (Math.floor(spot.tile / map.width) + 0.5) * size }, size * 1.5, '#6dff9c')
   const patch = patchOf(map, spot)
   g.beginPath()
   for (const tile of patch) {
@@ -452,15 +455,6 @@ function drawRally(g: G, { known, selection, mode }: Scene): void {
   label(g, 'Rally', at.x, at.y * SLANT + 14, '#c9ffdc', 11)
 }
 
-function drawBigMonsterDue(g: G, { known, now }: Scene): void {
-  const { here, backAt } = known.view.bigMonster
-  const left = (backAt - known.view.tick) / TICKS_PER_SECOND
-  if (here || left > TUNING.bigMonster.warning) return
-  const { width, height } = worldSize(known.map)
-  ring(g, { x: width / 2, y: height / 2 }, 90 + Math.sin(now / 200) * 8, '#d6a2ff')
-  label(g, `Big monster in ${Math.max(0, Math.ceil(left))}`, width / 2, (height / 2) * SLANT, '#e3c0ff', 15)
-}
-
 function drawArea(g: G, { known }: Scene, kind: BuildingKind): void {
   g.beginPath()
   for (const { x, y, radius } of buildArea(known.site(), kind)) {
@@ -577,6 +571,7 @@ export function drawMinimap(g: G, scene: Scene): void {
   for (const node of map.nodes) drawNodeMark(g, node.kind, node.x * map.tile * scale, node.y * map.tile * scale, node.w * map.tile * scale, node.h * map.tile * scale)
   drawThornsOnMinimap(g, known, scale)
   drawFlagsOnMinimap(g, known, scale, scene.now)
+  drawLairsOnMinimap(g, known, scale)
   for (const thing of [...view.remembered, ...view.entities]) {
     const stats = kindOf(thing.kind)
     g.fillStyle = sideLook(thing.team).color
@@ -589,14 +584,7 @@ export function drawMinimap(g: G, scene: Scene): void {
     const size = stats.role === 'champion' ? 6 : 3
     g.fillRect(thing.x * scale - size / 2, thing.y * scale - size / 2, size, size)
   }
-  const { here, backAt } = view.bigMonster
-  if (here || (backAt - view.tick) / TICKS_PER_SECOND <= TUNING.bigMonster.warning) {
-    g.strokeStyle = '#e3c0ff'
-    g.lineWidth = 2
-    g.beginPath()
-    g.arc(width / 2, height / 2, 5 + ((scene.now / 120) % 7), 0, Math.PI * 2)
-    g.stroke()
-  }
+  drawBossOnMinimap(g, known, scale, scene.now)
   drawFindsOnMinimap(g, known, scale, scene.now)
   drawRelicsOnMinimap(g, known, scale)
   drawWaveOnMinimap(g, known, scale, scene.now)

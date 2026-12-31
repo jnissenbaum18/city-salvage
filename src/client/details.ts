@@ -27,7 +27,7 @@ export function strongFrom(view: View, it: Seen): Strong {
   return {
     kind: it.kind, role: owner?.role ?? null, teamLevel: it.team === null ? 1 : view.teamLevels[it.team], level: owner ? strengthLevel(owner.level, owner.role) : 1, picks: owner?.picks ?? [],
     gear: (it.gear ?? []).map((gear) => ({ gear })),
-    trophies: ours ? view.base.trophies : 0, buffed: ours && view.base.buffUntil > view.tick,
+    trophies: ours ? view.base.trophies : 0, buff: ours && view.base.buffUntil > view.tick ? view.base.buffTimes : 1,
     formation: it.formed ? FORMATIONS[it.formed].effects : {}, upgrades: it.upgrades ?? 0,
   }
 }
@@ -68,7 +68,7 @@ export function boostsOf(strong: Strong): Boost[] {
     ...TALENT_IDS.filter((id) => strong.picks.includes(id)).flatMap((id) => without(id, { picks: strong.picks.filter((it) => it !== id) })),
     ...without('upgrades', { upgrades: 0 }),
     ...without('trophies', { trophies: 0 }),
-    ...without('bigMonster', { buffed: false }),
+    ...without('bigMonster', { buff: 1 }),
   ]
 }
 
@@ -146,7 +146,7 @@ export function userOf(node: NodeKind): { kind: BuildingKind; item: Item | null 
 export type Spot = { tile: number; is: Land['is'] | 'thorns' }
 export const isCamp = (is: Spot['is']): is is Camp['kind'] => Object.hasOwn(CAMPS, is)
 
-export const GROUND_NAMES: Readonly<Record<NodeKind | Barrier, string>> = { gold: 'Gold vein', rock: 'Rock', forest: 'Forest', iron: 'Iron ore', coal: 'Coal', rocks: 'Boulders', mountain: 'Mountain', river: 'River', thorns: 'Thorns' }
+export const GROUND_NAMES: Readonly<Record<NodeKind | Barrier | 'lair', string>> = { lair: 'Lair', gold: 'Gold vein', rock: 'Rock', forest: 'Forest', iron: 'Iron ore', coal: 'Coal', rocks: 'Boulders', mountain: 'Mountain', river: 'River', thorns: 'Thorns' }
 
 export const BARRIER_SAYS: Readonly<Record<Barrier, string>> = {
   rocks: 'In the way. Nobody can use or clear them',
@@ -154,6 +154,11 @@ export const BARRIER_SAYS: Readonly<Record<Barrier, string>> = {
   river: 'Nobody gets over it, except at a crossing. Shots do',
   thorns: 'Nobody gets through while its guards live. After that it stays open',
 }
+
+/** Nothing hurts a Lair. */
+export const LAIR_SAYS: readonly string[] = [
+  "The monster lord's minions come out of here, and go for your base", 'It can\'t be destroyed. They stop when he comes himself',
+]
 
 /** Who guards a Camp or a crossing: `1 Brute and 2 Beasts`. */
 export function guardsSay(members: readonly BodyKind[]): string {
@@ -165,6 +170,7 @@ export function guardsSay(members: readonly BodyKind[]): string {
 export function groundSays(is: Spot['is']): { name: string; lines: string[] } | null {
   if (isCamp(is)) return null
   const name = GROUND_NAMES[is]
+  if (is === 'lair') return { name, lines: [...LAIR_SAYS] }
   if (is === 'thorns') return { name, lines: [guardsSay(GATE_GUARDS), BARRIER_SAYS.thorns] }
   if (isBarrier(is)) return { name, lines: [BARRIER_SAYS[is]] }
   const { kind, item } = userOf(is)
@@ -173,6 +179,7 @@ export function groundSays(is: Spot['is']): { name: string; lines: string[] } | 
 
 /** A Camp is this many tiles across, to click on. */
 const CAMP_ACROSS = 3
+const LAIR_ACROSS = 3
 
 /** What lies there, as far as your Team knows. A building there hides it. */
 export function spotAt({ map, standingOn }: Pick<Known, 'map' | 'standingOn'>, at: Point): Spot | null {
@@ -183,13 +190,15 @@ export function spotAt({ map, standingOn }: Pick<Known, 'map' | 'standingOn'>, a
   const survey = surveyOf(map)
   const is = survey.node[tile] ?? barrierAt(survey, tile)
   if (is) return { tile, is }
+  const lair = map.lairs.find((it) => Math.max(Math.abs(it.x - under.x), Math.abs(it.y - under.y)) <= LAIR_ACROSS >> 1)
+  if (lair) return { tile: indexOf(map, lair), is: 'lair' }
   const camp = map.camps.find((it) => Math.max(Math.abs(it.x - under.x), Math.abs(it.y - under.y)) <= CAMP_ACROSS >> 1)
   return camp ? { tile: indexOf(map, camp), is: camp.kind } : null
 }
 
 /** Every tile of the same patch, for a line round it. Of a mountain or river only the one, as they go right across the map. */
 export function patchOf(map: GameMap, { tile, is }: Spot): ReadonlySet<number> {
-  if (is === 'mountain' || is === 'river') return new Set([tile])
+  if (is === 'mountain' || is === 'river' || is === 'lair') return new Set([tile])
   const survey = surveyOf(map)
   const same = (at: number): boolean => (survey.node[at] ?? barrierAt(survey, at)) === is
   const found = new Set<number>()

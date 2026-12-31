@@ -33,6 +33,7 @@ import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, s
 import { canSee, canSeePoint } from './systems/vision.ts'
 import type { Role } from './shared/roles.ts'
 import { waveNews, type WaveNews } from './systems/waves.ts'
+import { lordNews, type LordNews } from './systems/lord.ts'
 import { championOf, type Body, type Building, type Entity, type Happening, type Player, type Signal, type Strike, type Team, type Told, type Witnessed, type World } from './world.ts'
 
 const UNDER = ['rush', 'skyward', 'patchUp', 'standFast', 'breakthrough'] as const
@@ -195,9 +196,11 @@ export type View = {
     ready: Record<Slot, number>
   }
   /** Your Team's own. */
-  base: Record<Good, number> & { room: number; xp: number; nextTeamLevel: number | null; trophies: number; /** Strong Relics in its Core. */ relics: number; buffUntil: number; breakingUntil: number }
+  base: Record<Good, number> & { room: number; xp: number; nextTeamLevel: number | null; trophies: number; /** Strong Relics in its Core. */ relics: number; buffUntil: number; buffTimes: number; breakingUntil: number; breakingTimes: number }
   /** Public: when it's due or that it's here, and who killed the last. */
   bigMonster: { here: boolean; backAt: number; fallen: number; lastKilledBy: TeamId | null }
+  /** The monster lord's match, or null in every other: public, all of it. */
+  lord: LordNews | null
   /** When the next wave sets out is public. Where from is only said of your own Team's, around that time. */
   wave: WaveNews
   players: PublicPlayer[]
@@ -340,7 +343,9 @@ export function viewFor(world: World, id: PlayerId): View {
       trophies: team.trophies,
       relics: team.relics,
       buffUntil: team.buffUntil > world.tick ? team.buffUntil : 0,
+      buffTimes: team.buffTimes,
       breakingUntil: team.breakingUntil > world.tick ? team.breakingUntil : 0,
+      breakingTimes: team.breakingTimes,
     },
     bigMonster: {
       here: world.bigMonster.id !== null,
@@ -348,6 +353,7 @@ export function viewFor(world: World, id: PlayerId): View {
       fallen: world.bigMonster.fallen,
       lastKilledBy: world.bigMonster.lastKilledBy,
     },
+    lord: lordNews(world),
     wave: waveNews(world, team.id),
     players: [...world.players.values()].map((p) => ({
       id: p.id, name: p.name, team: p.team, ai: p.ai, hero: p.hero, role: p.role, connected: p.connected, level: p.level, picks: [...p.picks], respawnAt: p.respawnAt,

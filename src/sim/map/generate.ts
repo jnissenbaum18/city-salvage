@@ -4,6 +4,7 @@ import type { Area, Point } from '../basics.ts'
 import { BIG_FROM, BIG_MAP, MAP, OPEN_MAP, type MapPlan, type CampKind, type NodeKind } from '../content/map.ts'
 import type { Random } from '../random.ts'
 import { makeRelief, MOUNTAIN, RIVER, runsOf, type Crossing, type Relief } from './relief.ts'
+import { placeLord, type BossSpots } from './lord-places.ts'
 import type { Grid } from './shape.ts'
 import { connected, createTerrain } from './terrain.ts'
 import type { Camp, GameMap, MapKind, MapNode } from './types.ts'
@@ -17,14 +18,21 @@ export const generateMap = (random: Random, biggestTeam: number, land: MapKind =
 /** Where a crossing is shut: the tiles, in order, and the middle of it in tiles. */
 export type Gateway = Point & { tiles: readonly number[] }
 /** `crossings` are the ways through the first Team's line, and `gateways` those through both: one of the first Team's, then its twin. None on a map without lines. */
-export type Surveyed = { map: GameMap; crossings: Crossing[]; gateways: Gateway[] }
+export type Surveyed = { map: GameMap; crossings: Crossing[]; gateways: Gateway[]; /** Where the monster lord and his little boss will stand, on a map with lines. */ spots: BossSpots | null }
 
 /** And what isn't on the map, so that no Team is told it. */
 export function surveyMap(random: Random, biggestTeam: number, land: MapKind = 'wild'): Surveyed {
   const plan = biggestTeam < BIG_FROM ? MAP : land === 'open' ? OPEN_MAP : BIG_MAP
   for (let i = 0; i < ATTEMPTS; i++) {
     const made = attempt(random, plan)
-    if (made && connected(made.map, createTerrain(made.map))) return made
+    if (!made) continue
+    const { homeOf, ...survey } = made
+    const terrain = createTerrain(made.map)
+    if (!connected(made.map, terrain)) continue
+    if (!homeOf) return survey
+    // after everything else, so that nothing else depends on it
+    const lord = placeLord(random, made.map, terrain, homeOf, made.gateways)
+    if (lord) return { ...survey, map: { ...made.map, lairs: lord.lairs.map(({ x, y }) => ({ x: Math.floor(x), y: Math.floor(y) })) }, spots: lord.spots }
   }
   throw new Error("Couldn't make a map")
 }
@@ -53,7 +61,7 @@ function countsOf(ground: Uint8Array, width: number, height: number): Int32Array
   return counts
 }
 
-function attempt(random: Random, plan: MapPlan): Surveyed | null {
+function attempt(random: Random, plan: MapPlan): (Surveyed & { homeOf: Uint8Array | null }) | null {
   const other = <T extends Area>(area: T): T => turned(plan, area)
   const flip = random.next() < 0.5
   const atHome = <T extends Area>(a: T): T => (flip ? { ...a, y: plan.flipAround - a.y - a.h } : a)
@@ -205,8 +213,9 @@ function attempt(random: Random, plan: MapPlan): Surveyed | null {
     rivers: relief ? runsOf(relief.ground, plan.width, RIVER) : [],
     thorns: [],
     camps: camps.flatMap((c) => [c, { ...c, x: plan.width - 1 - c.x, y: plan.height - 1 - c.y }]),
+    lairs: [],
   }
-  return { map, crossings, gateways: relief ? gatewaysOf(relief, plan) : [] }
+  return { map, crossings, gateways: relief ? gatewaysOf(relief, plan) : [], spots: null, homeOf: relief?.homeOf ?? null }
 }
 
 /** What each crossing is shut with: its open tiles. */

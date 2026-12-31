@@ -3,6 +3,7 @@
 
 import { distance, type Point } from '../sim/basics.ts'
 import { SHOP } from '../sim/content/gear.ts'
+import { isBossKind } from '../sim/content/kinds.ts'
 import { worldSize } from '../sim/map/shape.ts'
 import { levelsFor } from '../sim/shared/levels.ts'
 import { takesRelics } from '../sim/shared/roles.ts'
@@ -96,7 +97,7 @@ function worthGoing(look: Look, champion: Seen): SeenRelic | null {
     if (!canGetTo(look, relic) || byGuards(look, relic)) continue
     if (!hasPlace(relic, view.you.gear.length, view.you.relics)) continue
     // the big monster is no fight for one
-    if (view.entities.some((it) => it.kind === 'bigMonster' && distance(it, relic) < RULES.around)) continue
+    if (view.entities.some((it) => isBossKind(it.kind) && distance(it, relic) < RULES.around)) continue
     if (mates.some((mate) => hasPlace(relic, mate.gear?.length ?? 0, mate.relics ?? 0) && (distance(mate, relic) < away - SAME || (distance(mate, relic) <= away + SAME && atlas.before(mate, champion) < 0)))) continue
     if (outnumbered(look, relic)) continue
     if (best && (best.kind === relic.kind ? distance(best, champion) <= away + SAME : best.kind === 'strong')) continue

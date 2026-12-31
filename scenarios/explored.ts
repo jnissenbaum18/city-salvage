@@ -81,7 +81,7 @@ export const explored: Scenarios = {
     for (const [client, team] of [[blue, 0], [red, 1]] as const) {
       const { width, height, tile, cores } = world.map
       const sent = client.messages.find((message) => message.type === 'match')
-      same('all of it', sent, { type: 'match', map: { width, height, tile, cores: cores.filter((core) => core.team === team), nodes: [], rocks: [], mountains: [], rivers: [], thorns: [], camps: [] } })
+      same('all of it', sent, { type: 'match', map: { width, height, tile, cores: cores.filter((core) => core.team === team), nodes: [], rocks: [], mountains: [], rivers: [], thorns: [], camps: [], lairs: [] } })
     }
   },
 

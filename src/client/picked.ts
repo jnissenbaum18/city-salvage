@@ -18,8 +18,10 @@ import type { Seen, View } from '../sim/view.ts'
 import type { Bags } from './bags.ts'
 import { queueOf, usedBy } from './commands.ts'
 import type { Controls } from './controls.ts'
+import { bossName } from './boss-marks.ts'
 import { boostRow, matchupRow, numberRow, payFor, payForCamp, pictureOf } from './detail-rows.ts'
-import { BARRIER_SAYS, GROUND_NAMES, guardsSay, guardsWorth, isCamp, mayRemove, removes, userOf, whyItStays, type Spot } from './details.ts'
+import { MINION } from '../sim/content/lord.ts'
+import { BARRIER_SAYS, GROUND_NAMES, LAIR_SAYS, guardsSay, guardsWorth, isCamp, mayRemove, removes, userOf, whyItStays, type Spot } from './details.ts'
 import { button, createPanel, el, find, type Child } from './dom.ts'
 import { bodyRole, ownerLook, sideLook } from './look.ts'
 import { isBarrier } from '../sim/shared/land.ts'
@@ -134,6 +136,7 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
       return [el('div', 'row', face, el('div', 'jobs', ...kinds.map((kind) => tipped(
         tile('job', null, pictureOf(kind, sideLook(null)), el('b', 'count', String(members.filter((it) => it === kind).length))), kindOf(kind).name))), payForCamp(guardsWorth(members, view.flags ? campTimes(map, areaCentre(map, { x: at % map.width, y: Math.floor(at / map.width), w: 1, h: 1 })).xp : 1)))]
     }
+    if (is === 'lair') return [el('div', 'row', tipped(tile('face', null, pictureOf(MINION, sideLook(null))), GROUND_NAMES.lair, () => LAIR_SAYS.map((line) => el('span', '', line))))]
     if (isBarrier(is)) return [el('div', 'row', tipped(tile('face', null, sign(BARRIER_SIGN[is])), GROUND_NAMES[is], () => [el('span', '', BARRIER_SAYS[is])]))]
     const { kind, item } = userOf(is)
     const { name, makes, about } = buildingOf(kind)
@@ -161,7 +164,7 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
     const share = entity.health / entity.maxHealth
     const { hero } = owner ?? {}
     const helps = mayDo(known.me.role, 'work')
-    const face = tipped(tile('face', null, pictureOf(entity.kind, ownerLook(view, entity.team, entity.owner))), `${mine || !owner ? (enemy ? 'Enemy ' : '') : `${owner.name}'s `}${stats.name}`, () => [
+    const face = tipped(tile('face', null, pictureOf(entity.kind, ownerLook(view, entity.team, entity.owner))), `${mine || !owner ? (enemy ? 'Enemy ' : '') : `${owner.name}'s `}${entity.kind === 'bigMonster' ? bossName(view, 'bigMonster') : stats.name}`, () => [
       owner && hero === entity.kind && el('span', '', `Level ${owner.level}. ${HERO[hero].about}`),
       going && el('span', '', `${Math.round(entity.built! * 100)}% built${helps ? inWordsOf(known.me.role, '. Right-click it with your Champion to help') : ''}`),
       el('span', '', inWordsOf(known.me.role, stats.about ?? '')),

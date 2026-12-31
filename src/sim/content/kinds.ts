@@ -166,7 +166,7 @@ export const BODIES = {
     about: 'Shells buildings from further than any Tower reaches. Weak against Units, and helpless up close.',
     attack: {
       damage: 62, cooldown: 3.4, reach: 348, splash: 40, againstBuildings: 2,
-      against: { grunt: 0.35, archer: 0.35, outrider: 0.25, healer: 0.35, shieldbearer: 0.3, giant: 0.45, champion: 0.35, builder: 0.35, beast: 0.4, brute: 0.4, bigMonster: 0.4 },
+      against: { grunt: 0.35, archer: 0.35, outrider: 0.25, healer: 0.35, shieldbearer: 0.3, giant: 0.45, champion: 0.35, builder: 0.35, beast: 0.4, brute: 0.4, minion: 0.4, littleBoss: 0.4, bigMonster: 0.4 },
     },
   },
   trebuchet: {
@@ -177,7 +177,7 @@ export const BODIES = {
       damage: 160, cooldown: 5, reach: 500, splash: 60, againstBuildings: 3,
       against: {
         grunt: 0.2, archer: 0.2, outrider: 0.15, healer: 0.2, shieldbearer: 0.2, giant: 0.3, catapult: 0.3, trebuchet: 0.3, champion: 0.2, builder: 0.2,
-        turret: 0.5, mortar: 0.5, beast: 0.25, brute: 0.25, bigMonster: 0.25,
+        turret: 0.5, mortar: 0.5, beast: 0.25, brute: 0.25, minion: 0.25, littleBoss: 0.25, bigMonster: 0.25,
       },
     },
   },
@@ -200,6 +200,16 @@ export const BODIES = {
     shape: 'body', role: 'monster', name: 'Brute', health: 480, speed: 76, radius: 16, sight: 150, value: 120,
     about: 'The strongest in a Camp. It hits harder as the match goes on.',
     attack: { damage: 20, cooldown: 1.3, reach: 42 },
+  },
+  minion: {
+    shape: 'body', role: 'monster', name: 'Minion', health: 70, speed: 80, radius: 8, sight: 150, value: 40,
+    about: 'The monster lord sends them out of his Lair at your base, all match long until he comes himself.',
+    attack: { damage: 6, cooldown: 1.1, reach: 32, againstBuildings: 0.6 },
+  },
+  littleBoss: {
+    shape: 'body', role: 'monster', name: 'Little boss', health: 1000, speed: 58, radius: 18, girth: 25, sight: 230, value: 150,
+    about: "It holds its ground. Five minutes after it falls, the monster lord comes.",
+    attack: { damage: 20, cooldown: 1.4, reach: 62, splash: 50 },
   },
 } as const satisfies Record<string, BodyStats>
 
@@ -376,6 +386,8 @@ export type Kind = BodyKind | BuildingKind
 
 const KINDS: Record<Kind, BodyStats | BuildingStats> = { ...BODIES, ...BUILDINGS }
 
+/** One of these at a time holds its ground somewhere between the bases, for both Teams to fight over. */
+export const isBossKind = (kind: Kind): boolean => kind === 'bigMonster' || kind === 'littleBoss'
 export const BODY_KINDS = Object.keys(BODIES) as BodyKind[]
 export const BUILDING_KINDS = Object.keys(BUILDINGS) as BuildingKind[]
 /** What a Core and a Barracks train. */

@@ -3,7 +3,7 @@
 import { distance, type PlayerId, type Point } from '../sim/basics.ts'
 import { buildingOf, kindOf } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
-import { areaCentre, worldSize } from '../sim/map/shape.ts'
+import { areaCentre } from '../sim/map/shape.ts'
 import { canHelp, isNeed } from '../sim/shared/requests.ts'
 import { hasChampion, leadsUnits } from '../sim/shared/roles.ts'
 import type { Seen, SeenRequest } from '../sim/view.ts'
@@ -11,6 +11,7 @@ import { isEmpty } from './camps.ts'
 import { breaksBases, isChampion } from './heroes.ts'
 import { populationOf, type Look } from './mind.ts'
 import { championWorth } from './relics.ts'
+import { monsterAt } from './route.ts'
 import { AI } from './tuning.ts'
 import { armyFor, championTakes } from './war.ts'
 
@@ -114,8 +115,8 @@ function strongEnough(look: Look, at: Point, beside: readonly PlayerId[], fit: b
   for (const it of known.buildings) if (it.team !== view.you.team && it.built && kindOf(it.kind).attack && there(it)) theirs += tower
   const { bigMonster } = view
   const big = AI.army.bigMonster
-  const { width, height } = worldSize(map)
-  if (bigMonster.here && there({ x: width / 2, y: height / 2 })) theirs += big.base + big.each * bigMonster.fallen + mind.wary
+  const boss = monsterAt(known)
+  if (boss && there(boss)) theirs += big.base + big.each * bigMonster.fallen + mind.wary
   for (const camp of map.camps) {
     if (!there(areaCentre(map, { x: camp.x, y: camp.y, w: 1, h: 1 }))) continue
     // empty for now, or no trouble for its Champion

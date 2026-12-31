@@ -68,6 +68,8 @@ export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed 
   world.ownCamps = false
   world.map.nodes = []
   world.camps = []
+  world.map.lairs = []
+  world.lord = null
   world.relics = []
   noFinds(world)
   world.waves.nextAt = Infinity
@@ -83,6 +85,7 @@ export function peaceful(world: World): World {
     refreshTerrain(world)
   }
   world.camps = []
+  world.lord = null
   world.relics = []
   noFinds(world)
   world.waves.nextAt = Infinity

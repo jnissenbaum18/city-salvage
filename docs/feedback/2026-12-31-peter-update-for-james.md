@@ -2,7 +2,13 @@
 
 **The Hero and Army now have a bigger world to fight over, and a match has a beginning, a middle and an end.** All of it needs your OK. Your Towers, the factory, prices and income are unchanged.
 
-> DRAFT. The parts marked "being built" aren't finished, and nothing here is in main yet.
+> **It's all in `main` to try.** Neither of us has played the newest parts (3, 4 and 10) in a real match yet, so expect rough edges.
+
+## How to play it
+
+1. `git switch main`, `git pull --ff-only`, `npm ci`, `npm start`, then open http://localhost:8080.
+2. In the Lobby press **3v3 Roles**, pick your Role, then **Wild land** or **Open land**, and start. Computer players fill the other seats.
+3. To jump ahead: Esc, Menu, Dev mode. Under Match there are buttons for the little boss and the monster lord.
 
 ## Two versions to compare
 
@@ -21,13 +27,14 @@ Both are in the Lobby under **3v3 Roles**, next to each other:
 |---|---|---|---|
 | 1 | **Rivers and mountains.** Mountains also block sight, so armies can hide behind them | Wild | Built |
 | 2 | **Guarded crossings.** A Brute and two Beasts shut each one. Beaten once, it's open for good, for both Teams | Wild | Built |
-| 3 | **Cleared Camps stay cleared.** Your flag goes up and you see the area. The other Team can take it by standing there for 5 seconds | Wild | Being built |
-| 4 | **The monster lord.** He owns the land and sends small groups of minions at both bases every 30 seconds. A little boss comes at 8:00, then he comes himself and the minions stop. Beating him gives your Team 3 minutes of much stronger attacks | Wild | Being built |
+| 3 | **Cleared Camps stay cleared.** Your flag goes up and you see the area. The other Team can take it by standing there for 5 seconds. The Hero can recall to a crossing you own: press B, then click its flag. Camps further out are tougher and pay more XP | Wild | Built |
+| 4 | **The monster lord.** He owns the land and sends small groups of minions at both bases every 30 seconds. A little boss comes at 8:00, then he comes himself and the minions stop. Beating him gives your Team 3 minutes of much stronger attacks (1.4 times the damage, 2 times against buildings) | Wild | Built |
 | 5 | **The Hero is a demigod:** a raid boss to an army, a real fight for another Hero, and scared of big Camps early on | Both | Built |
 | 6 | **The Bulwark is a tank** that wins by outlasting. The Captain does more damage | Both | Built |
 | 7 | **Recall.** The Hero stands still for 5 seconds and is home. Free, then a 30 second wait | Both | Built |
 | 8 | **Signals.** Hold Alt and drag: Attack here, On my way, Careful. The Army player can send everyone with one click, and AI armies answer | Both | Built |
 | 9 | **AI armies fight the other Team** instead of dying to Camps | Both | Built |
+| 10 | **Monsters are 3D models now,** the Thornbeasts. In a fight the claw goes up and the eyes turn orange just before the next hit | Both | Built |
 
 ## How a match on wild land should go
 
@@ -43,6 +50,7 @@ Both are in the Lobby under **3v3 Roles**, next to each other:
 
 ## Still open
 
+- Minions break gold mines and other buildings on their way, and AI Engineers rebuild them in the same place.
 - On the matches measured so far, no AI army had built a siege engine by minute 14, and both Cores were still at 100%. Bases don't fall early enough yet.
 - None of this is balanced. It's for finding out which version is more fun.
 - The twelve questions in [the list for you](https://github.com/jnissenbaum18/city-salvage/issues/82) still stand. The first four are best settled before we play.
