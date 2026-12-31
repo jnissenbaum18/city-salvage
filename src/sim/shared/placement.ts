@@ -39,6 +39,9 @@ const IN_THE_WAY: Readonly<Record<Barrier, string>> = { rocks: 'Rocks are in the
 
 const withA = (name: string, starts = false): string => `${starts ? 'A' : 'a'}${/^[AEIOU]/.test(name) ? 'n' : ''} ${name}`
 
+/** A Lair is three tiles across. */
+export const inLair = (map: GameMap, { x, y }: Tile): boolean => map.lairs.some((it) => Math.abs(it.x - x) <= 1 && Math.abs(it.y - y) <= 1)
+
 /** Why nothing can be done by hand now. */
 export const nobodyThere = (role: Role | null): string => (hasChampion(role) ? 'Your Champion is down' : 'You have no Builders. Train one at your Core')
 
@@ -92,6 +95,7 @@ export function whyNotPlace(site: Site, kind: BuildingKind, first: Tile): string
     if (!site.explored(index)) return "Your Team hasn't been there yet"
     const barrier = barrierAt(survey, index)
     if (barrier) return IN_THE_WAY[barrier]
+    if (inLair(map, tile)) return "Nothing can be built on a Lair"
     const node = survey.node[index]
     if (on) {
       if (node !== on) return `${withA(name, true)} goes on ${NODE_NAMES[on]}`

@@ -46,6 +46,11 @@ export function drawWaveOnMinimap(g: G, known: Known, scale: number, now: number
   g.beginPath()
   g.arc(0, 0, 4 + ((now / 120) % 7), 0, Math.PI * 2)
   g.stroke()
+  // before its Lair is found, all it knows is that they come to its Core
+  if (length < 4) {
+    g.restore()
+    return
+  }
   g.rotate(angle)
   g.setLineDash([5, 4])
   g.lineDashOffset = -now / 60

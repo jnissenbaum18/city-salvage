@@ -15,7 +15,8 @@ import { fight } from './behavior.ts'
 import { inReach, seconds, strike } from './combat.ts'
 import { gapTo, SAME, wins } from './geometry.ts'
 import { freeRelic } from './relics.ts'
-import { middleOf, reachOf, withRoles } from './stats.ts'
+import { lordCame } from './lord.ts'
+import { isBoss, middleOf, reachOf, withRoles } from './stats.ts'
 import { halt, type Trip } from './movement.ts'
 
 const RULES = TUNING.monsters
@@ -78,9 +79,10 @@ export function tickBigMonster(world: World): void {
   const rules = TUNING.bigMonster
   const biggest = Math.max(world.teams[0].size, world.teams[1].size)
   const health = bodyOf('bigMonster').health * rules.growHealth ** big.fallen * (1 + rules.forEachTeammate * Math.max(0, biggest - 1))
-  const middle = middleOf(world)
-  const at = standingSpot(world.wilds, middle, bodyOf('bigMonster').radius, middle)
+  const wanted = world.lord?.spots.lord ?? middleOf(world)
+  const at = standingSpot(world.wilds, wanted, bodyOf('bigMonster').radius, wanted)
   big.id = addBody(world, 'bigMonster', null, null, at, health).id
+  lordCame(world)
 }
 
 export function tickCamps(world: World): void {
@@ -101,10 +103,10 @@ function occupied(world: World, camp: Pick<CampState, 'at'>): boolean {
 
 export function tickMonsters(world: World, trips: Trip[]): void {
   const middle = worldSize(world.map).width / 2
-  // the big monster stands in the very middle, so an exact tie there is chance that nobody can predict
-  const turn = world.bigMonster.id !== null && world.secret() % 2 ? 1 : -1
+  // the bosses stand as near one Team as the other, so an exact tie there is chance that nobody can predict
+  const turn = (world.bigMonster.id !== null || world.lord?.little.id != null) && world.secret() % 2 ? 1 : -1
   for (const monster of world.entities.values())
-    if (monster.shape === 'body' && monster.team === null && !monster.wave) guard(world, monster, monster.post.x < middle ? 1 : monster.post.x > middle ? -1 : turn, trips)
+    if (monster.shape === 'body' && monster.team === null && !monster.wave) guard(world, monster, (world.lord && isBoss(world, monster)) || monster.post.x === middle ? turn : monster.post.x < middle ? 1 : -1, trips)
 }
 
 function guard(world: World, monster: Body, forward: number, trips: Trip[]): void {
@@ -120,7 +122,7 @@ function guard(world: World, monster: Body, forward: number, trips: Trip[]): voi
     trips.push({ body: monster, to: monster.post, errand: 'home', shared: `home${monster.id}` })
   }
 
-  const big = monster.id === world.bigMonster.id
+  const big = isBoss(world, monster)
   const close = inTheWay(world, monster, forward)
   const fighting = close !== null || world.tick - monster.hitAt < ticks(RULES.hitWithin)
   const { leash: usual, leashFighting } = monster.gate ? TUNING.gates : RULES
@@ -195,7 +197,7 @@ function notice(world: World, monster: Body, forward: number): Entity | null {
     }
   }
   let best: Body | null = null
-  const big = monster.id === world.bigMonster.id
+  const big = isBoss(world, monster)
   const near: number = big ? TUNING.bigMonster.notice : (monster.gate ? TUNING.gates : RULES).notice
   let bestGap = near
   for (const other of world.entities.values()) {
@@ -215,7 +217,7 @@ function notice(world: World, monster: Body, forward: number): Entity | null {
 /** Those near it join in, and all who guard the same crossing, wherever they are. */
 function callPack(world: World, monster: Body, target: Entity): void {
   for (const other of world.entities.values()) {
-    if (other.shape !== 'body' || other.team !== null || other.wave || other.target !== null || other === monster || other.id === world.bigMonster.id) continue
+    if (other.shape !== 'body' || other.team !== null || other.wave || other.target !== null || other === monster || isBoss(world, other)) continue
     if (monster.gate ? other.gate === monster.gate : distance(other, monster) < RULES.packWithin) other.target = target.id
   }
 }

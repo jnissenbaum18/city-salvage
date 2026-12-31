@@ -18,6 +18,7 @@ import { tickEconomy } from './systems/economy.ts'
 import { tickFactory } from './systems/factory.ts'
 import { tickFinds } from './systems/finds.ts'
 import { tickFormations } from './systems/formations.ts'
+import { tickLord } from './systems/lord.ts'
 import { fillCamp, fillGate, tickBigMonster, tickCamps, tickGates, tickMonsters } from './systems/monsters.ts'
 import { setOff, tickMovement } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
@@ -90,7 +91,8 @@ export function matchFrom(world: World): Match {
       world.tick++
       tickCamps(world)
       tickGates(world)
-      tickBigMonster(world)
+      tickBigMonster(world) // first, since nobody else sets out from the moment the lord is here
+      tickLord(world)
       tickWaves(world)
       tickChampions(world)
       tickRaiders(world)

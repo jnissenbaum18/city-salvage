@@ -264,7 +264,7 @@ const PAINTERS: Record<BodyKind, Painter> = {
   champion,
   bulwark: hero(bulwark), longshot: hero(longshot), mender: hero(mender), tinker: hero(tinker), turret, mortar,
   grunt, builder, giant, archer, outrider, shieldbearer, healer, catapult, trebuchet,
-  beast: monster('beast'), brute: monster('brute'), bigMonster: monster('bigMonster'),
+  beast: monster('beast'), brute: monster('brute'), bigMonster: monster('bigMonster'), minion: monster('minion'), littleBoss: monster('littleBoss'),
 }
 
 /** What each reaches, so that a Grunt's picture isn't as big as a Trebuchet's. */

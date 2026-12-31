@@ -318,15 +318,31 @@ _Avoid_: Objective
 
 **Camp**:
 A group of neutral monsters that comes back after it is cleared. With Roles its monsters are tougher than a wave's.
-_Avoid_: Crash Site, lair
+_Avoid_: Crash Site, Lair (minions come out of that)
 
 **Wave**:
 Neutral monsters that set out for both bases at set times, the same for each Team. Unlike a Camp's, they don't guard a spot: they go for the Core and attack what's in their way.
 _Avoid_: raid, creeps, attack (that's what an army makes)
 
 **Big monster**:
-The neutral monster in the middle that both Teams want.
+The neutral monster in the middle that both Teams want. With Roles on a map with crossings it's the Monster lord, and stands elsewhere.
 _Avoid_: Boss (except in code)
+
+**Monster lord**:
+The Big monster as the owner of the land, only with Roles on a map with crossings. He sends Minions and Waves at both Teams and his Little boss before he comes himself, and once he's here nobody else sets out.
+_Avoid_: Final boss, king
+
+**Little boss**:
+The Monster lord's guard, who comes once before him, to a marked spot between the Lines.
+_Avoid_: Mini-boss, guard (those are at a Crossing)
+
+**Lair**:
+The hole that a side's Minions and Waves come out of, one on each half of the map. A Team knows where one is only once it has seen it. It can't be attacked.
+_Avoid_: Camp (that has monsters who stay), nest, spawn point
+
+**Minion**:
+The weakest monster. A few set out from each Lair every half minute for that side's Core, until the Monster lord comes.
+_Avoid_: creep, Grunt (that's a Unit)
 
 **Task**:
 What a body was last told to do: idle, move, attack-move, attack, Hold, or for a Champion also work, hand in, trade or pick up. Only its owner knows it.

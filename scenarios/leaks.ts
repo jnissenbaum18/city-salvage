@@ -28,6 +28,9 @@ import { away, champion, check, MIDDLE, openWorld, person, put, same, startServe
 /** On the bigger map: as if each Team had two more people, who only stand there. */
 const withMore = (players: PlayerSetup[]): PlayerSetup[] => [...players, ...TEAMS.flatMap((team) => [person(team), person(team)])]
 
+/** And with Roles: the monster lord's match. The two people are the Heroes. */
+const withRoles = (players: PlayerSetup[]): PlayerSetup[] => withMore(players).map((player, i) => ({ ...player, role: i < 2 ? 'hero' : i % 2 ? 'engineer' : 'army' }))
+
 /** Worked out here from the rule itself, without the game's own vision code. */
 function maySee(world: World, team: TeamId, it: Entity): boolean {
   const centres: Point[] = []
@@ -98,7 +101,7 @@ export const leaks: Scenarios = {
       { type: 'gold', who, more: 1000 }, { type: 'goods', who, full: true }, { type: 'points', who, more: 5 }, { type: 'level', who, level: 10 }, { type: 'teamLevel', who, level: 4 },
       { type: 'talents', who, all: true }, { type: 'swap', who, slot: 'e' }, { type: 'gear', who, gear: 'emberShell' }, { type: 'dropGear', who, at: null }, { type: 'ready', who }, { type: 'upgrade', who, kind: null, take: false }, { type: 'relic', kind: 'weak', to }, { type: 'relic', kind: 'strong', to }, { type: 'coreRelic', who, has: true },
       { type: 'quick', who, on: true }, { type: 'free', who, on: true }, { type: 'hero', who, hero: 'tinker' }, { type: 'numbers', to: [{ path: 'BODIES.grunt.health', value: 1 }] },
-      { type: 'usualNumbers' }, { type: 'wave' }, { type: 'bigMonster' }, { type: 'find', holds: 'iron', to }, { type: 'bigFind' }, { type: 'freeze', frozen: true }, { type: 'speed', speed: 2 }, { type: 'setup', setup: 'base' }, { type: 'setup', setup: 'late' },
+      { type: 'usualNumbers' }, { type: 'wave' }, { type: 'bigMonster' }, { type: 'littleBoss' }, { type: 'find', holds: 'iron', to }, { type: 'bigFind' }, { type: 'freeze', frozen: true }, { type: 'speed', speed: 2 }, { type: 'setup', setup: 'base' }, { type: 'setup', setup: 'late' },
       { type: 'add', kind: 'giant', who, to, count: 5, dir: 0 }, { type: 'attack', who }, { type: 'practice', target: 'crowd' }, { type: 'clearMeter' }, { type: 'bring', who: [0 as PlayerId], to },
       { type: 'sight', all: true }, { type: 'sight', all: false }, { type: 'setup', setup: 'armies' }, { type: 'clear', what: 'units' }, { type: 'picked', how: 'kill', ids: [1 as EntityId] },
     ]
@@ -158,6 +161,63 @@ export const leaks: Scenarios = {
       }
       same(`messages to Team ${watcher}`, play(true), play(false))
     }
+  },
+
+  "where a Lair is that a Team hasn't found changes not one byte: not as minions set out, nor with the warning of a wave, nor when the other Team finds its own": () => {
+    const seed = 11
+    const places = [createWorld(seed, withRoles([person(0), person(1)])).lord!.lairs, createWorld(seed + 1, withRoles([person(0), person(1)])).lord!.lairs]
+    check('two places', away(places[0]![0], places[1]![0]) > 400)
+    for (const watcher of TEAMS) {
+      const play = (which: 0 | 1, found: boolean): string[] => {
+        const game = startServer((players) => {
+          const world = createWorld(seed, withRoles(players))
+          const lairs = places[which]!
+          world.lord!.lairs = { 0: { ...lairs[0] }, 1: { ...lairs[1] } }
+          world.map.lairs = TEAMS.map((team) => ({ x: Math.floor(lairs[team].x / world.map.tile), y: Math.floor(lairs[team].y / world.map.tile) }))
+          return world
+        })
+        const { blue, red, world } = game.duel()
+        const other = (1 - watcher) as TeamId
+        // out of the way of whoever comes, and nobody dies of it
+        for (const it of world.entities.values()) if (it.team !== null) Object.assign(it, { health: 1e9, maxHealth: 1e9, readyAt: Infinity })
+        const run = (seconds: number): void => {
+          for (let i = 0; i < seconds * 10; i++) {
+            game.update()
+            // before they come into sight, which tells of itself which way they came
+            for (const it of world.entities.values()) if (it.shape === 'body' && it.wave) world.entities.delete(it.id)
+          }
+        }
+        run(95)
+        if (found) put(champion(world, other), { x: places[which]![other].x + 80, y: places[which]![other].y })
+        world.tick = 205 * 30
+        run(75)
+        check('the watcher was warned of a wave', (watcher === 0 ? blue : red).wire.some((text) => text.includes('"coming":{')))
+        if (found) check('and the other found its own', (watcher === 0 ? red : blue).wire.some((text) => text.includes('"lair"')))
+        return (watcher === 0 ? blue : red).wire
+      }
+      const usual = play(0, false)
+      check('it was never found', !usual.some((text) => text.includes('"lair"')))
+      same(`messages to Team ${watcher}, with it elsewhere`, play(1, false), usual)
+      same(`messages to Team ${watcher}, with theirs found`, play(0, true), usual)
+    }
+  },
+
+  "the warning of a wave says its Lair only to a Team that has found that one": () => {
+    const world = createWorld(11, withRoles([person(0), person(1)]))
+    const match = matchFrom(world)
+    const at = (id: number): Point => match.view(id as PlayerId).wave.coming!.from
+    world.tick = 215 * 30
+    match.tick()
+    for (const team of TEAMS) check('only its Core', away(at(team), world.entities.get(world.teams[team].core)!) < 1)
+    // somebody finds the other Team's, which says nothing about their own
+    put(champion(world, 0), { x: world.lord!.lairs[1].x + 80, y: world.lord!.lairs[1].y })
+    match.tick()
+    same('found', world.teams[0].map.lairs.length, 1)
+    check('still only its Core', away(at(0), world.entities.get(world.teams[0].core)!) < 1)
+    put(champion(world, 0), { x: world.lord!.lairs[0].x + 80, y: world.lord!.lairs[0].y })
+    match.tick()
+    check('its own Lair', away(at(0), world.lord!.lairs[0]) < 1)
+    check('and the other Team knows no more', away(at(1), world.entities.get(world.teams[1].core)!) < 1)
   },
 
   "a wave in the fog isn't sent, and nobody is told where the other Team's comes from": () => {
@@ -697,7 +757,7 @@ export const leaks: Scenarios = {
           const message = JSON.parse(text) as ToClient
           // whatever else the messages grow to hold, what's on the ground may only be in these places
           for (const key of keysIn(message)) if (/^(nodes|rocks|mountains|rivers|thorns|gates|gateways|crossings|camps|contested|land|seed)$/.test(key)) check(`${key} in a ${message.type}`, message.type === 'match' || ((message.type === 'view' || message.type === 'changes') && (key === 'land' || key === 'contested' || key === 'thorns')))
-          if (message.type === 'match') same('the map', message.map, { width, height, tile, cores: cores.filter((core) => core.team === team), nodes: [], rocks: [], mountains: [], rivers: [], thorns: [], camps: [] })
+          if (message.type === 'match') same('the map', message.map, { width, height, tile, cores: cores.filter((core) => core.team === team), nodes: [], rocks: [], mountains: [], rivers: [], thorns: [], camps: [], lairs: [] })
           const land = message.type === 'view' ? message.view.land : message.type === 'changes' ? message.changes.land ?? [] : []
           for (const it of land) {
             check(`Team ${team} has explored tile ${it.tile}`, world.teams[team].explored[it.tile] === 1)

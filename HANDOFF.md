@@ -5,7 +5,7 @@
 **Everything finished by 30 Dec is in `main`.** That's the first four parts of the 3v3 demo, listed under [Done](#done): the Hero's items, Relics, army upgrades, formations, a map that starts black, solid terrain, dev mode and Invite friends. Peter approved the merge on 30 Dec. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
 1. **Start from `main`.** The fourth part of the 3v3 demo is the newest thing in it: the Army player's abilities on Q, W, E and R (ticket 66), finds on the map (ticket 38), and 20 Levels with both talents of a row for 3v3 Roles. Peter has played it. The Captain is drawn from a 3D model. **Not in it yet, on `dev-in-game` for Peter to play:** Relics in chests, AI teammates that answer requests for gold and defense (ticket 40), and ten sound effects Peter picked. **Music is on hold until Peter restarts it** ([ticket 83](https://github.com/jnissenbaum18/city-salvage/issues/83)). **Towers are James's to decide** ([ticket 42](https://github.com/jnissenbaum18/city-salvage/issues/42)) and work as in today's game. **Still open:** a whole match over the internet through Invite friends.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (985, about five to twenty minutes). Needs Node 22.18 or later.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (1012, about five to twenty minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`, then http://localhost:8080. **To play with someone else,** press Invite friends in the Lobby for a link that works over the internet, or use `npm run host` on the same network. **To set up any situation:** Esc, Menu, Dev mode. Everyone in the match can use it.
 4. **Next: the 3v3 demo, one Role each.** Peter and James played together over the internet on 29 Dec, had a great time, and agreed on this. **Read [the plan](docs/feedback/2026-12-29-3v3-demo-plan.md), then take a ticket from [the milestone](https://github.com/jnissenbaum18/city-salvage/milestone/1)** that's assigned to the person you work for and isn't blocked. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
@@ -39,6 +39,7 @@
 | The Captain as a 3D model | `captain-model` | The Captain is drawn from pictures of a Blender model: standing, walking and swinging a sword in 8 directions, with the cape in the Player's color. **On hold after this one, Peter, 30 Dec.** [How it's made, and what we learned](docs/character-models.md) | **Not yet.** Peter saw it and approved the merge, 30 Dec |
 | Rivers and mountains | `rivers-and-mountains` | From 3v3 up a map is 240 by 150 tiles, with rivers and mountains nobody crosses and a few crossings between the bases. [What it built](#what-rivers-and-mountains-built) | **Not yet.** Peter hasn't played it |
 | Guarded crossings | `guarded-crossings` | On the bigger map Thorns shut every crossing until its guards are beaten, and computer armies fight the other Team instead of Camps. [What it built](#what-guarded-crossings-built) | **Not yet** |
+| Monster lord | `monster-lord` | In 3v3 Roles on the bigger map: minions out of a hidden Lair on each side, a little boss, then the monster lord himself. [What it built](#what-the-monster-lord-built) | **Not yet** |
 
 ### What rivers and mountains built
 
@@ -68,10 +69,25 @@ Peter, 31 Dec, on `guarded-crossings`: the Hero clears the weaker Camps near hom
 - **When the last falls, the crossing is open for good, for both Teams.** Until then whoever fell comes back once the place has been quiet for 30 seconds. That's Claude's addition, or they could be whittled down one at a time.
 - **A Team learns by sight alone** that a crossing is shut, and that it's open (`View.thorns`, the tiles where it last saw some). Nobody is told. Whoever was on the way past goes on once their Team sees it open.
 - **Only Beast Camps lie on a Team's own side.** Every Brute Camp is beyond a crossing.
-- **On these maps the first big monster comes at 8:00 and the first big crate at 9:00.** Later ones follow as before.
+- **On these maps the first big monster comes at 8:00 (with Roles that's now [the little boss](#what-the-monster-lord-built)) and the first big crate at 9:00.** Later ones follow as before.
 - **Where it is:** `gatewaysOf` in `map/generate.ts` finds the crossings, `World.gates` holds those still shut, and `tickGates` in `systems/monsters.ts` opens them. `world.wilds` is the ground for monsters: the same without Thorns.
 - **Computer players:** a Hero opens a crossing alone from Level 6 and keeps away before (`AI.gates`). An army opens one from 5:00 if it's strong enough.
 - **A computer Army player with Roles** (`AI.strictArmy`) leaves Camps to the Hero. One Grunt looks around, and the rest build up at home. It sends its army a leg at a time round Camps it knows of (`ai/route.ts`), past them without fighting, holds the middle while it can't reach the other base, and turns on their army when it sees one no stronger than its own. It waits behind its Tower for waves, and saves up for Giants and siege engines.
+
+### What the monster lord built
+
+Peter, 31 Dec, on `monster-lord`: the big monster owns this land, and two armies crash landed in it in the middle of their war. He sends minions at both, then his little boss, and finally comes himself. **Only with Roles, and only on a map with crossings.** `World.lord` is null in every other match, and those keep their waves and big monster. The numbers are `LORD` in `content/lord.ts`, and the scenarios `scenarios/lord.ts`, with two in `leaks.ts`.
+
+- **A Lair on each half of the map:** out of the way on a Team's own side of its line, and it has to be found. It's learned by sight like the rest of the ground, stays known, and can't be attacked or built on. `map/lord-places.ts` puts it there, after everything else on the map.
+- **Four minions come out of each every 30 seconds from 1:00,** and walk at that side's Core as a wave does. No more come while 16 are on their way. Anyone is paid for them by the one split.
+- **The bigger wave comes out of the same Lair,** at the times it always did. Until a Team has found its Lair, the warning is at its own Core and says nothing about where from.
+- **The little boss comes at 8:00,** once. Beating it gives today's bonus against buildings, and 35% of the big monster's gold and XP.
+- **The monster lord is the big monster** (`world.bigMonster`), at another spot and by another clock: 5 minutes after the little boss falls, or at 18:00, when the little boss leaves unpaid if it still lives. From then on no minion or wave sets out. Beating him gives the Team 3 minutes of 1.4 times the damage, and twice against buildings. He's back 6 minutes after he falls, at the same spot, and stronger.
+- **Both spots lie between the rivers,** about as far for both Teams to walk to, out of sight of the crossings and at least 20 tiles from the middle, where the strong Relic and big crates still land. Both Teams are told where a minute ahead (`View.lord.spots`), and when is always on the clock at the top.
+- **Dev mode:** Little boss and Monster lord under Match, and both under Add. In the Late match setup the minions and waves are over already.
+- **Computer players:** a Hero fights the minions on its side until Level 6, and after that only the ones near it. Armies and Heroes go for whichever boss is here once they're strong enough (`bossHere` in `shared/lord.ts`).
+- **Measured in 3v3 matches between computer players:** a Hero at work was Level 4 or 5 at 8:00, 6 at 10:00 and 8 or 9 at 14:00, with its Core at 99 to 100%. Killing every minion by 8:00 pays a Hero 2,880 XP, and Level 6 takes 4,700. With an idle Hero its Team lost its first buildings between 4:00 and 6:00, and the Core was whole at 14:00.
+- **Known:** minions break gold mines and other buildings on their way, and AI Engineers build them again in the same place. The little boss fell late in AI matches, between 12:48 and 16:42. Nobody has played any of it yet.
 
 ### What strict Roles built
 
@@ -471,6 +487,7 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | A building hit in the last 10 seconds can't be removed with `X`, or replaced by a Splitter or Underpass, so kills can't be denied | James, 26 Dec. Replacing is Claude's addition: the same exploit by another key | No |
 | No Siege time. A Trebuchet, 30% more to buildings for a minute from the big monster, Walls made of stone and set down from the inventory, items clicked to be placed, and logs as fuel | James, 28 Dec | No |
 | Trebuchets are unlocked in the Army Branch. Matches that get stuck are balance, for later | James, 28 Dec | No |
+| The monster lord, in 3v3 Roles on maps with rivers and mountains: minions from a hidden Lair on each side, a little boss at 8:00, then the lord, who ends the minions and gives a big bonus. The numbers are first guesses | Peter, 31 Dec | No |
 | Strong guards shut every crossing on the bigger map until they're beaten, then it's open for good for both Teams. A Hero alone does it at about Level 6 or 7. The first big monster comes at 8:00 there. Nothing breakable, and no tunnels, for now | Peter, 31 Dec | No |
 | More Camps that come back sooner, so there's always something to fight between attacks. The numbers are Claude's | James, 28 Dec | No |
 | Buildings show what's in them, and items are dragged in and out, as in Factorio. Anyone on the Team may, whoever owns the building | James, 28 Dec | No |

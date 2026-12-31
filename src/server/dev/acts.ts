@@ -7,6 +7,7 @@ import { abilitiesFor, HERO, type HeroKind } from '../../sim/content/heroes.ts'
 import { GOODS } from '../../sim/content/items.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from '../../sim/content/kinds.ts'
 import { BRANCHES, stepsOf, talentOf, TALENT_IDS } from '../../sim/content/talents.ts'
+import { LORD } from '../../sim/content/lord.ts'
 import { TUNING } from '../../sim/content/tuning.ts'
 import { MOST_UPGRADES, UNIT_KINDS } from '../../sim/content/upgrades.ts'
 import { standingSpot } from '../../sim/map/paths.ts'
@@ -19,6 +20,7 @@ import { boughtOf } from '../../sim/shared/upgrades.ts'
 import { centreOf, indexOf, tilesOf, tileUnder, type Dir, type Tile } from '../../sim/shared/tiles.ts'
 import { landHits } from '../../sim/systems/combat.ts'
 import { layFind } from '../../sim/systems/finds.ts'
+import { littleComes, littleFell } from '../../sim/systems/lord.ts'
 import { addGuard, tickBigMonster } from '../../sim/systems/monsters.ts'
 import { halt } from '../../sim/systems/movement.ts'
 import { layRelic } from '../../sim/systems/relics.ts'
@@ -72,6 +74,13 @@ export function addBodies(world: World, kind: BodyKind, owners: readonly Player[
     }
     const monster = world.entities.get(bigMonster.id!)
     if (monster?.shape === 'body') moveTo(world, monster, to)
+    return null
+  }
+  if (kind === 'littleBoss' && world.lord) {
+    const { little } = world.lord
+    if (little.id === null) littleComes(world, world.lord)
+    const boss = world.entities.get(little.id!)
+    if (boss?.shape === 'body') moveTo(world, boss, to)
     return null
   }
   let bodies = 0
@@ -202,8 +211,9 @@ export function takeAway(world: World, thing: Entity): void {
   else world.entities.delete(thing.id)
   if (world.bigMonster.id === thing.id) {
     world.bigMonster.id = null
-    world.bigMonster.backAt = world.tick + ticks(TUNING.bigMonster.back)
+    world.bigMonster.backAt = world.tick + ticks(world.lord ? LORD.lord.back : TUNING.bigMonster.back)
   }
+  if (world.lord?.little.id === thing.id) littleFell(world, null)
 }
 
 const isCore = (world: World, thing: Building): boolean => world.teams[thing.team].core === thing.id
@@ -311,8 +321,14 @@ export function actOn(world: World, act: DevAct): string | null {
       clear(world, act.what)
       return null
     case 'wave':
+      if (world.lord?.over) return 'No more waves come once the monster lord has'
       if (world.waves.nextAt <= world.tick) return 'One is coming already'
       world.waves.nextAt = world.tick
+      return null
+    case 'littleBoss':
+      if (!world.lord) return "There's none in this match"
+      if (world.lord.little.id !== null) return "It's here already"
+      littleComes(world, world.lord)
       return null
     case 'bigMonster':
       if (world.bigMonster.id !== null) return "It's here already"

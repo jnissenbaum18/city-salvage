@@ -23,7 +23,7 @@ const isClose = (by: Kind | null): boolean => by !== null && (kindOf(by).attack?
 export function heardIn(before: View | null, view: View, onScreen: (at: Point) => boolean): Heard[] {
   const heard: Heard[] = view.told.map(({ bad }) => (bad ? 'no' : 'good'))
   if (before) {
-    if (view.bigMonster.here && !before.bigMonster.here) heard.push('monster')
+    if ((view.bigMonster.here && !before.bigMonster.here) || (view.lord?.little.here && !before.lord?.little.here)) heard.push('monster')
     if (view.wave.coming && !before.wave.coming) heard.push('wave')
     // a teammate asks for something, or signals. Your own you've just pressed
     const { player } = view.you

@@ -166,6 +166,9 @@ export const AI = {
     /** It waits for a wave this far from its Core, and this near counts as there. */
     meet: 260,
     gathered: 150,
+    /** A Hero goes for a minion this near while it still gains Levels from them, and later only for one this near. */
+    minions: 2400,
+    minionsLater: 420,
   },
   /** Going to see what's there. Distances are in pixels. */
   explore: {
@@ -279,6 +282,8 @@ export const AI = {
     waitsForSiege: 90,
     /** Its Units' and a Hero's worth together, for the big monster, and as much more for each that has fallen. */
     bigMonster: { base: 40, each: 10 },
+    /** And for the little boss. */
+    littleBoss: 20,
     /** Against a wave it stands this far behind its own Tower on that side, and goes for monsters this near what's its Team's. */
     behindTower: 50,
     guards: 260,

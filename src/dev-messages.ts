@@ -66,6 +66,8 @@ export type DevAct =
   | { type: 'attack'; who: PlayerId[] }
   | { type: 'wave' }
   | { type: 'bigMonster' }
+  /** Only in the monster lord's match. */
+  | { type: 'littleBoss' }
   | { type: 'sight'; all: boolean }
   | { type: 'freeze'; frozen: boolean }
   | { type: 'speed'; speed: DevSpeed }
@@ -146,6 +148,7 @@ const ACTS: Parameters<typeof tagged<DevAct>>[0] = {
   attack: { who },
   wave: {},
   bigMonster: {},
+  littleBoss: {},
   sight: { all: yes },
   freeze: { frozen: yes },
   speed: { speed: oneOf<DevSpeed>(...DEV_SPEEDS) },

@@ -5,11 +5,13 @@ import { distance, type Point } from '../sim/basics.ts'
 import { grownBy, isTower } from '../sim/shared/strength.ts'
 import { ABILITIES } from '../sim/content/abilities.ts'
 import { countOf, GOODS } from '../sim/content/items.ts'
-import { buildingOf, kindOf } from '../sim/content/kinds.ts'
+import { buildingOf, isBossKind, kindOf } from '../sim/content/kinds.ts'
+import { MINION } from '../sim/content/lord.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre, worldSize } from '../sim/map/shape.ts'
 import type { Camp } from '../sim/map/types.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
+import { bossHere } from '../sim/shared/lord.ts'
 import { hasChampion, mayDo, takesRelics } from '../sim/shared/roles.ts'
 import type { Seen } from '../sim/view.ts'
 import { fromHome } from './atlas.ts'
@@ -24,7 +26,7 @@ import { isArmy, populationOf, staysHome, type Look } from './mind.ts'
 import { seekFind } from './finds.ts'
 import { carryHome, championWorth, goTo, outnumbered, seekRelic } from './relics.ts'
 import { AI } from './tuning.ts'
-import { amongOurs, behindTower, meetWave, waitForWave } from './waves.ts'
+import { amongOurs, behindTower, meetWave, minionToFight, waitForWave } from './waves.ts'
 
 const SAME = 1e-6
 
@@ -65,17 +67,16 @@ function march(look: Look, units: readonly Seen[], to: Point): void {
   send({ type: fights ? 'attackMove' : 'move', to: leg, units: units.map(({ id }) => id) })
 }
 
-/** The straight way between the bases goes through the middle. With the big monster there, it goes round by the nearer side. */
+/** With a boss on the straight way between the bases, it goes round by the nearer side. */
 function roundMonster({ known }: Look, from: Point, to: Point): Point {
-  if (!known.view.bigMonster.here) return to
-  const { width, height } = worldSize(known.map)
-  const middle = { x: width / 2, y: height / 2 }
+  const middle = monsterAt(known)
+  if (!middle) return to
   const clear = AI.army.roundMonster
   const length = Math.max(1, distance(from, to))
   const along = { x: (to.x - from.x) / length, y: (to.y - from.y) / length }
   const past = (middle.x - from.x) * along.x + (middle.y - from.y) * along.y
   if (past <= 0 || past >= length) return to
-  // which side of the middle it would pass, and how near
+  // which side of it it would pass, and how near
   const aside = (from.x - middle.x) * -along.y + (from.y - middle.y) * along.x
   if (Math.abs(aside) >= clear) return to
   const side = Math.abs(aside) > SAME ? Math.sign(aside) : 1 // turned round with the way itself
@@ -85,6 +86,8 @@ function roundMonster({ known }: Look, from: Point, to: Point): Point {
 /** What counts as a threat to this one: in their roles, a small raid is the Engineer's and the Towers'. */
 function threatFor(look: Look): Look['threat'] {
   const { mind, known, threat, threatSize } = look
+  // a Hero who's grown and far away leaves minions to the army and the Towers
+  if (threat?.kind === MINION && known.me.role === 'hero' && known.me.level >= AI.gates.heroFrom && known.champion && distance(known.champion, threat) > AI.waves.minionsLater) return null
   if (!threat || !mind.roles || mind.lean === 'engineer' || threatSize >= AI.army.smallRaid) return threat
   return known.view.players.some((player) => player.team === known.view.you.team && player.id !== mind.id) ? null : threat
 }
@@ -134,7 +137,8 @@ function leadSiege(look: Look, siege: readonly Seen[]): { lead: Seen; target: Po
 function middlePost({ known, atlas, mind }: Look): Point {
   const { width, height } = worldSize(known.map)
   const middle = { x: width / 2, y: height / 2 }
-  const back = known.view.bigMonster.here && distance(monsterAt(known), middle) < AI.strictArmy.beforeMonster ? AI.strictArmy.beforeMonster * (mind.crosses ? -1 : 1) : 0
+  const boss = monsterAt(known)
+  const back = boss && distance(boss, middle) < AI.strictArmy.beforeMonster ? AI.strictArmy.beforeMonster * (mind.crosses ? -1 : 1) : 0
   return { x: middle.x - atlas.forward * back, y: middle.y }
 }
 
@@ -156,7 +160,7 @@ function theirArmy({ enemies, atlas, known }: Look, outing: readonly Seen[]): Po
 
 /** A monster that has come after them, by the first of them it's near. */
 function monsterOn({ known }: Look, outing: readonly Seen[]): Point | null {
-  const near = known.view.entities.filter((it) => it.team === null && kindOf(it.kind).shape === 'body' && it.kind !== 'bigMonster')
+  const near = known.view.entities.filter((it) => it.team === null && kindOf(it.kind).shape === 'body' && !isBossKind(it.kind))
   for (const unit of outing) {
     const by = near.filter((it) => distance(it, unit) < AI.strictArmy.caught)
     if (by.length) {
@@ -267,29 +271,29 @@ export function commandArmy(whole: Look): void {
   const reinforces = outing.length > 0 && !threat && !meet && goal !== null && strength >= Math.min(wave, most)
 
   const big = rules.bigMonster
-  const middle = { x: (known.map.width * known.map.tile) / 2, y: (known.map.height * known.map.tile) / 2 }
+  const boss = monsterAt(known)
   const hunts =
-    known.view.bigMonster.here && !threat && !meet && !home && !outing.length && isOut(look) && mightGetTo(look, middle) &&
+    boss !== null && !threat && !meet && !home && !outing.length && isOut(look) && mightGetTo(look, boss) &&
     (!hasChampion(known.me.role) || (known.champion !== null && known.champion.health > known.champion.maxHealth * big.healthy)) &&
     (strict ? beatsBig(look, strength) : strength >= big.base + big.each * known.view.bigMonster.fallen + mind.wary)
   if (hunts && !joins) {
-    if (!war) team.war = { id: ++team.wars, until: seconds + rules.warLasts, at: middle }
+    if (!war) team.war = { id: ++team.wars, until: seconds + rules.warLasts, at: boss }
     if (team.war) mind.joined = team.war.id
     for (const unit of resting) mind.out.add(unit.id)
     mind.sent = strength
     mind.monster = true
-    if (strict) march(look, resting, monsterAt(known))
-    else send({ type: 'attackMove', to: middle, units: resting.map((unit) => unit.id) })
+    if (strict) march(look, resting, boss)
+    else send({ type: 'attackMove', to: boss, units: resting.map((unit) => unit.id) })
     return
   }
-  if (!known.view.bigMonster.here) mind.monster = false
+  if (!boss) mind.monster = false
   else if (mind.monster && !outing.length) {
     mind.wary += big.wary
     mind.monster = false
   }
 
   if (starts || joins || reinforces) {
-    const monster = mind.monster || (joins && war !== null && war.at.x === middle.x && known.view.bigMonster.here)
+    const monster = mind.monster || (joins && war !== null && boss !== null && distance(war.at, boss) <= SAME)
     const opens = !monster && goal?.opens === true
     const going = !monster && !opens && (starts || joins) ? [...resting, ...engines] : resting
     if (starts) {
@@ -302,7 +306,7 @@ export function commandArmy(whole: Look): void {
     mind.nextAttack = seconds + rules.between * pace
     mind.monster = monster
     mind.opening = opens
-    const target = mind.monster ? middle : goal!.to
+    const target = mind.monster && boss ? boss : goal!.to
     const close = { x: target.x - atlas.forward * rules.shortBy, y: target.y }
     form(look, going, null, true)
     if (strict) march(look, going, close)
@@ -338,9 +342,9 @@ export function commandArmy(whole: Look): void {
     if (inTeam) team.war = { id: war?.id ?? ++team.wars, until: seconds + rules.warLasts, at: next.to }
     mind.joined = team.war?.id ?? mind.joined
   } else mind.opening = false
-  if (next?.holds && known.view.bigMonster.here && beatsBig(look, outing.reduce((sum, unit) => sum + fighting(unit), 0))) {
+  if (next?.holds && boss && beatsBig(look, outing.reduce((sum, unit) => sum + fighting(unit), 0))) {
     mind.monster = true
-    march(look, outing, monsterAt(known))
+    march(look, outing, boss)
     return
   }
   const siege = mind.monster || next?.holds ? [] : outing.filter(breaksBases)
@@ -369,7 +373,8 @@ export function commandArmy(whole: Look): void {
   mind.found = found
   const stopped = turns ? outing : outing.filter((unit) => look.idle(unit) && !(strict && hasMonster(look, unit)))
   if (!stopped.length || (strict && stopped.length < outing.length * AI.strictArmy.together)) return
-  const target = next?.to ?? middle
+  const target = next?.to ?? boss
+  if (!target) return
   const close = { x: target.x - atlas.forward * (next?.holds ? 0 : rules.shortBy), y: target.y }
   if (next?.holds && !turns && distance(stopped[0]!, close) < AI.strictArmy.atPost) {
     if (mind.heldFrom === null) mind.heldFrom = seconds
@@ -498,6 +503,7 @@ export function commandChampion(look: Look): void {
     if (meet) return meet
     const world = worldSize(map)
     if (opens) return opens
+    const minion = minionToFight(look, champion!, AI.gates.heroFrom)
     if (seconds > mind.scoutAt && !staysHome(look) && wayTo(look, champion!, { x: world.width / 2, y: world.height / 2 }) === 'free') {
       // someone has to go and see
       if (distance(champion!, { x: world.width / 2, y: world.height / 2 }) < rules.nearby) mind.scoutAt = seconds + rules.scoutEvery
@@ -505,6 +511,8 @@ export function commandChampion(look: Look): void {
     }
     const camp = campToHunt(look, champion!, (kind) => championTakes(look, kind))
     const unseen = placeToLook(look, champion!)
+    // the nearest of what it gains Levels from
+    if (minion && (!camp || distance(minion, champion!) < distance(camp, champion!))) return minion
     if (camp && unseen) return distance(camp, champion!) < distance(unseen, champion!) ? camp : unseen
     return camp ?? unseen ?? you.rally
   }
@@ -516,12 +524,12 @@ export function armyFor({ known, seconds }: Look, kind: Camp['kind']): number {
   return AI.demigod.armyHunts[kind] * grownBy(seconds, true)
 }
 
-/** Whether an army this strong beats the big monster, with a Hero of its Team who is up: without one it never does. */
+/** Whether an army this strong beats the boss that's here, with a Hero of its Team who is up: without one it never does. */
 function beatsBig({ known, mind }: Look, strength: number): boolean {
   const { view } = known
   const heroes = view.entities.filter((it) => it.team === view.you.team && isChampion(it))
-  const { base, each } = AI.strictArmy.bigMonster
-  return heroes.length > 0 && strength + heroes.reduce((sum, it) => sum + championWorth(known, it), 0) >= base + each * view.bigMonster.fallen + mind.wary
+  const { bigMonster: { base, each }, littleBoss } = AI.strictArmy
+  return heroes.length > 0 && strength + heroes.reduce((sum, it) => sum + championWorth(known, it), 0) >= (bossHere(view, known.map)?.kind === 'littleBoss' ? littleBoss : base + each * view.bigMonster.fallen) + mind.wary
 }
 
 /** Whether its Champion does. */

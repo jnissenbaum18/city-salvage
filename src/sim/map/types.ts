@@ -3,6 +3,7 @@
 import type { Area, TeamId } from '../basics.ts'
 import type { CampKind, NodeKind } from '../content/map.ts'
 
+type Tile = { x: number; y: number }
 export type MapNode = Area & { kind: NodeKind; contested: boolean }
 export type Camp = { x: number; y: number; kind: CampKind }
 
@@ -14,8 +15,8 @@ export type Barrier = 'rocks' | 'mountain' | 'river' | 'thorns'
 /** What's there all match. */
 export type Lasting = Exclude<Barrier, 'thorns'>
 
-/** What lies on one tile. A Camp is on its middle tile. */
-export type Land = { tile: number; is: NodeKind | Lasting | CampKind; contested?: true }
+/** What lies on one tile. A Camp is on its middle tile, and so is a Lair. */
+export type Land = { tile: number; is: NodeKind | Lasting | CampKind | 'lair'; contested?: true }
 
 export type GameMap = {
   width: number
@@ -31,4 +32,6 @@ export type GameMap = {
   thorns: Area[]
   /** Centre tiles. */
   camps: Camp[]
+  /** Where the monster lord's minions come out, one on each side: their middle tiles. None on a map without rivers and mountains. */
+  lairs: Tile[]
 }

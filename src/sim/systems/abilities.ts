@@ -13,7 +13,7 @@ import { damageOf, isFlat } from './combat.ts'
 import { abilityUsed, putBarrier } from './gear.ts'
 import { clearFlight, gapTo, SAME, snap, wins } from './geometry.ts'
 import { halt } from './movement.ts'
-import { countsAgainst, isBuilt, isSharedOut } from './stats.ts'
+import { countsAgainst, isBoss, isBuilt, isSharedOut } from './stats.ts'
 import { isTurret, makeRoom } from './turrets.ts'
 
 /** Whether it moves its Champion, which happens before anything else is used: then everyone is hit or missed from the same places. */
@@ -240,7 +240,7 @@ function affect(world: World, made: Made, from: From, at: Point, other: Entity, 
       other.tauntedBy = from.by
       other.tauntUntil = until(made.taunt)
     }
-    if (made.push && role !== 'turret' && other.id !== world.bigMonster.id) {
+    if (made.push && role !== 'turret' && !isBoss(world, other)) {
       const dx = other.x - at.x
       const dy = other.y - at.y
       const away = Math.hypot(dx, dy)

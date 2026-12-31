@@ -1,6 +1,6 @@
 // How strong things are, after Levels, Team levels and talents. Only reads.
 
-import { TICKS_PER_SECOND, type Point, type TeamId } from '../basics.ts'
+import { TICKS_PER_SECOND, type EntityId, type Point, type TeamId } from '../basics.ts'
 import { ABILITIES } from '../content/abilities.ts'
 import { ARMY_ABILITIES } from '../content/army-abilities.ts'
 import { FINDS } from '../content/finds.ts'
@@ -44,7 +44,7 @@ function strong(world: World, thing: Entity, side: TeamId): Strong {
   const owner = ownerOf(world, thing)
   return {
     kind: thing.kind, role: owner?.role ?? null, teamLevel: teamLevelOf(team), level: owner ? strengthLevel(owner.level, owner.role) : 1, picks: owner?.picks ?? [], gear: gearOf(world, thing),
-    trophies: team.trophies, buffed: team.buffUntil > world.tick, formation: thing.shape === 'body' ? effectsOn(world, thing) : {},
+    trophies: team.trophies, buff: team.buffUntil > world.tick ? team.buffTimes : 1, formation: thing.shape === 'body' ? effectsOn(world, thing) : {},
     upgrades: boughtOf(owner?.upgrades ?? {}, thing.kind),
   }
 }
@@ -195,6 +195,9 @@ export function inTraining(world: World, building: Building): Job[] {
 /** Seconds of this job done in one. */
 export const speedOfJob = (world: World, building: Building, job: Job): number =>
   trainingSpeed(world.players.get(job.by)?.picks ?? [], building.overclockUntil > world.tick)
+
+/** The big monster, the monster lord and his little boss hold their ground, and nothing pushes them. */
+export const isBoss = (world: World, { id }: { id: EntityId }): boolean => id === world.bigMonster.id || id === world.lord?.little.id
 
 export const middleOf = (world: World): Point => ({ x: (world.map.width * world.map.tile) / 2, y: (world.map.height * world.map.tile) / 2 })
 

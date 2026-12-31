@@ -24,7 +24,8 @@ export type Strong = {
   gear: readonly Pick<Held, 'gear'>[]
   /** Its Team's, and whether the big monster's boost is on. */
   trophies: number
-  buffed: boolean
+  /** How many times as hard the big monster's gift makes it hit: 1 is not at all. */
+  buff: number
   /** What its formation does, while that counts. */
   formation: FormationEffects
   /** How many of its kind's its owner has. Army Units only. */
@@ -83,14 +84,14 @@ export function healthOf(it: Strong): number {
 
 /** Of one hit, before what it's good or bad against. */
 export function damageBy(it: Strong): number {
-  const { kind, teamLevel, level, picks, gear, trophies, buffed, upgrades } = it
+  const { kind, teamLevel, level, picks, gear, trophies, buff, upgrades } = it
   const damage = (kindOf(kind).attack?.damage ?? 0) * timesOf(it).damage
   const fromTeam = 1 + GROWTH.teamDamage * (teamLevel - 1)
-  const { trophy, buff } = TUNING.bigMonster
+  const { trophy } = TUNING.bigMonster
   const fromTrophies = 1 + trophy.damage * trophies
   const role = roleOf(kind)
   if (role === null) return damage * fromTeam * (isTower(kind) && picks.includes('strongWalls') ? GROWTH.strongWallsDamage : 1) * fromTrophies
-  const fromWins = fromTrophies * (buffed ? buff.times : 1)
+  const fromWins = fromTrophies * buff
   if (role === 'champion') {
     const sharp = picks.includes('thornStaff') ? GROWTH.thornStaff : 1
     return damage * (1 + eachLevel(it).damage * (level - 1)) * sharp * (1 + gainOf(gear, 'damage')) * fromWins

@@ -22,6 +22,7 @@ function game(seed: number, change: (world: World) => void = () => {}) {
   const world = createWorld(seed, setup)
   world.waves.nextAt = Infinity
   world.bigMonster.backAt = Infinity
+  world.lord = null
   noFinds(world)
   const inner = matchFrom(world)
   change(world)

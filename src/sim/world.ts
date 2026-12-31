@@ -15,6 +15,8 @@ import type { SignalKind } from './content/signals.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { WAVES } from './content/waves.ts'
+import { LORD } from './content/lord.ts'
+import type { BossSpots } from './map/lord-places.ts'
 import { surveyMap } from './map/generate.ts'
 import { standingSpot } from './map/paths.ts'
 import { areaCentre, createTerrain, tileCount, worldSize, type Terrain } from './map/terrain.ts'
@@ -331,10 +333,12 @@ export type Team = {
   knownRelics: Map<EntityId, KnownRelic>
   /** And each find. */
   knownFinds: Map<EntityId, KnownFind>
-  /** Until this tick it hits harder, for the big monster. */
+  /** Until this tick it hits this many times as hard, for the big monster. */
   buffUntil: number
+  buffTimes: number
   /** And until this one, harder still against buildings. */
   breakingUntil: number
+  breakingTimes: number
   /** 1 if it faces right, -1 if left. What one Team does one way, the other does turned round. */
   forward: number
   /** By tile: 1 where the Team can see now. */
@@ -458,6 +462,18 @@ export type Witnessed =
   | Exclude<Happening, { type: 'shot' }>
 
 /** The big monster. Both Teams are always told when it comes and who last killed it. */
+/**
+ * The monster lord's match: with Roles, on a map with crossings. He himself is the big monster, which then comes to `spots.lord`.
+ * `over` once he has come: from then on nobody sets out any more.
+ */
+export type LordState = {
+  lairs: Record<TeamId, Point>
+  spots: { little: Point; lord: Point }
+  minions: { nextAt: number; sent: number }
+  little: { id: EntityId | null; at: number; done: boolean; lastKilledBy: TeamId | null }
+  over: boolean
+}
+
 export type BigMonster = { id: EntityId | null; backAt: number; fallen: number; lastKilledBy: TeamId | null }
 
 export type CampState = { at: Point; kind: CampKind; forward: number; monsters: EntityId[]; backAt: number | null }
@@ -506,6 +522,8 @@ export type World = {
   /** When the next big find lands and on which side of the middle, by turns. `at` is where, once both Teams are told. */
   bigFind: { landsAt: number; side: 1 | -1; at: Point | null }
   bigMonster: BigMonster
+  /** Null in every other match. */
+  lord: LordState | null
   /** When the next wave sets out for both bases, and how many have. */
   waves: { nextAt: number; sent: number }
   /** Healing decided this tick. It lands as the hits do. */
@@ -535,7 +553,7 @@ export function createWorld(
   test: CombatTest = 'off',
 ): World {
   const sizeOf = (team: TeamId): number => setup.filter((p) => p.team === team).length
-  const { map, gateways } = surveyMap(createRandom(seed), Math.max(...TEAMS.map(sizeOf)))
+  const { map, gateways, spots } = surveyMap(createRandom(seed), Math.max(...TEAMS.map(sizeOf)))
   const terrain = createTerrain(map)
   const middle = worldSize(map).width / 2
   const shutOff = gateways.length > 0
@@ -559,7 +577,9 @@ export function createWorld(
       knownRelics: new Map(),
       knownFinds: new Map(),
       buffUntil: 0,
+      buffTimes: TUNING.bigMonster.buff.times,
       breakingUntil: 0,
+      breakingTimes: TUNING.bigMonster.breaking.times,
       goods: eachGood((good) => TUNING.start.goods[good] * more),
       forward: areaCentre(map, area).x < middle ? 1 : -1,
       visible: new Uint8Array(tileCount(map)),
@@ -590,6 +610,7 @@ export function createWorld(
     nextFinds: ticks(FINDS.every), bigFind: { landsAt: ticks(shutOff ? TUNING.gates.firstBigFind : FINDS.big.every), side: secret() % 2 ? 1 : -1, at: null },
     bigMonster: { id: null, backAt: ticks(shutOff ? TUNING.gates.firstBigMonster : TUNING.bigMonster.first), fallen: 0, lastKilledBy: null },
     waves: { nextAt: ticks(WAVES.first), sent: 0 },
+    lord: null,
     bolts: [], meteors: [], zones: [], strikes: [], hits: [], happened: [],
     winner: null, marches: 0, secret,
   }
@@ -648,9 +669,25 @@ export function createWorld(
     world.gates.push({ at, tiles, forward: at.x < middle ? 1 : -1, guards: [], backAt: null })
   }
   if (shutOff) growThorns(world)
+  // by its crossings, never by how big it is: an open map keeps its waves and its big monster
+  if (shutOff && spots && setup.some(({ role }) => role)) {
+    world.lord = lordOf(map, spots)
+    world.bigMonster.backAt = ticks(LORD.lord.latest)
+  }
   hideRelics(world)
   hideFinds(world)
   return world
+}
+
+function lordOf(map: GameMap, { little, lord }: BossSpots): LordState {
+  const at = ({ x, y }: Point): Point => ({ x: x * map.tile, y: y * map.tile })
+  // the generator lists the first Team's first
+  const [one, two] = map.lairs.map(({ x, y }) => at({ x: x + 0.5, y: y + 0.5 }))
+  return {
+    lairs: { 0: one!, 1: two! }, spots: { little: at(little), lord: at(lord) }, over: false,
+    minions: { nextAt: ticks(LORD.minions.first), sent: 0 },
+    little: { id: null, at: ticks(LORD.little.at), done: false, lastKilledBy: null },
+  }
 }
 
 /** A place this far from a Team's Core, toward the enemy and aside. The same for both Teams, turned round. */

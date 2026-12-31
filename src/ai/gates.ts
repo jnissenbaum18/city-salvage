@@ -2,6 +2,7 @@
 // that lets it go, and when it's strong enough to open one.
 
 import { distance, type Point } from '../sim/basics.ts'
+import { isBossKind } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { worldSize } from '../sim/map/shape.ts'
 import type { Known } from '../sim/shared/known.ts'
@@ -155,5 +156,5 @@ export function strays(look: Look): boolean {
   const { known, mind } = look
   const { champion, view } = known
   if (!champion || !mind.team.gates.some((gate) => !gate.open && distance(gate.at, champion) < TUNING.gates.leash)) return false
-  return view.entities.some((it) => it.team === null && it.kind !== 'bigMonster' && distance(it, champion) < RULES.strays && byGuards(look, it))
+  return view.entities.some((it) => it.team === null && !isBossKind(it.kind) && distance(it, champion) < RULES.strays && byGuards(look, it))
 }

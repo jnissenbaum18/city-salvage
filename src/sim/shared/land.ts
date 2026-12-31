@@ -1,4 +1,4 @@
-// What lies on the ground, tile by tile: Nodes, rocks, mountains, rivers and Camp places. A Team is told of a tile's once it has seen that
+// What lies on the ground, tile by tile: Nodes, rocks, mountains, rivers, Camp places and Lairs. A Team is told of a tile's once it has seen that
 // tile, and the server, the browser and the computer players all put the map together from those the same way.
 //
 // By tile and not by whole Node or rock, so that seeing one edge of a forest doesn't tell how far it goes.
@@ -11,7 +11,7 @@ import { BARRIERS, indexOf, onGrid, setSurvey, tilesOf } from './tiles.ts'
 export const isBarrier = (is: Land['is']): is is Lasting => (BARRIERS as readonly Land['is'][]).includes(is)
 
 /** What's solid ground and dug or cut, unlike rocks and a Camp's place. */
-export const isNode = (is: Land['is']): is is MapNode['kind'] => !isBarrier(is) && is !== 'beasts2' && is !== 'beasts3' && is !== 'brute'
+export const isNode = (is: Land['is']): is is MapNode['kind'] => !isBarrier(is) && is !== 'beasts2' && is !== 'beasts3' && is !== 'brute' && is !== 'lair'
 
 const lands = new WeakMap<GameMap, Pick<GameMap, 'rocks' | 'mountains' | 'rivers'> & { nodes: number; land: readonly Land[]; tiles: Int32Array }>()
 
@@ -30,6 +30,7 @@ function allOf(map: GameMap): { land: readonly Land[]; tiles: Int32Array } {
   }
   // a Camp is found at its middle
   for (const { x, y, kind } of map.camps) put({ x, y, w: 1, h: 1 }, { is: kind })
+  for (const { x, y } of map.lairs) put({ x, y, w: 1, h: 1 }, { is: 'lair' })
   for (const node of map.nodes) put(node, node.contested ? { is: node.kind, contested: true } : { is: node.kind })
   for (const rock of map.rocks) put(rock, { is: 'rocks' })
   for (const run of map.mountains) put(run, { is: 'mountain' })
@@ -42,7 +43,7 @@ function allOf(map: GameMap): { land: readonly Land[]; tiles: Int32Array } {
 
 /** What a Team knows of a map before it has looked: its size, and its own Core. */
 export const startOf = ({ width, height, tile, cores }: GameMap, team: TeamId): GameMap =>
-  ({ width, height, tile, cores: cores.filter((core) => core.team === team), nodes: [], rocks: [], mountains: [], rivers: [], thorns: [], camps: [] })
+  ({ width, height, tile, cores: cores.filter((core) => core.team === team), nodes: [], rocks: [], mountains: [], rivers: [], thorns: [], camps: [], lairs: [] })
 
 /** Before a Team has seen any thorns, and on every map without. */
 export const NO_THORNS: readonly number[] = []
@@ -69,7 +70,8 @@ export function mapWith(start: GameMap, team: TeamId, land: readonly Land[], tho
       // there are thousands, and they come row by row
       if (before && before.y === at.y && before.x + before.w === at.x) before.w++
       else list.push({ ...at, w: 1, h: 1 })
-    } else if (!isNode(it.is)) map.camps.push({ ...at, kind: it.is })
+    } else if (it.is === 'lair') map.lairs.push(at)
+    else if (!isNode(it.is)) map.camps.push({ ...at, kind: it.is })
     else {
       node[it.tile] = it.is
       parts.set(it.tile, { ...it, is: it.is })

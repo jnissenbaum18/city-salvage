@@ -6,10 +6,11 @@
 import { distance, ticks, type PlayerId, type Point, type TeamId } from '../basics.ts'
 import { GOODS, type Good } from '../content/items.ts'
 import { buildingOf, kindOf } from '../content/kinds.ts'
+import { LORD } from '../content/lord.ts'
 import { TUNING } from '../content/tuning.ts'
 import { toNextLevel } from '../shared/levels.ts'
 import { teamLevelsGive } from '../shared/strength.ts'
-import { bigMonsterBonus, worthOf } from '../shared/worth.ts'
+import { bigMonsterBonus, littleBossBonus, worthOf } from '../shared/worth.ts'
 import { championOf, type Entity, type Hit, type Player, type World } from '../world.ts'
 import { tellPlayer } from './notices.ts'
 import { picked, refreshHealth, roomFor, teamLevelOf } from './stats.ts'
@@ -110,14 +111,34 @@ export function rewardBigMonster(world: World, team: TeamId, at: Point): void {
     const won = ((rules.goods as Partial<Record<Good, number>>)[good] ?? 0) * times
     winners.goods[good] = Math.max(winners.goods[good], Math.min(room, winners.goods[good] + won))
   }
-  winners.buffUntil = world.tick + ticks(rules.buff.seconds)
-  winners.breakingUntil = world.tick + ticks(rules.breaking.seconds)
+  // the monster lord's own is much more
+  const { buff, breaking } = world.lord ? LORD.lord : rules
+  winners.buffUntil = world.tick + ticks(buff.seconds)
+  winners.buffTimes = buff.times
+  winners.breakingUntil = world.tick + ticks(breaking.seconds)
+  winners.breakingTimes = breaking.times
   const held = Math.min(rules.trophy.most, winners.trophies + trophies)
   const won = held > winners.trophies
   winners.trophies = held
   teamLevelUp(world, team, before)
   for (const player of world.players.values())
     if (player.team === team && won) tellPlayer(world, player.id, `Trophy ${held}: your Team hits ${Math.round(rules.trophy.damage * 100 * held)}% harder for the rest of the match`, false)
+}
+
+/** A little of what the big monster gives, and all of its first gift against buildings. */
+export function rewardLittleBoss(world: World, team: TeamId): void {
+  const { breaking } = TUNING.bigMonster
+  const winners = world.teams[team]
+  const before = teamLevelOf(winners)
+  const { gold, xp } = littleBossBonus()
+  for (const player of world.players.values()) {
+    if (player.team !== team) continue
+    player.gold += gold
+    giveWhole(world, player.id, xp)
+  }
+  winners.breakingUntil = world.tick + ticks(breaking.seconds)
+  winners.breakingTimes = breaking.times
+  teamLevelUp(world, team, before)
 }
 
 /** Army Units that destroy a building bring goods home. */
