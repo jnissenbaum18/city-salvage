@@ -2,10 +2,10 @@
 
 ## Start here
 
-**Everything built up to 30 Dec is in `main`.** That's the first part of the 3v3 demo and the second, listed under [Done](#done): the Hero's items, Relics, army upgrades, formations, a map that starts black, solid terrain, dev mode and Invite friends. Peter approved the merge on 30 Dec. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
+**Everything finished by 30 Dec is in `main`.** That's the first three parts of the 3v3 demo, listed under [Done](#done): the Hero's items, Relics, army upgrades, formations, a map that starts black, solid terrain, dev mode and Invite friends. Peter approved the merge on 30 Dec. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
-1. **Start from `main`.** Not in it yet: bigger maps with resources further from the Core (Peter's choice, 30 Dec: 96 by 60 and 136 by 85 tiles). They're held back because computer Teams don't expand to new gold on the large one. **Still open in what is in it:** the Shop's seven smaller items, and a whole match over the internet through Invite friends.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (830, about five to twenty minutes). Needs Node 22.18 or later.
+1. **Start from `main`.** The third part of the 3v3 demo is the newest thing in it: **3v3 Roles** in the Lobby (tickets 26, 27 and 28), where only the Hero has a Champion and Builders are the Engineer's hands, bigger maps where most resources have to be found, the new Shop, and team requests. **Not in it yet, on `dev-in-game`:** the Army player's abilities on Q, W, E and R ([ticket 66](https://github.com/jnissenbaum18/city-salvage/issues/66)). Peter has approved how the buttons look. **Towers are James's to decide** ([ticket 42](https://github.com/jnissenbaum18/city-salvage/issues/42)) and work as in today's game. **Still open:** a whole match over the internet through Invite friends.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (832, about five to twenty minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`, then http://localhost:8080. **To play with someone else,** press Invite friends in the Lobby for a link that works over the internet, or use `npm run host` on the same network. **To set up any situation:** Esc, Menu, Dev mode. Everyone in the match can use it.
 4. **Next: the 3v3 demo, one Role each.** Peter and James played together over the internet on 29 Dec, had a great time, and agreed on this. **Read [the plan](docs/feedback/2026-12-29-3v3-demo-plan.md), then take a ticket from [the milestone](https://github.com/jnissenbaum18/city-salvage/milestone/1)** that's assigned to the person you work for and isn't blocked. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
@@ -234,7 +234,7 @@ It replaced "spill around the Champion when full", which farmed without limit. T
 
 - **A short drop-out costs nothing:** AI plays for someone after 10 seconds away, and spends their talent points only after 60.
 - **A link for a Team opens a seat on it.**
-- **Repair is a button or a right-click** with the Champion, and like building it needs sight of the place.
+- **Repair is a button or a right-click** with the Champion or with picked Builders, in every mode (Peter, 30 Dec: it did nothing with a Builder outside Roles), and like building it needs sight of the place.
 - **Hand in and pick up are right-clicks,** with the Champion.
 - **AI beside people always earns what they do.** Difficulty applies to a Team with no people.
 - **Anyone playing can pause. Speed changes only with one person playing.**
