@@ -70,7 +70,7 @@ function quiet(world: World): void {
   const later = world.tick + ticks(QUIET)
   world.waves.nextAt = Math.max(world.waves.nextAt, later)
   world.bigMonster.backAt = Math.max(world.bigMonster.backAt, later)
-  for (const camp of world.camps) Object.assign(camp, { monsters: [], backAt: later })
+  for (const camp of world.camps) Object.assign(camp, { monsters: [], backAt: world.ownCamps ? Infinity : later })
 }
 
 function addInRows(world: World, owner: Player, kinds: readonly BodyKind[], at: Point): void {

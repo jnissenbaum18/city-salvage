@@ -8,6 +8,7 @@ import { bodyOf, buildingOf, kindOf, placedBy, type BodyKind, type BuildingKind 
 import type { GearButton } from '../sim/content/gear.ts'
 import type { FormationKind } from '../sim/content/formations.ts'
 import type { SignalKind } from '../sim/content/signals.ts'
+import { FLAGS } from '../sim/content/camps.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import { priceOf, whyShort, type Price } from '../sim/shared/prices.ts'
@@ -26,6 +27,7 @@ import { CHEST } from './chest-shape.ts'
 import type { Seen, View } from '../sim/view.ts'
 import { FIRST_GROUP, GROUPS, holdsThings, mayHandIn, MENU_KEYS, offersFor, GEAR_KEYS, WALL_KEY, type GroupId, type MenuName } from './commands.ts'
 import { spotAt } from './details.ts'
+import { flagToRecall } from './flag-marks.ts'
 import { createLineDrawing, marchers, orderFor, type DrawnLine, type LineOrder } from './line-drawing.ts'
 import { bodyRole } from './look.ts'
 import { formersIn, formsWith, type Formed } from './formations.ts'
@@ -88,6 +90,9 @@ const HURT = 0.97
 const SEVERAL = 5
 /** The button down this long steers, and shorter was a click. */
 const STEER_AFTER_MS = 180
+
+/** On the minimap, a click this near a flag is on it, as a share of the map's width. */
+const MINIMAP_NEAR = 0.03
 
 export function createControls({ known, camera, motion, selection, send, say }: Uses) {
   let mode: Mode = null
@@ -322,6 +327,13 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     }
     say(`The ${buildingOf(standing.kind).name} has no use for ${ITEM_NAMES[item]}`, true)
     return false
+  }
+
+  /** While its Hero stands there recalling, a click on a crossing's flag of its Team sends it there instead of home. */
+  function recallTo(now: Known, at: Point, within: number): boolean {
+    const flag = flagToRecall(now, at, within)
+    if (flag) send({ type: 'recall', flag: flag.tile })
+    return flag !== null
   }
 
   function removeUnder(now: Known, pointer: Point): void {
@@ -667,6 +679,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     minimapClick(to: Point): boolean {
       const now = playing()
       if (!now) return false
+      if (!mode && recallTo(now, to, now.map.width * now.map.tile * MINIMAP_NEAR)) return true
       if (mode?.aim === 'attackMove') {
         attackMove(now, to)
         return true
@@ -679,8 +692,9 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     /** True if the press was used up by aiming or placing, and so doesn't start a selection. */
     press(pointer: Point, several: boolean): boolean {
       const now = playing()
-      if (!now || !mode) return false
+      if (!now) return false
       const to = place(pointer)
+      if (!mode) return recallTo(now, to, FLAGS.reach)
       switch (mode.aim) {
         case 'cast':
           cast(mode.by, to)

@@ -8,11 +8,13 @@ import { BODY_KINDS, bodyOf, type BodyKind } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { standingSpot } from '../map/paths.ts'
 import { worldSize } from '../map/shape.ts'
+import { campTimes } from '../shared/camps.ts'
 import { clearBetween } from '../shared/sight.ts'
 import { grownBy, guardTimes } from '../shared/strength.ts'
 import { addBody, growThorns, type Body, type CampState, type Entity, type Gate, type World } from '../world.ts'
 import { fight } from './behavior.ts'
 import { inReach, seconds, strike } from './combat.ts'
+import { raiseFlag } from './flags.ts'
 import { gapTo, SAME, wins } from './geometry.ts'
 import { freeRelic } from './relics.ts'
 import { middleOf, reachOf, withRoles } from './stats.ts'
@@ -38,7 +40,15 @@ function standGuard(world: World, { at, forward }: Pick<CampState, 'at' | 'forwa
 }
 
 export function fillCamp(world: World, camp: CampState): void {
-  camp.monsters = CAMPS[camp.kind].map((kind, i) => standGuard(world, camp, kind, i, RULES.ring).id)
+  const times = world.ownCamps ? campTimes(world.map, camp.at) : null
+  camp.monsters = CAMPS[camp.kind].map((kind, i) => {
+    const monster = standGuard(world, camp, kind, i, RULES.ring)
+    if (times) {
+      monster.health = monster.maxHealth *= times.health
+      monster.times = { damage: times.damage, xp: times.xp }
+    }
+    return monster.id
+  })
   camp.backAt = null
 }
 
@@ -49,6 +59,8 @@ export function fillGate(world: World, gate: Gate): void {
     if (there !== undefined && world.entities.has(there)) return there
     const guard = standGuard(world, gate, kind, i, TUNING.gates.ring)
     guard.gate = gate
+    // as strong as TUNING.gates says, but it pays as a Camp there would
+    if (world.ownCamps) guard.times.xp = campTimes(world.map, gate.at).xp
     guard.health = guard.maxHealth = bodyOf(kind).health * TUNING.gates.health * (guard.tough ? guardTimes(kind).health : 1)
     return guard.id
   })
@@ -59,6 +71,7 @@ export function fillGate(world: World, gate: Gate): void {
 export function tickGates(world: World): void {
   const shut = world.gates.filter((gate) => gate.guards.some((id) => world.entities.has(id)))
   if (shut.length < world.gates.length) {
+    if (world.ownCamps) for (const gate of world.gates) if (!shut.includes(gate)) raiseFlag(world, gate, true)
     world.gates = shut
     growThorns(world)
   }
@@ -87,7 +100,8 @@ export function tickCamps(world: World): void {
   for (const camp of world.camps) {
     if (camp.monsters.some((id) => world.entities.has(id))) continue
     if (camp.backAt === null) {
-      camp.backAt = world.tick + ticks(RULES.campBack)
+      camp.backAt = world.ownCamps ? Infinity : world.tick + ticks(RULES.campBack)
+      if (world.ownCamps) raiseFlag(world, camp, false)
       freeRelic(world, camp)
     } else if (world.tick >= camp.backAt && !occupied(world, camp)) fillCamp(world, camp)
   }

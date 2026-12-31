@@ -114,6 +114,7 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
         changed()
       }, sign('home'), keyOf('b')), 'Recall', () => [
         el('span', '', `Stand still for ${recall.lasts}s and you're back at your Core. Being hurt, or doing anything else, stops it`),
+        known.view.flags !== null && el('span', '', 'Or at a crossing your Team has: click its flag on either map meanwhile'),
         el('span', 'plain', `${recall.wait}s between uses`),
         !latest?.champion && problem('Your Champion is down'),
         (latest?.view.you.relics ?? 0) > 0 && problem('Not with the strong Relic: carry it home'),

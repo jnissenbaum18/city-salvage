@@ -145,8 +145,8 @@ function payment({ gold, xp }: Worth, name: string, more: () => Child[]): HTMLEl
 }
 const SPLIT = 'Whoever does it keeps half, and the rest is shared by the whole Team'
 
-export function payFor(view: View, kind: Kind): HTMLElement | null {
-  if (kind !== 'bigMonster') return payment(worthOf(kind), 'Killing it pays', () => [el('span', '', SPLIT)])
+export function payFor(view: View, kind: Kind, xpTimes = 1): HTMLElement | null {
+  if (kind !== 'bigMonster') return payment(worthOf(kind, xpTimes), 'Killing it pays', () => [el('span', '', SPLIT)])
   const worth = worthOf(kind)
   const each = bigMonsterBonus(view.bigMonster.fallen)
   return payment(each, 'Killing it pays each of your Team', () => [

@@ -25,6 +25,9 @@ import { bodyRole, ownerLook, sideLook } from './look.ts'
 import { isBarrier } from '../sim/shared/land.ts'
 import { capital, costRow, itemIcon, meter, picture, sign, tile } from './pieces.ts'
 import { carriedRow } from './gear-pictures.ts'
+import { flagPicture, flagSays } from './flag-marks.ts'
+import { areaCentre } from '../sim/map/shape.ts'
+import { campTimes } from '../sim/shared/camps.ts'
 import type { Selection } from './selection.ts'
 import { isSimple } from './stamps.ts'
 import { whatsWrong } from './stopped.ts'
@@ -116,17 +119,20 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
   }
 
   /** Part of the map: what it's for. */
-  function ground({ view, me }: Known, { tile: at, is }: Spot): Child[] {
+  function ground(known: Known, { tile: at, is }: Spot): Child[] {
+    const { view, me, map } = known
+    const flag = view.flags?.find(({ tile: on }) => on === at)
+    if (flag) return [el('div', 'row', tipped(tile('face', null, flagPicture(flag, flag.owner === view.you.team)), 'Camp', () => flagSays(flag, known)))]
     const look = ownerLook(view, view.you.team, me.id)
     if (isCamp(is) || is === 'thorns') {
       const members = isCamp(is) ? CAMPS[is] : GATE_GUARDS
       const kinds = [...new Set(members)]
       const face = tipped(tile('face', null, isCamp(is) ? pictureOf(kinds[0]!, sideLook(null)) : sign('thorn')), isCamp(is) ? 'Camp' : GROUND_NAMES.thorns, () => [
         el('span', '', guardsSay(members)),
-        el('span', '', isCamp(is) ? `They come back ${TUNING.monsters.campBack}s after it's cleared, if nobody is near` : BARRIER_SAYS.thorns),
+        el('span', '', isCamp(is) ? (view.flags ? 'Clear it for good: your Team sees round its flag' : `They come back ${TUNING.monsters.campBack}s after it's cleared, if nobody is near`) : BARRIER_SAYS.thorns),
       ])
       return [el('div', 'row', face, el('div', 'jobs', ...kinds.map((kind) => tipped(
-        tile('job', null, pictureOf(kind, sideLook(null)), el('b', 'count', String(members.filter((it) => it === kind).length))), kindOf(kind).name))), payForCamp(guardsWorth(members)))]
+        tile('job', null, pictureOf(kind, sideLook(null)), el('b', 'count', String(members.filter((it) => it === kind).length))), kindOf(kind).name))), payForCamp(guardsWorth(members, view.flags ? campTimes(map, areaCentre(map, { x: at % map.width, y: Math.floor(at / map.width), w: 1, h: 1 })).xp : 1)))]
     }
     if (isBarrier(is)) return [el('div', 'row', tipped(tile('face', null, sign(BARRIER_SIGN[is])), GROUND_NAMES[is], () => [el('span', '', BARRIER_SAYS[is])]))]
     const { kind, item } = userOf(is)
@@ -163,7 +169,7 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
     ])
     const bar = going ? meter(entity.built!, 'going') : meter(share, enemy ? 'enemy' : share < 0.35 ? 'low' : '')
     return [
-      el('div', 'row', el('div', 'who-is', face, bar), numberRow(known, entity), entity.team !== view.you.team && payFor(view, entity.kind),
+      el('div', 'row', el('div', 'who-is', face, bar), numberRow(known, entity), entity.team !== view.you.team && payFor(view, entity.kind, entity.times?.xp),
         wrong && tipped(tile('alert small', null, sign('bang')), wrong.why, () => [el('span', '', 'It has stopped until then')]), removeButton(known, entity), askMore(known, entity)),
       going ? null : bags.contents(entity, known, wrong),
       // what only stands there has it in its health's tooltip
@@ -190,7 +196,7 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
     const { trophies, buffUntil } = view.base
     const look = chosen.map(({ x: _x, y: _y, facing: _facing, crossing, carrying, ...it }) => [it, crossing?.length, carrying?.item])
     const has = wrecks.length || spot || (only && controls.opened()) ? [view.base, view.you.gold] : [view.teamLevels, trophies, buffUntil > view.tick]
-    show([wrecks, look, past, spot, view.players.map(({ level, picks }) => [level, picks]), view.you.inventory, second, bags.dragging(), has, isSimple()], () => {
+    show([wrecks, look, past, spot, spot && view.flags?.find(({ tile: on }) => on === spot.tile), view.players.map(({ level, picks }) => [level, picks]), view.you.inventory, second, bags.dragging(), has, isSimple()], () => {
       if (wrecks.length) return wreckage(known, wrecks)
       if (only) return one(known, only)
       if (past) return recalled(known, past)

@@ -36,12 +36,12 @@ export function championWorth({ view }: Look['known'], it: Seen): number {
   return (first + ((last - first) * (owner.level - 1)) / Math.max(1, levelsFor(owner.role).most - 1)) * (it.health / it.maxHealth)
 }
 
-/** What each side has near a place. */
-export function outnumbered({ known, enemies }: Look, at: Point): boolean {
+/** What each side has near a place. `from` is where its own are now. */
+export function outnumbered({ known, enemies }: Look, at: Point, from: Point | null = known.champion): boolean {
   const weight = (it: Seen): number => (isChampion(it) ? championWorth(known, it) : populationOf(it))
   const total = (things: readonly Seen[], round: Point): number => things.reduce((sum, it) => (distance(it, round) < RULES.around ? sum + weight(it) : sum), 0)
   const ours = known.view.entities.filter((it) => it.team === known.view.you.team)
-  return total(enemies, at) > Math.max(total(ours, known.champion!), total(ours, at)) + RULES.dares
+  return total(enemies, at) > Math.max(from ? total(ours, from) : 0, total(ours, at)) + RULES.dares
 }
 
 /** Whether it's gone after a carrier or a Relic. */

@@ -95,7 +95,7 @@ export function refreshHealth(world: World, entities: Iterable<Entity> = world.e
 }
 
 export const damageOf = (world: World, thing: Entity): number =>
-  thing.team === null ? monsterDamage(thing.kind as BodyKind, world.tick / TICKS_PER_SECOND, world.bigMonster.fallen, thing.shape === 'body' && thing.tough) : damageBy(strong(world, thing, thing.team))
+  thing.team === null ? monsterDamage(thing.kind as BodyKind, world.tick / TICKS_PER_SECOND, world.bigMonster.fallen, thing.shape === 'body' && thing.tough) * (thing.shape === 'body' ? thing.times.damage : 1) : damageBy(strong(world, thing, thing.team))
 
 /** What counts of a hit on this one, from whoever is playing the Hero with Roles. Before what the victim itself takes off. */
 export function countsAgainst(world: World, by: { kind: Kind; owner: Player['id'] | null }, victim: Entity, how: 'attacks' | 'abilities'): number {

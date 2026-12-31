@@ -13,6 +13,7 @@ import { championFell } from './champions.ts'
 import { guardAfterHit, healFromAttack, resetOnKill, specialAttack } from './gear.ts'
 import { failSafe } from './turrets.ts'
 import { effectsOn } from './formations.ts'
+import { campFell } from './flags.ts'
 import { gapTo, SAME } from './geometry.ts'
 import { spill } from './inventory.ts'
 import { dropRelics, strongAppears } from './relics.ts'
@@ -274,6 +275,7 @@ function settleUp(world: World, victim: Entity, killer: Hit, standings: ReturnTy
   rewardKill(world, victim, killer, standings)
   rewardLoot(world, victim, killer)
   resetOnKill(world, victim, killer)
+  campFell(world, victim, killer.team)
   const big = world.bigMonster
   if (victim.id === big.id) {
     if (killer.team !== null) rewardBigMonster(world, killer.team, victim)

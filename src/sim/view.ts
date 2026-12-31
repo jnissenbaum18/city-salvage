@@ -2,7 +2,7 @@
 //
 //   public        Levels, Team levels, talents, Champion deaths
 //   once seen     the ground: Nodes, rocks and Camp places, by tile
-//   by sight      whatever stands or moves, how built it is, what's on a Belt or the ground, and thorns, Relics and finds, which stay as last seen
+//   by sight      whatever stands or moves, how built it is, what's on a Belt or the ground, and thorns, Relics, finds and whose flag stands where a Camp was, which stay as last seen
 //   the Team's    its store of goods, what its Players ask each other for, what's inside its buildings, and its Players' Gear (which the other Team sees on a Champion in sight)
 //   the Player's  gold, XP, inventory, population, Rally points, what removing a building gives back, where they're going,
 //                 and their army's upgrades (which everyone sees on a Unit in sight)
@@ -72,6 +72,8 @@ export type Seen = {
   under?: UnderNow[]
   /** A Camp's monster in a match with Roles, which is stronger than a wave's. */
   tough?: true
+  /** One that stays cleared: times the damage and XP of its kind. Told by where it is. */
+  times?: { damage: number; xp: number }
   /** Champions only. */
   gear?: GearId[]
   /** Champions only: strong Relics it carries. */
@@ -158,6 +160,9 @@ export type SeenRelic = { id: EntityId; kind: RelicKind; x: number; y: number; g
 /** A find, as last seen, as with a Relic. `count` is of its goods, and 0 for a boost. */
 export type SeenFind = { id: EntityId; holds: FindHolds; count: number; big: boolean; x: number; y: number; inSight: boolean; grab: { team: TeamId; since: number } | null }
 
+/** Where a Camp was cleared for good, as last seen: whose it is, and how far a Team is with taking it, in ticks, if it's in sight. */
+export type SeenFlag = { tile: number; x: number; y: number; big: boolean; owner: TeamId | null; inSight: boolean; taking: { team: TeamId; done: number } | null }
+
 export type View = {
   tick: number
   test: CombatTest
@@ -181,6 +186,8 @@ export type View = {
     gear: Held[]
     gearReady: Partial<Record<GearWait, number>>
     recallReady: number
+    /** The tile of the flag its Champion is recalling to, or null. */
+    recallTo: number | null
     upgrades: Upgrades
     /** Strong Relics you carry. */
     relics: number
@@ -204,6 +211,8 @@ export type View = {
   wrecks: SeenWreck[]
   relics: SeenRelic[]
   finds: SeenFind[]
+  /** Null where Camps come back. */
+  flags: SeenFlag[] | null
   /** Where the next big find lands, and the tick, for the last while before it does. Both Teams are told. */
   bigFind: { x: number; y: number; landsAt: number } | null
   /** The oldest first. */
@@ -286,6 +295,11 @@ export function viewFor(world: World, id: PlayerId): View {
     finds.push({ id: find, holds, count, big, ...rounded({ x, y }), inSight, grab: grab ? { team: grab.team, since: grab.since } : null })
   }
   finds.sort((a, b) => a.id - b.id)
+  const flags = world.ownCamps ? [...team.knownFlags].map(([tile, { x, y, big, owner }]): SeenFlag => {
+    const inSight = canSeePoint(map, team, { x, y })
+    const taking = inSight ? world.flags.find((it) => it.tile === tile)?.taking : null
+    return { tile, ...rounded({ x, y }), big, owner, inSight, taking: taking ? { ...taking } : null }
+  }).sort((a, b) => a.tile - b.tile) : null
   const next = bigNews(world)
 
   const champion = championOf(world, id)
@@ -312,6 +326,7 @@ export function viewFor(world: World, id: PlayerId): View {
       gear: player.gear.map((held) => ({ ...held })),
       gearReady: { ...player.gearReady },
       recallReady: player.recallReady,
+      recallTo: task?.do === 'recall' ? task.flag : null,
       upgrades: { ...player.upgrades },
       relics: player.relics,
       abilities: { ...player.abilities },
@@ -345,6 +360,7 @@ export function viewFor(world: World, id: PlayerId): View {
     wrecks,
     relics,
     finds,
+    flags,
     bigFind: next && { ...rounded(next), landsAt: next.landsAt },
     requests: team.requests.map((it) => ({
       id: it.id, need: it.need, missing: missingOf(world, team, it), asks: asksOf(world, it),
@@ -415,6 +431,7 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
   }
   if (entity.shape === 'body') {
     if (entity.tough) seen.tough = true
+    if (entity.times.damage !== 1 || entity.times.xp !== 1) seen.times = { ...entity.times }
     if (withRoles(world)) {
       const { under } = entity
       const marked = under.marked[to.id] > world.tick || (team === to.id && under.marked[(1 - to.id) as TeamId] > world.tick)

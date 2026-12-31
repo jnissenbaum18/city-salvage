@@ -21,6 +21,7 @@ import { areaCentre, createTerrain, tileCount, worldSize, type Terrain } from '.
 import type { GameMap, Land } from './map/types.ts'
 import { createRandom } from './random.ts'
 import { standInRows } from './shared/formation.ts'
+import { easyFirst } from './shared/camps.ts'
 import { areasOf, landOf, landTiles, mapWith, NO_THORNS, startOf } from './shared/land.ts'
 import { priced, type Price } from './shared/prices.ts'
 import type { Ask, Want } from './shared/requests.ts'
@@ -69,7 +70,8 @@ export type Task =
   /** Going to a Relic's chest and opening it. `told` once its Player knows that somebody else is at it. */
   | { do: 'open'; relic: EntityId; told: boolean }
   /** A Hero's Champion on its way home by standing still: systems/recall.ts. */
-  | { do: 'recall'; to: EntityId; since: number }
+  /** To its Core, or to the flag on this tile. */
+  | { do: 'recall'; flag: number | null; since: number }
 
 /** How it was last sent to stand in rows. `to` and `from` are that Order's, or null once it has no place of its own there. */
 export type Rows = { march: number; ahead: Point; to: Point | null; from?: Point }
@@ -147,6 +149,8 @@ export type Body = OnMap & {
   tough: boolean
   /** The crossing it guards, or null. */
   gate: Gate | null
+  /** A Camp's or a crossing's that stays cleared: times the damage and the XP of its kind (content/camps.ts). */
+  times: { damage: number; xp: number }
 }
 
 /** The tick each of the Army's abilities is over for it (content/army-abilities.ts). */
@@ -331,6 +335,8 @@ export type Team = {
   knownRelics: Map<EntityId, KnownRelic>
   /** And each find. */
   knownFinds: Map<EntityId, KnownFind>
+  /** And each flag, by its tile. */
+  knownFlags: Map<number, KnownFlag>
   /** Until this tick it hits harder, for the big monster. */
   buffUntil: number
   /** And until this one, harder still against buildings. */
@@ -446,6 +452,8 @@ export type Happening =
   | { type: 'healed'; at: Point; team: TeamId }
   /** A chest opened, or the opening of one cancelled, or a strong one put into the Core. */
   | { type: 'relic'; what: 'opened' | 'cancelled' | 'home'; kind: RelicKind; at: Point; team: TeamId }
+  /** One went up where a Camp was cleared, or somebody of this Team begins to take one, or has. */
+  | { type: 'flag'; what: 'up' | 'taking' | 'taken'; big: boolean; at: Point; team: TeamId }
   /** Given up, or gone from here, or come out there. */
   | { type: 'recall'; what: 'cancelled' | 'left' | 'arrived'; at: Point; team: TeamId }
   /** Taken, or some of it. */
@@ -460,13 +468,22 @@ export type Witnessed =
 /** The big monster. Both Teams are always told when it comes and who last killed it. */
 export type BigMonster = { id: EntityId | null; backAt: number; fallen: number; lastKilledBy: TeamId | null }
 
-export type CampState = { at: Point; kind: CampKind; forward: number; monsters: EntityId[]; backAt: number | null }
+export type CampState = { at: Point; kind: CampKind; forward: number; monsters: EntityId[]; backAt: number | null; last?: LastKill }
+/** The Teams whose kills there were the last, and the tick of those. */
+export type LastKill = { tick: number; teams: TeamId[] }
+
+/**
+ * Where a Camp was cleared for good, or a crossing opened, which is a big one (systems/flags.ts). `tile` is the one it stands on, and
+ * `taking` counts the ticks that a Team has stood there alone.
+ */
+export type Flag = Point & { tile: number; big: boolean; owner: TeamId | null; taking: { team: TeamId; done: number } | null; warnedAt: number }
+export type KnownFlag = Pick<Flag, 'x' | 'y' | 'big' | 'owner'>
 
 /**
  * A crossing that's still shut: nobody of either Team gets over its `tiles`, in order, until all of `guards` have fallen. Then it's open for
  * good. `backAt` is when the fallen come back if nobody disturbs the rest.
  */
-export type Gate = { at: Point; tiles: readonly number[]; forward: number; guards: EntityId[]; backAt: number | null }
+export type Gate = { at: Point; tiles: readonly number[]; forward: number; guards: EntityId[]; backAt: number | null; last?: LastKill }
 
 /** A Relic on the map, in its chest. `guarded` while its Camp hasn't been cleared: nobody can open it until then. It has a new id each time it's put down. */
 export type Relic = Point & { id: EntityId; kind: RelicKind; guarded: boolean; opening: Opening | null }
@@ -499,6 +516,9 @@ export type World = {
   camps: CampState[]
   /** Only those still shut. None on a map without rivers and mountains. */
   gates: Gate[]
+  /** With Roles, on a map with crossings, a cleared Camp stays cleared and belongs to a Team. */
+  ownCamps: boolean
+  flags: Flag[]
   relics: Relic[]
   finds: Find[]
   /** The tick the next pair of finds comes. */
@@ -558,6 +578,7 @@ export function createWorld(
       relics: 0,
       knownRelics: new Map(),
       knownFinds: new Map(),
+      knownFlags: new Map(),
       buffUntil: 0,
       breakingUntil: 0,
       goods: eachGood((good) => TUNING.start.goods[good] * more),
@@ -586,7 +607,7 @@ export function createWorld(
     standing: new Array<Building | null>(tileCount(map)).fill(null),
     lying: new Map(),
     wrecks: new Map(),
-    camps: [], gates: [], relics: [], finds: [], heals: [],
+    camps: [], gates: [], ownCamps: shutOff && setup.some(({ role }) => role != null), flags: [], relics: [], finds: [], heals: [],
     nextFinds: ticks(FINDS.every), bigFind: { landsAt: ticks(shutOff ? TUNING.gates.firstBigFind : FINDS.big.every), side: secret() % 2 ? 1 : -1, at: null },
     bigMonster: { id: null, backAt: ticks(shutOff ? TUNING.gates.firstBigMonster : TUNING.bigMonster.first), fallen: 0, lastKilledBy: null },
     waves: { nextAt: ticks(WAVES.first), sent: 0 },
@@ -639,6 +660,7 @@ export function createWorld(
 
   if (test !== 'off') setUpCombatTest(world)
 
+  if (world.ownCamps) easyFirst(map)
   for (const camp of map.camps) {
     const at = areaCentre(map, { x: camp.x, y: camp.y, w: 1, h: 1 })
     world.camps.push({ at, kind: camp.kind, forward: at.x < middle ? 1 : -1, monsters: [], backAt: null })
@@ -757,6 +779,7 @@ export function addBody(world: World, kind: BodyKind, team: Side, owner: PlayerI
     wave: null,
     tough: false,
     gate: null,
+    times: { damage: 1, xp: 1 },
   }
   world.entities.set(body.id, body)
   if (team !== null && maxHealth === undefined) refreshHealth(world, [body])
@@ -879,7 +902,7 @@ export function refreshGround(world: World, team: Team): void {
 }
 
 /** Marks every tile whose centre is inside this radius as explored, and as in sight if asked: then mountains hide what's behind them. */
-export function explore(map: GameMap, team: Team, at: Point, radius: number, inSight = false): void {
+export function explore(map: GameMap, team: Pick<Team, 'visible' | 'explored'>, at: Point, radius: number, inSight = false): void {
   const size = map.tile
   const right = Math.min(map.width - 1, Math.floor((at.x + radius) / size))
   const bottom = Math.min(map.height - 1, Math.floor((at.y + radius) / size))

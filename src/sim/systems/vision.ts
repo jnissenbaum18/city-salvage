@@ -8,6 +8,7 @@ import { inMap, tileIndex } from '../map/terrain.ts'
 import { isBarrier, isNode, mapWith } from '../shared/land.ts'
 import { indexOf, tilesOf } from '../shared/tiles.ts'
 import { explore, findLand, footprint, refreshGround, remember, type Team, type World } from '../world.ts'
+import { flagsSee, noticeFlags } from './flags.ts'
 import { noticeFinds } from './finds.ts'
 import { goOn, reroute } from './movement.ts'
 import { noticeRelics } from './relics.ts'
@@ -17,6 +18,7 @@ export function tickVision(world: World): void {
   for (const team of TEAMS) world.teams[team].visible.fill(0)
   for (const entity of world.entities.values())
     if (entity.team !== null) explore(world.map, world.teams[entity.team], entity, sightOf(world, entity), true)
+  flagsSee(world)
   for (const team of TEAMS) updateMemory(world, world.teams[team])
 }
 
@@ -53,6 +55,7 @@ export function canSeePoint(grid: Grid, team: Team, { x, y }: Point): boolean {
 function updateMemory(world: World, team: Team): void {
   noticeRelics(world, team)
   noticeFinds(world, team)
+  noticeFlags(world, team)
   // all of it is in the way but a Camp, which is only a place
   let learned = findLand(world, team).some(({ is }) => isBarrier(is) || isNode(is))
   let changed = learned

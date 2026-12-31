@@ -39,7 +39,7 @@ export function numbersOf(view: View, it: Seen): Numbers {
   const strong = strongFrom(view, it)
   const monster = it.team === null && stats.shape === 'body'
   return {
-    damage: monster ? monsterDamage(it.kind as BodyKind, view.tick / TICKS_PER_SECOND, view.bigMonster.fallen, it.tough === true) : damageBy(strong),
+    damage: monster ? monsterDamage(it.kind as BodyKind, view.tick / TICKS_PER_SECOND, view.bigMonster.fallen, it.tough === true) * (it.times?.damage ?? 1) : damageBy(strong),
     every: (stats.attack?.cooldown ?? 0) / rateBy(strong),
     reach: reachBy(strong),
     speed: speedBy(strong),
@@ -207,7 +207,7 @@ export function patchOf(map: GameMap, { tile, is }: Spot): ReadonlySet<number> {
 }
 
 /** What beating these guards pays your Team. */
-export function guardsWorth(members: readonly BodyKind[]): Worth {
-  const each = members.map(worthOf)
+export function guardsWorth(members: readonly BodyKind[], xpTimes = 1): Worth {
+  const each = members.map((kind) => worthOf(kind, xpTimes))
   return { gold: each.reduce((sum, { gold }) => sum + gold, 0), xp: each.reduce((sum, { xp }) => sum + xp, 0) }
 }

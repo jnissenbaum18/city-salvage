@@ -33,6 +33,8 @@ export type TeamMind = {
   relicsLeft: Map<EntityId, number>
   /** And by find. */
   findsLeft: Map<EntityId, number>
+  /** And by the tile of a flag. */
+  flagsLeft: Map<number, number>
   /** The crossings its Team has seen shut, and where it can walk to (gates.ts). */
   gates: KnownGate[]
   reach: Reach | null
@@ -40,7 +42,7 @@ export type TeamMind = {
   lead: PlayerId | null
 }
 
-export const createTeamMind = (): TeamMind => ({ war: null, wars: 0, lastSeen: new Map(), camps: new Map(), looks: new Map(), hopeless: new Set(), keptClear: null, clearFor: -1, relicsLeft: new Map(), findsLeft: new Map(), gates: [], reach: null, lead: null })
+export const createTeamMind = (): TeamMind => ({ war: null, wars: 0, lastSeen: new Map(), camps: new Map(), looks: new Map(), hopeless: new Set(), keptClear: null, clearFor: -1, relicsLeft: new Map(), findsLeft: new Map(), flagsLeft: new Map(), gates: [], reach: null, lead: null })
 
 export type Mind = {
   id: PlayerId
@@ -102,6 +104,8 @@ export type Mind = {
   /** The Relic it's after, and since when. */
   relic: { id: EntityId; since: number; opens: boolean } | null
   find: { id: EntityId; since: number } | null
+  /** The flags its Champion and its army are after. */
+  flags: Record<'champion' | 'army', { tile: number; since: number } | null>
   /** The place a teammate asked to have defended or attacked that it's on, and whether its army has been sent. */
   helping: { id: number; at: Point; since: number; set: boolean; /** Then all of the army goes, and siege engines if there's something for them. */ attack: 'units' | 'all' | null } | null
 }
@@ -141,6 +145,7 @@ export function createMind(id: PlayerId, random: Random, lean: Branch, pace: num
     scoutAt: AI.champion.scoutEvery,
     relic: null,
     find: null,
+    flags: { champion: null, army: null },
     helping: null,
   }
 }

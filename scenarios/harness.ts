@@ -63,6 +63,8 @@ export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed 
   world.map.mountains = []
   world.map.rivers = []
   noGates(world)
+  // no crossings, so Camps are as they are on any open map
+  world.ownCamps = false
   world.map.nodes = []
   world.camps = []
   world.relics = []

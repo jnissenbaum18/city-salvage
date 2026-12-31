@@ -16,6 +16,7 @@ import { fromHome } from './atlas.ts'
 import { siegeToCome } from './base.ts'
 import { legTo, monsterAt } from './route.ts'
 import { sendScout } from './scout.ts'
+import { AT_FLAG, flagToTake, goesFor, isEmpty, levelsMore, strongerBy } from './camps.ts'
 import { breaksBases, isChampion, useAbilities, useGear } from './heroes.ts'
 import { placeToLook } from './explore.ts'
 import { form, formOuting } from './formations.ts'
@@ -363,6 +364,13 @@ export function commandArmy(whole: Look): void {
     send({ type: 'attackMove', to: caught, units: outing.filter((unit) => !breaksBases(unit)).map((unit) => unit.id) })
     return
   }
+  const flag = strict && !mind.monster && !mind.opening ? flagToTake(look, outing[0]!, AI.flags.army) : null
+  const already = mind.flags.army?.tile === flag?.tile
+  if (goesFor(look, 'army', flag)) {
+    const going = already ? outing.filter((unit) => look.idle(unit) && distance(unit, flag!) > AT_FLAG * 2) : outing
+    if (going.length) send({ type: 'attackMove', to: { x: flag!.x, y: flag!.y }, units: going.map((unit) => unit.id) })
+    return
+  }
   // what it finds on the way changes the way
   const found = known.map.camps.length + team.gates.length
   const turns = strict && found !== mind.found
@@ -443,6 +451,12 @@ export function commandChampion(look: Look): void {
   if (!mind.opensAlone) {
     if (takesRelics(known.me.role) && seekRelic(look)) return
     if (seekFind(look)) return
+    const flag = staysHome(look) ? null : flagToTake(look, champion, AI.flags.champion)
+    // whoever is fighting there goes first
+    if (goesFor(look, 'champion', flag) && !enemies.some((it) => distance(it, champion) < rules.nearby)) {
+      goTo(you.destination, champion, flag!, AT_FLAG, (to) => send({ type: 'attackMove', to }))
+      return
+    }
   }
   const builders = view.entities.some((it) => it.team === you.team && it.kind === 'builder')
   const fighting = enemies.some((it) => distance(it, champion) < rules.nearby)
@@ -503,7 +517,7 @@ export function commandChampion(look: Look): void {
       if (distance(champion!, { x: world.width / 2, y: world.height / 2 }) < rules.nearby) mind.scoutAt = seconds + rules.scoutEvery
       else return { x: world.width / 2, y: world.height / 2 }
     }
-    const camp = campToHunt(look, champion!, (kind) => championTakes(look, kind))
+    const camp = campToHunt(look, champion!, (kind, it) => championTakes(look, kind, it))
     const unseen = placeToLook(look, champion!)
     if (camp && unseen) return distance(camp, champion!) < distance(unseen, champion!) ? camp : unseen
     return camp ?? unseen ?? you.rally
@@ -511,9 +525,10 @@ export function commandChampion(look: Look): void {
 }
 
 /** How strong an army has to be to clear it by itself. */
-export function armyFor({ known, seconds }: Look, kind: Camp['kind']): number {
+export function armyFor(look: Look, kind: Camp['kind'], camp: Camp | null = null): number {
+  const { known, seconds } = look
   if (known.me.role === null) return kind === 'brute' ? AI.roles.bruteWith : 0
-  return AI.demigod.armyHunts[kind] * grownBy(seconds, true)
+  return AI.demigod.armyHunts[kind] * grownBy(seconds, true) * strongerBy(look, camp)
 }
 
 /** Whether an army this strong beats the big monster, with a Hero of its Team who is up: without one it never does. */
@@ -525,13 +540,13 @@ function beatsBig({ known, mind }: Look, strength: number): boolean {
 }
 
 /** Whether its Champion does. */
-export function championTakes({ known }: Look, kind: Camp['kind']): boolean {
-  const { level, role } = known.me
-  return role === null ? kind !== 'brute' || level >= AI.champion.bruteFromLevel : level >= AI.demigod.huntsFrom[kind]
+export function championTakes(look: Look, kind: Camp['kind'], camp: Camp | null = null): boolean {
+  const { level, role } = look.known.me
+  return role === null ? kind !== 'brute' || level >= AI.champion.bruteFromLevel : level >= AI.demigod.huntsFrom[kind] + levelsMore(look, camp)
 }
 
 /** The nearest Camp it has found on its side that may have monsters. */
-function campToHunt(look: Look, from: Point, takes: (kind: Camp['kind']) => boolean): Point | null {
+function campToHunt(look: Look, from: Point, takes: (kind: Camp['kind'], camp: Camp) => boolean): Point | null {
   const { mind, known, atlas, seconds } = look
   const { map, view } = known
   const { forward } = atlas
@@ -550,8 +565,8 @@ function campToHunt(look: Look, from: Point, takes: (kind: Camp['kind']) => bool
     const monsters = distance(from, at) > AI.champion.atPlace && view.entities.some((it) => it.team === null && distance(it, at) < TUNING.monsters.leash && nearest(it))
     if (!monsters && known.canSee(index)) mind.team.camps.set(index, seconds + TUNING.monsters.campBack)
     else if (monsters) mind.team.camps.delete(index)
-    if ((mind.team.camps.get(index) ?? 0) > seconds) return
-    if (!takes(camp.kind) || !canGetTo(look, at) || byGuards(look, at)) return
+    if (isEmpty(look, camp)) return
+    if (!takes(camp.kind, camp) || !canGetTo(look, at) || byGuards(look, at)) return
     const away = distance(at, from)
     if (away > bestAway + SAME || (best && away >= bestAway - SAME && atlas.before(at, best) >= 0)) return
     best = at

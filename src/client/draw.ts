@@ -42,6 +42,7 @@ import { drawTraining } from './training.ts'
 import { dot, flag, label, shadow, stroke, type G } from './paint.ts'
 import { preview } from './placing.ts'
 import { drawHelp, drawHelpLines, drawHelpOnMinimap } from './request-marks.ts'
+import { drawFlags, drawFlagsOnMinimap } from './flag-marks.ts'
 import { drawRecalling } from './recall-marks.ts'
 import { drawCarriedRelic, drawChestMarks, drawChests, drawRelicsOnMinimap } from './relic-marks.ts'
 import type { Selection } from './selection.ts'
@@ -127,6 +128,7 @@ export function drawMatch(g: G, scene: Scene): void {
   drawLying(g, scene, onScreen)
   for (const zone of view.zones) if (onScreen(zone)) drawZone(g, zone, view, now)
 
+  drawFlags(g, known, now)
   drawChests(g, known, scene.viewAt, now)
   drawFinds(g, known, scene.viewAt, now)
   orders.ground(g, scene)
@@ -572,6 +574,7 @@ export function drawMinimap(g: G, scene: Scene): void {
   // bright over the fog, and only as big as what's been seen of it
   for (const node of map.nodes) drawNodeMark(g, node.kind, node.x * map.tile * scale, node.y * map.tile * scale, node.w * map.tile * scale, node.h * map.tile * scale)
   drawThornsOnMinimap(g, known, scale)
+  drawFlagsOnMinimap(g, known, scale, scene.now)
   for (const thing of [...view.remembered, ...view.entities]) {
     const stats = kindOf(thing.kind)
     g.fillStyle = sideLook(thing.team).color
