@@ -249,7 +249,8 @@ export const movement: Scenarios = {
       for (const to of targets) {
         match.send(BLUE, { type: 'move', to })
         match.tick()
-        for (let i = 0; i < 90 * TICKS_PER_SECOND && it.destination; i++) {
+        // from one end of the bigger map to the other, by way of the crossings
+        for (let i = 0; i < 150 * TICKS_PER_SECOND && it.destination; i++) {
           match.tick()
           if (!canStand(world.terrain, it, radius)) throw new Error(`inside rock on map ${seed}`)
         }

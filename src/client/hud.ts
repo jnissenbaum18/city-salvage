@@ -5,12 +5,12 @@ import { ITEM_NAMES } from '../sim/content/items.ts'
 import { buildingOf, kindOf } from '../sim/content/kinds.ts'
 import { inWordsOf } from '../sim/shared/roles.ts'
 import { BRANCH_NAMES, type Branch } from '../sim/content/talents.ts'
-import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
 import type { View } from '../sim/view.ts'
 import { createArmyPanel } from './army-panel.ts'
 import { createBags } from './bags.ts'
+import { bossNotes } from './boss-marks.ts'
 import type { Controls, Mode } from './controls.ts'
 import { createCrew } from './crew.ts'
 import { createPanel, el, find } from './dom.ts'
@@ -142,15 +142,7 @@ export function createHud({ controls, selection, send, again, lobby, changed, lo
       if (team !== view.you.team && view.teamLevels[team] > before.teamLevels[team]) say(`The other Team reached level ${view.teamLevels[team]}`, true)
     const coming = waveNote(before, view)
     if (coming) say(coming, true)
-    const monster = view.bigMonster
-    const was = before.bigMonster
-    const warnAt = monster.backAt - TUNING.bigMonster.warning * TICKS_PER_SECOND
-    if (!monster.here && before.tick < warnAt && view.tick >= warnAt) say('The big monster comes in 30s')
-    if (monster.here && !was.here) say('The big monster is in the middle', true)
-    if (monster.fallen > was.fallen && monster.lastKilledBy !== null) {
-      if (monster.lastKilledBy === view.you.team) say('You killed the big monster: more damage, to buildings most of all')
-      else say('The other Team killed the big monster: they hit harder, buildings most of all', true)
-    }
+    for (const { text, bad } of bossNotes(before, view)) say(text, bad)
   }
 
   function showEnd(view: View, host: boolean): void {
@@ -197,7 +189,7 @@ export function createHud({ controls, selection, send, again, lobby, changed, lo
       tipped(tile('point', () => {
         controls.toggleTree()
         changed()
-      }, sign('plus')), me.picks.length ? 'New talent' : 'Choose your first talent', () => [
+      }, sign('plus'), el('span', 'left', String(points))), me.picks.length ? 'New talent' : 'Choose your first talent', () => [
         el('span', '', me.picks.length || me.role ? `${points} point${points > 1 ? 's' : ''} to spend` : 'Engineer unlocks factories. Army and Hero help you fight'),
         doing('Click or Tab'),
       ]),

@@ -14,6 +14,8 @@ const BEYOND = '#131a24'
 export function createBackdrop() {
   const canvas = document.createElement('canvas')
   const g = canvas.getContext('2d', { alpha: false })!
+  /** What was painted last, in pixels of the whole ground. */
+  let seen: [number, number, number, number] | null = null
   let painted: { x: number; y: number; zoom: number; fog: number; land: Ground; version: number } | null = null
 
   function paint(land: Ground, fog: Fog, map: GameMap, zoom: number, x: number, y: number): void {
@@ -28,8 +30,12 @@ export function createBackdrop() {
     const wide = Math.min(world.width, (canvas.width - x - MARGIN) / zoom) - left
     const high = Math.min(world.height * SLANT, (canvas.height - y - MARGIN) / zoom) - top
     if (wide <= 0 || high <= 0) return
-    for (const [from, across, down] of [[land.canvas, land.canvas.width / world.width, land.canvas.height / (world.height * SLANT)], [fog.canvas, fog.canvas.width / world.width, fog.canvas.height / (world.height * SLANT)]] as const)
-      g.drawImage(from, left * across, top * down, wide * across, high * down, left, top, wide, high)
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    land.draw(g, x + MARGIN, y + MARGIN, zoom, left, top, left + wide, top + high)
+    g.setTransform(zoom, 0, 0, zoom, x + MARGIN, y + MARGIN)
+    const [across, down] = [fog.canvas.width / world.width, fog.canvas.height / (world.height * SLANT)]
+    g.drawImage(fog.canvas, left * across, top * down, wide * across, high * down, left, top, wide, high)
+    seen = [left, top, left + wide, top + high]
     painted = { x, y, zoom, fog: fog.version(), land, version: land.version() }
   }
 
@@ -47,6 +53,7 @@ export function createBackdrop() {
     }
     if (!painted || painted.land !== land || painted.version !== land.version() || painted.zoom !== camera.zoom || painted.fog !== fog.version() || Math.abs(x - painted.x) > MARGIN || Math.abs(y - painted.y) > MARGIN)
       paint(land, fog, map, camera.zoom, x, y)
+    else if (seen) land.ahead(...seen)
     to.setTransform(1, 0, 0, 1, 0, 0)
     if (painted) to.drawImage(canvas, x - painted.x - MARGIN, y - painted.y - MARGIN)
     else {

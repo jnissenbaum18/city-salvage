@@ -3,11 +3,13 @@
 
 import { distance, type Point } from '../sim/basics.ts'
 import { SHOP } from '../sim/content/gear.ts'
-import { RELICS } from '../sim/content/relics.ts'
+import { isBossKind } from '../sim/content/kinds.ts'
 import { worldSize } from '../sim/map/shape.ts'
+import { levelsFor } from '../sim/shared/levels.ts'
 import { takesRelics } from '../sim/shared/roles.ts'
 import type { Seen, SeenRelic } from '../sim/view.ts'
 import { fromHome } from './atlas.ts'
+import { byGuards, canGetTo } from './gates.ts'
 import { isChampion } from './heroes.ts'
 import { populationOf, staysHome, type Look } from './mind.ts'
 import { AI } from './tuning.ts'
@@ -27,52 +29,76 @@ export function goTo(going: Point | null, from: Point, to: Point, within: number
   if (distance(from, to) > within && (!going || distance(going, to) > RULES.near)) send({ x: to.x, y: to.y })
 }
 
-/** What each side has near a place: a Champion counts as a few Units. */
-export function outnumbered({ known, enemies }: Look, at: Point): boolean {
-  const weight = (it: Seen): number => (isChampion(it) ? RULES.championCounts : populationOf(it))
+/** How many Units a Champion counts as. With Roles it's many more, and more with each Level. */
+export function championWorth({ view }: Look['known'], it: Seen): number {
+  const owner = view.players.find((player) => player.id === it.owner)
+  if (owner?.role !== 'hero') return RULES.championCounts
+  const { first, last } = AI.demigod.worth
+  return (first + ((last - first) * (owner.level - 1)) / Math.max(1, levelsFor(owner.role).most - 1)) * (it.health / it.maxHealth)
+}
+
+/** What each side has near a place. `from` is where its own are now. */
+export function outnumbered({ known, enemies }: Look, at: Point, from: Point | null = known.champion): boolean {
+  const weight = (it: Seen): number => (isChampion(it) ? championWorth(known, it) : populationOf(it))
   const total = (things: readonly Seen[], round: Point): number => things.reduce((sum, it) => (distance(it, round) < RULES.around ? sum + weight(it) : sum), 0)
   const ours = known.view.entities.filter((it) => it.team === known.view.you.team)
-  return total(enemies, at) > Math.max(total(ours, known.champion!), total(ours, at)) + RULES.dares
+  return total(enemies, at) > Math.max(from ? total(ours, from) : 0, total(ours, at)) + RULES.dares
 }
 
 /** Whether it's gone after a carrier or a Relic. */
 export function seekRelic(look: Look): boolean {
   const { known, enemies, send, mind, seconds } = look
-  const { champion, view } = known
+  const { champion } = known
   if (!champion) return false
   const thief = enemies.find((it) => (it.relics ?? 0) > 0 && distance(it, champion) < RULES.chase)
   if (thief && !outnumbered(look, thief)) {
     send({ type: 'attack', target: thief.id })
     return true
   }
-  if (staysHome(look) || view.you.gear.length + view.you.relics >= SHOP.holds) return false
+  if (staysHome(look)) return false
   const relic = worthGoing(look, champion)
   if (!relic) {
     mind.relic = null
     return false
   }
-  if (mind.relic?.id !== relic.id) mind.relic = { id: relic.id, since: seconds }
+  if (mind.relic?.id !== relic.id) mind.relic = { id: relic.id, since: seconds, opens: false }
   // shut off, or somebody is always in the way
   if (seconds - mind.relic.since > RULES.giveUpAfter) mind.team.relicsLeft.set(relic.id, seconds + RULES.leaveFor)
-  if (relic.guarded) {
-    if (look.idle(champion)) send({ type: 'attackMove', to: { x: relic.x, y: relic.y } })
-  } else goTo(view.you.destination, champion, relic, RELICS.reach / 2, (to) => send({ type: 'move', to }))
+  if (relic.guarded || !isCalm(look, relic)) {
+    if (mind.relic.opens || look.idle(champion)) send({ type: 'attackMove', to: { x: relic.x, y: relic.y } })
+    mind.relic.opens = false
+    return true
+  }
+  // while it's at it, being told again changes nothing, and after being cancelled it starts again
+  if (!mind.relic.opens || look.idle(champion)) send({ type: 'open', target: relic.id })
+  mind.relic.opens = true
   return true
 }
+
+/** Whether nobody near would cancel it. */
+const isCalm = ({ known, enemies }: Look, at: Point): boolean =>
+  !enemies.some((it) => distance(it, at) < RULES.calm) && !known.view.entities.some((it) => it.team === null && distance(it, at) < RULES.monstersWithin)
+
+/** The strong one needs a place. A weak one is kept for whoever has none. */
+const hasPlace = (relic: SeenRelic, gear: number, relics: number): boolean => relic.kind === 'weak' || gear + relics < SHOP.holds
 
 function worthGoing(look: Look, champion: Seen): SeenRelic | null {
   const { known, atlas, mind, seconds } = look
   const { view } = known
   const middle = worldSize(known.map).width / 2
   const mates = view.players.filter((player) => player.team === view.you.team && player.id !== view.you.player && (player.ai || !player.connected) && takesRelics(player.role))
-    .flatMap((player) => view.entities.find((it) => it.owner === player.id && isChampion(it) && (it.gear?.length ?? 0) + (it.relics ?? 0) < SHOP.holds) ?? [])
+    .flatMap((player) => view.entities.find((it) => it.owner === player.id && isChampion(it)) ?? [])
   let best: SeenRelic | null = null
   for (const relic of view.relics) {
     const away = distance(relic, champion)
     if ((mind.team.relicsLeft.get(relic.id) ?? 0) > seconds) continue
     // the other side's weak one is theirs to fetch
     if (relic.kind === 'weak' && (relic.x - middle) * atlas.forward > 0) continue
-    if (mates.some((mate) => distance(mate, relic) < away - SAME || (distance(mate, relic) <= away + SAME && atlas.before(mate, champion) < 0))) continue
+    if (!canGetTo(look, relic) || byGuards(look, relic)) continue
+    if (!hasPlace(relic, view.you.gear.length, view.you.relics)) continue
+    // the big monster is no fight for one
+    if (view.entities.some((it) => isBossKind(it.kind) && distance(it, relic) < RULES.around)) continue
+    if (mates.some((mate) => hasPlace(relic, mate.gear?.length ?? 0, mate.relics ?? 0) && (distance(mate, relic) < away - SAME || (distance(mate, relic) <= away + SAME && atlas.before(mate, champion) < 0)))) continue
     if (outnumbered(look, relic)) continue
     if (best && (best.kind === relic.kind ? distance(best, champion) <= away + SAME : best.kind === 'strong')) continue
     best = relic

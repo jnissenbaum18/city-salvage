@@ -1,7 +1,7 @@
 // A computer player's base: what to build, train and buy.
 
 import { distance, ticks, type Point } from '../sim/basics.ts'
-import { GOODS, type Item } from '../sim/content/items.ts'
+import { GOODS, type Good, type Item } from '../sim/content/items.ts'
 import { BUILDING_KINDS, bodyOf, buildingOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import type { HeroKind } from '../sim/content/heroes.ts'
 import { BRANCHES, stepsOf, talentOf, type Branch, type Talent } from '../sim/content/talents.ts'
@@ -48,7 +48,7 @@ export function buyTalents({ mind, known, send, enemies }: Look): void {
     }
     const step = stepsOf(hero, branch, role)[nextStep(hero, bought, branch, role)]!
     if (step.points > points) return
-    const talent = choose(step.options, known.view.players.filter((p) => p.team !== known.view.you.team).flatMap((p) => p.picks), enemies.length, mind.random.next())
+    const talent = role === 'army' && siegeOf(step.options) || choose(step.options, known.view.players.filter((p) => p.team !== known.view.you.team).flatMap((p) => p.picks), enemies.length, mind.random.next())
     send({ type: 'talent', talent: talent.id })
     bought.push(talent.id)
     points -= step.points
@@ -59,6 +59,9 @@ function canBuyNext(hero: HeroKind, picks: Picks, points: number, branch: Branch
   const step = stepsOf(hero, branch, role)[nextStep(hero, picks, branch, role)]
   return step !== undefined && step.options.some((talent) => whyNotBuy(hero, picks, points, talent.id, role) === null)
 }
+
+/** With Roles, nobody else on its Team can have siege engines. */
+const siegeOf = (options: readonly Talent[]): Talent | undefined => options.find(({ id }) => WANTED.some(({ kind }) => bodyOf(kind).needs === id && bodyOf(kind).prefers === 'buildings'))
 
 /** It answers what the other Team has, and otherwise it's chance. */
 function choose(options: readonly Talent[], theirs: readonly string[], enemiesSeen: number, chance: number): Talent {
@@ -392,7 +395,7 @@ const WANTED: readonly { kind: BodyKind; share: number; least: number }[] = [
 const spareOf = ({ lean }: Look['mind']): number => (lean === 'hero' ? AI.shop.spareAsHero : AI.shop.spare)
 
 /** Whether what it holds leaves no place to make its next piece in. */
-const isFull = ({ held, relics, opened }: Shopper, next: GearId): boolean => whyNoPlace(held, relics - dealFor(held, next, opened, relics).uses.length) !== null
+const isFull = ({ held, relics, opened }: Shopper, next: GearId): boolean => whyNoPlace(held, relics - dealFor(held, next, opened).uses.length) !== null
 
 /**
  * What it would do at the Shop next: buy the next part of the top Gear suggested for its hero, as the Shop points out to anyone.
@@ -422,7 +425,7 @@ export function buyAtShop(look: Look, saving: Price | null): Price | null {
   const next = nextToward(shopper, goal)
   // more gold makes no place
   if (isFull(shopper, next)) return null
-  const { price } = dealFor(shopper.held, next, shopper.opened, shopper.relics)
+  const { price } = dealFor(shopper.held, next, shopper.opened)
   // without the goods, more gold wouldn't help
   return GOODS.some((good) => shopper.goods[good] < price[good]) ? null : priced({ gold: price.gold + spareOf(look.mind) })
 }
@@ -448,6 +451,11 @@ export function trainBuilders({ known, send }: Look): void {
 }
 
 /** Trains with what isn't being saved. */
+/** The siege engine it can make, once there are the parts for one. */
+export function siegeToCome(picks: Picks, goods: Record<Good, number>): BodyKind | null {
+  return WANTED.find(({ kind }) => bodyOf(kind).prefers === 'buildings' && !whyUntrainable(picks, kind, 'army') && !whyShort(Infinity, goods, priceOf(picks, kind)))?.kind ?? null
+}
+
 export function trainUnits({ known, seconds, send, army }: Look, saving: Price | null): void {
   const { you, base } = known.view
   const barracks = known.buildings.filter((it) => it.kind === 'barracks' && trainsAt(known.me, it))
@@ -472,7 +480,13 @@ export function trainUnits({ known, seconds, send, army }: Look, saving: Price |
     const at = open ?? (core && !queue(core).some((job) => job.kind === kind) ? core : null)
     if (!at) continue
     const price = priceOf(known.me.picks, kind, you.upgrades)
-    if (whyShort(you.gold, base, price)) continue
+    if (whyShort(you.gold, base, price)) {
+      // with Roles there's nobody else to break a base, so once the goods are there it saves up for what does
+      const { attack } = bodyOf(kind)
+      if (known.me.role === 'army' && attack && (attack.againstBuildings ?? 1) > 1 && !whyShort(Infinity, base, price) && army.length >= AI.army.siegeWith
+        && army.filter((unit) => unit.kind === kind).length < army.length * AI.strictArmy.breakers) return
+      continue
+    }
     if (you.population >= minimum && (you.gold - price.gold < keep.gold || GOODS.some((good) => price[good] > 0 && base[good] - price[good] < keep[good])))
       continue
     send({ type: 'train', kind, at: at.id })

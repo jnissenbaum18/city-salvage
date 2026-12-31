@@ -13,11 +13,14 @@ export type Changes = {
   wrecks?: View['wrecks']
   relics?: View['relics']
   finds?: View['finds']
+  flags?: View['flags']
   bigFind?: View['bigFind']
   requests?: View['requests']
+  signals?: View['signals']
   players?: View['players']
   teamLevels?: View['teamLevels']
   bigMonster?: View['bigMonster']
+  lord?: View['lord']
   wave?: View['wave']
   remembered?: View['remembered']
   bolts?: View['bolts']
@@ -37,6 +40,7 @@ export type Changes = {
   explored?: number[]
   /** What was found on the ground. It only ever adds. */
   land?: View['land']
+  thorns?: View['thorns']
 }
 
 export function changesBetween(before: View, after: View): Changes {
@@ -48,11 +52,14 @@ export function changesBetween(before: View, after: View): Changes {
   if (!alike(before.wrecks, after.wrecks)) changes.wrecks = after.wrecks
   if (!alike(before.relics, after.relics)) changes.relics = after.relics
   if (!alike(before.finds, after.finds)) changes.finds = after.finds
+  if (!alike(before.flags, after.flags)) changes.flags = after.flags
   if (!alike(before.bigFind, after.bigFind)) changes.bigFind = after.bigFind
   if (!alike(before.requests, after.requests)) changes.requests = after.requests
+  if (!alike(before.signals, after.signals)) changes.signals = after.signals
   if (!alike(before.lying, after.lying)) changes.lying = after.lying
   if (!alike(before.players, after.players)) changes.players = after.players
   if (!alike(before.bigMonster, after.bigMonster)) changes.bigMonster = after.bigMonster
+  if (!alike(before.lord, after.lord)) changes.lord = after.lord
   if (!alike(before.wave, after.wave)) changes.wave = after.wave
   if (!alike(before.teamLevels, after.teamLevels)) changes.teamLevels = after.teamLevels
   if (!alike(before.remembered, after.remembered)) changes.remembered = after.remembered
@@ -84,6 +91,7 @@ export function changesBetween(before: View, after: View): Changes {
   if (shown.length) changes.shown = shown
   if (hidden.length) changes.hidden = hidden
   if (explored.length) changes.explored = explored
+  if (before.thorns !== after.thorns && !alike(before.thorns, after.thorns)) changes.thorns = after.thorns
   if (before.land !== after.land) {
     const had = new Set(before.land.map(({ tile }) => tile))
     const land = after.land.filter(({ tile }) => !had.has(tile))
@@ -102,6 +110,7 @@ export function applyChanges(before: View, changes: Changes): View {
     you: changes.you ? { ...before.you, ...changes.you } : before.you,
     base: changes.base ? { ...before.base, ...changes.base } : before.base,
     bigMonster: changes.bigMonster ?? before.bigMonster,
+    lord: changes.lord ?? before.lord,
     wave: changes.wave ?? before.wave,
     players: changes.players ?? before.players,
     teamLevels: changes.teamLevels ?? before.teamLevels,
@@ -111,8 +120,10 @@ export function applyChanges(before: View, changes: Changes): View {
     wrecks: changes.wrecks ?? before.wrecks,
     relics: changes.relics ?? before.relics,
     finds: changes.finds ?? before.finds,
+    flags: changes.flags ?? before.flags,
     bigFind: changes.bigFind === undefined ? before.bigFind : changes.bigFind,
     requests: changes.requests ?? before.requests,
+    signals: changes.signals ?? before.signals,
     bolts: changes.bolts ?? before.bolts,
     meteors: changes.meteors ?? before.meteors,
     zones: changes.zones ?? before.zones,
@@ -122,6 +133,7 @@ export function applyChanges(before: View, changes: Changes): View {
     visible: edited(before.visible, changes.shown, changes.hidden),
     explored: edited(before.explored, changes.explored),
     land: changes.land ? [...before.land, ...changes.land].sort((a, b) => a.tile - b.tile) : before.land,
+    thorns: changes.thorns ?? before.thorns,
   }
 }
 

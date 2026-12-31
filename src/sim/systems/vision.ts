@@ -1,15 +1,16 @@
-// What each Team can see: a radius round everything it has, which nothing blocks (HANDOFF.md, "Fog of war").
-// A tile is seen when its centre is inside a radius. And what each Team has found on the ground, and remembers of the other's buildings.
+// What each Team can see: a radius round everything it has, which only mountains block (`shared/sight.ts`).
+// A tile is seen when its centre is inside a radius and no mountain is between. And what each Team has found on the ground, and remembers of the other's buildings.
 
 import { TEAMS, type Point } from '../basics.ts'
 import { buildingOf, type BuildingKind, type Kind } from '../content/kinds.ts'
 import type { Grid } from '../map/shape.ts'
 import { inMap, tileIndex } from '../map/terrain.ts'
-import { isNode } from '../shared/land.ts'
+import { isBarrier, isNode, mapWith } from '../shared/land.ts'
 import { indexOf, tilesOf } from '../shared/tiles.ts'
 import { explore, findLand, footprint, refreshGround, remember, type Team, type World } from '../world.ts'
+import { flagsSee, noticeFlags } from './flags.ts'
 import { noticeFinds } from './finds.ts'
-import { reroute } from './movement.ts'
+import { goOn, reroute } from './movement.ts'
 import { noticeRelics } from './relics.ts'
 import { isBuilt, lookOf, sightOf } from './stats.ts'
 
@@ -17,6 +18,7 @@ export function tickVision(world: World): void {
   for (const team of TEAMS) world.teams[team].visible.fill(0)
   for (const entity of world.entities.values())
     if (entity.team !== null) explore(world.map, world.teams[entity.team], entity, sightOf(world, entity), true)
+  flagsSee(world)
   for (const team of TEAMS) updateMemory(world, world.teams[team])
 }
 
@@ -53,9 +55,19 @@ export function canSeePoint(grid: Grid, team: Team, { x, y }: Point): boolean {
 function updateMemory(world: World, team: Team): void {
   noticeRelics(world, team)
   noticeFinds(world, team)
+  noticeFlags(world, team)
   // all of it is in the way but a Camp, which is only a place
-  let learned = findLand(world, team).some(({ is }) => is === 'rocks' || isNode(is))
+  let learned = findLand(world, team).some(({ is }) => isBarrier(is) || isNode(is))
   let changed = learned
+  let opened = false
+  const thorns = thornsSeen(world, team)
+  if (thorns !== team.thorns) {
+    changed = true
+    learned ||= thorns.some((tile) => !team.thorns.includes(tile))
+    opened = team.thorns.some((tile) => !thorns.includes(tile))
+    team.thorns = thorns
+    team.map = mapWith(world.map, team.id, team.land, thorns)
+  }
   for (const entity of world.entities.values()) {
     if (entity.shape !== 'building' || entity.team === team.id) continue
     const known = team.remembered.get(entity.id)
@@ -85,4 +97,13 @@ function updateMemory(world: World, team: Team): void {
   if (!changed) return
   refreshGround(world, team)
   if (learned) reroute(world, team.id)
+  if (opened) goOn(world, team.id)
+}
+
+/** Where it knows of thorns by now: what it last saw of each tile. The same list if nothing changed. */
+function thornsSeen(world: World, { visible, thorns }: Team): readonly number[] {
+  const standing = world.gates.flatMap(({ tiles }) => tiles)
+  const more = standing.filter((tile) => visible[tile] && !thorns.includes(tile))
+  const left = thorns.filter((tile) => !visible[tile] || standing.includes(tile))
+  return more.length === 0 && left.length === thorns.length ? thorns : [...left, ...more].sort((a, b) => a - b)
 }

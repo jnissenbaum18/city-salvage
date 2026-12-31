@@ -11,12 +11,13 @@ import type { Dev, DevAct, DevAnswer, DevSpeed, DevState, Setup } from '../../de
 import { allowed, numberAt, withNumbers, type Numbers } from '../../dev-numbers.ts'
 import { TEAMS, TICKS_PER_SECOND, ticks, type PlayerId, type Point } from '../../sim/basics.ts'
 import { GOODS } from '../../sim/content/items.ts'
-import { bodyOf, type BodyKind } from '../../sim/content/kinds.ts'
+import { bodyOf } from '../../sim/content/kinds.ts'
 import { matchFrom, type Match } from '../../sim/match.ts'
+import { guardTimes } from '../../sim/shared/strength.ts'
 import { refreshHealth } from '../../sim/systems/stats.ts'
 import { tickVision } from '../../sim/systems/vision.ts'
 import type { View } from '../../sim/view.ts'
-import type { Player, World } from '../../sim/world.ts'
+import type { Body, Player, World } from '../../sim/world.ts'
 import { actOn, attackFrom } from './acts.ts'
 import { createMeter } from './meter.ts'
 import { createPractice } from './practice.ts'
@@ -76,11 +77,11 @@ export function devMatch(world: World, play: (match: Match) => Match = (match) =
   }
 
   function tune(next: Numbers): void {
-    const healthOf = (kind: BodyKind, of: Numbers): number => withNumbers(of, () => bodyOf(kind).health)
+    const healthOf = ({ kind, tough }: Body, of: Numbers): number => withNumbers(of, () => bodyOf(kind).health * (tough ? guardTimes(kind).health : 1))
     for (const thing of world.entities.values()) {
       // a monster's health is worked out as it comes, so it grows by as much as its kind's does
       if (thing.shape !== 'body' || thing.team !== null) continue
-      const times = healthOf(thing.kind, next) / healthOf(thing.kind, numbers)
+      const times = healthOf(thing, next) / healthOf(thing, numbers)
       thing.maxHealth *= times
       thing.health *= times
     }

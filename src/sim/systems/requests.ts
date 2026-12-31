@@ -1,14 +1,14 @@
-// What teammates ask each other for: goods, gold, or defense of a place. One Team's requests are never told to the other (view.ts).
+// What teammates ask each other for: goods, gold, defense of a place, or an attack on one. One Team's requests are never told to the other (view.ts).
 
 import { distance, TEAMS, ticks, TICKS_PER_SECOND, type EntityId, type Point } from '../basics.ts'
 import { ITEM_NAMES } from '../content/items.ts'
 import { bodyOf, buildingOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { beltsThrough } from '../shared/belts.ts'
-import { askKey, canHelp, inAll, whyNotAsk, type Ask, type Need, type Purpose } from '../shared/requests.ts'
+import { answers, askKey, canHelp, inAll, isNeed, whyNotAsk, type Ask, type Need, type Purpose } from '../shared/requests.ts'
 import type { LineWorld } from '../shared/routes.ts'
 import { centreOf, indexOf, tileUnder } from '../shared/tiles.ts'
-import { footprint, type Body, type Player, type Request, type Team, type World } from '../world.ts'
+import { footprint, type Player, type Request, type Team, type World } from '../world.ts'
 import { tellPlayer } from './notices.ts'
 import { roomFor } from './stats.ts'
 import { canSee } from './vision.ts'
@@ -24,14 +24,14 @@ export const asksOf = (world: World, { need, asks }: Request): Ask[] =>
 
 /** How many are still missing. Team storage is everyone's, so what's in it counts once. */
 export function missingOf(world: World, team: Team, { need, asks }: Request): number {
-  if (need === null) return 0
+  if (!isNeed(need)) return 0
   if (need === 'gold') return asks.reduce((sum, ask) => sum + goldShort(world, ask), 0)
   // more than there's room for would never come
   return Math.max(0, Math.min(roomFor(world, team), inAll(asks, ({ total }) => total)) - Math.floor(team.goods[need]))
 }
 
 function named(world: World, team: Team, request: Request): string {
-  if (request.need === null) return 'defense'
+  if (!isNeed(request.need)) return request.need ?? 'defense'
   return request.need === 'gold' ? `${missingOf(world, team, request)} gold` : ITEM_NAMES[request.need]
 }
 
@@ -45,18 +45,23 @@ function end(team: Team, request: Request): void {
   team.requests = team.requests.filter((it) => it !== request)
 }
 
-/** Why they can't ask now, or null, and then it counts. */
-function whyWait(world: World, player: Player, need: Need | null, joins: Request | undefined): string | null {
-  const nobody = whyNotAsk(world.players.values(), player, need)
-  if (nobody) return nobody
-  const { requests } = world.teams[player.team]
-  if (!joins?.asks.some(({ by }) => by === player.id) && requests.filter((it) => askers(it).includes(player.id)).length >= RULES.each)
-    return `You're asking for ${RULES.each} things already: cancel one first`
+/** Why they can't ask or signal now, or null, and then it counts. */
+export function tooOften(world: World, player: Player): string | null {
   const each = ticks(RULES.every)
   const from = Math.max(player.askedUntil, world.tick)
   if (from - world.tick > each * (RULES.inARow - 1)) return 'Too many requests at once. Wait a moment'
   player.askedUntil = from + each
   return null
+}
+
+/** The same for a request, of which there are only so many at once. An attack isn't counted: there's one from each Player at most. */
+function whyWait(world: World, player: Player, need: Need | null, joins: Request | undefined): string | null {
+  const nobody = whyNotAsk(world.players.values(), player, need)
+  if (nobody) return nobody
+  const { requests } = world.teams[player.team]
+  if (!joins?.asks.some(({ by }) => by === player.id) && requests.filter((it) => it.need !== 'attack' && askers(it).includes(player.id)).length >= RULES.each)
+    return `You're asking for ${RULES.each} things already: cancel one first`
+  return tooOften(world, player)
 }
 
 /** Puts their part in, in a request there is or a new one. The same again only starts its time again. */
@@ -129,6 +134,27 @@ export function askDefense(world: World, player: Player, to: Point, target: Enti
   return null
 }
 
+/** From a signal, which counted already. With nobody who could come, it's only that. */
+export function askAttack(world: World, player: Player, to: Point): void {
+  if (whyNotAsk(world.players.values(), player, 'attack')) return
+  const team = world.teams[player.team]
+  const found = team.requests.find((it) => it.need === 'attack' && distance(it.at!, to) < RULES.samePlace)
+  for (const request of team.requests) {
+    if (request.need !== 'attack' || request === found || !askers(request).includes(player.id)) continue
+    // they've thought of somewhere better
+    request.asks = request.asks.filter(({ by }) => by !== player.id)
+    if (request.asks.length) continue
+    end(team, request)
+    tell(world, request.onIt, `${player.name} wants to attack somewhere else`)
+  }
+  if (found) {
+    // asked again, of those who couldn't too
+    found.cant = []
+    if (askers(found).every((by) => by === player.id)) found.at = { ...to }
+  }
+  put(world, player, found, { need: 'attack', at: { ...to }, building: null }, { count: 0, for: null, total: 0 })
+}
+
 const mayAnswer = ({ asks, need }: Request, { id, role }: Player): boolean => canHelp(role, need) && asks.some(({ by }) => by !== id)
 
 /** They may change their mind. */
@@ -143,7 +169,7 @@ export function answer(world: World, player: Player, id: number, can: boolean): 
   const others = askers(request).filter((it) => it !== player.id)
   tell(world, others, `${player.name} ${can ? 'is on it' : "can't"}: ${named(world, team, request)}`, !can)
   if (request.onIt.length) return null
-  const could = [...world.players.values()].filter((it) => mayAnswer(request, it) && it.team === team.id && !it.ai && it.connected)
+  const could = [...world.players.values()].filter((it) => mayAnswer(request, it) && it.team === team.id && answers(it, request.need))
   if (could.every((it) => request.cant.includes(it.id))) end(team, request)
   return null
 }
@@ -172,18 +198,25 @@ export function gotIt(world: World, player: Player, purpose: Purpose): void {
 }
 
 /** Whether somebody who said they're on it has been there long enough, with no enemy in sight. Only what their own Team sees counts. */
-function defended(world: World, team: Team, request: Request): boolean {
+function settled(world: World, team: Team, request: Request): boolean {
   if (request.onIt.length === 0) return false
-  const { within, seconds } = RULES.defended
+  const attack = request.need === 'attack'
+  const { within, seconds } = attack ? RULES.attacked : RULES.defended
   const places = placesOf(world, team, request.at!, request.building)
-  const near = (body: Body): boolean => places.some((place) => distance(place, body) <= within)
+  const near = (body: Point): boolean => places.some((place) => distance(place, body) <= within)
   let there = false
   for (const it of world.entities.values()) {
-    if (it.shape !== 'body') continue
+    if (it.shape !== 'body') {
+      const { flat, ownPass } = it.shape === 'building' ? buildingOf(it.kind) : { flat: true, ownPass: false }
+      // an attack is on what stands there too, but Belts and Walls aren't worth staying for
+      if (!attack || it.team === team.id || flat || ownPass || !near(it) || !canSee(world.map, team, it)) continue
+      request.quietSince = null
+      return false
+    }
     const { role } = bodyOf(it.kind)
     if (it.team === team.id) there ||= (role === 'champion' || role === 'army') && it.owner !== null && request.onIt.includes(it.owner) && near(it)
-    // a Camp's monsters stay at home, unlike a wave's
-    else if ((it.team !== null || it.wave) && canSee(world.map, team, it) && near(it)) {
+    // a Camp's monsters stay at home, unlike a wave's, and are only in the way of an attack
+    else if ((attack || it.team !== null || it.wave) && canSee(world.map, team, it) && near(it)) {
       request.quietSince = null
       return false
     }
@@ -202,12 +235,12 @@ export function tickRequests(world: World): void {
       if (need === 'gold') {
         request.asks = request.asks.filter(({ by, total }) => world.players.get(by)!.gold < total)
         if (!request.asks.length) end(team, request)
-      } else if (need !== null) {
+      } else if (isNeed(need)) {
         if (missingOf(world, team, request) === 0) {
           end(team, request)
           tell(world, askers(request), `Team storage has your ${ITEM_NAMES[need]}`)
         }
-      } else if (world.tick % TICKS_PER_SECOND === 0 && defended(world, team, request)) end(team, request)
+      } else if (world.tick % TICKS_PER_SECOND === 0 && settled(world, team, request)) end(team, request)
       if (!team.requests.includes(request)) continue
       // someone who leaves for a moment comes back to it
       if (request.onIt.some(online) && askers(request).some(online)) request.until = world.tick + ticks(RULES.patience)

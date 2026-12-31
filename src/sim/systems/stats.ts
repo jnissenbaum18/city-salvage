@@ -1,10 +1,10 @@
 // How strong things are, after Levels, Team levels and talents. Only reads.
 
-import { TICKS_PER_SECOND, type Point, type TeamId } from '../basics.ts'
+import { TICKS_PER_SECOND, type EntityId, type Point, type TeamId } from '../basics.ts'
 import { ABILITIES } from '../content/abilities.ts'
 import { ARMY_ABILITIES } from '../content/army-abilities.ts'
 import { FINDS } from '../content/finds.ts'
-import { bodyOf, buildingOf, kindOf, type BodyKind } from '../content/kinds.ts'
+import { bodyOf, buildingOf, kindOf, type BodyKind, type Kind } from '../content/kinds.ts'
 import type { Held } from '../content/gear.ts'
 import { TUNING } from '../content/tuning.ts'
 import type { TalentId } from '../content/talents.ts'
@@ -13,7 +13,7 @@ import { marksOn } from '../shared/looks.ts'
 import { effectOf } from '../shared/gear.ts'
 import { leadsUnits, type Role } from '../shared/roles.ts'
 import { startingRoom } from '../shared/starting.ts'
-import { damageBy, healBy, healthOf, isTower, monsterDamage, rateBy, reachBy, speedBy, splashBy, type Strong } from '../shared/strength.ts'
+import { damageBy, healBy, healthOf, isTower, monsterDamage, rateBy, reachBy, shareAgainst, speedBy, splashBy, type Strong } from '../shared/strength.ts'
 import { trainingSpeed } from '../shared/training.ts'
 import { boughtOf, shareOf } from '../shared/upgrades.ts'
 import { effectsOn } from './formations.ts'
@@ -43,8 +43,8 @@ function strong(world: World, thing: Entity, side: TeamId): Strong {
   const team = world.teams[side]
   const owner = ownerOf(world, thing)
   return {
-    kind: thing.kind, teamLevel: teamLevelOf(team), level: owner ? strengthLevel(owner.level, owner.role) : 1, picks: owner?.picks ?? [], gear: gearOf(world, thing),
-    trophies: team.trophies, buffed: team.buffUntil > world.tick, formation: thing.shape === 'body' ? effectsOn(world, thing) : {},
+    kind: thing.kind, role: owner?.role ?? null, teamLevel: teamLevelOf(team), level: owner ? strengthLevel(owner.level, owner.role) : 1, picks: owner?.picks ?? [], gear: gearOf(world, thing),
+    trophies: team.trophies, buff: team.buffUntil > world.tick ? team.buffTimes : 1, formation: thing.shape === 'body' ? effectsOn(world, thing) : {},
     upgrades: boughtOf(owner?.upgrades ?? {}, thing.kind),
   }
 }
@@ -59,6 +59,12 @@ const fromUpgrades = (world: World, thing: Entity, share: Parameters<typeof shar
 export function playing(world: World, team: TeamId, role: Role): Player | null {
   for (const player of world.players.values()) if (player.team === team && player.role === role) return player
   return null
+}
+
+/** Everyone has one, or nobody does. */
+export function withRoles(world: World): boolean {
+  for (const { role } of world.players.values()) return role !== null
+  return false
 }
 
 /** Whose army trains in a Barracks: its owner's, and with Roles the Army player's, whoever built it. */
@@ -89,7 +95,19 @@ export function refreshHealth(world: World, entities: Iterable<Entity> = world.e
 }
 
 export const damageOf = (world: World, thing: Entity): number =>
-  thing.team === null ? monsterDamage(thing.kind as BodyKind, world.tick / TICKS_PER_SECOND, world.bigMonster.fallen) : damageBy(strong(world, thing, thing.team))
+  thing.team === null ? monsterDamage(thing.kind as BodyKind, world.tick / TICKS_PER_SECOND, world.bigMonster.fallen, thing.shape === 'body' && thing.tough) * (thing.shape === 'body' ? thing.times.damage : 1) : damageBy(strong(world, thing, thing.team))
+
+/** What counts of a hit on this one, from whoever is playing the Hero with Roles. Before what the victim itself takes off. */
+export function countsAgainst(world: World, by: { kind: Kind; owner: Player['id'] | null }, victim: Entity, how: 'attacks' | 'abilities'): number {
+  const role = ownerOf(world, by)?.role ?? null
+  if (role !== 'hero') return 1
+  const struck = victim.shape === 'building' ? null : bodyOf(victim.kind).role
+  return shareAgainst({ kind: by.kind, role }, struck === null ? 'building' : struck === 'champion' ? 'hero' : struck === 'army' ? 'army' : 'other', how)
+}
+
+/** Whether what a Player's ability or burst does to this one is shared out over a crowd: a Hero's with Roles, to army Units. */
+export const isSharedOut = (world: World, by: Player['id'], victim: Entity): boolean =>
+  world.players.get(by)?.role === 'hero' && victim.shape === 'body' && bodyOf(victim.kind).role === 'army'
 
 export const reachOf = (world: World, thing: Entity): number =>
   thing.team === null ? (kindOf(thing.kind).attack?.reach ?? 0) : reachBy(strong(world, thing, thing.team))
@@ -177,6 +195,9 @@ export function inTraining(world: World, building: Building): Job[] {
 /** Seconds of this job done in one. */
 export const speedOfJob = (world: World, building: Building, job: Job): number =>
   trainingSpeed(world.players.get(job.by)?.picks ?? [], building.overclockUntil > world.tick)
+
+/** The big monster, the monster lord and his little boss hold their ground, and nothing pushes them. */
+export const isBoss = (world: World, { id }: { id: EntityId }): boolean => id === world.bigMonster.id || id === world.lord?.little.id
 
 export const middleOf = (world: World): Point => ({ x: (world.map.width * world.map.tile) / 2, y: (world.map.height * world.map.tile) / 2 })
 

@@ -18,24 +18,39 @@ export type Find = Land & { x: number; y: number; edges: readonly boolean[] }
 
 const SHADE = 'rgba(18,20,34,.34)'
 
-const scatter = (n: number): number => {
+export const scatter = (n: number): number => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
   return x - Math.floor(x)
 }
 
-/** Grass, worn to earth round the Team's own Core. */
-export function paintBareLand(g: G, map: GameMap): void {
+/** Part of the picture of the whole ground, in its pixels: as wide as the map, and as high as it looks from above. */
+export type Part = { left: number; top: number; width: number; height: number }
+
+const middlesOf = (map: GameMap): Point[] => map.cores.map((core) => ({ x: (core.x + core.w / 2) * map.tile, y: (core.y + core.h / 2) * map.tile }))
+
+/** Grass, worn to earth round the Team's own Core. `g` is in pixels of the whole picture. */
+export function paintBareLand(g: G, map: GameMap, part: Part): void {
+  const cores = middlesOf(map)
+  paintGrass(g, part, cores)
+  paintTufts(g, worldSize(map), part, cores)
+}
+
+/** The same, as small as the canvas it's for. */
+export function paintSmallLand(g: G, map: GameMap, simple: boolean): void {
+  const { width, height } = g.canvas
   const world = worldSize(map)
-  const cores = map.cores.map((core) => ({ x: (core.x + core.w / 2) * map.tile, y: (core.y + core.h / 2) * map.tile }))
-  paintGrass(g, world, cores)
-  paintTufts(g, world, cores)
+  const cores = middlesOf(map)
+  const image = g.createImageData(width, height)
+  for (let i = 0; i < width * height; i++) grassAt(image.data, i * 4, (((i % width) + 0.5) / width) * world.width, ((Math.floor(i / width) + 0.5) / height) * world.height, cores, simple ? 0 : 1)
+  g.putImageData(image, 0, 0)
 }
 
 /** Everything found, tile by tile. A tile looks the same whatever has been found beside it, but for a Node's edges. */
-export function paintFound(g: G, finds: readonly Find[], tile: number): void {
+export function paintFound(g: G, finds: readonly Find[], tile: number, standing: readonly { y: number; paint(g: G): void }[]): void {
   // back to front, so what's nearer covers what's behind
-  const pieces: { y: number; paint(): void }[] = []
+  const pieces: { y: number; paint(g: G): void }[] = [...standing]
   for (const { x, y, is } of finds) {
+    if (is === 'mountain' || is === 'river') continue // relief.ts
     if (is === 'rocks') pieces.push({ y: (y + 1) * tile, paint: () => paintRock(g, (x + 0.5) * tile, (y + 0.5) * tile, tile, x * 13 + y * 31) })
     else if (!isNode(is)) paintCamp(g, (x + 0.5) * tile, (y + 0.5) * tile, is === 'brute')
   }
@@ -43,14 +58,14 @@ export function paintFound(g: G, finds: readonly Find[], tile: number): void {
   for (const find of finds) if (find.contested) paintEdges(g, find, tile, 4)
   paintDeposits(g, finds, tile, false)
   pieces.sort((a, b) => a.y - b.y)
-  for (const piece of pieces) piece.paint()
+  for (const piece of pieces) piece.paint(g)
 }
 
 const GRID = 256
 let grains: Float32Array | null = null
 
 /** Smooth chance: the same place always gives the same, and near places nearly the same. */
-function noise(x: number, y: number): number {
+export function noise(x: number, y: number): number {
   grains ??= Float32Array.from({ length: GRID * GRID }, (_, i) => scatter(i * 1.37))
   const column = Math.floor(x)
   const row = Math.floor(y)
@@ -72,43 +87,45 @@ const EARTH: Rgb = [164, 138, 98]
 const WORN = 320
 const WORN_EDGE = 90
 
-function paintGrass(g: G, world: { width: number; height: number }, cores: readonly Point[]): void {
+function grassAt(data: Uint8ClampedArray, i: number, x: number, y: number, cores: readonly Point[], grain = 1): void {
+  const broad = noise(x / 210, y / 210) * 0.65 + noise(x / 70 + 40, y / 70) * 0.35
+  const fine = noise(x / 9, y / 7 + 90) * 0.5 + noise(x / 2.6, y / 2.6) * 0.5
+  let worn = Math.max(0, noise(x / 120 + 7, y / 120 + 3) - 0.74) * 2.2
+  for (const core of cores) worn = Math.max(worn, Math.min(1, (WORN - Math.hypot(x - core.x, y - core.y) + (broad - 0.5) * 170 + fine * 40) / WORN_EDGE))
+  worn *= 0.85
+  const light = (fine - 0.5) * 24 * grain
+  for (let part = 0; part < 3; part++) {
+    const grass = DARK_GRASS[part]! + (LIGHT_GRASS[part]! - DARK_GRASS[part]!) * broad
+    data[i + part] = grass + (EARTH[part]! + broad * 14 - 7 - grass) * worn + light
+  }
+  data[i + 3] = 255
+}
+
+/** A little more than its part is painted, so that no line shows where two parts meet. */
+const OVER = 2
+
+function paintGrass(g: G, { left, top, width, height }: Part, cores: readonly Point[]): void {
   const made = document.createElement('canvas')
-  made.width = Math.ceil(world.width / COARSE)
-  made.height = Math.ceil((world.height * SLANT) / COARSE)
+  made.width = Math.ceil(width / COARSE) + OVER * 2
+  made.height = Math.ceil(height / COARSE) + OVER * 2
   const to = made.getContext('2d')!
   const image = to.createImageData(made.width, made.height)
-  const { data } = image
-  for (let row = 0, i = 0; row < made.height; row++) {
-    const y = (row * COARSE) / SLANT
-    for (let column = 0; column < made.width; column++, i += 4) {
-      const x = column * COARSE
-      const broad = noise(x / 210, y / 210) * 0.65 + noise(x / 70 + 40, y / 70) * 0.35
-      const fine = noise(x / 9, y / 7 + 90) * 0.5 + noise(x / 2.6, y / 2.6) * 0.5
-      let worn = Math.max(0, noise(x / 120 + 7, y / 120 + 3) - 0.74) * 2.2
-      for (const core of cores) worn = Math.max(worn, Math.min(1, (WORN - Math.hypot(x - core.x, y - core.y) + (broad - 0.5) * 170 + fine * 40) / WORN_EDGE))
-      worn *= 0.85
-      const light = (fine - 0.5) * 24
-      for (let part = 0; part < 3; part++) {
-        const grass = DARK_GRASS[part]! + (LIGHT_GRASS[part]! - DARK_GRASS[part]!) * broad
-        data[i + part] = grass + (EARTH[part]! + broad * 14 - 7 - grass) * worn + light
-      }
-      data[i + 3] = 255
-    }
-  }
+  for (let row = 0, i = 0; row < made.height; row++)
+    for (let column = 0; column < made.width; column++, i += 4) grassAt(image.data, i, left + (column - OVER) * COARSE, (top + (row - OVER) * COARSE) / SLANT, cores)
   to.putImageData(image, 0, 0)
-  g.drawImage(made, 0, 0, made.width * COARSE, made.height * COARSE)
+  g.drawImage(made, left - OVER * COARSE, top - OVER * COARSE, made.width * COARSE, made.height * COARSE)
 }
 
 /** For each square pixel of map, so that a bigger one is no barer. */
 const TUFTS = 5200 / (3200 * 2000)
 
 /** Grass, a few flowers, and stones. */
-function paintTufts(g: G, world: { width: number; height: number }, cores: readonly Point[]): void {
+function paintTufts(g: G, world: { width: number; height: number }, part: Part, cores: readonly Point[]): void {
   const blades = [new Path2D(), new Path2D()] as const
   const many = Math.round(world.width * world.height * TUFTS)
   for (let i = 0; i < many; i++) {
     const at = { x: scatter(i + 0.11) * world.width, y: scatter(i * 1.7 + 0.4) * world.height }
+    if (at.x < part.left - 12 || at.x > part.left + part.width + 12 || at.y * SLANT < part.top - 12 || at.y * SLANT > part.top + part.height + 12) continue
     if (cores.some((core) => Math.hypot(at.x - core.x, at.y - core.y) < WORN - 20)) continue
     const kind = scatter(i * 3.3)
     const base = at.y * SLANT

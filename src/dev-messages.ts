@@ -8,6 +8,7 @@ import { GEAR_IDS, type GearId } from './sim/content/gear.ts'
 import { HEROES, type HeroKind } from './sim/content/heroes.ts'
 import { RELIC_KINDS, type RelicKind } from './sim/content/relics.ts'
 import { BODY_KINDS, BUILDING_KINDS, type Kind } from './sim/content/kinds.ts'
+import { TUNING } from './sim/content/tuning.ts'
 import { UNIT_KINDS, type UnitKind } from './sim/content/upgrades.ts'
 import { DIRS, type Dir } from './sim/shared/tiles.ts'
 
@@ -65,6 +66,8 @@ export type DevAct =
   | { type: 'attack'; who: PlayerId[] }
   | { type: 'wave' }
   | { type: 'bigMonster' }
+  /** Only in the monster lord's match. */
+  | { type: 'littleBoss' }
   | { type: 'sight'; all: boolean }
   | { type: 'freeze'; frozen: boolean }
   | { type: 'speed'; speed: DevSpeed }
@@ -125,7 +128,7 @@ const ACTS: Parameters<typeof tagged<DevAct>>[0] = {
   goods: { who, full: yes },
   points: { who, more: whole(1, 50) },
   level: { who, level: whole(1, 50) },
-  teamLevel: { who, level: whole(1, 4) },
+  teamLevel: { who, level: whole(1, TUNING.xp.teamLevels.length + 1) },
   talents: { who, all: yes },
   swap: { who, slot: oneOf<'w' | 'e' | 'r'>('w', 'e', 'r') },
   gear: { who, gear: oneOf<GearId>(...GEAR_IDS) },
@@ -145,6 +148,7 @@ const ACTS: Parameters<typeof tagged<DevAct>>[0] = {
   attack: { who },
   wave: {},
   bigMonster: {},
+  littleBoss: {},
   sight: { all: yes },
   freeze: { frozen: yes },
   speed: { speed: oneOf<DevSpeed>(...DEV_SPEEDS) },

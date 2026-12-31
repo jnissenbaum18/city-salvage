@@ -1,6 +1,7 @@
 // Sharing a lobby for real: the web server, its two ways in, and links kept going, with stand-ins for the services.
 // Nothing here leaves this computer, and SERVICES is only ever read.
 
+import { RECORDED } from '../src/client/heard.ts'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { WebSocket } from 'ws'
@@ -149,7 +150,7 @@ export const hosting: Scenarios = {
       const before = JSON.stringify(guest.state.lobby)
       const hostOnly: ToServer[] = [
         { type: 'share', on: false }, { type: 'share', on: true }, { type: 'setSeat', team: 0, seat: 3, kind: 'ai' }, { type: 'setTest', test: 'dash' },
-        { type: 'setDifficulty', difficulty: 'hard' }, { type: 'setRoles', roles: true }, { type: 'setLean', team: 0, seat: 1, lean: 'army' },
+        { type: 'setDifficulty', difficulty: 'hard' }, { type: 'setMapKind', mapKind: 'open' }, { type: 'setRoles', roles: true }, { type: 'setLean', team: 0, seat: 1, lean: 'army' },
         { type: 'setSeatHero', team: 0, seat: 1, hero: 'champion' }, { type: 'start' }, { type: 'end' },
       ]
       for (const message of hostOnly) guest.say(message)
@@ -162,6 +163,7 @@ export const hosting: Scenarios = {
       await until('turned away', () => elsewhere.closed)
       same('no room', elsewhere.state.lobby, null)
       for (const path of ['/both', '/running', '/client.js.map', '//', '/../package.json']) same(path, await statusOf(link + path), 404)
+      for (const name of RECORDED) same(`hears ${name}`, await statusOf(`${link}/sounds/${name}.mp3`), 200)
       guest.leave()
     }),
 

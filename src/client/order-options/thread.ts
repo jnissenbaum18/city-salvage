@@ -4,7 +4,7 @@
 import { SLANT } from '../look.ts'
 import type { Point } from '../../sim/basics.ts'
 import type { G } from '../paint.ts'
-import { arrow, hammer, no, sword } from './cursors.ts'
+import { arrow, hammer, key, no, sword } from './cursors.ts'
 import { COLOR, colorOf, cross, edged, fade, flat, NO, placeOf, senders, settle, sizeAt, type Look, type OrderStyle } from './style.ts'
 
 const LASTS = 620
@@ -57,7 +57,7 @@ export const threadStyle: OrderStyle = {
     flat(look, to, mark.held ? 1 : fade(age, LASTS - 220, LASTS), size, (g) => {
       const grown = mark.held ? 1 : 0.4 + 0.6 * settle(age - 60, 140)
       if (fight) cross(g, 7 * grown)
-      else if (mark.kind === 'act') {
+      else if (mark.kind === 'act' || mark.kind === 'open') {
         g.beginPath()
         g.rect(-7 * grown, -7 * grown, 14 * grown, 14 * grown)
       } else diamond(g, 8 * grown)
@@ -74,6 +74,7 @@ export const threadStyle: OrderStyle = {
     if (!meaning) return arrow()
     if (meaning.cant) return no()
     if (meaning.kind === 'attack') return sword()
+    if (meaning.kind === 'open') return key()
     return meaning.kind === 'act' ? hammer() : arrow()
   },
   noise: ({ kind, cant }) => cant ? NO

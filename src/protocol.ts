@@ -11,17 +11,18 @@ import { HEROES, type HeroKind } from './sim/content/heroes.ts'
 import { ITEMS, type Item } from './sim/content/items.ts'
 import { GEAR_IDS, type GearButton, type GearId } from './sim/content/gear.ts'
 import { BUILDABLE, CARRIED, TRAINABLE, type BodyKind, type BuildingKind } from './sim/content/kinds.ts'
+import { SIGNALS, type SignalKind } from './sim/content/signals.ts'
 import { BRANCHES, TALENT_IDS, type Branch, type TalentId } from './sim/content/talents.ts'
 import { DIRS, type Dir, type Tile } from './sim/shared/tiles.ts'
 import type { CombatTest } from './sim/content/combat-test.ts'
 import { TUNING } from './sim/content/tuning.ts'
-import type { GameMap } from './sim/map/types.ts'
+import type { GameMap, MapKind } from './sim/map/types.ts'
 import { MOST_UPGRADES, UNIT_KINDS, type UnitKind } from './sim/content/upgrades.ts'
 import type { Order } from './sim/orders.ts'
 import { NEEDS, type Need, type Purpose } from './sim/shared/requests.ts'
 import type { View } from './sim/view.ts'
 import type { Sharing } from './sharing-state.ts'
-import { GAMES, SPEEDS, type GameKind, type LobbyState, type SeatKind, type Speed } from './lobby-state.ts'
+import { GAMES, MAP_KINDS, SPEEDS, type GameKind, type LobbyState, type SeatKind, type Speed } from './lobby-state.ts'
 
 export type ToServer =
   /** The browser keeps the token, to come back as the same person. */
@@ -41,6 +42,7 @@ export type ToServer =
   | { type: 'setTest'; test: CombatTest }
   /** Host only. */
   | { type: 'setDifficulty'; difficulty: Difficulty }
+  | { type: 'setMapKind'; mapKind: MapKind }
   /** Host only. Anyone doing anything, or 3v3 with Roles. */
   | { type: 'setGame'; game: GameKind }
   /** Host only. */
@@ -129,10 +131,13 @@ const order = tagged<Order>({
   trade: { target: id, item: oneOf<Item>(...ITEMS), count: whole(1, TUNING.inventory.holds), into: oneOf<boolean>(true, false), units },
   make: { kind: oneOf<BuildingKind>(...CARRIED), count: whole(1, TUNING.inventory.holds) },
   pickUp: { to: point, units },
+  open: { target: id },
+  recall: { flag: maybe(whole(0, MOST_TILES * MOST_TILES)) },
   ask: { need: oneOf<Need>(...NEEDS), count: whole(1, MOST_ASKED), for: orNull(purpose) },
   askDefense: { to: point, at: maybe(id) },
   answer: { request: whole(1, Number.MAX_SAFE_INTEGER), can: oneOf<boolean>(true, false) },
   unask: { request: whole(1, Number.MAX_SAFE_INTEGER) },
+  signal: { kind: oneOf<SignalKind>(...SIGNALS), to: point },
 })
 
 const toServer: Check<ToServer> = tagged<ToServer>({
@@ -143,6 +148,7 @@ const toServer: Check<ToServer> = tagged<ToServer>({
   setSeat: { team, seat, kind: oneOf<SeatKind>('open', 'ai', 'closed') },
   setTest: { test: oneOf<CombatTest>('off', 'dash', 'warCry') },
   setDifficulty: { difficulty: oneOf<Difficulty>(...DIFFICULTIES) },
+  setMapKind: { mapKind: oneOf<MapKind>(...MAP_KINDS) },
   setLean: { team, seat, lean: orNull(oneOf<Branch>(...BRANCHES)) },
   setSeatHero: { team, seat, hero: orNull(oneOf<HeroKind>(...HEROES)) },
   setGame: { game: oneOf<GameKind>(...GAMES) },

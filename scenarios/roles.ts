@@ -69,10 +69,13 @@ const EVERY: { [T in Order['type']]: { order: Extract<Order, { type: T }>; by: r
   askDefense: { order: { type: 'askDefense', to: HERE }, by: ALL },
   answer: { order: { type: 'answer', request: 1, can: true }, by: ALL },
   unask: { order: { type: 'unask', request: 1 }, by: ALL },
+  signal: { order: { type: 'signal', kind: 'attack', to: HERE }, by: ALL },
   cast: { order: { type: 'cast', slot: 'q', to: HERE }, by: ['hero', 'army'] },
   buyGear: { order: { type: 'buyGear', gear: 'guardPlate' }, by: ['hero'] },
   sellGear: { order: { type: 'sellGear', gear: 'guardPlate' }, by: ['hero'] },
   pressGear: { order: { type: 'pressGear', button: 'jump', to: HERE }, by: ['hero'] },
+  open: { order: { type: 'open', target: id }, by: ['hero'] },
+  recall: { order: { type: 'recall' }, by: ['hero'] },
   talent: { order: { type: 'talent', talent: 'drill' }, by: ['army'] },
   upgrade: { order: { type: 'upgrade', kind: 'grunt' }, by: ['army'] },
   formation: { order: { type: 'formation', together: true, units: [id] }, by: ['army'] },
@@ -107,15 +110,8 @@ export const roles: Scenarios = {
     }
   },
 
-  'the highest Level is as strong with Roles as without, and so is the first': () => {
+  'the highest Level counts as much with Roles as without, and so does the first': () => {
     for (const role of ROLES) same(role, [strengthLevel(1, role), strengthLevel(20, role)], [strengthLevel(1, null), strengthLevel(14, null)])
-    const health = [true, false].map((roles) => {
-      const world = createWorld(1, TEAMS.flatMap((team) => ROLES.map((role) => ({ ...person(team), ...(roles && { role }) }))))
-      const mine = champion(world, 0)
-      giveXp(world, 0, mine.owner, 1e6)
-      return mine.maxHealth
-    })
-    same('health', health[0], health[1])
   },
 
   'with Roles you may have both Talents of a row, but one ability for each key, and rows still go in order': () => {
@@ -480,15 +476,18 @@ export const roles: Scenarios = {
     check('its text', inWordsOf('engineer', about).includes('one of your Builders') && !inWordsOf('engineer', about).includes('Champion') && inWordsOf(null, about) === about)
   },
 
-  'only a Hero picks up a Relic': () => {
+  'only a Hero opens a chest, and only Heroes get what is in it': () => {
     for (const [role, player] of [['hero', HERO], ['army', ARMY], ['engineer', ENGINEER]] as const) {
       const it = threes()
       const at = { x: 900, y: 900 }
       if (role === 'hero') put(champion(it.world, HERO), at)
       else addBody(it.world, role === 'army' ? 'grunt' : 'builder', 0, player as PlayerId, at)
-      putRelic(it.world, 'weak', at)
-      it.run(12)
-      same(role, it.player(player).gear.length, role === 'hero' ? 1 : 0)
+      const { id } = putRelic(it.world, 'weak', at)
+      it.run(0.1)
+      const told = it.ask({ type: 'open', target: id }, player as PlayerId)
+      it.run(4)
+      same(role, [it.player(player).gear.length, told.length], role === 'hero' ? [1, 0] : [0, 1])
+      same('nobody else', [HERO, ARMY, ENGINEER].map((who) => it.player(who).gear.length + it.player(who).kept.length), role === 'hero' ? [1, 0, 0] : [0, 0, 0])
     }
   },
 
@@ -570,6 +569,24 @@ export const roles: Scenarios = {
     same('everyone kept their Team', TEAMS.map((team) => host.state.lobby?.seats[team][0]?.member), [host.state.you, other.state.you])
     host.say({ type: 'setGame', game: 'open' })
     same('and back', [host.state.lobby?.game, host.state.lobby?.seats[0].map(({ kind }) => kind)], ['open', ['open', 'closed', 'closed', 'closed', 'closed']])
+  },
+
+  'with Roles the host picks wild or open land, and the match is played on it': () => {
+    const played = (land: 'wild' | 'open' | null): number[] => {
+      const game = startServer((players, options) => createWorld(5, players, undefined, 'off', options.land))
+      const [host, other] = [game.connect('A', 0), game.connect('B', 1)]
+      host.say({ type: 'setGame', game: 'roles' })
+      same('to begin with', host.state.lobby?.mapKind, 'wild')
+      other.say({ type: 'setMapKind', mapKind: 'open' })
+      same('not for others to change', host.state.lobby?.mapKind, 'wild')
+      if (land) host.say({ type: 'setMapKind', mapKind: land })
+      host.say({ type: 'start' })
+      const { width, height } = host.state.map!
+      return [width, height]
+    }
+    same('as it comes', played(null), [240, 150])
+    same('wild', played('wild'), [240, 150])
+    same('open', played('open'), [136, 85])
   },
 
   'going from five seats to three leaves nobody in two places': () => {

@@ -6,7 +6,7 @@ import { bodyOf, kindOf } from '../content/kinds.ts'
 import { effectOf } from '../shared/gear.ts'
 import { championOf, type Body, type Entity, type Hit, type Player, type World } from '../world.ts'
 import { gapTo } from './geometry.ts'
-import { damageOf, gearOf } from './stats.ts'
+import { countsAgainst, damageOf, gearOf, isSharedOut } from './stats.ts'
 
 /** It used an ability, or a button. */
 export function abilityUsed(world: World, player: Player): void {
@@ -78,6 +78,6 @@ export function tickRings(world: World): void {
     const amount = damageOf(world, champion) * ring.share
     for (const other of world.entities.values())
       if (other.shape === 'body' && other.team !== champion.team && gapTo(world.map, champion, other) < ring.radius)
-        world.hits.push({ victim: other.id, amount, team: champion.team, player: player.id, by: champion.id, byKind: champion.kind })
+        world.hits.push({ victim: other.id, amount: amount * countsAgainst(world, champion, other, 'abilities'), team: champion.team, player: player.id, by: champion.id, byKind: champion.kind, ...(isSharedOut(world, player.id, other) && { sharedOut: true }) })
   }
 }

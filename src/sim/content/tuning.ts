@@ -3,6 +3,8 @@
 
 import type { BodyKind } from './kinds.ts'
 
+type RoleTimes = { health: number; damage: number; toHeroes: { attacks: number; abilities: number } }
+
 export const TUNING = {
   maxTeamSize: 5,
 
@@ -11,7 +13,7 @@ export const TUNING = {
   /** ...and this far along the other axis, by its place in the Team. Mirrored for the second Team. */
   spawnAside: [-40, -100, 20, -160, 80],
   /** One army for a Team, whatever its size (shared/starting.ts). In rows: the front one is this far ahead of the Core, and this wide. */
-  startingArmy: { units: [{ kind: 'grunt', count: 6 }, { kind: 'archer', count: 4 }] satisfies readonly { kind: BodyKind; count: number }[], ahead: 230, aside: -40, wide: 220 },
+  startingArmy: { units: [{ kind: 'grunt', count: 6 }, { kind: 'archer', count: 4 }] satisfies readonly { kind: BodyKind; count: number }[], ahead: 250, aside: -40, wide: 220 },
   /** For each Player after the first, the Core has this much more health. */
   coreForEachTeammate: 0.2,
 
@@ -92,6 +94,40 @@ export const TUNING = {
   abilityAgainstBuildings: 0.5,
   abilityAgainstArmy: 0.55,
 
+  /**
+   * With Roles the Hero is a demigod (Peter, 31 Dec): alone it beats about 8 basic Units at Level 1 and about 25 late. Without Roles none
+   * of this counts. All of these are provisional. shared/strength.ts reads them, for the server and the browser alike.
+   */
+  withRoles: {
+    /**
+     * Each hero's, and a Tinker's turrets': health and damage times what kinds.ts says, and how much of its damage counts against another
+     * Hero, times this, so that two of the same Level fight for 10 to 15 seconds if every ability lands, and twice that if none does. But the Bulwark is a tank, and gets no more against Heroes than against anyone: it wins by outlasting them (Peter, 31 Dec). The extra damage doesn't count against buildings: siege engines are for those.
+     */
+    times: {
+      champion: { health: 1.5, damage: 1.3, toHeroes: { attacks: 1.2, abilities: 1 } },
+      bulwark: { health: 2, damage: 1.3, toHeroes: { attacks: 1, abilities: 1 } },
+      longshot: { health: 1.65, damage: 1.7, toHeroes: { attacks: 0.9, abilities: 0.4 } },
+      mender: { health: 1.6, damage: 1.5, toHeroes: { attacks: 1.1, abilities: 1.6 } },
+      tinker: { health: 1.6, damage: 1.4, toHeroes: { attacks: 1.4, abilities: 2 } },
+      turret: { health: 1.2, damage: 1.5, toHeroes: { attacks: 1.2, abilities: 1.2 } },
+      mortar: { health: 1.5, damage: 1.4, toHeroes: { attacks: 1.2, abilities: 1.2 } },
+    } as Partial<Record<BodyKind, RoleTimes>>,
+    speed: 1.15,
+    /** In place of `growth.championHealth` and `championDamage`: less, as items and talents add so much. */
+    eachLevel: { health: 0.04, damage: 0.03 },
+    /** In place of `abilityAgainstArmy`. */
+    abilityAgainstArmy: 0.55,
+    /**
+     * What one Hero's abilities and bursts hit at the same moment: past this many army Units each takes less, so that all of them together
+     * lose no more. Without it one Meteor empties the map of any army.
+     */
+    crowd: 3,
+    /** In place of `monsters.growOver`, for Camps: a Hero is around Level 7 after 12 minutes and 10 after 18, and has to catch up with them. */
+    campsGrowOver: 1800,
+    /** A Camp's monsters, times what kinds.ts says. A wave's are as without Roles. */
+    camps: { beast: { health: 2, damage: 5 }, brute: { health: 2.8, damage: 4 } } as Partial<Record<BodyKind, { health: number; damage: number }>>,
+  },
+
   champion: {
     /** Shares of its health a second: beside its Core, beside it but just hit, and anywhere once left alone. */
     homeWithin: 230,
@@ -102,6 +138,8 @@ export const TUNING = {
     awayHeal: 0.01,
     /** Down for this, plus this for each minute played, and no more than this. */
     respawn: { base: 8, eachMinute: 1.6, most: 45 },
+    /** With Roles: standing still for this long takes it home, and then it waits this long for the next (Peter, 31 Dec). */
+    recall: { lasts: 5, wait: 30 },
   },
 
   monsters: {
@@ -115,9 +153,13 @@ export const TUNING = {
     /** Others this near join in. */
     packWithin: 90,
     leash: 300,
-    /** It gives up on a target this far from its spot. */
-    giveUp: 360,
+    /** While it's being hit, or has someone in reach, it follows this far, or Archers stepping back would lead it off and then shoot it in the back. */
+    leashFighting: 520,
+    /** It gives up on a target this much further from its spot than it may go itself. */
+    giveUpBeyond: 60,
     homeWithin: 12,
+    /** On its way home it hits whoever has stood in its way for this long. */
+    blockedFor: 0.3,
     walkingHomeHeal: 0.2,
     restHeal: 0.06,
     restAfter: 5,
@@ -134,8 +176,8 @@ export const TUNING = {
     level: { base: 450, each: 420, most: 14 },
     /** With Roles: 20 Levels, for the XP that 14 take without (Peter, 30 Dec). */
     levelWithRoles: { base: 349, each: 197, most: 20 },
-    /** A Team's total for Team levels 2, 3 and 4, times its size. */
-    teamLevels: [4000, 10500, 19500],
+    /** A Team's total for each Team level after the first, times its size. */
+    teamLevels: [4000, 10500, 19500, 31000],
   },
 
   /** Where Builders that nobody trained appear: at the start, or with a talent. */
@@ -188,6 +230,13 @@ export const TUNING = {
     samePlace: 200,
     /** It's met once whoever is on it has had a Champion or army Unit this near for so long, with no enemy in sight that near. */
     defended: { within: 320, seconds: 10 },
+    /** The same for an attack, with nothing left to fight in sight that near. */
+    attacked: { within: 320, seconds: 4 },
+  },
+  /** Attack here, on my way, careful. They count toward how often someone may ask, as requests do. */
+  signals: {
+    /** Seconds each is marked. An attack that's asked for stays marked until it's answered or over. */
+    lasts: 6,
   },
   /** Against a hostile browser, and well past what anyone playing reaches. */
   limits: {
@@ -202,7 +251,7 @@ export const TUNING = {
 
   building: {
     /** By Team level. */
-    aroundCore: [600, 680, 760, 840],
+    aroundCore: [600, 680, 760, 840, 920],
     aroundStorage: 320,
     aroundContested: 230,
     forward: 260,
@@ -234,8 +283,7 @@ export const TUNING = {
     championDamage: 0.07,
     brawlerHealth: 1.2,
     brawlerSplash: 55,
-    sharpshooterDamage: 1.1,
-    sharpshooterReach: 85,
+    duelist: { rate: 1.2, againstChampions: 1.25 },
     dashSpeed: 1.1,
     armyHealth: 0.25,
     teamDamage: 0.1,
@@ -279,6 +327,26 @@ export const TUNING = {
     overclock: { works: 1.6, shoots: 1.35 },
     domeTakes: 0.5,
     boltFan: 0.24,
+  },
+
+  /**
+   * The crossings of a map with rivers and mountains, shut with thorns until their guards are beaten (Peter, 31 Dec): first everyone fights
+   * monsters on their own side, and then each other in the middle. What isn't here is as in `monsters`.
+   */
+  gates: {
+    /** Times what a Camp's have as a match begins. It never grows, so that a crossing is as hard to open all match. Their damage grows as a Camp's does. */
+    health: 1.25,
+    /** They notice from further away and follow further than a Camp's. */
+    notice: 240,
+    leash: 480,
+    leashFighting: 700,
+    /** While one of them lives, the fallen come back once they've all been left alone for this long. */
+    back: 30,
+    /** How far from the middle of the crossing they stand. */
+    ring: 44,
+    /** In place of `bigMonster.first` and `FINDS.big.every` for the first, in seconds: nobody gets to the middle before. */
+    firstBigMonster: 480,
+    firstBigFind: 540,
   },
 
   bigMonster: {

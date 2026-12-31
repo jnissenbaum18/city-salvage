@@ -8,22 +8,27 @@ import { abilitiesFor, HERO, type HeroKind } from './content/heroes.ts'
 import { eachGood, type Counts, type Good, type Item } from './content/items.ts'
 import { bodyOf, buildingOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
 import type { CampKind } from './content/map.ts'
-import type { GearWait, Held } from './content/gear.ts'
+import type { GearId, GearWait, Held } from './content/gear.ts'
 import { FINDS, type FindHolds } from './content/finds.ts'
 import type { RelicKind } from './content/relics.ts'
+import type { SignalKind } from './content/signals.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { WAVES } from './content/waves.ts'
-import { generateMap } from './map/generate.ts'
+import { LORD } from './content/lord.ts'
+import type { BossSpots } from './map/lord-places.ts'
+import { surveyMap } from './map/generate.ts'
 import { standingSpot } from './map/paths.ts'
 import { areaCentre, createTerrain, tileCount, worldSize, type Terrain } from './map/terrain.ts'
-import type { GameMap, Land } from './map/types.ts'
+import type { GameMap, Land, MapKind } from './map/types.ts'
 import { createRandom } from './random.ts'
 import { standInRows } from './shared/formation.ts'
-import { landOf, mapWith, startOf } from './shared/land.ts'
+import { easyFirst } from './shared/camps.ts'
+import { areasOf, landOf, landTiles, mapWith, NO_THORNS, startOf } from './shared/land.ts'
 import { priced, type Price } from './shared/prices.ts'
-import type { Ask, Need } from './shared/requests.ts'
+import type { Ask, Want } from './shared/requests.ts'
 import { hasChampion, leadsUnits, type Role } from './shared/roles.ts'
+import { sightFrom } from './shared/sight.ts'
 import { startingUnits } from './shared/starting.ts'
 import { areaOf, indexOf, onGrid, tilesOf, type Dir } from './shared/tiles.ts'
 import type { Upgrades } from './shared/upgrades.ts'
@@ -64,6 +69,11 @@ export type Task =
   | { do: 'trade'; target: EntityId; moves: Move[] }
   /** Picking up what lies on the ground round a place. */
   | { do: 'pickUp'; to: Point }
+  /** Going to a Relic's chest and opening it. `told` once its Player knows that somebody else is at it. */
+  | { do: 'open'; relic: EntityId; told: boolean }
+  /** A Hero's Champion on its way home by standing still: systems/recall.ts. */
+  /** To its Core, or to the flag on this tile. */
+  | { do: 'recall'; flag: number | null; since: number }
 
 /** How it was last sent to stand in rows. `to` and `from` are that Order's, or null once it has no place of its own there. */
 export type Rows = { march: number; ahead: Point; to: Point | null; from?: Point }
@@ -105,6 +115,8 @@ export type Body = OnMap & {
   /** What a Builder took on. */
   job: EntityId | null
 
+  /** The tick it last lost health, was thrown, or used an ability: what cancels the opening of a chest. */
+  disturbedAt: number
   slowUntil: number
   stunUntil: number
   cryUntil: number
@@ -135,6 +147,12 @@ export type Body = OnMap & {
   retreating: boolean
   /** A wave's monster, or null for everything else. */
   wave: Raid | null
+  /** A Camp's monster in a match with Roles (TUNING.withRoles.camps). */
+  tough: boolean
+  /** The crossing it guards, or null. */
+  gate: Gate | null
+  /** A Camp's or a crossing's that stays cleared: times the damage and the XP of its kind (content/camps.ts). */
+  times: { damage: number; xp: number }
 }
 
 /** The tick each of the Army's abilities is over for it (content/army-abilities.ts). */
@@ -247,8 +265,12 @@ export type Player = {
   gear: Held[]
   /** The tick each thing it does by a button or by itself is ready. It outlasts the Gear, or selling or combining it would skip the wait. */
   gearReady: Partial<Record<GearWait, number>>
+  /** The tick its Champion may recall again. */
+  recallReady: number
   /** Bought for their army: shared/upgrades.ts. */
   upgrades: Upgrades
+  /** Gear of theirs that waits for a free place. */
+  kept: GearId[]
   /** Strong Relics it carries, each in one of the places for Gear. The Champion drops them as it falls. */
   relics: number
   inventory: Counts
@@ -261,20 +283,20 @@ export type Player = {
   ready: Record<Slot, number>
   /** Said to this Player alone since the last update. */
   told: Told[]
-  /** When all it asked its Team for would have been spread out enough: systems/requests.ts. */
+  /** When all it asked its Team for, and signalled, would have been spread out enough: systems/requests.ts. */
   askedUntil: number
   stats: Stats
 }
 
-/** What Players of one Team ask of the others: goods, gold, or defense of a place. */
+/** What Players of one Team ask of the others: goods, gold, defense of a place, or an attack on one. */
 export type Request = {
   /** Counted for each Team by itself, or it would tell how much the other one asks. */
   id: number
   /** Null for defense. */
-  need: Need | null
+  need: Want
   /** `total` is how many there have to be before that one is met. */
   asks: (Ask & { total: number })[]
-  /** Where to defend, and what stands there if it's a building of theirs. */
+  /** Where to defend or attack, and what stands there if it's a building of theirs. */
   at: Point | null
   building: EntityId | null
   onIt: PlayerId[]
@@ -283,6 +305,17 @@ export type Request = {
   until: number
   /** Since when whoever is on it has been there with no enemy near. */
   quietSince: number | null
+}
+
+/** What a Player told teammates about a place. */
+export type Signal = {
+  /** Counted for each Team by itself, as a request is. */
+  id: number
+  kind: SignalKind
+  by: PlayerId
+  at: Point
+  /** The tick it goes. */
+  until: number
 }
 
 /** Good news, or why an Order didn't happen. */
@@ -304,10 +337,14 @@ export type Team = {
   knownRelics: Map<EntityId, KnownRelic>
   /** And each find. */
   knownFinds: Map<EntityId, KnownFind>
-  /** Until this tick it hits harder, for the big monster. */
+  /** And each flag, by its tile. */
+  knownFlags: Map<number, KnownFlag>
+  /** Until this tick it hits this many times as hard, for the big monster. */
   buffUntil: number
+  buffTimes: number
   /** And until this one, harder still against buildings. */
   breakingUntil: number
+  breakingTimes: number
   /** 1 if it faces right, -1 if left. What one Team does one way, the other does turned round. */
   forward: number
   /** By tile: 1 where the Team can see now. */
@@ -318,7 +355,9 @@ export type Team = {
   land: readonly Land[]
   /** By tile: 1 where that's in `land`. */
   found: Uint8Array
-  /** The map as this Team knows it, from `land`. */
+  /** The tiles, in order, where it last saw thorns. A new list each time that changes. */
+  thorns: readonly number[]
+  /** The map as this Team knows it, from `land` and `thorns`. */
   map: GameMap
   /** The other Team's buildings, as last seen. */
   remembered: Map<EntityId, Remembered>
@@ -333,6 +372,9 @@ export type Team = {
   /** What its Players ask each other for, the oldest first, and how many there have ever been. */
   requests: Request[]
   asked: number
+  /** And what they've signalled lately, likewise. */
+  signals: Signal[]
+  signalled: number
 }
 
 export type Bolt = {
@@ -397,6 +439,8 @@ export type Hit = {
   slows?: number
   /** An ordinary attack, and how it came. Splash, bursts and Champions' abilities have none, and the Army's have their own. */
   way?: 'close' | 'afar' | 'volley' | 'charge'
+  /** By a Hero's ability or burst with Roles, on an army Unit: less the more of them are hit at once (TUNING.withRoles.crowd). */
+  sharedOut?: true
   /** It's what Spikes gave back, which they don't do again. */
   spiked?: true
 }
@@ -410,8 +454,12 @@ export type Happening =
   /** An ability on the ground going off. */
   | { type: 'burst'; ability: AbilityKind; at: Point; radius: number; team: TeamId }
   | { type: 'healed'; at: Point; team: TeamId }
-  /** Grabbed, or put into the Core. */
-  | { type: 'relic'; kind: RelicKind; at: Point; team: TeamId }
+  /** A chest opened, or the opening of one cancelled, or a strong one put into the Core. */
+  | { type: 'relic'; what: 'opened' | 'cancelled' | 'home'; kind: RelicKind; at: Point; team: TeamId }
+  /** One went up where a Camp was cleared, or somebody of this Team begins to take one, or has. */
+  | { type: 'flag'; what: 'up' | 'taking' | 'taken'; big: boolean; at: Point; team: TeamId }
+  /** Given up, or gone from here, or come out there. */
+  | { type: 'recall'; what: 'cancelled' | 'left' | 'arrived'; at: Point; team: TeamId }
   /** Taken, or some of it. */
   | { type: 'find'; holds: FindHolds; big: boolean; at: Point; team: TeamId }
   | { type: 'alarm'; at: Point; kind: Kind; team: TeamId; owner: PlayerId | null }
@@ -422,13 +470,42 @@ export type Witnessed =
   | Exclude<Happening, { type: 'shot' }>
 
 /** The big monster. Both Teams are always told when it comes and who last killed it. */
+/**
+ * The monster lord's match: with Roles, on a map with crossings. He himself is the big monster, which then comes to `spots.lord`.
+ * `over` once he has come: from then on nobody sets out any more.
+ */
+export type LordState = {
+  lairs: Record<TeamId, Point>
+  spots: { little: Point; lord: Point }
+  minions: { nextAt: number; sent: number }
+  little: { id: EntityId | null; at: number; done: boolean; lastKilledBy: TeamId | null }
+  over: boolean
+}
+
 export type BigMonster = { id: EntityId | null; backAt: number; fallen: number; lastKilledBy: TeamId | null }
 
-export type CampState = { at: Point; kind: CampKind; forward: number; monsters: EntityId[]; backAt: number | null }
+export type CampState = { at: Point; kind: CampKind; forward: number; monsters: EntityId[]; backAt: number | null; last?: LastKill }
+/** The Teams whose kills there were the last, and the tick of those. */
+export type LastKill = { tick: number; teams: TeamId[] }
 
-/** A Relic on the map. `guarded` while its Camp hasn't been cleared: nobody can take it until then. It has a new id each time it's put down. */
-export type Relic = Point & { id: EntityId; kind: RelicKind; guarded: boolean; grab: Grab | null; /** Who was told they have no place for it. */ told: PlayerId[] }
-/** Who is standing still on it, where, and since when. */
+/**
+ * Where a Camp was cleared for good, or a crossing opened, which is a big one (systems/flags.ts). `tile` is the one it stands on, and
+ * `taking` counts the ticks that a Team has stood there alone.
+ */
+export type Flag = Point & { tile: number; big: boolean; owner: TeamId | null; taking: { team: TeamId; done: number } | null; warnedAt: number }
+export type KnownFlag = Pick<Flag, 'x' | 'y' | 'big' | 'owner'>
+
+/**
+ * A crossing that's still shut: nobody of either Team gets over its `tiles`, in order, until all of `guards` have fallen. Then it's open for
+ * good. `backAt` is when the fallen come back if nobody disturbs the rest.
+ */
+export type Gate = { at: Point; tiles: readonly number[]; forward: number; guards: EntityId[]; backAt: number | null; last?: LastKill }
+
+/** A Relic on the map, in its chest. `guarded` while its Camp hasn't been cleared: nobody can open it until then. It has a new id each time it's put down. */
+export type Relic = Point & { id: EntityId; kind: RelicKind; guarded: boolean; opening: Opening | null }
+/** Which Champion is opening a chest, and since when. Only ever one. */
+export type Opening = { by: EntityId; player: PlayerId; team: TeamId; since: number }
+/** Who is standing still on a find, where, and since when. */
 export type Grab = Point & { by: EntityId; team: TeamId; since: number }
 export type KnownRelic = Point & { kind: RelicKind; guarded: boolean }
 
@@ -441,6 +518,8 @@ export type World = {
   map: GameMap
   /** The ground as it really is, with everything solid in it. */
   terrain: Terrain
+  /** The same for monsters, who walk through thorns. */
+  wilds: Terrain
   test: CombatTest
   teams: Record<TeamId, Team>
   players: Map<PlayerId, Player>
@@ -451,6 +530,11 @@ export type World = {
   lying: Map<number, Item[]>
   wrecks: Map<EntityId, Wreck>
   camps: CampState[]
+  /** Only those still shut. None on a map without rivers and mountains. */
+  gates: Gate[]
+  /** With Roles, on a map with crossings, a cleared Camp stays cleared and belongs to a Team. */
+  ownCamps: boolean
+  flags: Flag[]
   relics: Relic[]
   finds: Find[]
   /** The tick the next pair of finds comes. */
@@ -458,6 +542,8 @@ export type World = {
   /** When the next big find lands and on which side of the middle, by turns. `at` is where, once both Teams are told. */
   bigFind: { landsAt: number; side: 1 | -1; at: Point | null }
   bigMonster: BigMonster
+  /** Null in every other match. */
+  lord: LordState | null
   /** When the next wave sets out for both bases, and how many have. */
   waves: { nextAt: number; sent: number }
   /** Healing decided this tick. It lands as the hits do. */
@@ -485,11 +571,13 @@ export function createWorld(
   setup: readonly PlayerSetup[],
   secret: Secret = repeatable(seed),
   test: CombatTest = 'off',
+  land: MapKind = 'wild',
 ): World {
   const sizeOf = (team: TeamId): number => setup.filter((p) => p.team === team).length
-  const map = generateMap(createRandom(seed), Math.max(...TEAMS.map(sizeOf)))
+  const { map, gateways, spots } = surveyMap(createRandom(seed), Math.max(...TEAMS.map(sizeOf)), land)
   const terrain = createTerrain(map)
   const middle = worldSize(map).width / 2
+  const shutOff = gateways.length > 0
 
   const teams = {} as Record<TeamId, Team>
   for (const id of TEAMS) {
@@ -509,13 +597,17 @@ export function createWorld(
       relics: 0,
       knownRelics: new Map(),
       knownFinds: new Map(),
+      knownFlags: new Map(),
       buffUntil: 0,
+      buffTimes: TUNING.bigMonster.buff.times,
       breakingUntil: 0,
+      breakingTimes: TUNING.bigMonster.breaking.times,
       goods: eachGood((good) => TUNING.start.goods[good] * more),
       forward: areaCentre(map, area).x < middle ? 1 : -1,
       visible: new Uint8Array(tileCount(map)),
       explored: new Uint8Array(tileCount(map)),
       land: [],
+      thorns: NO_THORNS,
       found: new Uint8Array(tileCount(map)),
       map: known,
       remembered: new Map(),
@@ -526,18 +618,21 @@ export function createWorld(
       coreAlarmAt: 0,
       requests: [],
       asked: 0,
+      signals: [],
+      signalled: 0,
     }
   }
   const world: World = {
-    tick: 0, map, terrain, test, teams,
+    tick: 0, map, terrain, wilds: terrain, test, teams,
     players: new Map(), entities: new Map(),
     standing: new Array<Building | null>(tileCount(map)).fill(null),
     lying: new Map(),
     wrecks: new Map(),
-    camps: [], relics: [], finds: [], heals: [],
-    nextFinds: ticks(FINDS.every), bigFind: { landsAt: ticks(FINDS.big.every), side: secret() % 2 ? 1 : -1, at: null },
-    bigMonster: { id: null, backAt: ticks(TUNING.bigMonster.first), fallen: 0, lastKilledBy: null },
+    camps: [], gates: [], ownCamps: shutOff && setup.some(({ role }) => role != null), flags: [], relics: [], finds: [], heals: [],
+    nextFinds: ticks(FINDS.every), bigFind: { landsAt: ticks(shutOff ? TUNING.gates.firstBigFind : FINDS.big.every), side: secret() % 2 ? 1 : -1, at: null },
+    bigMonster: { id: null, backAt: ticks(shutOff ? TUNING.gates.firstBigMonster : TUNING.bigMonster.first), fallen: 0, lastKilledBy: null },
     waves: { nextAt: ticks(WAVES.first), sent: 0 },
+    lord: null,
     bolts: [], meteors: [], zones: [], strikes: [], hits: [], happened: [],
     winner: null, marches: 0, secret,
   }
@@ -565,6 +660,8 @@ export function createWorld(
       picks: [],
       gear: [],
       gearReady: {},
+      recallReady: 0,
+      kept: [],
       upgrades: {},
       relics: 0,
       inventory: {},
@@ -585,13 +682,35 @@ export function createWorld(
 
   if (test !== 'off') setUpCombatTest(world)
 
+  if (world.ownCamps) easyFirst(map)
   for (const camp of map.camps) {
     const at = areaCentre(map, { x: camp.x, y: camp.y, w: 1, h: 1 })
     world.camps.push({ at, kind: camp.kind, forward: at.x < middle ? 1 : -1, monsters: [], backAt: null })
   }
+  for (const { x, y, tiles } of gateways) {
+    const at = { x: x * map.tile, y: y * map.tile }
+    world.gates.push({ at, tiles, forward: at.x < middle ? 1 : -1, guards: [], backAt: null })
+  }
+  if (shutOff) growThorns(world)
+  // by its crossings, never by how big it is: an open map keeps its waves and its big monster
+  if (shutOff && spots && setup.some(({ role }) => role)) {
+    world.lord = lordOf(map, spots)
+    world.bigMonster.backAt = ticks(LORD.lord.latest)
+  }
   hideRelics(world)
   hideFinds(world)
   return world
+}
+
+function lordOf(map: GameMap, { little, lord }: BossSpots): LordState {
+  const at = ({ x, y }: Point): Point => ({ x: x * map.tile, y: y * map.tile })
+  // the generator lists the first Team's first
+  const [one, two] = map.lairs.map(({ x, y }) => at({ x: x + 0.5, y: y + 0.5 }))
+  return {
+    lairs: { 0: one!, 1: two! }, spots: { little: at(little), lord: at(lord) }, over: false,
+    minions: { nextAt: ticks(LORD.minions.first), sent: 0 },
+    little: { id: null, at: ticks(LORD.little.at), done: false, lastKilledBy: null },
+  }
 }
 
 /** A place this far from a Team's Core, toward the enemy and aside. The same for both Teams, turned round. */
@@ -641,11 +760,14 @@ function setUpCombatTest(world: World): void {
   }
 }
 
-export function spawnChampion(world: World, player: Player): Body {
+/** Where their Champion comes out beside its Core. */
+export function homeSpot(world: World, player: Player): Point {
   const wanted = fromCore(world, player.team, TUNING.spawnAhead, TUNING.spawnAside[player.place]!)
-  const { radius } = bodyOf(player.hero)
-  const at = standingSpot(world.teams[player.team].footing, wanted, radius, world.entities.get(world.teams[player.team].core)!)
-  const champion = addBody(world, player.hero, player.team, player.id, at)
+  return standingSpot(world.teams[player.team].footing, wanted, bodyOf(player.hero).radius, world.entities.get(world.teams[player.team].core)!)
+}
+
+export function spawnChampion(world: World, player: Player): Body {
+  const champion = addBody(world, player.hero, player.team, player.id, homeSpot(world, player))
   player.champion = champion.id
   player.respawnAt = null
   return champion
@@ -674,6 +796,7 @@ export function addBody(world: World, kind: BodyKind, team: Side, owner: PlayerI
     struckAt: -Infinity,
     job: null,
     slowUntil: 0,
+    disturbedAt: -Infinity,
     stunUntil: 0,
     cryUntil: 0,
     rageUntil: 0,
@@ -692,6 +815,9 @@ export function addBody(world: World, kind: BodyKind, team: Side, owner: PlayerI
     windUsed: false,
     retreating: false,
     wave: null,
+    tough: false,
+    gate: null,
+    times: { damage: 1, xp: 1 },
   }
   world.entities.set(body.id, body)
   if (team !== null && maxHealth === undefined) refreshHealth(world, [body])
@@ -789,11 +915,18 @@ export function refreshTerrain(world: World): void {
     for (const team of TEAMS) if (thing.team !== team || !buildingOf(thing.kind).ownPass) forTeam[team].push(area)
   }
   world.terrain = createTerrain(world.map, everything)
+  world.wilds = world.map.thorns.length ? createTerrain({ ...world.map, thorns: [] }, everything) : world.terrain
   for (const id of TEAMS) {
     const team = world.teams[id]
     team.footing = forTeam[id].length === everything.length ? world.terrain : createTerrain(world.map, forTeam[id])
     refreshGround(world, team)
   }
+}
+
+/** Thorns where the gates are that are still shut, and nowhere else. */
+export function growThorns(world: World): void {
+  world.map.thorns = world.gates.flatMap(({ tiles }) => areasOf(world.map, tiles))
+  refreshTerrain(world)
 }
 
 /** After what a Team knows of them changes. */
@@ -806,16 +939,18 @@ export function refreshGround(world: World, team: Team): void {
   team.ground = createTerrain(team.map, known)
 }
 
-/** Marks every tile whose centre is inside this radius as explored, and as in sight if asked. */
-export function explore(map: GameMap, team: Team, at: Point, radius: number, inSight = false): void {
+/** Marks every tile whose centre is inside this radius as explored, and as in sight if asked: then mountains hide what's behind them. */
+export function explore(map: GameMap, team: Pick<Team, 'visible' | 'explored'>, at: Point, radius: number, inSight = false): void {
   const size = map.tile
   const right = Math.min(map.width - 1, Math.floor((at.x + radius) / size))
   const bottom = Math.min(map.height - 1, Math.floor((at.y + radius) / size))
+  const clear = inSight ? sightFrom(map, at, radius) : null
   for (let y = Math.max(0, Math.floor((at.y - radius) / size)); y <= bottom; y++) {
     for (let x = Math.max(0, Math.floor((at.x - radius) / size)); x <= right; x++) {
       const dx = (x + 0.5) * size - at.x
       const dy = (y + 0.5) * size - at.y
       if (dx * dx + dy * dy >= radius * radius) continue
+      if (clear && !clear({ x, y })) continue
       const tile = indexOf(map, { x, y })
       if (inSight) team.visible[tile] = 1
       team.explored[tile] = 1
@@ -825,19 +960,21 @@ export function explore(map: GameMap, team: Team, at: Point, radius: number, inS
 
 /** Adds what lies on ground explored since, however it came to be explored. Gives the new part. */
 export function findLand(world: World, team: Team): Land[] {
-  const more = landOf(world.map).filter(({ tile }) => team.explored[tile] && !team.found[tile])
+  const more: Land[] = []
+  const tiles = landTiles(world.map)
+  for (let i = 0; i < tiles.length; i++) if (!team.found[tiles[i]!] && team.explored[tiles[i]!]) more.push(landOf(world.map)[i]!)
   if (more.length === 0) return more
   for (const { tile } of more) team.found[tile] = 1
   team.land = [...team.land, ...more].sort((a, b) => a.tile - b.tile)
-  team.map = mapWith(world.map, team.id, team.land)
+  team.map = mapWith(world.map, team.id, team.land, team.thorns)
   return more
 }
 
 /** The ground something finds its way on. Monsters know theirs. */
-export const groundFor = (world: World, body: Body): Terrain => (body.team === null ? world.terrain : world.teams[body.team].ground)
+export const groundFor = (world: World, body: Body): Terrain => (body.team === null ? world.wilds : world.teams[body.team].ground)
 
 /** The ground something really walks on. */
-export const footingFor = (world: World, body: Body): Terrain => (body.team === null ? world.terrain : world.teams[body.team].footing)
+export const footingFor = (world: World, body: Body): Terrain => (body.team === null ? world.wilds : world.teams[body.team].footing)
 
 /** For scenarios, which have to play the same way every time. */
 function repeatable(seed: number): Secret {

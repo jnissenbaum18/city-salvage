@@ -5,6 +5,7 @@ import { distance, type Point } from '../sim/basics.ts'
 import { FINDS } from '../sim/content/finds.ts'
 import { takesFinds } from '../sim/shared/roles.ts'
 import type { Seen, SeenFind } from '../sim/view.ts'
+import { byGuards, canGetTo, wayTo } from './gates.ts'
 import { isChampion } from './heroes.ts'
 import { staysHome, type Look } from './mind.ts'
 import { goTo, outnumbered } from './relics.ts'
@@ -38,7 +39,7 @@ function worthGoing(look: Look, champion: Seen): SeenFind | null {
   let best: SeenFind | null = null
   for (const find of view.finds) {
     const away = distance(find, champion)
-    if (find.big ? staysHome(look) : away > RULES.near) continue
+    if (find.big ? staysHome(look) || wayTo(look, champion, find) !== 'free' : away > RULES.near || !canGetTo(look, find) || byGuards(look, find)) continue
     if ((mind.team.findsLeft.get(find.id) ?? 0) > seconds) continue
     if (find.holds !== 'boost' && view.base[find.holds] >= view.base.room) continue
     if (mates.some((mate) => distance(mate, find) < away - SAME || (distance(mate, find) <= away + SAME && atlas.before(mate, champion) < 0))) continue

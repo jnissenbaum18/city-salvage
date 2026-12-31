@@ -1,79 +1,186 @@
-// The ground as this Team knows it: bare at the start of a match, and what's found is painted on as it's found. Only round
-// what's new, since all of it takes a quarter of a second. Whatever was there already is painted the same again, so nothing jumps.
+// The ground as this Team knows it: bare at the start of a match, and what's found is painted on as it's found.
+//
+// It's kept in pieces, and only those lately on screen: all of a big map would be hundreds of megabytes. A piece is painted when it's
+// first needed, and again when something is found on it. Whatever was there already is painted the same again, so nothing jumps.
 
 import { worldSize } from '../sim/map/shape.ts'
 import type { GameMap } from '../sim/map/types.ts'
 import type { View } from '../sim/view.ts'
-import { isNode } from '../sim/shared/land.ts'
-import { paintBareLand, paintFound, type Find } from './land.ts'
+import { isBarrier, isNode } from '../sim/shared/land.ts'
+import { paintBareLand, paintFound, paintSmallLand, type Find, type Part } from './land.ts'
 import { paintBareSimpleLand, paintSimpleFound } from './land-simple.ts'
 import { SLANT } from './look.ts'
+import { createReliefPainter, KNOWN_OPEN, PEAKS_REACH, REACHES_FURTHER, RELIEF_COLOR } from './relief.ts'
 
 /** Nothing on a tile is painted further from it than this, in map pixels. */
 const REACH = 90
-/** What's new is painted in blocks this many tiles wide, so that two finds far apart don't cost all between them. */
-const BLOCK = 8
+/** How many tiles a piece is across and down. Down, that's a whole number of pixels. */
+const ACROSS = 8
+const DOWN = 10
+/** The most that are kept: about twice what the widest view shows. */
+const MOST_KEPT = 120
+/** Pixels of the small picture for each tile. */
+const SMALL = 2
+
+type Layer = { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D }
+type Piece = Part & { bare: HTMLCanvasElement; painted: Layer; stale: boolean; usedAt: number }
+
+function layer(width: number, height: number): Layer {
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  return { canvas, g: canvas.getContext('2d')! }
+}
 
 export function createGround(map: GameMap, simple: boolean) {
-  const world = worldSize(map)
-  const layer = (): { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D } => {
-    const canvas = document.createElement('canvas')
-    canvas.width = world.width
-    canvas.height = world.height * SLANT
-    return { canvas, g: canvas.getContext('2d')! }
-  }
-  const bare = layer()
-  const { canvas, g } = layer()
-  ;(simple ? paintBareSimpleLand : paintBareLand)(bare.g, map)
-  g.drawImage(bare.canvas, 0, 0)
+  const world = { width: worldSize(map).width, height: Math.round(worldSize(map).height * SLANT) }
+  const wide = ACROSS * map.tile
+  const high = Math.round(DOWN * map.tile * SLANT)
+  const [columns, rows] = [Math.ceil(world.width / wide), Math.ceil(world.height / high)]
+  const pieces = new Map<number, Piece>()
+  const relief = createReliefPainter(map, simple)
+  const small = layer(map.width * SMALL, map.height * SMALL)
+  paintSmallLand(small.g, map, simple)
+
+  const explored = new Uint8Array(map.width * map.height)
   const finds = new Map<number, Find>()
+  /** The same, by the piece they're on. */
+  const byPiece = new Map<number, Find[]>()
   let learned: readonly number[] | null = null
   let version = 0
+  /** Whether what's being learned now shows on any piece that's kept. */
+  let changed = false
+  let draws = 0
 
-  function paintBlock(column: number, row: number): void {
-    const size = BLOCK * map.tile
-    const left = Math.max(0, column * size - REACH)
-    const top = Math.max(0, Math.floor(row * size * SLANT) - REACH)
-    const right = Math.min(canvas.width, (column + 1) * size + REACH)
-    const bottom = Math.min(canvas.height, Math.ceil((row + 1) * size * SLANT) + REACH)
-    const near = [...finds.values()].filter(({ x, y }) =>
-      (x + 1) * map.tile > left - REACH && x * map.tile < right + REACH && (y + 1) * map.tile * SLANT > top - REACH && y * map.tile * SLANT < bottom + REACH)
-    g.save()
-    g.beginPath()
-    g.rect(left, top, right - left, bottom - top)
-    g.clip()
-    g.drawImage(bare.canvas, left, top, right - left, bottom - top, left, top, right - left, bottom - top)
-    ;(simple ? paintSimpleFound : paintFound)(g, near, map.tile)
-    g.restore()
+  /** Every piece that something in this rectangle shows on, in pixels of the whole picture. */
+  function* piecesIn(left: number, top: number, right: number, bottom: number): Generator<number> {
+    for (let row = Math.max(0, Math.floor(top / high)); row <= Math.min(rows - 1, Math.floor((bottom - 1) / high)); row++)
+      for (let column = Math.max(0, Math.floor(left / wide)); column <= Math.min(columns - 1, Math.floor((right - 1) / wide)); column++) yield row * columns + column
+  }
+
+  function paint(piece: Piece): void {
+    const { painted: { g }, bare, left, top, width, height } = piece
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.drawImage(bare, 0, 0)
+    g.setTransform(1, 0, 0, 1, -left, -top)
+    relief.paint(g, piece)
+    const near = [...piecesIn(left - REACH, top - REACH, left + width + REACH, top + height + REACH)].flatMap((at) => byPiece.get(at) ?? [])
+    ;(simple ? paintSimpleFound : paintFound)(g, near, map.tile, relief.standing(piece))
+    piece.stale = false
+  }
+
+  function pieceAt(at: number): Piece {
+    let piece = pieces.get(at)
+    if (!piece) {
+      const [left, top] = [(at % columns) * wide, Math.floor(at / columns) * high]
+      const part: Part = { left, top, width: Math.min(wide, world.width - left), height: Math.min(high, world.height - top) }
+      const bare = layer(part.width, part.height)
+      bare.g.setTransform(1, 0, 0, 1, -left, -top)
+      ;(simple ? paintBareSimpleLand : paintBareLand)(bare.g, map, part)
+      piece = { ...part, bare: bare.canvas, painted: layer(part.width, part.height), stale: true, usedAt: draws }
+      pieces.set(at, piece)
+    }
+    if (piece.stale) paint(piece)
+    return piece
+  }
+
+  function forget(): void {
+    if (pieces.size <= MOST_KEPT) return
+    const oldest = [...pieces].filter(([, { usedAt }]) => usedAt < draws).sort((a, b) => a[1].usedAt - b[1].usedAt)
+    for (const [at] of oldest.slice(0, pieces.size - MOST_KEPT)) pieces.delete(at)
+  }
+
+  function spoil(tile: number, reach: number): void {
+    const left = (tile % map.width) * map.tile
+    const top = Math.floor(tile / map.width) * map.tile * SLANT
+    for (const at of piecesIn(left - reach, top - reach, left + map.tile + reach, top + map.tile * SLANT + reach)) {
+      const piece = pieces.get(at)
+      if (!piece) continue
+      piece.stale = true
+      changed = true
+    }
   }
 
   return {
-    canvas,
+    /** All of it, small, for the minimap. */
+    small: small.canvas,
     /** Goes up whenever it looks different. */
     version: (): number => version,
+
+    /** Draws the part in this rectangle, given in pixels of the whole picture, whose corner lies at `x` and `y` at this zoom. */
+    draw(to: CanvasRenderingContext2D, x: number, y: number, zoom: number, left: number, top: number, right: number, bottom: number): void {
+      draws++
+      for (const at of piecesIn(left, top, right, bottom)) {
+        const piece = pieceAt(at)
+        piece.usedAt = draws
+        // whole pixels on the screen, or lines would show where two meet
+        const [x0, y0] = [Math.round(x + piece.left * zoom), Math.round(y + piece.top * zoom)]
+        to.drawImage(piece.painted.canvas, x0, y0, Math.round(x + (piece.left + piece.width) * zoom) - x0, Math.round(y + (piece.top + piece.height) * zoom) - y0)
+      }
+      forget()
+    },
+
+    /** Paints one piece just past this rectangle, if there's one missing, so that they needn't all be painted as the view gets there. */
+    ahead(left: number, top: number, right: number, bottom: number): void {
+      for (const at of piecesIn(left - wide, top - high, right + wide, bottom + high)) {
+        const piece = pieces.get(at)
+        if (piece && !piece.stale) continue
+        pieceAt(at).usedAt = draws
+        return
+      }
+    },
+
     learn(view: View): void {
       if (view.explored === learned) return
       learned = view.explored
-      const explored = new Set(view.explored)
-      const land = new Map(view.land.map((it) => [it.tile, it]))
-      const blocks = new Set<number>()
-      const across = Math.ceil(map.width / BLOCK)
+      changed = false
+      const fresh: number[] = []
+      for (const tile of view.explored) {
+        if (explored[tile]) continue
+        explored[tile] = 1
+        relief.know(tile, KNOWN_OPEN)
+        fresh.push(tile)
+      }
       for (const it of view.land) {
-        const old = finds.get(it.tile)
-        if (old && (!isNode(it.is) || old.edges.every(Boolean))) continue
+        if (finds.has(it.tile)) continue
         const x = it.tile % map.width
         const y = Math.floor(it.tile / map.width)
-        const endsAt = (dx: number, dy: number): boolean => {
-          const beside = it.tile + dx + dy * map.width
-          return isNode(it.is) && explored.has(beside) && land.get(beside)?.is !== it.is
+        const find: Find = { ...it, x, y, edges: [false, false, false, false] }
+        finds.set(it.tile, find)
+        const color = isBarrier(it.is) ? RELIEF_COLOR[it.is] : null
+        if (color) {
+          small.g.fillStyle = color
+          small.g.fillRect(x * SMALL, y * SMALL, SMALL, SMALL)
         }
-        const edges = [endsAt(1, 0), endsAt(0, 1), endsAt(-1, 0), endsAt(0, -1)]
-        if (old && edges.every((edge, i) => edge === old.edges[i])) continue
-        finds.set(it.tile, { ...it, x, y, edges })
-        blocks.add(Math.floor(y / BLOCK) * across + Math.floor(x / BLOCK))
+        if (it.is === 'mountain' || it.is === 'river') relief.know(it.tile, it.is)
+        else {
+          const at = Math.floor((y * map.tile * SLANT) / high) * columns + Math.floor((x * map.tile) / wide)
+          byPiece.set(at, [...(byPiece.get(at) ?? []), find])
+        }
+        spoil(it.tile, REACH)
       }
-      for (const block of blocks) paintBlock(block % across, Math.floor(block / across))
-      if (blocks.size) version++
+      // a Node's edges, and the bank of a river, show once what's beside them is known
+      for (const tile of fresh) {
+        const x = tile % map.width
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            if (x + dx < 0 || x + dx >= map.width) continue
+            const beside = finds.get(tile + dx + dy * map.width)
+            if (!beside) continue
+            if (beside.is === 'mountain' || beside.is === 'river') spoil(beside.tile, beside.is === 'mountain' ? PEAKS_REACH : REACHES_FURTHER)
+            else if (isNode(beside.is)) {
+              const endsAt = (ex: number, ey: number): boolean => {
+                const next = beside.tile + ex + ey * map.width
+                return explored[next] === 1 && finds.get(next)?.is !== beside.is
+              }
+              const edges = [endsAt(1, 0), endsAt(0, 1), endsAt(-1, 0), endsAt(0, -1)]
+              if (edges.every((edge, i) => edge === beside.edges[i])) continue
+              Object.assign(beside, { edges })
+              spoil(beside.tile, REACH)
+            }
+          }
+      }
+      if (changed) version++
     },
   }
 }

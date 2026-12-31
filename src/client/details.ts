@@ -1,18 +1,19 @@
 // What's worth knowing of something you clicked, worked out from the View: how strong it is, what makes it so, what beats it, and what it pays.
 
 import { TICKS_PER_SECOND, type Point } from '../sim/basics.ts'
-import { CAMPS } from '../sim/content/camps.ts'
+import { CAMPS, GATE_GUARDS } from '../sim/content/camps.ts'
 import { FORMATIONS } from '../sim/content/formations.ts'
 import { countOf, ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { againstKind, BODY_KINDS, BUILDING_KINDS, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from '../sim/content/kinds.ts'
 import { TALENT_IDS, type TalentId } from '../sim/content/talents.ts'
 import { TUNING } from '../sim/content/tuning.ts'
-import type { Camp, GameMap, Land, MapNode } from '../sim/map/types.ts'
+import type { Barrier, Camp, GameMap, Land, MapNode } from '../sim/map/types.ts'
 import { strengthLevel } from '../sim/shared/levels.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { itemsHeld, whyNotRemove } from '../sim/shared/removal.ts'
 import { damageBy, healBy, healthOf, isTower, monsterDamage, rateBy, reachBy, speedBy, splashBy, type Strong } from '../sim/shared/strength.ts'
-import { DIRS, indexOf, onGrid, stepFrom, surveyOf, tileUnder } from '../sim/shared/tiles.ts'
+import { isBarrier } from '../sim/shared/land.ts'
+import { barrierAt, DIRS, indexOf, onGrid, stepFrom, surveyOf, tileUnder } from '../sim/shared/tiles.ts'
 import { worthOf, type Worth } from '../sim/shared/worth.ts'
 import type { Seen, View } from '../sim/view.ts'
 import { bodyRole } from './look.ts'
@@ -24,9 +25,9 @@ export function strongFrom(view: View, it: Seen): Strong {
   const owner = view.players.find((player) => player.id === it.owner)
   const ours = it.team === view.you.team
   return {
-    kind: it.kind, teamLevel: it.team === null ? 1 : view.teamLevels[it.team], level: owner ? strengthLevel(owner.level, owner.role) : 1, picks: owner?.picks ?? [],
+    kind: it.kind, role: owner?.role ?? null, teamLevel: it.team === null ? 1 : view.teamLevels[it.team], level: owner ? strengthLevel(owner.level, owner.role) : 1, picks: owner?.picks ?? [],
     gear: (it.gear ?? []).map((gear) => ({ gear })),
-    trophies: ours ? view.base.trophies : 0, buffed: ours && view.base.buffUntil > view.tick,
+    trophies: ours ? view.base.trophies : 0, buff: ours && view.base.buffUntil > view.tick ? view.base.buffTimes : 1,
     formation: it.formed ? FORMATIONS[it.formed].effects : {}, upgrades: it.upgrades ?? 0,
   }
 }
@@ -38,7 +39,7 @@ export function numbersOf(view: View, it: Seen): Numbers {
   const strong = strongFrom(view, it)
   const monster = it.team === null && stats.shape === 'body'
   return {
-    damage: monster ? monsterDamage(it.kind as BodyKind, view.tick / TICKS_PER_SECOND, view.bigMonster.fallen) : damageBy(strong),
+    damage: monster ? monsterDamage(it.kind as BodyKind, view.tick / TICKS_PER_SECOND, view.bigMonster.fallen, it.tough === true) * (it.times?.damage ?? 1) : damageBy(strong),
     every: (stats.attack?.cooldown ?? 0) / rateBy(strong),
     reach: reachBy(strong),
     speed: speedBy(strong),
@@ -67,7 +68,7 @@ export function boostsOf(strong: Strong): Boost[] {
     ...TALENT_IDS.filter((id) => strong.picks.includes(id)).flatMap((id) => without(id, { picks: strong.picks.filter((it) => it !== id) })),
     ...without('upgrades', { upgrades: 0 }),
     ...without('trophies', { trophies: 0 }),
-    ...without('bigMonster', { buffed: false }),
+    ...without('bigMonster', { buff: 1 }),
   ]
 }
 
@@ -142,22 +143,43 @@ export function userOf(node: NodeKind): { kind: BuildingKind; item: Item | null 
 }
 
 /** Something of the ground that was clicked, and the tile it was clicked on. A Camp's is its middle. */
-export type Spot = { tile: number; is: Land['is'] }
-export const isCamp = (is: Land['is']): is is Camp['kind'] => Object.hasOwn(CAMPS, is)
+export type Spot = { tile: number; is: Land['is'] | 'thorns' }
+export const isCamp = (is: Spot['is']): is is Camp['kind'] => Object.hasOwn(CAMPS, is)
 
-export const GROUND_NAMES: Readonly<Record<NodeKind | 'rocks', string>> = { gold: 'Gold vein', rock: 'Rock', forest: 'Forest', iron: 'Iron ore', coal: 'Coal', rocks: 'Boulders' }
+export const GROUND_NAMES: Readonly<Record<NodeKind | Barrier | 'lair', string>> = { lair: 'Lair', gold: 'Gold vein', rock: 'Rock', forest: 'Forest', iron: 'Iron ore', coal: 'Coal', rocks: 'Boulders', mountain: 'Mountain', river: 'River', thorns: 'Thorns' }
+
+export const BARRIER_SAYS: Readonly<Record<Barrier, string>> = {
+  rocks: 'In the way. Nobody can use or clear them',
+  mountain: 'Nobody gets over it, or sees past it',
+  river: 'Nobody gets over it, except at a crossing. Shots do',
+  thorns: 'Nobody gets through while its guards live. After that it stays open',
+}
+
+/** Nothing hurts a Lair. */
+export const LAIR_SAYS: readonly string[] = [
+  "The monster lord's minions come out of here, and go for your base", 'It can\'t be destroyed. They stop when he comes himself',
+]
+
+/** Who guards a Camp or a crossing: `1 Brute and 2 Beasts`. */
+export function guardsSay(members: readonly BodyKind[]): string {
+  const counts = [...new Set(members)].map((kind) => ({ kind, count: members.filter((it) => it === kind).length }))
+  return counts.map(({ kind, count }) => `${count} ${kindOf(kind).name}${count > 1 ? 's' : ''}`).join(' and ')
+}
 
 /** What a patch of ground is, for pointing at it. The rest is a click away. A Camp's monsters speak for themselves. */
 export function groundSays(is: Spot['is']): { name: string; lines: string[] } | null {
   if (isCamp(is)) return null
   const name = GROUND_NAMES[is]
-  if (is === 'rocks') return { name, lines: ['In the way. Nobody can use or clear them'] }
+  if (is === 'lair') return { name, lines: [...LAIR_SAYS] }
+  if (is === 'thorns') return { name, lines: [guardsSay(GATE_GUARDS), BARRIER_SAYS.thorns] }
+  if (isBarrier(is)) return { name, lines: [BARRIER_SAYS[is]] }
   const { kind, item } = userOf(is)
   return { name, lines: [`Build ${/^[AEIOU]/.test(buildingOf(kind).name) ? 'an' : 'a'} ${buildingOf(kind).name} ${buildingOf(kind).beside ? 'beside' : 'on'} it to get ${item ? ITEM_NAMES[item] : 'gold'}`] }
 }
 
 /** A Camp is this many tiles across, to click on. */
 const CAMP_ACROSS = 3
+const LAIR_ACROSS = 3
 
 /** What lies there, as far as your Team knows. A building there hides it. */
 export function spotAt({ map, standingOn }: Pick<Known, 'map' | 'standingOn'>, at: Point): Spot | null {
@@ -165,17 +187,20 @@ export function spotAt({ map, standingOn }: Pick<Known, 'map' | 'standingOn'>, a
   if (!onGrid(map, under)) return null
   const tile = indexOf(map, under)
   if (standingOn(tile)) return null
-  const { node, rock } = surveyOf(map)
-  const is = node[tile] ?? (rock[tile] ? 'rocks' : null)
+  const survey = surveyOf(map)
+  const is = survey.node[tile] ?? barrierAt(survey, tile)
   if (is) return { tile, is }
+  const lair = map.lairs.find((it) => Math.max(Math.abs(it.x - under.x), Math.abs(it.y - under.y)) <= LAIR_ACROSS >> 1)
+  if (lair) return { tile: indexOf(map, lair), is: 'lair' }
   const camp = map.camps.find((it) => Math.max(Math.abs(it.x - under.x), Math.abs(it.y - under.y)) <= CAMP_ACROSS >> 1)
   return camp ? { tile: indexOf(map, camp), is: camp.kind } : null
 }
 
-/** Every tile of the same patch, for a line round it. */
+/** Every tile of the same patch, for a line round it. Of a mountain or river only the one, as they go right across the map. */
 export function patchOf(map: GameMap, { tile, is }: Spot): ReadonlySet<number> {
-  const { node, rock } = surveyOf(map)
-  const same = (at: number): boolean => (is === 'rocks' ? rock[at] === 1 && !node[at] : node[at] === is)
+  if (is === 'mountain' || is === 'river' || is === 'lair') return new Set([tile])
+  const survey = surveyOf(map)
+  const same = (at: number): boolean => (survey.node[at] ?? barrierAt(survey, at)) === is
   const found = new Set<number>()
   const next = [tile]
   for (let at = next.pop(); at !== undefined; at = next.pop()) {
@@ -190,8 +215,8 @@ export function patchOf(map: GameMap, { tile, is }: Spot): ReadonlySet<number> {
   return found
 }
 
-/** What clearing a Camp pays your Team. */
-export function campWorth(camp: Camp['kind']): Worth {
-  const each = CAMPS[camp].map(worthOf)
+/** What beating these guards pays your Team. */
+export function guardsWorth(members: readonly BodyKind[], xpTimes = 1): Worth {
+  const each = members.map((kind) => worthOf(kind, xpTimes))
   return { gold: each.reduce((sum, { gold }) => sum + gold, 0), xp: each.reduce((sum, { xp }) => sum + xp, 0) }
 }

@@ -15,7 +15,7 @@ One to five Players sharing a Core, base, Goods, team level and vision.
 _Avoid_: Crew, side, Party
 
 **Champion**:
-A Player's single character in a match, with four abilities. It respawns at the Core. With Roles, only the Hero player has one.
+A Player's single character in a match, with four abilities. It respawns at the Core. With Roles, only the Hero player has one, and it's far stronger: a match for a whole group of Units.
 _Avoid_: avatar
 
 **Hero**:
@@ -43,7 +43,7 @@ Everything a Player is allowed to know at one moment: what their Team knows, plu
 _Avoid_: Snapshot, state
 
 **Fog of war**:
-What hides the parts of the map that nothing of the Team's can see now. Ground that isn't explored is black. Explored ground is dark, with what the Team last saw there.
+What hides the parts of the map that nothing of the Team's can see now, the far side of a Mountain included. Ground that isn't explored is black. Explored ground is dark, with what the Team last saw there.
 _Avoid_: Scanner, Mapped, Observed
 
 **Explored**:
@@ -51,12 +51,16 @@ Ground that something of the Team's has seen at least once. It stays explored. W
 _Avoid_: Discovered, revealed, Mapped
 
 **Request**:
-What a Player asks their teammates for: goods or gold they're short of, or defense of a place. Only their own Team ever learns of it. Two for the same good are one. It ends when it's met, taken back, or left unanswered for 45 seconds.
+What a Player asks their teammates for: goods or gold they're short of, defense of a place, or an attack on one (a Signal's). Only their own Team ever learns of it. Two for the same good are one. It ends when it's met, taken back, or left unanswered for 45 seconds.
 _Avoid_: Ping, call, order
 
 **Answer**:
 "On it" or "Can't", from a teammate, to a Request. After "On it" the Request stays until it's met or taken back.
 _Avoid_: Accept, decline, reply
+
+**Signal**:
+What a Player tells teammates about a place with one drag of the mouse: Attack here, On my way or Careful. It's marked there for a few seconds. Attack here is a Request as well, so it's answered. Only their own Team ever learns of it.
+_Avoid_: Ping, marker, command
 
 ### Before a match
 
@@ -99,7 +103,7 @@ A Player's own progress. Each level gives one point.
 _Avoid_: Rank, veterancy
 
 **Team level**:
-The whole Team's progress, from all its Players' XP.
+The whole Team's progress, from all its Players' XP. There are five.
 _Avoid_: Core upgrade
 
 **Earner**:
@@ -107,12 +111,16 @@ The Player who gets the kept half of an XP reward: the owner of the building tha
 _Avoid_: Item owner, producer tag
 
 **Gear**:
-What makes a Champion stronger, bought and combined at the Shop. It's basic, middle or top, and each of the last two is made of two others, which the Champion has to hold first, and still does what they did. A Champion holds four pieces and keeps them when it dies. A weak Relic is a piece too, found and never bought.
+What makes a Champion stronger, bought and combined at the Shop. It's basic, middle or top, and each of the last two is made of two others, and still does what they did. Buying one buys the parts that are missing too. A Champion holds four pieces and keeps them when it dies. A weak Relic is a piece too, found and never bought.
 _Avoid_: Item (that's what a Belt carries), loadout, weapon and armor levels
 
 **Relic**:
-What a Champion takes by standing still on it for a second. There are three in a match. A **weak Relic** lies in one easy Camp on each side until that's cleared, and is Gear of its own from then on. The **strong Relic** comes to the middle when the big monster first falls. A Champion carries it to its Core, where it opens top Gear for the whole Team without the steel, and drops it when it dies.
+What a Champion gets by opening a **chest**, which takes 3 seconds that nothing may interrupt. There are three in a match. A **weak Relic** lies in one easy Camp on each side, can be opened once that's cleared, and is then Gear for every Champion on the Team. The **strong Relic** comes to the middle when the big monster first falls. A Champion carries it to its Core, where it opens top Gear for the whole Team without the steel, and drops it, in a chest again, when it dies.
 _Avoid_: Artifact, trinket, orb
+
+**Recall**:
+A Hero standing still for 5 seconds to be back beside its Core, or at a Flag on a Crossing its Team has. Being hurt or doing anything else stops it.
+_Avoid_: teleport, return, town portal
 
 **Find**:
 A crate on the map that a Champion takes by standing still on it for a second. It holds goods, which go straight to Team storage, or a **boost** for that Champion alone. They come in pairs, one on each side with the same in it. The **big find** lands near the middle, and both Teams are told before.
@@ -284,21 +292,61 @@ _Avoid_: corridor, path
 A gold vein, rock patch, forest, iron patch or coal patch. It's solid ground: everyone walks round it, and a building on it is built, repaired and attacked from beside it. Iron and coal are pits, gold and rock are mounds.
 _Avoid_: Loot, resource point
 
+**Mountain**:
+Ground nobody crosses or builds on, in long ridges. It hides what's behind it, and shots go over it. Only the bigger map has any.
+_Avoid_: Rock (that's a small patch, or a rock Node), hill
+
+**River**:
+Water nobody crosses or builds on. Shots and sight go over it. Only the bigger map has any.
+_Avoid_: Lake, water
+
+**Line**:
+The river, with a mountain range at one end on some maps, that runs right across the bigger map between a Team's home and the middle. Each Team has one.
+_Avoid_: Border, front
+
+**Crossing**:
+One of the two or three gaps in a Line, 6 or 7 tiles wide. Every way from one base to the other goes through one of each Team's.
+_Avoid_: Bridge, ford, pass, choke point
+
+**Thorns**:
+What shuts a Crossing until its guards are beaten: a Brute and two Beasts, stronger than a Camp's. Monsters walk through Thorns and no Player does. Once gone they never come back.
+_Avoid_: Gate, wall (a Wall is a building), barrier
+
 **Contested node**:
-A Node near the middle that either Team may build beside.
+A Node between the Teams that either may build beside.
 _Avoid_: Objective
 
 **Camp**:
-A group of neutral monsters that comes back after it is cleared.
-_Avoid_: Crash Site, lair
+A group of neutral monsters that comes back after it is cleared. With Roles its monsters are tougher than a wave's, and on a map with Crossings it stays cleared and leaves a Flag.
+_Avoid_: Crash Site, Lair (minions come out of that)
+
+**Flag**:
+What stands where a Camp was cleared for good, or a Crossing's guards fell. It belongs to a Team, which sees the ground round it. The other Team takes it by standing there for 5 seconds with nobody of the owner's.
+_Avoid_: Outpost, control point, tower
 
 **Wave**:
 Neutral monsters that set out for both bases at set times, the same for each Team. Unlike a Camp's, they don't guard a spot: they go for the Core and attack what's in their way.
 _Avoid_: raid, creeps, attack (that's what an army makes)
 
 **Big monster**:
-The neutral monster in the middle that both Teams want.
+The neutral monster in the middle that both Teams want. With Roles on a map with crossings it's the Monster lord, and stands elsewhere.
 _Avoid_: Boss (except in code)
+
+**Monster lord**:
+The Big monster as the owner of the land, only with Roles on a map with crossings. He sends Minions and Waves at both Teams and his Little boss before he comes himself, and once he's here nobody else sets out.
+_Avoid_: Final boss, king
+
+**Little boss**:
+The Monster lord's guard, who comes once before him, to a marked spot between the Lines.
+_Avoid_: Mini-boss, guard (those are at a Crossing)
+
+**Lair**:
+The hole that a side's Minions and Waves come out of, one on each half of the map. A Team knows where one is only once it has seen it. It can't be attacked.
+_Avoid_: Camp (that has monsters who stay), nest, spawn point
+
+**Minion**:
+The weakest monster. A few set out from each Lair every half minute for that side's Core, until the Monster lord comes.
+_Avoid_: creep, Grunt (that's a Unit)
 
 **Task**:
 What a body was last told to do: idle, move, attack-move, attack, Hold, or for a Champion also work, hand in, trade or pick up. Only its owner knows it.

@@ -9,12 +9,14 @@ import { UPGRADES } from '../sim/content/upgrades.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
 import type { Price } from '../sim/shared/prices.ts'
-import { askKey, canHelp, shortOf, stillToBuild, whyNotAsk, type Ask, type Need, type Purpose } from '../sim/shared/requests.ts'
+import { askKey, canHelp, isNeed, shortOf, stillToBuild, whyNotAsk, type Ask, type Need, type Purpose } from '../sim/shared/requests.ts'
+import { leadsUnits } from '../sim/shared/roles.ts'
 import type { SeenRequest } from '../sim/view.ts'
 import { button, createPanel, el, type Child } from './dom.ts'
-import { ownerLook } from './look.ts'
+import { bodyRole, ownerLook } from './look.ts'
 import { capital, itemIcon, picture, recipeRow, sign } from './pieces.ts'
 import { isSimple } from './stamps.ts'
+import { SIGNAL_LOOK } from './signal-ring.ts'
 import { buildingPicture } from './talent-icons.ts'
 import { doing, problem, tipped } from './tips.ts'
 
@@ -52,6 +54,7 @@ function placeName(known: Known, id: EntityId | null): string {
 export function askText(known: Known, { need, building }: SeenRequest, { by, count, for: purpose }: Ask): string {
   const you = by === known.me.id
   const who = nameOf(known, by)
+  if (need === 'attack') return `${who} ${you ? 'want' : 'wants'} to attack here`
   if (need === null) return `${who} ${you ? 'want' : 'wants'} help defending ${placeName(known, building)}`
   return `${who} ${you ? 'need' : 'needs'} ${count}${purpose || need === 'gold' ? '' : ' more'} ${needName(need)}${purpose ? ` for ${purposeName(purpose)}` : ''}`
 }
@@ -101,7 +104,7 @@ export function ordersToAsk(known: Known, price: Price, purpose: Purpose): Order
 /** What you've asked for it already. */
 const askedFor = ({ view, me }: Known, purpose: Purpose): SeenRequest[] => {
   const key = askKey({ by: me.id, for: purpose })
-  return view.requests.filter((it) => it.need !== null && it.asks.some((ask) => ask.by === me.id && askKey(ask) === key))
+  return view.requests.filter((it) => isNeed(it.need) && it.asks.some((ask) => ask.by === me.id && askKey(ask) === key))
 }
 
 /** What's missing of a price that someone could help with. */
@@ -121,6 +124,11 @@ export function askButton(known: Known, price: Price, purpose: Purpose, uses: { 
   return tipped(button('request', uses.ask, sign('shout')), `Ask your Team for ${listed(short.map((need) => `${price[need] - (need === 'gold' ? known.view.you.gold : known.view.base[need])} ${needName(need)}`))}`, () => [doing('Or Alt-click the picture')])
 }
 
+/** What a click on an attack's picture sends there: the whole army of whoever has one. */
+export const sends = (known: Known, request: SeenRequest): EntityId[] => request.need === 'attack' && theirs(known, request) && leadsUnits(known.me.role)
+  ? known.view.entities.filter((it) => it.owner === known.me.id && bodyRole(it.kind) === 'army').map(({ id }) => id)
+  : []
+
 type Uses = { send(order: Order): void; look(at: Point): void; teams(): void }
 
 export function createRequests(box: HTMLElement, { send, look, teams }: Uses) {
@@ -129,7 +137,8 @@ export function createRequests(box: HTMLElement, { send, look, teams }: Uses) {
   let old = new Set<number>()
 
   function says(known: Known, request: SeenRequest): Child[] {
-    const { need, missing, asks, onIt, cant, at } = request
+    const { missing, asks, onIt, cant, at } = request
+    const need = isNeed(request.need) ? request.need : null
     const makes = need && makesText(need)
     const maker = need && need !== 'gold' ? makerOf(need) : undefined
     const others = theirs(known, request)
@@ -140,7 +149,7 @@ export function createRequests(box: HTMLElement, { send, look, teams }: Uses) {
       need && (toBuildFor(known, need).length ? problem(haveText(known, need)) : haveText(known, need) && el('span', '', haveText(known, need)!)),
       ...onIt.map((id) => el('span', 'yes', id === known.me.id ? "You're on it" : `${nameOf(known, id)} is on it`)),
       ...cant.map((id) => el('span', 'had', `${nameOf(known, id)} can't`)),
-      at && doing('Click to look'), need === 'gold' && others && doing('Click to give gold'),
+      at && doing(sends(known, request).length ? 'Click to send your whole army' : 'Click to look'), need === 'gold' && others && doing('Click to give gold'),
     ]
   }
 
@@ -152,11 +161,16 @@ export function createRequests(box: HTMLElement, { send, look, teams }: Uses) {
     const whose = el('i', 'whose')
     whose.style.background = `linear-gradient(${people.map((by, i) => `${color(by)} ${(i / people.length) * 100}% ${((i + 1) / people.length) * 100}%`).join(', ')})`
     const stands = known.buildings.find((it) => it.id === building)
-    const icon = need === null
+    const icon = !isNeed(need)
       ? (stands ? picture(buildingPicture(stands.kind, ownerLook(view, stands.team, stands.owner)), 'item') : sign('flag'))
       : need === 'gold' ? el('i', 'coin') : itemIcon(need)
-    const act = at ? () => look(at) : need === 'gold' && theirs(known, request) ? teams : null
-    const inside: Child[] = [whose, need === null && sign('shield'), icon, need !== null && el('b', '', String(missing))]
+    const goes = sends(known, request)
+    const sendAll = (to: Point): void => {
+      send({ type: 'attackMove', to, units: goes })
+      if (!onIt.includes(me.id)) send({ type: 'answer', request: id, can: true })
+    }
+    const act = at ? () => (goes.length ? sendAll(at) : look(at)) : need === 'gold' && theirs(known, request) ? teams : null
+    const inside: Child[] = [whose, !isNeed(need) && sign(need ? SIGNAL_LOOK.attack.sign : 'shield'), icon, isNeed(need) && el('b', '', String(missing))]
     const what = act ? button('what', act, ...inside) : el('span', 'what', ...inside)
     tipped(what, askText(known, request, firstOf(known, request)), () => says(known, request))
     const answered = (players: readonly PlayerId[], name: 'tick' | 'cross'): HTMLElement[] => players.filter((player) => player !== me.id).map((player) => {

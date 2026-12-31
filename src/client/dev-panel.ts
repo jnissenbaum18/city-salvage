@@ -10,6 +10,7 @@ import { HEROES } from '../sim/content/heroes.ts'
 import { FIND_HOLDS, FINDS, type FindHolds } from '../sim/content/finds.ts'
 import { RELIC_KINDS, RELIC_NAMES } from '../sim/content/relics.ts'
 import { BODY_KINDS, bodyOf, BUILDING_KINDS, kindOf, type BodyKind, type BuildingKind, type Kind } from '../sim/content/kinds.ts'
+import { TUNING } from '../sim/content/tuning.ts'
 import { UNIT_KINDS, type UnitKind } from '../sim/content/upgrades.ts'
 import { boughtOf, saysOf, upgradesOf } from '../sim/shared/upgrades.ts'
 import type { View } from '../sim/view.ts'
@@ -306,7 +307,7 @@ export function createDevPanel({ onOff, over, canvas, camera, state, selection, 
       row('Gold', doIt('+100', { type: 'gold', who, more: 100 }), doIt('+1000', { type: 'gold', who, more: 1000 }), doIt('None', { type: 'gold', who, more: -1e6 }, 'Take it all')),
       row('Goods', doIt('Full', { type: 'goods', who, full: true }, 'Fill their Team storage'), doIt('Empty', { type: 'goods', who, full: false }, 'Empty their Team storage')),
       row('Level', ...[1, 5, 10, 15, 20].map((to) => choice(String(to), level === to, () => send({ type: 'level', who, level: to }), `Level ${to}`, 'With its talent points'))),
-      row('Team level', ...[1, 2, 3, 4].map((to) => choice(String(to), one !== undefined && view.teamLevels[one.team] === to, () => send({ type: 'teamLevel', who, level: to }), `Team level ${to}`))),
+      row('Team level', ...[0, ...TUNING.xp.teamLevels].map((_, i) => i + 1).map((to) => choice(String(to), one !== undefined && view.teamLevels[one.team] === to, () => send({ type: 'teamLevel', who, level: to }), `Team level ${to}`))),
       row('Talents', doIt('+1 point', { type: 'points', who, more: 1 }), doIt('All', { type: 'talents', who, all: true }, 'Every talent there is', 'Both of each pair too'), doIt('None', { type: 'talents', who, all: false }, 'Take them all back', 'The points come back')),
       row('Other of pair', one?.role === 'army' && doIt('W', { type: 'swap', who, slot: 'w' }, 'The other W', 'With every talent, they have both and use one'), doIt('E', { type: 'swap', who, slot: 'e' }, 'The other E', 'With every talent, they have both and use one'), doIt('R', { type: 'swap', who, slot: 'r' }, 'The other R', 'With every talent, they have both and use one')),
       ...upgradeRows(view),
@@ -349,7 +350,7 @@ export function createDevPanel({ onOff, over, canvas, camera, state, selection, 
     return [
       row('Set up', setup('Two armies', 'armies', 'A mixed army each, face to face', 'They wait, and computer players are frozen'), setup('Big base', 'base', 'Your base, with factories running', 'Takes a few seconds'), setup('Late match', 'late', 'Twenty minutes in', 'Bases, armies, talents and items for both Teams. Takes a few seconds')),
       row('Units', doIt('Attack', { type: 'attack', who }, 'Their Units attack the nearest enemies', 'Whose is picked at the top'), doIt('All fight', { type: 'attack', who: view.players.map(({ id }) => id) }, 'Both Teams attack'), doIt('Clear', { type: 'clear', what: 'units' }, "Remove everyone's Units", 'Only Champions and buildings stay')),
-      row('Monsters', doIt('Wave now', { type: 'wave' }), doIt('Big monster', { type: 'bigMonster' }, 'Bring back the big monster'), doIt('Clear', { type: 'clear', what: 'monsters' }, 'Remove every monster')),
+      row('Monsters', doIt('Wave now', { type: 'wave' }), doIt(view.lord ? 'Monster lord' : 'Big monster', { type: 'bigMonster' }, view.lord ? 'Bring the monster lord' : 'Bring back the big monster'), ...(view.lord ? [doIt('Little boss', { type: 'littleBoss' }, 'Bring the little boss')] : []), doIt('Clear', { type: 'clear', what: 'monsters' }, 'Remove every monster')),
       row('See', choice('Whole map', sees, () => send({ type: 'sight', all: !sees }), 'Your Team sees everything')),
       row('Computers', choice('Frozen', dev.frozen, () => send({ type: 'freeze', frozen: !dev.frozen }), 'Computer players do nothing', 'Their Units still defend themselves')),
       row('Speed', ...DEV_SPEEDS.map((speed) => choice(`${speed}×`, dev.speed === speed, () => send({ type: 'speed', speed }), `${speed} times the usual`))),

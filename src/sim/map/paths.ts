@@ -41,13 +41,13 @@ function pathForwards(terrain: Terrain, from: Point, to: Point, radius: number):
   const cost = new Float64Array(tiles).fill(Infinity)
   const before = new Int32Array(tiles).fill(-1)
   const settled = new Uint8Array(tiles)
-  const open = createQueue()
+  emptyQueue()
   cost[start] = 0
-  open.push(start, 0)
+  push(start, 0)
 
   let end = start
   let endAway = Infinity
-  for (let tile = open.pop(); tile !== undefined; tile = open.pop()) {
+  for (let tile = pop(); tile !== -1; tile = pop()) {
     if (settled[tile]) continue
     settled[tile] = 1
     const away = distance(tileCentre(terrain, tile), target)
@@ -66,7 +66,7 @@ function pathForwards(terrain: Terrain, from: Point, to: Point, radius: number):
       if (total >= cost[next]!) continue
       cost[next] = total
       before[next] = tile
-      open.push(next, total + distance(tileCentre(terrain, next), target))
+      push(next, total + distance(tileCentre(terrain, next), target))
     }
   }
 
@@ -127,43 +127,64 @@ function groupForwards(terrain: Terrain, walkers: readonly Walker[]): Point[][] 
   let field: Field | null = null
   return walkers.map(({ from, to, radius }) => {
     if (clearWalk(terrain, from, to, radius)) return [to]
-    field ??= createField(terrain, standingSpot(terrain, goal, radius, from))
+    field ??= createField(terrain, standingSpot(terrain, goal, radius, from), walkers.map((walker) => walker.from))
     // walled off from where the others are going: it gets as near as it can by itself
     return followField(terrain, field, from, to, radius) ?? findPath(terrain, from, to, radius)
   })
 }
 
-/** The next tile toward the goal from every tile that can reach it, or -1. */
+/** The next tile toward the goal from every tile that can reach it and is no further than whoever sets out, or -1. */
 type Field = { goal: number; next: Int32Array }
 
 /** How many searches have shared a field, so scenarios can check that a group makes one. */
 export const searches = { fields: 0 }
 
-function createField(terrain: Terrain, at: Point): Field {
+/** `froms` is everywhere anyone sets out from. */
+function createField(terrain: Terrain, at: Point, froms: readonly Point[]): Field {
   searches.fields++
+  const waiting = new Set(froms.map((from) => tileAt(terrain, from)))
+  const { width, height, solid, tile: size } = terrain
   const tiles = tileCount(terrain)
   const goal = tileAt(terrain, at)
   const cost = new Float64Array(tiles).fill(Infinity)
   const next = new Int32Array(tiles).fill(-1)
   const settled = new Uint8Array(tiles)
-  const open = createQueue()
+  // toward where they are first, or an army on the move would have the whole map searched each time it learns something
+  const middle = { x: 0, y: 0 }
+  for (const { x, y } of froms) {
+    middle.x += x / size / froms.length
+    middle.y += y / size / froms.length
+  }
+  /** No more than the way there can be, so whatever is settled has its shortest. */
+  const atLeast = (x: number, y: number): number => {
+    const [dx, dy] = [Math.abs(x + 0.5 - middle.x), Math.abs(y + 0.5 - middle.y)]
+    return size * (Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy))
+  }
+  const slant = size * Math.SQRT2
+  emptyQueue()
   cost[goal] = 0
-  open.push(goal, 0)
-  for (let tile = open.pop(); tile !== undefined; tile = open.pop()) {
+  push(goal, 0)
+  for (let tile = pop(); tile !== -1; tile = pop()) {
     if (settled[tile]) continue
     settled[tile] = 1
-    const x = tile % terrain.width
-    const y = Math.floor(tile / terrain.width)
-    for (const [dx, dy] of AROUND) {
-      if (!inMap(terrain, x + dx, y + dy)) continue
-      const from = tileIndex(terrain, x + dx, y + dy)
-      if (settled[from] || terrain.solid[from]) continue
-      if (dx && dy && (terrain.solid[tileIndex(terrain, x + dx, y)] || terrain.solid[tileIndex(terrain, x, y + dy)])) continue
-      const total = cost[tile]! + terrain.tile * (dx && dy ? Math.SQRT2 : 1)
+    // that's everyone's way: the rest of the map is nobody's
+    if (waiting.delete(tile) && waiting.size === 0) break
+    const x = tile % width
+    const y = Math.floor(tile / width)
+    for (let i = 0; i < AROUND.length; i++) {
+      const around = AROUND[i]!
+      const [dx, dy] = [around[0], around[1]]
+      const [fx, fy] = [x + dx, y + dy]
+      if (fx < 0 || fy < 0 || fx >= width || fy >= height) continue
+      const from = fy * width + fx
+      if (settled[from] || solid[from]) continue
+      const across = dx !== 0 && dy !== 0
+      if (across && (solid[y * width + fx] || solid[fy * width + x])) continue
+      const total = cost[tile]! + (across ? slant : size)
       if (total >= cost[from]!) continue
       cost[from] = total
       next[from] = tile
-      open.push(from, total)
+      push(from, total + atLeast(fx, fy))
     }
   }
   return { goal, next }
@@ -208,38 +229,54 @@ function followField(terrain: Terrain, field: Field, from: Point, to: Point, rad
   return corners
 }
 
-/** Lowest priority first. */
-function createQueue() {
-  const items: { value: number; priority: number }[] = []
-  return {
-    push(value: number, priority: number) {
-      let i = items.length
-      items.push({ value, priority })
-      while (i > 0) {
-        const parent = (i - 1) >> 1
-        if (items[parent]!.priority <= priority) break
-        items[i] = items[parent]!
-        i = parent
-      }
-      items[i] = { value, priority }
-    },
-    pop(): number | undefined {
-      const top = items[0]
-      const last = items.pop()
-      if (!top || !last) return undefined
-      if (items.length > 0) {
-        let i = 0
-        for (;;) {
-          let child = i * 2 + 1
-          if (child >= items.length) break
-          if (child + 1 < items.length && items[child + 1]!.priority < items[child]!.priority) child++
-          if (items[child]!.priority >= last.priority) break
-          items[i] = items[child]!
-          i = child
-        }
-        items[i] = last
-      }
-      return top.value
-    },
+/** Lowest priority first. Kept between searches, as there are thousands a match and each looks at most of a map. */
+const queue = { values: new Int32Array(1024), priorities: new Float64Array(1024), size: 0 }
+
+function emptyQueue(): typeof queue {
+  queue.size = 0
+  return queue
+}
+
+function push(value: number, priority: number): void {
+  if (queue.size === queue.values.length) {
+    const [values, priorities] = [new Int32Array(queue.size * 2), new Float64Array(queue.size * 2)]
+    values.set(queue.values)
+    priorities.set(queue.priorities)
+    Object.assign(queue, { values, priorities })
   }
+  const { values, priorities } = queue
+  let i = queue.size++
+  while (i > 0) {
+    const parent = (i - 1) >> 1
+    if (priorities[parent]! <= priority) break
+    values[i] = values[parent]!
+    priorities[i] = priorities[parent]!
+    i = parent
+  }
+  values[i] = value
+  priorities[i] = priority
+}
+
+/** -1 when there are none left. */
+function pop(): number {
+  if (queue.size === 0) return -1
+  const { values, priorities } = queue
+  const top = values[0]!
+  const size = --queue.size
+  if (size > 0) {
+    const [value, priority] = [values[size]!, priorities[size]!]
+    let i = 0
+    for (;;) {
+      let child = i * 2 + 1
+      if (child >= size) break
+      if (child + 1 < size && priorities[child + 1]! < priorities[child]!) child++
+      if (priorities[child]! >= priority) break
+      values[i] = values[child]!
+      priorities[i] = priorities[child]!
+      i = child
+    }
+    values[i] = value
+    priorities[i] = priority
+  }
+  return top
 }

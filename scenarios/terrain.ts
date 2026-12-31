@@ -4,19 +4,18 @@ import { distance, TEAMS, ticks, type Area, type PlayerId } from '../src/sim/bas
 import { BIG_FROM, BIG_MAP, MAP, type NodeKind } from '../src/sim/content/map.ts'
 import { BODIES, bodyOf, buildingOf, type BodyKind, type BuildingKind } from '../src/sim/content/kinds.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
-import { generateMap, touches, turned } from '../src/sim/map/generate.ts'
+import { touches, turned } from '../src/sim/map/generate.ts'
 import { connected, tileCentre } from '../src/sim/map/terrain.ts'
 import { areaCentre } from '../src/sim/map/shape.ts'
 import type { GameMap } from '../src/sim/map/types.ts'
 import { devMatch } from '../src/server/dev/match.ts'
-import { createRandom } from '../src/sim/random.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import { canStand, createTerrain } from '../src/sim/shared/standing.ts'
-import { areaOf, centreOf, indexOf, portsOf, tilesOf } from '../src/sim/shared/tiles.ts'
+import { areaOf, centreOf, indexOf, onGrid, portsOf, surveyOf, tilesOf } from '../src/sim/shared/tiles.ts'
 import { tickVision } from '../src/sim/systems/vision.ts'
 import { sendWave } from '../src/sim/systems/waves.ts'
 import { addBody, createWorld, footingFor, refreshTerrain, type Body, type World } from '../src/sim/world.ts'
-import { champion, check, MID, MIDDLE, near, openWorld, person, put, same, type Scenarios } from './harness.ts'
+import { champion, check, mapsFor, MID, MIDDLE, near, openWorld, person, put, same, type Scenarios } from './harness.ts'
 import { yard } from './yard.ts'
 
 const BLUE = 0 as PlayerId
@@ -48,9 +47,8 @@ function allOnFreeGround(world: World, when = ''): void {
 
 const gapBetween = (a: Area, b: Area): number => Math.max(a.x - b.x - b.w, b.x - a.x - a.w, a.y - b.y - b.h, b.y - a.y - a.h)
 
-let made: GameMap[][] | null = null
 /** A thousand of each size. */
-const maps = (): GameMap[][] => (made ??= [1, BIG_FROM].map((many) => Array.from({ length: 1000 }, (_, seed) => generateMap(createRandom(seed), many))))
+const maps = (): GameMap[][] => [1, BIG_FROM].map((many) => mapsFor(many, 1000))
 const planOf = (m: GameMap) => (m.width === BIG_MAP.width ? BIG_MAP : MAP)
 
 const DIGGERS: readonly (readonly [BuildingKind, NodeKind])[] = [['goldMine', 'gold'], ['quarry', 'rock'], ['ironMine', 'iron'], ['coalPit', 'coal']]
@@ -305,6 +303,12 @@ export const terrain: Scenarios = {
     for (const some of maps()) {
       for (const m of some) {
         const { lane, campRoom } = planOf(m)
+        const { barrier } = surveyOf(m)
+        // what's round it, as far as that: a Core is at home, where there is neither
+        const level = ({ x, y, w, h }: Area, room: number): boolean =>
+          tilesOf({ x: x - room, y: y - room, w: w + 2 * room, h: h + 2 * room }).every((tile) => !onGrid(m, tile) || barrier[indexOf(m, tile)]! <= 1)
+        for (const it of [...m.nodes, ...m.rocks, ...m.cores]) check('off mountains and rivers', level(it, lane))
+        for (const camp of m.camps) check('and a Camp', level({ x: camp.x - 1, y: camp.y - 1, w: 3, h: 3 }, campRoom))
         const solid: Area[] = [...m.nodes, ...m.rocks, ...m.cores]
         solid.forEach((a, i) => {
           check('off the edge', Math.min(a.x, a.y, m.width - a.x - a.w, m.height - a.y - a.h) >= lane)

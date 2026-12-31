@@ -14,7 +14,7 @@ import { parseToServer } from '../src/protocol.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import { effectIn, effectOf, gainOf, waitOf } from '../src/sim/shared/gear.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
-import { dealFor, goalFor, nextToward, openedBy, shopperFrom, whyNotGear, wholePrice } from '../src/sim/shared/shop.ts'
+import { dealFor, goalFor, nextToward, openedBy, shopperFrom, whyNotGear } from '../src/sim/shared/shop.ts'
 import { strike } from '../src/sim/systems/combat.ts'
 import { giveGear } from '../src/sim/systems/shop.ts'
 import { damageOf, maxHealthOf, rateOf, speedOf } from '../src/sim/systems/stats.ts'
@@ -107,31 +107,41 @@ export const shop: Scenarios = {
     near('and whole', back.health, back.maxHealth, 1e-6)
   },
 
-  'a piece can only be bought by whoever holds all its parts, and only ever costs its own price': () => {
+  'whatever part is missing is bought along with a piece, and all that is paid is what is left to pay': () => {
     const it = yard()
     rich(it, 5000)
     it.stand('forge', it.spot(1, 1))
-    const first = (gear: GearId, ...names: string[]) => same(`${gear} with ${held(it).join() || 'nothing'}`, it.ask({ type: 'buyGear', gear }), [`Needs ${names.join(' and ')} first`])
-    first('redGrip', 'Sharp Edge', 'Thick Coat')
-    first('stepBoots', '2 Quick Bands')
-    first('emberShell', 'Red Grip', 'Guard Plate')
-    it.ask({ type: 'buyGear', gear: 'thickCoat' })
-    it.ask({ type: 'buyGear', gear: 'quickBand' })
-    first('redGrip', 'Sharp Edge')
-    first('stepBoots', 'another Quick Band')
-    // what its parts are made of isn't enough
-    first('emberShell', 'Red Grip', 'Guard Plate')
-    same('nothing paid or lost', [held(it), Math.round(5000 - it.player().gold), it.world.teams[0].goods.iron], [['thickCoat', 'quickBand'], 400, 200])
-    for (const gear of SHOP_GEAR) {
-      const { price } = dealFor([], gear)
-      same(`${gear} costs its own`, [price.gold, price.iron, price.steel], [GEAR[gear].gold, GEAR[gear].goods?.iron ?? 0, GEAR[gear].tier === 'top' ? 20 : 0])
-      same('whatever is held', dealFor(having(...GEAR[gear].from), gear).price, price)
+    const { goods } = it.world.teams[0]
+    for (const top of TOP_GEAR) {
+      const parts = GEAR[top].from
+      const all = [top, ...parts, ...parts.flatMap((part) => GEAR[part].from)]
+      const { price, uses, steps } = dealFor([], top)
+      same(`${top}, all of it`, [price.gold, uses, [...steps].sort()], [all.reduce((sum, id) => sum + GEAR[id].gold, 0), [], all.sort()])
+      it.player().gear = []
+      const [gold, iron] = [it.player().gold = 5000, goods.iron = 200]
+      same('in one go', it.ask({ type: 'buyGear', gear: top }), [])
+      same('and nothing else is held', held(it), [top])
+      near('all of it paid', gold - it.player().gold, price.gold, 1)
+      same('the goods of its parts too', iron - goods.iron, price.iron)
+      same('and counts for selling', it.player().gear[0]!.paid, price.gold)
     }
+    it.player().gear = having('redGrip', 'thickCoat', 'sharpEdge')
+    const { price, uses } = dealFor(it.player().gear, 'emberShell')
+    same('what is held is taken off, and what it has no use for stays', [price.gold, uses], [200 + 250 + 600, [0, 1]])
+    it.player().gold = price.gold - 50
+    same('not for less', it.ask({ type: 'buyGear', gear: 'emberShell' }), [`Not enough gold: ${price.gold} needed`])
+    same('nothing lost', held(it), ['redGrip', 'thickCoat', 'sharpEdge'])
+    it.player().gold = 5000
+    goods.iron = price.iron - 1
+    same('nor without the goods of a part', it.ask({ type: 'buyGear', gear: 'emberShell' }), [`Not enough iron: ${price.iron} needed`])
+    goods.iron = 200
+    same('bought', it.ask({ type: 'buyGear', gear: 'emberShell' }), [])
+    same('left over', held(it), ['sharpEdge', 'emberShell'])
   },
 
   'a bigger piece uses up its parts': () => {
-    same('with both', dealFor(having('sharpEdge', 'thickCoat'), 'redGrip'), { price: { ...dealFor([], 'sharpEdge').price, gold: 250, iron: 15 }, uses: [0, 1], missing: [], along: null })
-    same('all that is left to pay for one', [wholePrice([], 'redGrip').gold, wholePrice(having('quickBand', 'redGrip', 'thickCoat'), 'emberShell').gold], [650, 850])
+    same('with both', dealFor(having('sharpEdge', 'thickCoat'), 'redGrip'), { price: { ...dealFor([], 'sharpEdge').price, gold: 250, iron: 15 }, uses: [0, 1], steps: ['redGrip'] })
+    same('all that is left to pay for one', [dealFor([], 'redGrip').price.gold, dealFor(having('quickBand', 'redGrip', 'thickCoat'), 'emberShell').price.gold], [650, 850])
 
     const it = yard()
     rich(it, 1000)
@@ -148,10 +158,10 @@ export const shop: Scenarios = {
     const it = yard()
     rich(it, 1000)
     it.ask({ type: 'buyGear', gear: 'quickBand' })
-    same('one of the two', dealFor(it.player().gear, 'stepBoots').missing, ['quickBand'])
+    same('one of the two', dealFor(it.player().gear, 'stepBoots').steps, ['quickBand', 'stepBoots'])
     it.ask({ type: 'buyGear', gear: 'quickBand' })
     same('two of the same basic', held(it), ['quickBand', 'quickBand'])
-    same('both', dealFor(it.player().gear, 'stepBoots').missing, [])
+    same('both', dealFor(it.player().gear, 'stepBoots').steps, ['stepBoots'])
     it.ask({ type: 'buyGear', gear: 'stepBoots' })
     same('made', held(it), ['stepBoots'])
   },
@@ -527,9 +537,12 @@ export const shop: Scenarios = {
     it.player().gold = 0
     same('to save for', nextToward(shopper(), 'emberShell'), 'sharpEdge')
     rich(it, 700)
-    same('never one whose parts are missing', nextToward(shopper(), 'emberShell'), 'sharpEdge')
+    same('a middle one with its parts, once there is gold for all of it', nextToward(shopper(), 'emberShell'), 'redGrip')
+    rich(it, 400)
+    same('or else one part', nextToward(shopper(), 'emberShell'), 'sharpEdge')
+    rich(it, 700)
     it.player().gear = having('sharpEdge', 'thickCoat', 'quickBand')
-    rich(it)
+    rich(it, 700)
     same('a middle one before a basic one', nextToward(shopper(), 'emberShell'), 'redGrip')
     for (const top of TOP_GEAR) {
       for (const start of [[], ['stepBoots'], ['sharpEdge', 'thickCoat', 'quickBand'], ['weakRelic'], TOP_GEAR.filter((it) => it !== top).slice(0, 1), TOP_GEAR.filter((it) => it !== top)] as GearId[][]) {
@@ -551,32 +564,20 @@ export const shop: Scenarios = {
     }
   },
 
-  // both parts of a top one have to be held at once, and the second takes its own two parts besides the first: one place more than there is
-  'with no place left for the last basic part, it is bought along with its piece, so all three top ones fit': () => {
+  'missing parts need no place of their own, so all three top ones fit': () => {
     const it = yard()
     it.stand('forge', it.spot(1, 1))
-    rich(it)
-    it.player().gear = having('emberShell', 'swiftTalon', 'guardPlate', 'quickBand')
     const shopper = () => shopperFrom(knownFrom(it.match.view(BLUE), it.world.map))
-    same('no place for it', it.ask({ type: 'buyGear', gear: 'quickBand' }), ['You can only hold 4. Combine or sell some first'])
-    same('what to buy next', nextToward(shopper(), 'teamBanner'), 'stepBoots')
-    const deal = dealFor(held(it).map((gear) => ({ gear, paid: 0 })), 'stepBoots')
-    same('its price and the part', [deal.price.gold, deal.price.planks, deal.along], [GEAR.stepBoots.gold + GEAR.quickBand.gold, 20, 'quickBand'])
-    it.player().gold = deal.price.gold - 50
-    check('not without gold for both', whyNotGear(shopper(), 'stepBoots') !== null)
-    rich(it)
-    const { gold } = it.player()
-    same('bought', it.ask({ type: 'buyGear', gear: 'stepBoots' }), [])
-    near('both paid', it.player().gold, gold - deal.price.gold, 1)
-    same('and the top one', it.ask({ type: 'buyGear', gear: 'teamBanner' }), [])
-    same('all three', held(it), ['emberShell', 'swiftTalon', 'teamBanner'])
-
-    it.player().gear = having('emberShell', 'swiftTalon', 'quickBand')
-    same('with a place left it comes first', it.ask({ type: 'buyGear', gear: 'stepBoots' }), ['Needs another Quick Band first'])
+    for (const part of ['quickBand', 'thickCoat'] as const) {
+      rich(it)
+      it.player().gear = having('emberShell', 'swiftTalon', 'guardPlate', part)
+      same('no place for one more', it.ask({ type: 'buyGear', gear: 'quickBand' }), ['You can only hold 4. Combine or sell some first'])
+      same('what to buy next', nextToward(shopper(), 'teamBanner'), 'teamBanner')
+      same('the top one', it.ask({ type: 'buyGear', gear: 'teamBanner' }), [])
+      same('all three', held(it), ['emberShell', 'swiftTalon', ...(part === 'thickCoat' ? ['thickCoat'] : []), 'teamBanner'])
+    }
     it.player().gear = having('emberShell', 'swiftTalon', 'guardPlate', 'thickCoat')
-    same('with neither part, no', it.ask({ type: 'buyGear', gear: 'stepBoots' }), ['Needs 2 Quick Bands first'])
-    it.player().gear = having('emberShell', 'swiftTalon', 'guardPlate', 'thickCoat')
-    same('nor a middle part', it.ask({ type: 'buyGear', gear: 'teamBanner' }), ['Needs Step Boots first'])
+    same('but not one that nothing held goes into', it.ask({ type: 'buyGear', gear: 'stepBoots' }), ['You can only hold 4. Combine or sell some first'])
   },
 
   'the server takes only Gear there is': () => {
@@ -646,23 +647,18 @@ export const shop: Scenarios = {
     check('always something', GEAR_IDS.includes(shown()))
   },
 
-  'Next buys the missing part of the piece shown, whatever the goal is': () => {
+  'Next is the biggest step toward the piece shown that can be paid for, and gone when that is the piece itself': () => {
     const it = yard()
-    rich(it)
     it.stand('forge', it.spot(1, 1))
-    const next = (gear: GearId) => {
+    const next = (gear: GearId, gold: number) => {
+      rich(it, gold)
       it.match.tick()
       return nextFor(shopperFrom(knownFrom(it.match.view(BLUE), it.world.map)), gear)
     }
-    same('nothing for a basic one, or one found', [next('sharpEdge'), next('weakRelic')], [null, null])
-    const bought: GearId[] = []
-    for (let part = next('swiftTalon'); part; part = next('swiftTalon')) {
-      same(part, it.ask({ type: 'buyGear', gear: part }), [])
-      bought.push(part)
-    }
-    same('in turn', bought, ['sharpEdge', 'quickBand', 'twinBlade', 'quickBand', 'quickBand', 'stepBoots'])
+    same('nothing for a basic one, or one found', [next('sharpEdge', 0), next('weakRelic', 0)], [null, null])
+    same('as gold comes in', [0, 300, 700, 5000].map((gold) => next('swiftTalon', gold)), ['sharpEdge', 'sharpEdge', 'twinBlade', null])
     same('then the piece itself', it.ask({ type: 'buyGear', gear: 'swiftTalon' }), [])
-    same('and nothing once it is held', [held(it), next('swiftTalon')], [['swiftTalon'], null])
+    same('and nothing once it is held', [held(it), next('swiftTalon', 0)], [['swiftTalon'], null])
   },
 
   'the browser and the server say the same of everything in the Shop': () => {

@@ -119,7 +119,7 @@ function apart(world: World, a: Body, b: Body): number {
 
 /**
  * Overlapping bodies push each other apart, a little sideways too so that head-on walkers get past. The bigger
- * moves less. Every push is worked out before any is made, so the order bodies are listed in changes nothing.
+ * moves less, but nobody shoves an enemy that stands its ground. Every push is worked out before any is made, so the order bodies are listed in changes nothing.
  */
 function separate(world: World, bodies: Body[]): void {
   const radii = bodies.map((body) => bodyOf(body.kind).radius)
@@ -151,6 +151,13 @@ function passEachOther(a: Body, b: Body): boolean {
   return !!toA && !!toB && (toA.x - a.x) * (toB.x - b.x) + (toA.y - a.y) * (toB.y - b.y) < 0
 }
 
+/**
+ * Whether the first is walking into an enemy that stands still: it gets no further, and has to go round or fight. Only
+ * abilities shove anyone out of the way, and a Breakthrough is one.
+ */
+const blockedBy = (walker: Body, other: Body, tick: number): boolean =>
+  (walker.team === null || walker.team !== other.team) && walker.path.length > 0 && other.path.length === 0 && walker.under.breakthrough <= tick
+
 /** Whether the first is on its way, not after an enemy, and the other stands still. Its elbow room would close the way past between it and a wall. */
 const goesPast = (walker: Body, other: Body): boolean => walker.path.length > 0 && walker.errand !== 'chase' && other.path.length === 0
 
@@ -180,14 +187,17 @@ function pushApart(world: World, bodies: readonly Body[], radii: readonly number
     if (away >= room) continue
     const ux = away > 0.01 ? dx / away : apart(world, a, b)
     const uy = away > 0.01 ? dy / away : 0
-    const forA = (rb * rb) / (ra * ra + rb * rb)
+    const share = (rb * rb) / (ra * ra + rb * rb)
+    // whoever is blocked gives way no faster than it would have, or it's pressed into the friends behind it
+    const forA = blockedBy(b, a, world.tick) ? 0 : share
+    const forB = blockedBy(a, b, world.tick) ? 0 : 1 - share
     const aside = sideways ? TUNING.pushSideways : 0
     const x = (room - away) * (ux + uy * aside)
     const y = (room - away) * (uy - ux * aside)
     px[i]! -= x * forA
     py[i]! -= y * forA
-    px[j]! += x * (1 - forA)
-    py[j]! += y * (1 - forA)
+    px[j]! += x * forB
+    py[j]! += y * forB
   }
   bodies.forEach((body, i) => {
     const x = px[i]!
@@ -233,17 +243,36 @@ export function reroute(world: World, team: number): void {
     let here: Point = body
     for (const corner of body.path) {
       if (!clearWalk(ground, here, corner, radius)) {
-        const { task } = body
-        const marching = task.do === 'move' || task.do === 'attackMove' ? task : null
-        const march = marching?.march
-        // to where it was sent, and not to where it last had to settle for: seen bit by bit, rocks would push that along ahead of it
-        const to = marching && body.errand === 'task' ? marching.to : body.destination
-        trips.push({ body, to, errand: body.errand ?? 'task', shared: march === undefined ? `round${body.id}` : `march${march}` })
+        trips.push(onward(body, body.destination))
         break
       }
       here = corner
     }
   }
+  setOffAgain(world, trips)
+}
+
+/** After a Team sees that thorns are gone: whoever was on the way to somewhere behind them, and had to settle for less, goes all the way. */
+export function goOn(world: World, team: number): void {
+  const trips: Trip[] = []
+  for (const body of world.entities.values()) {
+    if (body.shape !== 'body' || body.team !== team || !body.destination || body.errand !== 'task') continue
+    const { task } = body
+    if ((task.do === 'move' || task.do === 'attackMove') && distance(body.destination, task.to) > world.map.tile) trips.push(onward(body, body.destination))
+  }
+  setOffAgain(world, trips)
+}
+
+function onward(body: Body, destination: Point): Trip {
+  const { task } = body
+  const marching = task.do === 'move' || task.do === 'attackMove' ? task : null
+  const march = marching?.march
+  // to where it was sent, and not to where it last had to settle for: seen bit by bit, rocks would push that along ahead of it
+  const to = marching && body.errand === 'task' ? marching.to : destination
+  return { body, to, errand: body.errand ?? 'task', shared: march === undefined ? `round${body.id}` : `march${march}` }
+}
+
+function setOffAgain(world: World, trips: readonly Trip[]): void {
   setOff(world, trips)
   for (const { body } of trips) body.searchAt = world.tick + ticks(TUNING.fight.retry)
 }

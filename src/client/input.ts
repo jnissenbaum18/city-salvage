@@ -6,9 +6,12 @@ import { insideMap, lookAt, zoomAt, type Camera } from './camera.ts'
 import type { Controls } from './controls.ts'
 import { edgePush, EDGE_WAIT_MS } from './edges.ts'
 import { SLANT } from './look.ts'
+import type { SignalDrag } from './signal-ring.ts'
 
 type Hands = {
   controls: Controls
+  /** Alt with the left button: a click, or a drag to a picture of the ring. */
+  signals: SignalDrag
   centre(): void
   follow(): void
   playing(): boolean
@@ -29,7 +32,7 @@ const CAST_KEYS: Record<string, Slot> = { KeyQ: 'q', KeyW: 'w', KeyE: 'e' }
 export type SelectionBox = { from: Point; to: Point }
 
 export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, camera: Camera, hands: Hands) {
-  const { controls } = hands
+  const { controls, signals } = hands
   const held = new Set<string>()
   let pan: Point | null = null
   let press: { from: Point; to: Point; boxing: boolean } | null = null
@@ -64,6 +67,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
 
   canvas.addEventListener('mousedown', (event) => {
     event.preventDefault()
+    signals.cancel()
     takeKeys()
     const at = { x: event.clientX, y: event.clientY }
     // Ctrl-click is a Mac's right-click
@@ -72,7 +76,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
       sending = true
     }
     else if (event.button === 1) pan = at
-    else if (event.button === 0 && event.altKey) controls.askHelp(at)
+    else if (event.button === 0 && event.altKey) signals.press(at, controls.placeAt(at), controls.helpAt(at))
     else if (event.button === 0) {
       if (controls.press(at, event.shiftKey)) using = true
       else press = { from: at, to: at, boxing: false }
@@ -81,10 +85,11 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
   })
   minimap.addEventListener('mousedown', (event) => {
     event.preventDefault()
+    signals.cancel()
     takeKeys()
     const at = onMinimap(event)
     if (event.button === 2 || (event.button === 0 && event.ctrlKey)) controls.minimapRightClick(at)
-    else if (event.button === 0 && event.altKey) controls.minimapAskHelp(at)
+    else if (event.button === 0 && event.altKey) signals.press({ x: event.clientX, y: event.clientY }, at, controls.minimapHelpAt(at))
     else if (event.button === 0 && !controls.minimapClick(at)) {
       scrubbing = true
       look(at)
@@ -96,6 +101,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     pointer = over?.closest('button, #menu, #minimap, .panel') ? null : at
     aim = event.target === canvas ? at : null
     if (scrubbing) look(onMinimap(event))
+    signals.move(at)
     if (using || sending) controls.drag(at)
     if (press) {
       press.to = at
@@ -109,6 +115,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     pan = at
   })
   addEventListener('mouseup', (event) => {
+    if (event.button === 0) signals.release({ x: event.clientX, y: event.clientY })
     if (using && event.button === 0) {
       using = false
       controls.release()
@@ -137,6 +144,11 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     if (event.key === 'Alt' && hands.playing()) event.preventDefault()
     if (!hands.playing() || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
     const key = event.key.toLowerCase()
+    // with Alt still down
+    if (key === 'escape' && signals.cancel()) {
+      event.preventDefault()
+      return
+    }
     if (key === 'tab' || key === 'f1') event.preventDefault()
     if (key.startsWith('arrow')) {
       held.add(key)
@@ -210,6 +222,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     press = null
     using = false
     sending = false
+    signals.cancel()
     controls.dropLine()
     controls.release()
     scrubbing = false
@@ -224,7 +237,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     scroll(seconds: number, now: number): void {
       let x = Number(held.has('arrowright')) - Number(held.has('arrowleft'))
       let y = Number(held.has('arrowdown')) - Number(held.has('arrowup'))
-      const push = pointer && !pan && !press && !using && !sending && !scrubbing && hands.mayEdgeScroll() ? edgePush(pointer, camera.width, camera.height) : null
+      const push = pointer && !pan && !press && !using && !sending && !scrubbing && !signals.active() && hands.mayEdgeScroll() ? edgePush(pointer, camera.width, camera.height) : null
       if (push && (push.x || push.y)) {
         atEdgeSince ??= now
         if (now - atEdgeSince >= EDGE_WAIT_MS) {

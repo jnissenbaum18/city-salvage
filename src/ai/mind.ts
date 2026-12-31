@@ -11,6 +11,7 @@ import type { Known } from '../sim/shared/known.ts'
 import type { Price } from '../sim/shared/prices.ts'
 import type { Seen } from '../sim/view.ts'
 import type { Atlas } from './atlas.ts'
+import type { KnownGate, Reach } from './gates.ts'
 import { AI } from './tuning.ts'
 import { raidersNear, raiderSize } from './waves.ts'
 
@@ -32,11 +33,16 @@ export type TeamMind = {
   relicsLeft: Map<EntityId, number>
   /** And by find. */
   findsLeft: Map<EntityId, number>
+  /** And by the tile of a flag. */
+  flagsLeft: Map<number, number>
+  /** The crossings its Team has seen shut, and where it can walk to (gates.ts). */
+  gates: KnownGate[]
+  reach: Reach | null
   /** Who's doing the factory. */
   lead: PlayerId | null
 }
 
-export const createTeamMind = (): TeamMind => ({ war: null, wars: 0, lastSeen: new Map(), camps: new Map(), looks: new Map(), hopeless: new Set(), keptClear: null, clearFor: -1, relicsLeft: new Map(), findsLeft: new Map(), lead: null })
+export const createTeamMind = (): TeamMind => ({ war: null, wars: 0, lastSeen: new Map(), camps: new Map(), looks: new Map(), hopeless: new Set(), keptClear: null, clearFor: -1, relicsLeft: new Map(), findsLeft: new Map(), flagsLeft: new Map(), gates: [], reach: null, lead: null })
 
 export type Mind = {
   id: PlayerId
@@ -69,6 +75,20 @@ export type Mind = {
   out: Set<EntityId>
   /** Out for the big monster. */
   monster: boolean
+  /** Out to open a crossing: its army, and its Champion alone. */
+  opening: boolean
+  opensAlone: boolean
+  /** When its army last turned on the other Team's. */
+  chasedAt: number
+  /** Since when its army holds the middle, and whether it's on the far side of the big monster. */
+  heldFrom: number | null
+  crosses: boolean
+  /** Its Unit that's out looking, when it may send the next, and how many Camps and shut crossings were known when it last set its way. */
+  scout: EntityId | null
+  scoutFrom: number
+  scoutFound: number
+  /** How many Camps and shut crossings its Team had found when its army last set its way. */
+  found: number
   /** How much more army it wants before trying again, after a hunt that failed. */
   wary: number
   sent: number
@@ -82,8 +102,12 @@ export type Mind = {
   stood: Map<EntityId, Point>
   scoutAt: number
   /** The Relic it's after, and since when. */
-  relic: { id: EntityId; since: number } | null
+  relic: { id: EntityId; since: number; opens: boolean } | null
   find: { id: EntityId; since: number } | null
+  /** The flags its Champion and its army are after. */
+  flags: Record<'champion' | 'army', { tile: number; since: number } | null>
+  /** The place a teammate asked to have defended or attacked that it's on, and whether its army has been sent. */
+  helping: { id: number; at: Point; since: number; set: boolean; /** Then all of the army goes, and siege engines if there's something for them. */ attack: 'units' | 'all' | null } | null
 }
 
 export function createMind(id: PlayerId, random: Random, lean: Branch, pace: number, roles: boolean, team: TeamMind): Mind {
@@ -101,6 +125,15 @@ export function createMind(id: PlayerId, random: Random, lean: Branch, pace: num
     shops: false,
     out: new Set(),
     monster: false,
+    opening: false,
+    opensAlone: false,
+    scout: null,
+    chasedAt: 0,
+    heldFrom: null,
+    crosses: false,
+    scoutFrom: 0,
+    scoutFound: 0,
+    found: 0,
     wary: 0,
     sent: 0,
     waves: 0,
@@ -112,6 +145,8 @@ export function createMind(id: PlayerId, random: Random, lean: Branch, pace: num
     scoutAt: AI.champion.scoutEvery,
     relic: null,
     find: null,
+    flags: { champion: null, army: null },
+    helping: null,
   }
 }
 

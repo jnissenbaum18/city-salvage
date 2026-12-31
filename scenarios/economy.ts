@@ -108,7 +108,7 @@ export const economy: Scenarios = {
     it.player().points = 5
     check('not the second first', it.ask({ type: 'talent', talent: 'dash' }).length === 1)
     same('the first', it.ask({ type: 'talent', talent: 'brawler' }), [])
-    same('the other is gone', it.ask({ type: 'talent', talent: 'sharpshooter' }), ['You chose the other one in this match'])
+    same('the other is gone', it.ask({ type: 'talent', talent: 'duelist' }), ['You chose the other one in this match'])
     same('then the second', it.ask({ type: 'talent', talent: 'dash' }), [])
     same('points', it.player().points, 3)
   },
@@ -144,18 +144,16 @@ export const economy: Scenarios = {
     const it = yard()
     giveXp(it.world, 0, BLUE, 870)
     const hero = champion(it.world, 0)
-    near('health', hero.maxHealth, 620 * 1.08, 1e-6)
-    near('and it has it', hero.health, 620 * 1.08, 1e-6)
+    near('health', hero.maxHealth, BODIES.champion.health * 1.08, 1e-6)
+    near('and it has it', hero.health, BODIES.champion.health * 1.08, 1e-6)
     near('damage', damageOf(it.world, hero), 24 * 1.07, 1e-6)
   },
 
-  'Brawler and Sharpshooter change the Champion': () => {
+  'Brawler gives the Champion health': () => {
     const it = yard()
     const hero = champion(it.world, 0)
-    it.learn(0, 'brawler', 'sharpshooter')
-    near('health', maxHealthOf(it.world, hero), 620 * 1.2, 1e-6)
-    near('reach', reachOf(it.world, hero), 125 + 85, 1e-6)
-    near('damage', damageOf(it.world, hero), 24 * 1.1, 1e-6)
+    it.learn(0, 'brawler')
+    near('health', maxHealthOf(it.world, hero), BODIES.champion.health * 1.2, 1e-6)
   },
 
   'a Team level gives Units, buildings, population and a wider base': () => {
@@ -167,7 +165,8 @@ export const economy: Scenarios = {
     near('Unit damage', damageOf(it.world, grunt), 8 * 1.1, 1e-6)
     near('building', house.maxHealth, BUILDINGS.house.health * 1.1, 1e-6)
     same('population', populationRoom(it.world, it.player()), 16 + 3 + 4)
-    check('base', TUNING.building.aroundCore[1]! > TUNING.building.aroundCore[0]!)
+    same('a base for every level', TUNING.building.aroundCore.length, TUNING.xp.teamLevels.length + 1)
+    check('each wider', TUNING.building.aroundCore.every((radius, i, all) => i === 0 || radius > all[i - 1]!))
   },
 
   'Elite and Strong walls make their things stronger': () => {

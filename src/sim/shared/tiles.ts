@@ -3,7 +3,7 @@
 import type { Area, Point } from '../basics.ts'
 import { buildingOf, type BuildingKind } from '../content/kinds.ts'
 import type { Grid } from '../map/shape.ts'
-import type { GameMap, MapNode } from '../map/types.ts'
+import type { Barrier, GameMap, MapNode } from '../map/types.ts'
 
 /** A whole tile, by its column and row. */
 export type Tile = { x: number; y: number }
@@ -69,28 +69,35 @@ export const hasPorts = (kind: BuildingKind): boolean => {
   return makes !== undefined || takes !== undefined
 }
 
+/** By the number a survey has for each, from 1. */
+export const BARRIERS: readonly Barrier[] = ['rocks', 'mountain', 'river', 'thorns']
+
 export type Survey = {
   /** What node each tile is part of. */
   node: (MapNode['kind'] | null)[]
-  /** 1 where there's rock nobody can use. */
-  rock: Uint8Array
+  /** What's in the way there that nobody can use: 0 for nothing, or its place in BARRIERS and 1. */
+  barrier: Uint8Array
 }
 
-const surveys = new WeakMap<GameMap, { rocks: Area[]; survey: Survey }>()
+export const barrierAt = ({ barrier }: Survey, tile: number): Barrier | null => BARRIERS[barrier[tile]! - 1] ?? null
+
+type Kept = Pick<GameMap, 'rocks' | 'mountains' | 'rivers' | 'thorns'> & { survey: Survey }
+const surveys = new WeakMap<GameMap, Kept>()
 
 /** For a map put together from what has been seen of it, tile by tile. */
 export function setSurvey(map: GameMap, survey: Survey): void {
-  surveys.set(map, { rocks: map.rocks, survey })
+  surveys.set(map, { rocks: map.rocks, mountains: map.mountains, rivers: map.rivers, thorns: map.thorns, survey })
 }
 
 export function surveyOf(map: GameMap): Survey {
   const known = surveys.get(map)
-  if (known && known.rocks === map.rocks) return known.survey
+  if (known && known.rocks === map.rocks && known.mountains === map.mountains && known.rivers === map.rivers && known.thorns === map.thorns) return known.survey
   const node = new Array<MapNode['kind'] | null>(map.width * map.height).fill(null)
-  const rock = new Uint8Array(map.width * map.height)
+  const barrier = new Uint8Array(map.width * map.height)
   for (const area of map.nodes) for (const tile of tilesOf(area)) if (onGrid(map, tile)) node[indexOf(map, tile)] = area.kind
-  for (const area of map.rocks) for (const tile of tilesOf(area)) if (onGrid(map, tile)) rock[indexOf(map, tile)] = 1
-  const survey = { node, rock }
-  surveys.set(map, { rocks: map.rocks, survey })
+  for (const [i, areas] of [map.rocks, map.mountains, map.rivers, map.thorns].entries())
+    for (const area of areas) for (const tile of tilesOf(area)) if (onGrid(map, tile)) barrier[indexOf(map, tile)] = i + 1
+  const survey = { node, barrier }
+  setSurvey(map, survey)
   return survey
 }

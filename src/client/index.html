@@ -97,6 +97,27 @@
   #big-monster img { width: .34rem; height: .34rem; object-fit: contain; }
   #time b { font-weight: 600; }
   .soon b { color: var(--red); }
+  #time > .now { display: flex; align-items: center; gap: .12rem; }
+  #team-level { display: flex; align-items: center; gap: .04rem; height: .3rem; padding: 0 .07rem; border: 1px solid var(--line); border-radius: 3px; background: #14181d; color: var(--gold); font: inherit; cursor: pointer; pointer-events: auto; }
+  #team-level:hover, #team-level[aria-expanded="true"] { border-color: var(--gold); background: #242a31; }
+  #team-level .sign { width: .17rem; height: .17rem; }
+  #team-levels { position: fixed; z-index: 3; left: 50%; top: calc(var(--bar) + 6px); transform: translateX(-50%); min-width: 21em; padding: 1em 1.1em; font-size: max(12px, .17rem); font-weight: 600; }
+  #team-levels > .over { display: flex; align-items: center; gap: .5em; font-size: 1.15em; }
+  #team-levels > .over .sign { width: 1.2em; height: 1.2em; color: var(--gold); }
+  #team-levels .xp { margin-left: auto; font-size: .87em; opacity: .8; }
+  #team-levels > .meter { margin: .6em 0 .8em; height: 6px; }
+  #team-levels > .levels { display: grid; grid-template-columns: auto repeat(5, 1fr); text-align: center; }
+  #team-levels > .levels > span { padding: .28em .5em; }
+  #team-levels > .levels > .of { display: grid; place-items: center; opacity: .85; }
+  #team-levels > .levels .sign { width: 1.2em; height: 1.2em; }
+  #team-levels > .levels img { width: 1.6em; height: 1.6em; object-fit: contain; }
+  #team-levels > .levels > .now { background: #3a3018; color: var(--gold); }
+  #team-levels > .levels > .past { opacity: .55; }
+  #team-levels > .how { display: block; margin: .9em 0 .3em; padding-top: .7em; border-top: 1px solid var(--line); }
+  #team-levels .earns { display: grid; grid-template-columns: 1.8em 1fr auto; align-items: center; gap: .4em; padding: .12em 0; }
+  #team-levels .earns img { width: 1.6em; height: 1.6em; object-fit: contain; }
+  #team-levels .earns > .coin { width: 1.1em; height: 1.1em; margin-left: .25em; }
+  #team-levels > .other { display: block; margin-top: .7em; opacity: .7; }
   #time > .last { display: flex; align-items: center; gap: .12rem; }
   .boost { display: flex; align-items: center; gap: 2px; color: var(--gold); }
   .boost .sign { width: .16rem; height: .16rem; }
@@ -131,6 +152,7 @@
   #deck[data-panel=hero] #point { left: 2.49rem; }
   .tile.point { width: .4rem; height: .4rem; background: linear-gradient(#ffdb7d, #d99a26); border-color: #fff0c2; box-shadow: 0 0 .16rem rgba(242,193,78,.75); }
   .tile.point svg { fill: #17130a; }
+  .tile.point .left { position: absolute; right: -.09rem; top: -.09rem; min-width: .21rem; height: .21rem; padding: 0 .04rem; border: 1px solid #fff0c2; border-radius: .11rem; background: #17130a; color: #ffdb7d; font-size: max(11px, .15rem); font-weight: 700; line-height: .19rem; text-align: center; pointer-events: none; }
 
   #hero-panel { display: flex; gap: .12rem; align-items: flex-start; height: 1.2rem; padding: .12rem .16rem; }
   .tile.portrait { width: .88rem; height: .96rem; }
@@ -143,6 +165,8 @@
   .ability.w { background: radial-gradient(circle at 50% 30%, #b8791f, #54340a); }
   .ability.e { background: radial-gradient(circle at 50% 30%, #2d9484, #0e423a); }
   .ability.r { background: radial-gradient(circle at 50% 30%, #c04a2c, #561a0d); }
+  .abilities { align-items: flex-end; }
+  .tile.ability.recall { width: .5rem; height: .5rem; margin-left: .04rem; background: radial-gradient(circle at 50% 30%, #56606c, #1f252c); }
   .ability.none { border-color: #343a42; background: #0b0d10; }
   .ability.waits { border-color: #2c3239; }
   .ability.on { border-color: var(--gold); box-shadow: 0 0 .12rem var(--gold); }
@@ -338,6 +362,16 @@
   .answer { width: .22rem; height: .22rem; }
   .answer svg { fill: var(--who); }
   #requests > .more { padding: 0 .08rem; font-size: max(11px, .15rem); text-shadow: 0 0 3px #000, 0 0 2px #000; }
+  /* Alt and a drag: attack up, on my way right, careful left. Placed at the press */
+  #signal-ring { position: fixed; z-index: 6; left: -59px; top: -59px; width: 118px; height: 118px; border: 1px solid var(--edge); border-radius: 50%; background: radial-gradient(rgba(16,19,22,.15) 22px, rgba(16,19,22,.86) 24px); box-shadow: 0 0 14px rgba(0,0,0,.5); pointer-events: none; }
+  #signal-ring .sign { position: absolute; left: 40px; top: 40px; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; }
+  #signal-ring svg { width: 25px; height: 25px; fill: var(--light); }
+  #signal-ring .attack { translate: 0 -38px; }
+  #signal-ring .coming { translate: 38px 0; }
+  #signal-ring .careful { translate: -38px 0; }
+  #signal-ring .on { background: var(--gold); scale: 1.15; }
+  #signal-ring .on svg { fill: var(--ink); }
+  #signal-ring b { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; font-size: 12px; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 2px #000; }
   .askable { position: relative; display: block; }
   .ware { position: relative; }
   .request { position: absolute; z-index: 1; left: -.05rem; top: .4rem; display: grid; place-items: center; width: max(20px, .27rem); height: max(20px, .27rem); padding: 0; background: var(--face); border: 1px solid var(--gold); border-radius: 50%; }
@@ -641,6 +675,10 @@
 
   /* the lobby, with Start always in reach */
   #before { position: fixed; inset: 0; display: grid; place-items: safe center; padding: 30px 8px 8px; background: #131a24; overflow: auto; font-size: 13px; }
+  /* whatever can be pressed lights up under the pointer */
+  :is(#before, #over) :is(button, select, a, input[type=checkbox]):not(:disabled):hover { filter: brightness(1.35); border-color: var(--gold); }
+  :is(#before, #over) button:not(:disabled):active { filter: brightness(.85); }
+  :is(#before, #over) button.main:hover { filter: brightness(1.15); border-color: #fff; box-shadow: 0 0 10px rgba(255,210,63,.45); }
   .box { width: min(780px, 100%); padding: 8px 14px; background: #1f293b; border: 1px solid #3a475e; border-radius: 8px; }
   h1 { margin: 0; font-size: 18px; }
   .start-row { position: sticky; top: -8px; z-index: 1; display: flex; gap: 8px; align-items: center; justify-content: flex-end; min-height: 34px; margin-top: -26px; padding-left: 205px; pointer-events: none; }
@@ -651,10 +689,11 @@
   .teams h2 { margin: 4px 0 3px; font-size: 13px; }
   .seat { display: flex; gap: 5px; align-items: center; height: 28px; margin-bottom: 2px; padding: 0 5px; background: #18202f; border-radius: 4px; }
   .games { display: flex; gap: 5px; margin: 8px 0; }
+  .games.lands { margin-top: -3px; font-size: 12px; }
   .games button[aria-pressed="true"] { border-color: #ffd23f; color: #ffd23f; }
   .seat .role { display: flex; flex: none; width: 16px; height: 16px; color: #ffd23f; }
   .seat .role svg { width: 100%; height: 100%; fill: currentColor; }
-  .seat .take { display: flex; flex: 1; gap: 8px; align-items: baseline; background: none; border: 0; text-align: left; cursor: pointer; }
+  .seat .take { display: flex; flex: 1; gap: 8px; align-items: baseline; background: none; border: 0; text-align: left; }
   .seat:has(.take):hover { background: #24304a; }
   .seat small { color: var(--dim); white-space: nowrap; }
   .seat input { min-width: 0; flex: 0 1 145px; }
@@ -705,7 +744,7 @@
 <canvas id="map"></canvas>
 <header id="top" class="in-match">
   <div class="end"><div id="strip" class="plate panel" data-tips="below"></div></div>
-  <div id="time" class="plate panel" data-tips="below"><span id="wave"></span><b id="clock"></b><span class="last"><span id="big-monster"></span><span id="boost"></span></span></div>
+  <div id="time" class="plate panel" data-tips="below"><span id="wave"></span><span class="now"><button id="team-level" type="button" aria-expanded="false" aria-controls="team-levels"></button><b id="clock"></b></span><span class="last"><span id="big-monster"></span><span id="boost"></span></span></div>
   <div class="end"></div>
 </header>
 <aside id="teams" class="panel sheet" data-tips="left" hidden><div id="foes"></div><div id="mates"></div></aside>
@@ -734,6 +773,7 @@
   </div>
 </footer>
 <div id="tree" class="panel" hidden></div>
+<div id="team-levels" class="plate panel" data-tips="below" hidden></div>
 <div id="shop" class="panel" data-tips="beside" hidden></div>
 <div id="help" class="panel sheet" hidden>
   <button id="help-close">Close</button>
@@ -754,15 +794,18 @@
   <p><b>More factory.</b> A Splitter shares a line out. An Underpass lets two lines cross. A Fletcher makes arrows for Archer Towers. Destroyed buildings leave Wreckage: click it and press Repair, or right-click it with your Champion.</p>
   <p><b>Metal.</b> An Iron Mine and a Coal Pit feed a Smelter, which makes iron. From there: a Weaponsmith (weapons), a Gearworks then a Siege Works (siege parts), a Shellworks (shells for Cannon Towers), or a Steelworks then an Armorer (armor plates). Machines that work metal burn coal or logs, and stop without either. A log burns half as long. Point at one in the bar of buildings (D) to see what it takes and where it goes.</p>
   <p><b>The shop</b> (0) is at your Core. Your Champion buys there while it's beside the Core, or down. It sells <b>Gear</b>. Click a piece to see what it does, what it goes into and what it's made of. Two pieces make a better one: you need both parts first, and they're used up. <b>Buy</b> buys the piece you see, and <b>Next</b> the next part for it. Your Champion holds four, and sells one for half its gold. A star is your goal among the best pieces, whose next part is always beside your Gear. The better pieces cost goods too, and the best need a Forge and steel.</p>
-  <p><b>Relics.</b> One easy Camp on each side guards a weak Relic: you see it once you see the Camp. Clear the Camp, then stand still on the Relic for a second. It makes that Champion stronger at once, in one of the four places. When the big monster first falls, a <b>strong Relic</b> comes to the middle, for whoever gets it. Carry it to your Core, and your whole Team's best Gear needs no steel. Whoever falls on the way drops it.</p>
+  <p><b>Relics.</b> One easy Camp on each side guards a weak Relic: you see it once you see the Camp. Clear the Camp, then right-click the chest. Opening it takes your Champion 3 seconds, and being hurt, stunned or pushed, or doing anything else, cancels it: right-click again. Only one Champion can open a chest at a time. Then every Champion on your Team has the Relic, in one of its four places, and is stronger at once. Without a free place, yours is kept until you have one. When the big monster first falls, a <b>strong Relic</b> comes to the middle in a chest, for whoever opens it. Carry it to your Core, and your whole Team's best Gear needs no steel. Whoever falls on the way drops it.</p>
   <p><b>Finds.</b> Crates lie about the map, and more come all the time. Stand still on one for a second with your Champion, and its goods go straight to Team storage. A glowing flask heals you and makes you faster for a while. A big crate lands near the middle at 6:00 and every 6 minutes after, and you are told 30 seconds before.</p>
   <p><b>The big monster</b> comes to the middle at 3:00, and again 3 minutes after it dies. Whoever kills it gets gold, XP, goods, a damage boost and, for a minute, 30% more damage to buildings, and a Trophy for good if a Champion is near. Giants, Outriders, Shieldbearers, Catapults and Trebuchets need made goods too: your Team starts with a few. <b>Trebuchets</b> break a base from beyond its Towers, but throw further than they see.</p>
   <p><b>Asking your Team.</b> Alt-click what you're short of, or press the gold button on it: teammates see who needs what at the left edge, and answer On it or Can't. Alt-click the ground, a building, a Belt or the minimap to ask for help there. A Belt lights up its whole line. A request goes away once it's met, or after 45 seconds if nobody answers.</p>
+  <p><b>Signals.</b> Hold Alt and drag on the map or the minimap: up for Attack here, right for On my way, left for Careful. Your Team sees it at the place you pressed. An attack is asked of them too, and an army player's click on its picture sends the whole army.</p>
   <p><b>Waves</b> of monsters set out for both bases at 4:00 and every 4 minutes after, more and stronger each time. You are told 30 seconds before, and the minimap shows where yours comes from. They break what is near their way, though never Belts, and then your Core. Kills pay as any monster does.</p>
   <dl id="help-keys">
     <dt>Right-click</dt><dd>move, attack, help build or repair, hand in, pick up</dd>
     <dt>Alt-click</dt><dd>ask your Team: for what you're short of, or for help at a place</dd>
+    <dt>Alt-drag</dt><dd>signal your Team: up attack here, right on my way, left careful. Esc to cancel</dd>
     <dt>Q W E R</dt><dd>abilities, toward the mouse. With Roles, the army's too</dd>
+    <dt>B, as a Hero</dt><dd>recall: stand still for 5 seconds and you're back at your Core. Then it waits 30 seconds. Click a crossing's flag of your Team meanwhile to go there instead</dd>
     <dt>Shift+Q</dt><dd>jump, with Gear that has one</dd>
     <dt>R while placing</dt><dd>turns what you're placing</dd>
     <dt>B / D / V / I</dt><dd>buildings, factory, training and your Backpack. Their letters work while open</dd>
@@ -783,6 +826,7 @@
   </dl>
 </div>
 <div id="requests" class="in-match panel" data-tips="right"></div>
+<div id="signal-ring" hidden></div>
 <div id="messages" class="in-match"><span id="mode"></span><div id="notes" role="status"></div></div>
 <div id="paused" class="sheet" hidden>Paused <kbd>P</kbd></div>
 <div id="link-news" role="status" hidden></div>

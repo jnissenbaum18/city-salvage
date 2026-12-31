@@ -41,7 +41,7 @@ export type OrderStyle = {
 /** `shown`: a new mark each time, one that follows the pointer, or none. */
 export type Hold = { every: number | 'release'; shown: 'again' | 'follows' | 'none' }
 
-export const COLOR = { move: '#a8ffc6', attackMove: '#ffb35c', attack: '#ff6b5c', act: '#ffd766', cant: '#d3d8e0' } as const
+export const COLOR = { move: '#a8ffc6', attackMove: '#ffb35c', attack: '#ff6b5c', act: '#ffd766', open: '#5ff0df', cant: '#d3d8e0' } as const
 export const colorOf = ({ kind, cant }: Pick<Mark, 'kind' | 'cant'>): string => (cant ? COLOR.cant : COLOR[kind])
 const INK = 'rgba(10,14,22,.75)'
 

@@ -1,6 +1,6 @@
 // 1. Arrows, the nearest to League of Legends and Dota 2: four small arrowheads close in on the point and are gone.
 
-import { arrow, hammer, no, sword } from './cursors.ts'
+import { arrow, hammer, key, no, sword } from './cursors.ts'
 import { circle, colorOf, edged, fade, flat, NO, placeOf, settle, sizeAt, type OrderStyle } from './style.ts'
 import type { G } from '../paint.ts'
 
@@ -51,6 +51,7 @@ export const arrows: OrderStyle = {
     if (!meaning) return arrow()
     if (meaning.cant) return no()
     if (meaning.kind === 'attack') return sword()
+    if (meaning.kind === 'open') return key()
     return meaning.kind === 'act' ? hammer() : arrow()
   },
   noise: ({ kind, cant }) => cant ? NO

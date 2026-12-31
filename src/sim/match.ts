@@ -17,12 +17,16 @@ import { tickRings } from './systems/gear.ts'
 import { tickEconomy } from './systems/economy.ts'
 import { tickFactory } from './systems/factory.ts'
 import { tickFinds } from './systems/finds.ts'
+import { tickFlags } from './systems/flags.ts'
 import { tickFormations } from './systems/formations.ts'
-import { fillCamp, tickBigMonster, tickCamps, tickMonsters } from './systems/monsters.ts'
+import { tickLord } from './systems/lord.ts'
+import { fillCamp, fillGate, tickBigMonster, tickCamps, tickGates, tickMonsters } from './systems/monsters.ts'
 import { setOff, tickMovement } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
+import { tickRecalls } from './systems/recall.ts'
 import { tickRelics } from './systems/relics.ts'
 import { tickRequests } from './systems/requests.ts'
+import { tickSignals } from './systems/signals.ts'
 import { tickTowers } from './systems/towers.ts'
 import { tickTurrets } from './systems/turrets.ts'
 import { tickVision } from './systems/vision.ts'
@@ -54,6 +58,7 @@ export function createMatch(seed: number, players: readonly PlayerSetup[], secre
 /** For scenarios that set up a particular situation first. */
 export function matchFrom(world: World): Match {
   if (world.tick === 0) for (const camp of world.camps) if (camp.monsters.length === 0) fillCamp(world, camp)
+  for (const gate of world.gates) if (gate.guards.length === 0) fillGate(world, gate)
   const waiting = new Map<PlayerId, Map<string, Order>>()
   tickVision(world)
   return {
@@ -86,7 +91,9 @@ export function matchFrom(world: World): Match {
       if (world.winner !== null) return
       world.tick++
       tickCamps(world)
-      tickBigMonster(world)
+      tickGates(world)
+      tickBigMonster(world) // first, since nobody else sets out from the moment the lord is here
+      tickLord(world)
       tickWaves(world)
       tickChampions(world)
       tickRaiders(world)
@@ -123,11 +130,14 @@ export function matchFrom(world: World): Match {
       tickRings(world)
       landHits(world)
       tickRelics(world)
+      tickFlags(world)
+      tickRecalls(world)
       tickFinds(world)
       finishSites(world)
       tickSelfRepair(world)
 
       tickRequests(world)
+      tickSignals(world)
 
       tickVision(world) // last, so every View is of the finished tick
       witness(world)

@@ -6,10 +6,12 @@ export const RELIC_KINDS: readonly RelicKind[] = ['weak', 'strong']
 export const RELIC_NAMES: Readonly<Record<RelicKind, string>> = { weak: 'Weak Relic', strong: 'Strong Relic' }
 
 export const RELICS = {
-  /** A Champion has to stand still on it for this long, in seconds. */
-  grab: 1,
-  /** And with its middle this near the Relic's. */
-  reach: 30,
+  /** A Champion opens its chest for this long, in seconds. */
+  opens: 3,
+  /** With its middle this near the chest's. */
+  reach: 40,
+  /** Friends and enemies walking by may shove whoever opens it this much further away before it's cancelled. */
+  slack: 16,
   /** The weak one is in one of this many Camps, those nearest to the Core of the kinds below. */
   earlyCamps: 3,
 }

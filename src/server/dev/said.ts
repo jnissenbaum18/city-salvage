@@ -40,6 +40,7 @@ export function said(act: DevAct): string {
     case 'attack': return 'sent Units to attack'
     case 'wave': return 'called a wave'
     case 'bigMonster': return 'called the big monster'
+    case 'littleBoss': return 'called the little boss'
     case 'sight': return `turned Whole map ${act.all ? 'on' : 'off'}`
     case 'freeze': return `${act.frozen ? 'froze' : 'woke'} computer players`
     case 'speed': return `set the speed to ${act.speed}×`

@@ -4,7 +4,7 @@ import { worldSize } from '../sim/map/shape.ts'
 import type { GameMap } from '../sim/map/types.ts'
 import { isNode } from '../sim/shared/land.ts'
 import { paintDeposits } from './deposits.ts'
-import { paintEdges, type Find } from './land.ts'
+import { paintEdges, type Find, type Part } from './land.ts'
 import { SLANT } from './look.ts'
 
 
@@ -16,17 +16,20 @@ const scatter = (n: number): number => {
   return x - Math.floor(x)
 }
 
-export function paintBareSimpleLand(g: CanvasRenderingContext2D, map: GameMap): void {
+/** `g` is in pixels of the whole picture. */
+export function paintBareSimpleLand(g: CanvasRenderingContext2D, map: GameMap, { left, top, width, height }: Part): void {
   const world = worldSize(map)
   g.fillStyle = '#87a663'
-  g.fillRect(0, 0, world.width, world.height * SLANT)
+  g.fillRect(left, top, width, height)
 
   const many = Math.round(world.width * world.height * SPLOTCHES)
   for (let i = 0; i < many; i++) {
     g.fillStyle = i % 2 ? 'rgba(168,196,120,.16)' : 'rgba(98,132,76,.14)'
     const radius = 50 + scatter(i * 3.1) * 120
+    const [x, y] = [scatter(i) * world.width, scatter(i + 0.5) * world.height * SLANT]
+    if (x < left - radius || x > left + width + radius || y < top - radius || y > top + height + radius) continue
     g.beginPath()
-    g.ellipse(scatter(i) * world.width, scatter(i + 0.5) * world.height * SLANT, radius, radius * SLANT, 0, 0, Math.PI * 2)
+    g.ellipse(x, y, radius, radius * SLANT, 0, 0, Math.PI * 2)
     g.fill()
   }
   for (const core of map.cores) {
@@ -38,10 +41,11 @@ export function paintBareSimpleLand(g: CanvasRenderingContext2D, map: GameMap): 
 }
 
 /** Everything found, tile by tile. */
-export function paintSimpleFound(g: CanvasRenderingContext2D, finds: readonly Find[], tile: number): void {
+export function paintSimpleFound(g: CanvasRenderingContext2D, finds: readonly Find[], tile: number, standing: readonly { y: number; paint(g: CanvasRenderingContext2D): void }[]): void {
   // back to front, so what's nearer covers what's behind
-  const pieces: { y: number; paint(): void }[] = []
+  const pieces: { y: number; paint(g: CanvasRenderingContext2D): void }[] = [...standing]
   for (const { x, y, is } of finds) {
+    if (is === 'mountain' || is === 'river') continue // relief.ts
     if (is === 'rocks') pieces.push({ y: (y + 1) * tile, paint: () => paintRock(g, x * tile, y * tile, tile, x * 13 + y * 31) })
     else if (!isNode(is)) paintCamp(g, (x + 0.5) * tile, (y + 0.5) * tile, is === 'brute')
   }
@@ -49,7 +53,7 @@ export function paintSimpleFound(g: CanvasRenderingContext2D, finds: readonly Fi
   for (const find of finds) if (find.contested) paintEdges(g, find, tile, 5)
   paintDeposits(g, finds, tile, true)
   pieces.sort((a, b) => a.y - b.y)
-  for (const piece of pieces) piece.paint()
+  for (const piece of pieces) piece.paint(g)
 }
 
 /** Where monsters live. */

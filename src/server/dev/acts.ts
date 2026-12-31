@@ -7,6 +7,7 @@ import { abilitiesFor, HERO, type HeroKind } from '../../sim/content/heroes.ts'
 import { GOODS } from '../../sim/content/items.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from '../../sim/content/kinds.ts'
 import { BRANCHES, stepsOf, talentOf, TALENT_IDS } from '../../sim/content/talents.ts'
+import { LORD } from '../../sim/content/lord.ts'
 import { TUNING } from '../../sim/content/tuning.ts'
 import { MOST_UPGRADES, UNIT_KINDS } from '../../sim/content/upgrades.ts'
 import { standingSpot } from '../../sim/map/paths.ts'
@@ -17,15 +18,16 @@ import { hasChampion } from '../../sim/shared/roles.ts'
 import { levelsFor } from '../../sim/shared/levels.ts'
 import { boughtOf } from '../../sim/shared/upgrades.ts'
 import { centreOf, indexOf, tilesOf, tileUnder, type Dir, type Tile } from '../../sim/shared/tiles.ts'
-import { seconds, landHits } from '../../sim/systems/combat.ts'
+import { landHits } from '../../sim/systems/combat.ts'
 import { layFind } from '../../sim/systems/finds.ts'
-import { tickBigMonster } from '../../sim/systems/monsters.ts'
+import { littleComes, littleFell } from '../../sim/systems/lord.ts'
+import { addGuard, tickBigMonster } from '../../sim/systems/monsters.ts'
 import { halt } from '../../sim/systems/movement.ts'
 import { layRelic } from '../../sim/systems/relics.ts'
 import { refreshHealth, roomFor } from '../../sim/systems/stats.ts'
 import { setUpgrades } from '../../sim/systems/upgrades.ts'
 import {
-  addBody, addBuilding, championOf, isSolid, removeBuilding, spawnChampion,
+  addBody, addBuilding, championOf, footingFor, isSolid, removeBuilding, spawnChampion,
   type Body, type Building, type Entity, type Player, type Team, type World,
 } from '../../sim/world.ts'
 import { dropGear, toggleGear } from './items.ts'
@@ -37,7 +39,7 @@ const isMonster = (kind: Kind): boolean => {
 }
 
 export function moveTo(world: World, body: Body, to: Point): void {
-  const at = standingSpot(world.terrain, to, bodyOf(body.kind).radius, body)
+  const at = standingSpot(footingFor(world, body), to, bodyOf(body.kind).radius, body)
   body.x = at.x
   body.y = at.y
   body.post = { x: at.x, y: at.y }
@@ -59,14 +61,11 @@ function crowd(count: number, space: number): Point[] {
   return places
 }
 
-/** Camps' monsters and waves' grow with the clock, so these do too. */
-const grown = (world: World): number => 1 + seconds(world) / TUNING.monsters.growOver
-
 /** Units and monsters on the map. With more, a tick takes longer than there is for one. */
 export const MOST_BODIES = 600
 
 export function addBodies(world: World, kind: BodyKind, owners: readonly Player[], to: Point, count: number): string | null {
-  const { radius, health } = bodyOf(kind)
+  const { radius } = bodyOf(kind)
   if (kind === 'bigMonster') {
     const { bigMonster } = world
     if (bigMonster.id === null) {
@@ -77,6 +76,13 @@ export function addBodies(world: World, kind: BodyKind, owners: readonly Player[
     if (monster?.shape === 'body') moveTo(world, monster, to)
     return null
   }
+  if (kind === 'littleBoss' && world.lord) {
+    const { little } = world.lord
+    if (little.id === null) littleComes(world, world.lord)
+    const boss = world.entities.get(little.id!)
+    if (boss?.shape === 'body') moveTo(world, boss, to)
+    return null
+  }
   let bodies = 0
   for (const thing of world.entities.values()) if (thing.shape === 'body') bodies++
   if (bodies + count > MOST_BODIES) return `There are ${bodies} on the map, and ${MOST_BODIES} is the most. Clear some first`
@@ -84,7 +90,8 @@ export function addBodies(world: World, kind: BodyKind, owners: readonly Player[
   if (!monster && owners.length === 0) return 'Pick who gets it first'
   crowd(count, radius * 2 + TUNING.elbowRoom.above).forEach(({ x, y }, i) => {
     const at = standingSpot(world.terrain, { x: to.x + x, y: to.y + y }, radius, to)
-    if (monster) addBody(world, kind, null, null, at, health * grown(world))
+    // as strong as a Camp's are by now
+    if (monster) addGuard(world, kind, at)
     else {
       const owner = owners[i % owners.length]!
       joinArmy(world, addBody(world, kind, owner.team, owner.id, at))
@@ -129,11 +136,8 @@ export function putBuilding(world: World, player: Player, kind: BuildingKind, fi
 /** Whoever is standing in something solid is moved beside it. */
 export function stepOff(world: World): void {
   for (const thing of world.entities.values())
-    if (thing.shape === 'body' && !canStand(world.terrain, thing, bodyOf(thing.kind).radius) && !onOwnWall(world, thing)) moveTo(world, thing, thing)
+    if (thing.shape === 'body' && !canStand(footingFor(world, thing), thing, bodyOf(thing.kind).radius)) moveTo(world, thing, thing)
 }
-
-const onOwnWall = (world: World, body: Body): boolean =>
-  body.team !== null && canStand(world.teams[body.team].footing, body, bodyOf(body.kind).radius)
 
 export function bring(world: World, player: Player, to: Point): string | null {
   if (!hasChampion(player.role)) return 'Only a Hero has a Champion'
@@ -207,8 +211,9 @@ export function takeAway(world: World, thing: Entity): void {
   else world.entities.delete(thing.id)
   if (world.bigMonster.id === thing.id) {
     world.bigMonster.id = null
-    world.bigMonster.backAt = world.tick + ticks(TUNING.bigMonster.back)
+    world.bigMonster.backAt = world.tick + ticks(world.lord ? LORD.lord.back : TUNING.bigMonster.back)
   }
+  if (world.lord?.little.id === thing.id) littleFell(world, null)
 }
 
 const isCore = (world: World, thing: Building): boolean => world.teams[thing.team].core === thing.id
@@ -316,8 +321,14 @@ export function actOn(world: World, act: DevAct): string | null {
       clear(world, act.what)
       return null
     case 'wave':
+      if (world.lord?.over) return 'No more waves come once the monster lord has'
       if (world.waves.nextAt <= world.tick) return 'One is coming already'
       world.waves.nextAt = world.tick
+      return null
+    case 'littleBoss':
+      if (!world.lord) return "There's none in this match"
+      if (world.lord.little.id !== null) return "It's here already"
+      littleComes(world, world.lord)
       return null
     case 'bigMonster':
       if (world.bigMonster.id !== null) return "It's here already"

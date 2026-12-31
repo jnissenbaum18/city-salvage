@@ -7,6 +7,8 @@ import { ITEMS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { bodyOf, buildingOf, kindOf, placedBy, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import type { GearButton } from '../sim/content/gear.ts'
 import type { FormationKind } from '../sim/content/formations.ts'
+import type { SignalKind } from '../sim/content/signals.ts'
+import { FLAGS } from '../sim/content/camps.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import { priceOf, whyShort, type Price } from '../sim/shared/prices.ts'
@@ -14,15 +16,18 @@ import { shortOf, whyNotAsk, type Need, type Purpose } from '../sim/shared/reque
 import type { Known, KnownStanding } from '../sim/shared/known.ts'
 import { abilityOn } from '../sim/shared/gear.ts'
 import { hasChampion, mayDo, trainsAt, whyNotYours } from '../sim/shared/roles.ts'
+import { whyNoPlace } from '../sim/shared/shop.ts'
 import { standingSpot } from '../sim/shared/standing.ts'
 import { indexOf, onGrid, tileUnder } from '../sim/shared/tiles.ts'
 import { whyLocked, whyUntrainable } from '../sim/shared/talents.ts'
 import type { Branch } from '../sim/content/talents.ts'
 import { partIn } from './army-abilities.ts'
 import { insideMap, toWorld, type Camera } from './camera.ts'
+import { CHEST } from './chest-shape.ts'
 import type { Seen, View } from '../sim/view.ts'
 import { FIRST_GROUP, GROUPS, holdsThings, mayHandIn, MENU_KEYS, offersFor, GEAR_KEYS, WALL_KEY, type GroupId, type MenuName } from './commands.ts'
 import { spotAt } from './details.ts'
+import { flagToRecall } from './flag-marks.ts'
 import { createLineDrawing, marchers, orderFor, type DrawnLine, type LineOrder } from './line-drawing.ts'
 import { bodyRole } from './look.ts'
 import { formersIn, formsWith, type Formed } from './formations.ts'
@@ -33,6 +38,7 @@ import { boughtOf, isUnitKind, nextUpgrade, upgradePrice, upgraderFrom, whyNotUp
 import { armyNumber, coreOpens, kindAt, panelForPicked, panelOfMenu, panelsFor, roleOf } from './panels.ts'
 import { extendDrag, preview, startPlacing, turnNow, turnPlacing, type Placing } from './placing.ts'
 import { thingAt, type Selection } from './selection.ts'
+import { relicUnder } from './relic-marks.ts'
 import { ordersToAsk } from './requests.ts'
 import { soldiersIn } from './stance.ts'
 
@@ -45,7 +51,7 @@ export type Mode =
   /** One kind of what's carried, to put in a building. */
   | { aim: 'put'; item: Item }
   | null
-export type OrderKind = 'move' | 'attackMove' | 'attack' | 'act'
+export type OrderKind = 'move' | 'attackMove' | 'attack' | 'act' | 'open'
 /** What an Order is at. `half` is half as wide as it is. `id` is null for things lying on the ground. */
 export type OrderTarget = Point & { id: EntityId | null; half: number }
 /** What a right-click means, there and then. */
@@ -84,6 +90,9 @@ const HURT = 0.97
 const SEVERAL = 5
 /** The button down this long steers, and shorter was a click. */
 const STEER_AFTER_MS = 180
+
+/** On the minimap, a click this near a flag is on it, as a share of the map's width. */
+const MINIMAP_NEAR = 0.03
 
 export function createControls({ known, camera, motion, selection, send, say }: Uses) {
   let mode: Mode = null
@@ -278,6 +287,16 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     const byThem = hasChampion(now.me.role) ? selected.length === 0 || (champion !== null && selected.includes(champion)) : now.hands.length > 0
     if (target?.wreck && target.team === view.you.team && (byThem || now.builders.some((it) => selection.has(it.id))) && mayDo(now.me.role, 'repair'))
       return { meaning: meant(now, 'act', to, aimedAt(target, map.tile), hands(now, to)), orders: [{ type: 'repair', targets: [target.id], ...byHand(now) }] }
+    const chest = byThem && now.champion && mayDo(now.me.role, 'open') ? relicUnder(now, camera, pointer)?.relic : null
+    if (chest && !chest.guarded) {
+      const others = selected.filter((id) => id !== champion)
+      const { x, y, id } = chest
+      return {
+        // the strong one takes a place, and without one the server says so
+        meaning: { ...meant(now, 'open', to, { x, y, id: null, half: CHEST[chest.kind] }, [now.champion!.id]), cant: chest.kind === 'strong' && whyNoPlace(view.you.gear, view.you.relics) !== null },
+        orders: [{ type: 'open', target: id }, ...(others.length ? [{ type: 'move', to, units: others } as const] : [])],
+      }
+    }
     const errand = byThem && now.hands.length ? errandFor(now, pointer) : null
     if (!errand && nobody(now)) return null
     if (!errand) return { meaning: meant(now, 'move', to, null), orders: [{ type: 'move', to, ...units(now) }] }
@@ -308,6 +327,13 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     }
     say(`The ${buildingOf(standing.kind).name} has no use for ${ITEM_NAMES[item]}`, true)
     return false
+  }
+
+  /** While its Hero stands there recalling, a click on a crossing's flag of its Team sends it there instead of home. */
+  function recallTo(now: Known, at: Point, within: number): boolean {
+    const flag = flagToRecall(now, at, within)
+    if (flag) send({ type: 'recall', flag: flag.tile })
+    return flag !== null
   }
 
   function removeUnder(now: Known, pointer: Point): void {
@@ -355,8 +381,9 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     if (why) say(why, true)
     return !why
   }
-  function askDefense(now: Known, to: Point, standing: KnownStanding | null | undefined): void {
-    if (!mayAsk(now, null)) return
+  function askDefense(to: Point, standing: KnownStanding | null | undefined): void {
+    const now = playing()
+    if (!now || !mayAsk(now, null)) return
     send(standing?.team === now.view.you.team ? { type: 'askDefense', to, at: standing.id } : { type: 'askDefense', to })
   }
 
@@ -383,19 +410,27 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     unask(requests: readonly number[]): void {
       if (playing()) for (const request of requests) send({ type: 'unask', request })
     },
-    /** Alt-click: help here, or with the building or Belt line under it. */
-    askHelp(pointer: Point): void {
+    /** The place on the map under the pointer. */
+    placeAt: (pointer: Point): Point => place(pointer),
+    signal(kind: SignalKind, to: Point): void {
+      if (playing()) send({ type: 'signal', kind, to })
+    },
+    /** Alt-click: help here, or with the building or Belt line under it now. It's asked for when that's called, on letting go. */
+    helpAt(pointer: Point): () => void {
       const now = playing()
-      if (!now) return
+      if (!now) return () => {}
       const thing = under(now, pointer)
       const own = thing && !thing.wreck && thing.team === now.view.you.team ? now.buildings.find((it) => it.id === thing.id) : undefined
-      askDefense(now, place(pointer), own ?? standingUnder(now, pointer))
+      const to = place(pointer)
+      const standing = own ?? standingUnder(now, pointer)
+      return () => askDefense(to, standing)
     },
-    minimapAskHelp(to: Point): void {
+    minimapHelpAt(to: Point): () => void {
       const now = playing()
-      if (!now) return
+      if (!now) return () => {}
       const tile = tileUnder(now.map, to)
-      askDefense(now, to, onGrid(now.map, tile) ? now.standingOn(indexOf(now.map, tile)) : null)
+      const standing = onGrid(now.map, tile) ? now.standingOn(indexOf(now.map, tile)) : null
+      return () => askDefense(to, standing)
     },
     mode: (): Mode => mode,
     mark: (): Mark | null => mark,
@@ -588,6 +623,11 @@ export function createControls({ known, camera, motion, selection, send, say }: 
         controls.train('builder', several)
         return true
       }
+      // a Hero builds nothing, so B is for going home
+      if (!inMenu && opens === 'build' && now.me.role === 'hero') {
+        controls.recall()
+        return true
+      }
       if (!inMenu && opens) {
         controls.toggleMenu(opens)
         return true
@@ -639,6 +679,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     minimapClick(to: Point): boolean {
       const now = playing()
       if (!now) return false
+      if (!mode && recallTo(now, to, now.map.width * now.map.tile * MINIMAP_NEAR)) return true
       if (mode?.aim === 'attackMove') {
         attackMove(now, to)
         return true
@@ -651,8 +692,9 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     /** True if the press was used up by aiming or placing, and so doesn't start a selection. */
     press(pointer: Point, several: boolean): boolean {
       const now = playing()
-      if (!now || !mode) return false
+      if (!now) return false
       const to = place(pointer)
+      if (!mode) return recallTo(now, to, FLAGS.reach)
       switch (mode.aim) {
         case 'cast':
           cast(mode.by, to)
@@ -846,6 +888,8 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       if (!now) return
       const fighters = selection.units(now.view).filter((id) => bodyRole(now.byId.get(id)!.kind) !== 'builder')
       if (fighters.length === 0) selection.army(now.view)
+      // without an army it's your Champion's, picked or not, as moving is
+      if (selection.units(now.view).length === 0 && now.champion) selection.set([now.champion.id])
       if (selection.units(now.view).length) mode = { aim: 'attackMove' }
       else say('You have no Units', true)
     },
@@ -858,6 +902,16 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       const now = playing()
       if (now && !nobody(now)) send({ type: 'hold', ...units(now) })
       mode = null
+    },
+    /** Your Champion, home. */
+    recall(): void {
+      const now = playing()
+      if (!now || !mine(now, { type: 'recall' })) return
+      mode = null
+      const wait = now.view.you.recallReady - now.view.tick
+      if (!now.champion) say('Your Champion is down', true)
+      else if (wait > 0) say(`Recall is ready in ${Math.ceil(wait / TICKS_PER_SECOND)}s`, true)
+      else send({ type: 'recall' })
     },
     /** H. False with none of your Army Units selected or a menu open, when it means something else. */
     holdKey(): boolean {

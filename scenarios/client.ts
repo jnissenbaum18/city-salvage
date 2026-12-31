@@ -3,6 +3,8 @@ import { createControls } from '../src/client/controls.ts'
 import { ABILITY_ICONS } from '../src/client/ability-pictures.ts'
 import { troopsOf } from '../src/client/army-panel.ts'
 import { createMotion } from '../src/client/motion.ts'
+import { DIRECTIONS, MOMENTS, momentOf, newPose, rowFor } from '../src/client/monster-moments.ts'
+import { MONSTERS } from '../src/client/pictures/monsters-layout.ts'
 import { hammer, no } from '../src/client/order-options/cursors.ts'
 import { askedFor, createOrderMarks, ORDER_STYLES, orderStyle, USUAL_ORDERS } from '../src/client/order-options/index.ts'
 import { createSelection } from '../src/client/selection.ts'
@@ -21,20 +23,22 @@ import { nextOut, placesToTrain } from '../src/client/training.ts'
 import { lineOf, placesOf, TILE, TREE_WIDTH, treeHeight } from '../src/client/tree-shape.ts'
 import { stateOf, talentByNumber } from '../src/client/tree.ts'
 import { parseToServer } from '../src/protocol.ts'
-import { TICKS_PER_SECOND, type PlayerId } from '../src/sim/basics.ts'
+import { distance, TICKS_PER_SECOND, type PlayerId } from '../src/sim/basics.ts'
 import { HERO, HEROES } from '../src/sim/content/heroes.ts'
 import { GOODS } from '../src/sim/content/items.ts'
 import { BODY_KINDS, bodyOf, buildingOf, makerOf, type BodyKind } from '../src/sim/content/kinds.ts'
 import { BRANCHES, stepsOf } from '../src/sim/content/talents.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
+import { matchFrom } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
 import { whyNotBuy } from '../src/sim/shared/talents.ts'
+import { putRelic } from '../src/sim/systems/relics.ts'
 import { giveGear } from '../src/sim/systems/shop.ts'
 import { addBody, createWorld, refreshTerrain } from '../src/sim/world.ts'
-import { check, person, same, type Scenarios } from './harness.ts'
+import { champion, check, openWorld, person, same, type Scenarios } from './harness.ts'
 import { BLUE, yard } from './yard.ts'
 
 /** Pointing at a yard with something of each kind in it. */
@@ -221,6 +225,29 @@ export const client: Scenarios = {
     same('simple', [isSimple(), told], [true, 1])
     useSimple(false)
     same('and back', [isSimple(), told], [false, 2])
+  },
+
+  'A and a left click sends a Hero to attack there, with it picked, nothing picked, or a monster picked': () => {
+    const world = openWorld(([0, 1] as const).map((team) => ({ ...person(team), role: 'hero' as const })))
+    const match = matchFrom(world)
+    const hero = champion(world, 0)
+    const foe = addBody(world, 'brute', null, null, { x: hero.x + 150, y: hero.y })
+    match.tick()
+    const camera = { ...createCamera(), width: 1280, height: 720 }
+    useMap(camera, world.map)
+    const sent: Order[] = []
+    const selection = createSelection()
+    const controls = createControls({ known: () => knownFrom(match.view(BLUE), world.map), camera, motion: createMotion(), selection, send: (order) => void sent.push(order), say: () => {} })
+    const to = { x: hero.x, y: hero.y - 200 }
+    for (const picked of [[hero.id], [], [foe.id]]) {
+      selection.set(picked)
+      controls.startAttackMove()
+      controls.press(toScreen(camera, to), false)
+      controls.release()
+      const order = sent.pop()
+      check('an attack-move', order?.type === 'attackMove' && distance(order.to, to) < 2)
+      same('by the Hero', order?.type === 'attackMove' && order.units, [hero.id])
+    }
   },
 
   'edge scrolling does nothing inside the edge band': () => {
@@ -545,6 +572,35 @@ export const client: Scenarios = {
     same('a building that needs work', press(hurt), ['act', false, hurt.id, 1])
   },
 
+  'a right-click on a chest opens it, and says so before: with whoever else is picked walking there, and not while its Camp stands': () => {
+    const { controls, selection, hero, sent, camera, world, match, player } = pointing()
+    const me = champion(world, 0)
+    const at = { x: me.x + 120, y: me.y }
+    const chest = putRelic(world, 'strong', at)
+    match.tick()
+    const pointer = toScreen(camera, { x: at.x, y: at.y - 10 })
+    const click = (): Order[] => {
+      sent.length = 0
+      controls.rightClick(pointer)
+      return sent.map((order) => ({ ...order }))
+    }
+    same('pointing', [controls.meaning(pointer)?.kind, controls.meaning(pointer)?.cant, controls.meaning(pointer)?.goes], ['open', false, [me.id]])
+    same('opens', click(), [{ type: 'open', target: chest.id }])
+    selection.set([me.id, hero.id])
+    same('the Grunt walks', click().map(({ type }) => type), ['open', 'move'])
+    selection.set([hero.id])
+    same('without the Champion, a walk', click().map(({ type }) => type), ['move'])
+    selection.set([])
+    for (const gear of ['redGrip', 'twinBlade', 'guardPlate', 'stepBoots'] as const) giveGear(world, player(), gear)
+    same('no place for the strong one', controls.meaning(pointer)?.cant, true)
+    chest.kind = 'weak'
+    match.tick()
+    same('a weak one is kept', controls.meaning(pointer)?.cant, false)
+    chest.guarded = true
+    match.tick()
+    same('guarded', controls.meaning(pointer)?.kind, 'move')
+  },
+
   'a right-click with Builders picked repairs what is hurt, and says so when nothing is': () => {
     const { controls, selection, hero, builder, hurt, sent, on, world, said } = pointing()
     selection.set([builder.id])
@@ -666,5 +722,19 @@ export const client: Scenarios = {
       check(`${chosen} is heard, or is Quiet`, noises > 0 || style.name === 'Quiet')
     })
     same('asked for in the address', ['?orders=3', '?orders=0', '?orders=9', '?orders=x', ''].map(askedFor), [3, null, null, null, null])
+  },
+  "a monster's attack is seen coming"() {
+    const pose = newPose(0, 0)
+    const at = (now: number): number => momentOf(pose, now, 40, 1000)
+    check('it stands until it fights', at(5000) < 4)
+    pose.struckAt = 10_000
+    same('a hit shows as it lands', [at(10_000), at(10_100)], [14, 15])
+    check('then it stands again', at(10_450) < 4)
+    same('before the next is due the claw goes up, and stays up', [at(10_600), at(10_800), at(11_000)], [12, 13, 13])
+    check('with no hit it comes down again', at(11_400) < 4)
+    pose.movedAt = 10_750
+    check('and a monster on its way somewhere only walks', at(10_800) >= 4 && at(10_800) < 12)
+    same('it turns once it is well past halfway to the next direction', [rowFor(-1, 0.3), rowFor(0, 0.45), rowFor(0, 0.5), rowFor(0, -0.5)], [0, 0, 1, 7])
+    for (const [kind, { cells }] of Object.entries(MONSTERS)) same(`${kind} has a picture for each`, cells.length, DIRECTIONS * MOMENTS)
   },
 }

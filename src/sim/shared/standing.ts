@@ -1,4 +1,4 @@
-// Where a body can stand, and the nearest place to a point that it can. Rocks, Nodes and buildings are solid.
+// Where a body can stand, and the nearest place to a point that it can. Rocks, mountains, rivers, thorns, Nodes and buildings are solid.
 
 import { distance, type Area, type Point } from '../basics.ts'
 import { worldSize, type Grid } from '../map/shape.ts'
@@ -31,23 +31,23 @@ export const tileCentre = (grid: Grid, tile: number): Point => ({
 /** `buildings` are the ones standing on it besides the Cores, whose places are part of the map. */
 export function createTerrain(map: GameMap, buildings: readonly Area[] = []): Terrain {
   const solid = new Uint8Array(tileCount(map))
-  for (const area of [...map.rocks, ...map.nodes, ...map.cores, ...buildings])
-    for (let y = area.y; y < area.y + area.h; y++)
-      for (let x = area.x; x < area.x + area.w; x++)
-        if (inMap(map, x, y)) solid[tileIndex(map, x, y)] = 1
+  for (const areas of [map.rocks, map.mountains, map.rivers, map.thorns, map.nodes, map.cores, buildings])
+    for (const { x, y, w, h } of areas) {
+      const [left, right] = [Math.max(0, x), Math.min(map.width, x + w)]
+      if (left >= right) continue
+      for (let row = Math.max(0, y); row < Math.min(map.height, y + h); row++) solid.fill(1, row * map.width + left, row * map.width + right)
+    }
   return { width: map.width, height: map.height, tile: map.tile, solid, roomy: roomyTiles(map, solid) }
 }
 
 function roomyTiles(grid: Grid, solid: Uint8Array): Uint8Array {
+  const { width, height } = grid
   const roomy = new Uint8Array(tileCount(grid))
-  for (let y = 1; y < grid.height - 1; y++) {
-    for (let x = 1; x < grid.width - 1; x++) {
-      let free = true
-      for (let ny = y - 1; ny <= y + 1 && free; ny++)
-        for (let nx = x - 1; nx <= x + 1 && free; nx++) if (solid[tileIndex(grid, nx, ny)]) free = false
-      if (free) roomy[tileIndex(grid, x, y)] = 1
-    }
-  }
+  // three across first, then three of those down
+  const rows = new Uint8Array(tileCount(grid))
+  for (let i = 1; i < rows.length - 1; i++) rows[i] = solid[i - 1]! | solid[i]! | solid[i + 1]!
+  for (let y = 1; y < height - 1; y++)
+    for (let i = y * width + 1; i < (y + 1) * width - 1; i++) if (!(rows[i - width]! | rows[i]! | rows[i + width]!)) roomy[i] = 1
   return roomy
 }
 
@@ -71,7 +71,13 @@ export function canStand(terrain: Terrain, { x, y }: Point, radius: number): boo
 // Every tie is broken as seen by the walker, so that mirrored Orders give mirrored walks: one heading
 // backwards across the map is worked out on the map turned half round, and turned back.
 export const backwards = (from: Point, to: Point): boolean => to.x < from.x || (to.x === from.x && to.y < from.y)
-export const turnedTerrain = (terrain: Terrain): Terrain => ({ ...terrain, solid: terrain.solid.slice().reverse(), roomy: terrain.roomy.slice().reverse() })
+const turnedOnes = new WeakMap<Terrain, Terrain>()
+/** A Terrain is never changed, only made anew, so each is turned once. */
+export function turnedTerrain(terrain: Terrain): Terrain {
+  let turned = turnedOnes.get(terrain)
+  if (!turned) turnedOnes.set(terrain, (turned = { ...terrain, solid: terrain.solid.slice().reverse(), roomy: terrain.roomy.slice().reverse() }))
+  return turned
+}
 export const turner = (terrain: Terrain) => {
   const { width, height } = worldSize(terrain)
   return ({ x, y }: Point): Point => ({ x: width - x, y: height - y })

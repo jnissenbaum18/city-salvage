@@ -7,10 +7,10 @@ import { againstKind, kindOf, type BodyKind, type BuildingKind, type Kind } from
 import { talentOf } from '../sim/content/talents.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Known } from '../sim/shared/known.ts'
-import { healBy } from '../sim/shared/strength.ts'
+import { healBy, shareAgainst } from '../sim/shared/strength.ts'
 import { isUnitKind, saysOf, upgradesOf } from '../sim/shared/upgrades.ts'
 import type { UnitKind } from '../sim/content/upgrades.ts'
-import { bigMonsterBonus, worthOf, type Worth } from '../sim/shared/worth.ts'
+import { bigMonsterBonus, littleBossBonus, worthOf, type Worth } from '../sim/shared/worth.ts'
 import type { Seen, View } from '../sim/view.ts'
 import { boostsOf, matchupsOf, numbersOf, strongFrom, type Boost, type Change, type Rival } from './details.ts'
 import { el, type Child } from './dom.ts'
@@ -30,7 +30,7 @@ const boostName = ({ from }: Boost, { view }: Known, it: Seen): string => {
     case 'teamLevel': return `Team level ${view.teamLevels[it.team!]}`
     case 'level': return `Level ${view.players.find((player) => player.id === it.owner)?.level}`
     case 'trophies': return 'Trophies'
-    case 'bigMonster': return 'The big monster'
+    case 'bigMonster': return view.lord ? 'The monster lord' : 'The big monster'
     case 'upgrades': return 'Upgrades'
     default: return talentOf(from).talent.name
   }
@@ -54,7 +54,10 @@ export function numberRow(known: Known, it: Seen): HTMLElement {
   const { attack } = stats
   const heal = stats.shape === 'body' ? stats.heal : undefined
   const healing = healBy(strongFrom(view, it))
-  const times = attack ? (['buildings', 'champion', 'builder'] as const).map((what) => [what, what === 'buildings' ? (attack.againstBuildings ?? 1) : againstKind(attack, what)] as const) : []
+  const strong = strongFrom(view, it)
+  // a Hero's with Roles counts otherwise against some of them
+  const times = attack ? ([['buildings', 'building'], ['champion', strong.role === 'hero' ? 'hero' : 'other'], ['builder', 'other']] as const).map(([what, struck]) =>
+    [what, Math.round((what === 'buildings' ? (attack.againstBuildings ?? 1) : againstKind(attack, what)) * shareAgainst(strong, struck, 'attacks') * 100) / 100] as const) : []
   const words = { buildings: 'buildings', champion: 'Champions', builder: 'Builders' } as const
   return el('div', 'numbers',
     chip('heart', it.team === null ? `${it.health}%` : String(it.health), 'Health', ['health'], () => [
@@ -142,9 +145,12 @@ function payment({ gold, xp }: Worth, name: string, more: () => Child[]): HTMLEl
 }
 const SPLIT = 'Whoever does it keeps half, and the rest is shared by the whole Team'
 
-export function payFor(view: View, kind: Kind): HTMLElement | null {
-  if (kind !== 'bigMonster') return payment(worthOf(kind), 'Killing it pays', () => [el('span', '', SPLIT)])
-  const worth = worthOf(kind)
+export function payFor(view: View, kind: Kind, xpTimes = 1): HTMLElement | null {
+  const worth = worthOf(kind, xpTimes)
+  if (kind === 'littleBoss') return payment(littleBossBonus(), 'Killing it pays each of your Team', () => [
+    el('span', '', `And ${Math.round(worth.gold)} gold and ${Math.round(worth.xp)} XP more, split. More damage to buildings for ${TUNING.bigMonster.breaking.seconds}s`),
+  ])
+  if (kind !== 'bigMonster') return payment(worth, 'Killing it pays', () => [el('span', '', SPLIT)])
   const each = bigMonsterBonus(view.bigMonster.fallen)
   return payment(each, 'Killing it pays each of your Team', () => [
     el('span', '', `And ${Math.round(worth.gold)} gold and ${Math.round(worth.xp)} XP more, split. Goods, and a Trophy with your Champion near`),

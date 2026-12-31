@@ -46,73 +46,37 @@ export const rulesFor = (gear: GearId): TierRules => TIERS[GEAR[gear].tier]
 export const openedBy = (gear: GearId, opened = false): Goods => (opened ? {} : rulesFor(gear).goods)
 
 /** What a piece costs by itself, without its parts. */
-function ownPrice(gear: GearId, opened: boolean): Price {
+export function ownPrice(gear: GearId, opened = false): Price {
   const price = priced({ gold: GEAR[gear].gold, ...GEAR[gear].goods })
   addPrice(price, priced({ gold: 0, ...openedBy(gear, opened) }))
   return price
 }
 
 export type Deal = {
-  /** Its own gold and goods, whatever its parts cost, and those of `along`. */
+  /** All that's left to pay: its own gold and goods, and those of every part that's missing. */
   price: Price
-  /** Places in `held` of the parts it uses up. */
+  /** Places in `held` of the parts it uses up, and of their parts. */
   uses: number[]
-  /** Parts that aren't held. It can't be bought before they are. */
-  missing: GearId[]
-  /**
-   * The last basic part, when there's no place left to hold it in: it's bought along with the piece. Otherwise nobody could ever have three
-   * top ones, because the third takes two places for its last basic parts and there's only one.
-   */
-  along: GearId | null
+  /** What is made along the way, itself last, in an order that works. */
+  steps: GearId[]
 }
 
-/** What buying it now would take. `relics` is how many places strong Relics take up. */
-export function dealFor(held: readonly Held[], gear: GearId, opened = false, relics = 0): Deal {
+/** What buying it now would take. Whatever part is missing is bought along with it (Peter, 31 Dec). */
+export function dealFor(held: readonly Held[], gear: GearId, opened = false): Deal {
   const uses: number[] = []
-  const missing: GearId[] = []
-  for (const part of GEAR[gear].from) {
-    const at = held.findIndex((it, i) => it.gear === part && !uses.includes(i))
-    if (at >= 0) uses.push(at)
-    else missing.push(part)
-  }
-  const price = ownPrice(gear, opened)
-  const [last] = missing
-  if (last === undefined || missing.length > 1 || !uses.length || GEAR[last].from.length || whyNoPlace(held, relics) === null) return { price, uses, missing, along: null }
-  addPrice(price, ownPrice(last, opened))
-  return { price, uses, missing: [], along: last }
-}
-
-/** Everything still to be made for one, itself last, in an order that works. */
-export function stepsTo(held: readonly Held[], goal: GearId): GearId[] {
-  const used = new Set<number>()
   const steps: GearId[] = []
-  const make = (gear: GearId): void => {
-    for (const part of GEAR[gear].from) {
-      const at = held.findIndex((it, i) => it.gear === part && !used.has(i))
-      if (at >= 0) used.add(at)
+  const price = priced({ gold: 0 })
+  const make = (it: GearId): void => {
+    for (const part of GEAR[it].from) {
+      const at = held.findIndex((one, i) => one.gear === part && !uses.includes(i))
+      if (at >= 0) uses.push(at)
       else make(part)
     }
-    steps.push(gear)
+    steps.push(it)
+    addPrice(price, ownPrice(it, opened))
   }
-  make(goal)
-  return steps
-}
-
-/** All that's left to pay for one, with every part that's missing. */
-export function wholePrice(held: readonly Held[], gear: GearId, opened = false): Price {
-  const price = priced({ gold: 0 })
-  for (const step of stepsTo(held, gear)) addPrice(price, ownPrice(step, opened))
-  return price
-}
-
-/** Why its parts aren't all there, or null. */
-function whyNoParts({ missing }: Deal, gear: GearId): string | null {
-  if (!missing.length) return null
-  const names = [...new Set(missing)].map((part) => {
-    if (missing.filter((it) => it === part).length > 1) return `2 ${GEAR[part].name}s`
-    return GEAR[gear].from.filter((it) => it === part).length > 1 ? `another ${GEAR[part].name}` : GEAR[part].name
-  })
-  return `Needs ${names.join(' and ')} first`
+  make(gear)
+  return { price, uses, steps }
 }
 
 export const countHeld = (held: readonly Held[], gear: GearId): number => held.filter((it) => it.gear === gear).length
@@ -133,12 +97,11 @@ export function whyEnough(held: readonly Held[], gear: GearId): string | null {
 export const whyNoPlace = (held: readonly Held[], relics: number): string | null =>
   held.length + relics >= SHOP.holds ? `You can only hold ${SHOP.holds}. Combine or sell some first` : null
 
-/** A piece is only bought by whoever holds all its parts, so its price is its own. Only a last basic part they have no place for comes along. */
+/** The parts that are missing come with it, and never need a place of their own. */
 export function whyNotGear({ near, forge, gold, goods, held, relics, opened }: Shopper, gear: GearId): string | null {
   if (isFound(gear)) return 'Found in a Camp, and never sold'
-  const deal = dealFor(held, gear, opened, relics)
-  const { price, uses } = deal
-  const why = whyEnough(held, gear) ?? whyNoParts(deal, gear) ?? whyNoPlace(held, relics - uses.length)
+  const { price, uses } = dealFor(held, gear, opened)
+  const why = whyNotHold(held, gear, relics, uses.length)
   if (why) return why
   if (!near) return AWAY
   if (rulesFor(gear).forge && !forge) return 'Needs a Forge, an Engineer building'
@@ -157,13 +120,14 @@ export function goalFor(hero: HeroKind, held: readonly Held[], pinned: GearId | 
 }
 
 /**
- * What to buy next on the way to one: the biggest step that can be bought now, wherever they stand. With none,
- * the first that's missing and has all its parts, which is what to save for.
+ * What to buy next on the way to one: the biggest step that can be paid for now, wherever they stand, with the parts it's missing. With
+ * none, the first there's a place for, which is what to save for.
  */
 export function nextToward(shopper: Shopper, goal: GearId): GearId {
   const { held, relics } = shopper
-  const steps = stepsTo(held, goal).filter((gear) => !dealFor(held, gear, false, relics).missing.length)
+  const { steps } = dealFor(held, goal)
   const can = steps.filter((gear) => !whyNotGear({ ...shopper, near: true }, gear))
   const size = (gear: GearId): number => Object.keys(TIERS).indexOf(GEAR[gear].tier)
-  return can.reduce<GearId | null>((best, gear) => (!best || size(gear) > size(best) ? gear : best), null) ?? steps.find((gear) => !whyNotHold(held, gear, shopper.relics, dealFor(held, gear).uses.length)) ?? steps[0]!
+  return can.reduce<GearId | null>((best, gear) => (!best || size(gear) > size(best) ? gear : best), null)
+    ?? steps.find((gear) => !whyNotHold(held, gear, relics, dealFor(held, gear).uses.length)) ?? steps[0]!
 }

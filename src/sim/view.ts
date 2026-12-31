@@ -2,7 +2,7 @@
 //
 //   public        Levels, Team levels, talents, Champion deaths
 //   once seen     the ground: Nodes, rocks and Camp places, by tile
-//   by sight      whatever stands or moves, how built it is, what's on a Belt or the ground, and Relics and finds, which stay as last seen
+//   by sight      whatever stands or moves, how built it is, what's on a Belt or the ground, and thorns, Relics, finds and whose flag stands where a Camp was, which stay as last seen
 //   the Team's    its store of goods, what its Players ask each other for, what's inside its buildings, and its Players' Gear (which the other Team sees on a Champion in sight)
 //   the Player's  gold, XP, inventory, population, Rally points, what removing a building gives back, where they're going,
 //                 and their army's upgrades (which everyone sees on a Unit in sight)
@@ -22,18 +22,19 @@ import { TUNING } from './content/tuning.ts'
 import { worldSize, type Grid } from './map/shape.ts'
 import type { Land } from './map/types.ts'
 import type { Dir } from './shared/tiles.ts'
-import type { Ask, Need } from './shared/requests.ts'
+import type { Ask, Want } from './shared/requests.ts'
 import { boughtOf, type Upgrades } from './shared/upgrades.ts'
 import { givenBack } from './systems/building.ts'
 import { bigNews } from './systems/finds.ts'
 import { formedAmong, inFormation } from './systems/formations.ts'
 import { asksOf, missingOf } from './systems/requests.ts'
 import { toNextLevel } from './shared/levels.ts'
-import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, speedOfJob, teamLevelOf } from './systems/stats.ts'
+import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, speedOfJob, teamLevelOf, withRoles } from './systems/stats.ts'
 import { canSee, canSeePoint } from './systems/vision.ts'
 import type { Role } from './shared/roles.ts'
 import { waveNews, type WaveNews } from './systems/waves.ts'
-import { championOf, type Body, type Building, type Entity, type Happening, type Player, type Strike, type Team, type Told, type Witnessed, type World } from './world.ts'
+import { lordNews, type LordNews } from './systems/lord.ts'
+import { championOf, type Body, type Building, type Entity, type Happening, type Player, type Signal, type Strike, type Team, type Told, type Witnessed, type World } from './world.ts'
 
 const UNDER = ['rush', 'skyward', 'patchUp', 'standFast', 'breakthrough'] as const
 export type UnderNow = (typeof UNDER)[number] | 'marked'
@@ -70,10 +71,16 @@ export type Seen = {
   upgrades?: number
   /** Bodies only, in a match with Roles: what the Army's abilities do to it now. A mark shows to whoever made it, and on what's yours. */
   under?: UnderNow[]
+  /** A Camp's monster in a match with Roles, which is stronger than a wave's. */
+  tough?: true
+  /** One that stays cleared: times the damage and XP of its kind. Told by where it is. */
+  times?: { damage: number; xp: number }
   /** Champions only. */
   gear?: GearId[]
   /** Champions only: strong Relics it carries. */
   relics?: number
+  /** Champions only: since when it has been recalling, or null. */
+  recalling?: number | null
   /** Buildings only. */
   dir?: Dir
   /** 0 to 1. */
@@ -135,11 +142,11 @@ export type SeenWreck = { id: EntityId; kind: BuildingKind; team: TeamId; x: num
 export type SeenRequest = {
   id: number
   /** Null for defense. */
-  need: Need | null
+  need: Want
   /** How many are still missing. */
   missing: number
   asks: Ask[]
-  /** Where to defend, and what stands there if it's a building of yours. */
+  /** Where to defend or attack, and what stands there if it's a building of yours. */
   at: Point | null
   building: EntityId | null
   onIt: PlayerId[]
@@ -148,11 +155,14 @@ export type SeenRequest = {
   until: number | null
 }
 
-/** A Relic on the map, as last seen. `grab` is of one in sight: which Team's Champion stands still on it, and since when. */
-export type SeenRelic = { id: EntityId; kind: RelicKind; x: number; y: number; guarded: boolean; inSight: boolean; grab: { team: TeamId; since: number } | null }
+/** A Relic's chest on the map, as last seen. `opening` is of one in sight: which Team's Champion is opening it, and since when. */
+export type SeenRelic = { id: EntityId; kind: RelicKind; x: number; y: number; guarded: boolean; inSight: boolean; opening: { team: TeamId; since: number } | null }
 
 /** A find, as last seen, as with a Relic. `count` is of its goods, and 0 for a boost. */
 export type SeenFind = { id: EntityId; holds: FindHolds; count: number; big: boolean; x: number; y: number; inSight: boolean; grab: { team: TeamId; since: number } | null }
+
+/** Where a Camp was cleared for good, as last seen: whose it is, and how far a Team is with taking it, in ticks, if it's in sight. */
+export type SeenFlag = { tile: number; x: number; y: number; big: boolean; owner: TeamId | null; inSight: boolean; taking: { team: TeamId; done: number } | null }
 
 export type View = {
   tick: number
@@ -176,6 +186,9 @@ export type View = {
     /** With what was paid, which is nobody else's to know. */
     gear: Held[]
     gearReady: Partial<Record<GearWait, number>>
+    recallReady: number
+    /** The tile of the flag its Champion is recalling to, or null. */
+    recallTo: number | null
     upgrades: Upgrades
     /** Strong Relics you carry. */
     relics: number
@@ -183,9 +196,11 @@ export type View = {
     ready: Record<Slot, number>
   }
   /** Your Team's own. */
-  base: Record<Good, number> & { room: number; xp: number; nextTeamLevel: number | null; trophies: number; /** Strong Relics in its Core. */ relics: number; buffUntil: number; breakingUntil: number }
+  base: Record<Good, number> & { room: number; xp: number; nextTeamLevel: number | null; trophies: number; /** Strong Relics in its Core. */ relics: number; buffUntil: number; buffTimes: number; breakingUntil: number; breakingTimes: number }
   /** Public: when it's due or that it's here, and who killed the last. */
   bigMonster: { here: boolean; backAt: number; fallen: number; lastKilledBy: TeamId | null }
+  /** The monster lord's match, or null in every other: public, all of it. */
+  lord: LordNews | null
   /** When the next wave sets out is public. Where from is only said of your own Team's, around that time. */
   wave: WaveNews
   players: PublicPlayer[]
@@ -199,10 +214,14 @@ export type View = {
   wrecks: SeenWreck[]
   relics: SeenRelic[]
   finds: SeenFind[]
+  /** Null where Camps come back. */
+  flags: SeenFlag[] | null
   /** Where the next big find lands, and the tick, for the last while before it does. Both Teams are told. */
   bigFind: { x: number; y: number; landsAt: number } | null
   /** The oldest first. */
   requests: SeenRequest[]
+  /** What your Team signalled lately, your own too. */
+  signals: Signal[]
   bolts: { x: number; y: number; dx: number; dy: number; width: number; ability: AbilityKind; team: TeamId }[]
   meteors: { x: number; y: number; landsAt: number; team: TeamId }[]
   /** Abilities on the ground: your Team's, and the other's in sight that don't hide. With `to`, it's a strip to there: of the other Team's, only as much as is in sight. */
@@ -217,6 +236,8 @@ export type View = {
   explored: number[]
   /** What lies on the ground it has explored, in the order of the tiles. The same list until there's more. */
   land: readonly Land[]
+  /** The tiles, in order, where your Team last saw thorns. The same list until that changes: nobody is told that a crossing opened out of its sight. */
+  thorns: readonly number[]
 }
 
 /** To whole pixels, halves away from the middle: a plain round goes one way, and would favor a Team by a pixel. */
@@ -265,8 +286,8 @@ export function viewFor(world: World, id: PlayerId): View {
   const relics: SeenRelic[] = []
   for (const [relic, { kind, x, y, guarded }] of team.knownRelics) {
     const inSight = canSeePoint(map, team, { x, y })
-    const grab = inSight ? world.relics.find((it) => it.id === relic)?.grab : null
-    relics.push({ id: relic, kind, ...rounded({ x, y }), guarded, inSight, grab: grab ? { team: grab.team, since: grab.since } : null })
+    const opening = inSight ? world.relics.find((it) => it.id === relic)?.opening : null
+    relics.push({ id: relic, kind, ...rounded({ x, y }), guarded, inSight, opening: opening ? { team: opening.team, since: opening.since } : null })
   }
   relics.sort((a, b) => a.id - b.id)
 
@@ -277,11 +298,16 @@ export function viewFor(world: World, id: PlayerId): View {
     finds.push({ id: find, holds, count, big, ...rounded({ x, y }), inSight, grab: grab ? { team: grab.team, since: grab.since } : null })
   }
   finds.sort((a, b) => a.id - b.id)
+  const flags = world.ownCamps ? [...team.knownFlags].map(([tile, { x, y, big, owner }]): SeenFlag => {
+    const inSight = canSeePoint(map, team, { x, y })
+    const taking = inSight ? world.flags.find((it) => it.tile === tile)?.taking : null
+    return { tile, ...rounded({ x, y }), big, owner, inSight, taking: taking ? { ...taking } : null }
+  }).sort((a, b) => a.tile - b.tile) : null
   const next = bigNews(world)
 
   const champion = championOf(world, id)
   const task = champion?.task
-  const going = task?.do === 'move' || task?.do === 'attackMove' || task?.do === 'pickUp' ? task.to : null
+  const going = task?.do === 'move' || task?.do === 'attackMove' || task?.do === 'pickUp' ? task.to : task?.do === 'open' ? (team.knownRelics.get(task.relic) ?? null) : null
   const nextTeam = TUNING.xp.teamLevels[levels[team.id] - 1]
 
   return {
@@ -302,6 +328,8 @@ export function viewFor(world: World, id: PlayerId): View {
       destination: going ? rounded(going) : null,
       gear: player.gear.map((held) => ({ ...held })),
       gearReady: { ...player.gearReady },
+      recallReady: player.recallReady,
+      recallTo: task?.do === 'recall' ? task.flag : null,
       upgrades: { ...player.upgrades },
       relics: player.relics,
       abilities: { ...player.abilities },
@@ -315,7 +343,9 @@ export function viewFor(world: World, id: PlayerId): View {
       trophies: team.trophies,
       relics: team.relics,
       buffUntil: team.buffUntil > world.tick ? team.buffUntil : 0,
+      buffTimes: team.buffTimes,
       breakingUntil: team.breakingUntil > world.tick ? team.breakingUntil : 0,
+      breakingTimes: team.breakingTimes,
     },
     bigMonster: {
       here: world.bigMonster.id !== null,
@@ -323,6 +353,7 @@ export function viewFor(world: World, id: PlayerId): View {
       fallen: world.bigMonster.fallen,
       lastKilledBy: world.bigMonster.lastKilledBy,
     },
+    lord: lordNews(world),
     wave: waveNews(world, team.id),
     players: [...world.players.values()].map((p) => ({
       id: p.id, name: p.name, team: p.team, ai: p.ai, hero: p.hero, role: p.role, connected: p.connected, level: p.level, picks: [...p.picks], respawnAt: p.respawnAt,
@@ -335,11 +366,13 @@ export function viewFor(world: World, id: PlayerId): View {
     wrecks,
     relics,
     finds,
+    flags,
     bigFind: next && { ...rounded(next), landsAt: next.landsAt },
     requests: team.requests.map((it) => ({
       id: it.id, need: it.need, missing: missingOf(world, team, it), asks: asksOf(world, it),
       at: it.at && rounded(it.at), building: it.building, onIt: [...it.onIt], cant: [...it.cant], until: it.onIt.length ? null : it.until,
     })),
+    signals: team.signals.map((it) => ({ ...it, at: rounded(it.at) })),
     bolts: world.bolts
       .filter((bolt) => bolt.team === team.id || canSeePoint(map, team, bolt))
       .map((bolt) => ({ ...rounded(bolt), dx: Math.round(bolt.dx), dy: Math.round(bolt.dy), width: bolt.width, ability: bolt.ability, team: bolt.team })),
@@ -360,13 +393,8 @@ export function viewFor(world: World, id: PlayerId): View {
     visible: tilesSet(team.visible),
     explored: tilesSet(team.explored),
     land: team.land,
+    thorns: team.thorns,
   }
-}
-
-/** Everyone has one, or nobody does. */
-function withRoles(world: World): boolean {
-  for (const { role } of world.players.values()) return role !== null
-  return false
 }
 
 /** A Volley in sight, or as much of a Breakthrough's strip as is. */
@@ -408,6 +436,8 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
     ...lookOf(world, entity, levels),
   }
   if (entity.shape === 'body') {
+    if (entity.tough) seen.tough = true
+    if (entity.times.damage !== 1 || entity.times.xp !== 1) seen.times = { ...entity.times }
     if (withRoles(world)) {
       const { under } = entity
       const marked = under.marked[to.id] > world.tick || (team === to.id && under.marked[(1 - to.id) as TeamId] > world.tick)
@@ -424,7 +454,7 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
     if (bodyOf(entity.kind).role === 'army') seen.upgrades = boughtOf(world.players.get(owner!)?.upgrades ?? {}, entity.kind)
     if (bodyOf(entity.kind).role === 'army') seen.formed = (team === to.id ? inFormation(world, entity) : formed.has(id)) ? entity.formation : null
     const player = owner === null || bodyOf(entity.kind).role !== 'champion' ? null : world.players.get(owner)
-    if (player) Object.assign(seen, carriedBy(player), { relics: player.relics })
+    if (player) Object.assign(seen, carriedBy(player), { relics: player.relics, recalling: entity.task.do === 'recall' ? entity.task.since : null })
     return seen
   }
   seen.dir = entity.dir

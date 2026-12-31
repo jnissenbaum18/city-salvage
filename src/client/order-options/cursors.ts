@@ -27,6 +27,10 @@ const HAMMER = made(
   part('M13 15L16 12L29.500 25.500L26.500 28.500Z', '#7a5230') + part('M2 9.500L9.500 2L19 11.500L11.500 19Z', STEEL.light) + shade('M3 9.600L6 6.600L15 15.800L11.500 18Z', STEEL.dark)
   + part('M12.300 4.800L14.800 7.300L7.300 14.800L4.800 12.300Z', TRIM, 1.1), 5, 5, 'default')
 
+const KEY = made(
+  part('M11.500 14.500L14.500 11.500L19 16L22 13L24.500 15.500L21.500 18.500L23.500 20.500L26 18L28.500 20.500L26 23L28.500 25.500L25.500 28.500Z', GOLD.light, 1.5)
+  + `<circle cx="8.500" cy="8.500" r="5.200" fill="none" stroke="${INK}" stroke-width="5.600"/><circle cx="8.500" cy="8.500" r="5.200" fill="none" stroke="${GOLD.dark}" stroke-width="3"/>`, 8, 8, 'pointer')
+
 export const arrow = (): string => ARROW
 /** Over anything of the screen that can be pressed. */
 export const press = (): string => PRESS
@@ -36,6 +40,9 @@ export const no = (): string => NO
 export const sword = (): string => SWORD
 /** To build, repair, pick up or put in. */
 export const hammer = (): string => HAMMER
+
+/** To open a chest. */
+export const key = (): string => KEY
 
 /** A ring round the point, with ticks for a target. */
 export const reticle = (color: string, ticks: boolean): string => {

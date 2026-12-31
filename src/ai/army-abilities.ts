@@ -1,4 +1,4 @@
-// When an AI Army uses its abilities: each in one plain situation. It knows of a Volley only once it sees the circle.
+// When an AI Army uses its abilities: each in one plain situation, against the other Team and monsters alike. It knows of a Volley only once it sees the circle.
 
 import { distance, type Point } from '../sim/basics.ts'
 import { SLOTS } from '../sim/content/abilities.ts'
@@ -18,7 +18,8 @@ export function useArmyAbilities(look: Look): void {
   const { known, atlas, send } = look
   const { view } = known
   const army = look.army as Unit[]
-  const foes = (look.enemies as Unit[]).filter((foe) => army.some((unit) => distance(foe, unit) < RULES.near))
+  const monsters = view.entities.filter((it) => it.team === null && kindOf(it.kind).shape === 'body' && army.some((unit) => distance(it, unit) < Math.max(RULES.close, reachOf(unit)))) as Unit[]
+  const foes = [...(look.enemies as Unit[]), ...monsters].filter((foe) => army.some((unit) => distance(foe, unit) < RULES.near))
   const front = army.filter((unit) => foes.some((foe) => distance(foe, unit) < RULES.near))
   const before = (a: Point, b: Point): boolean => atlas.before(a, b) < 0
 

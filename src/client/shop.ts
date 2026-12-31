@@ -1,5 +1,6 @@
 // The Shop at the Core: all the Gear on three shelves, and beside them the piece that was clicked, with what it goes into over it and
-// what it's made of under it. It can be looked at from anywhere. A click on a piece only shows it: buying has buttons of its own.
+// what it's made of under it. It can be looked at from anywhere. A click on a piece shows it. Buying it
+// is its button, a double click or a right-click, and buys the parts that are missing too.
 
 import { GEAR, isFound, SHOP, SHOP_GEAR, TIERS, type GearId } from '../sim/content/gear.ts'
 import { GOODS, ITEM_NAMES, type Good } from '../sim/content/items.ts'
@@ -7,7 +8,7 @@ import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
 import type { Price } from '../sim/shared/prices.ts'
 import type { Purpose } from '../sim/shared/requests.ts'
-import { countHeld, dealFor, nextToward, openedBy, rulesFor, shopperFrom, whyEnough, whyNotGear, whyNotSell, worthOf, type Shopper } from '../sim/shared/shop.ts'
+import { countHeld, dealFor, nextToward, openedBy, ownPrice, rulesFor, shopperFrom, whyEnough, whyNotGear, whyNotSell, worthOf, type Shopper } from '../sim/shared/shop.ts'
 import { button, createPanel, el, type Child } from './dom.ts'
 import { gainRow, gainSigns, gearLines, gearPicture, GEAR_SHORT, gearSayings } from './gear-pictures.ts'
 import type { Aim, Goal } from './goal.ts'
@@ -45,7 +46,7 @@ export function feedsOf(shopper: Shopper, gear: GearId): Feed[] {
     const before = from.slice(0, i).filter((it) => it === part).length
     return { kind: 'part', gear: part, has: countHeld(shopper.held, part) > before }
   })
-  const { price } = dealFor(shopper.held, gear, shopper.opened, shopper.relics)
+  const price = ownPrice(gear, shopper.opened)
   const opens = openedBy(gear)
   const isKey = (good: (typeof GOODS)[number]): boolean => opens[good] !== undefined
   const goods = [...GOODS].filter((good) => price[good] > 0).sort((a, b) => Number(isKey(a)) - Number(isKey(b)))
@@ -53,7 +54,7 @@ export function feedsOf(shopper: Shopper, gear: GearId): Feed[] {
   return [...parts, ...goods, ...(Object.keys(opens).length ? [{ kind: 'relic', has: shopper.opened } as const] : [])]
 }
 
-/** The part to buy next for one, or null when that's the piece itself, or they have it. */
+/** What to buy first on the way to one, or null when that's the piece itself, or they have it. */
 export function nextFor(shopper: Shopper, gear: GearId): GearId | null {
   if (isFound(gear) || whyEnough(shopper.held, gear)) return null
   const next = nextToward(shopper, gear)
@@ -76,16 +77,36 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
   const once = (order: Order) => ({ detail }: MouseEvent): void => { if (detail < 2) send(order) }
   const gold = (amount: number, short = false): HTMLElement => el('span', `gold ${short ? 'short' : ''}`, el('i', 'coin'), String(amount))
 
+  /** The piece that was clicked last. A click shows it, which can put another one under the pointer before the second click of two. */
+  let clicked: GearId | null = null
+  box.addEventListener('click', (event) => {
+    if (event.detail < 2 || !clicked) {
+      clicked = null
+      return
+    }
+    event.stopPropagation()
+    if (event.detail === 2) send({ type: 'buyGear', gear: clicked })
+  }, true)
+
   /** A piece to click: its name, its picture, and something under it. */
-  function piece(gear: GearId, className: string, under: Child, ...on: Child[]): HTMLElement {
+  function piece(shopper: Shopper, gear: GearId, className: string, under: Child, ...on: Child[]): HTMLElement {
     const face = el('span', 'face', ...on)
     face.prepend(gearPicture(gear))
-    const made = button(`piece ${className}`, () => {
+    const show = (): void => {
       goal.pick(gear)
       changed()
+    }
+    const made = button(`piece ${className}`, () => {
+      clicked = gear
+      show()
     }, el('span', 'called', GEAR[gear].name), face, under)
     made.dataset['piece'] = gear
-    return tipped(made, GEAR[gear].name, () => [el('span', '', GEAR_SHORT[gear])])
+    made.oncontextmenu = (event) => {
+      event.preventDefault()
+      send({ type: 'buyGear', gear })
+      show()
+    }
+    return tipped(made, GEAR[gear].name, () => [el('span', '', GEAR_SHORT[gear]), !whyNotGear(shopper, gear) && doing('Double-click or right-click to buy it')])
   }
 
   const tick = (count = 1): HTMLElement => el('i', 'tick', '✓'.repeat(count))
@@ -94,10 +115,10 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
   function onShelf(shopper: Shopper, gear: GearId, shown: GearId, next: GearId | null): HTMLElement {
     const held = countHeld(shopper.held, gear)
     const can = !whyNotGear(shopper, gear)
-    const { price } = dealFor(shopper.held, gear, shopper.opened, shopper.relics)
+    const { price } = dealFor(shopper.held, gear, shopper.opened)
     const signs = el('span', 'signs')
     signs.append(...gainSigns(gear).map(signOf))
-    const made = piece(gear, `${held ? 'got' : ''} ${can ? 'can' : ''} ${gear === shown ? 'shown' : ''}`,
+    const made = piece(shopper, gear, `${held ? 'got' : ''} ${can ? 'can' : ''} ${gear === shown ? 'shown' : ''}`,
       whyEnough(shopper.held, gear) ? owned() : gold(price.gold, shopper.gold < price.gold), signs, held > 0 && tick(held), gear === next && el('i', 'more', '+'))
     made.setAttribute('aria-pressed', String(gear === shown))
     return made
@@ -111,8 +132,8 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
 
   function feed(shopper: Shopper, it: Feed, gear: GearId): HTMLElement {
     if (it.kind === 'part') {
-      const { price } = dealFor(shopper.held, it.gear, shopper.opened, shopper.relics)
-      return piece(it.gear, `feed ${it.has ? 'got' : ''}`, it.has ? owned() : gold(price.gold, shopper.gold < price.gold), it.has && tick())
+      const { price } = dealFor(shopper.held, it.gear, shopper.opened)
+      return piece(shopper, it.gear, `feed ${it.has ? 'got' : ''}`, it.has ? owned() : gold(price.gold, shopper.gold < price.gold), it.has && tick())
     }
     if (it.kind === 'relic') return tipped(slot('Relic', relicPicture('strong'), it.has, it.has ? 'in Core' : 'none'), 'The strong Relic', () => relicLines('strong'))
     const name = capital(ITEM_NAMES[it.good])
@@ -150,7 +171,7 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
 
   function buy(shopper: Shopper, gear: GearId, next: boolean): HTMLElement {
     const why = whyNotGear(shopper, gear)
-    const { price, along } = dealFor(shopper.held, gear, shopper.opened, shopper.relics)
+    const { price, steps } = dealFor(shopper.held, gear, shopper.opened)
     const label = next ? el('span', 'which', GEAR[gear].name) : null
     label?.prepend(gearPicture(gear))
     const full = whyEnough(shopper.held, gear)
@@ -160,7 +181,7 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
     const made = button(`buy ${why ? '' : 'can'}`, once({ type: 'buyGear', gear }), next ? 'Next' : full ? 'Owned' : 'Buy', label, !full && cost)
     made.dataset['buy'] = next ? 'next' : 'this'
     return tipped(made, `${next ? 'Next' : 'Buy'}: ${GEAR[gear].name}`, () => [
-      along && el('span', '', `With ${GEAR[along].name}, which you have no place left for`), problem(why), !why && doing('Click to buy it')])
+      !full && steps.length > 1 && el('span', '', `With what's missing: ${steps.slice(0, -1).map((part) => GEAR[part].name).join(', ')}`), problem(why), !why && doing('Click to buy it')])
   }
 
   function chosen(known: Known, shopper: Shopper, gear: GearId, next: GearId | null, look: Look, aim: Aim | null): HTMLElement {
@@ -170,11 +191,11 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
     const face = el('span', 'face')
     face.append(gearPicture(gear))
     const it = el('div', 'it', el('b', 'called', name, countHeld(shopper.held, gear) > 0 && tick(countHeld(shopper.held, gear))), face)
-    const needs = goodsOnly(dealFor(shopper.held, gear, shopper.opened, shopper.relics).price)
+    const needs = goodsOnly(dealFor(shopper.held, gear, shopper.opened).price)
     const purpose: Purpose = { type: 'gear', gear }
     const forge = rulesFor(gear).forge && !shopper.forge && !whyEnough(shopper.held, gear)
     const made = el('div', `chosen ${tier}`,
-      into.length > 0 && el('div', 'line into', ...into.map((up) => piece(up, countHeld(shopper.held, up) ? 'got' : '', null))),
+      into.length > 0 && el('div', 'line into', ...into.map((up) => piece(shopper, up, countHeld(shopper.held, up) ? 'got' : '', null))),
       el('div', 'about', it, gainRow(gear), el('div', 'sayings', ...gearSayings(gear))),
       from.length > 0 && el('div', 'line from', ...from),
       forge && el('span', 'forge short', picture(buildingPicture('forge', look)), 'Needs a Forge, an Engineer building'),
@@ -248,12 +269,12 @@ export function createShop(box: HTMLElement, goal: Goal, send: (order: Order) =>
     const focused = box.contains(document.activeElement) ? { ...(document.activeElement as HTMLElement).dataset } : null
     // gold changes all the time, so only what it changes counts
     const short = SHOP_GEAR.map((gear) => {
-      const { price } = dealFor(held, gear, opened, relics)
+      const { price } = dealFor(held, gear, opened)
       return [shopper.gold < price.gold, ...GOODS.map((good) => shopper.goods[good] < price[good])].map(Number).join('')
     })
     const stock = GOODS.filter((good) => GEAR[shown].goods?.[good] || openedBy(shown)[good]).map((good) => shopper.goods[good])
     show([near, forge, held, relics, opened, short, stock, shown, next, aim && [aim.goal, aim.pinned], look, isSimple(),
-      askState(known, goodsOnly(dealFor(held, shown, opened, relics).price), { type: 'gear', gear: shown })], () => {
+      askState(known, goodsOnly(dealFor(held, shown, opened).price), { type: 'gear', gear: shown })], () => {
       const shut = button('close', close, '✕')
       tipped(shut, 'Close (0)')
       const place = el('span', `place ${near ? 'near' : 'away'}`, picture(buildingPicture('core', look)))

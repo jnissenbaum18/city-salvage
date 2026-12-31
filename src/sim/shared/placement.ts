@@ -7,10 +7,10 @@ import { distance, type Area, type Point, type PlayerId, type TeamId } from '../
 import { BUILDING_KINDS, buildingOf, type BuildingKind } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { areaCentre } from '../map/shape.ts'
-import type { GameMap, MapNode } from '../map/types.ts'
+import type { Barrier, GameMap, MapNode } from '../map/types.ts'
 import { hasChampion, type Role } from './roles.ts'
 import { whyLocked, type Picks } from './talents.ts'
-import { centreOf, indexOf, onGrid, surveyOf, tilesOf, type Tile } from './tiles.ts'
+import { barrierAt, centreOf, indexOf, onGrid, surveyOf, tilesOf, type Tile } from './tiles.ts'
 
 export type Standing = { kind: BuildingKind; team: TeamId; owner: PlayerId | null }
 
@@ -35,7 +35,12 @@ export type Site = {
 
 const NODE_NAMES: Readonly<Record<MapNode['kind'], string>> = { gold: 'a gold vein', rock: 'rock', forest: 'a forest', iron: 'iron', coal: 'coal' }
 
+const IN_THE_WAY: Readonly<Record<Barrier, string>> = { rocks: 'Rocks are in the way', mountain: 'Nothing can be built on a mountain', river: 'Nothing can be built on a river', thorns: 'Thorns are in the way' }
+
 const withA = (name: string, starts = false): string => `${starts ? 'A' : 'a'}${/^[AEIOU]/.test(name) ? 'n' : ''} ${name}`
+
+/** A Lair is three tiles across. */
+export const inLair = (map: GameMap, { x, y }: Tile): boolean => map.lairs.some((it) => Math.abs(it.x - x) <= 1 && Math.abs(it.y - y) <= 1)
 
 /** Why nothing can be done by hand now. */
 export const nobodyThere = (role: Role | null): string => (hasChampion(role) ? 'Your Champion is down' : 'You have no Builders. Train one at your Core')
@@ -88,7 +93,9 @@ export function whyNotPlace(site: Site, kind: BuildingKind, first: Tile): string
   for (const tile of tiles) {
     const index = indexOf(map, tile)
     if (!site.explored(index)) return "Your Team hasn't been there yet"
-    if (survey.rock[index]) return 'Rocks are in the way'
+    const barrier = barrierAt(survey, index)
+    if (barrier) return IN_THE_WAY[barrier]
+    if (inLair(map, tile)) return "Nothing can be built on a Lair"
     const node = survey.node[index]
     if (on) {
       if (node !== on) return `${withA(name, true)} goes on ${NODE_NAMES[on]}`

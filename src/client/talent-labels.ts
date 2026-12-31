@@ -13,7 +13,7 @@ const R = ability('R')
 
 /** A number here has to be in what the talent says it does: a scenario checks. */
 export const TALENT_LABELS: Readonly<Record<TalentId, Label>> = {
-  brawler: { text: '+20%', signs: ['heart'] }, sharpshooter: { text: '+10%', signs: ['sword', 'reach'] }, dash: E, warCry: E, earthquake: { key: 'W', text: 'STUN' }, tripleBolt: { key: 'Q', text: '×3' },
+  brawler: { text: '+20%', signs: ['heart'] }, duelist: { text: '+20%', signs: ['faster', 'sword'] }, dash: E, warCry: E, earthquake: { key: 'W', text: 'STUN' }, tripleBolt: { key: 'Q', text: '×3' },
   meteor: R, rage: R, warden: { text: '−15%', signs: ['brokenHeart'] }, hunter: { text: '+30%', signs: ['sword'] }, secondWind: { text: '+1', signs: ['heart'] },
 
   thickPlate: { text: '+20%', signs: ['heart'] }, heavyMace: { text: 'AREA' }, challenge: E, hurlShield: E, longCharge: { key: 'Q', text: '+60%', signs: ['reach'] }, sharedPlate: { key: 'W', text: '+60%', signs: ['shield'] },

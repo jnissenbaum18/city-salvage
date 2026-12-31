@@ -26,6 +26,8 @@ import { isSimple } from './stamps.ts'
 import { bodyPicture } from './talent-icons.ts'
 import { doing, problem, tipped } from './tips.ts'
 
+const { recall } = TUNING.champion
+
 const rounded = (seconds: number): number => Math.round(seconds * 10) / 10
 
 /** Your Backpack. The Engineer's panel has it too. */
@@ -63,9 +65,9 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
   /** For tooltips, which can outlast the View they were made with. */
   let latest: Known | null = null
   /** What moves by itself: the waits, so that nothing's built again for them. */
-  let waits: { of: Slot | GearWait; tile: HTMLElement; veil: HTMLElement; text: HTMLElement }[] = []
+  let waits: { of: Slot | GearWait | 'recall'; tile: HTMLElement; veil: HTMLElement; text: HTMLElement }[] = []
 
-  function cooling(of: Slot | GearWait, made: HTMLElement): HTMLElement {
+  function cooling(of: Slot | GearWait | 'recall', made: HTMLElement): HTMLElement {
     const veil = el('i', 'veil')
     const text = el('b', 'wait')
     made.append(veil, text)
@@ -99,7 +101,7 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
         ])]
       })
 
-      showAbilities([you.abilities, me.picks, look, isSimple()], () => SLOTS.map((slot) => {
+      showAbilities([you.abilities, me.picks, look, isSimple(), me.role], () => [...SLOTS.map((slot) => {
         const ability = you.abilities[slot]
         const made = tile(`ability ${slot} ${ability ? '' : 'none'}`, () => {
           controls.castButton(slot)
@@ -107,7 +109,16 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
         }, ability ? abilityPicture(ability, look) : sign('lock'), keyOf(slot))
         made.id = `ability-${slot}`
         return cooling(slot, made)
-      }))
+      }), me.role !== null && cooling('recall', tipped(tile('ability recall', () => {
+        controls.recall()
+        changed()
+      }, sign('home'), keyOf('b')), 'Recall', () => [
+        el('span', '', `Stand still for ${recall.lasts}s and you're back at your Core. Being hurt, or doing anything else, stops it`),
+        known.view.flags !== null && el('span', '', 'Or at a crossing your Team has: click its flag on either map meanwhile'),
+        el('span', 'plain', `${recall.wait}s between uses`),
+        !latest?.champion && problem('Your Champion is down'),
+        (latest?.view.you.relics ?? 0) > 0 && problem('Not with the strong Relic: carry it home'),
+      ]))])
       for (const slot of SLOTS) {
         const ability = you.abilities[slot]
         const made = waits.find(({ of }) => of === slot)!.tile
@@ -130,7 +141,7 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
       ])
 
       showHolds([you.gear, you.relics, me.picks], () => {
-        waits = waits.filter(({ of }) => (SLOTS as readonly string[]).includes(of))
+        waits = waits.filter(({ of }) => of === 'recall' || (SLOTS as readonly string[]).includes(of))
         const open = (): void => {
           controls.toggleShop()
           changed()
@@ -180,7 +191,7 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
         return [
           tipped(step, `Next: ${GEAR[next].name}`, () => [
             ...gearLines(next),
-            costRow(dealFor(you.gear, next, view.base.relics > 0, you.relics).price, { gold: you.gold, goods: view.base }),
+            costRow(dealFor(you.gear, next, view.base.relics > 0).price, { gold: you.gold, goods: view.base }),
             problem(why),
             doing(why ? 'Click for the Shop' : 'Click to buy it now'),
           ]),
@@ -192,14 +203,15 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
         const slot = (SLOTS as readonly string[]).includes(of) ? (of as Slot) : null
         const ability = slot ? you.abilities[slot] : of === 'jump' ? abilityOn(you.gear, of) : null
         const byItself = of === 'guard' ? effectOf(you.gear, of)?.every : undefined
-        const left = ability || byItself ? secondsLeft(slot ? you.ready[slot] : you.gearReady[of as GearWait], tick) : 0
-        const all = ability ? waitOf(ability, me.picks, you.gear) : (byItself ?? 1)
+        const left = of === 'recall' ? secondsLeft(you.recallReady, tick) : ability || byItself ? secondsLeft(slot ? you.ready[slot] : you.gearReady[of as GearWait], tick) : 0
+        const all = of === 'recall' ? recall.wait : ability ? waitOf(ability, me.picks, you.gear) : (byItself ?? 1)
         const words = left ? String(left) : ''
         if (text.textContent !== words) {
           text.textContent = words
           veil.style.setProperty('--left', String(Math.min(1, left / all)))
         }
         made.classList.toggle('waits', left > 0 || !champion)
+        if (of === 'recall') made.classList.toggle('on', champion?.recalling != null)
       }
 
       const buys = canShop(known)
@@ -216,7 +228,7 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
     },
     /** Every frame: which one is being aimed. */
     aiming(by: Slot | GearButton | null): void {
-      for (const { of, tile: made } of waits) made.classList.toggle('on', of === by)
+      for (const { of, tile: made } of waits) if (of !== 'recall') made.classList.toggle('on', of === by)
     },
   }
 }

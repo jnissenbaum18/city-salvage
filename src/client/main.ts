@@ -26,6 +26,7 @@ import { createMenu } from './menu.ts'
 import { createPopover } from './popover.ts'
 import { createMapTips } from './map-tips.ts'
 import { createHeroPictures, loadHeroPictures } from './hero-pictures.ts'
+import { createMonsterPictures, loadMonsterPictures } from './monster-pictures.ts'
 import { createMotion } from './motion.ts'
 import { sword, useCursors } from './order-options/cursors.ts'
 import { askedFor, createOrderMarks } from './order-options/index.ts'
@@ -33,6 +34,8 @@ import { createOrderPicker } from './order-options/picker.ts'
 import { createSelection } from './selection.ts'
 import { createSharing } from './sharing.ts'
 import { createSettings } from './settings.ts'
+import { clearOf, type Clear } from './signal-marks.ts'
+import { createSignalDrag, createSignalRing } from './signal-ring.ts'
 import { createSound } from './sound.ts'
 import { createState, receive } from './state.ts'
 import { SPEEDS } from '../lobby-state.ts'
@@ -85,10 +88,12 @@ const send = (message: ToServer): void => {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
 }
 void loadHeroPictures()
+void loadMonsterPictures()
 const sharing = createSharing(find('menu'), find('link-news'), room, send)
 const updateLobby = createLobbyScreen(lobbyBox, send, sharing.inLobby)
 const effects = createEffects()
 const heroes = createHeroPictures()
+const monsters = createMonsterPictures()
 const selection = createSelection()
 const controls = createControls({
   known: () => known,
@@ -163,7 +168,11 @@ function connect(): void {
       }
       effects.add(state.view?.events ?? [], viewAt)
       heroes.notice(state.view, viewAt)
+      monsters.notice(state.view, viewAt)
       effects.noticeUpgrades(state.view, viewAt)
+      // back by recall: look there too
+      if (state.view && recallReady !== null && state.view.you.recallReady > recallReady) findRecalled()
+      recallReady = state.view?.you.recallReady ?? null
       effects.noticeAlarms(state.view?.events ?? [], viewAt)
       hear(state.view, (at) => {
         const screen = toScreen(camera, at)
@@ -224,6 +233,12 @@ function centreOnChampion(): void {
   if (champion) lookAt(camera, motion.position(champion, performance.now()))
 }
 
+let recallReady: number | null = null
+function findRecalled(): void {
+  const champion = state.view?.entities.find((it) => it.id === state.view?.you.champion)
+  if (champion) lookAt(camera, champion)
+}
+
 /** Space. While your Champion is down, it's where it comes back, and with none it's your Core. */
 function findChampion(): void {
   const core = known?.buildings.find((it) => it.kind === 'core' && it.team === known?.view.you.team)
@@ -261,8 +276,10 @@ speedButton.onclick = () => {
   speedButton.blur()
 }
 
+const signals = createSignalDrag({ signal: controls.signal, show: createSignalRing(find('signal-ring')) })
 const input = listen(canvas, minimap, camera, {
   controls,
+  signals,
   centre: findChampion,
   follow,
   playing: () => state.view !== null,
@@ -294,12 +311,14 @@ endButton.onclick = () => {
   endButton.blur()
 }
 
+let clear: Clear
 function resize(): void {
   camera.width = innerWidth
   camera.height = innerHeight
   // one canvas pixel a screen pixel: sharper costs four times as much on a dense screen, for flat shapes
   canvas.width = innerWidth
   canvas.height = innerHeight
+  clear = clearOf(innerWidth, innerHeight, parseFloat(getComputedStyle(document.documentElement).fontSize))
 }
 addEventListener('resize', resize)
 resize()
@@ -334,7 +353,7 @@ function frame(now: number): void {
   const pointed = mode ? (mode.aim === 'attackMove' ? sword() : '') : orders.style().cursor(meaning)
   if (pointed !== cursor) canvas.style.cursor = cursor = pointed
   const scene: Scene = {
-    known, viewAt, land, fog, backdrop, camera, motion, effects, heroes, selection, now,
+    known, viewAt, land, fog, backdrop, camera, clear, motion, effects, heroes, monsters, selection, now,
     mode: controls.mode(),
     orders,
     formed: controls.formed(),
@@ -343,7 +362,7 @@ function frame(now: number): void {
     pointer: input.aiming(),
   }
   drawMatch(g, scene)
-  mapTips(known, now, controls.mode() !== null || input.box() !== null || held !== null)
+  mapTips(known, now, controls.mode() !== null || input.box() !== null || held !== null || signals.active())
   dev.frame()
   if (now - minimapDrawn >= MINIMAP_EVERY_MS) {
     minimapDrawn = now

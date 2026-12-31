@@ -7,6 +7,7 @@ import type { GearButton, GearId } from './content/gear.ts'
 import type { FormationKind } from './content/formations.ts'
 import { bodyOf, buildingOf, type BodyKind, type BuildingKind } from './content/kinds.ts'
 import type { Item } from './content/items.ts'
+import type { SignalKind } from './content/signals.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import type { UnitKind } from './content/upgrades.ts'
@@ -28,9 +29,12 @@ import { snap, wins } from './systems/geometry.ts'
 import { halt, setOff, type Trip } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
 import { answer, ask, askDefense, gotIt, unask } from './systems/requests.ts'
+import { signal } from './systems/signals.ts'
 import { asSent, changeFormation, lags } from './systems/regroup.ts'
 import { buyGear, sellGear } from './systems/shop.ts'
 import { buyUpgrade } from './systems/upgrades.ts'
+import { recall } from './systems/recall.ts'
+import { whyNotOpen } from './systems/relics.ts'
 import { isBuilt } from './systems/stats.ts'
 import { canSee } from './systems/vision.ts'
 import { championOf, type Body, type Player, type World } from './world.ts'
@@ -78,6 +82,11 @@ export type Order =
   /** What's carried and set down, made into the inventory. */
   | { type: 'make'; kind: BuildingKind; count: number }
   | { type: 'pickUp'; to: Point; units?: EntityId[] }
+  /** The chest of a Relic their Team knows of, for their Champion. */
+  | { type: 'open'; target: EntityId }
+  /** Their Champion, home. */
+  /** Home, or to the flag on this tile, also while it's recalling already. */
+  | { type: 'recall'; flag?: number }
   /** Of teammates: `count` is as many as it takes in all, or without `for`, how many more. */
   | { type: 'ask'; need: Need; count: number; for: Purpose | null }
   /** For defense of a place, or of a building of their Team's. A Belt stands for its whole line. */
@@ -86,6 +95,8 @@ export type Order =
   | { type: 'answer'; request: number; can: boolean }
   /** Their own part of it. */
   | { type: 'unask'; request: number }
+  /** To teammates, about a place. */
+  | { type: 'signal'; kind: SignalKind; to: Point }
 
 /** Orders with the same key replace each other within a tick. Null never replaces. */
 export function orderKey(order: Order): string | null {
@@ -103,6 +114,9 @@ export function orderKey(order: Order): string | null {
     case 'handIn':
     case 'pickUp':
       return order.units ? [...order.units].sort((a, b) => a - b).join() : 'champion'
+    case 'open':
+    case 'recall':
+      return 'champion'
     default:
       return null
   }
@@ -243,6 +257,8 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
     case 'askDefense': return askDefense(world, player, order.to, order.at)
     case 'answer': return answer(world, player, order.request, order.can)
     case 'unask': return unask(world, player, order.request)
+    case 'signal': return signal(world, player, order.kind, order.to)
+    case 'recall': return recall(world, player, order.flag)
     case 'gift': return gift(world, player, order.player, order.gold)
     case 'work':
     case 'handIn': {
@@ -292,6 +308,18 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
       if (!body) return hasChampion(player.role) ? null : nobodyThere(player.role)
       tell(body, { do: 'pickUp', to: order.to })
       body.searchAt = 0
+      return null
+    }
+    case 'open': {
+      const champion = championOf(world, player.id)
+      const known = world.teams[player.team].knownRelics.get(order.target)
+      if (!champion || !known) return null
+      // clicked again: it goes on, and doesn't start over
+      if (champion.task.do === 'open' && champion.task.relic === order.target) return null
+      const why = whyNotOpen(player, known)
+      if (why) return why
+      tell(champion, { do: 'open', relic: order.target, told: false })
+      champion.searchAt = 0
       return null
     }
   }

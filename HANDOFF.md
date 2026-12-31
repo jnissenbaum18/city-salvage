@@ -2,10 +2,10 @@
 
 ## Start here
 
-**Everything finished by 30 Dec is in `main`.** That's the first four parts of the 3v3 demo, listed under [Done](#done): the Hero's items, Relics, army upgrades, formations, a map that starts black, solid terrain, dev mode and Invite friends. Peter approved the merge on 30 Dec. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
+**Everything finished by 31 Dec is in `main`.** That's the first five parts of the 3v3 demo, listed under [Done](#done): the Hero's items, Relics, army upgrades, formations, a map that starts black, solid terrain, dev mode and Invite friends. Peter approved the merges, on 31 Dec before playing the newest part, so that James could playtest it that evening. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
-1. **Start from `main`.** The fourth part of the 3v3 demo is the newest thing in it: the Army player's abilities on Q, W, E and R (ticket 66), finds on the map (ticket 38), and 20 Levels with both talents of a row for 3v3 Roles. Peter has played it. The Captain is drawn from a 3D model. **Not in it yet:** Relics in chests (`relic-chests`) and AI teammates that answer requests (`ai-teammates`). **Towers are James's to decide** ([ticket 42](https://github.com/jnissenbaum18/city-salvage/issues/42)) and work as in today's game. **Still open:** a whole match over the internet through Invite friends.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (856, about five to twenty minutes). Needs Node 22.18 or later.
+1. **Start from `main`.** The newest thing in it is wild land, the host's pick in the Lobby for 3v3 Roles: rivers and mountains, guarded crossings, Camps a Team owns, the monster lord and the Thornbeasts. **All of it waits for James's OK:** [what to look at](docs/feedback/2026-12-31-peter-update-for-james.md). With it came Heroes as demigods, recall, signals, Relics in chests, AI teammates that answer requests, and ten sound effects. The fourth part before it brought the Army player's abilities on Q, W, E and R (ticket 66), finds on the map (ticket 38), and 20 Levels with both talents of a row for 3v3 Roles. Peter has played it. The Captain is drawn from a 3D model. **Music is on hold until Peter restarts it** ([ticket 83](https://github.com/jnissenbaum18/city-salvage/issues/83)). **Towers are James's to decide** ([ticket 42](https://github.com/jnissenbaum18/city-salvage/issues/42)) and work as in today's game. **Still open:** a whole match over the internet through Invite friends.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (1036, about five to twenty minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`, then http://localhost:8080. **To play with someone else,** press Invite friends in the Lobby for a link that works over the internet, or use `npm run host` on the same network. **To set up any situation:** Esc, Menu, Dev mode. Everyone in the match can use it.
 4. **Next: the 3v3 demo, one Role each.** Peter and James played together over the internet on 29 Dec, had a great time, and agreed on this. **Read [the plan](docs/feedback/2026-12-29-3v3-demo-plan.md), then take a ticket from [the milestone](https://github.com/jnissenbaum18/city-salvage/milestone/1)** that's assigned to the person you work for and isn't blocked. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
@@ -32,11 +32,76 @@
 | Camps and inventories | the same | Up to 18 Camps that come back in 40 seconds, and buildings you see inside and drag items in and out of | The dragging works for James. Camps not commented on |
 | 3v3 demo, first part | `train-at-core`, `monster-waves`, `bigger-map`, `talent-tree` (PRs 46, 47, 51, 57) | The Core trains one of each Unit at a time, waves attack both bases from 4:00, 3v3 and up is played on 120 by 75 tiles, and the talent page is a tree with a label on every talent | **Not yet.** Peter played it and approved the merge, 29 Dec |
 | 3v3 demo, second part | `dev-in-game`, one PR in place of 45 and 67 to 72 | Ten items for the Hero in three tiers, with 4 places. Relics from strong Camps and one weak one. Three upgrades for each kind of Unit, beside training. Formations, number keys for each kind, and a start of 6 Grunts and 4 Archers. A black map until it's explored. Solid Nodes: iron and coal as pits, the rest as mounds. Dev mode in every match. Invite friends. Five right-click options, with Arrows as the default. Click or point at anything for details, a Remove button, a forged cursor, and a limit on zooming out | **Not yet.** Peter tried parts of it and approved the merge, 30 Dec |
-| Bigger maps, and the Shop as Peter chose it | `dev-in-game` | Maps of 96 by 60 tiles, and 136 by 85 from 3v3 up, with the nearest Nodes further out. The Shop has names on three shelves, and beside them what a piece does, goes into and is made of. A piece is only sold to whoever holds its parts | **Not yet** |
+| Bigger maps, and the Shop as Peter chose it | `dev-in-game` | Maps of 96 by 60 tiles, and 136 by 85 from 3v3 up (240 by 150 since `rivers-and-mountains`), with the nearest Nodes further out. The Shop has names on three shelves, and beside them what a piece does, goes into and is made of. A piece is only sold to whoever holds its parts | **Not yet** |
 | Resources to find | `find-resources` | Only one gold vein and one forest are known at the start. Computer Teams look for the rest, and build a Storage toward what's out of reach. They lay a long line in parts as they walk along it, or they never saw both ends at once | **Not yet** |
 | Finds | `map-finds` | Crates of goods and boosts about the map, and a big one near the middle. [What it built](#what-finds-built) | **Not yet** |
 | Team requests | `dev-in-game` | Asking teammates for goods, gold or defense with Alt-click or a button, and answering On it or Can't. [What it built](#what-team-requests-built) | **Not yet** |
 | The Captain as a 3D model | `captain-model` | The Captain is drawn from pictures of a Blender model: standing, walking and swinging a sword in 8 directions, with the cape in the Player's color. **On hold after this one, Peter, 30 Dec.** [How it's made, and what we learned](docs/character-models.md) | **Not yet.** Peter saw it and approved the merge, 30 Dec |
+| Rivers and mountains | `rivers-and-mountains` | From 3v3 up a map is 240 by 150 tiles, with rivers and mountains nobody crosses and a few crossings between the bases. [What it built](#what-rivers-and-mountains-built) | **Not yet.** Peter hasn't played it |
+| Guarded crossings | `guarded-crossings` | On the bigger map Thorns shut every crossing until its guards are beaten, and computer armies fight the other Team instead of Camps. [What it built](#what-guarded-crossings-built) | **Not yet** |
+| Owned Camps | `owned-camps` | On the bigger map with Roles, a cleared Camp stays cleared and has a flag that shows its Team the ground round it, and that the other Team can take. [What it built](#what-owned-camps-built) | **Not yet** |
+| Monster lord | `monster-lord` | In 3v3 Roles on the bigger map: minions out of a hidden Lair on each side, a little boss, then the monster lord himself. [What it built](#what-the-monster-lord-built) | **Not yet** |
+
+### What rivers and mountains built
+
+[Ticket 52](https://github.com/jnissenbaum18/city-salvage/issues/52), 31 Dec, on `rivers-and-mountains`. Peter's reason: crossing the map was too quick, and on open ground an army just walks round yours. Up to 2v2 the map is as it was. The numbers are `BIG_MAP` in `content/map.ts`, how they're made is `map/relief.ts`, and the scenarios are `scenarios/rivers.ts`.
+
+- **240 by 150 tiles,** 1.76 times as long each way as the 136 by 85 before it. From Core to Core a Grunt walks about 89 seconds and a Captain 64, from 42 and 30.
+- **Each Team has a line across the whole map between its home and the middle:** a river, and on two maps in three a mountain range for one end of it. It's open at two or three crossings, 6 or 7 tiles wide. So going from base to base takes one of your own and one of theirs, and closing any one crossing never closes the way.
+- **More ranges stand by themselves,** 2 or 3 between the lines and 1 or 2 at home on each side, with open ground all round.
+- **Nobody walks, jumps or is pushed across either,** and nothing is built on them. A jump or a push stops at the edge (`clearFlight` in `systems/geometry.ts`), though it still goes over rocks and Nodes. Shots and abilities go over both, as they do over rocks.
+- **Mountains hide what's behind them** (Peter, 31 Dec: so armies can hide there and surprise you). Sight stops at one, for both Teams and for a Camp's monsters, and the mountain itself is seen right through. Rivers, rocks and forests hide nothing. So nobody shoots over a mountain unless a teammate sees the other side. It's `shared/sight.ts`, asked only by `explore` and a monster's `notice`. What a Team knows of its home as a match begins isn't cut off by one.
+- **Resources:** a little of every kind on the home side. The larger Nodes lie beyond the river, up to twice the size, and one contested gold vein on each side is just past a crossing.
+- **38 to 44 Camps,** about 1.4 times as many as before on three times the ground, and 52 to 58 Nodes. Finds are 4 on each side at the start and 14 at most (`FINDS.onBigMaps`).
+- **A Team learns them tile by tile,** like Nodes (`Land`, ADR 0010). Where the crossings are is known only while a map is made (`surveyMap`): it isn't on the GameMap, so it can't be sent.
+- **On the server they're runs one tile high** (`GameMap.mountains` and `rivers`). Ask `surveyOf(map).barrier` what's on a tile.
+- **The browser paints the ground in pieces** (`client/ground.ts`), only those lately on screen. In one picture it would take 300 MB. Mountains and rivers are `client/relief.ts`.
+- **The rules got quicker for it,** mostly searching for paths. In a match of six computer players a tick takes about 1.5 times as long as on the old map.
+- **Computer players attack with more at once when the Cores are far apart** (`AI.army.longWay`), up to 1.45 times. Whoever follows an attack now comes a minute or more behind it, and without this three of them couldn't break the base of one.
+- **Claude's choices, for Peter to check:** every number above, that jumps stop at them, and that a Core's own side has mountains too.
+- **Left for later, as agreed:** bridges, bushes, hills with bonuses, caves, and mini-Cores. Computer players walk through the crossings but don't hold them.
+
+### What guarded crossings built
+
+Peter, 31 Dec, on `guarded-crossings`: the Hero clears the weaker Camps near home alone, and the strong ones further out shut the way to the middle, so a match goes from monsters to both to the other Team. Only on maps with rivers and mountains. The numbers are `TUNING.gates`, the guards `GATE_GUARDS` in `content/camps.ts`, and the scenarios `scenarios/gates.ts` and `scenarios/ai-gates.ts`.
+
+- **Thorns lie across every crossing** while its guards live. No Player's body walks, jumps or is thrown over them, and nothing is built on them. Shots, sight and all monsters go through, so the guards come out on whichever side they're attacked from, and either Team can beat them from either side.
+- **A Brute and two Beasts guard each one,** with 1.25 times a Camp's health. That doesn't grow, though their damage does. They notice from 240 away (a Camp 105), chase further, wake together, and heal when left. Alone, every hero loses to them at Level 4 and wins at 6 and 7 with the items it has by then.
+- **When the last falls, the crossing is open for good, for both Teams.** Until then whoever fell comes back once the place has been quiet for 30 seconds. That's Claude's addition, or they could be whittled down one at a time.
+- **A Team learns by sight alone** that a crossing is shut, and that it's open (`View.thorns`, the tiles where it last saw some). Nobody is told. Whoever was on the way past goes on once their Team sees it open.
+- **Only Beast Camps lie on a Team's own side.** Every Brute Camp is beyond a crossing.
+- **On these maps the first big monster comes at 8:00 (with Roles that's now [the little boss](#what-the-monster-lord-built)) and the first big crate at 9:00.** Later ones follow as before.
+- **Where it is:** `gatewaysOf` in `map/generate.ts` finds the crossings, `World.gates` holds those still shut, and `tickGates` in `systems/monsters.ts` opens them. `world.wilds` is the ground for monsters: the same without Thorns.
+- **Computer players:** a Hero opens a crossing alone from Level 6 and keeps away before (`AI.gates`). An army opens one from 5:00 if it's strong enough.
+- **A computer Army player with Roles** (`AI.strictArmy`) leaves Camps to the Hero. One Grunt looks around, and the rest build up at home. It sends its army a leg at a time round Camps it knows of (`ai/route.ts`), past them without fighting, holds the middle while it can't reach the other base, and turns on their army when it sees one no stronger than its own. It waits behind its Tower for waves, and saves up for Giants and siege engines.
+
+### What owned Camps built
+
+Peter, 31 Dec, on `owned-camps`: clearing your part of the map should make it yours, and then drive you into the enemy. Only with Roles **and** on a map with crossings (`World.ownCamps`). Any other match keeps Camps that come back. The numbers are `OWN_CAMPS` and `FLAGS` in `content/camps.ts`, the rules `systems/flags.ts`, and the scenarios `scenarios/flags.ts`.
+
+- **A cleared Camp stays cleared,** and the Team that landed the last kill has its flag there. If both did in the same tick it's chance.
+- **A flag shows its Team the ground round it** (380, no further than a mountain), and does nothing else: no gold, buff or Units.
+- **Taking one** is 5 seconds within 110 of it, by a Champion or an army Unit. Builders don't count. While the owner has somebody there too it waits, and it starts over once the taker leaves. The owner is told when it starts, at most every 15 seconds, and when it's lost.
+- **A crossing's guards leave a big flag.** The crossing stays open whoever has it.
+- **Recall to a crossing:** B starts for the Core as before. Clicking one of your crossing flags within those 5 seconds, on the map or the minimap, goes there instead, in the same time. Being taken stops it.
+- **Further out is tougher and pays more** (`campTimes` in `shared/camps.ts`), from 45 to 100 tiles from the nearer Core: health up to 1.25 times, damage 1.15, and XP from 1.6 times to 3. Crossing guards pay more too, and are no tougher. Gold is as it was. The Camps nearest home are always two Beasts.
+- **A Team knows whose a flag is** as it last saw it, and always its own (`View.flags`, null where Camps come back).
+- **Computer players** (`ai/camps.ts`): a Hero clears Camps with nobody's flag, needs two more Levels for the furthest, and takes enemy flags it passes when it sees nobody there. An army takes those on its way, and no longer stops to gather within reach of a Camp (`AI.route.rest`): cleared Camps open ways that go closer by the others.
+
+### What the monster lord built
+
+Peter, 31 Dec, on `monster-lord`: the big monster owns this land, and two armies crash landed in it in the middle of their war. He sends minions at both, then his little boss, and finally comes himself. **Only with Roles, and only on a map with crossings.** `World.lord` is null in every other match, and those keep their waves and big monster. The numbers are `LORD` in `content/lord.ts`, and the scenarios `scenarios/lord.ts`, with two in `leaks.ts`.
+
+- **A Lair on each half of the map:** out of the way on a Team's own side of its line, and it has to be found. It's learned by sight like the rest of the ground, stays known, and can't be attacked or built on. `map/lord-places.ts` puts it there, after everything else on the map.
+- **Four minions come out of each every 30 seconds from 1:00,** and walk at that side's Core as a wave does. No more come while 16 are on their way. Anyone is paid for them by the one split.
+- **The bigger wave comes out of the same Lair,** at the times it always did. Until a Team has found its Lair, the warning is at its own Core and says nothing about where from.
+- **The little boss comes at 8:00,** once. Beating it gives today's bonus against buildings, and 35% of the big monster's gold and XP.
+- **The monster lord is the big monster** (`world.bigMonster`), at another spot and by another clock: 5 minutes after the little boss falls, or at 18:00, when the little boss leaves unpaid if it still lives. From then on no minion or wave sets out. Beating him gives the Team 3 minutes of 1.4 times the damage, and twice against buildings. He's back 6 minutes after he falls, at the same spot, and stronger.
+- **Both spots lie between the rivers,** about as far for both Teams to walk to, out of sight of the crossings and at least 20 tiles from the middle, where the strong Relic and big crates still land. Both Teams are told where a minute ahead (`View.lord.spots`), and when is always on the clock at the top.
+- **Dev mode:** Little boss and Monster lord under Match, and both under Add. In the Late match setup the minions and waves are over already.
+- **Computer players:** a Hero fights the minions on its side until Level 6, and after that only the ones near it. Armies and Heroes go for whichever boss is here once they're strong enough (`bossHere` in `shared/lord.ts`).
+- **Measured in 3v3 matches between computer players:** a Hero at work was Level 4 or 5 at 8:00, 6 at 10:00 and 8 or 9 at 14:00, with its Core at 99 to 100%. Killing every minion by 8:00 pays a Hero 2,880 XP, and Level 6 takes 4,700. With an idle Hero its Team lost its first buildings between 4:00 and 6:00, and the Core was whole at 14:00.
+- **Known:** minions break gold mines and other buildings on their way, and AI Engineers build them again in the same place. The little boss fell late in AI matches, between 12:48 and 16:42. Nobody has played any of it yet.
 
 ### What strict Roles built
 
@@ -54,7 +119,7 @@ Ticket 26, 30 Dec, on `strict-roles`, then 27 and 28 on `no-champion`, which sta
 - **With no Builders alive or in training, the next one is free** (`trainingPrice`).
 - **What says "your Champion" to an Engineer names their Builders:** `inWordsOf` in `shared/roles.ts`. Forward base is round any of them.
 - **AI:** an Engineer sends a Builder to see where it will build and what's near home (`src/ai/builders.ts`). It doesn't flee, or guard its Builders.
-- **Known, for tickets 32 and 40:** an AI Hero with four pieces of Gear and an AI Engineer with a finished factory pile up gold they've no use for, and don't give it away. AI doesn't answer Requests. Nobody can ask for a building, such as a House: Requests are for gold, goods and defense.
+- **Known, for tickets 32 and 40:** an AI Hero with four pieces of Gear and an AI Engineer with a finished factory pile up gold they've no use for, and don't give it away. AI answers Requests for gold and defense since 30 Dec, but not yet for goods, which is the Engineer's (ticket 32). Nobody can ask for a building, such as a House: Requests are for gold, goods and defense.
 
 ### What the Army's abilities built
 
@@ -65,13 +130,19 @@ Ticket 26, 30 Dec, on `strict-roles`, then 27 and 28 on `no-champion`, which sta
 - **The View** sends a strike with the zones: a Volley's circle once its middle is in sight, and only the stretch of a strip that is. `Seen.under` says what's done to a Unit in sight. Nothing else is told, not even that something was used.
 - **`stepsOf` takes the Role,** because the Army's tree has three more Steps with it.
 - **The row of four is in `client/army-abilities.ts`,** in the style of the Hero's. Peter wants to see its design before it's final.
-- **Claude's choices, not confirmed by Peter:** Stand fast lasts 5 seconds. Shields skyward gains 2% for each Shieldbearer, up to 10, and Patch up 3% for each Healer, up to 12. A Volley's circle is 130 pixels and gains 5 damage for each Archer past 8. Volley and Breakthrough do a tenth to buildings. A Breakthrough is 330 by 110 pixels, by those within 170 of each other. A Mark works at any distance on an enemy in sight, monsters included.
+- **Claude's choices, which Peter played and kept, 30 Dec:** Stand fast lasts 5 seconds. Shields skyward gains 2% for each Shieldbearer, up to 10, and Patch up 3% for each Healer, up to 12. A Volley's circle is 130 pixels and gains 5 damage for each Archer past 8. Volley and Breakthrough do a tenth to buildings. A Breakthrough is 330 by 110 pixels, by those within 170 of each other. A Mark works at any distance on an enemy in sight, monsters included.
 - **With Roles there are 20 Levels, a talent point for each, and you may have both Talents of a row** (Peter, 30 Dec), but only one of a pair that puts an ability on W, E or R. A row still opens once you have one of the row above. Today's game is as it was: 14 points, one of each row.
-  - Level 20 takes the XP that 14 takes in today's game (`xp.levelWithRoles`). It's as strong as 14 is there, so each Level adds a little less health and damage (`shared/levels.ts`): Claude's choice.
+  - Level 20 takes the XP that 14 takes in today's game (`xp.levelWithRoles`). It counts as 14 does there (`shared/levels.ts`): Claude's choice. A Hero is stronger besides ([the demigod](#what-the-demigod-built)).
   - `mayHaveBoth` in `shared/talents.ts` says which rows are a choice of one.
   - All that can be had costs 27 for Army, 18 for Engineer and 16 for every hero, so an Engineer or a Hero ends with points to spare until their trees grow.
   - AI goes down its tree first, then buys what it left.
-- **AI** uses each in one plain situation (`src/ai/army-abilities.ts`), and steps out of a Volley it sees. It uses none against monsters.
+- **AI** uses each in one plain situation (`src/ai/army-abilities.ts`), and steps out of a Volley it sees. Since 30 Dec against monsters as well.
+
+### AI teammates that answer (ticket 40, 30 Dec, on `ai-teammates`)
+
+- `src/ai/requests.ts`. **Gold:** half of what it has at most, once for each request, and it says it can't do the rest. **Defense:** an AI Hero or Army says it's on it, goes there, and stays until the request ends. It says no with an army under 4 population, a hurt Champion, a real attack on its own Core elsewhere, or after 2 minutes of trying.
+- `answers` in `shared/requests.ts` says who would answer, for the server and the browser. Asking for goods with only computer teammates says that they help with gold and defense.
+- **Claude's choices:** all the numbers, in `AI.requests`.
 
 ### What team requests built
 
@@ -85,13 +156,82 @@ Ticket 26, 30 Dec, on `strict-roles`, then 27 and 28 on `no-champion`, which sta
 - **Claude's calls, for Peter to check:** gold can be asked for too. Defense is met once whoever is on it has had a Champion or army Unit there for 10 seconds with no enemy in sight. A Player has three Requests at once at most.
 - **Not built:** computer teammates don't answer, so with only those there's no button.
 
+### What signals built
+
+31 Dec, on `signals`. Hold Alt, press on the map or the minimap and drag: a ring with three pictures opens where you pressed, and letting go on one tells your Team. The middle, down or Esc is nothing. All Roles have it, and so does the game without Roles.
+
+- **The rules are `systems/signals.ts`,** and the numbers `TUNING.signals` and `TUNING.requests.attacked`. A signal is only ever a place, never what's there.
+- **Attack here is also a Request** whose `need` is `attack`, asked of whoever may defend. With nobody to ask it's only a mark. It's over once whoever is on it has been there 4 seconds with nothing in sight to fight or break. A Camp's monsters count, Belts and Walls don't.
+- **AI (`src/ai/requests.ts`):** an Army comes with everything, and with siege engines if a building is there. It adds up its own army, whoever asks and whoever is on it, against what its Team knows to be there. It says it can't when that's too little, when its base is under attack, or while it's on something else. Defense comes before an attack. An AI Hero does the same, and an Engineer isn't asked.
+- **The ring is `client/signal-ring.ts`,** and the marks `client/signal-marks.ts`. Alt-click now asks on letting go, for what was under it at the press.
+- **Claude's calls, for Peter to check:** each Player has one signal of each kind at a time, and the next takes its place. Signals and Requests share one limit: 4 in a row, then one every 4 seconds. An attack isn't one of your three Requests at once. AI never sends signals.
+
+### What chests for Relics built
+
+Peter's change of 30 Dec, on `relic-chests`. The numbers are in `content/relics.ts`, the rules in `systems/relics.ts` and the look in `client/chest-shape.ts`.
+
+- **Both kinds lie in a chest.** A right-click sends the Champion there (the `open` Order), and it opens it for 3 seconds. Standing on it does nothing.
+- **Losing health to anything, a stun, a push, an ability or any other Order to the Champion cancels it,** and it has to be right-clicked again. `disturbedAt` on a Body is the last tick one of the first four did that.
+- **One Champion at a time, of either Team.** Whoever comes later waits beside it, is told who's opening it, and begins if they're cancelled. When two begin in the same tick, teammates go by `wins()` and the Teams by chance.
+- **A weak one goes to every Hero on the Team,** those who are down too, and each can sell theirs. For whoever has no free place it's kept (`kept` on a Player) until there is one.
+- **The strong one** is carried and dropped as before, and lies in a chest again when it's dropped.
+- **Claude's calls, for Peter to check:** damage a barrier takes doesn't cancel. Slowing doesn't either, nor being bumped by someone walking past, as long as it isn't far. While opening, a Champion doesn't attack. The strong one still needs a free place, as it's carried in one. Buying a talent or training Units cancels nothing.
+
+### What the sound effects built
+
+Peter picked ten, 31 Dec, on `picked-sounds`: "some of these are not perfect or ideal, but they'll work for a first pass".
+
+- **Ten are files** in `src/client/sounds/`, made in code by `art/sounds/make_effects.py`, which also makes the versions Peter didn't pick. The small ones (a cast, a refusal, a request, the big monster) are still made in the browser.
+- **What's heard when** is `client/heard.ts`, over two Views. How loud each is, and how soon it may play again, is `FILES` in `client/sound.ts`.
+- **Claude's calls, for Peter to check:** building, training, gold and Levels are heard for your own only. Gold is heard from 8 at once, so mines are silent and kills aren't. Fights, explosions and chests are heard only on screen. Monsters hitting up close sound like swords, and Towers and the Core like arrows. A Champion under attack keeps the old small alarm, as "base under attack" would be wrong.
+
+### Peter's playtest of 31 Dec
+
+On `playtest-31-dec`. Peter played the Army, then the Hero. Fixed:
+
+- **Monsters see a fight through.** One gave up once whoever it chased was 360 pixels from its spot, so Archers stepping back made it turn round 80 times and more in 40 seconds. While it's being hit or has someone in reach it now goes `leashFighting` far, and past that it goes all the way home. It hits whoever stands in its way.
+- **Nobody shoves an enemy who stands still** (`blockedBy` in `systems/movement.ts`), monsters, Units and Champions alike. They go round or fight. Only abilities push.
+- **Shooters stand well behind the front row:** `behind` in `content/formations.ts`, 45 to 85 pixels between edges, where it was 8 to 34.
+- **The Captain hits up close:** a reach of 62, as the Bulwark's, for 125. Health 740 for 620, or the first wave kills it. James was asked about this in [ticket 82](https://github.com/jnissenbaum18/city-salvage/issues/82), number 4.
+- **One ring round your own Champion,** a number on the plus for talent points, and buttons in the Lobby that light up under the pointer.
+- **The ten sounds are about three times as loud.** Peter hadn't noticed them.
+- **The Team level is beside the clock.** A click opens every level, what it gives, how far the next one is, and what earns it (`client/team-level.ts`).
+- **One press buys a whole item:** the parts that are missing are bought along with it, and need no place of their own. The Shop shows all that's left to pay. A double click or a right-click on an item buys it too.
+
+Peter also said: Alt-click requests feel good, collecting Relics and crates is rewarding, bases feel better with resources spread out, and the bigger map is all right for now but probably still too small. **Agreed and built:** [the Hero as a demigod](#what-the-demigod-built). **Wanted, not worked out yet:** talent trees that differ more between heroes. Towers feel strong enough that the Hero isn't needed for defense: that's James's.
+
+### What the demigod built
+
+Agreed by Peter, 31 Dec, on `demigod-heroes`: with Roles the Hero is a raid boss to an army and a real fight for another Hero, and is scared of the big Camps early on. **Not played by anyone yet.** Without Roles, only Duelist and Team level 5 are new.
+
+- **Every number is in `TUNING.withRoles`** (`content/tuning.ts`), so dev mode finds them. `shared/strength.ts` applies them for the server and the browser. Who counts is `role === 'hero'`, never one hero.
+- **Alone against Grunts and Archers, half each, with a plain player that uses every ability and never steps back.** Late is Level 20, all talents and three top items, against Units of Team level 4 with Elite and all three upgrades. Against Team level 4 alone it beats 25 to 46.
+
+| Hero | Health and damage, times | Level 1 | Late | Mirror duel at Level 1, every ability landing (none) |
+|---|---|---|---|---|
+| Captain | 1.5, 1.3 | 9 | 28 | 15 s (24) |
+| Bulwark | 2, 1.3 | 9 | 25 | 89 s (62, as nobody uses Brace) |
+| Longshot | 1.65, 1.7 | 8 | 22 | 15 s (18) |
+| Mender | 1.6, 1.5 | 7 | 19 | 14 s (28) |
+| Tinker | 1.6, 1.4, and its turrets 1.2, 1.5 | 7 | 16 | 18 s (21) |
+
+- **The Bulwark is a tank** (Peter, 31 Dec): it has no extra damage against Heroes (`toHeroes` 1 and 1, from 2.4 and 2.6), so it does 29 a second to a Captain's 47 and wins by outlasting. Between plain players at Level 1 it beats a Captain with 14% of its health left after 31 seconds (64% after 12 before), and loses by a hair if nobody uses abilities. It still beats a Longshot, Mender or Tinker that stands still, in 20 to 45 seconds. A really good Bulwark must not match a really good Captain's damage. A taunt that works on Heroes, and abilities that use the terrain, are for later.
+- **15% faster** (`speed`).
+- **Each Level adds less than in today's game** (`eachLevel`: 4% health and 3% damage, for 8 and 7), and **abilities and bursts are shared out over a crowd** (`crowd`: past 3 army Units hit at once, all together lose no more than 3 would). Without these a late Hero beat 60 and more, as it did before any of this: one Meteor emptied the field.
+- **Hero against Hero** has its own share for each hero, `toHeroes`, for attacks and abilities. Late, a Hero that lands everything kills a Longshot in 5 to 8 seconds.
+- **The extra damage doesn't count against buildings,** so bases still fall to siege engines.
+- **Camps** (`camps`): a Beast has 2 times the health and 5 times the damage, a Brute 2.8 and 4. Only a Camp's (`tough` on a Body), so waves are as they were. They grow half as fast (`campsGrowOver`), or a Hero never catches up with them: an AI Hero is around Level 7 after 12 minutes and 10 after 18. Alone at Level 1 a Hero clears two Beasts with about 60 to 70% of its health left, and a Brute Camp kills it. At Level 7 the Captain, Bulwark and Tinker clear one alone, and from about 10 every hero does. With the starting army it does from the first minute. That army without its Hero loses to a Brute Camp. They pay what they did.
+- **Duelist** is in Sharpshooter's place, in every game: 20% faster attacks and 25% more damage to Champions (`growth.duelist`).
+- **Team level 5** at 31,000 XP a Player, with a wider base to build in.
+- **AI** (`AI.demigod`): it counts a Hero as 8 to 25 Units by its Level and health, walks out of a fight it would lose, rests before the next one, and leaves each kind of Camp alone until its Hero can take it. Its army leaves them all to the Hero.
+
 ### What finds built
 
 [Ticket 38](https://github.com/jnissenbaum18/city-salvage/issues/38), on `map-finds`. Every number is in `content/finds.ts`.
 
 - **Crates of 15 goods** for Team storage: planks or iron, and steel or weapons from 10 minutes on. One pair in six is a **boost** instead: a third of its health back and 25% faster for 20 seconds. No gold and no XP.
 - A Champion stands still on one for a second (`systems/grabbing.ts`). Peter, 30 Dec: it stays this quick, and only Relics are in chests that take 3 seconds to open. With Roles that's only the Hero.
-- **Where:** three on each side at the start and one more on each every 3 minutes, unannounced, until ten lie there. The two of a pair are the same way from either Core and hold the same, where neither Team sees as they come.
+- **Where:** three on each side at the start and one more on each every 3 minutes, unannounced, until ten lie there. On the bigger map it's four, and fourteen. The two of a pair are the same way from either Core and hold the same, where neither Team sees as they come.
 - **The big one,** 45 goods, lands near the middle every 6 minutes. Both Teams are told where 30 seconds before. It's 12 tiles from the exact middle, where the big monster stands, as far from either Core, and on the other side each time. One nobody took is gone when the next lands.
 - **Full storage:** what fits goes in and the rest stays in the crate. If nothing fits, it can't be taken.
 - **Built on,** it moves to the nearest open ground.
@@ -99,7 +239,7 @@ Ticket 26, 30 Dec, on `strict-roles`, then 27 and 28 on `no-champion`, which sta
 
 ### What the new look built
 
-James asked for it on 28 Dec after seeing a try: better looking, not high fidelity. Same Canvas 2D, same shapes, no art files. Since 30 Dec the Captain is the exception: [pictures of a 3D model](docs/character-models.md).
+James asked for it on 28 Dec after seeing a try: better looking, not high fidelity. Same Canvas 2D, same shapes, no art files. Since 30 Dec the Captain is the exception, and since 31 Dec the neutral monsters: [pictures of 3D models](docs/character-models.md).
 
 - **Light from the upper left, everywhere.** `client/paint.ts` shades the few shapes everything is made of. `client/land.ts` paints the ground once a match, in about a quarter of a second.
 - **Paint once, use again:** `client/stamps.ts`. A key has to say everything that changes how a picture looks. What moves on a building is a `Mover` in `building-shapes.ts`, drawn live on top, so keep those to a few small stamps.
@@ -340,7 +480,8 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | **The interface style:** dark panels fixed to the edges, icons and numbers, as few words as possible, and details in tooltips. [Pictures and why](docs/research/2026-12-29-role-interfaces.md). The match screen and the talent tree use it. With Roles you see only your own Role's panel, menus and keys | Peter, 29 Dec | Yes |
 | **The talent tree:** a choice in each row like other games, a tiny label such as "+30%" or "NEW" under each, and pointing at one of a pair explains both. In 3v3 you see only your own Role's | Peter, 29 Dec | Yes |
 | **The Hero's items:** only for the Hero, crafted in tiers from smaller ones, with 4 places. Sword and armor become items. A first set of 3 basic, 4 middle and 3 top items, about 10 top ones later. A top item needs a strong Relic in the Core or 20 steel, and the Shop suggests a path. Built: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/36). The three top items are agreed for now. The seven others are a first draft Peter never chose. The layout is the one they picked on 30 Dec: three shelves with the best on top, and beside them the piece you clicked with what it goes into over it and what it's made of under it. A piece is bought only once its parts are held. The last basic part comes along with it when there's no place left to hold it in: without that, 4 places never had room for making a third top one, and Peter wants 4 places and three to be possible. An upgrade keeps every ability of its parts and of theirs, and the Shop spells each out by the name of the piece it came from | Peter, 30 Dec | Yes |
-| **Relics:** only strong Camps drop them, at most 3 a match, and maybe one weak Camp has a weak one. The Hero carries it home in a free place and drops it for anyone when they die. In the Core it counts for every Hero on the Team, for good. Built: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/37) | Peter, 30 Dec | Yes |
+| **Recall:** the Hero goes back to its Core by standing still for 5 seconds. Free, and 30 seconds until the next. Later also to an outpost or a mini-Core, once there are any. Built, with these picked by Claude and not yet confirmed: the key is B, the wait starts on arriving, being hurt or doing anything else stops it without starting the wait, not while carrying the strong Relic, only with Roles, and whoever sees the Hero sees it recalling. Numbers in `tuning.ts` (`champion.recall`), rules in `systems/recall.ts`, where `recallPlaces` is the list to add outposts to | Peter, 31 Dec | Yes |
+| **Relics:** only strong Camps drop them, at most 3 a match, and maybe one weak Camp has a weak one. The Hero carries it home in a free place and drops it for anyone when they die. In the Core it counts for every Hero on the Team, for good. **Both kinds lie in a chest:** a right-click opens it in 3 seconds, any damage, stun or push cancels that, and only one Hero of either Team opens it at a time. A weak one goes to every Hero on the Team. Built: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/37) | Peter, 30 Dec | Yes |
 | **Finds:** goods only or a short boost for the Hero, in pairs alike for both Teams, and a big one that both are told of. Built: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/38) | Peter, 30 Dec | Yes |
 | **The Army player** starts with 6 Grunts, 4 Archers and room for 16, with no talent for Archers. Three formations, and a key for marching in formation or not. Three upgrades for each kind of Unit, bought beside training once there's a Forge. Built: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/66) | Peter, 30 Dec | Yes |
 | **The Army player's abilities,** with Roles only: Rush on Q from the start, then a choice of two on W (Shields skyward or Patch up), E (Stand fast or Mark) and R (Volley or Breakthrough), as three more Steps of the tree for 1, 1 and 2 points. The Units picked do it, or the whole army, and it takes enough of the right kinds. They cost only waiting, with one wait for the whole army, so splitting it gives no second one. A Volley hurts Units, Champions and monsters, barely buildings, and never friends. **Peter's ideas for later, if needed:** abilities for each group if this feels clunky, a mana bar for the whole army if it's too strong, and an upgrade that lets some Units that aren't siege engines do more to buildings. [What it built](#what-the-armys-abilities-built) | Peter, 30 Dec | Yes |
@@ -349,6 +490,7 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | **Terrain is solid:** nobody walks through a Node, and there are lanes between them. Iron and coal look like pits, the rest like mounds: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/73) | Peter, 30 Dec | Yes |
 | **Dev mode is in every match,** for everyone in it, from the Menu | Peter, 30 Dec | Yes |
 | **Right-clicking** shows Arrows by default, and all five options stay in the Menu so that testers can compare them: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/65) | Peter, 30 Dec | Yes |
+| **Signals:** hold Alt and drag for Attack here (up), On my way (right) or Careful (left), on the map or the minimap. Alt-click still asks for help. Teammates see a mark, an arrow when it's out of view, and hear it. Attack here is answered as a Request is, and a click on its picture sends the Army player's whole army. AI Armies and Heroes come if they're strong enough. Built: see [What signals built](#what-signals-built) | Peter, 31 Dec | Yes. Not played yet |
 | **Should resources run low** to a slow trickle, instead of lasting forever? Peter wants it if James agrees. Don't build it before: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/74) | Peter, 30 Dec. **James: asked** | Yes |
 | The Core trains one of each Unit at a time, and the Army player queues them all. Barracks add more at once, and need goods brought by Belt | Peter and James, 29 Dec | Yes |
 | Park the Truck game and build Hero, Army, Factory | Peter and James, 22 Dec | Yes |
@@ -359,6 +501,10 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | A building hit in the last 10 seconds can't be removed with `X`, or replaced by a Splitter or Underpass, so kills can't be denied | James, 26 Dec. Replacing is Claude's addition: the same exploit by another key | No |
 | No Siege time. A Trebuchet, 30% more to buildings for a minute from the big monster, Walls made of stone and set down from the inventory, items clicked to be placed, and logs as fuel | James, 28 Dec | No |
 | Trebuchets are unlocked in the Army Branch. Matches that get stuck are balance, for later | James, 28 Dec | No |
+| **A 3v3 is played on wild or open land,** the host's pick in the Lobby, so that Peter and James can compare them. Wild is the map of 240 by 150 with rivers and mountains and everything that comes with them. Open is the one of 30 Dec, 136 by 85 with nothing to go round, and today's Heroes, recall and signals (`OPEN_MAP`, `LobbyState.mapKind`). What belongs to wild land is switched on by the map having crossings, never by its size | Peter, 31 Dec | No |
+| The monster lord, in 3v3 Roles on maps with rivers and mountains: minions from a hidden Lair on each side, a little boss at 8:00, then the lord, who ends the minions and gives a big bonus. The numbers are first guesses | Peter, 31 Dec | No |
+| Strong guards shut every crossing on the bigger map until they're beaten, then it's open for good for both Teams. A Hero alone does it at about Level 6 or 7. The first big monster comes at 8:00 there. Nothing breakable, and no tunnels, for now | Peter, 31 Dec | No |
+| **A cleared Camp stays cleared** on the bigger map with Roles, and its flag gives sight and nothing else. The other Team takes it by standing there for 5 seconds. Built: see [What owned Camps built](#what-owned-camps-built). The way to recall to a crossing and all the numbers but the 5 seconds are Claude's | Peter, 31 Dec | The rules, yes |
 | More Camps that come back sooner, so there's always something to fight between attacks. The numbers are Claude's | James, 28 Dec | No |
 | Buildings show what's in them, and items are dragged in and out, as in Factorio. Anyone on the Team may, whoever owns the building | James, 28 Dec | No |
 | A better look on the same Canvas 2D, not high fidelity, with the old look in the Menu | James, 28 Dec | No |
@@ -415,7 +561,7 @@ Why 5: it used to be 10 a raw item, and a stone or plank is two items, so their 
 
 An AI player gets the same team view as a person. It sees what its team sees, and has to scout or remember everything else.
 
-- **Sight** is a radius around each of the team's Units, Champions and buildings, as in the prototype. Walls and rocks don't block it.
+- **Sight** is a radius around each of the team's Units, Champions and buildings, as in the prototype. Walls, rocks, mountains and rivers don't block it.
 - **Public to both teams, as in the prototype:** each player's talents and levels, team levels, the big monster's timer and Champion death announcements. The ground, Nodes, Camps and the other Core are told only once a Team has explored them ([ADR 0010](docs/adr/0010-a-team-is-told-of-the-ground-as-it-explores.md)).
 - **Everything else needs sight.** An enemy building seen before is remembered as last seen, with no live health and no live removal.
 
@@ -463,10 +609,14 @@ Of the 13 found in phase 2's review, 1, 3, 5 to 12 were fixed while finishing th
 |---|---|---|
 | 14 | Now and then one tick still takes over 100 ms in a team match. The server catches up | AI planning, or garbage collection |
 | 17 | A Builder that's repairing ignores new building orders until the repair ends: up to 49 seconds in a test with the Core at half health (29 Dec) | `actBuilder` keeps its `job` until `needsWork` is false |
-| 18 | On some maps, two computer players that choose alike don't build a mirrored factory: one side finds a route for its lines and the other doesn't. Map 9 with no finds, after 43 seconds. Finds bring it out on maps 4 and 5 too, by giving planks sooner (30 Dec) | Probably the route search in `src/ai/`. The Relics and finds scenarios keep clear of it |
+| 18 | On some maps, two computer players that choose alike don't build a mirrored factory: one side finds a route for its lines and the other doesn't. Map 9 with no finds, after 43 seconds. Finds bring it out on map 4 too, by giving planks sooner, and on map 5 it's the big find itself (30 Dec) | Probably the route search in `src/ai/`. The Relics and finds scenarios keep clear of it |
 
 ## Next, not in the PvE rewrite
 
+- A Tinker's Turret in a gap one tile wide beside a building shuts it, and Units sent that way wait there (34 seconds in one AI match, 31 Dec).
+- An Archer sent past a Camp with attack-move can go back and forth with its Brute for minutes: it steps up and shoots, the Brute chases, gives up, goes home and heals (seen 31 Dec, on open ground).
+- In even 3v3 matches between computer players, the armies on map 3 meet halfway and hardly ever get past that. On maps 1 and 2 they march into the other base (seen 31 Dec).
+- Three computer players against one never broke its base on map 4 of the 3v3 size (three on Team 1, 45 minutes, seen 31 Dec). They built nearly only Archers and Grunts, no siege engines, and attacked in parts against five Towers and a Cannon Tower. They won on the nine other maps tried, in 5 to 23 minutes. With guarded crossings the first attack comes later, and on maps 5 and 8 one defender now holds out as well, for 25 and more than 31 minutes; on maps 1, 2, 3 and 7 the three won in 11 to 23.
 - **PvP polish**, permanent hosting and security. Basic multiplayer comes straight after the rebuild.
 
 ## The prototype is not the spec here

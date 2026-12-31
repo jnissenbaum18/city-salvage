@@ -1,13 +1,17 @@
 // Pretend browsers, connected to the real server and rules in memory.
 
+import type { MatchOptions } from '../src/server/matches.ts'
 import type { ToClient, ToServer } from '../src/protocol.ts'
 import type { OpenLink } from '../src/sharing-state.ts'
 import { createServer, TICKS_PER_UPDATE, type Connection } from '../src/server/server.ts'
 import { distance, type EntityId, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
 import { isHero } from '../src/sim/content/heroes.ts'
 import { MAP } from '../src/sim/content/map.ts'
+import { generateMap } from '../src/sim/map/generate.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
+import type { GameMap } from '../src/sim/map/types.ts'
 import { devMatch, type DevMatch } from '../src/server/dev/match.ts'
+import { createRandom } from '../src/sim/random.ts'
 import type { Match } from '../src/sim/match.ts'
 import { kindOf } from '../src/sim/content/kinds.ts'
 import { createWorld, refreshTerrain, type Body, type PlayerSetup, type World } from '../src/sim/world.ts'
@@ -30,6 +34,15 @@ export function near(what: string, actual: number, expected: number, within: num
   if (Math.abs(actual - expected) > within) throw new Error(`${what}: expected ${expected} give or take ${within}, got ${actual}`)
 }
 
+const made = new Map<number, GameMap[]>()
+/** As many maps as asked for, by seed from 0: the usual ones for 1 a side, and the bigger for 3. Each is made once, however many groups ask. */
+export function mapsFor(aSide: number, count: number): GameMap[] {
+  const some = made.get(aSide) ?? []
+  made.set(aSide, some)
+  while (some.length < count) some.push(generateMap(createRandom(some.length), aSide))
+  return some.slice(0, count)
+}
+
 export const person = (team: TeamId, name = 'Someone'): PlayerSetup => ({ name, team, ai: false })
 
 export function noFinds(world: World): void {
@@ -37,12 +50,26 @@ export function noFinds(world: World): void {
   world.nextFinds = world.bigFind.landsAt = Infinity
 }
 
+/** Every crossing open, for good. */
+export function noGates(world: World): void {
+  for (const { guards } of world.gates) for (const id of guards) world.entities.delete(id)
+  world.gates = []
+  world.map.thorns = []
+}
+
 /** Flat ground with nothing on it but the Cores. */
 export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed = 7): World {
   const world = createWorld(seed, players)
   world.map.rocks = []
+  world.map.mountains = []
+  world.map.rivers = []
+  noGates(world)
+  // no crossings, so Camps are as they are on any open map
+  world.ownCamps = false
   world.map.nodes = []
   world.camps = []
+  world.map.lairs = []
+  world.lord = null
   world.relics = []
   noFinds(world)
   world.waves.nextAt = Infinity
@@ -53,7 +80,12 @@ export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed 
 
 /** A world for walking in: nothing in it hurts anything. */
 export function peaceful(world: World): World {
+  if (world.gates.length) {
+    noGates(world)
+    refreshTerrain(world)
+  }
   world.camps = []
+  world.lord = null
   world.relics = []
   noFinds(world)
   world.waves.nextAt = Infinity
@@ -85,11 +117,11 @@ export const away = distance
 /** As the real server's matches, which can use dev mode, but never slowed by the clock of the computer they're on. */
 export const steady = (world: World): DevMatch => devMatch(world, undefined, () => 0)
 
-export function startServer(makeWorld: (players: PlayerSetup[]) => World = (players) => openWorld(players), openLink: OpenLink | null = null, start: (world: World) => Match = steady) {
+export function startServer(makeWorld: (players: PlayerSetup[], options: MatchOptions) => World = (players) => openWorld(players), openLink: OpenLink | null = null, start: (world: World) => Match = steady) {
   const worlds: World[] = []
-  const server = createServer((asked) => {
+  const server = createServer((asked, options) => {
     const players = asked.map(({ hero, ...player }) => ({ ...player, hero: hero ?? 'champion' }))
-    const world = makeWorld(players)
+    const world = makeWorld(players, options)
     worlds.push(world)
     return start(world)
   }, openLink)

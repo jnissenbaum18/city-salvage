@@ -2,13 +2,13 @@
 // its two acts in dev-messages.ts, and client/dev-items.ts.
 
 import { GEAR, SHOP, SUGGESTED, type GearId } from '../../sim/content/gear.ts'
-import { countHeld, rulesFor, wholePrice } from '../../sim/shared/shop.ts'
+import { countHeld, dealFor, rulesFor } from '../../sim/shared/shop.ts'
 import { giveGear } from '../../sim/systems/shop.ts'
 import { refreshHealth } from '../../sim/systems/stats.ts'
 import type { Player, World } from '../../sim/world.ts'
 
 /** Selling it gives what it would have, had they bought all of it. */
-const paidFor = (gear: GearId): number => wholePrice([], gear).gold
+const paidFor = (gear: GearId): number => dealFor([], gear).price.gold
 
 /** Gives one, in place of the last when there's no room. With as many as they may have, it's taken away instead. */
 export function toggleGear(world: World, player: Player, gear: GearId): string | null {
@@ -24,7 +24,10 @@ export function toggleGear(world: World, player: Player, gear: GearId): string |
 
 /** Takes away the one in this place, or all of them, a strong Relic too. */
 export function dropGear(world: World, player: Player, at: number | null): void {
-  if (at === null) player.relics = 0
+  if (at === null) {
+    player.relics = 0
+    player.kept = []
+  }
   player.gear = at === null ? [] : player.gear.filter((_, i) => i !== at)
   refreshHealth(world)
 }

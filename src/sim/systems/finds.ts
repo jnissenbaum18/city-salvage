@@ -8,6 +8,7 @@ import { FINDS, type FindHolds } from '../content/finds.ts'
 import { bodyOf } from '../content/kinds.ts'
 import { ITEM_NAMES } from '../content/items.ts'
 import { worldSize } from '../map/shape.ts'
+import type { GameMap } from '../map/types.ts'
 import { createRandom, type Random } from '../random.ts'
 import { takesFinds } from '../shared/roles.ts'
 import type { Body, Find, KnownFind, Player, Team, World } from '../world.ts'
@@ -30,9 +31,12 @@ export function layFind(world: World, holds: FindHolds, at: Point): void {
   putFind(world, holds, landing(world, at, middleOf(world)))
 }
 
+/** How many a map has. */
+export const findsFor = ({ width, height }: GameMap): { eachSide: number; most: number } => (width * height >= FINDS.onBigMaps.tiles ? FINDS.onBigMaps : FINDS)
+
 /** As a match begins. */
 export function hideFinds(world: World): void {
-  for (let i = 0; i < FINDS.eachSide; i++) hidePair(world)
+  for (let i = 0; i < findsFor(world.map).eachSide; i++) hidePair(world)
 }
 
 /** The same place as the other Team has it: the map turned half round. */
@@ -44,7 +48,7 @@ function twinOf(world: World, { x, y }: Point): Point {
 function hidePair(world: World): void {
   // one secret number however many places there are, or the ids that follow would tell
   const random = createRandom(world.secret())
-  if (world.finds.filter((it) => !it.big).length + 2 > FINDS.most) return
+  if (world.finds.filter((it) => !it.big).length + 2 > findsFor(world.map).most) return
   const places = placesFor(world)
   if (places.length === 0) return
   const at = random.pick(places)
@@ -55,6 +59,11 @@ function hidePair(world: World): void {
 
 const goodsNow = (world: World, random: Random): FindHolds => random.pick<FindHolds>(world.tick >= ticks(FINDS.lateAfter) ? FINDS.goods.late : FINDS.goods.early)
 
+function anyWithin(things: readonly Point[], { x, y }: Point, far: number): boolean {
+  for (const it of things) if ((it.x - x) ** 2 + (it.y - y) ** 2 < far * far) return true
+  return false
+}
+
 /** The middle of every tile on one side where it and its twin are open ground, out of everyone's sight and away from everything. */
 function placesFor(world: World): Point[] {
   const { map, camps, finds, teams } = world
@@ -62,14 +71,17 @@ function placesFor(world: World): Point[] {
   const middle = middleOf(world)
   const { width, height } = worldSize(map)
   const cores = TEAMS.map((team) => world.entities.get(teams[team].core)).filter((core) => core !== undefined)
+  const guarded = camps.map((camp) => camp.at)
   const places: Point[] = []
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width / 2; x++) {
       const at = { x: (x + 0.5) * map.tile, y: (y + 0.5) * map.tile }
       if (Math.min(at.x, at.y, width - at.x, height - at.y) < fromEdge || distance(at, middle) < fromMiddle || cores.some((core) => distance(at, core) < fromCores)) continue
+      // what most places fail on first, since a big map has tens of thousands
+      if (!isOpen(world, at)) continue
       const twin = twinOf(world, at)
-      const good = [at, twin].every((it) =>
-        isOpen(world, it) && camps.every((camp) => distance(camp.at, it) >= fromCamps) && finds.every((find) => distance(find, it) >= apart)
+      const good = isOpen(world, twin) && [at, twin].every((it) =>
+        !anyWithin(finds, it, apart) && !anyWithin(guarded, it, fromCamps)
         && TEAMS.every((team) => !canSeePoint(map, teams[team], it)))
       if (good) places.push(at)
     }

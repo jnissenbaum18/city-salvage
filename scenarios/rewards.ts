@@ -106,6 +106,8 @@ export const rewards: Scenarios = {
       same('level 2', teamLevelOf(team), 2)
       team.xp = 39000
       same('level 4', teamLevelOf(team), 4)
+      team.xp = 62000
+      same('level 5, the highest', teamLevelOf(team), 5)
     }
   },
 
