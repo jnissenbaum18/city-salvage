@@ -25,9 +25,10 @@ export function heardIn(before: View | null, view: View, onScreen: (at: Point) =
   if (before) {
     if (view.bigMonster.here && !before.bigMonster.here) heard.push('monster')
     if (view.wave.coming && !before.wave.coming) heard.push('wave')
-    // a teammate asks for something. Your own you've just pressed
+    // a teammate asks for something, or signals. Your own you've just pressed
     const { player } = view.you
-    if (view.requests.some(({ id, asks }) => asks.some(({ by }) => by !== player) && !before.requests.some((it) => it.id === id))) heard.push('asked')
+    if (view.requests.some(({ id, asks }) => asks.some(({ by }) => by !== player) && !before.requests.some((it) => it.id === id)) ||
+      view.signals.some(({ id, by }) => by !== player && !before.signals.some((it) => it.id === id))) heard.push('asked')
     if (levelOf(view) > levelOf(before)) heard.push('level')
     if (view.you.gold - before.you.gold >= GOLD_HEARD) heard.push('gold')
     const known = new Set(before.entities.map(({ id }) => id))

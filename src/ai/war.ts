@@ -120,13 +120,13 @@ function escort(look: Look, outing: readonly Seen[], siege: readonly Seen[]): vo
   if (loose.length) send({ type: 'attackMove', to: post, units: loose.map((it) => it.id) })
 }
 
-/** To the place a teammate asked for. Whoever is out attacking comes only if there are too few at home. False if nobody can. */
+/** To the place a teammate asked for. Whoever is out attacking comes to an attack, and to defend only if there are too few at home. False if nobody can. */
 function goHelp({ mind, army, idle, send }: Look, helping: NonNullable<Look['mind']['helping']>, resting: readonly Seen[]): boolean {
   let going = resting
-  if (resting.reduce((sum, unit) => sum + populationOf(unit), 0) < AI.requests.leastArmy) {
+  if (helping.attack || resting.reduce((sum, unit) => sum + populationOf(unit), 0) < AI.requests.leastArmy) {
     mind.out.clear()
     mind.monster = false
-    going = army.filter((unit) => !breaksBases(unit))
+    going = army.filter((unit) => helping.attack === 'all' || !breaksBases(unit))
   }
   const late = going.filter((unit) => !helping.set || (idle(unit) && distance(unit, helping.at) > AI.requests.there))
   helping.set = true
@@ -350,14 +350,15 @@ export function commandChampion(look: Look): void {
   }
 }
 
-/** Whether an army this strong clears it by itself. */
-function armyTakes({ known, seconds }: Look, kind: Camp['kind'], strength: number): boolean {
-  if (known.me.role === null) return kind !== 'brute' || strength >= AI.roles.bruteWith
-  return strength >= AI.demigod.armyHunts[kind] * grownBy(seconds, true)
+/** How strong an army has to be to clear it by itself. */
+export function armyFor({ known, seconds }: Look, kind: Camp['kind']): number {
+  if (known.me.role === null) return kind === 'brute' ? AI.roles.bruteWith : 0
+  return AI.demigod.armyHunts[kind] * grownBy(seconds, true)
 }
+const armyTakes = (look: Look, kind: Camp['kind'], strength: number): boolean => strength >= armyFor(look, kind)
 
 /** Whether its Champion does. */
-function championTakes({ known }: Look, kind: Camp['kind']): boolean {
+export function championTakes({ known }: Look, kind: Camp['kind']): boolean {
   const { level, role } = known.me
   return role === null ? kind !== 'brute' || level >= AI.champion.bruteFromLevel : level >= AI.demigod.huntsFrom[kind]
 }

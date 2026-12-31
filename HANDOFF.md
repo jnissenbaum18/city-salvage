@@ -111,6 +111,16 @@ Ticket 26, 30 Dec, on `strict-roles`, then 27 and 28 on `no-champion`, which sta
 - **Claude's calls, for Peter to check:** gold can be asked for too. Defense is met once whoever is on it has had a Champion or army Unit there for 10 seconds with no enemy in sight. A Player has three Requests at once at most.
 - **Not built:** computer teammates don't answer, so with only those there's no button.
 
+### What signals built
+
+31 Dec, on `signals`. Hold Alt, press on the map or the minimap and drag: a ring with three pictures opens where you pressed, and letting go on one tells your Team. The middle, down or Esc is nothing. All Roles have it, and so does the game without Roles.
+
+- **The rules are `systems/signals.ts`,** and the numbers `TUNING.signals` and `TUNING.requests.attacked`. A signal is only ever a place, never what's there.
+- **Attack here is also a Request** whose `need` is `attack`, asked of whoever may defend. With nobody to ask it's only a mark. It's over once whoever is on it has been there 4 seconds with nothing in sight to fight or break. A Camp's monsters count, Belts and Walls don't.
+- **AI (`src/ai/requests.ts`):** an Army comes with everything, and with siege engines if a building is there. It adds up its own army, whoever asks and whoever is on it, against what its Team knows to be there. It says it can't when that's too little, when its base is under attack, or while it's on something else. Defense comes before an attack. An AI Hero does the same, and an Engineer isn't asked.
+- **The ring is `client/signal-ring.ts`,** and the marks `client/signal-marks.ts`. Alt-click now asks on letting go, for what was under it at the press.
+- **Claude's calls, for Peter to check:** each Player has one signal of each kind at a time, and the next takes its place. Signals and Requests share one limit: 4 in a row, then one every 4 seconds. An attack isn't one of your three Requests at once. AI never sends signals.
+
 ### What chests for Relics built
 
 Peter's change of 30 Dec, on `relic-chests`. The numbers are in `content/relics.ts`, the rules in `systems/relics.ts` and the look in `client/chest-shape.ts`.
@@ -434,6 +444,7 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | **Terrain is solid:** nobody walks through a Node, and there are lanes between them. Iron and coal look like pits, the rest like mounds: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/73) | Peter, 30 Dec | Yes |
 | **Dev mode is in every match,** for everyone in it, from the Menu | Peter, 30 Dec | Yes |
 | **Right-clicking** shows Arrows by default, and all five options stay in the Menu so that testers can compare them: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/65) | Peter, 30 Dec | Yes |
+| **Signals:** hold Alt and drag for Attack here (up), On my way (right) or Careful (left), on the map or the minimap. Alt-click still asks for help. Teammates see a mark, an arrow when it's out of view, and hear it. Attack here is answered as a Request is, and a click on its picture sends the Army player's whole army. AI Armies and Heroes come if they're strong enough. Built: see [What signals built](#what-signals-built) | Peter, 31 Dec | Yes. Not played yet |
 | **Should resources run low** to a slow trickle, instead of lasting forever? Peter wants it if James agrees. Don't build it before: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/74) | Peter, 30 Dec. **James: asked** | Yes |
 | The Core trains one of each Unit at a time, and the Army player queues them all. Barracks add more at once, and need goods brought by Belt | Peter and James, 29 Dec | Yes |
 | Park the Truck game and build Hero, Army, Factory | Peter and James, 22 Dec | Yes |

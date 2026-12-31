@@ -17,7 +17,7 @@ type Rule = { by: readonly Role[]; /** Said after "can". */ does: string } | 'ev
  */
 const RULES: Readonly<Record<Order['type'], Rule>> = {
   move: 'everyone', attackMove: 'everyone', attack: 'everyone', stop: 'everyone', hold: 'everyone',
-  gift: 'everyone', ask: 'everyone', askDefense: 'everyone', answer: 'everyone', unask: 'everyone',
+  gift: 'everyone', ask: 'everyone', askDefense: 'everyone', answer: 'everyone', unask: 'everyone', signal: 'everyone',
   talent: 'everyone', train: 'everyone',
 
   cast: { by: ['hero', 'army'], does: 'use abilities' },

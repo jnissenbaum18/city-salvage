@@ -751,6 +751,51 @@ export const leaks: Scenarios = {
     for (const team of TEAMS) same(`to Team ${team}`, play(team, true), play(team, false))
   },
 
+  'what one Team signals each other never changes anything the other is sent': () => {
+    const play = (watching: TeamId, signalling: boolean): string[] => {
+      const game = startServer((players) => createWorld(11, players))
+      const sender = game.connect('Peter', watching === 0 ? 1 : 0)
+      const mate = game.connect('Anna', watching === 0 ? 1 : 0)
+      const watcher = game.connect('Watcher', watching)
+      const other = game.connect('Other', watching)
+      sender.say({ type: 'start' })
+      // a place the watcher sees well: beside its own Champion
+      const at = champion(game.worlds[0]!, watcher.view.you.player)
+      const places = [MIDDLE, { x: at.x, y: at.y }]
+      const say = (from: typeof sender, order: Order): void => { if (signalling) from.say({ type: 'order', order }) }
+      for (let step = 0; step < 100; step++) {
+        if (step === 2) say(sender, { type: 'signal', kind: 'careful', to: places[1]! })
+        if (step === 4) say(sender, { type: 'signal', kind: 'attack', to: places[0]! })
+        if (step === 6) say(mate, { type: 'signal', kind: 'coming', to: places[1]! })
+        if (step === 8) for (const { id } of mate.view.requests) say(mate, { type: 'answer', request: id, can: true })
+        if (step === 10) say(sender, { type: 'signal', kind: 'attack', to: places[1]! })
+        game.update()
+        if (signalling && step === 11) same('their own see them', [mate.view.signals.length, mate.view.requests.length], [3, 1])
+        same('none of it is seen', [watcher.view.signals, other.view.signals, watcher.view.requests], [[], [], []])
+      }
+      return watcher.wire
+    }
+    for (const team of TEAMS) same(`to Team ${team}`, play(team, true), play(team, false))
+  },
+
+  'a signal at a place out of sight tells nothing about who is there': () => {
+    const play = (x: number): string => {
+      const game = startServer()
+      const sender = game.connect('Peter', 0)
+      game.connect('Anna', 0)
+      game.connect('Red', 1)
+      sender.say({ type: 'start' })
+      const world = game.worlds[0]!
+      put(champion(world, 2), { x, y: MIDDLE.y })
+      check('out of sight', !maySee(world, 0, champion(world, 2)))
+      for (const kind of ['attack', 'coming', 'careful'] as const) sender.say({ type: 'order', order: { type: 'signal', kind, to: MIDDLE } })
+      game.update()
+      same('sent', sender.view.signals.length, 3)
+      return JSON.stringify([sender.view.signals, sender.view.requests, sender.view.told])
+    }
+    same('either way', play(MIDDLE.x), play(MIDDLE.x + 900))
+  },
+
   "asking for defense by a guessed number tells nothing about what's there": () => {
     const play = (guess: (world: World) => EntityId | undefined): string => {
       const game = startServer((players) => createWorld(11, players))

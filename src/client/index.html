@@ -360,6 +360,16 @@
   .answer { width: .22rem; height: .22rem; }
   .answer svg { fill: var(--who); }
   #requests > .more { padding: 0 .08rem; font-size: max(11px, .15rem); text-shadow: 0 0 3px #000, 0 0 2px #000; }
+  /* Alt and a drag: attack up, on my way right, careful left. Placed at the press */
+  #signal-ring { position: fixed; z-index: 6; left: -59px; top: -59px; width: 118px; height: 118px; border: 1px solid var(--edge); border-radius: 50%; background: radial-gradient(rgba(16,19,22,.15) 22px, rgba(16,19,22,.86) 24px); box-shadow: 0 0 14px rgba(0,0,0,.5); pointer-events: none; }
+  #signal-ring .sign { position: absolute; left: 40px; top: 40px; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; }
+  #signal-ring svg { width: 25px; height: 25px; fill: var(--light); }
+  #signal-ring .attack { translate: 0 -38px; }
+  #signal-ring .coming { translate: 38px 0; }
+  #signal-ring .careful { translate: -38px 0; }
+  #signal-ring .on { background: var(--gold); scale: 1.15; }
+  #signal-ring .on svg { fill: var(--ink); }
+  #signal-ring b { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; font-size: 12px; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 2px #000; }
   .askable { position: relative; display: block; }
   .ware { position: relative; }
   .request { position: absolute; z-index: 1; left: -.05rem; top: .4rem; display: grid; place-items: center; width: max(20px, .27rem); height: max(20px, .27rem); padding: 0; background: var(--face); border: 1px solid var(--gold); border-radius: 50%; }
@@ -785,10 +795,12 @@
   <p><b>Finds.</b> Crates lie about the map, and more come all the time. Stand still on one for a second with your Champion, and its goods go straight to Team storage. A glowing flask heals you and makes you faster for a while. A big crate lands near the middle at 6:00 and every 6 minutes after, and you are told 30 seconds before.</p>
   <p><b>The big monster</b> comes to the middle at 3:00, and again 3 minutes after it dies. Whoever kills it gets gold, XP, goods, a damage boost and, for a minute, 30% more damage to buildings, and a Trophy for good if a Champion is near. Giants, Outriders, Shieldbearers, Catapults and Trebuchets need made goods too: your Team starts with a few. <b>Trebuchets</b> break a base from beyond its Towers, but throw further than they see.</p>
   <p><b>Asking your Team.</b> Alt-click what you're short of, or press the gold button on it: teammates see who needs what at the left edge, and answer On it or Can't. Alt-click the ground, a building, a Belt or the minimap to ask for help there. A Belt lights up its whole line. A request goes away once it's met, or after 45 seconds if nobody answers.</p>
+  <p><b>Signals.</b> Hold Alt and drag on the map or the minimap: up for Attack here, right for On my way, left for Careful. Your Team sees it at the place you pressed. An attack is asked of them too, and an army player's click on its picture sends the whole army.</p>
   <p><b>Waves</b> of monsters set out for both bases at 4:00 and every 4 minutes after, more and stronger each time. You are told 30 seconds before, and the minimap shows where yours comes from. They break what is near their way, though never Belts, and then your Core. Kills pay as any monster does.</p>
   <dl id="help-keys">
     <dt>Right-click</dt><dd>move, attack, help build or repair, hand in, pick up</dd>
     <dt>Alt-click</dt><dd>ask your Team: for what you're short of, or for help at a place</dd>
+    <dt>Alt-drag</dt><dd>signal your Team: up attack here, right on my way, left careful. Esc to cancel</dd>
     <dt>Q W E R</dt><dd>abilities, toward the mouse. With Roles, the army's too</dd>
     <dt>Shift+Q</dt><dd>jump, with Gear that has one</dd>
     <dt>R while placing</dt><dd>turns what you're placing</dd>
@@ -810,6 +822,7 @@
   </dl>
 </div>
 <div id="requests" class="in-match panel" data-tips="right"></div>
+<div id="signal-ring" hidden></div>
 <div id="messages" class="in-match"><span id="mode"></span><div id="notes" role="status"></div></div>
 <div id="paused" class="sheet" hidden>Paused <kbd>P</kbd></div>
 <div id="link-news" role="status" hidden></div>

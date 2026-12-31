@@ -22,7 +22,7 @@ import { TUNING } from './content/tuning.ts'
 import { worldSize, type Grid } from './map/shape.ts'
 import type { Land } from './map/types.ts'
 import type { Dir } from './shared/tiles.ts'
-import type { Ask, Need } from './shared/requests.ts'
+import type { Ask, Want } from './shared/requests.ts'
 import { boughtOf, type Upgrades } from './shared/upgrades.ts'
 import { givenBack } from './systems/building.ts'
 import { bigNews } from './systems/finds.ts'
@@ -33,7 +33,7 @@ import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, s
 import { canSee, canSeePoint } from './systems/vision.ts'
 import type { Role } from './shared/roles.ts'
 import { waveNews, type WaveNews } from './systems/waves.ts'
-import { championOf, type Body, type Building, type Entity, type Happening, type Player, type Strike, type Team, type Told, type Witnessed, type World } from './world.ts'
+import { championOf, type Body, type Building, type Entity, type Happening, type Player, type Signal, type Strike, type Team, type Told, type Witnessed, type World } from './world.ts'
 
 const UNDER = ['rush', 'skyward', 'patchUp', 'standFast', 'breakthrough'] as const
 export type UnderNow = (typeof UNDER)[number] | 'marked'
@@ -137,11 +137,11 @@ export type SeenWreck = { id: EntityId; kind: BuildingKind; team: TeamId; x: num
 export type SeenRequest = {
   id: number
   /** Null for defense. */
-  need: Need | null
+  need: Want
   /** How many are still missing. */
   missing: number
   asks: Ask[]
-  /** Where to defend, and what stands there if it's a building of yours. */
+  /** Where to defend or attack, and what stands there if it's a building of yours. */
   at: Point | null
   building: EntityId | null
   onIt: PlayerId[]
@@ -205,6 +205,8 @@ export type View = {
   bigFind: { x: number; y: number; landsAt: number } | null
   /** The oldest first. */
   requests: SeenRequest[]
+  /** What your Team signalled lately, your own too. */
+  signals: Signal[]
   bolts: { x: number; y: number; dx: number; dy: number; width: number; ability: AbilityKind; team: TeamId }[]
   meteors: { x: number; y: number; landsAt: number; team: TeamId }[]
   /** Abilities on the ground: your Team's, and the other's in sight that don't hide. With `to`, it's a strip to there: of the other Team's, only as much as is in sight. */
@@ -342,6 +344,7 @@ export function viewFor(world: World, id: PlayerId): View {
       id: it.id, need: it.need, missing: missingOf(world, team, it), asks: asksOf(world, it),
       at: it.at && rounded(it.at), building: it.building, onIt: [...it.onIt], cant: [...it.cant], until: it.onIt.length ? null : it.until,
     })),
+    signals: team.signals.map((it) => ({ ...it, at: rounded(it.at) })),
     bolts: world.bolts
       .filter((bolt) => bolt.team === team.id || canSeePoint(map, team, bolt))
       .map((bolt) => ({ ...rounded(bolt), dx: Math.round(bolt.dx), dy: Math.round(bolt.dy), width: bolt.width, ability: bolt.ability, team: bolt.team })),

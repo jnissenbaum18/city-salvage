@@ -520,9 +520,9 @@ export const requests: Scenarios = {
     const controls = createControls({
       known: () => it.known(PETER), camera, motion: createMotion(), selection: createSelection(), send: (order) => void sent.push(order), say: (text) => void said.push(text),
     })
-    controls.askHelp(toScreen(camera, line[1]!))
-    controls.askHelp(toScreen(camera, theirs))
-    controls.minimapAskHelp({ x: line[2]!.x, y: line[2]!.y })
+    controls.helpAt(toScreen(camera, line[1]!))()
+    controls.helpAt(toScreen(camera, theirs))()
+    controls.minimapHelpAt({ x: line[2]!.x, y: line[2]!.y })()
     same('asked', sent.map((order) => (order.type === 'askDefense' ? order.at ?? null : order.type)), [line[1]!.id, null, line[2]!.id])
     sent.length = 0
     controls.askForAll(priced({ gold: 0, iron: 15, planks: 3 }), PLATE)

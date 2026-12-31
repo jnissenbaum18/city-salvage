@@ -11,6 +11,7 @@ import { HEROES, type HeroKind } from './sim/content/heroes.ts'
 import { ITEMS, type Item } from './sim/content/items.ts'
 import { GEAR_IDS, type GearButton, type GearId } from './sim/content/gear.ts'
 import { BUILDABLE, CARRIED, TRAINABLE, type BodyKind, type BuildingKind } from './sim/content/kinds.ts'
+import { SIGNALS, type SignalKind } from './sim/content/signals.ts'
 import { BRANCHES, TALENT_IDS, type Branch, type TalentId } from './sim/content/talents.ts'
 import { DIRS, type Dir, type Tile } from './sim/shared/tiles.ts'
 import type { CombatTest } from './sim/content/combat-test.ts'
@@ -134,6 +135,7 @@ const order = tagged<Order>({
   askDefense: { to: point, at: maybe(id) },
   answer: { request: whole(1, Number.MAX_SAFE_INTEGER), can: oneOf<boolean>(true, false) },
   unask: { request: whole(1, Number.MAX_SAFE_INTEGER) },
+  signal: { kind: oneOf<SignalKind>(...SIGNALS), to: point },
 })
 
 const toServer: Check<ToServer> = tagged<ToServer>({

@@ -7,6 +7,7 @@ import { ITEMS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { bodyOf, buildingOf, kindOf, placedBy, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import type { GearButton } from '../sim/content/gear.ts'
 import type { FormationKind } from '../sim/content/formations.ts'
+import type { SignalKind } from '../sim/content/signals.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import { priceOf, whyShort, type Price } from '../sim/shared/prices.ts'
@@ -368,8 +369,9 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     if (why) say(why, true)
     return !why
   }
-  function askDefense(now: Known, to: Point, standing: KnownStanding | null | undefined): void {
-    if (!mayAsk(now, null)) return
+  function askDefense(to: Point, standing: KnownStanding | null | undefined): void {
+    const now = playing()
+    if (!now || !mayAsk(now, null)) return
     send(standing?.team === now.view.you.team ? { type: 'askDefense', to, at: standing.id } : { type: 'askDefense', to })
   }
 
@@ -396,19 +398,27 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     unask(requests: readonly number[]): void {
       if (playing()) for (const request of requests) send({ type: 'unask', request })
     },
-    /** Alt-click: help here, or with the building or Belt line under it. */
-    askHelp(pointer: Point): void {
+    /** The place on the map under the pointer. */
+    placeAt: (pointer: Point): Point => place(pointer),
+    signal(kind: SignalKind, to: Point): void {
+      if (playing()) send({ type: 'signal', kind, to })
+    },
+    /** Alt-click: help here, or with the building or Belt line under it now. It's asked for when that's called, on letting go. */
+    helpAt(pointer: Point): () => void {
       const now = playing()
-      if (!now) return
+      if (!now) return () => {}
       const thing = under(now, pointer)
       const own = thing && !thing.wreck && thing.team === now.view.you.team ? now.buildings.find((it) => it.id === thing.id) : undefined
-      askDefense(now, place(pointer), own ?? standingUnder(now, pointer))
+      const to = place(pointer)
+      const standing = own ?? standingUnder(now, pointer)
+      return () => askDefense(to, standing)
     },
-    minimapAskHelp(to: Point): void {
+    minimapHelpAt(to: Point): () => void {
       const now = playing()
-      if (!now) return
+      if (!now) return () => {}
       const tile = tileUnder(now.map, to)
-      askDefense(now, to, onGrid(now.map, tile) ? now.standingOn(indexOf(now.map, tile)) : null)
+      const standing = onGrid(now.map, tile) ? now.standingOn(indexOf(now.map, tile)) : null
+      return () => askDefense(to, standing)
     },
     mode: (): Mode => mode,
     mark: (): Mark | null => mark,

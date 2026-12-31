@@ -33,6 +33,8 @@ import { createOrderPicker } from './order-options/picker.ts'
 import { createSelection } from './selection.ts'
 import { createSharing } from './sharing.ts'
 import { createSettings } from './settings.ts'
+import { clearOf, type Clear } from './signal-marks.ts'
+import { createSignalDrag, createSignalRing } from './signal-ring.ts'
 import { createSound } from './sound.ts'
 import { createState, receive } from './state.ts'
 import { SPEEDS } from '../lobby-state.ts'
@@ -261,8 +263,10 @@ speedButton.onclick = () => {
   speedButton.blur()
 }
 
+const signals = createSignalDrag({ signal: controls.signal, show: createSignalRing(find('signal-ring')) })
 const input = listen(canvas, minimap, camera, {
   controls,
+  signals,
   centre: findChampion,
   follow,
   playing: () => state.view !== null,
@@ -294,12 +298,14 @@ endButton.onclick = () => {
   endButton.blur()
 }
 
+let clear: Clear
 function resize(): void {
   camera.width = innerWidth
   camera.height = innerHeight
   // one canvas pixel a screen pixel: sharper costs four times as much on a dense screen, for flat shapes
   canvas.width = innerWidth
   canvas.height = innerHeight
+  clear = clearOf(innerWidth, innerHeight, parseFloat(getComputedStyle(document.documentElement).fontSize))
 }
 addEventListener('resize', resize)
 resize()
@@ -334,7 +340,7 @@ function frame(now: number): void {
   const pointed = mode ? (mode.aim === 'attackMove' ? sword() : '') : orders.style().cursor(meaning)
   if (pointed !== cursor) canvas.style.cursor = cursor = pointed
   const scene: Scene = {
-    known, viewAt, land, fog, backdrop, camera, motion, effects, heroes, selection, now,
+    known, viewAt, land, fog, backdrop, camera, clear, motion, effects, heroes, selection, now,
     mode: controls.mode(),
     orders,
     formed: controls.formed(),
@@ -343,7 +349,7 @@ function frame(now: number): void {
     pointer: input.aiming(),
   }
   drawMatch(g, scene)
-  mapTips(known, now, controls.mode() !== null || input.box() !== null || held !== null)
+  mapTips(known, now, controls.mode() !== null || input.box() !== null || held !== null || signals.active())
   dev.frame()
   if (now - minimapDrawn >= MINIMAP_EVERY_MS) {
     minimapDrawn = now

@@ -12,6 +12,10 @@ import type { Role } from './roles.ts'
 /** What can be asked for, besides defense. Gold is a Player's own, and a teammate can give some. */
 export const NEEDS = ['gold', ...GOODS] as const
 export type Need = (typeof NEEDS)[number]
+/** All that a request can be for. Null is defense of a place, and an attack on one comes from a signal (systems/signals.ts). */
+export type Want = Need | 'attack' | null
+/** Whether it's for something to have, and not for coming to a place. */
+export const isNeed = (want: Want): want is Need => want !== null && want !== 'attack'
 
 /** What it's for. It's named and never written out, so nobody can put words on a teammate's screen. */
 export type Purpose =
@@ -21,25 +25,25 @@ export type Purpose =
   | { type: 'upgrade'; kind: UnitKind; which: number }
   | { type: 'gear'; gear: GearId }
 
-/** One Player's part of a request. For defense there's nothing to count. */
+/** One Player's part of a request. For defense and an attack there's nothing to count. */
 export type Ask = { by: PlayerId; count: number; for: Purpose | null }
 
 type Person = { id: PlayerId; team: TeamId; ai: boolean; connected: boolean; role: Role | null }
 
-/** Whether someone with this Role could do anything about it: only an Engineer makes goods, everyone else can defend, and anyone can give gold. Null is defense. */
-export const canHelp = (role: Role | null, need: Need | null): boolean =>
-  role === null || need === 'gold' || (need === null ? role !== 'engineer' : role === 'engineer')
+/** Whether someone with this Role could do anything about it: only an Engineer makes goods, everyone else can fight, and anyone can give gold. */
+export const canHelp = (role: Role | null, need: Want): boolean =>
+  role === null || need === 'gold' || (isNeed(need) ? role === 'engineer' : role !== 'engineer')
 
-/** Whether this one would answer. Computer players give gold and defend, but don't make goods for anyone yet. */
-export const answers = ({ ai, connected, role }: Pick<Person, 'ai' | 'connected' | 'role'>, need: Need | null): boolean =>
-  canHelp(role, need) && (ai ? need === null || need === 'gold' : connected)
+/** Whether this one would answer. Computer players give gold and fight, but don't make goods for anyone yet. */
+export const answers = ({ ai, connected, role }: Pick<Person, 'ai' | 'connected' | 'role'>, need: Want): boolean =>
+  canHelp(role, need) && (ai ? !isNeed(need) || need === 'gold' : connected)
 
 /** Who on their Team could answer them: everyone else, and with Roles whoever's job it is. */
-export const helpersOf = <P extends Person>(players: Iterable<P>, me: Person, need: Need | null): P[] =>
+export const helpersOf = <P extends Person>(players: Iterable<P>, me: Person, need: Want): P[] =>
   [...players].filter((it) => it.team === me.team && it.id !== me.id && answers(it, need))
 
 /** Why there's no point in asking, or null. */
-export function whyNotAsk(players: Iterable<Person>, me: Person, need: Need | null): string | null {
+export function whyNotAsk(players: Iterable<Person>, me: Person, need: Want): string | null {
   const all = [...players]
   if (helpersOf(all, me, need).length) return null
   const others = all.filter((it) => it.team === me.team && it.id !== me.id)

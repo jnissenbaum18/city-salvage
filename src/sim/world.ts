@@ -11,6 +11,7 @@ import type { CampKind } from './content/map.ts'
 import type { GearId, GearWait, Held } from './content/gear.ts'
 import { FINDS, type FindHolds } from './content/finds.ts'
 import type { RelicKind } from './content/relics.ts'
+import type { SignalKind } from './content/signals.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { WAVES } from './content/waves.ts'
@@ -22,7 +23,7 @@ import { createRandom } from './random.ts'
 import { standInRows } from './shared/formation.ts'
 import { landOf, landTiles, mapWith, startOf } from './shared/land.ts'
 import { priced, type Price } from './shared/prices.ts'
-import type { Ask, Need } from './shared/requests.ts'
+import type { Ask, Want } from './shared/requests.ts'
 import { hasChampion, leadsUnits, type Role } from './shared/roles.ts'
 import { sightFrom } from './shared/sight.ts'
 import { startingUnits } from './shared/starting.ts'
@@ -270,20 +271,20 @@ export type Player = {
   ready: Record<Slot, number>
   /** Said to this Player alone since the last update. */
   told: Told[]
-  /** When all it asked its Team for would have been spread out enough: systems/requests.ts. */
+  /** When all it asked its Team for, and signalled, would have been spread out enough: systems/requests.ts. */
   askedUntil: number
   stats: Stats
 }
 
-/** What Players of one Team ask of the others: goods, gold, or defense of a place. */
+/** What Players of one Team ask of the others: goods, gold, defense of a place, or an attack on one. */
 export type Request = {
   /** Counted for each Team by itself, or it would tell how much the other one asks. */
   id: number
   /** Null for defense. */
-  need: Need | null
+  need: Want
   /** `total` is how many there have to be before that one is met. */
   asks: (Ask & { total: number })[]
-  /** Where to defend, and what stands there if it's a building of theirs. */
+  /** Where to defend or attack, and what stands there if it's a building of theirs. */
   at: Point | null
   building: EntityId | null
   onIt: PlayerId[]
@@ -292,6 +293,17 @@ export type Request = {
   until: number
   /** Since when whoever is on it has been there with no enemy near. */
   quietSince: number | null
+}
+
+/** What a Player told teammates about a place. */
+export type Signal = {
+  /** Counted for each Team by itself, as a request is. */
+  id: number
+  kind: SignalKind
+  by: PlayerId
+  at: Point
+  /** The tick it goes. */
+  until: number
 }
 
 /** Good news, or why an Order didn't happen. */
@@ -342,6 +354,9 @@ export type Team = {
   /** What its Players ask each other for, the oldest first, and how many there have ever been. */
   requests: Request[]
   asked: number
+  /** And what they've signalled lately, likewise. */
+  signals: Signal[]
+  signalled: number
 }
 
 export type Bolt = {
@@ -539,6 +554,8 @@ export function createWorld(
       coreAlarmAt: 0,
       requests: [],
       asked: 0,
+      signals: [],
+      signalled: 0,
     }
   }
   const world: World = {

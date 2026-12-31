@@ -228,6 +228,13 @@ export const TUNING = {
     samePlace: 200,
     /** It's met once whoever is on it has had a Champion or army Unit this near for so long, with no enemy in sight that near. */
     defended: { within: 320, seconds: 10 },
+    /** The same for an attack, with nothing left to fight in sight that near. */
+    attacked: { within: 320, seconds: 4 },
+  },
+  /** Attack here, on my way, careful. They count toward how often someone may ask, as requests do. */
+  signals: {
+    /** Seconds each is marked. An attack that's asked for stays marked until it's answered or over. */
+    lasts: 6,
   },
   /** Against a hostile browser, and well past what anyone playing reaches. */
   limits: {

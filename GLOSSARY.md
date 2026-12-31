@@ -51,12 +51,16 @@ Ground that something of the Team's has seen at least once. It stays explored. W
 _Avoid_: Discovered, revealed, Mapped
 
 **Request**:
-What a Player asks their teammates for: goods or gold they're short of, or defense of a place. Only their own Team ever learns of it. Two for the same good are one. It ends when it's met, taken back, or left unanswered for 45 seconds.
+What a Player asks their teammates for: goods or gold they're short of, defense of a place, or an attack on one (a Signal's). Only their own Team ever learns of it. Two for the same good are one. It ends when it's met, taken back, or left unanswered for 45 seconds.
 _Avoid_: Ping, call, order
 
 **Answer**:
 "On it" or "Can't", from a teammate, to a Request. After "On it" the Request stays until it's met or taken back.
 _Avoid_: Accept, decline, reply
+
+**Signal**:
+What a Player tells teammates about a place with one drag of the mouse: Attack here, On my way or Careful. It's marked there for a few seconds. Attack here is a Request as well, so it's answered. Only their own Team ever learns of it.
+_Avoid_: Ping, marker, command
 
 ### Before a match
 

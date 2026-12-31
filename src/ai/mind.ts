@@ -84,8 +84,8 @@ export type Mind = {
   /** The Relic it's after, and since when. */
   relic: { id: EntityId; since: number; opens: boolean } | null
   find: { id: EntityId; since: number } | null
-  /** The place a teammate asked to have defended that it's on, and whether its army has been sent. */
-  helping: { id: number; at: Point; since: number; set: boolean } | null
+  /** The place a teammate asked to have defended or attacked that it's on, and whether its army has been sent. */
+  helping: { id: number; at: Point; since: number; set: boolean; /** Then all of the army goes, and siege engines if there's something for them. */ attack: 'units' | 'all' | null } | null
 }
 
 export function createMind(id: PlayerId, random: Random, lean: Branch, pace: number, roles: boolean, team: TeamMind): Mind {

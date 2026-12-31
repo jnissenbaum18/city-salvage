@@ -8,6 +8,7 @@ import * as abilities from './sim/content/abilities.ts'
 import * as armyAbilities from './sim/content/army-abilities.ts'
 import * as finds from './sim/content/finds.ts'
 import * as formations from './sim/content/formations.ts'
+import * as signals from './sim/content/signals.ts'
 import * as gear from './sim/content/gear.ts'
 import { GEAR } from './sim/content/gear.ts'
 import * as items from './sim/content/items.ts'
@@ -27,7 +28,7 @@ import { WAVES } from './sim/content/waves.ts'
  */
 export const CONTENT: Readonly<Record<string, object>> = {
   // before abilities.ts, which lists the buttons' and the Army's abilities too
-  'gear.ts': gear, 'finds.ts': finds, 'kinds.ts': kinds, 'army-abilities.ts': armyAbilities, 'abilities.ts': abilities, 'items.ts': items, 'waves.ts': waves, 'formations.ts': formations, 'relics.ts': relics, 'upgrades.ts': upgrades, 'tuning.ts': tuning,
+  'gear.ts': gear, 'finds.ts': finds, 'kinds.ts': kinds, 'army-abilities.ts': armyAbilities, 'abilities.ts': abilities, 'items.ts': items, 'waves.ts': waves, 'formations.ts': formations, 'relics.ts': relics, 'signals.ts': signals, 'upgrades.ts': upgrades, 'tuning.ts': tuning,
 }
 export const NOT_TUNED: readonly string[] = ['camps.ts', 'map.ts', 'combat-test.ts', 'heroes.ts', 'talents.ts']
 

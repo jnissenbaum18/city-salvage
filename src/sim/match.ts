@@ -23,6 +23,7 @@ import { setOff, tickMovement } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
 import { tickRelics } from './systems/relics.ts'
 import { tickRequests } from './systems/requests.ts'
+import { tickSignals } from './systems/signals.ts'
 import { tickTowers } from './systems/towers.ts'
 import { tickTurrets } from './systems/turrets.ts'
 import { tickVision } from './systems/vision.ts'
@@ -128,6 +129,7 @@ export function matchFrom(world: World): Match {
       tickSelfRepair(world)
 
       tickRequests(world)
+      tickSignals(world)
 
       tickVision(world) // last, so every View is of the finished tick
       witness(world)

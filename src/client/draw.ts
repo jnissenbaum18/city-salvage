@@ -44,6 +44,7 @@ import { preview } from './placing.ts'
 import { drawHelp, drawHelpLines, drawHelpOnMinimap } from './request-marks.ts'
 import { drawCarriedRelic, drawChestMarks, drawChests, drawRelicsOnMinimap } from './relic-marks.ts'
 import type { Selection } from './selection.ts'
+import { drawSignalArrows, drawSignals, drawSignalsOnMinimap, type Clear } from './signal-marks.ts'
 import { beginFrame, isSimple } from './stamps.ts'
 import { drawHolding } from './stance.ts'
 import { whatsWrong } from './stopped.ts'
@@ -57,6 +58,7 @@ export type Scene = {
   fog: Fog
   backdrop: Backdrop
   camera: Camera
+  clear: Clear
   motion: Motion
   effects: Effects
   heroes: HeroPictures
@@ -190,13 +192,15 @@ export function drawMatch(g: G, scene: Scene): void {
   drawBigMonsterDue(g, scene)
   drawWaveDue(g, known, now)
   drawHelp(g, known, now)
+  drawSignals(g, known, now)
   drawRally(g, scene)
   drawAim(g, scene)
   if (scene.line) drawLinePreview(g, known, selection.units(view), scene.line)
 
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  drawSignalArrows(g, known, camera, scene.clear, now)
   const { box } = scene
   if (!box) return
-  g.setTransform(1, 0, 0, 1, 0, 0)
   g.strokeStyle = '#6dff9c'
   g.fillStyle = 'rgba(109,255,156,.12)'
   g.lineWidth = 1.5
@@ -582,6 +586,7 @@ export function drawMinimap(g: G, scene: Scene): void {
   drawRelicsOnMinimap(g, known, scale)
   drawWaveOnMinimap(g, known, scale, scene.now)
   drawHelpOnMinimap(g, known, scale, scene.now)
+  drawSignalsOnMinimap(g, known, scale, scene.now)
   for (const { at } of scene.effects.alarms(scene.now)) {
     g.strokeStyle = '#ff3b28'
     g.lineWidth = 2

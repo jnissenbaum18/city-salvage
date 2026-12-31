@@ -7,6 +7,7 @@ import type { GearButton, GearId } from './content/gear.ts'
 import type { FormationKind } from './content/formations.ts'
 import { bodyOf, buildingOf, type BodyKind, type BuildingKind } from './content/kinds.ts'
 import type { Item } from './content/items.ts'
+import type { SignalKind } from './content/signals.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import type { UnitKind } from './content/upgrades.ts'
@@ -28,6 +29,7 @@ import { snap, wins } from './systems/geometry.ts'
 import { halt, setOff, type Trip } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
 import { answer, ask, askDefense, gotIt, unask } from './systems/requests.ts'
+import { signal } from './systems/signals.ts'
 import { asSent, changeFormation, lags } from './systems/regroup.ts'
 import { buyGear, sellGear } from './systems/shop.ts'
 import { buyUpgrade } from './systems/upgrades.ts'
@@ -89,6 +91,8 @@ export type Order =
   | { type: 'answer'; request: number; can: boolean }
   /** Their own part of it. */
   | { type: 'unask'; request: number }
+  /** To teammates, about a place. */
+  | { type: 'signal'; kind: SignalKind; to: Point }
 
 /** Orders with the same key replace each other within a tick. Null never replaces. */
 export function orderKey(order: Order): string | null {
@@ -248,6 +252,7 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
     case 'askDefense': return askDefense(world, player, order.to, order.at)
     case 'answer': return answer(world, player, order.request, order.can)
     case 'unask': return unask(world, player, order.request)
+    case 'signal': return signal(world, player, order.kind, order.to)
     case 'gift': return gift(world, player, order.player, order.gold)
     case 'work':
     case 'handIn': {

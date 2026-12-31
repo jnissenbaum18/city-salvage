@@ -1,16 +1,19 @@
-// Where teammates want help: a shield in the asker's color on the map and the minimap, and all of the line when it's a Belt.
+// Where teammates want help: a shield, or swords for an attack, in the asker's color on the map and the minimap, and all of the line when it's a Belt.
 
 import type { Point } from '../sim/basics.ts'
 import { buildingOf } from '../sim/content/kinds.ts'
 import { beltsThrough } from '../sim/shared/belts.ts'
 import type { Known } from '../sim/shared/known.ts'
+import { isNeed } from '../sim/shared/requests.ts'
 import { centreOf, tileUnder } from '../sim/shared/tiles.ts'
 import type { SeenRequest, View } from '../sim/view.ts'
 import { ownerLook, SLANT } from './look.ts'
 import type { G } from './paint.ts'
-import { SIGNS } from './talent-icons.ts'
+import { drawSign } from './signal-marks.ts'
+import { SIGNAL_LOOK } from './signal-ring.ts'
+import type { Sign } from './talent-icons.ts'
 
-export type HelpMark = { at: Point; color: string; going: boolean; belts: Point[] }
+export type HelpMark = { at: Point; color: string; going: boolean; belts: Point[]; sign: Sign }
 
 function beltsOf(known: Known, { at, building }: SeenRequest): Point[] {
   const thing = known.buildings.find((it) => it.id === building)
@@ -27,8 +30,10 @@ export function helpMarks(known: Known): HelpMark[] {
   if (last?.view === view) return last.marks
   const marks = view.requests.flatMap((request): HelpMark[] => {
     const { need, at, asks, cant, onIt } = request
-    if (need !== null || !at || (cant.includes(me.id) && !asks.some(({ by }) => by === me.id))) return []
-    return [{ at, color: ownerLook(view, view.you.team, asks[0]!.by).color, going: onIt.length > 0, belts: beltsOf(known, request) }]
+    if (isNeed(need) || !at || (cant.includes(me.id) && !asks.some(({ by }) => by === me.id))) return []
+    // the signal itself is marked there at first
+    if (need === 'attack' && view.signals.some((it) => it.kind === 'attack' && asks.some(({ by }) => by === it.by))) return []
+    return [{ at, color: ownerLook(view, view.you.team, asks[0]!.by).color, going: onIt.length > 0, belts: beltsOf(known, request), sign: need === 'attack' ? SIGNAL_LOOK.attack.sign : 'shield' }]
   })
   last = { view, marks }
   return marks
@@ -53,28 +58,9 @@ export function drawHelpLines(g: G, known: Known, now: number): void {
   }
 }
 
-const shieldShape = typeof Path2D === 'undefined' ? null : new Path2D(SIGNS.shield)
-
-function shield(g: G, x: number, y: number, size: number, color: string): void {
-  if (!shieldShape) return
-  g.save()
-  g.translate(x - size / 2, y - size / 2)
-  g.scale(size / 24, size / 24)
-  g.lineJoin = 'round'
-  g.lineWidth = 5
-  g.strokeStyle = '#10141c'
-  g.stroke(shieldShape)
-  g.lineWidth = 2
-  g.fillStyle = color
-  g.fill(shieldShape)
-  g.strokeStyle = '#fff'
-  g.stroke(shieldShape)
-  g.restore()
-}
-
-/** Over everything: the shield, and a ring that stops moving once someone is on it. */
+/** Over everything: the picture, and a ring that stops moving once someone is on it. */
 export function drawHelp(g: G, known: Known, now: number): void {
-  for (const { at, color, going } of helpMarks(known)) {
+  for (const { at, color, going, sign } of helpMarks(known)) {
     const radius = going ? 46 : 38 + ((now / 28) % 26)
     g.strokeStyle = color
     g.lineWidth = 3
@@ -83,13 +69,13 @@ export function drawHelp(g: G, known: Known, now: number): void {
     g.ellipse(at.x, at.y * SLANT, radius, radius * SLANT, 0, 0, Math.PI * 2)
     g.stroke()
     g.globalAlpha = 1
-    shield(g, at.x, at.y * SLANT - 46, 34, color)
+    drawSign(g, sign, at.x, at.y * SLANT - 46, 34, color)
   }
 }
 
 export function drawHelpOnMinimap(g: G, known: Known, scale: number, now: number): void {
   const size = Math.max(2, known.map.tile * scale)
-  for (const { at, color, going, belts } of helpMarks(known)) {
+  for (const { at, color, going, belts, sign } of helpMarks(known)) {
     g.fillStyle = '#fff'
     for (const { x, y } of belts) g.fillRect(x * scale - size / 2, y * scale - size / 2, size, size)
     if (!going) {
@@ -99,6 +85,6 @@ export function drawHelpOnMinimap(g: G, known: Known, scale: number, now: number
       g.arc(at.x * scale, at.y * scale, 6 + ((now / 130) % 8), 0, Math.PI * 2)
       g.stroke()
     }
-    shield(g, at.x * scale, at.y * scale, 14, color)
+    drawSign(g, sign, at.x * scale, at.y * scale, 14, color)
   }
 }

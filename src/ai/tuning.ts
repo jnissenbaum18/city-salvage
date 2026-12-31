@@ -221,6 +221,11 @@ export const AI = {
     there: 150,
     /** Seconds on the way and there, before it gives up. */
     giveUpAfter: 120,
+    /**
+     * An attack a teammate signals. It comes with this much of what's known to be this near the place, counting whoever asks and whoever is
+     * on it too, and leaves with less than the second. A Tower counts as so much population.
+     */
+    attack: { near: 450, comesWith: 0.9, leavesWith: 0.4, tower: 3, giveUpAfter: 180 },
   },
   /** For teammates, and for every Team if the Lobby says so. */
   roles: {
