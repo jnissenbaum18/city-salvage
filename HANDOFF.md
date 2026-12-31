@@ -552,6 +552,7 @@ Of the 13 found in phase 2's review, 1, 3, 5 to 12 were fixed while finishing th
 
 - A Tinker's Turret in a gap one tile wide beside a building shuts it, and Units sent that way wait there (34 seconds in one AI match, 31 Dec).
 - An Archer sent past a Camp with attack-move can go back and forth with its Brute for minutes: it steps up and shoots, the Brute chases, gives up, goes home and heals (seen 31 Dec, on open ground).
+- Three computer players against one never broke its base on map 4 of the 3v3 size (three on Team 1, 45 minutes, seen 31 Dec). They built nearly only Archers and Grunts, no siege engines, and attacked in parts against five Towers and a Cannon Tower. They won on the nine other maps tried, in 5 to 23 minutes.
 - **PvP polish**, permanent hosting and security. Basic multiplayer comes straight after the rebuild.
 
 ## The prototype is not the spec here

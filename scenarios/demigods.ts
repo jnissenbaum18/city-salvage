@@ -367,7 +367,8 @@ export const demigods: Scenarios = {
       const setup = [...world.players.values()].map(({ team, id }) => ({ team, ai: id === 0, lean: 'hero' as const }))
       const match = withComputers(matchFrom(world), setup, 'normal', 3)
       const core = world.entities.get(world.teams[0].core)!
-      for (let i = 0; i < ticks(12); i++) match.tick()
+      // from the middle of the bigger map it's a walk of 19 seconds
+      for (let i = 0; i < ticks(20); i++) match.tick()
       same(`with Roles: ${roles}, at ${share * 100}%`, distance(mine, core) < 200, rests)
     }
   },
