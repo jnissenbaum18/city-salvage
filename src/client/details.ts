@@ -150,7 +150,7 @@ export const GROUND_NAMES: Readonly<Record<NodeKind | Barrier, string>> = { gold
 
 export const BARRIER_SAYS: Readonly<Record<Barrier, string>> = {
   rocks: 'In the way. Nobody can use or clear them',
-  mountain: 'Nobody gets over it. Shots do',
+  mountain: 'Nobody gets over it, or sees past it',
   river: 'Nobody gets over it, except at a crossing. Shots do',
 }
 

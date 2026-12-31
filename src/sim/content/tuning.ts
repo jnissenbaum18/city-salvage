@@ -101,11 +101,11 @@ export const TUNING = {
   withRoles: {
     /**
      * Each hero's, and a Tinker's turrets': health and damage times what kinds.ts says, and how much of its damage counts against another
-     * Hero, times this, so that two of the same Level fight for 10 to 15 seconds if every ability lands, and twice that if none does. The extra damage doesn't count against buildings: siege engines are for those.
+     * Hero, times this, so that two of the same Level fight for 10 to 15 seconds if every ability lands, and twice that if none does. But the Bulwark is a tank, and gets no more against Heroes than against anyone: it wins by outlasting them (Peter, 31 Dec). The extra damage doesn't count against buildings: siege engines are for those.
      */
     times: {
       champion: { health: 1.5, damage: 1.3, toHeroes: { attacks: 1.2, abilities: 1 } },
-      bulwark: { health: 2, damage: 1.3, toHeroes: { attacks: 2.4, abilities: 2.6 } },
+      bulwark: { health: 2, damage: 1.3, toHeroes: { attacks: 1, abilities: 1 } },
       longshot: { health: 1.65, damage: 1.7, toHeroes: { attacks: 0.9, abilities: 0.4 } },
       mender: { health: 1.6, damage: 1.5, toHeroes: { attacks: 1.1, abilities: 1.6 } },
       tinker: { health: 1.6, damage: 1.4, toHeroes: { attacks: 1.4, abilities: 2 } },

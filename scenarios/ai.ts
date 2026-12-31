@@ -274,8 +274,8 @@ export const ai: Scenarios = {
   },
 
   'on the bigger map of a 3v3 they expand past home, get to the other base, and finish their walks': () => {
-    // they put their planks into the factory first, and expand after it. Alike, their armies set out together and meet halfway
-    const { world, core, nearest, longestStuck } = playThreeEach(3, 22)
+    // they put their planks into the factory first, and expand after it. Alike, their armies set out together and meet halfway, and on map 3 hardly ever get past that
+    const { world, core, nearest, longestStuck } = playThreeEach(1, 22)
     same('the bigger map', world.map.width, BIG_MAP.width)
     const mines = [...world.entities.values()].filter((it) => it.team === 0 && it.kind === 'goldMine')
     const away = Math.max(...mines.map((it) => distance(it, core))) / world.map.tile

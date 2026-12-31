@@ -219,11 +219,21 @@ export const demigods: Scenarios = {
     for (const hero of HEROES) {
       const all = duel(hero, true)
       const none = duel(hero, false)
-      // two Bulwarks are made to last
-      const most = hero === 'bulwark' ? 40 : 20
+      // two Bulwarks are made to last (Peter, 31 Dec)
+      const most = hero === 'bulwark' ? 95 : 20
       check(`${hero}: ${all.toFixed(1)} s`, all >= 9 && all <= most)
       if (hero !== 'bulwark') check(`${hero}: ${none.toFixed(1)} s without`, none > all)
     }
+  },
+
+  'the Bulwark is a tank: it hits a Hero far softer than the Captain does, and lasts longer': () => {
+    const [tank, captain] = (['bulwark', 'champion'] as const).map((hero) => {
+      const { attack } = BODIES[hero]
+      const { damage, toHeroes } = TUNING.withRoles.times[hero]!
+      return { each: (attack.damage * damage * toHeroes.attacks) / attack.cooldown, health: field(hero).mine.maxHealth }
+    }) as [{ each: number; health: number }, { each: number; health: number }]
+    check('at most two thirds of the damage a second', tank.each < (captain.each * 2) / 3)
+    check('and half as much health again', tank.health > captain.health * 1.5)
   },
 
   'what a Hero does to a Hero has a share of its own': () => {

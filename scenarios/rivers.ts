@@ -4,9 +4,11 @@
 import { distance, TEAMS, ticks, type Area, type PlayerId, type Point } from '../src/sim/basics.ts'
 import { FINDS } from '../src/sim/content/finds.ts'
 import { bodyOf } from '../src/sim/content/kinds.ts'
+import { TUNING } from '../src/sim/content/tuning.ts'
 import { BIG_FROM, BIG_MAP } from '../src/sim/content/map.ts'
 import type { Crossing } from '../src/sim/map/relief.ts'
 import { surveyMap } from '../src/sim/map/generate.ts'
+import { worldSize } from '../src/sim/map/shape.ts'
 import { tileCentre } from '../src/sim/map/terrain.ts'
 import type { GameMap } from '../src/sim/map/types.ts'
 import { matchFrom } from '../src/sim/match.ts'
@@ -16,7 +18,8 @@ import { landOf } from '../src/sim/shared/land.ts'
 import { whyNotPlace } from '../src/sim/shared/placement.ts'
 import { wayRound } from '../src/sim/shared/routes.ts'
 import { canStand, createTerrain, type Terrain } from '../src/sim/shared/standing.ts'
-import { indexOf, tilesOf } from '../src/sim/shared/tiles.ts'
+import { clearBetween } from '../src/sim/shared/sight.ts'
+import { BARRIERS, centreOf, indexOf, surveyOf, tilesOf } from '../src/sim/shared/tiles.ts'
 import { bigNews, findsFor } from '../src/sim/systems/finds.ts'
 import { tickVision } from '../src/sim/systems/vision.ts'
 import { sendWave } from '../src/sim/systems/waves.ts'
@@ -28,6 +31,7 @@ const BLUE = 0 as PlayerId
 const RED = 1 as PlayerId
 const THREE = TEAMS.flatMap((team) => [person(team), person(team), person(team)])
 const PLAN = BIG_MAP.relief!
+const MOUNTAIN = BARRIERS.indexOf('mountain') + 1
 
 type Surveyed = { seed: number; map: GameMap; ground: Terrain; lines: [Crossing[], Crossing[]] }
 let made: Surveyed[] | null = null
@@ -248,7 +252,7 @@ export const rivers: Scenarios = {
     }
   },
 
-  'shots and sight go over both, as they do over rocks': () => {
+  'shots go over both, and sight over rivers alone: a mountain hides what is behind it': () => {
     for (const what of WHAT) {
       const { world, match, run } = beside(what)
       const left = STRIP.x * world.map.tile - 10
@@ -256,7 +260,12 @@ export const rivers: Scenarios = {
       const foe = addBody(world, 'grunt', 1, RED, { x: left + STRIP.w * world.map.tile + 24, y: MIDDLE.y })
       foe.readyAt = Infinity
       tickVision(world)
-      check(`seen over the ${what}`, match.view(BLUE).entities.some(({ id }) => id === foe.id))
+      same(`seen over the ${what}`, match.view(BLUE).entities.some(({ id }) => id === foe.id), what === 'rivers')
+      if (what === 'mountains') same('nor does the other see it', match.view(RED).entities.some(({ id }) => id === archer.id), false)
+      // a friend on that side sees for everyone
+      addBody(world, 'builder', 0, BLUE, { x: foe.x + 60, y: MIDDLE.y + 60 })
+      tickVision(world)
+      check('seen with a friend there', match.view(BLUE).entities.some(({ id }) => id === foe.id))
       // nobody's bow carries over four tiles, so it's tried over one
       world.map[what] = [{ ...STRIP, x: STRIP.x, w: 1 }]
       refreshTerrain(world)
@@ -264,6 +273,61 @@ export const rivers: Scenarios = {
       match.send(BLUE, { type: 'hold', units: [archer.id] })
       run(3)
       check(`hit over the ${what}`, foe.health < foe.maxHealth)
+    }
+  },
+
+  'a mountain is seen right through to its far side, and the ground past it is not, until someone comes round the end': () => {
+    const { world, match } = beside('mountains')
+    const { width, tile } = world.map
+    const mine = champion(world, 0)
+    put(mine, { x: (STRIP.x - 1.5) * tile, y: MIDDLE.y })
+    tickVision(world)
+    const row = Math.floor(MIDDLE.y / tile)
+    const lit = (x: number): boolean => match.view(BLUE).visible.includes(row * width + x)
+    for (let i = 0; i < STRIP.w; i++) check(`tile ${i} of the mountain`, lit(STRIP.x + i))
+    check('nothing past it', !lit(STRIP.x + STRIP.w) && !lit(STRIP.x + STRIP.w + 1))
+    put(mine, { x: (STRIP.x + STRIP.w + 1.5) * tile, y: MIDDLE.y })
+    tickVision(world)
+    check('from the other side it is', lit(STRIP.x + STRIP.w))
+  },
+
+  'mountains hide the same from both Teams, and two who stand still see each other or neither does': () => {
+    for (const { map } of surveyed().slice(0, 8)) {
+      const { barrier } = surveyOf(map)
+      const open = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < map.width && y < map.height && barrier[indexOf(map, { x, y })] !== MOUNTAIN
+      const size = worldSize(map)
+      const random = createRandom(3)
+      let hidden = 0
+      for (let i = 0; i < 20000; i++) {
+        const a = { x: random.whole(0, map.width - 1), y: random.whole(0, map.height - 1) }
+        const b = { x: a.x + random.whole(-8, 8), y: a.y + random.whole(-8, 8) }
+        if (!open(a.x, a.y) || !open(b.x, b.y)) continue
+        const [from, to] = [tileCentre(map, indexOf(map, a)), tileCentre(map, indexOf(map, b))]
+        const clear = clearBetween(map, from, to)
+        same('both ways', clearBetween(map, to, from), clear)
+        // anywhere on its tile, corners and edges too
+        const off = { x: from.x + random.whole(-2, 2) * 10, y: from.y + random.whole(-2, 2) * 10 }
+        const [turnedOff, turnedTo] = [off, to].map(({ x, y }) => ({ x: size.width - x, y: size.height - y })) as [Point, Point]
+        same('turned half round', clearBetween(map, turnedOff, turnedTo), clearBetween(map, off, to))
+        if (!clear) hidden++
+      }
+      check('some are hidden', hidden > 50)
+    }
+  },
+
+  'a Camp does not notice someone behind a mountain, and does once they come round it': () => {
+    for (const behind of [true, false]) {
+      const { world, run } = beside('mountains')
+      world.map.mountains = behind ? [{ ...STRIP, w: 1 }] : []
+      refreshTerrain(world)
+      const edge = STRIP.x * world.map.tile
+      const monster = addBody(world, 'beast', null, null, { x: edge - 20, y: MIDDLE.y })
+      const mine = champion(world, 0)
+      put(mine, { x: edge + world.map.tile + 20, y: MIDDLE.y })
+      mine.readyAt = Infinity
+      check('near enough', distance(monster, mine) < TUNING.monsters.notice)
+      run(1)
+      same('it comes', monster.target === mine.id, !behind)
     }
   },
 
@@ -275,6 +339,8 @@ export const rivers: Scenarios = {
       const strip: Area = { ...it.spot(4, -4), w: 2, h: 9 }
       world.map[what] = [strip]
       refreshTerrain(world)
+      // a mountain hides its far side, and building needs sight
+      addBody(world, 'builder', 0, BLUE, centreOf(world.map, 'belt', { x: strip.x + strip.w + 1, y: strip.y + 6 }))
       tickVision(world)
       const known = knownFrom(match.view(BLUE), match.mapFor(BLUE))
       const row = strip.y + 3

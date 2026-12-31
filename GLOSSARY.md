@@ -43,7 +43,7 @@ Everything a Player is allowed to know at one moment: what their Team knows, plu
 _Avoid_: Snapshot, state
 
 **Fog of war**:
-What hides the parts of the map that nothing of the Team's can see now. Ground that isn't explored is black. Explored ground is dark, with what the Team last saw there.
+What hides the parts of the map that nothing of the Team's can see now, the far side of a Mountain included. Ground that isn't explored is black. Explored ground is dark, with what the Team last saw there.
 _Avoid_: Scanner, Mapped, Observed
 
 **Explored**:
@@ -285,7 +285,7 @@ A gold vein, rock patch, forest, iron patch or coal patch. It's solid ground: ev
 _Avoid_: Loot, resource point
 
 **Mountain**:
-Ground nobody crosses or builds on, in long ridges. Shots and sight go over it. Only the bigger map has any.
+Ground nobody crosses or builds on, in long ridges. It hides what's behind it, and shots go over it. Only the bigger map has any.
 _Avoid_: Rock (that's a small patch, or a rock Node), hill
 
 **River**:

@@ -1,5 +1,5 @@
-// What each Team can see: a radius round everything it has, which nothing blocks (HANDOFF.md, "Fog of war").
-// A tile is seen when its centre is inside a radius. And what each Team has found on the ground, and remembers of the other's buildings.
+// What each Team can see: a radius round everything it has, which only mountains block (`shared/sight.ts`).
+// A tile is seen when its centre is inside a radius and no mountain is between. And what each Team has found on the ground, and remembers of the other's buildings.
 
 import { TEAMS, type Point } from '../basics.ts'
 import { buildingOf, type BuildingKind, type Kind } from '../content/kinds.ts'

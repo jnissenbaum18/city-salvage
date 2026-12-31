@@ -24,6 +24,7 @@ import { landOf, landTiles, mapWith, startOf } from './shared/land.ts'
 import { priced, type Price } from './shared/prices.ts'
 import type { Ask, Need } from './shared/requests.ts'
 import { hasChampion, leadsUnits, type Role } from './shared/roles.ts'
+import { sightFrom } from './shared/sight.ts'
 import { startingUnits } from './shared/starting.ts'
 import { areaOf, indexOf, onGrid, tilesOf, type Dir } from './shared/tiles.ts'
 import type { Upgrades } from './shared/upgrades.ts'
@@ -821,16 +822,18 @@ export function refreshGround(world: World, team: Team): void {
   team.ground = createTerrain(team.map, known)
 }
 
-/** Marks every tile whose centre is inside this radius as explored, and as in sight if asked. */
+/** Marks every tile whose centre is inside this radius as explored, and as in sight if asked: then mountains hide what's behind them. */
 export function explore(map: GameMap, team: Team, at: Point, radius: number, inSight = false): void {
   const size = map.tile
   const right = Math.min(map.width - 1, Math.floor((at.x + radius) / size))
   const bottom = Math.min(map.height - 1, Math.floor((at.y + radius) / size))
+  const clear = inSight ? sightFrom(map, at, radius) : null
   for (let y = Math.max(0, Math.floor((at.y - radius) / size)); y <= bottom; y++) {
     for (let x = Math.max(0, Math.floor((at.x - radius) / size)); x <= right; x++) {
       const dx = (x + 0.5) * size - at.x
       const dy = (y + 0.5) * size - at.y
       if (dx * dx + dy * dy >= radius * radius) continue
+      if (clear && !clear({ x, y })) continue
       const tile = indexOf(map, { x, y })
       if (inSight) team.visible[tile] = 1
       team.explored[tile] = 1

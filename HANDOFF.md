@@ -5,7 +5,7 @@
 **Everything finished by 30 Dec is in `main`.** That's the first four parts of the 3v3 demo, listed under [Done](#done): the Hero's items, Relics, army upgrades, formations, a map that starts black, solid terrain, dev mode and Invite friends. Peter approved the merge on 30 Dec. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
 1. **Start from `main`.** The fourth part of the 3v3 demo is the newest thing in it: the Army player's abilities on Q, W, E and R (ticket 66), finds on the map (ticket 38), and 20 Levels with both talents of a row for 3v3 Roles. Peter has played it. The Captain is drawn from a 3D model. **Not in it yet, on `dev-in-game` for Peter to play:** Relics in chests, AI teammates that answer requests for gold and defense (ticket 40), and ten sound effects Peter picked. **Music is on hold until Peter restarts it** ([ticket 83](https://github.com/jnissenbaum18/city-salvage/issues/83)). **Towers are James's to decide** ([ticket 42](https://github.com/jnissenbaum18/city-salvage/issues/42)) and work as in today's game. **Still open:** a whole match over the internet through Invite friends.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (918, about five to twenty minutes). Needs Node 22.18 or later.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (922, about five to twenty minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`, then http://localhost:8080. **To play with someone else,** press Invite friends in the Lobby for a link that works over the internet, or use `npm run host` on the same network. **To set up any situation:** Esc, Menu, Dev mode. Everyone in the match can use it.
 4. **Next: the 3v3 demo, one Role each.** Peter and James played together over the internet on 29 Dec, had a great time, and agreed on this. **Read [the plan](docs/feedback/2026-12-29-3v3-demo-plan.md), then take a ticket from [the milestone](https://github.com/jnissenbaum18/city-salvage/milestone/1)** that's assigned to the person you work for and isn't blocked. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
@@ -46,7 +46,8 @@
 - **240 by 150 tiles,** 1.76 times as long each way as the 136 by 85 before it. From Core to Core a Grunt walks about 89 seconds and a Captain 64, from 42 and 30.
 - **Each Team has a line across the whole map between its home and the middle:** a river, and on two maps in three a mountain range for one end of it. It's open at two or three crossings, 6 or 7 tiles wide. So going from base to base takes one of your own and one of theirs, and closing any one crossing never closes the way.
 - **More ranges stand by themselves,** 2 or 3 between the lines and 1 or 2 at home on each side, with open ground all round.
-- **Nobody walks, jumps or is pushed across either,** and nothing is built on them. A jump or a push stops at the edge (`clearFlight` in `systems/geometry.ts`), though it still goes over rocks and Nodes. Shots, abilities and sight go over both, as they do over rocks.
+- **Nobody walks, jumps or is pushed across either,** and nothing is built on them. A jump or a push stops at the edge (`clearFlight` in `systems/geometry.ts`), though it still goes over rocks and Nodes. Shots and abilities go over both, as they do over rocks.
+- **Mountains hide what's behind them** (Peter, 31 Dec: so armies can hide there and surprise you). Sight stops at one, for both Teams and for a Camp's monsters, and the mountain itself is seen right through. Rivers, rocks and forests hide nothing. So nobody shoots over a mountain unless a teammate sees the other side. It's `shared/sight.ts`, asked only by `explore` and a monster's `notice`. What a Team knows of its home as a match begins isn't cut off by one.
 - **Resources:** a little of every kind on the home side. The larger Nodes lie beyond the river, up to twice the size, and one contested gold vein on each side is just past a crossing.
 - **38 to 44 Camps,** about 1.4 times as many as before on three times the ground, and 52 to 58 Nodes. Finds are 4 on each side at the start and 14 at most (`FINDS.onBigMaps`).
 - **A Team learns them tile by tile,** like Nodes (`Land`, ADR 0010). Where the crossings are is known only while a map is made (`surveyMap`): it isn't on the GameMap, so it can't be sent.
@@ -55,7 +56,7 @@
 - **The rules got quicker for it,** mostly searching for paths. In a match of six computer players a tick takes about 1.5 times as long as on the old map.
 - **Computer players attack with more at once when the Cores are far apart** (`AI.army.longWay`), up to 1.45 times. Whoever follows an attack now comes a minute or more behind it, and without this three of them couldn't break the base of one.
 - **Claude's choices, for Peter to check:** every number above, that jumps stop at them, and that a Core's own side has mountains too.
-- **Left for later, as agreed:** bridges, bushes, hills with bonuses, caves, changes to the fog, and mini-Cores. Computer players walk through the crossings but don't hold them.
+- **Left for later, as agreed:** bridges, bushes, hills with bonuses, caves, and mini-Cores. Computer players walk through the crossings but don't hold them.
 
 ### What strict Roles built
 
@@ -154,11 +155,12 @@ Agreed by Peter, 31 Dec, on `demigod-heroes`: with Roles the Hero is a raid boss
 | Hero | Health and damage, times | Level 1 | Late | Mirror duel at Level 1, every ability landing (none) |
 |---|---|---|---|---|
 | Captain | 1.5, 1.3 | 9 | 28 | 15 s (24) |
-| Bulwark | 2, 1.3 | 9 | 25 | 33 s (26, as nobody uses Brace) |
+| Bulwark | 2, 1.3 | 9 | 25 | 89 s (62, as nobody uses Brace) |
 | Longshot | 1.65, 1.7 | 8 | 22 | 15 s (18) |
 | Mender | 1.6, 1.5 | 7 | 19 | 14 s (28) |
 | Tinker | 1.6, 1.4, and its turrets 1.2, 1.5 | 7 | 16 | 18 s (21) |
 
+- **The Bulwark is a tank** (Peter, 31 Dec): it has no extra damage against Heroes (`toHeroes` 1 and 1, from 2.4 and 2.6), so it does 29 a second to a Captain's 47 and wins by outlasting. Between plain players at Level 1 it beats a Captain with 14% of its health left after 31 seconds (64% after 12 before), and loses by a hair if nobody uses abilities. It still beats a Longshot, Mender or Tinker that stands still, in 20 to 45 seconds. A really good Bulwark must not match a really good Captain's damage. A taunt that works on Heroes, and abilities that use the terrain, are for later.
 - **15% faster** (`speed`).
 - **Each Level adds less than in today's game** (`eachLevel`: 4% health and 3% damage, for 8 and 7), and **abilities and bursts are shared out over a crowd** (`crowd`: past 3 army Units hit at once, all together lose no more than 3 would). Without these a late Hero beat 60 and more, as it did before any of this: one Meteor emptied the field.
 - **Hero against Hero** has its own share for each hero, `toHeroes`, for attacks and abilities. Late, a Hero that lands everything kills a Longshot in 5 to 8 seconds.
@@ -552,6 +554,7 @@ Of the 13 found in phase 2's review, 1, 3, 5 to 12 were fixed while finishing th
 
 - A Tinker's Turret in a gap one tile wide beside a building shuts it, and Units sent that way wait there (34 seconds in one AI match, 31 Dec).
 - An Archer sent past a Camp with attack-move can go back and forth with its Brute for minutes: it steps up and shoots, the Brute chases, gives up, goes home and heals (seen 31 Dec, on open ground).
+- In even 3v3 matches between computer players, the armies on map 3 meet halfway and hardly ever get past that. On maps 1 and 2 they march into the other base (seen 31 Dec).
 - Three computer players against one never broke its base on map 4 of the 3v3 size (three on Team 1, 45 minutes, seen 31 Dec). They built nearly only Archers and Grunts, no siege engines, and attacked in parts against five Towers and a Cannon Tower. They won on the nine other maps tried, in 5 to 23 minutes.
 - **PvP polish**, permanent hosting and security. Basic multiplayer comes straight after the rebuild.
 

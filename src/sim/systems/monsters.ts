@@ -8,6 +8,7 @@ import { BODY_KINDS, bodyOf, type BodyKind } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { standingSpot } from '../map/paths.ts'
 import { worldSize } from '../map/shape.ts'
+import { clearBetween } from '../shared/sight.ts'
 import { grownBy, guardTimes } from '../shared/strength.ts'
 import { addBody, type Body, type CampState, type Entity, type World } from '../world.ts'
 import { fight } from './behavior.ts'
@@ -171,6 +172,8 @@ function notice(world: World, monster: Body, forward: number): Entity | null {
     const gap = gapTo(world.map, monster, other)
     if (gap > bestGap + SAME || gap >= near) continue
     if (best && gap >= bestGap - SAME && !wins(other, best, forward)) continue
+    // it can't see through a mountain either
+    if (!clearBetween(world.map, monster, other)) continue
     best = other
     bestGap = gap
   }

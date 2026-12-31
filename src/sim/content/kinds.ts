@@ -1,7 +1,7 @@
 // What each kind of thing is. Rules look stats up here by kind, so a new one is a line here and not an edit to every rule.
 //
 //   speed     pixels a second
-//   sight     a radius in pixels that nothing blocks
+//   sight     a radius in pixels that only mountains block
 //   reach     how far it hits: from a body's centre, or a building's, to the edge of what it hits
 //   cooldown  seconds between hits
 //   splash    others this near the target take part of the hit
