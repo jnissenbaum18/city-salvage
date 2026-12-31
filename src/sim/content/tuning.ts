@@ -115,9 +115,13 @@ export const TUNING = {
     /** Others this near join in. */
     packWithin: 90,
     leash: 300,
-    /** It gives up on a target this far from its spot. */
-    giveUp: 360,
+    /** While it's being hit, or has someone in reach, it follows this far, or Archers stepping back would lead it off and then shoot it in the back. */
+    leashFighting: 520,
+    /** It gives up on a target this much further from its spot than it may go itself. */
+    giveUpBeyond: 60,
     homeWithin: 12,
+    /** On its way home it hits whoever has stood in its way for this long. */
+    blockedFor: 0.3,
     walkingHomeHeal: 0.2,
     restHeal: 0.06,
     restAfter: 5,

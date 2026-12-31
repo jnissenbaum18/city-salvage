@@ -129,7 +129,8 @@ function formUp(members: readonly Member[], to: Point, from: Point | undefined, 
   const places: Point[] = members.map(() => middle)
   const thick = lines.map(({ line }) => Math.max(...line.map(({ radius }) => radius)))
   const deeps = lines.map(({ line }) => line.reduce((sum, { deep }) => sum + deep, 0) / line.length)
-  const back = (i: number): number => (i ? thick[i - 1]! + thick[i]! + Math.max((deeps[i - 1]! + deeps[i]!) / 2, elbows(ahead)) : 0)
+  const gaps = lines.map(({ line }, i) => i && line[0]!.row !== 'front' && lines[i - 1]!.line[0]!.row === 'front' ? line.reduce((sum, { behind }) => sum + behind, 0) / line.length : 0)
+  const back = (i: number): number => (i ? thick[i - 1]! + thick[i]! + Math.max(gaps[i]!, (deeps[i - 1]! + deeps[i]!) / 2, elbows(ahead)) : 0)
   const depth = lines.reduce((sum, _, i) => sum + back(i), 0)
   let behind = drawn ? 0 : -depth / 2
   const given: Given[] = []

@@ -8,6 +8,8 @@ export type Spacing = {
   /** Between one and the next in a row, and between rows. */
   space: number
   deep: number
+  /** Between the last row of tough Units and the first of whoever stands behind them, out of reach of who fights in front. */
+  behind: number
   /** Along a longer line than they need, they spread out to this and no further. */
   widest: number
   /** Without a line, how many times as wide as it's deep, about. */
@@ -26,9 +28,9 @@ export type FormationEffects = {
 }
 
 export const FORMATIONS = {
-  wide: { spacing: { space: 12, deep: 16, widest: 70, wide: 2.2 }, effects: { shootersRate: 1.15 } },
-  tight: { spacing: { space: 5, deep: 8, widest: 5, wide: 1.2 }, effects: { takesClose: 0.8, takesAfar: 0.8, speed: 0.75 } },
-  loose: { spacing: { space: 30, deep: 34, widest: 70, wide: 1.6 }, effects: { speed: 1.1, takesClose: 1.15 } },
+  wide: { spacing: { space: 12, deep: 16, behind: 80, widest: 70, wide: 2.2 }, effects: { shootersRate: 1.15 } },
+  tight: { spacing: { space: 5, deep: 8, behind: 45, widest: 5, wide: 1.2 }, effects: { takesClose: 0.8, takesAfar: 0.8, speed: 0.75 } },
+  loose: { spacing: { space: 30, deep: 34, behind: 85, widest: 70, wide: 1.6 }, effects: { speed: 1.1, takesClose: 1.15 } },
 } as const satisfies Record<FormationKind, { spacing: Spacing; effects: FormationEffects }>
 
 export const FORMATION_KINDS = Object.keys(FORMATIONS) as FormationKind[]

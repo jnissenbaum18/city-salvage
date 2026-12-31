@@ -197,7 +197,7 @@ export function createHud({ controls, selection, send, again, lobby, changed, lo
       tipped(tile('point', () => {
         controls.toggleTree()
         changed()
-      }, sign('plus')), me.picks.length ? 'New talent' : 'Choose your first talent', () => [
+      }, sign('plus'), el('span', 'left', String(points))), me.picks.length ? 'New talent' : 'Choose your first talent', () => [
         el('span', '', me.picks.length || me.role ? `${points} point${points > 1 ? 's' : ''} to spend` : 'Engineer unlocks factories. Army and Hero help you fight'),
         doing('Click or Tab'),
       ]),

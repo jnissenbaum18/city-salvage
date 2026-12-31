@@ -45,7 +45,7 @@ export const combat: Scenarios = {
     const { world, match } = field()
     const it = champion(world, 0)
     put(it, MIDDLE)
-    const victim = add(world, 'grunt', 1, at(100))
+    const victim = add(world, 'grunt', 1, at(60))
     victim.maxHealth = victim.health = 1000
     calm(victim)
     match.tick()
@@ -421,7 +421,7 @@ export const combat: Scenarios = {
     put(it, MIDDLE)
     it.health = 100
     it.hitAt = 0
-    const victim = add(world, 'grunt', 1, at(100))
+    const victim = add(world, 'grunt', 1, at(60))
     calm(victim)
     victim.maxHealth = victim.health = 1000
     match.send(BLUE, { type: 'cast', slot: 'r', to: MIDDLE })
@@ -438,8 +438,8 @@ export const combat: Scenarios = {
     put(out, MIDDLE)
     out.health = 100
     run(match, 1)
-    near('at home, 8% a second', home.health - 100, 620 * 0.08, 0.01)
-    near('away, 1% a second', out.health - 100, 620 * 0.01, 0.01)
+    near('at home, 8% a second', home.health - 100, BODIES.champion.health * 0.08, 0.01)
+    near('away, 1% a second', out.health - 100, BODIES.champion.health * 0.01, 0.01)
   },
 
   'a Champion that falls comes back at its Core, later as the match goes on': () => {
@@ -483,6 +483,51 @@ export const combat: Scenarios = {
     put(it, at(-100))
     run(match, 0.5)
     same('both', [a.target, b.target], [it.id, it.id])
+  },
+
+  'nobody shoves an enemy who stands still: a big monster fights its way through': () => {
+    const { world, match } = field()
+    const wall = [-1, 0, 1].map((i) => add(world, 'grunt', 0, at(60, i * 32)))
+    for (const it of wall) {
+      calm(it)
+      it.maxHealth = it.health = 1e6
+      it.task = { do: 'hold' }
+      it.post = { x: it.x, y: it.y }
+    }
+    const before = wall.map(({ x, y }) => ({ x, y }))
+    const archer = add(world, 'archer', 0, at(170))
+    calm(archer)
+    const brute = add(world, 'brute', null, MIDDLE)
+    brute.target = archer.id
+    let furthest = 0
+    for (let i = 0; i < 5 * TICKS_PER_SECOND; i++) {
+      match.tick()
+      wall.forEach((it, n) => { furthest = Math.max(furthest, away(it, before[n]!)) })
+    }
+    check(`pushed no more than ${furthest.toFixed(1)}`, furthest < 3)
+    check('it hits who is in the way', wall.some((it) => it.health < it.maxHealth))
+    same('and not the one behind', archer.health, archer.maxHealth)
+  },
+
+  'Archers stepping back lead a monster on, and it never turns back and forth between them and home': () => {
+    const { world, match } = field()
+    const brute = add(world, 'brute', null, MIDDLE)
+    brute.maxHealth = brute.health = 1e5
+    const archers = [-1, 0, 1].map((i) => add(world, 'archer', 0, at(-170, i * 32)))
+    for (const it of archers) it.task = { do: 'attack', target: brute.id }
+    let turns = 0
+    let home = false
+    let furthest = 0
+    for (let i = 0; i < 15 * TICKS_PER_SECOND; i++) {
+      match.tick()
+      const now = brute.errand === 'home'
+      if (now && !home) turns++
+      home = now
+      furthest = Math.max(furthest, away(brute, MIDDLE))
+    }
+    check(`it comes ${Math.round(furthest)} after them`, furthest > TUNING.monsters.leash)
+    check('and no further than it may', furthest <= TUNING.monsters.leashFighting + 5)
+    check(`${turns} turns`, turns <= 1)
   },
 
   'a monster gives up past its leash, walks home and heals': () => {

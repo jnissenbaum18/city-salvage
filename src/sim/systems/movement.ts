@@ -119,7 +119,7 @@ function apart(world: World, a: Body, b: Body): number {
 
 /**
  * Overlapping bodies push each other apart, a little sideways too so that head-on walkers get past. The bigger
- * moves less. Every push is worked out before any is made, so the order bodies are listed in changes nothing.
+ * moves less, but nobody shoves an enemy that stands its ground. Every push is worked out before any is made, so the order bodies are listed in changes nothing.
  */
 function separate(world: World, bodies: Body[]): void {
   const radii = bodies.map((body) => bodyOf(body.kind).radius)
@@ -151,6 +151,13 @@ function passEachOther(a: Body, b: Body): boolean {
   return !!toA && !!toB && (toA.x - a.x) * (toB.x - b.x) + (toA.y - a.y) * (toB.y - b.y) < 0
 }
 
+/**
+ * Whether the first is walking into an enemy that stands still: it gets no further, and has to go round or fight. Only
+ * abilities shove anyone out of the way, and a Breakthrough is one.
+ */
+const blockedBy = (walker: Body, other: Body, tick: number): boolean =>
+  (walker.team === null || walker.team !== other.team) && walker.path.length > 0 && other.path.length === 0 && walker.under.breakthrough <= tick
+
 /** Whether the first is on its way, not after an enemy, and the other stands still. Its elbow room would close the way past between it and a wall. */
 const goesPast = (walker: Body, other: Body): boolean => walker.path.length > 0 && walker.errand !== 'chase' && other.path.length === 0
 
@@ -180,7 +187,7 @@ function pushApart(world: World, bodies: readonly Body[], radii: readonly number
     if (away >= room) continue
     const ux = away > 0.01 ? dx / away : apart(world, a, b)
     const uy = away > 0.01 ? dy / away : 0
-    const forA = (rb * rb) / (ra * ra + rb * rb)
+    const forA = blockedBy(a, b, world.tick) ? 1 : blockedBy(b, a, world.tick) ? 0 : (rb * rb) / (ra * ra + rb * rb)
     const aside = sideways ? TUNING.pushSideways : 0
     const x = (room - away) * (ux + uy * aside)
     const y = (room - away) * (uy - ux * aside)

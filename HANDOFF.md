@@ -5,7 +5,7 @@
 **Everything finished by 30 Dec is in `main`.** That's the first four parts of the 3v3 demo, listed under [Done](#done): the Hero's items, Relics, army upgrades, formations, a map that starts black, solid terrain, dev mode and Invite friends. Peter approved the merge on 30 Dec. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
 1. **Start from `main`.** The fourth part of the 3v3 demo is the newest thing in it: the Army player's abilities on Q, W, E and R (ticket 66), finds on the map (ticket 38), and 20 Levels with both talents of a row for 3v3 Roles. Peter has played it. The Captain is drawn from a 3D model. **Not in it yet, on `dev-in-game` for Peter to play:** Relics in chests, AI teammates that answer requests for gold and defense (ticket 40), and ten sound effects Peter picked. **Music is on hold until Peter restarts it** ([ticket 83](https://github.com/jnissenbaum18/city-salvage/issues/83)). **Towers are James's to decide** ([ticket 42](https://github.com/jnissenbaum18/city-salvage/issues/42)) and work as in today's game. **Still open:** a whole match over the internet through Invite friends.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (880, about five to twenty minutes). Needs Node 22.18 or later.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (883, about five to twenty minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`, then http://localhost:8080. **To play with someone else,** press Invite friends in the Lobby for a link that works over the internet, or use `npm run host` on the same network. **To set up any situation:** Esc, Menu, Dev mode. Everyone in the match can use it.
 4. **Next: the 3v3 demo, one Role each.** Peter and James played together over the internet on 29 Dec, had a great time, and agreed on this. **Read [the plan](docs/feedback/2026-12-29-3v3-demo-plan.md), then take a ticket from [the milestone](https://github.com/jnissenbaum18/city-salvage/milestone/1)** that's assigned to the person you work for and isn't blocked. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
@@ -109,6 +109,19 @@ Peter picked ten, 31 Dec, on `picked-sounds`: "some of these are not perfect or 
 - **Ten are files** in `src/client/sounds/`, made in code by `art/sounds/make_effects.py`, which also makes the versions Peter didn't pick. The small ones (a cast, a refusal, a request, the big monster) are still made in the browser.
 - **What's heard when** is `client/heard.ts`, over two Views. How loud each is, and how soon it may play again, is `FILES` in `client/sound.ts`.
 - **Claude's calls, for Peter to check:** building, training, gold and Levels are heard for your own only. Gold is heard from 8 at once, so mines are silent and kills aren't. Fights, explosions and chests are heard only on screen. Monsters hitting up close sound like swords, and Towers and the Core like arrows. A Champion under attack keeps the old small alarm, as "base under attack" would be wrong.
+
+### Peter's playtest of 31 Dec
+
+On `playtest-31-dec`. Peter played the Army, then the Hero. Fixed:
+
+- **Monsters see a fight through.** One gave up once whoever it chased was 360 pixels from its spot, so Archers stepping back made it turn round 80 times and more in 40 seconds. While it's being hit or has someone in reach it now goes `leashFighting` far, and past that it goes all the way home. It hits whoever stands in its way.
+- **Nobody shoves an enemy who stands still** (`blockedBy` in `systems/movement.ts`), monsters, Units and Champions alike. They go round or fight. Only abilities push.
+- **Shooters stand well behind the front row:** `behind` in `content/formations.ts`, 45 to 85 pixels between edges, where it was 8 to 34.
+- **The Captain hits up close:** a reach of 62, as the Bulwark's, for 125. Health 740 for 620, or the first wave kills it. James was asked about this in [ticket 82](https://github.com/jnissenbaum18/city-salvage/issues/82), number 4.
+- **One ring round your own Champion,** a number on the plus for talent points, and buttons in the Lobby that light up under the pointer.
+- **The ten sounds are about three times as loud.** Peter hadn't noticed them.
+
+Peter also said: Alt-click requests feel good, collecting Relics and crates is rewarding, bases feel better with resources spread out, and the bigger map is all right for now but probably still too small. **Wanted, not decided yet:** the Hero as a demigod that takes a good part of an army to bring down, talent trees that differ more between heroes, and the Team level on the screen. Towers feel strong enough that the Hero isn't needed for defense: that's James's.
 
 ### What finds built
 

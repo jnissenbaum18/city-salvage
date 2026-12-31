@@ -19,16 +19,16 @@ export type MadeName = keyof typeof NOISES
 
 /** How loud, the same one again no sooner, and how far its pitch strays, so that many in a row don't sound like a machine. */
 const FILES: Record<Recorded, { loud: number; apartMs: number; strays?: number }> = {
-  sword: { loud: 0.14, apartMs: 110, strays: 0.08 },
-  arrow: { loud: 0.14, apartMs: 110, strays: 0.08 },
-  explosion: { loud: 0.3, apartMs: 250, strays: 0.05 },
-  building: { loud: 0.3, apartMs: 150 },
-  trained: { loud: 0.3, apartMs: 400 },
-  gold: { loud: 0.25, apartMs: 600 },
-  level: { loud: 0.45, apartMs: 1000 },
-  chest: { loud: 0.4, apartMs: 1000 },
-  wave: { loud: 0.45, apartMs: 2000 },
-  attack: { loud: 0.35, apartMs: 1500 },
+  sword: { loud: 0.5, apartMs: 110, strays: 0.08 },
+  arrow: { loud: 0.6, apartMs: 110, strays: 0.08 },
+  explosion: { loud: 0.75, apartMs: 250, strays: 0.05 },
+  building: { loud: 0.8, apartMs: 150 },
+  trained: { loud: 0.9, apartMs: 400 },
+  gold: { loud: 0.6, apartMs: 600 },
+  level: { loud: 0.95, apartMs: 1000 },
+  chest: { loud: 0.95, apartMs: 1000 },
+  wave: { loud: 0.95, apartMs: 2000 },
+  attack: { loud: 0.9, apartMs: 1500 },
 }
 
 /** The same made-up noise again no sooner. */
@@ -39,11 +39,15 @@ export function createSound(settings: SettingsStore) {
   let audio: AudioContext | null = null
   let before: View | null = null
   const last = new Map<Heard, number>()
-  const files = new Map<Recorded, AudioBuffer>()
+  const recorded = new Map<Recorded, AudioBuffer>()
+  let files: DynamicsCompressorNode | null = null
   // a browser allows sound only after a press
   const wake = (): void => {
     if (!audio) {
       audio = new AudioContext()
+      // holds a big fight down, so that many at once don't crackle
+      files = audio.createDynamicsCompressor()
+      files.connect(audio.destination)
       for (const name of RECORDED) void load(audio, name)
     }
     void audio.resume().catch(() => {})
@@ -56,7 +60,7 @@ export function createSound(settings: SettingsStore) {
     try {
       const answer = await fetch(`/sounds/${name}.mp3`)
       if (!answer.ok) throw new Error(`${answer.status}`)
-      files.set(name, await audio.decodeAudioData(await answer.arrayBuffer()))
+      recorded.set(name, await audio.decodeAudioData(await answer.arrayBuffer()))
     } catch (error) {
       console.warn(`No sound for ${name}:`, error)
     }
@@ -68,15 +72,15 @@ export function createSound(settings: SettingsStore) {
     if (now - (last.get(name) ?? -Infinity) < (isFile(name) ? FILES[name].apartMs : APART_MS)) return
     last.set(name, now)
     if (!isFile(name)) return sound(NOISES[name])
-    const buffer = files.get(name)
-    if (!buffer) return
+    const buffer = recorded.get(name)
+    if (!buffer || !files) return
     const { loud, strays = 0 } = FILES[name]
     const voice = audio.createBufferSource()
     const volume = audio.createGain()
     voice.buffer = buffer
     voice.playbackRate.value = 1 + (Math.random() * 2 - 1) * strays
     volume.gain.value = loud
-    voice.connect(volume).connect(audio.destination)
+    voice.connect(volume).connect(files)
     voice.start()
   }
 

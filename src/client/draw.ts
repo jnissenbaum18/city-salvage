@@ -146,8 +146,10 @@ export function drawMatch(g: G, scene: Scene): void {
       if (entity.hasted) square(g, at, (stats.size * map.tile) / 2, '#ff9d3c')
       continue
     }
-    if (selection.has(entity.id)) ring(g, at, stats.radius + 5, '#6dff9c')
-    if (stats.role === 'champion') ring(g, at, stats.radius + 8, entity.id === view.you.champion ? '#ffe27a' : sideLook(entity.team).color)
+    // your own Champion has one ring, whether it's picked or not
+    const yours = entity.id === view.you.champion
+    if (selection.has(entity.id) && !yours) ring(g, at, stats.radius + 5, '#6dff9c')
+    if (stats.role === 'champion') ring(g, at, stats.radius + 8, yours ? (selection.has(entity.id) || known.me.role ? '#ffe27a' : 'rgba(255,226,122,.45)') : sideLook(entity.team).color)
     for (const gear of entity.gear ?? []) {
       const burns = effectIn(gear, 'ring')
       if (burns) ring(g, at, burns.radius, GEAR_PICTURES[gear].color)

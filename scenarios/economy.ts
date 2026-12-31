@@ -154,7 +154,7 @@ export const economy: Scenarios = {
     const hero = champion(it.world, 0)
     it.learn(0, 'brawler', 'sharpshooter')
     near('health', maxHealthOf(it.world, hero), 620 * 1.2, 1e-6)
-    near('reach', reachOf(it.world, hero), 125 + 85, 1e-6)
+    near('reach', reachOf(it.world, hero), 62 + 85, 1e-6)
     near('damage', damageOf(it.world, hero), 24 * 1.1, 1e-6)
   },
 

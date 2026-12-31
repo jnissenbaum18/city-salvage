@@ -195,6 +195,20 @@ export const formations: Scenarios = {
     check('again', units.every((unit) => inFormation(world, unit)))
   },
 
+  'shooters stand well behind whoever fights in front, and still reach what those are fighting': () => {
+    for (const formation of ['wide', 'tight', 'loose'] as const) {
+      const { world, match, run, form } = field()
+      const units = crowd(world, 0, at(-400), 12, ['grunt', 'archer'])
+      form(units, formation)
+      match.send(BLUE, { type: 'attackMove', to: at(200), units: ids(units) })
+      run(14)
+      const those = (kind: BodyKind) => units.filter((unit) => unit.kind === kind).map(({ x }) => x)
+      const gap = Math.min(...those('grunt')) - Math.max(...those('archer'))
+      check(`${formation}: ${Math.round(gap)} behind`, gap > (formation === 'tight' ? 55 : 85))
+      check(`${formation}: the first row of them reaches past the front`, gap + bodyOf('grunt').attack!.reach < bodyOf('archer').attack!.reach)
+    }
+  },
+
   'pulled apart in a fight they keep it a little longer, and then lose it': () => {
     const { world, run } = field()
     const units = crowd(world, 0, MIDDLE, 6)
@@ -215,7 +229,7 @@ export const formations: Scenarios = {
         const units = kinds.map((kind, i) => addBody(world, kind, 0, BLUE, at(-700 + (i % 2) * 40, i * 40 - 100)))
         form(units, undefined, together)
         match.send(BLUE, { type, to: at(700), units: ids(units) })
-        run(5)
+        run(together ? 8 : 5) // by then the rows have formed, with the shooters well back
         const from = units.map(({ x }) => x)
         run(3)
         return new Map(units.map((unit, i) => [unit.kind, (unit.x - from[i]!) / 3]))
@@ -317,8 +331,8 @@ export const formations: Scenarios = {
     form(units, 'tight')
     run(4)
     check('holding', units.every((unit) => unit.task.do === 'hold'))
-    check('closer', units.every((a) => units.some((b) => a !== b && away(a, b) < 34)))
-    near('where they were', units.reduce((sum, { x }) => sum + x, 0) / 12, middle / 12, 20)
+    check('closer', units.every((a) => units.some((b) => a !== b && away(a, b) < 40)))
+    near('where they were', units.reduce((sum, { x }) => sum + x, 0) / 12, middle / 12, 25)
   },
 
   'whoever is fighting goes on fighting': () => {

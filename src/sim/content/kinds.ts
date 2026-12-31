@@ -95,8 +95,8 @@ export type BuildingStats = Common & {
 
 export const BODIES = {
   champion: {
-    shape: 'body', role: 'champion', name: 'Captain', health: 620, speed: 128, radius: 13, sight: 330, value: 150,
-    attack: { damage: 24, cooldown: 0.8, reach: 125, againstBuildings: 0.7, against: { catapult: 1.5, trebuchet: 1.5 } },
+    shape: 'body', role: 'champion', name: 'Captain', health: 740, speed: 128, radius: 13, sight: 330, value: 150,
+    attack: { damage: 24, cooldown: 0.8, reach: 62, againstBuildings: 0.7, against: { catapult: 1.5, trebuchet: 1.5 } },
   },
   bulwark: {
     shape: 'body', role: 'champion', name: 'Bulwark', health: 880, speed: 118, radius: 15, sight: 330, value: 150,

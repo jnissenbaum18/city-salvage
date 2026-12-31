@@ -10,7 +10,7 @@ import { standingSpot } from '../map/paths.ts'
 import { worldSize } from '../map/shape.ts'
 import { addBody, type Body, type CampState, type Entity, type World } from '../world.ts'
 import { fight } from './behavior.ts'
-import { seconds } from './combat.ts'
+import { inReach, seconds, strike } from './combat.ts'
 import { gapTo, SAME, wins } from './geometry.ts'
 import { freeRelic } from './relics.ts'
 import { middleOf } from './stats.ts'
@@ -83,7 +83,9 @@ function guard(world: World, monster: Body, forward: number, trips: Trip[]): voi
   }
 
   const big = monster.id === world.bigMonster.id
-  const leash = big ? TUNING.bigMonster.leash : RULES.leash
+  const close = inTheWay(world, monster, forward)
+  const fighting = close !== null || world.tick - monster.hitAt < ticks(RULES.hitWithin)
+  const leash = big ? TUNING.bigMonster.leash : fighting ? RULES.leashFighting : RULES.leash
   if (away > leash && !monster.retreating) {
     monster.retreating = true
     monster.target = null
@@ -91,6 +93,8 @@ function guard(world: World, monster: Body, forward: number, trips: Trip[]): voi
   }
   if (monster.retreating) {
     heal(RULES.walkingHomeHeal)
+    // nobody lets it through, so it fights its way
+    if (close && monster.heldUp > RULES.blockedFor) strike(world, monster, close)
     if (away > RULES.homeWithin) goHome()
     else {
       monster.retreating = false
@@ -101,11 +105,19 @@ function guard(world: World, monster: Body, forward: number, trips: Trip[]): voi
 
   if (monster.tauntUntil > world.tick && monster.tauntedBy !== null && world.entities.has(monster.tauntedBy)) monster.target = monster.tauntedBy
   let target = monster.target === null ? undefined : world.entities.get(monster.target)
-  if (target && distance(target, monster.post) > RULES.giveUp + leash - RULES.leash) target = undefined
+  if (target && distance(target, monster.post) > leash + RULES.giveUpBeyond) {
+    // all the way, or it would turn round again at the next hit
+    monster.retreating = true
+    monster.target = null
+    monster.searchAt = 0
+    return
+  }
   if (!target && world.tick >= monster.lookAt) {
     monster.lookAt = world.tick + ticks(TUNING.fight.lookEvery)
     target = notice(world, monster, forward) ?? undefined
   }
+  // whoever stands between it and that one, unless it has to fight that one
+  if (target && close && monster.tauntUntil <= world.tick && !inReach(world, monster, target)) target = close
   monster.target = target?.id ?? null
   if (target) {
     fight(world, monster, target, trips)
@@ -115,6 +127,20 @@ function guard(world: World, monster: Body, forward: number, trips: Trip[]): voi
   if (away > RULES.homeWithin) goHome()
   else if (monster.errand) halt(monster)
   if (world.tick - monster.hitAt > ticks(RULES.restAfter)) heal(RULES.restHeal)
+}
+
+/** The nearest it can hit from where it stands. */
+function inTheWay(world: World, monster: Body, forward: number): Body | null {
+  let best: Body | null = null
+  let bestGap = Infinity
+  for (const other of world.entities.values()) {
+    if (other.shape !== 'body' || other.team === null || !inReach(world, monster, other)) continue
+    const gap = gapTo(world.map, monster, other)
+    if (gap > bestGap + SAME || (best && gap >= bestGap - SAME && !wins(other, best, forward))) continue
+    best = other
+    bestGap = gap
+  }
+  return best
 }
 
 function notice(world: World, monster: Body, forward: number): Entity | null {
