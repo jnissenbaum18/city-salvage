@@ -5,7 +5,7 @@
 **Everything finished by 30 Dec is in `main`.** That's the first four parts of the 3v3 demo, listed under [Done](#done): the Hero's items, Relics, army upgrades, formations, a map that starts black, solid terrain, dev mode and Invite friends. Peter approved the merge on 30 Dec. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
 1. **Start from `main`.** The fourth part of the 3v3 demo is the newest thing in it: the Army player's abilities on Q, W, E and R (ticket 66), finds on the map (ticket 38), and 20 Levels with both talents of a row for 3v3 Roles. Peter has played it. The Captain is drawn from a 3D model. **Not in it yet, on `dev-in-game` for Peter to play:** Relics in chests, AI teammates that answer requests for gold and defense (ticket 40), and ten sound effects Peter picked. **Music is on hold until Peter restarts it** ([ticket 83](https://github.com/jnissenbaum18/city-salvage/issues/83)). **Towers are James's to decide** ([ticket 42](https://github.com/jnissenbaum18/city-salvage/issues/42)) and work as in today's game. **Still open:** a whole match over the internet through Invite friends.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (987, about five to twenty minutes). Needs Node 22.18 or later.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (988, about five to twenty minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`, then http://localhost:8080. **To play with someone else,** press Invite friends in the Lobby for a link that works over the internet, or use `npm run host` on the same network. **To set up any situation:** Esc, Menu, Dev mode. Everyone in the match can use it.
 4. **Next: the 3v3 demo, one Role each.** Peter and James played together over the internet on 29 Dec, had a great time, and agreed on this. **Read [the plan](docs/feedback/2026-12-29-3v3-demo-plan.md), then take a ticket from [the milestone](https://github.com/jnissenbaum18/city-salvage/milestone/1)** that's assigned to the person you work for and isn't blocked. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
@@ -209,7 +209,7 @@ Agreed by Peter, 31 Dec, on `demigod-heroes`: with Roles the Hero is a raid boss
 
 ### What the new look built
 
-James asked for it on 28 Dec after seeing a try: better looking, not high fidelity. Same Canvas 2D, same shapes, no art files. Since 30 Dec the Captain is the exception: [pictures of a 3D model](docs/character-models.md).
+James asked for it on 28 Dec after seeing a try: better looking, not high fidelity. Same Canvas 2D, same shapes, no art files. Since 30 Dec the Captain is the exception, and since 31 Dec the neutral monsters: [pictures of 3D models](docs/character-models.md).
 
 - **Light from the upper left, everywhere.** `client/paint.ts` shades the few shapes everything is made of. `client/land.ts` paints the ground once a match, in about a quarter of a second.
 - **Paint once, use again:** `client/stamps.ts`. A key has to say everything that changes how a picture looks. What moves on a building is a `Mover` in `building-shapes.ts`, drawn live on top, so keep those to a few small stamps.

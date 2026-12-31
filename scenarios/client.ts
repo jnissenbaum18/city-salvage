@@ -3,6 +3,8 @@ import { createControls } from '../src/client/controls.ts'
 import { ABILITY_ICONS } from '../src/client/ability-pictures.ts'
 import { troopsOf } from '../src/client/army-panel.ts'
 import { createMotion } from '../src/client/motion.ts'
+import { DIRECTIONS, MOMENTS, momentOf, newPose, rowFor } from '../src/client/monster-moments.ts'
+import { MONSTERS } from '../src/client/pictures/monsters-layout.ts'
 import { hammer, no } from '../src/client/order-options/cursors.ts'
 import { askedFor, createOrderMarks, ORDER_STYLES, orderStyle, USUAL_ORDERS } from '../src/client/order-options/index.ts'
 import { createSelection } from '../src/client/selection.ts'
@@ -720,5 +722,19 @@ export const client: Scenarios = {
       check(`${chosen} is heard, or is Quiet`, noises > 0 || style.name === 'Quiet')
     })
     same('asked for in the address', ['?orders=3', '?orders=0', '?orders=9', '?orders=x', ''].map(askedFor), [3, null, null, null, null])
+  },
+  "a monster's attack is seen coming"() {
+    const pose = newPose(0, 0)
+    const at = (now: number): number => momentOf(pose, now, 40, 1000)
+    check('it stands until it fights', at(5000) < 4)
+    pose.struckAt = 10_000
+    same('a hit shows as it lands', [at(10_000), at(10_100)], [14, 15])
+    check('then it stands again', at(10_450) < 4)
+    same('before the next is due the claw goes up, and stays up', [at(10_600), at(10_800), at(11_000)], [12, 13, 13])
+    check('with no hit it comes down again', at(11_400) < 4)
+    pose.movedAt = 10_750
+    check('and a monster on its way somewhere only walks', at(10_800) >= 4 && at(10_800) < 12)
+    same('it turns once it is well past halfway to the next direction', [rowFor(-1, 0.3), rowFor(0, 0.45), rowFor(0, 0.5), rowFor(0, -0.5)], [0, 0, 1, 7])
+    for (const [kind, { cells }] of Object.entries(MONSTERS)) same(`${kind} has a picture for each`, cells.length, DIRECTIONS * MOMENTS)
   },
 }

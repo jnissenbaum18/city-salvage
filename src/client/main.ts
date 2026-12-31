@@ -26,6 +26,7 @@ import { createMenu } from './menu.ts'
 import { createPopover } from './popover.ts'
 import { createMapTips } from './map-tips.ts'
 import { createHeroPictures, loadHeroPictures } from './hero-pictures.ts'
+import { createMonsterPictures, loadMonsterPictures } from './monster-pictures.ts'
 import { createMotion } from './motion.ts'
 import { sword, useCursors } from './order-options/cursors.ts'
 import { askedFor, createOrderMarks } from './order-options/index.ts'
@@ -87,10 +88,12 @@ const send = (message: ToServer): void => {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
 }
 void loadHeroPictures()
+void loadMonsterPictures()
 const sharing = createSharing(find('menu'), find('link-news'), room, send)
 const updateLobby = createLobbyScreen(lobbyBox, send, sharing.inLobby)
 const effects = createEffects()
 const heroes = createHeroPictures()
+const monsters = createMonsterPictures()
 const selection = createSelection()
 const controls = createControls({
   known: () => known,
@@ -165,6 +168,7 @@ function connect(): void {
       }
       effects.add(state.view?.events ?? [], viewAt)
       heroes.notice(state.view, viewAt)
+      monsters.notice(state.view, viewAt)
       effects.noticeUpgrades(state.view, viewAt)
       // home by recall: look there too
       if (state.view && recallReady !== null && state.view.you.recallReady > recallReady) findHome()
@@ -349,7 +353,7 @@ function frame(now: number): void {
   const pointed = mode ? (mode.aim === 'attackMove' ? sword() : '') : orders.style().cursor(meaning)
   if (pointed !== cursor) canvas.style.cursor = cursor = pointed
   const scene: Scene = {
-    known, viewAt, land, fog, backdrop, camera, clear, motion, effects, heroes, selection, now,
+    known, viewAt, land, fog, backdrop, camera, clear, motion, effects, heroes, monsters, selection, now,
     mode: controls.mode(),
     orders,
     formed: controls.formed(),

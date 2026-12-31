@@ -30,6 +30,7 @@ import type { Ground } from './ground.ts'
 import { drawFormations, type Formed } from './formations.ts'
 import type { SelectionBox } from './input.ts'
 import { hasPictures, type HeroPictures } from './hero-pictures.ts'
+import { hasMonsterPictures, type MonsterPictures } from './monster-pictures.ts'
 import { GEAR_PICTURES } from './gear-pictures.ts'
 import { drawFinds, drawFindsOnMinimap } from './find-marks.ts'
 import { drawItem } from './item-shapes.ts'
@@ -64,6 +65,7 @@ export type Scene = {
   motion: Motion
   effects: Effects
   heroes: HeroPictures
+  monsters: MonsterPictures
   selection: Selection
   mode: Mode
   orders: OrderMarks
@@ -177,7 +179,7 @@ export function drawMatch(g: G, scene: Scene): void {
     if (nod) lean(g, at, nod)
     const pictured = hasPictures(entity.kind)
     if (!pictured && stats.attack && stats.role !== 'monster') weapon(g, at, nod?.angle ?? entity.facing, stats.role === 'champion')
-    const picture = (): void => pictured ? scene.heroes.draw(g, entity, at, ownerLook(view, entity.team, entity.owner), SLANT, now) : drawBody(g, entity.kind as BodyKind, ownerLook(view, entity.team, entity.owner), entity.tier, entity.marks, at.x, at.y * SLANT, entity.gear, entity.upgrades)
+    const picture = (): void => hasMonsterPictures(entity.kind) ? scene.monsters.draw(g, entity, at, SLANT, now) : pictured ? scene.heroes.draw(g, entity, at, ownerLook(view, entity.team, entity.owner), SLANT, now) : drawBody(g, entity.kind as BodyKind, ownerLook(view, entity.team, entity.owner), entity.tier, entity.marks, at.x, at.y * SLANT, entity.gear, entity.upgrades)
     picture()
     const lit = orders.flash(entity.id, now)
     if (lit) {
