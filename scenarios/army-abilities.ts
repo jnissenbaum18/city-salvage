@@ -475,6 +475,25 @@ export const armyAbilities: Scenarios = {
     check(`it used ${[...used].join(', ')}`, used.size >= 4 && !used.has('none'))
   },
 
+  'an AI Army uses its abilities on monsters as well': () => {
+    const world = openWorld(both())
+    const setup = both().map((player, i) => ({ ...player, ai: i === ARMY[0] }))
+    const used = new Set<string>()
+    const inner = matchFrom(world)
+    const player = world.players.get(ARMY[0] as PlayerId)!
+    const match = withComputers({ ...inner, send(id, order) {
+      if (order.type === 'cast' && id === player.id) used.add(player.abilities[order.slot] ?? 'none')
+      inner.send(id, order)
+    } }, setup, 'normal', 4)
+    const middle = { x: (world.map.width * world.map.tile) / 2, y: (world.map.height * world.map.tile) / 2 }
+    Object.assign(player.abilities, { r: 'volley' })
+    for (let i = 0; i < 12; i++) addBody(world, 'archer', 0, player.id, { x: middle.x - 130 + (i % 3) * 25, y: middle.y - 60 + Math.floor(i / 3) * 34 })
+    for (let i = 0; i < 6; i++) addBody(world, 'brute', null, null, { x: middle.x + 60 + (i % 2) * 34, y: middle.y - 40 + Math.floor(i / 2) * 34 })
+    tickVision(world)
+    for (let i = 0; i < ticks(8); i++) match.tick()
+    check(`it used ${[...used].join(', ')}`, used.has('volley'))
+  },
+
   'an AI Army steps out of a Volley it sees': () => {
     const world = openWorld(both())
     const setup = both().map((player, i) => ({ ...player, ai: i === ARMY[1] }))

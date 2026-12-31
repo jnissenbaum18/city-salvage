@@ -5,7 +5,7 @@ import { ITEM_NAMES } from '../content/items.ts'
 import { bodyOf, buildingOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { beltsThrough } from '../shared/belts.ts'
-import { askKey, canHelp, inAll, whyNotAsk, type Ask, type Need, type Purpose } from '../shared/requests.ts'
+import { answers, askKey, canHelp, inAll, whyNotAsk, type Ask, type Need, type Purpose } from '../shared/requests.ts'
 import type { LineWorld } from '../shared/routes.ts'
 import { centreOf, indexOf, tileUnder } from '../shared/tiles.ts'
 import { footprint, type Body, type Player, type Request, type Team, type World } from '../world.ts'
@@ -143,7 +143,7 @@ export function answer(world: World, player: Player, id: number, can: boolean): 
   const others = askers(request).filter((it) => it !== player.id)
   tell(world, others, `${player.name} ${can ? 'is on it' : "can't"}: ${named(world, team, request)}`, !can)
   if (request.onIt.length) return null
-  const could = [...world.players.values()].filter((it) => mayAnswer(request, it) && it.team === team.id && !it.ai && it.connected)
+  const could = [...world.players.values()].filter((it) => mayAnswer(request, it) && it.team === team.id && answers(it, request.need))
   if (could.every((it) => request.cant.includes(it.id))) end(team, request)
   return null
 }

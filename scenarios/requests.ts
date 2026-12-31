@@ -1,3 +1,4 @@
+import { withComputers } from '../src/ai/computers.ts'
 import { createCamera, lookAt, toScreen, useMap } from '../src/client/camera.ts'
 import { createControls } from '../src/client/controls.ts'
 import { createMotion } from '../src/client/motion.ts'
@@ -5,10 +6,11 @@ import { helpMarks } from '../src/client/request-marks.ts'
 import { askText, haveText, makesText, shownRequests } from '../src/client/requests.ts'
 import { createSelection } from '../src/client/selection.ts'
 import { parseToServer } from '../src/protocol.ts'
-import type { PlayerId } from '../src/sim/basics.ts'
+import { distance, ticks, type PlayerId, type Point } from '../src/sim/basics.ts'
 import { GOODS } from '../src/sim/content/items.ts'
 import { buildingOf, makerOf } from '../src/sim/content/kinds.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
+import { matchFrom } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
 import { beltsThrough } from '../src/sim/shared/belts.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
@@ -16,8 +18,8 @@ import { priced } from '../src/sim/shared/prices.ts'
 import { inAll, shortOf, stillToBuild, type Purpose } from '../src/sim/shared/requests.ts'
 import { centreOf, indexOf, type Dir } from '../src/sim/shared/tiles.ts'
 import { tickVision } from '../src/sim/systems/vision.ts'
-import { addBody } from '../src/sim/world.ts'
-import { champion, check, person, put, same, startServer, type Scenarios } from './harness.ts'
+import { addBody, createWorld, type PlayerSetup } from '../src/sim/world.ts'
+import { champion, check, noFinds, person, put, same, startServer, type Scenarios } from './harness.ts'
 import { yard } from './yard.ts'
 
 const RULES = TUNING.requests
@@ -55,7 +57,98 @@ function belts(it: ReturnType<typeof team>, dx: number, dy: number, count: numbe
   return Array.from({ length: count }, (_, i) => it.stand('belt', it.spot(dx + (dir === 0 ? i : 0), dy + (dir === 1 ? i : 0)), dir))
 }
 
+/** Peter with computer teammates, in a real match. With Roles: Hero, Army and Engineer, and Peter has the one named. */
+function withAi(peter: 'army' | 'hero' | null, seed = 2) {
+  const ai = (team: 0 | 1, role?: 'army' | 'hero' | 'engineer'): PlayerSetup => ({ name: 'Computer', team, ai: true, ...(role && { role }) })
+  const setup: PlayerSetup[] = peter === null
+    ? [person(0, 'Peter'), ai(0), ai(1)]
+    : [{ ...person(0, 'Peter'), role: peter }, ai(0, peter === 'army' ? 'hero' : 'army'), ai(0, 'engineer'), ai(1, 'hero'), ai(1, 'army'), ai(1, 'engineer')]
+  const world = createWorld(seed, setup)
+  noFinds(world)
+  const match = withComputers(matchFrom(world), setup, 'normal', seed)
+  const run = (seconds: number, until: () => boolean = () => false): boolean => {
+    for (let i = 0; i < ticks(seconds); i++) {
+      match.tick()
+      if (until()) return true
+    }
+    return false
+  }
+  run(2)
+  return {
+    world, match, run, ai: world.players.get(1 as PlayerId)!, peter: world.players.get(PETER as PlayerId)!,
+    ask: (order: Order) => match.send(PETER as PlayerId, order),
+    requests: () => world.teams[0].requests,
+    /** So far out from the Core toward the middle. */
+    out(away: number): Point {
+      const core = world.entities.get(world.teams[0].core)!
+      const middle = { x: (world.map.width * world.map.tile) / 2, y: (world.map.height * world.map.tile) / 2 }
+      const whole = distance(core, middle)
+      return { x: core.x + ((middle.x - core.x) * away) / whole, y: core.y + ((middle.y - core.y) * away) / whole }
+    },
+  }
+}
+
 export const requests: Scenarios = {
+  'a computer teammate gives gold, all that is missing if that is no more than half of what it has': () => {
+    for (const peter of ['army', 'hero', null] as const) {
+      const it = withAi(peter)
+      it.ai.gold = 400
+      it.peter.gold = 0
+      it.ask({ type: 'ask', need: 'gold', count: 100, for: null })
+      check(`${peter}: there is enough`, it.run(3, () => it.peter.gold >= 100))
+      it.run(0.1)
+      same('and it is met', it.requests().length, 0)
+    }
+  },
+
+  'one with too little gold gives a part once, and says it cannot do the rest': () => {
+    const it = withAi('army')
+    for (const { id } of it.world.players.values()) if (id !== PETER) it.world.players.get(id)!.gold = 100
+    it.peter.gold = 0
+    it.peter.told = []
+    it.ask({ type: 'ask', need: 'gold', count: 500, for: null })
+    it.run(3)
+    const gave = it.peter.told.filter(({ text }) => text.includes('gave you'))
+    check(`${gave.length} gifts from two teammates`, gave.length === 1 || gave.length === 2)
+    check('and never more than half', it.peter.gold <= 110)
+    check('it says so', it.peter.told.some(({ text }) => text.includes("can't")))
+    same('and nobody is left to ask', it.requests().length, 0)
+  },
+
+  'an AI Hero and an AI Army go where defense is asked for, stay until it is safe, and get back to work': () => {
+    for (const peter of ['army', 'hero'] as const) {
+      const it = withAi(peter)
+      const at = it.out(700)
+      const near = (): boolean => [...it.world.entities.values()].some((body) => body.shape === 'body' && body.owner === it.ai.id && distance(body, at) < RULES.defended.within)
+      check('nobody there yet', !near())
+      it.ask({ type: 'askDefense', to: at })
+      check('on it at once', it.run(2, () => it.requests()[0]?.onIt.includes(it.ai.id) === true))
+      check('somebody comes', it.run(40, near))
+      check('and it ends once it has been quiet', it.run(30, () => it.requests().length === 0))
+      const heard = it.peter.told.map(({ text }) => text)
+      check('nobody said no', !heard.some((text) => text.includes("can't")))
+    }
+  },
+
+  'a computer teammate with nobody to send says it cannot': () => {
+    const it = withAi('hero')
+    for (const body of [...it.world.entities.values()]) if (body.shape === 'body' && body.owner === it.ai.id) it.world.entities.delete(body.id)
+    it.peter.told = []
+    it.ask({ type: 'askDefense', to: it.out(700) })
+    check('gone', it.run(3, () => it.requests().length === 0))
+    check('and Peter is told', it.peter.told.some(({ text }) => text.includes("can't: defense")))
+  },
+
+  'computer teammates make no goods for anyone, and asking says so': () => {
+    const it = withAi('army')
+    for (const good of GOODS) it.world.teams[0].goods[good] = 0
+    it.peter.told = []
+    it.ask({ type: 'ask', need: 'iron', count: 15, for: null })
+    it.run(0.1)
+    same('no request', it.requests().length, 0)
+    check('said', it.peter.told.some(({ text }) => text.startsWith('Nobody to ask')))
+  },
+
   'asking for goods tells every teammate who needs what, how many and what for': () => {
     const it = team()
     it.blue.goods.iron = 4

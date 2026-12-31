@@ -30,16 +30,20 @@ type Person = { id: PlayerId; team: TeamId; ai: boolean; connected: boolean; rol
 export const canHelp = (role: Role | null, need: Need | null): boolean =>
   role === null || need === 'gold' || (need === null ? role !== 'engineer' : role === 'engineer')
 
-/** Who on their Team could answer them: everyone else, and with Roles whoever's job it is. Computer players don't answer yet. */
+/** Whether this one would answer. Computer players give gold and defend, but don't make goods for anyone yet. */
+export const answers = ({ ai, connected, role }: Pick<Person, 'ai' | 'connected' | 'role'>, need: Need | null): boolean =>
+  canHelp(role, need) && (ai ? need === null || need === 'gold' : connected)
+
+/** Who on their Team could answer them: everyone else, and with Roles whoever's job it is. */
 export const helpersOf = <P extends Person>(players: Iterable<P>, me: Person, need: Need | null): P[] =>
-  [...players].filter((it) => it.team === me.team && it.id !== me.id && !it.ai && it.connected && canHelp(it.role, need))
+  [...players].filter((it) => it.team === me.team && it.id !== me.id && answers(it, need))
 
 /** Why there's no point in asking, or null. */
 export function whyNotAsk(players: Iterable<Person>, me: Person, need: Need | null): string | null {
   const all = [...players]
   if (helpersOf(all, me, need).length) return null
   const others = all.filter((it) => it.team === me.team && it.id !== me.id)
-  return others.length && !others.some((it) => canHelp(it.role, need)) ? "That's your own job" : "Nobody to ask: computer teammates don't answer yet"
+  return others.length && !others.some((it) => canHelp(it.role, need)) ? "That's your own job" : 'Nobody to ask: computer teammates only help with gold and defense'
 }
 
 /** Two people who want the same building mean one of it. Anything else is each Player's own. */

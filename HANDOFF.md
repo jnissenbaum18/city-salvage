@@ -5,7 +5,7 @@
 **Everything finished by 30 Dec is in `main`.** That's the first three parts of the 3v3 demo, listed under [Done](#done): the Hero's items, Relics, army upgrades, formations, a map that starts black, solid terrain, dev mode and Invite friends. Peter approved the merge on 30 Dec. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
 1. **Start from `main`.** The third part of the 3v3 demo is the newest thing in it: **3v3 Roles** in the Lobby (tickets 26, 27 and 28), where only the Hero has a Champion and Builders are the Engineer's hands, bigger maps where most resources have to be found, the new Shop, and team requests. **Not in it yet, on `dev-in-game`:** the Army player's abilities on Q, W, E and R ([ticket 66](https://github.com/jnissenbaum18/city-salvage/issues/66)). Peter has approved how the buttons look. Also there: finds on the map ([ticket 38](https://github.com/jnissenbaum18/city-salvage/issues/38)), whose look Peter has yet to judge. **Towers are James's to decide** ([ticket 42](https://github.com/jnissenbaum18/city-salvage/issues/42)) and work as in today's game. **Still open:** a whole match over the internet through Invite friends.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (856, about five to twenty minutes). Needs Node 22.18 or later.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (862, about five to twenty minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`, then http://localhost:8080. **To play with someone else,** press Invite friends in the Lobby for a link that works over the internet, or use `npm run host` on the same network. **To set up any situation:** Esc, Menu, Dev mode. Everyone in the match can use it.
 4. **Next: the 3v3 demo, one Role each.** Peter and James played together over the internet on 29 Dec, had a great time, and agreed on this. **Read [the plan](docs/feedback/2026-12-29-3v3-demo-plan.md), then take a ticket from [the milestone](https://github.com/jnissenbaum18/city-salvage/milestone/1)** that's assigned to the person you work for and isn't blocked. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
@@ -53,7 +53,7 @@ Ticket 26, 30 Dec, on `strict-roles`, then 27 and 28 on `no-champion`, which sta
 - **With no Builders alive or in training, the next one is free** (`trainingPrice`).
 - **What says "your Champion" to an Engineer names their Builders:** `inWordsOf` in `shared/roles.ts`. Forward base is round any of them.
 - **AI:** an Engineer sends a Builder to see where it will build and what's near home (`src/ai/builders.ts`). It doesn't flee, or guard its Builders.
-- **Known, for tickets 32 and 40:** an AI Hero with four pieces of Gear and an AI Engineer with a finished factory pile up gold they've no use for, and don't give it away. AI doesn't answer Requests. Nobody can ask for a building, such as a House: Requests are for gold, goods and defense.
+- **Known, for tickets 32 and 40:** an AI Hero with four pieces of Gear and an AI Engineer with a finished factory pile up gold they've no use for, and don't give it away. AI answers Requests for gold and defense since 30 Dec, but not yet for goods, which is the Engineer's (ticket 32). Nobody can ask for a building, such as a House: Requests are for gold, goods and defense.
 
 ### What the Army's abilities built
 
@@ -70,7 +70,13 @@ Ticket 26, 30 Dec, on `strict-roles`, then 27 and 28 on `no-champion`, which sta
   - `mayHaveBoth` in `shared/talents.ts` says which rows are a choice of one.
   - All that can be had costs 27 for Army, 18 for Engineer and 16 for every hero, so an Engineer or a Hero ends with points to spare until their trees grow.
   - AI goes down its tree first, then buys what it left.
-- **AI** uses each in one plain situation (`src/ai/army-abilities.ts`), and steps out of a Volley it sees. It uses none against monsters.
+- **AI** uses each in one plain situation (`src/ai/army-abilities.ts`), and steps out of a Volley it sees. Since 30 Dec against monsters as well.
+
+### AI teammates that answer (ticket 40, 30 Dec, on `ai-teammates`)
+
+- `src/ai/requests.ts`. **Gold:** half of what it has at most, once for each request, and it says it can't do the rest. **Defense:** an AI Hero or Army says it's on it, goes there, and stays until the request ends. It says no with an army under 4 population, a hurt Champion, a real attack on its own Core elsewhere, or after 2 minutes of trying.
+- `answers` in `shared/requests.ts` says who would answer, for the server and the browser. Asking for goods with only computer teammates says that they help with gold and defense.
+- **Claude's choices:** all the numbers, in `AI.requests`.
 
 ### What team requests built
 
