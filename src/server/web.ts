@@ -34,12 +34,13 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 export const RUNNING = `hero-army-factory ${createHash('sha256').update(ROOT).digest('hex').slice(0, 16)}`
 
 // What a browser may fetch, and nothing else.
-const PUBLIC_FILES: Record<string, string> = { '/': 'src/client/index.html', '/client.js': 'dist/client.js' }
+const PUBLIC_FILES: Record<string, string> = { '/': 'src/client/index.html', '/client.js': 'dist/client.js', '/captain-figure.webp': 'src/client/pictures/captain-figure.webp', '/captain-team.webp': 'src/client/pictures/captain-team.webp' }
 const FILES: Record<string, string> = { ...PUBLIC_FILES, '/both': 'src/client/both.html', '/client.js.map': 'dist/client.js.map' }
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.map': 'application/json',
+  '.webp': 'image/webp',
 }
 
 export type Web = {

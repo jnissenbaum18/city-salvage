@@ -11,6 +11,7 @@ import type { Order } from '../sim/orders.ts'
 import { abilityOn, effectOf, holderOf, waitOf } from '../sim/shared/gear.ts'
 import { mayDo } from '../sim/shared/roles.ts'
 import { dealFor } from '../sim/shared/shop.ts'
+import { hasPictures } from './hero-pictures.ts'
 import { abilityPicture } from './ability-pictures.ts'
 import type { Controls } from './controls.ts'
 import { boostRow, matchupLines, numberRow } from './detail-rows.ts'
@@ -82,7 +83,7 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
       const xp = you.nextLevel === null ? 1 : you.xp / you.nextLevel
       const { name } = kindOf(me.hero)
 
-      showPortrait([me.hero, me.level, you.xp, back, controls.treeOpen(), look, isSimple()], () => {
+      showPortrait([me.hero, me.level, you.xp, back, controls.treeOpen(), look, isSimple(), hasPictures(me.hero)], () => {
         const level = el('b', 'level', el('i', '', String(me.level)))
         level.style.setProperty('--share', String(xp))
         const made = tile(`portrait ${back === null ? '' : 'down'}`, () => {
