@@ -89,7 +89,7 @@ Ticket 26, 30 Dec, on `strict-roles`, then 27 and 28 on `no-champion`, which sta
 [Ticket 38](https://github.com/jnissenbaum18/city-salvage/issues/38), on `map-finds`. Every number is in `content/finds.ts`.
 
 - **Crates of 15 goods** for Team storage: planks or iron, and steel or weapons from 10 minutes on. One pair in six is a **boost** instead: a third of its health back and 25% faster for 20 seconds. No gold and no XP.
-- A Champion stands still on one for a second, as with a Relic: both use `systems/grabbing.ts`. With Roles that's only the Hero.
+- A Champion stands still on one for a second (`systems/grabbing.ts`). Peter, 30 Dec: it stays this quick, and only Relics are in chests that take 3 seconds to open. With Roles that's only the Hero.
 - **Where:** three on each side at the start and one more on each every 3 minutes, unannounced, until ten lie there. The two of a pair are the same way from either Core and hold the same, where neither Team sees as they come.
 - **The big one,** 45 goods, lands near the middle every 6 minutes. Both Teams are told where 30 seconds before. It's 12 tiles from the exact middle, where the big monster stands, as far from either Core, and on the other side each time. One nobody took is gone when the next lands.
 - **Full storage:** what fits goes in and the rest stays in the crate. If nothing fits, it can't be taken.
