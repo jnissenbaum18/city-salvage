@@ -237,7 +237,9 @@ export function commandArmy(whole: Look): void {
   if (meet && !threat) waitForWave(look, strict ? behindTower(look, known.view.wave.coming!.from) : meet, resting)
 
   if (strict && !threat && !meet) {
-    const far = resting.filter((unit) => look.idle(unit) && distance(unit, known.view.you.rally) > AI.strictArmy.farOff)
+    // and nobody walks off from a fight
+    const fights = (unit: Seen): boolean => hasMonster(look, unit) || look.enemies.some((it) => distance(it, unit) < AI.strictArmy.wary)
+    const far = resting.filter((unit) => look.idle(unit) && distance(unit, known.view.you.rally) > AI.strictArmy.farOff && !fights(unit))
     if (far.length) send({ type: 'move', to: legTo(look, far[0]!, known.view.you.rally), units: far.map((unit) => unit.id) })
   }
 
