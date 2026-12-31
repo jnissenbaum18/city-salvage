@@ -29,12 +29,12 @@ export function giveGear(world: World, player: Player, gear: GearId, paid = 0): 
   return null
 }
 
-/** With the parts it holds. */
+/** With the parts it holds, and whatever part is missing bought along with it. */
 export function buyGear(world: World, player: Player, gear: GearId): string | null {
   const shopper = shopperOf(world, player)
   const why = whyNotGear(shopper, gear)
   if (why) return why
-  const { price, uses } = dealFor(player.gear, gear, shopper.opened, shopper.relics)
+  const { price, uses } = dealFor(player.gear, gear, shopper.opened)
   const before = uses.reduce((sum, at) => sum + player.gear[at]!.paid, 0)
   pay(world, player, price)
   player.gear = player.gear.filter((_, at) => !uses.includes(at))

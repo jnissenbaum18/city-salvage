@@ -120,6 +120,7 @@ On `playtest-31-dec`. Peter played the Army, then the Hero. Fixed:
 - **The Captain hits up close:** a reach of 62, as the Bulwark's, for 125. Health 740 for 620, or the first wave kills it. James was asked about this in [ticket 82](https://github.com/jnissenbaum18/city-salvage/issues/82), number 4.
 - **One ring round your own Champion,** a number on the plus for talent points, and buttons in the Lobby that light up under the pointer.
 - **The ten sounds are about three times as loud.** Peter hadn't noticed them.
+- **One press buys a whole item:** the parts that are missing are bought along with it, and need no place of their own. The Shop shows all that's left to pay. A double click or a right-click on an item buys it too.
 
 Peter also said: Alt-click requests feel good, collecting Relics and crates is rewarding, bases feel better with resources spread out, and the bigger map is all right for now but probably still too small. **Wanted, not decided yet:** the Hero as a demigod that takes a good part of an army to bring down, talent trees that differ more between heroes, and the Team level on the screen. Towers feel strong enough that the Hero isn't needed for defense: that's James's.
 

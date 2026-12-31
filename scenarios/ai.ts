@@ -12,7 +12,7 @@ import { worldSize } from '../src/sim/map/shape.ts'
 import { matchFrom, type Match } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
 import { priced } from '../src/sim/shared/prices.ts'
-import { stepsTo } from '../src/sim/shared/shop.ts'
+import { dealFor } from '../src/sim/shared/shop.ts'
 import { hasPorts, surveyOf, tilesOf } from '../src/sim/shared/tiles.ts'
 import { addBuilding, createWorld, footprint, type Body, type Building, type Entity, type World } from '../src/sim/world.ts'
 import { check, person, same, startServer, type Scenarios } from './harness.ts'
@@ -148,7 +148,7 @@ export const ai: Scenarios = {
     const { gear: held, hero } = world.players.get(0 as PlayerId)!
     // it may have found a weak Relic by now, which nobody buys
     const gear = held.filter((it) => !isFound(it.gear))
-    const parts = new Set(stepsTo([], SUGGESTED[hero][0]!))
+    const parts = new Set(dealFor([], SUGGESTED[hero][0]!).steps)
     check(`it has ${gear.map((it) => it.gear).join() || 'nothing'}`, gear.length > 0 && gear.every((it) => parts.has(it.gear)))
     // every one it holds was made of no more than its parts
     check('no Order it could have known was hopeless', buys() <= gear.length * 7 + 2)

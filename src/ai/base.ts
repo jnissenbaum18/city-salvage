@@ -392,7 +392,7 @@ const WANTED: readonly { kind: BodyKind; share: number; least: number }[] = [
 const spareOf = ({ lean }: Look['mind']): number => (lean === 'hero' ? AI.shop.spareAsHero : AI.shop.spare)
 
 /** Whether what it holds leaves no place to make its next piece in. */
-const isFull = ({ held, relics, opened }: Shopper, next: GearId): boolean => whyNoPlace(held, relics - dealFor(held, next, opened, relics).uses.length) !== null
+const isFull = ({ held, relics, opened }: Shopper, next: GearId): boolean => whyNoPlace(held, relics - dealFor(held, next, opened).uses.length) !== null
 
 /**
  * What it would do at the Shop next: buy the next part of the top Gear suggested for its hero, as the Shop points out to anyone.
@@ -422,7 +422,7 @@ export function buyAtShop(look: Look, saving: Price | null): Price | null {
   const next = nextToward(shopper, goal)
   // more gold makes no place
   if (isFull(shopper, next)) return null
-  const { price } = dealFor(shopper.held, next, shopper.opened, shopper.relics)
+  const { price } = dealFor(shopper.held, next, shopper.opened)
   // without the goods, more gold wouldn't help
   return GOODS.some((good) => shopper.goods[good] < price[good]) ? null : priced({ gold: price.gold + spareOf(look.mind) })
 }

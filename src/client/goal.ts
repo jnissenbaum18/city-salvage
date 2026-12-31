@@ -3,7 +3,7 @@
 
 import { TOP_GEAR, type GearId } from '../sim/content/gear.ts'
 import type { Known } from '../sim/shared/known.ts'
-import { goalFor, nextToward, shopperFrom, whyNotGear, wholePrice } from '../sim/shared/shop.ts'
+import { goalFor, nextToward, dealFor, shopperFrom, whyNotGear } from '../sim/shared/shop.ts'
 
 export type Aim = {
   goal: GearId
@@ -27,7 +27,7 @@ export function createGoal() {
       const next = nextToward(shopper, goal)
       return {
         goal, pinned: goal === pinned, next, why: whyNotGear(shopper, next),
-        done: 1 - wholePrice(shopper.held, goal).gold / wholePrice([], goal).gold,
+        done: 1 - dealFor(shopper.held, goal).price.gold / dealFor([], goal).price.gold,
       }
     },
     /** Pinning it again takes the pin out. */
