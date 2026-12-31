@@ -2,6 +2,7 @@
 
 import { ticks, type PlayerId, type Point } from '../src/sim/basics.ts'
 import { pickHeroes } from '../src/ai/heroes.ts'
+import { ARMY_PAIRS } from '../src/sim/content/army-abilities.ts'
 import { ABILITIES, CHANGES, isMade, MADE, madeFor, type MadeKind, type Slot } from '../src/sim/content/abilities.ts'
 import { HERO, HEROES, type HeroKind } from '../src/sim/content/heroes.ts'
 import { bodyOf, type BodyKind } from '../src/sim/content/kinds.ts'
@@ -50,8 +51,8 @@ export const heroes: Scenarios = {
     }
     same('no two alike', new Set(HEROES.map((hero) => JSON.stringify(bodyOf(hero)))).size, HEROES.length)
     const used: string[] = HEROES.flatMap((hero) => [HERO[hero].q, HERO[hero].w, ...HERO[hero].e, ...HERO[hero].r])
-    used.push(...Object.keys(GEAR_ABILITIES))
-    same('every ability is someone\'s or Gear\'s, once', [...used].sort(), Object.keys(ABILITIES).sort())
+    used.push(...Object.keys(GEAR_ABILITIES), 'rush', ...ARMY_PAIRS.w, ...ARMY_PAIRS.e, ...ARMY_PAIRS.r)
+    same('every ability is a hero\'s, Gear\'s or the Army\'s, once', [...used].sort(), Object.keys(ABILITIES).sort())
   },
 
   'every talent that changes an ability does': () => {
