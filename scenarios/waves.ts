@@ -322,7 +322,7 @@ export const waves: Scenarios = {
 
   'a computer player waits for a wave where it comes from, and beats it': () => {
     // maps where nothing calls the army out just then
-    for (const seed of [5, 8]) {
+    for (const seed of [3, 6]) {
       const setup = [{ name: 'AI', team: 0 as TeamId, ai: true }, { name: 'AI', team: 1 as TeamId, ai: true }]
       const world = createWorld(seed, setup)
       const match = withComputers(matchFrom(world), setup, 'normal', seed)
