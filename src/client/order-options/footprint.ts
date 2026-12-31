@@ -8,7 +8,7 @@ import { TUNING } from '../../sim/content/tuning.ts'
 import { rowsFor } from '../../sim/shared/sending.ts'
 import type { Mark } from '../controls.ts'
 import type { G } from '../paint.ts'
-import { arrow, hammer, no, reticle } from './cursors.ts'
+import { arrow, hammer, key, no, reticle } from './cursors.ts'
 import { circle, COLOR, colorOf, corners, edged, fade, flat, NO, placeOf, settle, type Look, type OrderStyle } from './style.ts'
 
 const LASTS = 1100
@@ -103,6 +103,7 @@ export const footprint: OrderStyle = {
     if (!meaning) return arrow()
     if (meaning.cant) return no()
     if (meaning.kind === 'attack') return reticle('#fff2ef', true)
+    if (meaning.kind === 'open') return key()
     return meaning.kind === 'act' ? hammer() : reticle('#eef2f6', false)
   },
   noise: ({ kind, cant }) => cant ? NO

@@ -14,12 +14,14 @@ import { shortOf, whyNotAsk, type Need, type Purpose } from '../sim/shared/reque
 import type { Known, KnownStanding } from '../sim/shared/known.ts'
 import { abilityOn } from '../sim/shared/gear.ts'
 import { hasChampion, mayDo, trainsAt, whyNotYours } from '../sim/shared/roles.ts'
+import { whyNoPlace } from '../sim/shared/shop.ts'
 import { standingSpot } from '../sim/shared/standing.ts'
 import { indexOf, onGrid, tileUnder } from '../sim/shared/tiles.ts'
 import { whyLocked, whyUntrainable } from '../sim/shared/talents.ts'
 import type { Branch } from '../sim/content/talents.ts'
 import { partIn } from './army-abilities.ts'
 import { insideMap, toWorld, type Camera } from './camera.ts'
+import { CHEST } from './chest-shape.ts'
 import type { Seen, View } from '../sim/view.ts'
 import { FIRST_GROUP, GROUPS, holdsThings, mayHandIn, MENU_KEYS, offersFor, GEAR_KEYS, WALL_KEY, type GroupId, type MenuName } from './commands.ts'
 import { spotAt } from './details.ts'
@@ -33,6 +35,7 @@ import { boughtOf, isUnitKind, nextUpgrade, upgradePrice, upgraderFrom, whyNotUp
 import { armyNumber, coreOpens, kindAt, panelForPicked, panelOfMenu, panelsFor, roleOf } from './panels.ts'
 import { extendDrag, preview, startPlacing, turnNow, turnPlacing, type Placing } from './placing.ts'
 import { thingAt, type Selection } from './selection.ts'
+import { relicUnder } from './relic-marks.ts'
 import { ordersToAsk } from './requests.ts'
 import { soldiersIn } from './stance.ts'
 
@@ -45,7 +48,7 @@ export type Mode =
   /** One kind of what's carried, to put in a building. */
   | { aim: 'put'; item: Item }
   | null
-export type OrderKind = 'move' | 'attackMove' | 'attack' | 'act'
+export type OrderKind = 'move' | 'attackMove' | 'attack' | 'act' | 'open'
 /** What an Order is at. `half` is half as wide as it is. `id` is null for things lying on the ground. */
 export type OrderTarget = Point & { id: EntityId | null; half: number }
 /** What a right-click means, there and then. */
@@ -278,6 +281,16 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     const byThem = hasChampion(now.me.role) ? selected.length === 0 || (champion !== null && selected.includes(champion)) : now.hands.length > 0
     if (target?.wreck && target.team === view.you.team && (byThem || now.builders.some((it) => selection.has(it.id))) && mayDo(now.me.role, 'repair'))
       return { meaning: meant(now, 'act', to, aimedAt(target, map.tile), hands(now, to)), orders: [{ type: 'repair', targets: [target.id], ...byHand(now) }] }
+    const chest = byThem && now.champion && mayDo(now.me.role, 'open') ? relicUnder(now, camera, pointer)?.relic : null
+    if (chest && !chest.guarded) {
+      const others = selected.filter((id) => id !== champion)
+      const { x, y, id } = chest
+      return {
+        // the strong one takes a place, and without one the server says so
+        meaning: { ...meant(now, 'open', to, { x, y, id: null, half: CHEST[chest.kind] }, [now.champion!.id]), cant: chest.kind === 'strong' && whyNoPlace(view.you.gear, view.you.relics) !== null },
+        orders: [{ type: 'open', target: id }, ...(others.length ? [{ type: 'move', to, units: others } as const] : [])],
+      }
+    }
     const errand = byThem && now.hands.length ? errandFor(now, pointer) : null
     if (!errand && nobody(now)) return null
     if (!errand) return { meaning: meant(now, 'move', to, null), orders: [{ type: 'move', to, ...units(now) }] }

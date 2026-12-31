@@ -41,7 +41,7 @@ import { drawTraining } from './training.ts'
 import { dot, flag, label, shadow, stroke, type G } from './paint.ts'
 import { preview } from './placing.ts'
 import { drawHelp, drawHelpLines, drawHelpOnMinimap } from './request-marks.ts'
-import { drawCarriedRelic, drawRelics, drawRelicSpots, drawRelicsOnMinimap } from './relic-marks.ts'
+import { drawCarriedRelic, drawChestMarks, drawChests, drawRelicsOnMinimap } from './relic-marks.ts'
 import type { Selection } from './selection.ts'
 import { beginFrame, isSimple } from './stamps.ts'
 import { drawHolding } from './stance.ts'
@@ -121,7 +121,7 @@ export function drawMatch(g: G, scene: Scene): void {
   drawLying(g, scene, onScreen)
   for (const zone of view.zones) if (onScreen(zone)) drawZone(g, zone, view, now)
 
-  drawRelicSpots(g, known, scene.viewAt, now)
+  drawChests(g, known, scene.viewAt, now)
   drawFinds(g, known, scene.viewAt, now)
   orders.ground(g, scene)
 
@@ -176,7 +176,7 @@ export function drawMatch(g: G, scene: Scene): void {
     if (nod) g.restore()
   }
 
-  drawRelics(g, known, now)
+  drawChestMarks(g, known, scene.viewAt, now)
   drawFlying(g, scene)
   scene.effects.draw(g, now)
   orders.above(g, scene)

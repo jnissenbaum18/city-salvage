@@ -1,6 +1,6 @@
 // 5. Brackets: what's under the pointer is framed before you press, and the press snaps the frame shut. You know what a click will do.
 
-import { arrow, no } from './cursors.ts'
+import { arrow, key, no } from './cursors.ts'
 import { colorOf, corners, edged, fade, flat, NO, placeOf, settle, sizeAt, type Look, type OrderStyle } from './style.ts'
 import type { Mark, Meaning } from '../controls.ts'
 
@@ -28,7 +28,7 @@ export const brackets: OrderStyle = {
   ground(look, mark, age) {
     if (!mark.cant) frame(look, mark, mark.held ? 0 : OPEN * (1 - settle(age, 110)), mark.held ? 0.9 : fade(age, 180, LASTS), 2.8)
   },
-  cursor: (meaning) => (meaning?.cant ? no() : arrow()),
+  cursor: (meaning) => (meaning?.cant ? no() : meaning?.kind === 'open' ? key() : arrow()),
   noise: ({ kind, cant }) => cant ? NO
     : kind === 'move' ? [{ pitch: 1200, seconds: 0.02, wave: 'triangle', loud: 0.035 }]
     : [{ pitch: 1100, seconds: 0.025, wave: 'triangle', loud: 0.045 }, { pitch: kind === 'act' ? 1500 : 700, seconds: 0.04, wave: 'triangle', loud: 0.045, after: 0.045 }],

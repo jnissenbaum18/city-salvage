@@ -32,9 +32,10 @@ import type { Order } from '../src/sim/orders.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
 import { whyNotBuy } from '../src/sim/shared/talents.ts'
+import { putRelic } from '../src/sim/systems/relics.ts'
 import { giveGear } from '../src/sim/systems/shop.ts'
 import { addBody, createWorld, refreshTerrain } from '../src/sim/world.ts'
-import { check, person, same, type Scenarios } from './harness.ts'
+import { champion, check, person, same, type Scenarios } from './harness.ts'
 import { BLUE, yard } from './yard.ts'
 
 /** Pointing at a yard with something of each kind in it. */
@@ -537,6 +538,35 @@ export const client: Scenarios = {
     same('a Builder at an enemy', press(foe), ['attack', true, foe.id, 0])
     selection.set([world.players.get(BLUE)!.champion!])
     same('a building that needs work', press(hurt), ['act', false, hurt.id, 1])
+  },
+
+  'a right-click on a chest opens it, and says so before: with whoever else is picked walking there, and not while its Camp stands': () => {
+    const { controls, selection, hero, sent, camera, world, match, player } = pointing()
+    const me = champion(world, 0)
+    const at = { x: me.x + 120, y: me.y }
+    const chest = putRelic(world, 'strong', at)
+    match.tick()
+    const pointer = toScreen(camera, { x: at.x, y: at.y - 10 })
+    const click = (): Order[] => {
+      sent.length = 0
+      controls.rightClick(pointer)
+      return sent.map((order) => ({ ...order }))
+    }
+    same('pointing', [controls.meaning(pointer)?.kind, controls.meaning(pointer)?.cant, controls.meaning(pointer)?.goes], ['open', false, [me.id]])
+    same('opens', click(), [{ type: 'open', target: chest.id }])
+    selection.set([me.id, hero.id])
+    same('the Grunt walks', click().map(({ type }) => type), ['open', 'move'])
+    selection.set([hero.id])
+    same('without the Champion, a walk', click().map(({ type }) => type), ['move'])
+    selection.set([])
+    for (const gear of ['redGrip', 'twinBlade', 'guardPlate', 'stepBoots'] as const) giveGear(world, player(), gear)
+    same('no place for the strong one', controls.meaning(pointer)?.cant, true)
+    chest.kind = 'weak'
+    match.tick()
+    same('a weak one is kept', controls.meaning(pointer)?.cant, false)
+    chest.guarded = true
+    match.tick()
+    same('guarded', controls.meaning(pointer)?.kind, 'move')
   },
 
   'a right-click with Builders picked repairs what is hurt, and says so when nothing is': () => {

@@ -9,6 +9,7 @@ import { kindOf } from '../sim/content/kinds.ts'
 import type { View } from '../sim/view.ts'
 import { drawArrows } from './army-abilities.ts'
 import { SLANT, sideLook } from './look.ts'
+import { drawChestEvent } from './relic-marks.ts'
 
 type Event = View['events'][number]
 
@@ -59,7 +60,7 @@ export function createEffects() {
     },
     draw(g: CanvasRenderingContext2D, now: number): void {
       live = live.filter(({ since, life }) => now - since < life)
-      for (const { event, since, life } of live) drawOne(g, event, (now - since) / life)
+      for (const { event, since, life } of live) drawOne(g, event, (now - since) / life, now)
       upgraded = upgraded.filter(({ since }) => now - since < UPGRADE_MS)
       for (const { at, since } of upgraded) sparkle(g, at, (now - since) / UPGRADE_MS)
     },
@@ -93,7 +94,7 @@ function ring(g: CanvasRenderingContext2D, x: number, y: number, radius: number)
   g.ellipse(x, y * SLANT, radius, radius * SLANT, 0, 0, Math.PI * 2)
 }
 
-function drawOne(g: CanvasRenderingContext2D, event: Event, part: number): void {
+function drawOne(g: CanvasRenderingContext2D, event: Event, part: number, now: number): void {
   switch (event.type) {
     case 'shot': {
       const { from, to, by, team } = event
@@ -122,10 +123,7 @@ function drawOne(g: CanvasRenderingContext2D, event: Event, part: number): void 
       return
     }
     case 'relic':
-      g.strokeStyle = `rgba(95,240,223,${1 - part})`
-      g.lineWidth = 7 * (1 - part) + 1
-      ring(g, event.at.x, event.at.y, (event.kind === 'strong' ? 110 : 55) * (0.3 + 0.7 * part))
-      g.stroke()
+      drawChestEvent(g, event, now, part)
       return
     case 'find':
       g.strokeStyle = event.holds === 'boost' ? `rgba(180,242,90,${1 - part})` : `rgba(224,178,108,${1 - part})`

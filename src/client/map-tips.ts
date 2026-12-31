@@ -33,8 +33,8 @@ function groundUnder(known: Known, camera: Camera, mouse: Point): Under | null {
   }
 }
 
-function relicTip(known: Known, camera: Camera, mouse: Point, now: number): Under | null {
-  const under = relicUnder(known, camera, mouse, now)
+function relicTip(known: Known, camera: Camera, mouse: Point): Under | null {
+  const under = relicUnder(known, camera, mouse)
   if (!under) return null
   const { relic, left, top, size } = under
   return { key: `${relic.id} ${relic.guarded} ${relic.inSight}`, name: RELIC_NAMES[relic.kind], says: () => relicSays(relic), left, top, width: size, height: size, rest: 0 }
@@ -59,7 +59,7 @@ export function createMapTips(canvas: HTMLCanvasElement, camera: Camera) {
 
   /** Called every frame. The ground says nothing while the mouse is busy placing, aiming or dragging. */
   return (known: Known, now: number, busy: boolean): void => {
-    const under = mouse && (relicTip(known, camera, mouse, now) ?? findTip(known, camera, mouse) ?? (busy ? null : groundUnder(known, camera, mouse)))
+    const under = mouse && (relicTip(known, camera, mouse) ?? findTip(known, camera, mouse) ?? (busy ? null : groundUnder(known, camera, mouse)))
     if (under && under.key !== waiting.key) waiting = { key: under.key, since: now }
     if (!under) waiting = { key: '', since: 0 }
     const found = under && now - waiting.since >= under.rest ? under : null
