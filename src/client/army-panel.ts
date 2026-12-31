@@ -6,6 +6,7 @@ import { bodyOf, type BodyKind } from '../sim/content/kinds.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { boughtOf } from '../sim/shared/upgrades.ts'
 import type { Seen, View } from '../sim/view.ts'
+import { createArmyAbilities } from './army-abilities.ts'
 import { offersFor, TRAIN_KEYS } from './commands.ts'
 import type { Controls } from './controls.ts'
 import { createPanel, el, type Child } from './dom.ts'
@@ -40,6 +41,7 @@ export function createArmyPanel({ deck, places, list, controls, selection, chang
   const showDeck = createPanel(deck)
   const showPlaces = createPanel(places)
   const showList = createPanel(list)
+  const abilities = createArmyAbilities(controls, selection, changed)
   let tiles: HTMLElement[] = []
   const then = (act: (event: MouseEvent) => void) => (event: MouseEvent): void => {
     act(event)
@@ -63,11 +65,13 @@ export function createArmyPanel({ deck, places, list, controls, selection, chang
     const role = roleOf(view)
     const groups = selection.groups(view).map(({ group, ids }) => ({ group, count: ids.length, picked: ids.filter(selection.has).length }))
     const free = (number: number): boolean => !groups.some(({ group }) => group === number)
-    showDeck([soldiers.length > 0, groups, holding, forms, all.map((troop) => ({ ...troop, health: Math.round(troop.health * 50) })), aim, taken, look, view.you.upgrades, isSimple()], () => {
+    if (role === 'army') abilities.update(known, menu === 'army' ? taken : [])
+    showDeck([role, soldiers.length > 0, groups, holding, forms, all.map((troop) => ({ ...troop, health: Math.round(troop.health * 50) })), aim, taken, look, view.you.upgrades, isSimple()], () => {
       const howMany = (some: number, of: number): HTMLElement => el('b', 'count', some > 0 && some < of ? `${some}/${of}` : String(of))
       const order = (name: string, icon: Sign, key: string, about: string, on: boolean, act: () => void, off = false): HTMLElement =>
         tipped(tile(`order ${on ? 'on' : ''} ${off ? 'none' : ''}`, off ? null : then(act), sign(icon), !taken.includes(key) && keyOf(key)), name, () => [el('span', '', about), off && problem('Pick some Units first')])
       return [
+        role === 'army' && abilities.row,
         el('div', 'troops',
           tipped(tile(`troop ${total ? '' : 'none'} ${total && picked === total ? 'on' : ''}`, then(() => controls.selectArmy()), sign('crowd'), keyOf(String(armyNumber(role))), howMany(picked, total)), 'Your army', () => [
             el('span', '', total ? `${total} Unit${total > 1 ? 's' : ''}` : 'None yet: train some (V)'), total > 0 && doing('Click to pick them all'),
@@ -146,9 +150,12 @@ export function createArmyPanel({ deck, places, list, controls, selection, chang
     }))
   }
 
-  return (known: Known): void => {
-    troops(known)
-    training(known)
-    offers(known)
+  return {
+    update(known: Known): void {
+      troops(known)
+      training(known)
+      offers(known)
+    },
+    aiming: abilities.aiming,
   }
 }

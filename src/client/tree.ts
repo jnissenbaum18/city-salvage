@@ -25,7 +25,7 @@ export function stateOf(picks: Picks, id: TalentId, step: number, done: number, 
 
 /** 1 and 2 are the next choice on the tree you're looking at. */
 export function talentByNumber(known: Known, branch: Branch, choice: number): TalentId | null {
-  return stepsOf(known.me.hero, branch)[stepsIn(known.me.picks, branch)]?.options[choice - 1]?.id ?? null
+  return stepsOf(known.me.hero, branch, known.me.role)[stepsIn(known.me.picks, branch)]?.options[choice - 1]?.id ?? null
 }
 
 export const BRANCH_SIGN: Record<Branch, Sign> = { hero: 'sword', army: 'crowd', engineer: 'gear' }
@@ -61,7 +61,7 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, close:
   function tree(known: Known, branch: Branch, look: Look): HTMLElement {
     const { picks, hero } = known.me
     const { points } = known.view.you
-    const steps = stepsOf(hero, branch)
+    const steps = stepsOf(hero, branch, known.me.role)
     const done = stepsIn(picks, branch)
     const height = treeHeight(steps.length)
     const places = placesOf(steps.map(({ options }) => options.length))
@@ -82,7 +82,7 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, close:
 
         const note = state === 'got' ? null : el('em', '', state === 'gone' ? 'You chose the other one' : state === 'far' ? 'Choose from the row above first' : state === 'next' ? `Needs ${counted(price)}` : counted(price))
         const side = options.length === 1 ? ' middle' : at.x < TREE_WIDTH / 2 ? ' left' : ''
-        const made = button(`talent ${state}`, () => buy(talent.id))
+        const made = button(`talent ${state}${side}`, () => buy(talent.id))
         made.append(talentPicture(talent.id, look), labelOf(talent.id), el('span', `tip${side}${step < 2 ? ' high' : ''}`, el('b', '', talent.name), el('span', '', inWordsOf(known.me.role, talent.about)), note))
         if (step === done) made.append(el('kbd', '', String(option + 1)))
         made.dataset['talent'] = talent.id
@@ -94,7 +94,7 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, close:
       rows.push(row)
     })
 
-    const made = el('div', 'tree')
+    const made = el('div', steps.length > 8 ? 'tree deep' : 'tree')
     made.style.setProperty('--shape', String(TREE_WIDTH / height))
     made.style.setProperty('--tile', `${(TILE / TREE_WIDTH) * 100}cqw`)
     // the lit ones last, so that no dark one crosses them

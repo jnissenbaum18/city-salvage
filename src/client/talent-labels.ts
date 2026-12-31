@@ -7,7 +7,7 @@ import type { Sign } from './talent-icons.ts'
 export type Label = { key?: 'Q' | 'W' | 'E' | 'R'; text: string; signs?: readonly Sign[] }
 
 export const NEW = 'NEW'
-const ability = (key: 'E' | 'R'): Label => ({ key, text: NEW })
+const ability = (key: 'W' | 'E' | 'R'): Label => ({ key, text: NEW })
 const E = ability('E')
 const R = ability('R')
 
@@ -28,6 +28,7 @@ export const TALENT_LABELS: Readonly<Record<TalentId, Label>> = {
   extraParts: { text: '×3' }, toughCasing: { text: '+50%', signs: ['heart'] }, overclock: E, shockMine: E, widePulse: { key: 'W', text: 'WIDER' }, rapidTurrets: { text: '+40%', signs: ['faster'] },
   mortar: R, magneticStorm: R, foreman: { text: '+30%', signs: ['faster'] }, fieldEngineer: { text: '×3', signs: ['hammer'] }, failSafe: { text: 'BLAST' },
 
+  skyward: ability('W'), patchUp: ability('W'), standFast: E, markTarget: E, volley: R, breakthrough: R,
   drill: { text: '−20%', signs: ['coins'] }, looters: { text: '+50%' }, giants: { text: NEW }, outriders: { text: NEW }, shieldbearers: { text: NEW },
   horde: { text: '+12' }, elite: { text: '+30%', signs: ['heart', 'sword'] }, healers: { text: NEW }, catapults: { text: NEW }, levies: { text: 'FREE' }, trebuchets: { text: NEW },
   massTraining: { text: '×2' }, raiders: { text: '+30%', signs: ['boot'] },

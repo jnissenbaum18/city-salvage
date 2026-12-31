@@ -87,6 +87,8 @@ export const SIGNS = {
   loose: dots(2.300, [3.500, 3.500], [20.500, 3.500], [12, 12], [3.500, 20.500], [20.500, 20.500]),
   together: `${arrows([4.500, 4], [12, 4], [19.500, 4])}M1.500 18h21v2.500h-21z`,
   free: arrows([4.500, 11], [12, 2], [19.500, 7]),
+  bricks: 'M2 5h9v4H2zM13 5h9v4h-9zM2 11h4v4H2zM8 11h8v4H8zM18 11h4v4h-4zM2 17h9v4H2zM13 17h9v4h-9z',
+  marked: 'M12 23 3 12h5.500V2h7v10H21z',
   lock: 'M7 10V7a5 5 0 0 1 10 0v3h2v12H5V10zM9.500 10h5V7a2.500 2.500 0 0 0-5 0z',
   menu: 'M3 5h18v2.500H3zM3 10.800h18v2.500H3zM3 16.600h18v2.500H3z',
   pause: 'M6 4h4v16H6zM14 4h4v16h-4z',
@@ -116,6 +118,7 @@ export const TALENT_ICONS: Readonly<Record<TalentId, Icon>> = {
   extraParts: { body: 'turret' }, toughCasing: { body: 'turret' }, overclock: { sign: 'spark' }, shockMine: { sign: 'mine' }, widePulse: { sign: 'waves' }, rapidTurrets: { body: 'turret' },
   mortar: { body: 'mortar' }, magneticStorm: { sign: 'storm' }, foreman: { sign: 'gear' }, fieldEngineer: { sign: 'wrench' }, failSafe: { sign: 'burst' },
 
+  skyward: { sign: 'shields' }, patchUp: { sign: 'hearts' }, standFast: { sign: 'bricks' }, markTarget: { sign: 'marked' }, volley: { sign: 'rain' }, breakthrough: { sign: 'reach' },
   drill: { body: 'grunt' }, looters: { sign: 'coins' }, giants: { body: 'giant' }, outriders: { body: 'outrider' }, shieldbearers: { body: 'shieldbearer' },
   horde: { body: 'grunt', two: true }, elite: { body: 'grunt' }, healers: { body: 'healer' }, catapults: { body: 'catapult' }, levies: { body: 'grunt' }, trebuchets: { body: 'trebuchet' },
   massTraining: { building: 'barracks' }, raiders: { body: 'grunt' },

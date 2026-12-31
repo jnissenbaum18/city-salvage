@@ -301,7 +301,7 @@ export function createDevPanel({ onOff, over, canvas, camera, state, selection, 
       row('Level', ...[1, 5, 10, 15, 20].map((to) => choice(String(to), level === to, () => send({ type: 'level', who, level: to }), `Level ${to}`, 'With its talent points'))),
       row('Team level', ...[1, 2, 3, 4].map((to) => choice(String(to), one !== undefined && view.teamLevels[one.team] === to, () => send({ type: 'teamLevel', who, level: to }), `Team level ${to}`))),
       row('Talents', doIt('+1 point', { type: 'points', who, more: 1 }), doIt('All', { type: 'talents', who, all: true }, 'Every talent there is', 'Both of each pair too'), doIt('None', { type: 'talents', who, all: false }, 'Take them all back', 'The points come back')),
-      row('Other of pair', doIt('E', { type: 'swap', who, slot: 'e' }, 'The other E', 'With every talent, they have both and use one'), doIt('R', { type: 'swap', who, slot: 'r' }, 'The other R', 'With every talent, they have both and use one')),
+      row('Other of pair', one?.role === 'army' && doIt('W', { type: 'swap', who, slot: 'w' }, 'The other W', 'With every talent, they have both and use one'), doIt('E', { type: 'swap', who, slot: 'e' }, 'The other E', 'With every talent, they have both and use one'), doIt('R', { type: 'swap', who, slot: 'r' }, 'The other R', 'With every talent, they have both and use one')),
       ...upgradeRows(view),
       ...pickedRow(),
     ]

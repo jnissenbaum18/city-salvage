@@ -2,6 +2,7 @@
 
 import { distance, TICKS_PER_SECOND, type EntityId, type Point } from '../sim/basics.ts'
 import { ABILITIES, type AbilityKind, type Slot } from '../sim/content/abilities.ts'
+import { isArmyAbility } from '../sim/content/army-abilities.ts'
 import { ITEMS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { bodyOf, buildingOf, kindOf, placedBy, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import type { GearButton } from '../sim/content/gear.ts'
@@ -17,6 +18,7 @@ import { standingSpot } from '../sim/shared/standing.ts'
 import { indexOf, onGrid, tileUnder } from '../sim/shared/tiles.ts'
 import { whyLocked, whyUntrainable } from '../sim/shared/talents.ts'
 import type { Branch } from '../sim/content/talents.ts'
+import { partIn } from './army-abilities.ts'
 import { insideMap, toWorld, type Camera } from './camera.ts'
 import type { Seen, View } from '../sim/view.ts'
 import { FIRST_GROUP, GROUPS, holdsThings, mayHandIn, MENU_KEYS, offersFor, GEAR_KEYS, WALL_KEY, type GroupId, type MenuName } from './commands.ts'
@@ -168,21 +170,27 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     const now = playing()
     if (!now) return
     mode = null
-    if (notReady(now, by)) return
-    send(isGear(by) ? { type: 'pressGear', button: by, to } : { type: 'cast', slot: by, to })
+    if (notReady(now, by, to)) return
+    const those = soldiersIn(now.view, selection.has).map((it) => it.id)
+    if (now.me.role === 'army' && !isGear(by)) send({ type: 'cast', slot: by, to, ...(those.length && { units: those }) })
+    else send(isGear(by) ? { type: 'pressGear', button: by, to } : { type: 'cast', slot: by, to })
   }
 
   /** Why it can't be cast now, said, so that nobody is asked where to aim it. */
-  function notReady(now: Known, by: Slot | GearButton): boolean {
+  function notReady(now: Known, by: Slot | GearButton, to: Point | null = null): boolean {
     const { view } = now
     const at = { x: 0, y: 0 }
     if (!mine(now, isGear(by) ? { type: 'pressGear', button: by, to: at } : { type: 'cast', slot: by, to: at })) return true
     const ability = abilityOf(view, by)
     const wait = (isGear(by) ? (view.you.gearReady[by] ?? 0) : view.you.ready[by]) - view.tick
-    if (!ability) say(isGear(by) ? 'None of your Gear does that' : `${by.toUpperCase()} needs a Hero talent (Tab)`, true)
-    else if (!now.champion) say('Your Champion is down', true)
+    if (!ability) say(isGear(by) ? 'None of your Gear does that' : `${by.toUpperCase()} needs ${now.me.role === 'army' ? 'an Army' : 'a Hero'} talent (Tab)`, true)
+    else if (!now.champion && !isArmyAbility(ability)) say('Your Champion is down', true)
     else if (wait > 0) say(`${ABILITIES[ability].name} is ready in ${Math.ceil(wait / TICKS_PER_SECOND)}s`, true)
-    else return false
+    else {
+      const lacks = isArmyAbility(ability) ? partIn(view, selection.has, ability, to).lacks : null
+      if (lacks) say(lacks, true)
+      return lacks !== null
+    }
     return true
   }
 
