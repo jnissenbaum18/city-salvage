@@ -5,7 +5,7 @@ import type { TalentId } from '../sim/content/talents.ts'
 import { drawBody } from './body-shapes.ts'
 import { drawBuilding } from './building-shapes.ts'
 import { heightOf, SLANT, type Look } from './look.ts'
-import { inDetail, isSimple } from './stamps.ts'
+import { inDetail, isSimple, onRestyle } from './stamps.ts'
 
 /** People in a formation, from above. */
 const dots = (radius: number, ...at: readonly (readonly [number, number])[]): string =>
@@ -138,6 +138,7 @@ export const signOf = (sign: Sign): SVGElement => svg('svg', { viewBox: '0 0 24 
 const SIZE = 60
 const TILE = 40
 const pictures = new Map<string, string>()
+onRestyle(() => pictures.clear())
 
 function pictureOf(icon: { body: BodyKind } | { building: BuildingKind }, look: Look): string {
   const kind = 'body' in icon ? icon.body : icon.building

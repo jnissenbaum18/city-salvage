@@ -5,6 +5,7 @@ import { bodyOf, type BodyKind } from '../sim/content/kinds.ts'
 import type { GearId } from '../sim/content/gear.ts'
 import type { TalentId } from '../sim/content/talents.ts'
 import { hasMark } from '../sim/shared/looks.ts'
+import { drawPortrait, hasPictures } from './hero-pictures.ts'
 import { bulwark, longshot, mender, mortar, tinker, turret } from './hero-shapes.ts'
 import { drawGear } from './gear-pictures.ts'
 import type { Look } from './look.ts'
@@ -290,6 +291,7 @@ function upgradePips(g: G, kind: BodyKind, count: number): void {
 }
 
 export function drawBody(g: G, kind: BodyKind, look: Look, tier: number, marks: number, x: number, base: number, gear: readonly GearId[] = [], upgrades = 0): void {
+  if (hasPictures(kind)) return drawPortrait(g, look, x, base)
   const shown = bodyOf(kind).role === 'champion' ? gradeOf(tier) : tier
   const key = `${kind} ${look.color} ${shown} ${marks} ${[...gear].sort()} ${upgrades}`
   stamp(g, key, boxOf(kind), 1.2, (to) => {

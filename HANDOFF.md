@@ -35,6 +35,7 @@
 | Bigger maps, and the Shop as Peter chose it | `dev-in-game` | Maps of 96 by 60 tiles, and 136 by 85 from 3v3 up, with the nearest Nodes further out. The Shop has names on three shelves, and beside them what a piece does, goes into and is made of. A piece is only sold to whoever holds its parts | **Not yet** |
 | Resources to find | `find-resources` | Only one gold vein and one forest are known at the start. Computer Teams look for the rest, and build a Storage toward what's out of reach. They lay a long line in parts as they walk along it, or they never saw both ends at once | **Not yet** |
 | Team requests | `dev-in-game` | Asking teammates for goods, gold or defense with Alt-click or a button, and answering On it or Can't. [What it built](#what-team-requests-built) | **Not yet** |
+| The Captain as a 3D model | `captain-model` | The Captain is drawn from pictures of a Blender model: standing, walking and swinging a sword in 8 directions, with the cape in the Player's color. **On hold after this one, Peter, 30 Dec.** [How it's made, and what we learned](docs/character-models.md) | **Not yet.** Peter saw it and approved the merge, 30 Dec |
 
 ### What strict Roles built
 
@@ -68,7 +69,7 @@ Ticket 26, 30 Dec, on `strict-roles`, then 27 and 28 on `no-champion`, which sta
 
 ### What the new look built
 
-James asked for it on 28 Dec after seeing a try: better looking, not high fidelity. Same Canvas 2D, same shapes, no art files.
+James asked for it on 28 Dec after seeing a try: better looking, not high fidelity. Same Canvas 2D, same shapes, no art files. Since 30 Dec the Captain is the exception: [pictures of a 3D model](docs/character-models.md).
 
 - **Light from the upper left, everywhere.** `client/paint.ts` shades the few shapes everything is made of. `client/land.ts` paints the ground once a match, in about a quarter of a second.
 - **Paint once, use again:** `client/stamps.ts`. A key has to say everything that changes how a picture looks. What moves on a building is a `Mover` in `building-shapes.ts`, drawn live on top, so keep those to a few small stamps.
@@ -148,6 +149,7 @@ The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pus
 
 In what's built:
 
+- **The Captain's talents, Level and Gear don't show on the map,** since it became a picture. They still work, and Simple graphics still shows them. See [what's missing](docs/character-models.md#whats-missing).
 - AI never builds Walls or moves items by hand, often lacks the Gearworks its Siege Works needs, and doesn't use contested rock or forest.
 - AI reaches steel and armor plates only if it gets five Steps into the Engineer Branch.
 - The end screen leaves out the prototype's Team totals (monsters, looting) and its share of Orders by Branch. There's no screen shake.
@@ -185,6 +187,8 @@ In what's built:
 | 13 | Confirm the rest of [Claude's calls on siege and Walls](docs/feedback/2026-12-28-siege-and-walls.md#claudes-calls-for-james-to-check), and the Trebuchet's place in the Army Branch | The playtest | Keep |
 | 15 | Confirm that the [inventory holds 20 in all](#what-the-inventories-built), now that things are hauled by hand | The playtest | Keep |
 | 14 | How far to take the graphics next. The first step is built ([what it built](#what-the-new-look-built)). Next could be movement and effects (walking, attacks, sparks), and sharper drawing on dense screens | Art | Movement and effects. A graphics-card engine only if big fights get slow |
+| 16 | Should the Captain only hit up close, now that it swings a sword? The basic attack reaches 125 and the sword about 62, so it hits from further away than it looks. Peter wants real sword fighting | The playtest | Yes, 62, the same as the Bulwark |
+| 17 | Are picture files all right? You chose shapes with no art files on 28 Dec. Heroes made in Blender need them | More heroes | Yes, for heroes |
 | 8 | Confirm [Claude's readings of 27 Dec](#claudes-readings-of-27-dec-not-confirmed-by-james) | Phase 3's placement and factory | Keep them |
 | 9 | Difficulty from income and timing, now built: income is mines and passive gold only, as in the prototype | The playtest | Keep |
 | 10 | Confirm [Claude's calls while finishing the rebuild](#claudes-calls-while-finishing-the-rebuild-not-confirmed-by-james) | The review | Keep them |

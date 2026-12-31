@@ -25,6 +25,11 @@ export const isSimple = (): boolean => simple
 export function useSimple(on: boolean): void {
   if (on === simple) return
   simple = on
+  restyle()
+}
+
+/** Has everything painted again, once something it's painted from has changed. */
+export function restyle(): void {
   for (const tell of restyled) tell()
 }
 

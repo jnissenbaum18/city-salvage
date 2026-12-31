@@ -38,7 +38,7 @@ Read [HANDOFF.md](HANDOFF.md) (decisions, open questions, known bugs), [docs/roa
 - Port behavior from the prototype. Don't copy its code wholesale.
 - The prototypes are references. Change one only when James asks.
 - Every rule gets a named scenario. After any change, run `npm run check` and `npm run scenarios`. The PvP guard (`scenarios/leaks.ts`) and fairness (`scenarios/fairness.ts`) must always pass.
-- A hero is a line in `content/heroes.ts` and `kinds.ts`, a Branch in `talents.ts` and a shape in `client/hero-shapes.ts`. Its abilities are data in `content/abilities.ts`. Test for the `champion` role, never for one hero.
+- A hero is a line in `content/heroes.ts` and `kinds.ts`, a Branch in `talents.ts` and a shape in `client/hero-shapes.ts`. Its abilities are data in `content/abilities.ts`. Test for the `champion` role, never for one hero. The Captain's look is pictures from Blender instead: [docs/character-models.md](docs/character-models.md).
 - Abilities that move their own Champion go first (`moves`). What an ability does to others is worked out for everyone before anyone is moved.
 - A kind of Unit, monster or building is a line in `src/sim/content/kinds.ts`. Rules test its shape or role, not its name.
 - Map sizes come from the GameMap in hand. Only the generator reads `content/map.ts`.
