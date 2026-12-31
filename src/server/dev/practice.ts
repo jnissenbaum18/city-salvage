@@ -75,6 +75,7 @@ export function createPractice(world: World) {
     ready(player: Player): void {
       player.ready = { q: 0, w: 0, e: 0, r: 0 }
       player.gearReady = {}
+      player.recallReady = 0
     },
     quick(player: Player, on: boolean): void {
       if (on) quick.add(player)

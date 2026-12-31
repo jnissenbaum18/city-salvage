@@ -21,6 +21,7 @@ import { tickFormations } from './systems/formations.ts'
 import { fillCamp, tickBigMonster, tickCamps, tickMonsters } from './systems/monsters.ts'
 import { setOff, tickMovement } from './systems/movement.ts'
 import { tellPlayer } from './systems/notices.ts'
+import { tickRecalls } from './systems/recall.ts'
 import { tickRelics } from './systems/relics.ts'
 import { tickRequests } from './systems/requests.ts'
 import { tickSignals } from './systems/signals.ts'
@@ -124,6 +125,7 @@ export function matchFrom(world: World): Match {
       tickRings(world)
       landHits(world)
       tickRelics(world)
+      tickRecalls(world)
       tickFinds(world)
       finishSites(world)
       tickSelfRepair(world)

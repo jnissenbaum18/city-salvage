@@ -378,8 +378,13 @@ export const demigods: Scenarios = {
       const match = withComputers(matchFrom(world), setup, 'normal', 3)
       const core = world.entities.get(world.teams[0].core)!
       // from the middle of the bigger map it's a walk of 19 seconds
-      for (let i = 0; i < ticks(20); i++) match.tick()
-      same(`with Roles: ${roles}, at ${share * 100}%`, distance(mine, core) < 200, rests)
+      // or one recall, after which it's healed and off again before that time is up
+      let came = -1
+      for (let i = 0; i < ticks(20); i++) {
+        match.tick()
+        if (came < 0 && distance(mine, core) < 200) came = i / 30
+      }
+      same(`with Roles: ${roles}, at ${share * 100}%`, came >= 0, rests)
     }
   },
 }

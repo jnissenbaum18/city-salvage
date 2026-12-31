@@ -21,13 +21,14 @@ import { nextOut, placesToTrain } from '../src/client/training.ts'
 import { lineOf, placesOf, TILE, TREE_WIDTH, treeHeight } from '../src/client/tree-shape.ts'
 import { stateOf, talentByNumber } from '../src/client/tree.ts'
 import { parseToServer } from '../src/protocol.ts'
-import { TICKS_PER_SECOND, type PlayerId } from '../src/sim/basics.ts'
+import { distance, TICKS_PER_SECOND, type PlayerId } from '../src/sim/basics.ts'
 import { HERO, HEROES } from '../src/sim/content/heroes.ts'
 import { GOODS } from '../src/sim/content/items.ts'
 import { BODY_KINDS, bodyOf, buildingOf, makerOf, type BodyKind } from '../src/sim/content/kinds.ts'
 import { BRANCHES, stepsOf } from '../src/sim/content/talents.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
+import { matchFrom } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
@@ -35,7 +36,7 @@ import { whyNotBuy } from '../src/sim/shared/talents.ts'
 import { putRelic } from '../src/sim/systems/relics.ts'
 import { giveGear } from '../src/sim/systems/shop.ts'
 import { addBody, createWorld, refreshTerrain } from '../src/sim/world.ts'
-import { champion, check, person, same, type Scenarios } from './harness.ts'
+import { champion, check, openWorld, person, same, type Scenarios } from './harness.ts'
 import { BLUE, yard } from './yard.ts'
 
 /** Pointing at a yard with something of each kind in it. */
@@ -222,6 +223,29 @@ export const client: Scenarios = {
     same('simple', [isSimple(), told], [true, 1])
     useSimple(false)
     same('and back', [isSimple(), told], [false, 2])
+  },
+
+  'A and a left click sends a Hero to attack there, with it picked, nothing picked, or a monster picked': () => {
+    const world = openWorld(([0, 1] as const).map((team) => ({ ...person(team), role: 'hero' as const })))
+    const match = matchFrom(world)
+    const hero = champion(world, 0)
+    const foe = addBody(world, 'brute', null, null, { x: hero.x + 150, y: hero.y })
+    match.tick()
+    const camera = { ...createCamera(), width: 1280, height: 720 }
+    useMap(camera, world.map)
+    const sent: Order[] = []
+    const selection = createSelection()
+    const controls = createControls({ known: () => knownFrom(match.view(BLUE), world.map), camera, motion: createMotion(), selection, send: (order) => void sent.push(order), say: () => {} })
+    const to = { x: hero.x, y: hero.y - 200 }
+    for (const picked of [[hero.id], [], [foe.id]]) {
+      selection.set(picked)
+      controls.startAttackMove()
+      controls.press(toScreen(camera, to), false)
+      controls.release()
+      const order = sent.pop()
+      check('an attack-move', order?.type === 'attackMove' && distance(order.to, to) < 2)
+      same('by the Hero', order?.type === 'attackMove' && order.units, [hero.id])
+    }
   },
 
   'edge scrolling does nothing inside the edge band': () => {

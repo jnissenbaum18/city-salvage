@@ -256,6 +256,8 @@ export const AI = {
     /** This near where it was going, it's there. */
     atPlace: 60,
     homeWithin: 160,
+    /** Further from home than this, a Hero recalls instead of walking there. */
+    recallFrom: 1100,
     bolt: 380,
     slam: 120,
     meteor: 450,

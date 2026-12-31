@@ -68,6 +68,8 @@ export type Task =
   | { do: 'pickUp'; to: Point }
   /** Going to a Relic's chest and opening it. `told` once its Player knows that somebody else is at it. */
   | { do: 'open'; relic: EntityId; told: boolean }
+  /** A Hero's Champion on its way home by standing still: systems/recall.ts. */
+  | { do: 'recall'; to: EntityId; since: number }
 
 /** How it was last sent to stand in rows. `to` and `from` are that Order's, or null once it has no place of its own there. */
 export type Rows = { march: number; ahead: Point; to: Point | null; from?: Point }
@@ -255,6 +257,8 @@ export type Player = {
   gear: Held[]
   /** The tick each thing it does by a button or by itself is ready. It outlasts the Gear, or selling or combining it would skip the wait. */
   gearReady: Partial<Record<GearWait, number>>
+  /** The tick its Champion may recall again. */
+  recallReady: number
   /** Bought for their army: shared/upgrades.ts. */
   upgrades: Upgrades
   /** Gear of theirs that waits for a free place. */
@@ -438,6 +442,8 @@ export type Happening =
   | { type: 'healed'; at: Point; team: TeamId }
   /** A chest opened, or the opening of one cancelled, or a strong one put into the Core. */
   | { type: 'relic'; what: 'opened' | 'cancelled' | 'home'; kind: RelicKind; at: Point; team: TeamId }
+  /** Given up, or gone from here, or come out there. */
+  | { type: 'recall'; what: 'cancelled' | 'left' | 'arrived'; at: Point; team: TeamId }
   /** Taken, or some of it. */
   | { type: 'find'; holds: FindHolds; big: boolean; at: Point; team: TeamId }
   | { type: 'alarm'; at: Point; kind: Kind; team: TeamId; owner: PlayerId | null }
@@ -595,6 +601,7 @@ export function createWorld(
       picks: [],
       gear: [],
       gearReady: {},
+      recallReady: 0,
       kept: [],
       upgrades: {},
       relics: 0,
@@ -672,11 +679,14 @@ function setUpCombatTest(world: World): void {
   }
 }
 
-export function spawnChampion(world: World, player: Player): Body {
+/** Where their Champion comes out beside its Core. */
+export function homeSpot(world: World, player: Player): Point {
   const wanted = fromCore(world, player.team, TUNING.spawnAhead, TUNING.spawnAside[player.place]!)
-  const { radius } = bodyOf(player.hero)
-  const at = standingSpot(world.teams[player.team].footing, wanted, radius, world.entities.get(world.teams[player.team].core)!)
-  const champion = addBody(world, player.hero, player.team, player.id, at)
+  return standingSpot(world.teams[player.team].footing, wanted, bodyOf(player.hero).radius, world.entities.get(world.teams[player.team].core)!)
+}
+
+export function spawnChampion(world: World, player: Player): Body {
+  const champion = addBody(world, player.hero, player.team, player.id, homeSpot(world, player))
   player.champion = champion.id
   player.respawnAt = null
   return champion

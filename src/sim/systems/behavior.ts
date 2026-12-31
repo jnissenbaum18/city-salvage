@@ -52,6 +52,7 @@ function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
     strikeFromHere(world, body, team)
     return
   }
+  if (body.task.do === 'recall') return // it does nothing else: recall.ts
   if (isStanding(world, body)) {
     const wanted = body.task.do === 'attack' ? world.entities.get(body.task.target) : undefined
     if (wanted && inReach(world, body, wanted)) body.target = wanted.id

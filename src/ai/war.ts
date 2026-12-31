@@ -266,6 +266,14 @@ export function commandChampion(look: Look): void {
   const quiet = !threat && !view.entities.some((it) => (it.team === null || it.team !== you.team) && kindOf(it.kind).shape === 'body' && distance(it, champion) < rules.nearby)
   const low = champion.health < champion.maxHealth * (mind.healing ? rules.healedTo : demigod && quiet ? AI.demigod.restsBelow : rules.lowHealth)
   mind.healing = low
+  // nobody near, so nothing stops it
+  const alone = !view.entities.some((it) => (it.team === null || it.team !== you.team) && kindOf(it.kind).shape === 'body' && distance(it, champion) < rules.nearby)
+  if (champion.recalling != null && alone) return
+  const recalls = demigod && alone && you.relics === 0 && you.recallReady <= view.tick && distance(champion, atlas.core) > rules.recallFrom
+  if (recalls && (low || (threat && distance(threat, atlas.core) < distance(threat, champion)))) {
+    send({ type: 'recall' })
+    return
+  }
   castWell(look, low)
   if (low) {
     if (distance(champion, atlas.core) > rules.homeWithin) send({ type: 'move', to: fromHome(atlas, 120, 0) })
@@ -308,6 +316,10 @@ export function commandChampion(look: Look): void {
   }
   if (!look.idle(champion)) return
   if (mind.shops && mind.out.size === 0) {
+    if (recalls) {
+      send({ type: 'recall' })
+      return
+    }
     send({ type: 'move', to: fromHome(atlas, 120, 0) })
     return
   }

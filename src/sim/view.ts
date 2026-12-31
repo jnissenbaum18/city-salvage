@@ -76,6 +76,8 @@ export type Seen = {
   gear?: GearId[]
   /** Champions only: strong Relics it carries. */
   relics?: number
+  /** Champions only: since when it has been recalling, or null. */
+  recalling?: number | null
   /** Buildings only. */
   dir?: Dir
   /** 0 to 1. */
@@ -178,6 +180,7 @@ export type View = {
     /** With what was paid, which is nobody else's to know. */
     gear: Held[]
     gearReady: Partial<Record<GearWait, number>>
+    recallReady: number
     upgrades: Upgrades
     /** Strong Relics you carry. */
     relics: number
@@ -306,6 +309,7 @@ export function viewFor(world: World, id: PlayerId): View {
       destination: going ? rounded(going) : null,
       gear: player.gear.map((held) => ({ ...held })),
       gearReady: { ...player.gearReady },
+      recallReady: player.recallReady,
       upgrades: { ...player.upgrades },
       relics: player.relics,
       abilities: { ...player.abilities },
@@ -424,7 +428,7 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
     if (bodyOf(entity.kind).role === 'army') seen.upgrades = boughtOf(world.players.get(owner!)?.upgrades ?? {}, entity.kind)
     if (bodyOf(entity.kind).role === 'army') seen.formed = (team === to.id ? inFormation(world, entity) : formed.has(id)) ? entity.formation : null
     const player = owner === null || bodyOf(entity.kind).role !== 'champion' ? null : world.players.get(owner)
-    if (player) Object.assign(seen, carriedBy(player), { relics: player.relics })
+    if (player) Object.assign(seen, carriedBy(player), { relics: player.relics, recalling: entity.task.do === 'recall' ? entity.task.since : null })
     return seen
   }
   seen.dir = entity.dir
