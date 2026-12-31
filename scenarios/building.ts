@@ -8,6 +8,7 @@ import { whyNotPlace } from '../src/sim/shared/placement.ts'
 import { centreOf } from '../src/sim/shared/tiles.ts'
 import { siteFor } from '../src/sim/systems/building.ts'
 import { tickVision } from '../src/sim/systems/vision.ts'
+import { addBody } from '../src/sim/world.ts'
 import { MID, champion, check, near, person, put, same, type Scenarios } from './harness.ts'
 import { yard, type Yard } from './yard.ts'
 
@@ -140,6 +141,21 @@ export const building: Scenarios = {
     tower.health = tower.maxHealth / 2
     it.run(30)
     check('mended', tower.health > tower.maxHealth * 0.95)
+  },
+
+  'a Builder told to mend a building does, and its Champion is left alone': () => {
+    const it = yard()
+    const { tile } = it.world.map
+    const at = it.spot(3, 3)
+    const builder = addBody(it.world, 'builder', 0, it.player().id, { x: (at.x + 0.5) * tile, y: (at.y + 0.5) * tile })
+    const near = it.stand('house', it.spot(4, 1))
+    const told = it.stand('house', it.spot(1, 1))
+    for (const house of [near, told]) house.health = house.maxHealth / 2
+    it.ask({ type: 'work', target: told.id, units: [builder.id] })
+    same('that one, though another is hurt too', builder.job, told.id)
+    same('the Champion is free', champion(it.world, 0).task.do, 'idle')
+    it.run(30)
+    check('mended', told.health > told.maxHealth * 0.95)
   },
 
   'it costs what it says, and a site gives all of it back': () => {

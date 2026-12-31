@@ -57,8 +57,9 @@ function pointing() {
   const selection = createSelection()
   const motion = createMotion()
   const known = () => knownFrom(it.match.view(BLUE), map)
-  const controls = createControls({ known, camera, motion, selection, send: (order) => void sent.push(order), say: () => {} })
-  return { ...it, hero, more, builder, foe, hurt, camera, sent, selection, motion, known, controls, rock: middle(it.spot(9, 6)), open: middle(it.spot(4, 7)), on: (point: { x: number; y: number }) => toScreen(camera, point) }
+  const said: string[] = []
+  const controls = createControls({ known, camera, motion, selection, send: (order) => void sent.push(order), say: (text) => void said.push(text) })
+  return { ...it, said, hero, more, builder, foe, hurt, camera, sent, selection, motion, known, controls, rock: middle(it.spot(9, 6)), open: middle(it.spot(4, 7)), on: (point: { x: number; y: number }) => toScreen(camera, point) }
 }
 
 const THREE_EACH = [person(0), person(0), person(0), person(1), person(1), person(1)]
@@ -536,6 +537,27 @@ export const client: Scenarios = {
     same('a Builder at an enemy', press(foe), ['attack', true, foe.id, 0])
     selection.set([world.players.get(BLUE)!.champion!])
     same('a building that needs work', press(hurt), ['act', false, hurt.id, 1])
+  },
+
+  'a right-click with Builders picked repairs what is hurt, and says so when nothing is': () => {
+    const { controls, selection, hero, builder, hurt, sent, on, world, said } = pointing()
+    selection.set([builder.id])
+    controls.rightClick(on(hurt))
+    controls.release()
+    same('the Builder mends it', sent, [{ type: 'work', target: hurt.id, units: [builder.id] }])
+    same('nothing to say', said, [])
+    sent.length = 0
+    selection.set([hero.id, builder.id])
+    controls.rightClick(on(hurt))
+    controls.release()
+    same('a Grunt picked with it walks', sent.map((order) => [order.type, 'units' in order ? order.units : null]), [['work', [builder.id]], ['move', [hero.id]]])
+    world.entities.get(hurt.id)!.health = hurt.maxHealth
+    sent.length = 0
+    selection.set([builder.id])
+    controls.rightClick(on(hurt))
+    controls.release()
+    same('whole, so no work', sent.map(({ type }) => type), ['move'])
+    same('and why', said, ["The Barracks isn't damaged"])
   },
 
   'pointing promises just what the click then does': () => {

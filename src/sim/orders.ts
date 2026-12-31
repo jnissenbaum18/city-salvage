@@ -21,7 +21,7 @@ import type { Dir, Tile } from './shared/tiles.ts'
 import { cast, moves, pressGear } from './systems/abilities.ts'
 import { build, buildLine, clearWreck, needsWork, remove, repair } from './systems/building.ts'
 import { buyTalent, gift, setRally, train, untrain } from './systems/economy.ts'
-import { handsFor, takeOn } from './systems/hands.ts'
+import { buildersOf, handsFor, takeOn } from './systems/hands.ts'
 import { make, reachesInto, trade } from './systems/inventory.ts'
 import { snap, wins } from './systems/geometry.ts'
 import { halt, setOff, type Trip } from './systems/movement.ts'
@@ -67,7 +67,7 @@ export type Order =
   | { type: 'sellGear'; gear: GearId }
   | { type: 'pressGear'; button: GearButton; to: Point }
   | { type: 'gift'; player: PlayerId; gold: number }
-  /** For their Champion, or Builders of theirs with Roles, as are the next three. */
+  /** For the Builders of theirs in `units`. Without any, for their Champion, or with Roles a Builder, as are the next three. */
   | { type: 'work'; target: EntityId; units?: EntityId[] }
   /** Everything there's a use for. */
   | { type: 'handIn'; target: EntityId; units?: EntityId[] }
@@ -241,12 +241,17 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
     case 'handIn': {
       const building = world.entities.get(order.target)
       if (building?.shape !== 'building' || building.team !== player.team) return null
+      // what goes up by itself wants nobody
+      const picked = order.type === 'work' && order.units ? buildersOf(world, player).filter((body) => order.units!.includes(body.id)) : []
+      if (picked.length) {
+        if (needsWork(building) && (isBuilt(building) || !buildingOf(building.kind).item)) for (const body of picked) takeOn(body, building)
+        return null
+      }
       const hands = handsFor(world, player, order.units, building)
       if (!hands[0]) return hasChampion(player.role) ? null : nobodyThere(player.role)
       if (order.type === 'work' && !needsWork(building)) return null
       if (order.type === 'work' && !hasChampion(player.role)) {
-        // what goes up by itself wants nobody
-        if (isBuilt(building) || !buildingOf(building.kind).item) for (const body of hands.filter((body, i) => i === 0 || order.units?.includes(body.id))) takeOn(body, building)
+        if (isBuilt(building) || !buildingOf(building.kind).item) takeOn(hands[0], building)
         return null
       }
       // Builders asked twice still go on one errand

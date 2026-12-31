@@ -156,7 +156,7 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
       owner && hero === entity.kind && el('span', '', `Level ${owner.level}. ${HERO[hero].about}`),
       going && el('span', '', `${Math.round(entity.built! * 100)}% built${helps ? inWordsOf(known.me.role, '. Right-click it with your Champion to help') : ''}`),
       el('span', '', inWordsOf(known.me.role, stats.about ?? '')),
-      helps && !going && !enemy && stats.shape === 'building' && share < 0.97 && doing(inWordsOf(known.me.role, 'Right-click it with your Champion to repair it')),
+      helps && !going && !enemy && stats.shape === 'building' && share < 0.97 && doing(`Right-click it with ${known.me.role === null ? 'a Builder or your Champion' : 'one of your Builders'} to repair it`),
     ])
     const bar = going ? meter(entity.built!, 'going') : meter(share, enemy ? 'enemy' : share < 0.35 ? 'low' : '')
     return [

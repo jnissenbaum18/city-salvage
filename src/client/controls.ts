@@ -77,6 +77,8 @@ export const abilityOf = (view: View, by: Slot | GearButton): AbilityKind | null
   isGear(by) ? abilityOn(view.you.gear, by) : view.you.abilities[by]
 
 const DOUBLE_CLICK_MS = 350
+/** With less than this share of its health, a right-click on a building means repair. */
+const HURT = 0.97
 const SEVERAL = 5
 /** The button down this long steers, and shorter was a click. */
 const STEER_AFTER_MS = 180
@@ -211,13 +213,31 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       const { health, maxHealth } = standing.seen
       if (!standing.built) return { type: 'work', target: standing.id, ...byHand(now) }
       if (takesCarried(now, standing.kind)) return { type: 'handIn', target: standing.id, ...byHand(now) }
-      if (health < maxHealth * 0.97) return { type: 'work', target: standing.id, ...byHand(now) }
+      if (health < maxHealth * HURT) return { type: 'work', target: standing.id, ...byHand(now) }
     }
     const to = place(pointer)
     const at = tileUnder(now.map, to)
     const lies = now.view.lying.some(({ tile }) => Math.abs((tile % now.map.width) - at.x) <= 1 && Math.abs(Math.floor(tile / now.map.width) - at.y) <= 1)
     if (lies && standing?.kind !== 'belt') return { type: 'pickUp', to, ...byHand(now) }
     return null
+  }
+
+  /** The Builders picked, when that's work for them: a building of your Team's that's hurt or going up. */
+  function buildersFor(now: Known, pointer: Point): { target: KnownStanding; ids: EntityId[] } | null {
+    if (!mayDo(now.me.role, 'work')) return null
+    const ids = now.builders.filter((it) => selection.has(it.id)).map((it) => it.id)
+    const target = ids.length ? standingUnder(now, pointer) : null
+    if (!target?.seen || target.team !== now.view.you.team) return null
+    const wants = target.built ? target.seen.health < target.seen.maxHealth * HURT : !buildingOf(target.kind).item
+    return wants ? { target, ids } : null
+  }
+
+  /** Said when Builders are sent to a building that wants nothing, or it would look as if they couldn't repair. */
+  function nothingToMend(now: Known, pointer: Point): void {
+    const picked = selection.units(now.view)
+    const standing = standingUnder(now, pointer)
+    if (!picked.length || !picked.every((id) => now.builders.some((it) => it.id === id)) || !standing?.seen || standing.team !== now.view.you.team) return
+    if (standing.built && standing.kind !== 'belt' && !buildersFor(now, pointer) && !errandFor(now, pointer)) say(`The ${buildingOf(standing.kind).name} isn't damaged`)
   }
 
   /** What a right-click does, and how it's shown, or null with nobody to do it. Pointing asks the same, so the pointer never promises something else. */
@@ -233,8 +253,22 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     const target = under(now, pointer)
     if (target?.enemy && nobody(now)) return null
     if (target?.enemy) return { meaning: meant(now, 'attack', to, aimedAt(target, map.tile)), orders: [{ type: 'attack', target: target.id, ...units(now) }] }
+    const work = hasChampion(now.me.role) ? buildersFor(now, pointer) : null
+    if (work) {
+      const others = selected.filter((id) => !work.ids.includes(id))
+      const helps = champion !== null && others.includes(champion)
+      const walks = others.filter((id) => id !== champion)
+      return {
+        meaning: meant(now, 'act', to, aimedAt(work.target, map.tile), helps ? [champion, ...work.ids] : work.ids),
+        orders: [
+          { type: 'work', target: work.target.id, units: work.ids },
+          ...(helps ? [{ type: 'work', target: work.target.id } as const] : []),
+          ...(walks.length ? [{ type: 'move', to, units: walks } as const] : []),
+        ],
+      }
+    }
     const byThem = hasChampion(now.me.role) ? selected.length === 0 || (champion !== null && selected.includes(champion)) : now.hands.length > 0
-    if (target?.wreck && target.team === view.you.team && byThem && mayDo(now.me.role, 'repair'))
+    if (target?.wreck && target.team === view.you.team && (byThem || now.builders.some((it) => selection.has(it.id))) && mayDo(now.me.role, 'repair'))
       return { meaning: meant(now, 'act', to, aimedAt(target, map.tile), hands(now, to)), orders: [{ type: 'repair', targets: [target.id], ...byHand(now) }] }
     const errand = byThem && now.hands.length ? errandFor(now, pointer) : null
     if (!errand && nobody(now)) return null
@@ -573,6 +607,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       const { meaning, orders } = click
       for (const order of orders) send(order)
       show(meaning)
+      nothingToMend(now, pointer)
       if (meaning.kind !== 'move' || meaning.cant) return
       beginLine(now, 'move', pointer, meaning.clicked)
       // several draw a line with the button held, and one is steered
