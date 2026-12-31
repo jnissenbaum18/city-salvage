@@ -17,11 +17,11 @@ import { matchFrom } from '../src/sim/match.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
 import { mayHaveBoth } from '../src/sim/shared/talents.ts'
 import { healthOf, monsterDamage } from '../src/sim/shared/strength.ts'
-import { fillCamp } from '../src/sim/systems/monsters.ts'
+import { fillCamp, fillGate } from '../src/sim/systems/monsters.ts'
 import { damageOf, maxHealthOf, rateOf, refreshHealth, speedOf, splashOf } from '../src/sim/systems/stats.ts'
 import { tickVision } from '../src/sim/systems/vision.ts'
 import { sendWave } from '../src/sim/systems/waves.ts'
-import { addBody, addBuilding, createWorld, type Body, type CampState } from '../src/sim/world.ts'
+import { addBody, addBuilding, createWorld, type Body, type CampState, type Gate } from '../src/sim/world.ts'
 import { champion, check, MIDDLE, near, openWorld, person, put, same, type Scenarios } from './harness.ts'
 
 const ROLES = ['hero', 'army', 'engineer'] as const
@@ -133,6 +133,35 @@ function hunts(hero: HeroKind, kind: CampKind, { army = false, ...setup }: Setup
   return { left: world.entities.has(mine.id) ? mine.health / mine.maxHealth : 0, cleared: it.alive(monsters).length === 0 }
 }
 
+/** Alone against the guards of a crossing, with the points and Gear it has by then. Gives its share of health left. */
+function opens(hero: HeroKind, level: number, seconds: number, gear: readonly GearId[]): { left: number; opened: boolean } {
+  const it = field(hero, { level, seconds, gear })
+  const { world, match, mine } = it
+  const player = world.players.get(0 as PlayerId)!
+  player.picks = HERO_TREES[hero].slice(0, Math.floor((level + 2) / 2)).flatMap(({ options }) => options.slice(0, 1).map(({ id }) => id))
+  player.abilities = abilitiesFor(hero, player.picks, player.role)
+  refreshHealth(world)
+  mine.health = mine.maxHealth
+  it.alone()
+  put(mine, at(-260))
+  const gate: Gate = { at: at(60), tiles: [], forward: 1, guards: [], backAt: null }
+  world.gates.push(gate)
+  fillGate(world, gate)
+  const guards = gate.guards.map((id) => world.entities.get(id) as Body)
+  for (let i = 0; i < ticks(90) && world.entities.has(mine.id) && it.alive(guards).length; i++) {
+    plays(it, mine, it.alive(guards))
+    // and those that heal use it
+    if (i % 3 === 0 && mine.health < mine.maxHealth * 0.7)
+      for (const slot of SLOTS) {
+        const kind = player.abilities[slot]
+        if (kind && player.ready[slot] <= world.tick && (ABILITIES[kind] as { use?: string }).use === 'heal') match.send(player.id, { type: 'cast', slot, to: { x: mine.x, y: mine.y } })
+      }
+    match.tick()
+  }
+  match.tick()
+  return { left: world.entities.has(mine.id) ? mine.health / mine.maxHealth : 0, opened: world.gates.length === 0 }
+}
+
 const LATE = { level: 20, gear: TOP_GEAR, learned: true }
 
 export const demigods: Scenarios = {
@@ -161,6 +190,17 @@ export const demigods: Scenarios = {
     near('health', top.mine.maxHealth, BODIES.champion.health * times.champion!.health * (1 + 13 * eachLevel.health), 1e-6)
     near('damage', damageOf(top.world, top.mine), BODIES.champion.attack.damage * times.champion!.damage * (1 + 13 * eachLevel.damage), 1e-6)
     near('today', field('champion', { roles: false, level: 14 }).mine.maxHealth, BODIES.champion.health * (1 + 13 * TUNING.growth.championHealth), 1e-6)
+  },
+
+  'a Hero alone opens a crossing from Level 6, with the Gear it has by then, and dies of it at Level 4': () => {
+    for (const hero of HEROES) {
+      const early = opens(hero, 4, 480, ['sharpEdge', 'thickCoat', 'quickBand'])
+      check(`${hero} at 4`, !early.opened && early.left === 0)
+      for (const level of [6, 7]) {
+        const { opened, left } = opens(hero, level, 660, ['weakRelic', 'redGrip', 'stepBoots'])
+        check(`${hero} at ${level}, with ${(left * 100).toFixed(0)}% left`, opened && left > 0)
+      }
+    }
   },
 
   'at Level 1 a Hero alone beats about 8 Grunts and Archers, and loses to 14': () => {

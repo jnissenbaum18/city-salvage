@@ -329,6 +329,26 @@ export const TUNING = {
     boltFan: 0.24,
   },
 
+  /**
+   * The crossings of a map with rivers and mountains, shut with thorns until their guards are beaten (Peter, 31 Dec): first everyone fights
+   * monsters on their own side, and then each other in the middle. What isn't here is as in `monsters`.
+   */
+  gates: {
+    /** Times what a Camp's have as a match begins. It never grows, so that a crossing is as hard to open all match. Their damage grows as a Camp's does. */
+    health: 1.25,
+    /** They notice from further away and follow further than a Camp's. */
+    notice: 240,
+    leash: 480,
+    leashFighting: 700,
+    /** While one of them lives, the fallen come back once they've all been left alone for this long. */
+    back: 30,
+    /** How far from the middle of the crossing they stand. */
+    ring: 44,
+    /** In place of `bigMonster.first` and `FINDS.big.every` for the first, in seconds: nobody gets to the middle before. */
+    firstBigMonster: 480,
+    firstBigFind: 540,
+  },
+
   bigMonster: {
     first: 180,
     back: 180,

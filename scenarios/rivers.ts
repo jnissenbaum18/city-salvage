@@ -144,11 +144,11 @@ export const rivers: Scenarios = {
     }
   },
 
-  'everything on a map can be walked to, the finds and the big one too': () => {
+  'with the crossings open, everything on a map can be walked to, the finds and the big one too': () => {
     for (let seed = 0; seed < 10; seed++) {
       const world = createWorld(seed, THREE)
       const { map } = world
-      const solid = world.terrain.solid.slice()
+      const solid = world.wilds.solid.slice()
       // from its own Core outward
       for (const tile of tilesOf(map.cores[0]!)) solid[indexOf(map, tile)] = 0
       const reached = reach(map, solid)

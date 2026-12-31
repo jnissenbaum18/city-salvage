@@ -246,8 +246,62 @@ export const AI = {
     huntsFrom: { beasts2: 1, beasts3: 3, brute: 10 },
     /** With nothing to fight, it goes home to heal below this share of its health. */
     restsBelow: 0.55,
-    /** The army, without it: this much population as a match begins, and as much more as monsters have grown since. */
+    /** An army a teammate calls to one, without the Hero: this much population as a match begins, and as much more as monsters have grown since. */
     armyHunts: { beasts2: 10, beasts3: 12, brute: 14 },
+  },
+  /** The way round what an army should not walk into: this much further off than its Units go for monsters from, for how wide it walks. In tiles, how much longer a way it takes to stay clear by one, and how long a leg is. */
+  route: { clear: 110, wide: 130, danger: 12, near: 4, dark: 3, shortest: 3, longest: 40, beside: 4 },
+  /** An Army player with Roles leaves Camps to the Hero. Its Units are for the other Team, crossings, the big monster and defending. In population. */
+  strictArmy: {
+    /** One Grunt goes and looks from this many seconds, if there are this many Units. The next one goes this long after it fell. */
+    scout: { from: 20, atLeast: 6, again: 45 },
+    /** Out in the open, it goes for the other Team's army when it sees it this near and no stronger than this, away from their Towers. */
+    chases: { within: 900, noStronger: 1.2, clear: 350, every: 2 },
+    /** Holding the middle, it stands this far before the big monster, and this near its place is there. */
+    beforeMonster: 560,
+    atPost: 260,
+    holdsFor: 20,
+    /** It walks ready to fight this near anything of the other Team's, and otherwise past what leaves it alone. */
+    wary: 700,
+    /** A monster this near has come after it. */
+    caught: 90,
+    /** It moves on once this much of it has caught up, */
+    together: 0.6,
+    /** and comes home from further than this by a way round Camps. */
+    farOff: 900,
+    /** It sets out with this much, more each time, but no more than this share of what there's room for. */
+    setsOut: 14,
+    eachTime: 3,
+    mostOfRoom: 0.7,
+    /** It saves up for each kind that's strong against buildings until this share of it is that kind. */
+    breakers: 0.1,
+    /** It waits for a siege engine for no longer than this many seconds. */
+    waitsForSiege: 90,
+    /** Its Units' and a Hero's worth together, for the big monster, and as much more for each that has fallen. */
+    bigMonster: { base: 40, each: 10 },
+    /** Against a wave it stands this far behind its own Tower on that side, and goes for monsters this near what's its Team's. */
+    behindTower: 50,
+    guards: 260,
+  },
+  /** The crossings that are shut (gates.ts). Distances are in pixels. */
+  gates: {
+    /** Thorns this near each other are one crossing's. */
+    across: 480,
+    /** It works out where it can walk to no more often than this, in seconds, and counts this many tiles from there as there. */
+    lookEvery: 2,
+    beside: 2,
+    /** With nothing to do there, it stays this much further away than guards notice from, and leaves when one comes this near. */
+    clear: 100,
+    strays: 300,
+    /** A Hero opens one alone from this Level, with this share of its health. The other is without Roles. */
+    heroFrom: 6,
+    withoutRolesFrom: 6,
+    rested: 0.85,
+    /** An army does with this much population, a Hero's worth included and as much more as monsters have grown, but never fewer than this. */
+    army: 26,
+    leastArmy: 10,
+    /** and not before this many seconds: the first wave comes first, and the Hero has Camps to clear. */
+    armyFrom: 300,
   },
   champion: {
     lowHealth: 0.32,

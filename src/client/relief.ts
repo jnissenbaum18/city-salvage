@@ -10,7 +10,7 @@ import { SLANT } from './look.ts'
 type Rgb = readonly [number, number, number]
 
 /** On the minimap. */
-export const RELIEF_COLOR: Readonly<Record<Barrier, string>> = { rocks: '#85817a', mountain: '#57524f', river: '#2d6f9e' }
+export const RELIEF_COLOR: Readonly<Record<Barrier, string>> = { rocks: '#85817a', mountain: '#57524f', river: '#2d6f9e', thorns: '#b9a2ee' }
 
 export const KNOWN_OPEN = 'open'
 const CODES = { open: 1, mountain: 2, river: 3 } as const

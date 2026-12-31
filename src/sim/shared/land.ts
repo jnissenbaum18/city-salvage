@@ -4,11 +4,11 @@
 // By tile and not by whole Node or rock, so that seeing one edge of a forest doesn't tell how far it goes.
 
 import type { Area, TeamId } from '../basics.ts'
-import type { Barrier, GameMap, Land, MapNode } from '../map/types.ts'
+import type { GameMap, Land, Lasting, MapNode } from '../map/types.ts'
 import { BARRIERS, indexOf, onGrid, setSurvey, tilesOf } from './tiles.ts'
 
 /** What's solid, and nobody can use. */
-export const isBarrier = (is: Land['is']): is is Barrier => (BARRIERS as readonly Land['is'][]).includes(is)
+export const isBarrier = (is: Land['is']): is is Lasting => (BARRIERS as readonly Land['is'][]).includes(is)
 
 /** What's solid ground and dug or cut, unlike rocks and a Camp's place. */
 export const isNode = (is: Land['is']): is is MapNode['kind'] => !isBarrier(is) && is !== 'beasts2' && is !== 'beasts3' && is !== 'brute'
@@ -42,14 +42,19 @@ function allOf(map: GameMap): { land: readonly Land[]; tiles: Int32Array } {
 
 /** What a Team knows of a map before it has looked: its size, and its own Core. */
 export const startOf = ({ width, height, tile, cores }: GameMap, team: TeamId): GameMap =>
-  ({ width, height, tile, cores: cores.filter((core) => core.team === team), nodes: [], rocks: [], mountains: [], rivers: [], camps: [] })
+  ({ width, height, tile, cores: cores.filter((core) => core.team === team), nodes: [], rocks: [], mountains: [], rivers: [], thorns: [], camps: [] })
 
-const learned = new WeakMap<readonly Land[], { team: TeamId; map: GameMap }>()
+/** Before a Team has seen any thorns, and on every map without. */
+export const NO_THORNS: readonly number[] = []
+const learned = new WeakMap<readonly Land[], { team: TeamId; thorns: readonly number[]; map: GameMap }>()
 
-/** The map as a Team knows it, with what it has found. A Node is as big as what's been seen of it, and two parts not joined yet are two. */
-export function mapWith(start: GameMap, team: TeamId, land: readonly Land[]): GameMap {
+/**
+ * The map as a Team knows it, with what it has found. A Node is as big as what's been seen of it, and two parts not joined yet are two.
+ * `thorns` are the tiles, in order, where it last saw some: all that's on the ground and can go away again.
+ */
+export function mapWith(start: GameMap, team: TeamId, land: readonly Land[], thorns: readonly number[] = NO_THORNS): GameMap {
   const known = learned.get(land)
-  if (known?.team === team) return known.map
+  if (known?.team === team && known.thorns === thorns) return known.map
   const map = startOf(start, team)
   const node = new Array<MapNode['kind'] | null>(map.width * map.height).fill(null)
   const barrier = new Uint8Array(map.width * map.height)
@@ -93,7 +98,21 @@ export function mapWith(start: GameMap, team: TeamId, land: readonly Land[]): Ga
     }
     map.nodes.push({ kind: first.is, contested: first.contested === true, x: left, y: top, w: right - left + 1, h: bottom - top + 1 })
   }
+  map.thorns = areasOf(map, thorns)
+  for (const tile of thorns) barrier[tile] = BARRIERS.indexOf('thorns') + 1
   setSurvey(map, { node, barrier })
-  learned.set(land, { team, map })
+  learned.set(land, { team, thorns, map })
   return map
+}
+
+/** Tiles, in order, as areas one tile high. */
+export function areasOf({ width }: Pick<GameMap, 'width'>, tiles: readonly number[]): Area[] {
+  const areas: Area[] = []
+  for (const tile of tiles) {
+    const at = { x: tile % width, y: Math.floor(tile / width) }
+    const before = areas.at(-1)
+    if (before && before.y === at.y && before.x + before.w === at.x) before.w++
+    else areas.push({ ...at, w: 1, h: 1 })
+  }
+  return areas
 }

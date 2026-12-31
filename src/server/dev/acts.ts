@@ -25,7 +25,7 @@ import { layRelic } from '../../sim/systems/relics.ts'
 import { refreshHealth, roomFor } from '../../sim/systems/stats.ts'
 import { setUpgrades } from '../../sim/systems/upgrades.ts'
 import {
-  addBody, addBuilding, championOf, isSolid, removeBuilding, spawnChampion,
+  addBody, addBuilding, championOf, footingFor, isSolid, removeBuilding, spawnChampion,
   type Body, type Building, type Entity, type Player, type Team, type World,
 } from '../../sim/world.ts'
 import { dropGear, toggleGear } from './items.ts'
@@ -37,7 +37,7 @@ const isMonster = (kind: Kind): boolean => {
 }
 
 export function moveTo(world: World, body: Body, to: Point): void {
-  const at = standingSpot(world.terrain, to, bodyOf(body.kind).radius, body)
+  const at = standingSpot(footingFor(world, body), to, bodyOf(body.kind).radius, body)
   body.x = at.x
   body.y = at.y
   body.post = { x: at.x, y: at.y }
@@ -127,11 +127,8 @@ export function putBuilding(world: World, player: Player, kind: BuildingKind, fi
 /** Whoever is standing in something solid is moved beside it. */
 export function stepOff(world: World): void {
   for (const thing of world.entities.values())
-    if (thing.shape === 'body' && !canStand(world.terrain, thing, bodyOf(thing.kind).radius) && !onOwnWall(world, thing)) moveTo(world, thing, thing)
+    if (thing.shape === 'body' && !canStand(footingFor(world, thing), thing, bodyOf(thing.kind).radius)) moveTo(world, thing, thing)
 }
-
-const onOwnWall = (world: World, body: Body): boolean =>
-  body.team !== null && canStand(world.teams[body.team].footing, body, bodyOf(body.kind).radius)
 
 export function bring(world: World, player: Player, to: Point): string | null {
   if (!hasChampion(player.role)) return 'Only a Hero has a Champion'

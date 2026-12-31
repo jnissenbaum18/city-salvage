@@ -243,17 +243,36 @@ export function reroute(world: World, team: number): void {
     let here: Point = body
     for (const corner of body.path) {
       if (!clearWalk(ground, here, corner, radius)) {
-        const { task } = body
-        const marching = task.do === 'move' || task.do === 'attackMove' ? task : null
-        const march = marching?.march
-        // to where it was sent, and not to where it last had to settle for: seen bit by bit, rocks would push that along ahead of it
-        const to = marching && body.errand === 'task' ? marching.to : body.destination
-        trips.push({ body, to, errand: body.errand ?? 'task', shared: march === undefined ? `round${body.id}` : `march${march}` })
+        trips.push(onward(body, body.destination))
         break
       }
       here = corner
     }
   }
+  setOffAgain(world, trips)
+}
+
+/** After a Team sees that thorns are gone: whoever was on the way to somewhere behind them, and had to settle for less, goes all the way. */
+export function goOn(world: World, team: number): void {
+  const trips: Trip[] = []
+  for (const body of world.entities.values()) {
+    if (body.shape !== 'body' || body.team !== team || !body.destination || body.errand !== 'task') continue
+    const { task } = body
+    if ((task.do === 'move' || task.do === 'attackMove') && distance(body.destination, task.to) > world.map.tile) trips.push(onward(body, body.destination))
+  }
+  setOffAgain(world, trips)
+}
+
+function onward(body: Body, destination: Point): Trip {
+  const { task } = body
+  const marching = task.do === 'move' || task.do === 'attackMove' ? task : null
+  const march = marching?.march
+  // to where it was sent, and not to where it last had to settle for: seen bit by bit, rocks would push that along ahead of it
+  const to = marching && body.errand === 'task' ? marching.to : destination
+  return { body, to, errand: body.errand ?? 'task', shared: march === undefined ? `round${body.id}` : `march${march}` }
+}
+
+function setOffAgain(world: World, trips: readonly Trip[]): void {
   setOff(world, trips)
   for (const { body } of trips) body.searchAt = world.tick + ticks(TUNING.fight.retry)
 }

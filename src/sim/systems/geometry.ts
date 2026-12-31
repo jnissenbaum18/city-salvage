@@ -24,17 +24,17 @@ export function gapTo(grid: Grid, from: Point, thing: Entity): number {
 
 const STEP = 4 // pixels between looks along a throw
 
-/** How far someone jumping or thrown from one point toward another gets before a mountain or a river stops it. Rocks and Nodes don't. */
-export function clearFlight(map: GameMap, from: Point, to: Point): number {
+/** How far someone jumping or thrown from one point toward another gets before a mountain, a river or thorns stop it. Rocks and Nodes don't, nor thorns a monster. */
+export function clearFlight(map: GameMap, from: Point, to: Point, monster = false): number {
   const length = distance(from, to)
-  if (!map.mountains.length && !map.rivers.length) return length
+  if (!map.mountains.length && !map.rivers.length && !map.thorns.length) return length
   const survey = surveyOf(map)
   for (let far = STEP; far < length + STEP; far += STEP) {
     const share = Math.min(1, far / length)
     const under = tileUnder(map, { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share })
     if (!onGrid(map, under)) return far - STEP
     const barrier = barrierAt(survey, indexOf(map, under))
-    if (barrier === 'mountain' || barrier === 'river') return far - STEP
+    if (barrier === 'mountain' || barrier === 'river' || (barrier === 'thorns' && !monster)) return far - STEP
   }
   return length
 }

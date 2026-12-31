@@ -70,7 +70,7 @@ export function sendWave(world: World): void {
         x: from.x + forward * ((i % across) - (across - 1) / 2) * spacing,
         y: from.y + inward * Math.floor(i / across) * spacing,
       }
-      const it = addBody(world, kind, null, null, standingSpot(world.terrain, wanted, radius, world.entities.get(core)!), health * stronger)
+      const it = addBody(world, kind, null, null, standingSpot(world.wilds, wanted, radius, world.entities.get(core)!), health * stronger)
       it.wave = { team, restUntil: 0, breaking: null }
     })
   }
@@ -141,7 +141,7 @@ function nearest(world: World, body: Body, wave: Raid, shape: Entity['shape'], w
     if (other.shape === 'building' && (buildingOf(other.kind).flat || buildingOf(other.kind).ownPass)) continue
     const gap = gapTo(world.map, body, other)
     if (gap > bestGap + SAME || (best && gap >= bestGap - SAME && !wins(other, best, forward))) continue
-    if (other.shape === 'building' && !inReach(world, body, other) && !clearWalk(world.terrain, body, besideBuilding(world, body, other), bodyOf(body.kind).radius)) continue
+    if (other.shape === 'building' && !inReach(world, body, other) && !clearWalk(world.wilds, body, besideBuilding(world, body, other), bodyOf(body.kind).radius)) continue
     best = other
     bestGap = gap
   }
@@ -181,7 +181,7 @@ function walkOn(world: World, body: Body, wave: Raid, trips: Trip[]): void {
 /** On the way there'd be without anybody's buildings: the first of them in it, and where to stand to break it. */
 function whatBlocks(world: World, body: Body, core: Building): { building: Building; before: Point } | null {
   const { radius } = bodyOf(body.kind)
-  const bare = createTerrain(world.map)
+  const bare = createTerrain({ ...world.map, thorns: [] })
   const way = findPath(bare, body, standingSpot(bare, besideBuilding(world, body, core), radius, body), radius)
   let before: Point = { x: body.x, y: body.y }
   let here = before
@@ -189,7 +189,7 @@ function whatBlocks(world: World, body: Body, core: Building): { building: Build
     const steps = Math.max(1, Math.ceil(distance(here, corner) / SAMPLE))
     for (let i = 1; i <= steps; i++) {
       const at = { x: here.x + ((corner.x - here.x) * i) / steps, y: here.y + ((corner.y - here.y) * i) / steps }
-      if (!canStand(world.terrain, at, radius)) {
+      if (!canStand(world.wilds, at, radius)) {
         const building = solidNear(world, at, world.teams[core.team].forward)
         return building && building !== core ? { building, before } : null
       }

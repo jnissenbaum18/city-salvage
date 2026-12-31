@@ -49,12 +49,20 @@ export function noFinds(world: World): void {
   world.nextFinds = world.bigFind.landsAt = Infinity
 }
 
+/** Every crossing open, for good. */
+export function noGates(world: World): void {
+  for (const { guards } of world.gates) for (const id of guards) world.entities.delete(id)
+  world.gates = []
+  world.map.thorns = []
+}
+
 /** Flat ground with nothing on it but the Cores. */
 export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed = 7): World {
   const world = createWorld(seed, players)
   world.map.rocks = []
   world.map.mountains = []
   world.map.rivers = []
+  noGates(world)
   world.map.nodes = []
   world.camps = []
   world.relics = []
@@ -67,6 +75,10 @@ export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed 
 
 /** A world for walking in: nothing in it hurts anything. */
 export function peaceful(world: World): World {
+  if (world.gates.length) {
+    noGates(world)
+    refreshTerrain(world)
+  }
   world.camps = []
   world.relics = []
   noFinds(world)

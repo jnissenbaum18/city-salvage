@@ -15,13 +15,13 @@ import type { SignalKind } from './content/signals.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { WAVES } from './content/waves.ts'
-import { generateMap } from './map/generate.ts'
+import { surveyMap } from './map/generate.ts'
 import { standingSpot } from './map/paths.ts'
 import { areaCentre, createTerrain, tileCount, worldSize, type Terrain } from './map/terrain.ts'
 import type { GameMap, Land } from './map/types.ts'
 import { createRandom } from './random.ts'
 import { standInRows } from './shared/formation.ts'
-import { landOf, landTiles, mapWith, startOf } from './shared/land.ts'
+import { areasOf, landOf, landTiles, mapWith, NO_THORNS, startOf } from './shared/land.ts'
 import { priced, type Price } from './shared/prices.ts'
 import type { Ask, Want } from './shared/requests.ts'
 import { hasChampion, leadsUnits, type Role } from './shared/roles.ts'
@@ -145,6 +145,8 @@ export type Body = OnMap & {
   wave: Raid | null
   /** A Camp's monster in a match with Roles (TUNING.withRoles.camps). */
   tough: boolean
+  /** The crossing it guards, or null. */
+  gate: Gate | null
 }
 
 /** The tick each of the Army's abilities is over for it (content/army-abilities.ts). */
@@ -343,7 +345,9 @@ export type Team = {
   land: readonly Land[]
   /** By tile: 1 where that's in `land`. */
   found: Uint8Array
-  /** The map as this Team knows it, from `land`. */
+  /** The tiles, in order, where it last saw thorns. A new list each time that changes. */
+  thorns: readonly number[]
+  /** The map as this Team knows it, from `land` and `thorns`. */
   map: GameMap
   /** The other Team's buildings, as last seen. */
   remembered: Map<EntityId, Remembered>
@@ -458,6 +462,12 @@ export type BigMonster = { id: EntityId | null; backAt: number; fallen: number; 
 
 export type CampState = { at: Point; kind: CampKind; forward: number; monsters: EntityId[]; backAt: number | null }
 
+/**
+ * A crossing that's still shut: nobody of either Team gets over its `tiles`, in order, until all of `guards` have fallen. Then it's open for
+ * good. `backAt` is when the fallen come back if nobody disturbs the rest.
+ */
+export type Gate = { at: Point; tiles: readonly number[]; forward: number; guards: EntityId[]; backAt: number | null }
+
 /** A Relic on the map, in its chest. `guarded` while its Camp hasn't been cleared: nobody can open it until then. It has a new id each time it's put down. */
 export type Relic = Point & { id: EntityId; kind: RelicKind; guarded: boolean; opening: Opening | null }
 /** Which Champion is opening a chest, and since when. Only ever one. */
@@ -475,6 +485,8 @@ export type World = {
   map: GameMap
   /** The ground as it really is, with everything solid in it. */
   terrain: Terrain
+  /** The same for monsters, who walk through thorns. */
+  wilds: Terrain
   test: CombatTest
   teams: Record<TeamId, Team>
   players: Map<PlayerId, Player>
@@ -485,6 +497,8 @@ export type World = {
   lying: Map<number, Item[]>
   wrecks: Map<EntityId, Wreck>
   camps: CampState[]
+  /** Only those still shut. None on a map without rivers and mountains. */
+  gates: Gate[]
   relics: Relic[]
   finds: Find[]
   /** The tick the next pair of finds comes. */
@@ -521,9 +535,10 @@ export function createWorld(
   test: CombatTest = 'off',
 ): World {
   const sizeOf = (team: TeamId): number => setup.filter((p) => p.team === team).length
-  const map = generateMap(createRandom(seed), Math.max(...TEAMS.map(sizeOf)))
+  const { map, gateways } = surveyMap(createRandom(seed), Math.max(...TEAMS.map(sizeOf)))
   const terrain = createTerrain(map)
   const middle = worldSize(map).width / 2
+  const shutOff = gateways.length > 0
 
   const teams = {} as Record<TeamId, Team>
   for (const id of TEAMS) {
@@ -550,6 +565,7 @@ export function createWorld(
       visible: new Uint8Array(tileCount(map)),
       explored: new Uint8Array(tileCount(map)),
       land: [],
+      thorns: NO_THORNS,
       found: new Uint8Array(tileCount(map)),
       map: known,
       remembered: new Map(),
@@ -565,14 +581,14 @@ export function createWorld(
     }
   }
   const world: World = {
-    tick: 0, map, terrain, test, teams,
+    tick: 0, map, terrain, wilds: terrain, test, teams,
     players: new Map(), entities: new Map(),
     standing: new Array<Building | null>(tileCount(map)).fill(null),
     lying: new Map(),
     wrecks: new Map(),
-    camps: [], relics: [], finds: [], heals: [],
-    nextFinds: ticks(FINDS.every), bigFind: { landsAt: ticks(FINDS.big.every), side: secret() % 2 ? 1 : -1, at: null },
-    bigMonster: { id: null, backAt: ticks(TUNING.bigMonster.first), fallen: 0, lastKilledBy: null },
+    camps: [], gates: [], relics: [], finds: [], heals: [],
+    nextFinds: ticks(FINDS.every), bigFind: { landsAt: ticks(shutOff ? TUNING.gates.firstBigFind : FINDS.big.every), side: secret() % 2 ? 1 : -1, at: null },
+    bigMonster: { id: null, backAt: ticks(shutOff ? TUNING.gates.firstBigMonster : TUNING.bigMonster.first), fallen: 0, lastKilledBy: null },
     waves: { nextAt: ticks(WAVES.first), sent: 0 },
     bolts: [], meteors: [], zones: [], strikes: [], hits: [], happened: [],
     winner: null, marches: 0, secret,
@@ -627,6 +643,11 @@ export function createWorld(
     const at = areaCentre(map, { x: camp.x, y: camp.y, w: 1, h: 1 })
     world.camps.push({ at, kind: camp.kind, forward: at.x < middle ? 1 : -1, monsters: [], backAt: null })
   }
+  for (const { x, y, tiles } of gateways) {
+    const at = { x: x * map.tile, y: y * map.tile }
+    world.gates.push({ at, tiles, forward: at.x < middle ? 1 : -1, guards: [], backAt: null })
+  }
+  if (shutOff) growThorns(world)
   hideRelics(world)
   hideFinds(world)
   return world
@@ -735,6 +756,7 @@ export function addBody(world: World, kind: BodyKind, team: Side, owner: PlayerI
     retreating: false,
     wave: null,
     tough: false,
+    gate: null,
   }
   world.entities.set(body.id, body)
   if (team !== null && maxHealth === undefined) refreshHealth(world, [body])
@@ -832,11 +854,18 @@ export function refreshTerrain(world: World): void {
     for (const team of TEAMS) if (thing.team !== team || !buildingOf(thing.kind).ownPass) forTeam[team].push(area)
   }
   world.terrain = createTerrain(world.map, everything)
+  world.wilds = world.map.thorns.length ? createTerrain({ ...world.map, thorns: [] }, everything) : world.terrain
   for (const id of TEAMS) {
     const team = world.teams[id]
     team.footing = forTeam[id].length === everything.length ? world.terrain : createTerrain(world.map, forTeam[id])
     refreshGround(world, team)
   }
+}
+
+/** Thorns where the gates are that are still shut, and nowhere else. */
+export function growThorns(world: World): void {
+  world.map.thorns = world.gates.flatMap(({ tiles }) => areasOf(world.map, tiles))
+  refreshTerrain(world)
 }
 
 /** After what a Team knows of them changes. */
@@ -876,15 +905,15 @@ export function findLand(world: World, team: Team): Land[] {
   if (more.length === 0) return more
   for (const { tile } of more) team.found[tile] = 1
   team.land = [...team.land, ...more].sort((a, b) => a.tile - b.tile)
-  team.map = mapWith(world.map, team.id, team.land)
+  team.map = mapWith(world.map, team.id, team.land, team.thorns)
   return more
 }
 
 /** The ground something finds its way on. Monsters know theirs. */
-export const groundFor = (world: World, body: Body): Terrain => (body.team === null ? world.terrain : world.teams[body.team].ground)
+export const groundFor = (world: World, body: Body): Terrain => (body.team === null ? world.wilds : world.teams[body.team].ground)
 
 /** The ground something really walks on. */
-export const footingFor = (world: World, body: Body): Terrain => (body.team === null ? world.terrain : world.teams[body.team].footing)
+export const footingFor = (world: World, body: Body): Terrain => (body.team === null ? world.wilds : world.teams[body.team].footing)
 
 /** For scenarios, which have to play the same way every time. */
 function repeatable(seed: number): Secret {

@@ -3,7 +3,7 @@
 // Your Champion, army and Builders have places of their own, so they're only here one at a time.
 
 import { TICKS_PER_SECOND, type PlayerId } from '../sim/basics.ts'
-import { CAMPS } from '../sim/content/camps.ts'
+import { CAMPS, GATE_GUARDS } from '../sim/content/camps.ts'
 import { HERO } from '../sim/content/heroes.ts'
 import { isGood, ITEM_NAMES } from '../sim/content/items.ts'
 import { buildingOf, kindOf, type BuildingKind, type Kind } from '../sim/content/kinds.ts'
@@ -19,7 +19,7 @@ import type { Bags } from './bags.ts'
 import { queueOf, usedBy } from './commands.ts'
 import type { Controls } from './controls.ts'
 import { boostRow, matchupRow, numberRow, payFor, payForCamp, pictureOf } from './detail-rows.ts'
-import { BARRIER_SAYS, campWorth, GROUND_NAMES, isCamp, mayRemove, removes, userOf, whyItStays, type Spot } from './details.ts'
+import { BARRIER_SAYS, GROUND_NAMES, guardsSay, guardsWorth, isCamp, mayRemove, removes, userOf, whyItStays, type Spot } from './details.ts'
 import { button, createPanel, el, find, type Child } from './dom.ts'
 import { bodyRole, ownerLook, sideLook } from './look.ts'
 import { isBarrier } from '../sim/shared/land.ts'
@@ -118,15 +118,15 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
   /** Part of the map: what it's for. */
   function ground({ view, me }: Known, { tile: at, is }: Spot): Child[] {
     const look = ownerLook(view, view.you.team, me.id)
-    if (isCamp(is)) {
-      const members = CAMPS[is]
+    if (isCamp(is) || is === 'thorns') {
+      const members = isCamp(is) ? CAMPS[is] : GATE_GUARDS
       const kinds = [...new Set(members)]
-      const face = tipped(tile('face', null, pictureOf(kinds[0]!, sideLook(null))), 'Camp', () => [
-        el('span', '', kinds.map((kind) => `${members.filter((it) => it === kind).length} ${kindOf(kind).name}${members.filter((it) => it === kind).length > 1 ? 's' : ''}`).join(' and ')),
-        el('span', '', `They come back ${TUNING.monsters.campBack}s after it's cleared, if nobody is near`),
+      const face = tipped(tile('face', null, isCamp(is) ? pictureOf(kinds[0]!, sideLook(null)) : sign('thorn')), isCamp(is) ? 'Camp' : GROUND_NAMES.thorns, () => [
+        el('span', '', guardsSay(members)),
+        el('span', '', isCamp(is) ? `They come back ${TUNING.monsters.campBack}s after it's cleared, if nobody is near` : BARRIER_SAYS.thorns),
       ])
       return [el('div', 'row', face, el('div', 'jobs', ...kinds.map((kind) => tipped(
-        tile('job', null, pictureOf(kind, sideLook(null)), el('b', 'count', String(members.filter((it) => it === kind).length))), kindOf(kind).name))), payForCamp(campWorth(is)))]
+        tile('job', null, pictureOf(kind, sideLook(null)), el('b', 'count', String(members.filter((it) => it === kind).length))), kindOf(kind).name))), payForCamp(guardsWorth(members)))]
     }
     if (isBarrier(is)) return [el('div', 'row', tipped(tile('face', null, sign(BARRIER_SIGN[is])), GROUND_NAMES[is], () => [el('span', '', BARRIER_SAYS[is])]))]
     const { kind, item } = userOf(is)

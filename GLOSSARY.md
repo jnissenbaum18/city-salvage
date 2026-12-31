@@ -308,6 +308,10 @@ _Avoid_: Border, front
 One of the two or three gaps in a Line, 6 or 7 tiles wide. Every way from one base to the other goes through one of each Team's.
 _Avoid_: Bridge, ford, pass, choke point
 
+**Thorns**:
+What shuts a Crossing until its guards are beaten: a Brute and two Beasts, stronger than a Camp's. Monsters walk through Thorns and no Player does. Once gone they never come back.
+_Avoid_: Gate, wall (a Wall is a building), barrier
+
 **Contested node**:
 A Node between the Teams that either may build beside.
 _Avoid_: Objective

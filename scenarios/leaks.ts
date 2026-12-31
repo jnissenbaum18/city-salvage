@@ -10,10 +10,11 @@ import { isMade, MADE } from '../src/sim/content/abilities.ts'
 import { HEROES, isHero } from '../src/sim/content/heroes.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind } from '../src/sim/content/kinds.ts'
 import { FIND_HOLDS, type FindHolds } from '../src/sim/content/finds.ts'
-import { tileAt, tileCentre, tileCount } from '../src/sim/map/terrain.ts'
+import { tileAt, tileCentre } from '../src/sim/map/terrain.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { matchFrom, type Match } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
+import { clearBetween } from '../src/sim/shared/sight.ts'
 import { landOf } from '../src/sim/shared/land.ts'
 import { areaOf, indexOf, tilesOf } from '../src/sim/shared/tiles.ts'
 import { priced } from '../src/sim/shared/prices.ts'
@@ -32,12 +33,14 @@ function maySee(world: World, team: TeamId, it: Entity): boolean {
   const centres: Point[] = []
   // a body's tiles are the ones touching its centre, a building's are all of its own
   const reach = it.shape === 'building' ? (buildingOf(it.kind).size * world.map.tile) / 2 - world.map.tile / 2 : world.map.tile / 2
-  for (let tile = 0; tile < tileCount(world.map); tile++) {
-    const centre = tileCentre(world.map, tile)
-    if (Math.abs(centre.x - it.x) <= reach && Math.abs(centre.y - it.y) <= reach) centres.push(centre)
-  }
+  const { tile: size, width, height } = world.map
+  for (let y = Math.max(0, Math.floor((it.y - reach) / size) - 1); y <= Math.min(height - 1, Math.floor((it.y + reach) / size) + 1); y++)
+    for (let x = Math.max(0, Math.floor((it.x - reach) / size) - 1); x <= Math.min(width - 1, Math.floor((it.x + reach) / size) + 1); x++) {
+      const centre = tileCentre(world.map, y * width + x)
+      if (Math.abs(centre.x - it.x) <= reach && Math.abs(centre.y - it.y) <= reach) centres.push(centre)
+    }
   const eyes = [...world.entities.values()].filter((e) => e.team === team)
-  return centres.some((centre) => eyes.some((e) => away(e, centre) < kindOf(e.kind).sight))
+  return centres.some((centre) => eyes.some((e) => away(e, centre) < kindOf(e.kind).sight && clearBetween(world.map, e, centre)))
 }
 
 /** What each Team receives when the other does `act` out of its sight. */
@@ -693,8 +696,8 @@ export const leaks: Scenarios = {
         for (const text of client.wire.slice(from)) {
           const message = JSON.parse(text) as ToClient
           // whatever else the messages grow to hold, what's on the ground may only be in these places
-          for (const key of keysIn(message)) if (/^(nodes|rocks|mountains|rivers|crossings|camps|contested|land|seed)$/.test(key)) check(`${key} in a ${message.type}`, message.type === 'match' || ((message.type === 'view' || message.type === 'changes') && (key === 'land' || key === 'contested')))
-          if (message.type === 'match') same('the map', message.map, { width, height, tile, cores: cores.filter((core) => core.team === team), nodes: [], rocks: [], mountains: [], rivers: [], camps: [] })
+          for (const key of keysIn(message)) if (/^(nodes|rocks|mountains|rivers|thorns|gates|gateways|crossings|camps|contested|land|seed)$/.test(key)) check(`${key} in a ${message.type}`, message.type === 'match' || ((message.type === 'view' || message.type === 'changes') && (key === 'land' || key === 'contested' || key === 'thorns')))
+          if (message.type === 'match') same('the map', message.map, { width, height, tile, cores: cores.filter((core) => core.team === team), nodes: [], rocks: [], mountains: [], rivers: [], thorns: [], camps: [] })
           const land = message.type === 'view' ? message.view.land : message.type === 'changes' ? message.changes.land ?? [] : []
           for (const it of land) {
             check(`Team ${team} has explored tile ${it.tile}`, world.teams[team].explored[it.tile] === 1)
@@ -702,6 +705,8 @@ export const leaks: Scenarios = {
             if (message.type === 'changes') check(`tile ${it.tile} is only told once`, !told[team].has(it.tile))
             told[team].add(it.tile)
           }
+          const thorns = message.type === 'view' ? message.view.thorns : message.type === 'changes' ? message.changes.thorns ?? [] : []
+          for (const it of thorns) check(`Team ${team} has explored the thorns on tile ${it}`, world.teams[team].explored[it] === 1)
           const buildings = message.type === 'view' ? message.view.remembered : message.type === 'changes' ? message.changes.remembered ?? [] : []
           for (const it of buildings) check('a remembered building is on explored ground', tilesOf(areaOf(world.map, it.kind, it)).some((at) => world.teams[team].explored[indexOf(world.map, at)] === 1))
         }

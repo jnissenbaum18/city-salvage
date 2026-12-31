@@ -245,13 +245,15 @@ export const finds: Scenarios = {
       const cores = TEAMS.map((team) => world.entities.get(world.teams[team].core)!)
       const middle = { x: worldSize(world.map).width / 2, y: worldSize(world.map).height / 2 }
       const sides: number[] = []
-      for (const time of [FINDS.big.every, FINDS.big.every * 2]) {
+      // later where crossings are shut
+      const first = players === THREE ? TUNING.gates.firstBigFind : FINDS.big.every
+      for (const time of [first, first + FINDS.big.every]) {
         skipTo(world, time - FINDS.big.warning)
         same('nothing before', views().map(({ bigFind }) => bigFind), views().map(() => null))
         it.match.tick()
-        const [first, ...rest] = views()
-        check('told', first!.bigFind !== null && first!.bigFind.landsAt === ticks(time) && first!.told.some(({ text }) => text.includes('big find')))
-        for (const view of rest) same('the same for everyone', view.bigFind, first!.bigFind)
+        const [one, ...rest] = views()
+        check('told', one!.bigFind !== null && one!.bigFind.landsAt === ticks(time) && one!.told.some(({ text }) => text.includes('big find')))
+        for (const view of rest) same('the same for everyone', view.bigFind, one!.bigFind)
         skipTo(world, time)
         it.match.tick()
         const big = world.finds.filter((find) => find.big)

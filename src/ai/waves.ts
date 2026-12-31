@@ -1,9 +1,10 @@
 // Waves, as a computer player knows them: from its View, like anybody.
 
 import { distance, type Point } from '../sim/basics.ts'
-import { kindOf } from '../sim/content/kinds.ts'
+import { buildingOf, kindOf } from '../sim/content/kinds.ts'
 import { areaCentre } from '../sim/map/shape.ts'
 import type { Known } from '../sim/shared/known.ts'
+import { isTower } from '../sim/shared/strength.ts'
 import type { Seen } from '../sim/view.ts'
 import type { Atlas } from './atlas.ts'
 import type { Look } from './mind.ts'
@@ -30,6 +31,20 @@ export function meetWave({ known, atlas }: { known: Known; atlas: Atlas }): Poin
   const out = Math.min(1, AI.waves.meet / away)
   return { x: core.x + (coming.from.x - core.x) * out, y: core.y + (coming.from.y - core.y) * out }
 }
+
+/** Where an Army player with Roles waits for one: behind the Tower nearest to where it comes from, which does its part. */
+export function behindTower({ atlas }: { atlas: Atlas }, from: Point): Point {
+  const { core, ours, before } = atlas
+  const towers = ours.filter((it) => it.built && isTower(it.kind)).sort((a, b) => distance(a, from) - distance(b, from) || before(a, b))
+  const by = towers[0] ?? core
+  const out = towers[0] ? -AI.strictArmy.behindTower : AI.waves.meet / 2
+  const away = Math.max(1, distance(from, core))
+  return { x: by.x + ((from.x - core.x) / away) * out, y: by.y + ((from.y - core.y) / away) * out }
+}
+
+/** Whether monsters at a place are in reach of its Team's Towers and Core, or of anything else it built. */
+export const amongOurs = ({ atlas }: { atlas: Atlas }, at: Point): boolean =>
+  atlas.ours.some((it) => it.built && !buildingOf(it.kind).flat && distance(it, at) < AI.strictArmy.guards)
 
 /** Whoever is at home and has nothing to do waits there. */
 export function waitForWave({ send, idle }: Look, at: Point, resting: readonly Seen[]): void {
