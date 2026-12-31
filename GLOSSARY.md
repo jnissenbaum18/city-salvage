@@ -111,7 +111,7 @@ What makes a Champion stronger, bought and combined at the Shop. It's basic, mid
 _Avoid_: Item (that's what a Belt carries), loadout, weapon and armor levels
 
 **Relic**:
-What a Champion takes by standing still on it for a second. There are three in a match. A **weak Relic** lies in one easy Camp on each side until that's cleared, and is Gear of its own from then on. The **strong Relic** comes to the middle when the big monster first falls. A Champion carries it to its Core, where it opens top Gear for the whole Team without the steel, and drops it when it dies.
+What a Champion gets by opening a **chest**, which takes 3 seconds that nothing may interrupt. There are three in a match. A **weak Relic** lies in one easy Camp on each side, can be opened once that's cleared, and is then Gear for every Champion on the Team. The **strong Relic** comes to the middle when the big monster first falls. A Champion carries it to its Core, where it opens top Gear for the whole Team without the steel, and drops it, in a chest again, when it dies.
 _Avoid_: Artifact, trinket, orb
 
 **Find**:
