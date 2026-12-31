@@ -70,6 +70,8 @@ function limitsOf(path: string, usual: number): { low: number; high: number } {
   const name = path.split('.').findLast((part) => !/^\d+$/.test(part))!
   if (/^aside$|Aside$/.test(name)) return { low: -2000, high: 2000 }
   if (name === 'radius' && path.startsWith('BODIES.')) return { low: 3, high: 20 }
+  // a building's share is one divided by it
+  if (/^TUNING\.withRoles\.times\.\w+\.damage$/.test(path)) return { low: 0.01, high: 100 }
   if (name === 'girth') return { low: 3, high: 100 }
   // how wide for how deep, which places are divided by
   if (/^FORMATIONS\.\w+\.spacing\.wide$/.test(path)) return { low: 0.2, high: 20 }

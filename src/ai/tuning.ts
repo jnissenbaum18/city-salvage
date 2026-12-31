@@ -229,6 +229,17 @@ export const AI = {
     /** A teammate's attack is this many of their Units past the middle. */
     joinsPerson: 5,
   },
+  /** In a match with Roles, where the Hero is a demigod and Camps are tougher (TUNING.withRoles). */
+  demigod: {
+    /** Grunts and Archers it's worth alone, at the first Level and the highest. Less when it's hurt. */
+    worth: { first: 8, last: 25 },
+    /** It hunts each kind of Camp alone from this Level. */
+    huntsFrom: { beasts2: 1, beasts3: 3, brute: 10 },
+    /** With nothing to fight, it goes home to heal below this share of its health. */
+    restsBelow: 0.55,
+    /** The army, without it: this much population as a match begins, and as much more as monsters have grown since. */
+    armyHunts: { beasts2: 10, beasts3: 12, brute: 14 },
+  },
   champion: {
     lowHealth: 0.32,
     healedTo: 0.9,

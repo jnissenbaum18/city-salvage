@@ -4,6 +4,7 @@
 import { distance, type Point } from '../sim/basics.ts'
 import { SHOP } from '../sim/content/gear.ts'
 import { worldSize } from '../sim/map/shape.ts'
+import { levelsFor } from '../sim/shared/levels.ts'
 import { takesRelics } from '../sim/shared/roles.ts'
 import type { Seen, SeenRelic } from '../sim/view.ts'
 import { fromHome } from './atlas.ts'
@@ -26,9 +27,17 @@ export function goTo(going: Point | null, from: Point, to: Point, within: number
   if (distance(from, to) > within && (!going || distance(going, to) > RULES.near)) send({ x: to.x, y: to.y })
 }
 
-/** What each side has near a place: a Champion counts as a few Units. */
+/** How many Units a Champion counts as. With Roles it's many more, and more with each Level. */
+export function championWorth({ view }: Look['known'], it: Seen): number {
+  const owner = view.players.find((player) => player.id === it.owner)
+  if (owner?.role !== 'hero') return RULES.championCounts
+  const { first, last } = AI.demigod.worth
+  return (first + ((last - first) * (owner.level - 1)) / Math.max(1, levelsFor(owner.role).most - 1)) * (it.health / it.maxHealth)
+}
+
+/** What each side has near a place. */
 export function outnumbered({ known, enemies }: Look, at: Point): boolean {
-  const weight = (it: Seen): number => (isChampion(it) ? RULES.championCounts : populationOf(it))
+  const weight = (it: Seen): number => (isChampion(it) ? championWorth(known, it) : populationOf(it))
   const total = (things: readonly Seen[], round: Point): number => things.reduce((sum, it) => (distance(it, round) < RULES.around ? sum + weight(it) : sum), 0)
   const ours = known.view.entities.filter((it) => it.team === known.view.you.team)
   return total(enemies, at) > Math.max(total(ours, known.champion!), total(ours, at)) + RULES.dares

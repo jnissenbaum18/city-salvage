@@ -17,6 +17,7 @@ export const SIGNS = {
   heart: 'M12 21 3.500 12.500a5.300 5.300 0 0 1 7.500-7.500l1 1 1-1a5.300 5.300 0 0 1 7.500 7.500z',
   brokenHeart: 'M10.500 19.500 3.500 12.500A5.300 5.300 0 0 1 10 4.300L12 9l-3 3.500zM13 20l-1.500-7 3-3.500-2-4.500.500-.5a5.300 5.300 0 0 1 7.500 7.500z',
   sword: 'M20.500 2.500 21 7 11 17l-3-3L18 3zM6.500 12.500l5 5-1.700 1.700-1.700-1.700L5 20.600 3.400 19l3.100-3.100-1.700-1.700z',
+  duel: 'M1.500 1.500l5 1.500 6 7.200-2.800 2.800L2.500 6.500zM22.500 1.500l-5 1.500L7.200 15l-2-2-1.700 1.700 2.200 2.200L2 20.600 3.900 22.500l3.700-3.700 2.200 2.200 1.700-1.700-2-2L21 6.500zM14.200 15.300l1.600-1.900 1.500 1.100 1.500-1.500 1.700 1.700-2.200 2.200 3.700 3.700-1.900 1.900-3.700-3.700-2.200 2.200-1.700-1.700 2-2z',
   cleave: 'M3 14A11 11 0 0 1 21 8l-3 1a9 9 0 0 0-12 7zM6 19a9 9 0 0 1 14-7l-3 .5a7 7 0 0 0-8 7z',
   mace: 'M15 2l2 2 3-.5-.5 3 2 2-2 2 .5 3-3-.5-2 2-1.700-1.700L5 22l-3-3 8.700-8.300L9 9l2-2-.5-3 3 .5z',
   aim: 'M11 1h2v4.200A7 7 0 0 1 18.800 11H23v2h-4.200A7 7 0 0 1 13 18.800V23h-2v-4.200A7 7 0 0 1 5.200 13H1v-2h4.200A7 7 0 0 1 11 5.200zM12 7.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9zM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z',
@@ -103,7 +104,7 @@ export type Sign = keyof typeof SIGNS
 type Icon = { sign: Sign } | { body: BodyKind; two?: true } | { building: BuildingKind }
 
 export const TALENT_ICONS: Readonly<Record<TalentId, Icon>> = {
-  brawler: { sign: 'cleave' }, sharpshooter: { sign: 'aim' }, dash: { sign: 'dash' }, warCry: { sign: 'shout' }, earthquake: { sign: 'quake' }, tripleBolt: { sign: 'three' },
+  brawler: { sign: 'cleave' }, duelist: { sign: 'duel' }, dash: { sign: 'dash' }, warCry: { sign: 'shout' }, earthquake: { sign: 'quake' }, tripleBolt: { sign: 'three' },
   meteor: { sign: 'meteor' }, rage: { sign: 'flame' }, warden: { sign: 'shields' }, hunter: { sign: 'paw' }, secondWind: { sign: 'rise' },
 
   thickPlate: { sign: 'heart' }, heavyMace: { sign: 'mace' }, challenge: { sign: 'bang' }, hurlShield: { sign: 'thrown' }, longCharge: { sign: 'reach' }, sharedPlate: { sign: 'shields' },

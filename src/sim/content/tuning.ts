@@ -3,6 +3,8 @@
 
 import type { BodyKind } from './kinds.ts'
 
+type RoleTimes = { health: number; damage: number; toHeroes: { attacks: number; abilities: number } }
+
 export const TUNING = {
   maxTeamSize: 5,
 
@@ -92,6 +94,40 @@ export const TUNING = {
   abilityAgainstBuildings: 0.5,
   abilityAgainstArmy: 0.55,
 
+  /**
+   * With Roles the Hero is a demigod (Peter, 31 Dec): alone it beats about 8 basic Units at Level 1 and about 25 late. Without Roles none
+   * of this counts. All of these are provisional. shared/strength.ts reads them, for the server and the browser alike.
+   */
+  withRoles: {
+    /**
+     * Each hero's, and a Tinker's turrets': health and damage times what kinds.ts says, and how much of its damage counts against another
+     * Hero, times this, so that two of the same Level fight for 10 to 15 seconds if every ability lands, and twice that if none does. The extra damage doesn't count against buildings: siege engines are for those.
+     */
+    times: {
+      champion: { health: 1.5, damage: 1.3, toHeroes: { attacks: 1.2, abilities: 1 } },
+      bulwark: { health: 2, damage: 1.3, toHeroes: { attacks: 2.4, abilities: 2.6 } },
+      longshot: { health: 1.65, damage: 1.7, toHeroes: { attacks: 0.9, abilities: 0.4 } },
+      mender: { health: 1.6, damage: 1.5, toHeroes: { attacks: 1.1, abilities: 1.6 } },
+      tinker: { health: 1.6, damage: 1.4, toHeroes: { attacks: 1.4, abilities: 2 } },
+      turret: { health: 1.2, damage: 1.5, toHeroes: { attacks: 1.2, abilities: 1.2 } },
+      mortar: { health: 1.5, damage: 1.4, toHeroes: { attacks: 1.2, abilities: 1.2 } },
+    } as Partial<Record<BodyKind, RoleTimes>>,
+    speed: 1.15,
+    /** In place of `growth.championHealth` and `championDamage`: less, as items and talents add so much. */
+    eachLevel: { health: 0.04, damage: 0.03 },
+    /** In place of `abilityAgainstArmy`. */
+    abilityAgainstArmy: 0.55,
+    /**
+     * What one Hero's abilities and bursts hit at the same moment: past this many army Units each takes less, so that all of them together
+     * lose no more. Without it one Meteor empties the map of any army.
+     */
+    crowd: 3,
+    /** In place of `monsters.growOver`, for Camps: a Hero is around Level 7 after 12 minutes and 10 after 18, and has to catch up with them. */
+    campsGrowOver: 1800,
+    /** A Camp's monsters, times what kinds.ts says. A wave's are as without Roles. */
+    camps: { beast: { health: 2, damage: 5 }, brute: { health: 2.8, damage: 4 } } as Partial<Record<BodyKind, { health: number; damage: number }>>,
+  },
+
   champion: {
     /** Shares of its health a second: beside its Core, beside it but just hit, and anywhere once left alone. */
     homeWithin: 230,
@@ -138,8 +174,8 @@ export const TUNING = {
     level: { base: 450, each: 420, most: 14 },
     /** With Roles: 20 Levels, for the XP that 14 take without (Peter, 30 Dec). */
     levelWithRoles: { base: 349, each: 197, most: 20 },
-    /** A Team's total for Team levels 2, 3 and 4, times its size. */
-    teamLevels: [4000, 10500, 19500],
+    /** A Team's total for each Team level after the first, times its size. */
+    teamLevels: [4000, 10500, 19500, 31000],
   },
 
   /** Where Builders that nobody trained appear: at the start, or with a talent. */
@@ -206,7 +242,7 @@ export const TUNING = {
 
   building: {
     /** By Team level. */
-    aroundCore: [600, 680, 760, 840],
+    aroundCore: [600, 680, 760, 840, 920],
     aroundStorage: 320,
     aroundContested: 230,
     forward: 260,
@@ -238,8 +274,7 @@ export const TUNING = {
     championDamage: 0.07,
     brawlerHealth: 1.2,
     brawlerSplash: 55,
-    sharpshooterDamage: 1.1,
-    sharpshooterReach: 85,
+    duelist: { rate: 1.2, againstChampions: 1.25 },
     dashSpeed: 1.1,
     armyHealth: 0.25,
     teamDamage: 0.1,

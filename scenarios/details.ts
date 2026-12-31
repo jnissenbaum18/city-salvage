@@ -53,7 +53,7 @@ export const details: Scenarios = {
     giveXp(it.world, 0, BLUE, 4000)
     giveXp(it.world, 1, RED, 12000)
     it.learn(0, 'elite', 'strongWalls', 'raiders', 'brawler', 'dash')
-    it.learn(1, 'frostTowers', 'raiders', 'sharpshooter')
+    it.learn(1, 'frostTowers', 'raiders', 'duelist')
     it.world.teams[0].trophies = 2
     it.world.teams[0].buffUntil = 9999
     it.world.tick = TICKS_PER_SECOND * 400
@@ -286,7 +286,7 @@ export const details: Scenarios = {
     const world = openWorld([person(0), person(0), person(1)])
     const match = matchFrom(world)
     const rows = levelRows(2)
-    same('levels', rows.map(({ level }) => level), [1, 2, 3, 4])
+    same('levels', rows.map(({ level }) => level), [1, 2, 3, 4, 5])
     for (const [i, { level, xp, units, buildings, room }] of rows.entries()) {
       world.teams[0].xp = xp
       same(`the server says ${level} too`, match.view(BLUE).teamLevels[0], level)
@@ -294,7 +294,7 @@ export const details: Scenarios = {
       near('Units', healthOf({ ...at, kind: 'grunt', teamLevel: level } as never) / healthOf({ ...at, kind: 'grunt', teamLevel: 1 } as never), 1 + units, 1e-6)
       near('buildings', healthOf({ ...at, kind: 'storage', teamLevel: level } as never) / healthOf({ ...at, kind: 'storage', teamLevel: 1 } as never), 1 + buildings, 1e-6)
       same('room', room, TUNING.population.eachTeamLevel * i)
-      near('nothing yet of the next', levelProgress(match.view(BLUE), rows), i === 3 ? 1 : 0, 1e-6)
+      near('nothing yet of the next', levelProgress(match.view(BLUE), rows), i === rows.length - 1 ? 1 : 0, 1e-6)
     }
     world.teams[0].xp = (rows[1]!.xp + rows[2]!.xp) / 2
     near('half way', levelProgress(match.view(BLUE), rows), 0.5, 1e-6)

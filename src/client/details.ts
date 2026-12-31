@@ -24,7 +24,7 @@ export function strongFrom(view: View, it: Seen): Strong {
   const owner = view.players.find((player) => player.id === it.owner)
   const ours = it.team === view.you.team
   return {
-    kind: it.kind, teamLevel: it.team === null ? 1 : view.teamLevels[it.team], level: owner ? strengthLevel(owner.level, owner.role) : 1, picks: owner?.picks ?? [],
+    kind: it.kind, role: owner?.role ?? null, teamLevel: it.team === null ? 1 : view.teamLevels[it.team], level: owner ? strengthLevel(owner.level, owner.role) : 1, picks: owner?.picks ?? [],
     gear: (it.gear ?? []).map((gear) => ({ gear })),
     trophies: ours ? view.base.trophies : 0, buffed: ours && view.base.buffUntil > view.tick,
     formation: it.formed ? FORMATIONS[it.formed].effects : {}, upgrades: it.upgrades ?? 0,
@@ -38,7 +38,7 @@ export function numbersOf(view: View, it: Seen): Numbers {
   const strong = strongFrom(view, it)
   const monster = it.team === null && stats.shape === 'body'
   return {
-    damage: monster ? monsterDamage(it.kind as BodyKind, view.tick / TICKS_PER_SECOND, view.bigMonster.fallen) : damageBy(strong),
+    damage: monster ? monsterDamage(it.kind as BodyKind, view.tick / TICKS_PER_SECOND, view.bigMonster.fallen, it.tough === true) : damageBy(strong),
     every: (stats.attack?.cooldown ?? 0) / rateBy(strong),
     reach: reachBy(strong),
     speed: speedBy(strong),

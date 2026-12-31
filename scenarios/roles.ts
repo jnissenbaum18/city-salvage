@@ -108,15 +108,8 @@ export const roles: Scenarios = {
     }
   },
 
-  'the highest Level is as strong with Roles as without, and so is the first': () => {
+  'the highest Level counts as much with Roles as without, and so does the first': () => {
     for (const role of ROLES) same(role, [strengthLevel(1, role), strengthLevel(20, role)], [strengthLevel(1, null), strengthLevel(14, null)])
-    const health = [true, false].map((roles) => {
-      const world = createWorld(1, TEAMS.flatMap((team) => ROLES.map((role) => ({ ...person(team), ...(roles && { role }) }))))
-      const mine = champion(world, 0)
-      giveXp(world, 0, mine.owner, 1e6)
-      return mine.maxHealth
-    })
-    same('health', health[0], health[1])
   },
 
   'with Roles you may have both Talents of a row, but one ability for each key, and rows still go in order': () => {

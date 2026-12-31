@@ -67,7 +67,7 @@ Ticket 26, 30 Dec, on `strict-roles`, then 27 and 28 on `no-champion`, which sta
 - **The row of four is in `client/army-abilities.ts`,** in the style of the Hero's. Peter wants to see its design before it's final.
 - **Claude's choices, which Peter played and kept, 30 Dec:** Stand fast lasts 5 seconds. Shields skyward gains 2% for each Shieldbearer, up to 10, and Patch up 3% for each Healer, up to 12. A Volley's circle is 130 pixels and gains 5 damage for each Archer past 8. Volley and Breakthrough do a tenth to buildings. A Breakthrough is 330 by 110 pixels, by those within 170 of each other. A Mark works at any distance on an enemy in sight, monsters included.
 - **With Roles there are 20 Levels, a talent point for each, and you may have both Talents of a row** (Peter, 30 Dec), but only one of a pair that puts an ability on W, E or R. A row still opens once you have one of the row above. Today's game is as it was: 14 points, one of each row.
-  - Level 20 takes the XP that 14 takes in today's game (`xp.levelWithRoles`). It's as strong as 14 is there, so each Level adds a little less health and damage (`shared/levels.ts`): Claude's choice.
+  - Level 20 takes the XP that 14 takes in today's game (`xp.levelWithRoles`). It counts as 14 does there (`shared/levels.ts`): Claude's choice. A Hero is stronger besides ([the demigod](#what-the-demigod-built)).
   - `mayHaveBoth` in `shared/talents.ts` says which rows are a choice of one.
   - All that can be had costs 27 for Army, 18 for Engineer and 16 for every hero, so an Engineer or a Hero ends with points to spare until their trees grow.
   - AI goes down its tree first, then buys what it left.
@@ -123,7 +123,31 @@ On `playtest-31-dec`. Peter played the Army, then the Hero. Fixed:
 - **The Team level is beside the clock.** A click opens every level, what it gives, how far the next one is, and what earns it (`client/team-level.ts`).
 - **One press buys a whole item:** the parts that are missing are bought along with it, and need no place of their own. The Shop shows all that's left to pay. A double click or a right-click on an item buys it too.
 
-Peter also said: Alt-click requests feel good, collecting Relics and crates is rewarding, bases feel better with resources spread out, and the bigger map is all right for now but probably still too small. **Agreed, not built yet:** the Hero as a demigod (about 8 basic Units beaten alone at Level 1, about 25 late, 15% faster), tougher Camps to go with it, a Hero against a Hero lasting 10 to 15 seconds, and Duelist in place of Sharpshooter. **Wanted, not worked out yet:** talent trees that differ more between heroes. Towers feel strong enough that the Hero isn't needed for defense: that's James's.
+Peter also said: Alt-click requests feel good, collecting Relics and crates is rewarding, bases feel better with resources spread out, and the bigger map is all right for now but probably still too small. **Agreed and built:** [the Hero as a demigod](#what-the-demigod-built). **Wanted, not worked out yet:** talent trees that differ more between heroes. Towers feel strong enough that the Hero isn't needed for defense: that's James's.
+
+### What the demigod built
+
+Agreed by Peter, 31 Dec, on `demigod-heroes`: with Roles the Hero is a raid boss to an army and a real fight for another Hero, and is scared of the big Camps early on. **Not played by anyone yet.** Without Roles, only Duelist and Team level 5 are new.
+
+- **Every number is in `TUNING.withRoles`** (`content/tuning.ts`), so dev mode finds them. `shared/strength.ts` applies them for the server and the browser. Who counts is `role === 'hero'`, never one hero.
+- **Alone against Grunts and Archers, half each, with a plain player that uses every ability and never steps back.** Late is Level 20, all talents and three top items, against Units of Team level 4 with Elite and all three upgrades. Against Team level 4 alone it beats 25 to 46.
+
+| Hero | Health and damage, times | Level 1 | Late | Mirror duel at Level 1, every ability landing (none) |
+|---|---|---|---|---|
+| Captain | 1.5, 1.3 | 9 | 28 | 15 s (24) |
+| Bulwark | 2, 1.3 | 9 | 25 | 33 s (26, as nobody uses Brace) |
+| Longshot | 1.65, 1.7 | 8 | 22 | 15 s (18) |
+| Mender | 1.6, 1.5 | 7 | 19 | 14 s (28) |
+| Tinker | 1.6, 1.4, and its turrets 1.2, 1.5 | 7 | 16 | 18 s (21) |
+
+- **15% faster** (`speed`).
+- **Each Level adds less than in today's game** (`eachLevel`: 4% health and 3% damage, for 8 and 7), and **abilities and bursts are shared out over a crowd** (`crowd`: past 3 army Units hit at once, all together lose no more than 3 would). Without these a late Hero beat 60 and more, as it did before any of this: one Meteor emptied the field.
+- **Hero against Hero** has its own share for each hero, `toHeroes`, for attacks and abilities. Late, a Hero that lands everything kills a Longshot in 5 to 8 seconds.
+- **The extra damage doesn't count against buildings,** so bases still fall to siege engines.
+- **Camps** (`camps`): a Beast has 2 times the health and 5 times the damage, a Brute 2.8 and 4. Only a Camp's (`tough` on a Body), so waves are as they were. They grow half as fast (`campsGrowOver`), or a Hero never catches up with them: an AI Hero is around Level 7 after 12 minutes and 10 after 18. Alone at Level 1 a Hero clears two Beasts with about 60 to 70% of its health left, and a Brute Camp kills it. At Level 7 the Captain, Bulwark and Tinker clear one alone, and from about 10 every hero does. With the starting army it does from the first minute. That army without its Hero loses to a Brute Camp. They pay what they did.
+- **Duelist** is in Sharpshooter's place, in every game: 20% faster attacks and 25% more damage to Champions (`growth.duelist`).
+- **Team level 5** at 31,000 XP a Player, with a wider base to build in.
+- **AI** (`AI.demigod`): it counts a Hero as 8 to 25 Units by its Level and health, walks out of a fight it would lose, rests before the next one, and leaves each kind of Camp alone until its Hero or army can take it.
 
 ### What finds built
 

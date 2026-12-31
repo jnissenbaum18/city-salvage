@@ -17,9 +17,9 @@ import { hasChampion } from '../../sim/shared/roles.ts'
 import { levelsFor } from '../../sim/shared/levels.ts'
 import { boughtOf } from '../../sim/shared/upgrades.ts'
 import { centreOf, indexOf, tilesOf, tileUnder, type Dir, type Tile } from '../../sim/shared/tiles.ts'
-import { seconds, landHits } from '../../sim/systems/combat.ts'
+import { landHits } from '../../sim/systems/combat.ts'
 import { layFind } from '../../sim/systems/finds.ts'
-import { tickBigMonster } from '../../sim/systems/monsters.ts'
+import { addGuard, tickBigMonster } from '../../sim/systems/monsters.ts'
 import { halt } from '../../sim/systems/movement.ts'
 import { layRelic } from '../../sim/systems/relics.ts'
 import { refreshHealth, roomFor } from '../../sim/systems/stats.ts'
@@ -59,14 +59,11 @@ function crowd(count: number, space: number): Point[] {
   return places
 }
 
-/** Camps' monsters and waves' grow with the clock, so these do too. */
-const grown = (world: World): number => 1 + seconds(world) / TUNING.monsters.growOver
-
 /** Units and monsters on the map. With more, a tick takes longer than there is for one. */
 export const MOST_BODIES = 600
 
 export function addBodies(world: World, kind: BodyKind, owners: readonly Player[], to: Point, count: number): string | null {
-  const { radius, health } = bodyOf(kind)
+  const { radius } = bodyOf(kind)
   if (kind === 'bigMonster') {
     const { bigMonster } = world
     if (bigMonster.id === null) {
@@ -84,7 +81,8 @@ export function addBodies(world: World, kind: BodyKind, owners: readonly Player[
   if (!monster && owners.length === 0) return 'Pick who gets it first'
   crowd(count, radius * 2 + TUNING.elbowRoom.above).forEach(({ x, y }, i) => {
     const at = standingSpot(world.terrain, { x: to.x + x, y: to.y + y }, radius, to)
-    if (monster) addBody(world, kind, null, null, at, health * grown(world))
+    // as strong as a Camp's are by now
+    if (monster) addGuard(world, kind, at)
     else {
       const owner = owners[i % owners.length]!
       joinArmy(world, addBody(world, kind, owner.team, owner.id, at))

@@ -4,30 +4,37 @@
 
 import { distance, TICK, ticks, type Point } from '../basics.ts'
 import { CAMPS } from '../content/camps.ts'
-import { bodyOf } from '../content/kinds.ts'
+import { bodyOf, type BodyKind } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { standingSpot } from '../map/paths.ts'
 import { worldSize } from '../map/shape.ts'
+import { grownBy, guardTimes } from '../shared/strength.ts'
 import { addBody, type Body, type CampState, type Entity, type World } from '../world.ts'
 import { fight } from './behavior.ts'
 import { inReach, seconds, strike } from './combat.ts'
 import { gapTo, SAME, wins } from './geometry.ts'
 import { freeRelic } from './relics.ts'
-import { middleOf } from './stats.ts'
+import { middleOf, withRoles } from './stats.ts'
 import { halt, type Trip } from './movement.ts'
 
 const RULES = TUNING.monsters
 
+/** A monster that guards a place, as strong as they are by now. With Roles it's stronger (TUNING.withRoles.camps). */
+export function addGuard(world: World, kind: BodyKind, at: Point): Body {
+  const tough = withRoles(world)
+  const guard = addBody(world, kind, null, null, at, bodyOf(kind).health * grownBy(seconds(world), tough) * (tough ? guardTimes(kind).health : 1))
+  guard.tough = tough
+  return guard
+}
+
 export function fillCamp(world: World, camp: CampState): void {
-  const grown = 1 + seconds(world) / RULES.growOver
   camp.monsters = CAMPS[camp.kind].map((kind, i) => {
     const angle = i * 2.1
     const wanted: Point = {
       x: camp.at.x + Math.cos(angle) * RULES.ring * camp.forward,
       y: camp.at.y + Math.sin(angle) * RULES.ring * camp.forward,
     }
-    const { health, radius } = bodyOf(kind)
-    const monster = addBody(world, kind, null, null, standingSpot(world.terrain, wanted, radius, camp.at), health * grown)
+    const monster = addGuard(world, kind, standingSpot(world.terrain, wanted, bodyOf(kind).radius, camp.at))
     monster.facing = camp.forward > 0 ? 0 : Math.PI
     return monster.id
   })

@@ -15,7 +15,7 @@ One to five Players sharing a Core, base, Goods, team level and vision.
 _Avoid_: Crew, side, Party
 
 **Champion**:
-A Player's single character in a match, with four abilities. It respawns at the Core. With Roles, only the Hero player has one.
+A Player's single character in a match, with four abilities. It respawns at the Core. With Roles, only the Hero player has one, and it's far stronger: a match for a whole group of Units.
 _Avoid_: avatar
 
 **Hero**:
@@ -99,7 +99,7 @@ A Player's own progress. Each level gives one point.
 _Avoid_: Rank, veterancy
 
 **Team level**:
-The whole Team's progress, from all its Players' XP.
+The whole Team's progress, from all its Players' XP. There are five.
 _Avoid_: Core upgrade
 
 **Earner**:
@@ -289,7 +289,7 @@ A Node near the middle that either Team may build beside.
 _Avoid_: Objective
 
 **Camp**:
-A group of neutral monsters that comes back after it is cleared.
+A group of neutral monsters that comes back after it is cleared. With Roles its monsters are tougher than a wave's.
 _Avoid_: Crash Site, lair
 
 **Wave**:

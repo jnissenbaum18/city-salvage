@@ -139,6 +139,8 @@ export type Body = OnMap & {
   retreating: boolean
   /** A wave's monster, or null for everything else. */
   wave: Raid | null
+  /** A Camp's monster in a match with Roles (TUNING.withRoles.camps). */
+  tough: boolean
 }
 
 /** The tick each of the Army's abilities is over for it (content/army-abilities.ts). */
@@ -403,6 +405,8 @@ export type Hit = {
   slows?: number
   /** An ordinary attack, and how it came. Splash, bursts and Champions' abilities have none, and the Army's have their own. */
   way?: 'close' | 'afar' | 'volley' | 'charge'
+  /** By a Hero's ability or burst with Roles, on an army Unit: less the more of them are hit at once (TUNING.withRoles.crowd). */
+  sharedOut?: true
   /** It's what Spikes gave back, which they don't do again. */
   spiked?: true
 }
@@ -702,6 +706,7 @@ export function addBody(world: World, kind: BodyKind, team: Side, owner: PlayerI
     windUsed: false,
     retreating: false,
     wave: null,
+    tough: false,
   }
   world.entities.set(body.id, body)
   if (team !== null && maxHealth === undefined) refreshHealth(world, [body])

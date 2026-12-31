@@ -17,7 +17,7 @@ import { gapTo, SAME } from './geometry.ts'
 import { spill } from './inventory.ts'
 import { dropRelics, strongAppears } from './relics.ts'
 import { rewardBigMonster, rewardKill, rewardLoot, standingsOf } from './rewards.ts'
-import { damageOf, picked, rateOf, reachOf, slowsFor, splashOf } from './stats.ts'
+import { countsAgainst, damageOf, isSharedOut, picked, rateOf, reachOf, slowsFor, splashOf } from './stats.ts'
 import { alsoShot, coverFriends } from './upgrades.ts'
 import { canSee } from './vision.ts'
 
@@ -60,19 +60,22 @@ export function strike(world: World, attacker: Entity, victim: Entity): void {
   if (attacker.shape === 'body') attacker.struckAt = world.tick
   const slows = Math.max(slowsFor(world, attacker) ?? 0, special.slows) || undefined
   if (victim.shape === 'building') damage *= attack.againstBuildings ?? 1
+  // as much of it counts against each as does against a Hero, or a building
+  const counts = (other: Entity): number => countsAgainst(world, attacker, other, 'attacks')
+  const dealt = damage * counts(victim)
   const splash = splashOf(world, attacker)
   const close = attack.reach < TUNING.rows.shootersReach
   // what bursts where it lands is no ordinary shot
-  addHit(world, attacker, victim.id, damage, slows, close ? 'close' : splash ? undefined : 'afar')
-  if (raging) attacker.health = Math.min(attacker.maxHealth, attacker.health + damage * ABILITIES.rage.heal)
-  healFromAttack(world, attacker, damage)
+  addHit(world, attacker, victim.id, dealt, slows, close ? 'close' : splash ? undefined : 'afar')
+  if (raging) attacker.health = Math.min(attacker.maxHealth, attacker.health + dealt * ABILITIES.rage.heal)
+  healFromAttack(world, attacker, dealt)
 
   if (splash) {
     for (const other of world.entities.values()) {
       if (other === victim || !isEnemy(attacker, other) || isFlat(other)) continue
       // monsters' splash spares buildings, or standing a monster by your own Belts would empty them
       if (attacker.team === null && other.shape === 'building') continue
-      if (gapTo(world.map, victim, other) < splash) addHit(world, attacker, other.id, damage * TUNING.fight.splashShare, slows)
+      if (gapTo(world.map, victim, other) < splash) addHit(world, attacker, other.id, damage * counts(other) * TUNING.fight.splashShare, slows, undefined, attacker.owner !== null && isSharedOut(world, attacker.owner, other))
     }
   }
   const { others, share } = alsoShot(world, attacker, victim, (other) =>
@@ -99,10 +102,11 @@ function showShot(world: World, attacker: Entity, victim: Entity): void {
   })
 }
 
-function addHit(world: World, attacker: Entity, victim: EntityId, amount: number, slows?: number, way?: Hit['way']): void {
+function addHit(world: World, attacker: Entity, victim: EntityId, amount: number, slows?: number, way?: Hit['way'], sharedOut = false): void {
   const hit: Hit = { victim, amount, team: attacker.team, player: attacker.owner, by: attacker.id, byKind: attacker.kind }
   if (slows !== undefined) hit.slows = slows
   if (way) hit.way = way
+  if (sharedOut) hit.sharedOut = true
   world.hits.push(hit)
 }
 
@@ -124,6 +128,7 @@ function damageTaken(world: World, victim: Entity, hit: Hit): number {
   if (victim.domeUntil > world.tick) amount *= growth.domeTakes
   if (byChampion && role === 'monster' && (picked(world, { owner: hit.player }, 'hunter') || picked(world, { owner: hit.player }, 'bigGame'))) amount *= growth.hunterDamage
   if (byChampion && role === 'champion' && picked(world, { owner: hit.player }, 'headhunter')) amount *= growth.headhunter
+  if (byChampion && role === 'champion' && picked(world, { owner: hit.player }, 'duelist')) amount *= growth.duelist.againstChampions
   if (role === 'champion' && victim.health < victim.maxHealth * growth.unbroken.below && picked(world, victim, 'unbroken')) amount *= growth.unbroken.takes
   if (role === 'army' && victim.team !== null) {
     for (const player of world.players.values()) {
@@ -164,7 +169,21 @@ function windSaves(world: World, victim: Entity): boolean {
   return true
 }
 
+/** A Hero's abilities and bursts against a crowd: what they do to all of it is no more than to so many. */
+function shareOut(world: World): void {
+  const crowds = new Map<Hit['player'], Set<EntityId>>()
+  for (const { player, victim, sharedOut } of world.hits) {
+    if (!sharedOut) continue
+    const crowd = crowds.get(player)
+    if (crowd) crowd.add(victim)
+    else crowds.set(player, new Set([victim]))
+  }
+  if (crowds.size === 0) return
+  for (const hit of world.hits) if (hit.sharedOut) hit.amount *= Math.min(1, TUNING.withRoles.crowd / crowds.get(hit.player)!.size)
+}
+
 export function landHits(world: World): void {
+  shareOut(world)
   for (const { to, amount } of world.heals) {
     const hurt = world.entities.get(to)
     if (hurt) hurt.health = Math.min(hurt.maxHealth, hurt.health + amount)
