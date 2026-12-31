@@ -30,11 +30,13 @@ export type TeamMind = {
   clearFor: number
   /** By Relic: when it's worth trying for again. */
   relicsLeft: Map<EntityId, number>
+  /** And by find. */
+  findsLeft: Map<EntityId, number>
   /** Who's doing the factory. */
   lead: PlayerId | null
 }
 
-export const createTeamMind = (): TeamMind => ({ war: null, wars: 0, lastSeen: new Map(), camps: new Map(), looks: new Map(), hopeless: new Set(), keptClear: null, clearFor: -1, relicsLeft: new Map(), lead: null })
+export const createTeamMind = (): TeamMind => ({ war: null, wars: 0, lastSeen: new Map(), camps: new Map(), looks: new Map(), hopeless: new Set(), keptClear: null, clearFor: -1, relicsLeft: new Map(), findsLeft: new Map(), lead: null })
 
 export type Mind = {
   id: PlayerId
@@ -81,6 +83,7 @@ export type Mind = {
   scoutAt: number
   /** The Relic it's after, and since when. */
   relic: { id: EntityId; since: number } | null
+  find: { id: EntityId; since: number } | null
 }
 
 export function createMind(id: PlayerId, random: Random, lean: Branch, pace: number, roles: boolean, team: TeamMind): Mind {
@@ -108,6 +111,7 @@ export function createMind(id: PlayerId, random: Random, lean: Branch, pace: num
     stood: new Map(),
     scoutAt: AI.champion.scoutEvery,
     relic: null,
+    find: null,
   }
 }
 

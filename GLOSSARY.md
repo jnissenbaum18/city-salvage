@@ -114,6 +114,10 @@ _Avoid_: Item (that's what a Belt carries), loadout, weapon and armor levels
 What a Champion takes by standing still on it for a second. There are three in a match. A **weak Relic** lies in one easy Camp on each side until that's cleared, and is Gear of its own from then on. The **strong Relic** comes to the middle when the big monster first falls. A Champion carries it to its Core, where it opens top Gear for the whole Team without the steel, and drops it when it dies.
 _Avoid_: Artifact, trinket, orb
 
+**Find**:
+A crate on the map that a Champion takes by standing still on it for a second. It holds goods, which go straight to Team storage, or a **boost** for that Champion alone. They come in pairs, one on each side with the same in it. The **big find** lands near the middle, and both Teams are told before.
+_Avoid_: Loot, treasure, chest, power-up, Relic
+
 **Shop**:
 Where Gear is bought, combined and sold. It's at a Team's own Core, for a Champion beside it, and can be looked at from anywhere.
 _Avoid_: store, market

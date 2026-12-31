@@ -17,6 +17,7 @@ import { hasChampion } from '../../sim/shared/roles.ts'
 import { boughtOf } from '../../sim/shared/upgrades.ts'
 import { centreOf, indexOf, tilesOf, tileUnder, type Dir, type Tile } from '../../sim/shared/tiles.ts'
 import { seconds, landHits } from '../../sim/systems/combat.ts'
+import { layFind } from '../../sim/systems/finds.ts'
 import { tickBigMonster } from '../../sim/systems/monsters.ts'
 import { halt } from '../../sim/systems/movement.ts'
 import { layRelic } from '../../sim/systems/relics.ts'
@@ -299,6 +300,12 @@ export function actOn(world: World, act: DevAct): string | null {
       })
     case 'relic':
       layRelic(world, act.kind, act.to)
+      return null
+    case 'find':
+      layFind(world, act.holds, act.to)
+      return null
+    case 'bigFind':
+      world.bigFind.landsAt = world.tick
       return null
     case 'coreRelic':
       for (const team of teamsOf(world, who)) team.relics = Number(act.has)

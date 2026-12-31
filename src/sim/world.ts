@@ -9,6 +9,7 @@ import { eachGood, type Counts, type Good, type Item } from './content/items.ts'
 import { bodyOf, buildingOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
 import type { CampKind } from './content/map.ts'
 import type { GearWait, Held } from './content/gear.ts'
+import { FINDS, type FindHolds } from './content/finds.ts'
 import type { RelicKind } from './content/relics.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
@@ -26,6 +27,7 @@ import { hasChampion, leadsUnits, type Role } from './shared/roles.ts'
 import { startingUnits } from './shared/starting.ts'
 import { areaOf, indexOf, onGrid, tilesOf, type Dir } from './shared/tiles.ts'
 import type { Upgrades } from './shared/upgrades.ts'
+import { hideFinds } from './systems/finds.ts'
 import { hideRelics } from './systems/relics.ts'
 import { isBuilt, lookOf, maxHealthOf, refreshHealth } from './systems/stats.ts'
 
@@ -112,6 +114,8 @@ export type Body = OnMap & {
   under: Under
   /** From its Gear, after an ability: until when it walks faster, and its next attack is stronger. */
   strideUntil: number
+  /** From a find. */
+  boostUntil: number
   followUntil: number
   /** With an upgrade that covers friends: the tick it may next. */
   coverAt: number
@@ -298,6 +302,8 @@ export type Team = {
   relics: number
   /** Where it last saw each Relic that's on the map. */
   knownRelics: Map<EntityId, KnownRelic>
+  /** And each find. */
+  knownFinds: Map<EntityId, KnownFind>
   /** Until this tick it hits harder, for the big monster. */
   buffUntil: number
   /** And until this one, harder still against buildings. */
@@ -406,6 +412,8 @@ export type Happening =
   | { type: 'healed'; at: Point; team: TeamId }
   /** Grabbed, or put into the Core. */
   | { type: 'relic'; kind: RelicKind; at: Point; team: TeamId }
+  /** Taken, or some of it. */
+  | { type: 'find'; holds: FindHolds; big: boolean; at: Point; team: TeamId }
   | { type: 'alarm'; at: Point; kind: Kind; team: TeamId; owner: PlayerId | null }
 
 /** What a Team saw of them. */
@@ -424,6 +432,10 @@ export type Relic = Point & { id: EntityId; kind: RelicKind; guarded: boolean; g
 export type Grab = Point & { by: EntityId; team: TeamId; since: number }
 export type KnownRelic = Point & { kind: RelicKind; guarded: boolean }
 
+/** A crate on the map. `count` is of goods, and 0 for a boost. */
+export type Find = Point & { id: EntityId; holds: FindHolds; count: number; big: boolean; grab: Grab | null; /** Who was told there's no room for it. */ told: PlayerId[] }
+export type KnownFind = Point & Pick<Find, 'holds' | 'count' | 'big'>
+
 export type World = {
   tick: number
   map: GameMap
@@ -440,6 +452,11 @@ export type World = {
   wrecks: Map<EntityId, Wreck>
   camps: CampState[]
   relics: Relic[]
+  finds: Find[]
+  /** The tick the next pair of finds comes. */
+  nextFinds: number
+  /** When the next big find lands and on which side of the middle, by turns. `at` is where, once both Teams are told. */
+  bigFind: { landsAt: number; side: 1 | -1; at: Point | null }
   bigMonster: BigMonster
   /** When the next wave sets out for both bases, and how many have. */
   waves: { nextAt: number; sent: number }
@@ -491,6 +508,7 @@ export function createWorld(
       trophies: 0,
       relics: 0,
       knownRelics: new Map(),
+      knownFinds: new Map(),
       buffUntil: 0,
       breakingUntil: 0,
       goods: eachGood((good) => TUNING.start.goods[good] * more),
@@ -516,7 +534,8 @@ export function createWorld(
     standing: new Array<Building | null>(tileCount(map)).fill(null),
     lying: new Map(),
     wrecks: new Map(),
-    camps: [], relics: [], heals: [],
+    camps: [], relics: [], finds: [], heals: [],
+    nextFinds: ticks(FINDS.every), bigFind: { landsAt: ticks(FINDS.big.every), side: secret() % 2 ? 1 : -1, at: null },
     bigMonster: { id: null, backAt: ticks(TUNING.bigMonster.first), fallen: 0, lastKilledBy: null },
     waves: { nextAt: ticks(WAVES.first), sent: 0 },
     bolts: [], meteors: [], zones: [], strikes: [], hits: [], happened: [],
@@ -571,6 +590,7 @@ export function createWorld(
     world.camps.push({ at, kind: camp.kind, forward: at.x < middle ? 1 : -1, monsters: [], backAt: null })
   }
   hideRelics(world)
+  hideFinds(world)
   return world
 }
 
@@ -660,6 +680,7 @@ export function addBody(world: World, kind: BodyKind, team: Side, owner: PlayerI
     under: { rush: 0, skyward: 0, takesAfar: 1, patchUp: 0, heals: 0, standFast: 0, breakthrough: 0, marked: { 0: 0, 1: 0 } },
     shieldUntil: 0,
     strideUntil: 0,
+    boostUntil: 0,
     followUntil: 0,
     coverAt: 0,
     barrier: 0,

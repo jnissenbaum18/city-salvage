@@ -5,6 +5,7 @@ import { numberAt } from '../../dev-numbers.ts'
 import { GEAR } from '../../sim/content/gear.ts'
 import { RELIC_NAMES } from '../../sim/content/relics.ts'
 import { bodyOf, kindOf } from '../../sim/content/kinds.ts'
+import { nameOf } from '../../sim/systems/finds.ts'
 
 export const SETUP_NAMES: Readonly<Record<Setup, string>> = { armies: 'two armies', base: 'a big base', late: 'a late match' }
 const TREATED = { heal: 'healed', hurt: 'hurt', kill: 'killed', remove: 'removed' } as const
@@ -26,6 +27,8 @@ export function said(act: DevAct): string {
     case 'dropGear': return 'took items'
     case 'upgrade': return `${act.take ? 'took back' : 'gave'} an upgrade for ${act.kind ? `${bodyOf(act.kind).name}s` : 'every Unit'}`
     case 'relic': return `put down a ${RELIC_NAMES[act.kind]}`
+    case 'find': return `put down a find: ${nameOf(act.holds)}`
+    case 'bigFind': return 'called the big find'
     case 'coreRelic': return act.has ? 'put a strong Relic into a Core' : 'took the strong Relic out of a Core'
     case 'ready': return 'made abilities ready'
     case 'quick': return `turned waiting for abilities ${act.on ? 'off' : 'on'}`

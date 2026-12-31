@@ -6,6 +6,7 @@
 
 import * as abilities from './sim/content/abilities.ts'
 import * as armyAbilities from './sim/content/army-abilities.ts'
+import * as finds from './sim/content/finds.ts'
 import * as formations from './sim/content/formations.ts'
 import * as gear from './sim/content/gear.ts'
 import { GEAR } from './sim/content/gear.ts'
@@ -26,7 +27,7 @@ import { WAVES } from './sim/content/waves.ts'
  */
 export const CONTENT: Readonly<Record<string, object>> = {
   // before abilities.ts, which lists the buttons' and the Army's abilities too
-  'gear.ts': gear, 'kinds.ts': kinds, 'army-abilities.ts': armyAbilities, 'abilities.ts': abilities, 'items.ts': items, 'waves.ts': waves, 'formations.ts': formations, 'relics.ts': relics, 'upgrades.ts': upgrades, 'tuning.ts': tuning,
+  'gear.ts': gear, 'finds.ts': finds, 'kinds.ts': kinds, 'army-abilities.ts': armyAbilities, 'abilities.ts': abilities, 'items.ts': items, 'waves.ts': waves, 'formations.ts': formations, 'relics.ts': relics, 'upgrades.ts': upgrades, 'tuning.ts': tuning,
 }
 export const NOT_TUNED: readonly string[] = ['camps.ts', 'map.ts', 'combat-test.ts', 'heroes.ts', 'talents.ts']
 
@@ -56,7 +57,7 @@ const FOUND: GameNumber[] = []
 /** Read only as a match begins, or by the messages' own checks. Changing one while it runs would do nothing, or break it. */
 const FIXED = [
   /^TUNING\.(maxTeamSize|spawnAside|startingArmy|coreForEachTeammate|limits|start|rally)\b/, /^TUNING\.bigMonster\.first$/,
-  /^TUNING\.inventory\.holds$/, /^RELICS\.earlyCamps$/, /^WAVES\.(first$|from\.sides\b)/, /^BUILDINGS\.\w+\.size$/,
+  /^TUNING\.inventory\.holds$/, /^RELICS\.earlyCamps$/, /^FINDS\.eachSide$/, /^WAVES\.(first$|from\.sides\b)/, /^BUILDINGS\.\w+\.size$/,
 ]
 
 /** Used as counts or steps, so halves make no sense. */

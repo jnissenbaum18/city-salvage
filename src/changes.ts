@@ -12,6 +12,8 @@ export type Changes = {
   lying?: View['lying']
   wrecks?: View['wrecks']
   relics?: View['relics']
+  finds?: View['finds']
+  bigFind?: View['bigFind']
   requests?: View['requests']
   players?: View['players']
   teamLevels?: View['teamLevels']
@@ -45,6 +47,8 @@ export function changesBetween(before: View, after: View): Changes {
   if (base) changes.base = base
   if (!alike(before.wrecks, after.wrecks)) changes.wrecks = after.wrecks
   if (!alike(before.relics, after.relics)) changes.relics = after.relics
+  if (!alike(before.finds, after.finds)) changes.finds = after.finds
+  if (!alike(before.bigFind, after.bigFind)) changes.bigFind = after.bigFind
   if (!alike(before.requests, after.requests)) changes.requests = after.requests
   if (!alike(before.lying, after.lying)) changes.lying = after.lying
   if (!alike(before.players, after.players)) changes.players = after.players
@@ -106,6 +110,8 @@ export function applyChanges(before: View, changes: Changes): View {
     lying: changes.lying ?? before.lying,
     wrecks: changes.wrecks ?? before.wrecks,
     relics: changes.relics ?? before.relics,
+    finds: changes.finds ?? before.finds,
+    bigFind: changes.bigFind === undefined ? before.bigFind : changes.bigFind,
     requests: changes.requests ?? before.requests,
     bolts: changes.bolts ?? before.bolts,
     meteors: changes.meteors ?? before.meteors,

@@ -75,7 +75,7 @@ export function createSound(settings: SettingsStore) {
       else if (event.type === 'shot') {
         const at = event.to ?? event.from
         if (at && onScreen(at)) play('shot')
-      } else if (event.type !== 'healed' && onScreen(event.at)) {
+      } else if (event.type !== 'healed' && event.type !== 'find' && onScreen(event.at)) {
         if (event.type === 'cast') play('cast')
         else if (event.type === 'landed' || event.type === 'burst' || event.kind === 'core') play('boom')
       }

@@ -9,6 +9,7 @@ import { worldSize } from '../src/sim/map/shape.ts'
 import { isMade, MADE } from '../src/sim/content/abilities.ts'
 import { HEROES, isHero } from '../src/sim/content/heroes.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind } from '../src/sim/content/kinds.ts'
+import { FIND_HOLDS, type FindHolds } from '../src/sim/content/finds.ts'
 import { tileAt, tileCentre, tileCount } from '../src/sim/map/terrain.ts'
 import { createRandom } from '../src/sim/random.ts'
 import { matchFrom, type Match } from '../src/sim/match.ts'
@@ -16,6 +17,7 @@ import type { Order } from '../src/sim/orders.ts'
 import { landOf } from '../src/sim/shared/land.ts'
 import { areaOf, indexOf, tilesOf } from '../src/sim/shared/tiles.ts'
 import { priced } from '../src/sim/shared/prices.ts'
+import { putFind } from '../src/sim/systems/finds.ts'
 import { giveGear } from '../src/sim/systems/shop.ts'
 import { canSeePoint } from '../src/sim/systems/vision.ts'
 import { viewFor } from '../src/sim/view.ts'
@@ -93,7 +95,7 @@ export const leaks: Scenarios = {
       { type: 'gold', who, more: 1000 }, { type: 'goods', who, full: true }, { type: 'points', who, more: 5 }, { type: 'level', who, level: 10 }, { type: 'teamLevel', who, level: 4 },
       { type: 'talents', who, all: true }, { type: 'swap', who, slot: 'e' }, { type: 'gear', who, gear: 'emberShell' }, { type: 'dropGear', who, at: null }, { type: 'ready', who }, { type: 'upgrade', who, kind: null, take: false }, { type: 'relic', kind: 'weak', to }, { type: 'relic', kind: 'strong', to }, { type: 'coreRelic', who, has: true },
       { type: 'quick', who, on: true }, { type: 'free', who, on: true }, { type: 'hero', who, hero: 'tinker' }, { type: 'numbers', to: [{ path: 'BODIES.grunt.health', value: 1 }] },
-      { type: 'usualNumbers' }, { type: 'wave' }, { type: 'bigMonster' }, { type: 'freeze', frozen: true }, { type: 'speed', speed: 2 }, { type: 'setup', setup: 'base' }, { type: 'setup', setup: 'late' },
+      { type: 'usualNumbers' }, { type: 'wave' }, { type: 'bigMonster' }, { type: 'find', holds: 'iron', to }, { type: 'bigFind' }, { type: 'freeze', frozen: true }, { type: 'speed', speed: 2 }, { type: 'setup', setup: 'base' }, { type: 'setup', setup: 'late' },
       { type: 'add', kind: 'giant', who, to, count: 5, dir: 0 }, { type: 'attack', who }, { type: 'practice', target: 'crowd' }, { type: 'clearMeter' }, { type: 'bring', who: [0 as PlayerId], to },
       { type: 'sight', all: true }, { type: 'sight', all: false }, { type: 'setup', setup: 'armies' }, { type: 'clear', what: 'units' }, { type: 'picked', how: 'kill', ids: [1 as EntityId] },
     ]
@@ -358,9 +360,32 @@ export const leaks: Scenarios = {
           if (last?.type === 'changes') for (const e of last.changes.entities ?? []) check('only allowed ids on the wire', allowed.includes(e.id))
           if (allowed.length > 2) met++
           for (const relic of client.view.relics) check('a Relic only where it has looked', client.view.explored.includes(tileAt(world.map, relic)) && (!relic.inSight || canSeePoint(world.map, world.teams[team], relic)))
+          for (const find of client.view.finds) check('a find only where it has looked', client.view.explored.includes(tileAt(world.map, find)) && (!find.inSight || canSeePoint(world.map, world.teams[team], find)))
         }
       }
       if (seed === 0) check('the Teams met, so this tested something', met > 0)
+    }
+  },
+
+  'a find out of sight, what it holds and who takes it change not one byte of what the other Team is sent': () => {
+    for (const watcher of TEAMS) {
+      const play = (holds: FindHolds | null, takes: boolean, meet = false): string => {
+        const game = startServer((players) => openWorld(players))
+        const { blue, red, world } = game.duel()
+        const [watching, acting] = watcher === 0 ? [blue, red] : [red, blue]
+        const far = { x: watcher === 0 ? worldSize(world.map).width - 300 : 300, y: 300 }
+        put(champion(world, acting.view.you.player), { x: far.x, y: takes ? far.y : far.y + 90 })
+        if (meet) put(champion(world, watching.view.you.player), { x: far.x, y: far.y + 160 })
+        if (holds) putFind(world, holds, far)
+        const from = watching.wire.length
+        for (let i = 0; i < 30; i++) game.update()
+        if (holds) same('taken', world.finds.length, takes ? 0 : 1)
+        return watching.wire.slice(from).join('\n')
+      }
+      const quiet = play(null, true)
+      for (const holds of FIND_HOLDS) same(`Team ${watcher}: ${holds}`, play(holds, true) === quiet, true)
+      same('left lying', play('iron', false) === play(null, false), true)
+      check('and in sight it would', play('iron', false, true) !== play(null, false, true))
     }
   },
 
