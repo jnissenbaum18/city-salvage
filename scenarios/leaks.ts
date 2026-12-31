@@ -51,6 +51,9 @@ function watched(watcher: TeamId, act: (step: number) => Point | null): string[]
   return watching.wire
 }
 
+/** Places are sent in whole pixels, so one on the edge of a tile may be a pixel off. */
+const nearlySees = (sees: (at: Point) => boolean, { x, y }: Point): boolean => [-1, 0, 1].some((dx) => [-1, 0, 1].some((dy) => sees({ x: x + dx, y: y + dy })))
+
 const keysIn = (value: unknown): string[] =>
   typeof value === 'object' && value !== null ? Object.entries(value).flatMap(([key, inside]) => [key, ...keysIn(inside)]) : []
 
@@ -413,6 +416,71 @@ export const leaks: Scenarios = {
       same(`messages to Team ${watcher}`, play(true, false), play(false, false))
       play(true, true)
     }
+  },
+
+  "an Army's abilities used out of sight change not one byte, a Volley's circle and a Breakthrough's strip included": () => {
+    const roles = ['hero', 'army', 'engineer'] as const
+    const setup = TEAMS.flatMap((team) => roles.map((role) => ({ ...person(team), role })))
+    for (const watcher of TEAMS) {
+      const actor = (1 - watcher) as TeamId
+      const [ours, theirs] = [watcher * 3 + 1, actor * 3 + 1] as [PlayerId, PlayerId]
+      const play = (using: boolean): string[] => {
+        const world = createWorld(12, setup)
+        const player = world.players.get(theirs)!
+        const core = world.entities.get(world.teams[actor].core)!
+        const ahead = world.teams[actor].forward
+        for (const [kind, count] of [['archer', 9], ['giant', 4], ['grunt', 6]] as const)
+          for (let i = 0; i < count; i++) addBody(world, kind, actor, theirs, { x: core.x + ahead * (150 + (i % 3) * 34), y: core.y - 60 + Math.floor(i / 3) * 34 })
+        const match = matchFrom(world)
+        const wire: string[] = []
+        for (let tick = 0; tick < 300; tick++) {
+          if (using && tick % 60 === 5) {
+            const n = Math.floor(tick / 60)
+            Object.assign(player, { ready: { q: 0, w: 0, e: 0, r: 0 }, abilities: { q: 'rush', w: n % 2 ? 'skyward' : 'patchUp', e: 'standFast', r: n % 2 ? 'volley' : 'breakthrough' } })
+            for (const slot of ['q', 'w', 'r', 'e'] as const) match.send(theirs, { type: 'cast', slot, to: { x: core.x + ahead * 300, y: core.y } })
+          }
+          match.tick()
+          if (using && tick % 60 === 6) check('one is on its way', world.strikes.length > 0)
+          for (const member of [ours - 1, ours, ours + 1] as PlayerId[]) wire.push(JSON.stringify(match.view(member)))
+          match.updateSent()
+        }
+        return wire
+      }
+      same(`Team ${watcher}`, play(true), play(false))
+    }
+  },
+
+  "in battles with them, a Team is only sent the circles and strips it can see": () => {
+    const roles = ['hero', 'army', 'engineer'] as const
+    const world = createWorld(14, TEAMS.flatMap((team) => roles.map((role) => ({ ...person(team), role }))))
+    const { width, height } = worldSize(world.map)
+    const match = matchFrom(world)
+    const random = createRandom(77)
+    let hidden = 0
+    let shown = 0
+    for (const team of TEAMS) for (const [kind, count] of [['archer', 12], ['giant', 5]] as const)
+      for (let i = 0; i < count; i++) addBody(world, kind, team, (team * 3 + 1) as PlayerId, { x: width / 2 + (team ? 1 : -1) * (150 + (i % 4) * 34), y: height / 2 - 60 + Math.floor(i / 4) * 34 })
+    for (let tick = 0; tick < 900; tick++) {
+      for (const team of TEAMS) {
+        const player = world.players.get((team * 3 + 1) as PlayerId)!
+        if (tick % 80 === 3) {
+          player.ready.r = 0
+          player.abilities.r = random.next() < 0.5 ? 'volley' : 'breakthrough'
+          match.send(player.id, { type: 'cast', slot: 'r', to: { x: width / 2 + random.whole(-450, 450), y: height / 2 + random.whole(-350, 350) } })
+        }
+        const seen = match.view(player.id).zones.filter((zone) => zone.team !== team)
+        const sees = (at: Point): boolean => canSeePoint(world.map, world.teams[team], at)
+        shown += seen.length
+        hidden += world.strikes.filter((strike) => strike.team !== team).length - Math.min(seen.length, 1)
+        for (const { x, y, to } of seen) {
+          check('where it is', nearlySees(sees, { x, y }))
+          if (!to) continue
+          for (let part = 0; part <= 1; part += 0.1) check('all of the strip', nearlySees(sees, { x: x + (to.x - x) * part, y: y + (to.y - y) * part }))
+        }
+      }
+      match.tick()
+    }
+    check(`both happen: ${shown} and ${hidden}`, shown > 0 && hidden > 0)
   },
 
   'who is on Hold, and where a line will put them, is told to nobody else': () => {
