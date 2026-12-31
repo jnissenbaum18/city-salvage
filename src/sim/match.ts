@@ -15,6 +15,7 @@ import { landHits } from './systems/combat.ts'
 import { tickRings } from './systems/gear.ts'
 import { tickEconomy } from './systems/economy.ts'
 import { tickFactory } from './systems/factory.ts'
+import { tickFinds } from './systems/finds.ts'
 import { tickFormations } from './systems/formations.ts'
 import { fillCamp, tickBigMonster, tickCamps, tickMonsters } from './systems/monsters.ts'
 import { setOff, tickMovement } from './systems/movement.ts'
@@ -120,6 +121,7 @@ export function matchFrom(world: World): Match {
       tickRings(world)
       landHits(world)
       tickRelics(world)
+      tickFinds(world)
       finishSites(world)
       tickSelfRepair(world)
 

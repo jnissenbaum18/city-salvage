@@ -81,6 +81,9 @@ export const leadsUnits = (role: Role | null): boolean => role === null || role 
 /** Relics are for whoever has a Shop to go with them. */
 export const takesRelics = (role: Role | null): boolean => role === null || role === 'hero'
 
+/** Finds are for whoever has a Champion to walk there. */
+export const takesFinds = (role: Role | null): boolean => hasChampion(role)
+
 /** Whether they have a Champion on the map. With Roles only the Hero does. */
 export const hasChampion = (role: Role | null): boolean => role === null || role === 'hero'
 

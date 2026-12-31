@@ -1,25 +1,20 @@
 // Relics (Peter, 30 Dec). The weak one of each side is in a Camp until that's cleared, and is Gear from the moment it's grabbed.
 // The strong one comes when the big monster first falls, is carried to a Core, and is dropped by a Champion that falls on the way.
 //
-// To grab one, a Champion stands still on it. While both Teams stand on it, nobody gets any further.
+// To grab one, a Champion stands still on it: grabbing.ts.
 
-import { distance, ticks, type EntityId, type Point, type TeamId } from '../basics.ts'
-import { HEROES } from '../content/heroes.ts'
+import { distance, type EntityId, type Point } from '../basics.ts'
 import { bodyOf } from '../content/kinds.ts'
 import { EARLY_CAMPS, RELICS, type RelicKind } from '../content/relics.ts'
-import { standingSpot } from '../map/paths.ts'
-import { canStand } from '../map/terrain.ts'
 import { takesRelics } from '../shared/roles.ts'
 import { nearShop, whyNoPlace, whyNotHold } from '../shared/shop.ts'
-import { championOf, type Body, type CampState, type Player, type Relic, type Team, type World } from '../world.ts'
-import { SAME, wins } from './geometry.ts'
+import type { Body, CampState, Player, Relic, Team, World } from '../world.ts'
+import { SAME } from './geometry.ts'
+import { championsWho, grabbedBy, isOpen, landing, tellTeam, type OnIt } from './grabbing.ts'
 import { tellPlayer } from './notices.ts'
 import { giveGear } from './shop.ts'
 import { middleOf } from './stats.ts'
 import { canSeePoint } from './vision.ts'
-
-/** Where the widest Champion can stand, every Champion can. */
-const WIDEST = Math.max(...HEROES.map((hero) => bodyOf(hero).radius))
 
 export function putRelic(world: World, kind: RelicKind, at: Point, guarded = false): Relic {
   let id: EntityId
@@ -68,34 +63,23 @@ export function dropRelics(world: World, player: Player, at: Point): void {
   }
 }
 
-/** The nearest open ground, for either Team. */
-const landing = (world: World, at: Point, from: Point): Point =>
-  canStand(world.terrain, at, WIDEST) ? { x: at.x, y: at.y } : standingSpot(world.terrain, at, WIDEST, from)
-
 /** For trying things out: on the nearest open ground. */
 export function layRelic(world: World, kind: RelicKind, at: Point): void {
   putRelic(world, kind, landing(world, at, middleOf(world)))
 }
 
-function tellTeam(world: World, team: TeamId, text: string, bad = false): void {
-  for (const player of world.players.values()) if (player.team === team) tellPlayer(world, player.id, text, bad)
-}
-
 export function tickRelics(world: World): void {
-  const champions: { player: Player; body: Body }[] = []
-  for (const player of world.players.values()) {
-    const body = championOf(world, player.id)
-    if (body && takesRelics(player.role)) champions.push({ player, body })
-  }
+  const champions = championsWho(world, takesRelics)
   for (const { player, body } of champions) bringHome(world, player, body)
   for (const relic of [...world.relics]) {
     if (relic.guarded) continue
-    if (!canStand(world.terrain, relic, WIDEST)) {
+    if (!isOpen(world, relic)) {
       // something was built on it
       const { x, y } = landing(world, relic, middleOf(world))
       Object.assign(relic, { x, y, grab: null })
     }
-    grab(world, relic, champions.filter(({ body }) => isOn(relic, body)))
+    const by = grabbedBy(world, relic, champions.filter(({ body }) => isOn(relic, body)), RELICS.grab, (player) => whyNotTake(player, relic.kind))
+    if (by) take(world, relic, by)
   }
 }
 
@@ -111,35 +95,7 @@ export function staysForRelic(world: World, body: Body): boolean {
   return takesRelics(player.role) && world.relics.some((relic) => isOn(relic, body) && !whyNotTake(player, relic.kind))
 }
 
-function grab(world: World, relic: Relic, on: { player: Player; body: Body }[]): void {
-  relic.told = relic.told.filter((id) => on.some(({ player }) => player.id === id))
-  const able = on.filter(({ player, body }) => {
-    const why = whyNotTake(player, relic.kind)
-    if (why && !relic.told.includes(player.id)) {
-      relic.told.push(player.id)
-      tellPlayer(world, player.id, why)
-    }
-    return !why && body.path.length === 0 && body.stunUntil <= world.tick
-  })
-  if (able.length === 0 || on.some(({ body }) => body.team !== on[0]!.body.team)) {
-    relic.grab = null
-    return
-  }
-  const was = relic.grab
-  let one = able.find(({ body }) => was !== null && body.id === was.by && body.x === was.x && body.y === was.y)
-  if (!one) {
-    const { forward } = world.teams[able[0]!.player.team]
-    one = able.reduce((best, it) => {
-      const by = distance(it.body, relic) - distance(best.body, relic)
-      return by < -SAME || (by <= SAME && wins(it.body, best.body, forward)) ? it : best
-    })
-    const { id, x, y } = one.body
-    relic.grab = { by: id, team: one.player.team, x, y, since: world.tick }
-  }
-  if (world.tick - relic.grab!.since >= ticks(RELICS.grab)) take(world, relic, one)
-}
-
-function take(world: World, relic: Relic, { player, body }: { player: Player; body: Body }): void {
+function take(world: World, relic: Relic, { player, body }: OnIt): void {
   world.relics = world.relics.filter((it) => it !== relic)
   world.happened.push({ type: 'relic', kind: relic.kind, at: { x: body.x, y: body.y }, team: player.team })
   if (relic.kind === 'weak') {
