@@ -4,7 +4,7 @@ import { countOf } from '../sim/content/items.ts'
 import { kindOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Known } from '../sim/shared/known.ts'
-import { mayDo, trains } from '../sim/shared/roles.ts'
+import { hasChampion, mayDo, trains } from '../sim/shared/roles.ts'
 import { stepsIn } from '../sim/shared/talents.ts'
 import { TICKS_PER_SECOND } from '../sim/basics.ts'
 import type { Sign } from './talent-icons.ts'
@@ -17,7 +17,7 @@ export type Step = {
   do: { place: BuildingKind } | { train: BodyKind } | { open: 'factory' | 'items' | 'champion'; sign: Sign }
 }
 
-export function nextSteps({ view, me, buildings, champion }: Known): Step[] {
+export function nextSteps({ view, me, buildings, champion, builders, training }: Known): Step[] {
   const { you, base } = view
   const seconds = Math.floor(view.tick / TICKS_PER_SECOND)
   const steps: Step[] = []
@@ -35,6 +35,8 @@ export function nextSteps({ view, me, buildings, champion }: Known): Step[] {
   if (champion && champion.health < champion.maxHealth * 0.35)
     steps.push({ what: 'Your Champion is hurt', how: 'It heals quickly beside your Core', bad: true, do: { open: 'champion', sign: 'brokenHeart' } })
 
+  if (!hasChampion(me.role) && builds && builders.length + training === 0)
+    steps.push({ what: 'Train a Builder', how: 'Click here or press V. With none left, the next one is free', bad: true, do: { train: 'builder' } })
   if (builds && !has('goldMine')) steps.push({ what: 'Build a Gold Mine', how: 'Click here or press G, then click a gold vein near your Core', do: { place: 'goldMine' } })
   else if (leads && army < 3 && seconds < 400) steps.push({ what: 'Train Grunts at your Core', how: 'Click here, or V then Z. It trains one of each kind at a time', do: { train: 'grunt' } })
   else if (builds && !myBarracks) steps.push({ what: 'Build a Barracks', how: 'Click here or press K. It trains more Units, beside what your Core does', do: { place: 'barracks' } })

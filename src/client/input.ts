@@ -10,6 +10,7 @@ import { SLANT } from './look.ts'
 type Hands = {
   controls: Controls
   centre(): void
+  follow(): void
   playing(): boolean
   mayEdgeScroll(): boolean
   toggleHelp(): void
@@ -166,7 +167,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     else if (!save && controls.armyDigit(digit)) return
     else if (digit >= 4) controls.savedGroup(digit, save)
     else if (save) return
-    else if (digit === 1) controls.selectChampion()
+    else if (digit === 1) controls.selectFirst()
     else if (digit === 2) controls.selectArmy()
     else controls.selectBuilders()
   }
@@ -184,7 +185,7 @@ export function listen(canvas: HTMLCanvasElement, minimap: HTMLCanvasElement, ca
     else if (code === 'KeyH' && controls.holdKey()) return true
     else if (!shift && /^Key[A-Z]$/.test(code) && controls.formationKey(code.slice(3).toLowerCase())) return true
     else if (/^Key[A-Z]$/.test(code) && controls.letter(code.slice(3).toLowerCase(), shift)) return true
-    else if (code === 'KeyF') camera.follow = !camera.follow
+    else if (code === 'KeyF') hands.follow()
     else if (code === 'KeyS') controls.stop()
     else if (code === 'KeyA') controls.startAttackMove()
     else if (code === 'KeyY') controls.startRally()

@@ -2,6 +2,7 @@
 
 import { GOODS } from '../sim/content/items.ts'
 import { bodyOf, buildingOf, type BuildingKind } from '../sim/content/kinds.ts'
+import { inWordsOf } from '../sim/shared/roles.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { GROUP_IDS, GROUPS, offersFor, paceText, usedBy } from './commands.ts'
 import type { Controls } from './controls.ts'
@@ -78,7 +79,7 @@ export function createEngineerPanel(box: HTMLElement, controls: Controls, change
       const next = makes ? usedBy(makes.item) : []
       tipped(made, name, () => [
         problem(locked ?? short), !locked && !works && doing(`${offer.menu === 'build' ? 'B' : 'D'}, then ${key.toUpperCase()}`), costRow(price, { gold: view.you.gold, goods: view.base }), recipeRow(kind),
-        makes ? el('span', 'plain', paceText(kind)) : null, el('span', '', about ?? ''), next.length > 0 && el('span', '', `For: ${next.join(', ')}`),
+        makes ? el('span', 'plain', paceText(kind)) : null, el('span', '', inWordsOf(me.role, about ?? '')), next.length > 0 && el('span', '', `For: ${next.join(', ')}`),
       ])
       return el('span', 'ware', made, !locked && askButton(known, price, { type: 'build', kind }, { ask, cancel: controls.unask }), el('span', `gold ${short || locked ? 'short' : ''}`, String(price.gold)))
     }))

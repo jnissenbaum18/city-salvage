@@ -6,6 +6,7 @@ import { knownFrom, type Known } from '../sim/shared/known.ts'
 import { createBackdrop } from './backdrop.ts'
 import { createCamera, keepZoom, lookAt, useMap, widestFor } from './camera.ts'
 import { roleOf } from './panels.ts'
+import { hasChampion } from '../sim/shared/roles.ts'
 import { createControls, type Meaning } from './controls.ts'
 import { drawMatch, drawMinimap, type Scene } from './draw.ts'
 import { createDevPanel } from './dev-panel.ts'
@@ -119,6 +120,9 @@ const dev = createDevPanel({
   },
 })
 
+/** A match has begun, and the camera hasn't been put anywhere yet. */
+let looksHome = false
+
 function connect(): void {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/play`)
   socket = ws
@@ -135,6 +139,7 @@ function connect(): void {
       land = createGround(message.map, isSimple())
       fog = createFog(message.map)
       useMap(camera, message.map)
+      looksHome = true
       hud.update(null, false)
       selection.update(null)
       effects.clear()
@@ -145,6 +150,14 @@ function connect(): void {
       viewAt = performance.now()
       motion.update(state.view, viewAt)
       selection.update(state.view)
+      if (looksHome && known) {
+        // whoever has no Champion begins at their Core
+        looksHome = false
+        if (!hasChampion(known.me.role)) {
+          camera.follow = false
+          findChampion()
+        }
+      }
       effects.add(state.view?.events ?? [], viewAt)
       effects.noticeUpgrades(state.view, viewAt)
       effects.noticeAlarms(state.view?.events ?? [], viewAt)
@@ -196,12 +209,18 @@ function showPanels(): void {
   speedButton.hidden = view.players.filter((player) => !player.ai).length > 1
 }
 
+/** F. With no Champion to follow it's as Space. */
+function follow(): void {
+  if (known && !hasChampion(known.me.role)) findChampion()
+  else camera.follow = !camera.follow
+}
+
 function centreOnChampion(): void {
   const champion = state.view?.entities.find((e) => e.id === state.view?.you.champion)
   if (champion) lookAt(camera, motion.position(champion, performance.now()))
 }
 
-/** Space. While your Champion is down, it's where it comes back. */
+/** Space. While your Champion is down, it's where it comes back, and with none it's your Core. */
 function findChampion(): void {
   const core = known?.buildings.find((it) => it.kind === 'core' && it.team === known?.view.you.team)
   if (known?.champion) centreOnChampion()
@@ -241,6 +260,7 @@ speedButton.onclick = () => {
 const input = listen(canvas, minimap, camera, {
   controls,
   centre: findChampion,
+  follow,
   playing: () => state.view !== null,
   mayEdgeScroll: () => settings.get().edgeScrolling && !menu.isOpen() && !controls.treeOpen() && !controls.shopOpen(),
   togglePause,

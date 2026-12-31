@@ -1,6 +1,6 @@
 // What clicks and keys mean, given what's selected and what's being aimed or placed.
 
-import { TICKS_PER_SECOND, type EntityId, type Point } from '../sim/basics.ts'
+import { distance, TICKS_PER_SECOND, type EntityId, type Point } from '../sim/basics.ts'
 import { ABILITIES, type AbilityKind, type Slot } from '../sim/content/abilities.ts'
 import { ITEMS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { bodyOf, buildingOf, kindOf, placedBy, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
@@ -12,7 +12,7 @@ import { priceOf, whyShort, type Price } from '../sim/shared/prices.ts'
 import { shortOf, whyNotAsk, type Need, type Purpose } from '../sim/shared/requests.ts'
 import type { Known, KnownStanding } from '../sim/shared/known.ts'
 import { abilityOn } from '../sim/shared/gear.ts'
-import { mayDo, onlyByBelt, trainsAt, whyNotYours } from '../sim/shared/roles.ts'
+import { hasChampion, mayDo, trainsAt, whyNotYours } from '../sim/shared/roles.ts'
 import { standingSpot } from '../sim/shared/standing.ts'
 import { indexOf, onGrid, tileUnder } from '../sim/shared/tiles.ts'
 import { whyLocked, whyUntrainable } from '../sim/shared/talents.ts'
@@ -101,10 +101,24 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     const now = known()
     return now && !now.view.result ? now : null
   }
-  /** With no Units selected, an Order is for the Champion. */
+  /** With no Units selected, an Order is for the Champion, and where there's none it isn't sent. */
   const units = (now: Known): { units?: EntityId[] } => {
     const ids = selection.units(now.view)
     return ids.length ? { units: ids } : {}
+  }
+  const nobody = (now: Known): boolean => !hasChampion(now.me.role) && selection.units(now.view).length === 0
+  /** The Builders picked, for what's done by hand where Builders do it. With none picked the server sends the nearest free one. */
+  const asked = (now: Known): EntityId[] => (hasChampion(now.me.role) ? [] : now.builders.filter((it) => selection.has(it.id)).map((it) => it.id))
+  const byHand = (now: Known): { units?: EntityId[] } => {
+    const ids = asked(now)
+    return ids.length ? { units: ids } : {}
+  }
+  /** Who that is, as far as can be told here. */
+  const hands = (now: Known, to: Point): EntityId[] => {
+    const ids = asked(now)
+    if (ids.length) return ids
+    const near = [...now.hands].sort((a, b) => distance(a, to) - distance(b, to))
+    return near.slice(0, 1).map((it) => it.id)
   }
   const under = (now: Known, pointer: Point) => thingAt(now.view, camera, motion, now.map.tile, pointer, performance.now())
   const place = (pointer: Point): Point => insideMap(camera, toWorld(camera, pointer))
@@ -119,9 +133,9 @@ export function createControls({ known, camera, motion, selection, send, say }: 
 
   /** `who` is everyone asked, and whoever can't is left out. */
   function meant(now: Known, kind: OrderKind, clicked: Point, target: OrderTarget | null, who = selection.units(now.view)): Meaning {
-    const asked = who.length ? who : now.champion ? [now.view.you.champion] : []
+    const orHis = who.length ? who : now.champion ? [now.champion.id] : []
     const fights = kind === 'attack' || kind === 'attackMove'
-    const goes = asked.filter((id) => !fights || bodyRole(now.byId.get(id)?.kind ?? 'champion') !== 'builder')
+    const goes = orHis.filter((id) => !fights || bodyRole(now.byId.get(id)?.kind ?? 'champion') !== 'builder')
     return { kind, cant: goes.length === 0, at: target ?? endOf(now, clicked, goes), clicked, target, goes }
   }
   const show = (meaning: Meaning): void => { mark = { ...meaning, since: performance.now(), held: false, after: false } }
@@ -183,31 +197,31 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     if (marchers(now, selection.units(now.view), type).length) drawing.begin(type, pointer, from, performance.now())
   }
 
-  /** Whether a Champion can put any of what it carries in there. */
+  /** Whether any of what you carry can go in there. */
   function takesCarried(now: Known, kind: BuildingKind): boolean {
     return ITEMS.some((item) => (now.view.you.inventory[item] ?? 0) > 0 && mayHandIn(now.me.role, kind, item))
   }
 
-  /** What a right-click means for the Champion beyond walking, or null. */
-  function championErrand(now: Known, pointer: Point): Order | null {
+  /** What a right-click means for the Champion or Builders beyond walking, or null. */
+  function errandFor(now: Known, pointer: Point): Order | null {
     if (!mayDo(now.me.role, 'work')) return null
     const thing = under(now, pointer)
     const standing = thing?.team === now.view.you.team ? now.buildings.find((it) => it.id === thing.id) : standingUnder(now, pointer)
     if (standing?.seen && standing.team === now.view.you.team) {
       const { health, maxHealth } = standing.seen
-      if (!standing.built) return { type: 'work', target: standing.id }
-      if (takesCarried(now, standing.kind)) return { type: 'handIn', target: standing.id }
-      if (health < maxHealth * 0.97) return { type: 'work', target: standing.id }
+      if (!standing.built) return { type: 'work', target: standing.id, ...byHand(now) }
+      if (takesCarried(now, standing.kind)) return { type: 'handIn', target: standing.id, ...byHand(now) }
+      if (health < maxHealth * 0.97) return { type: 'work', target: standing.id, ...byHand(now) }
     }
     const to = place(pointer)
     const at = tileUnder(now.map, to)
     const lies = now.view.lying.some(({ tile }) => Math.abs((tile % now.map.width) - at.x) <= 1 && Math.abs(Math.floor(tile / now.map.width) - at.y) <= 1)
-    if (lies && standing?.kind !== 'belt') return { type: 'pickUp', to }
+    if (lies && standing?.kind !== 'belt') return { type: 'pickUp', to, ...byHand(now) }
     return null
   }
 
-  /** What a right-click does, and how it's shown. Pointing asks the same, so the pointer never promises something else. */
-  function rightClickAt(now: Known, pointer: Point): { meaning: Meaning; orders: Order[] } {
+  /** What a right-click does, and how it's shown, or null with nobody to do it. Pointing asks the same, so the pointer never promises something else. */
+  function rightClickAt(now: Known, pointer: Point): { meaning: Meaning; orders: Order[] } | null {
     const { view, map } = now
     const { champion } = view.you
     const selected = selection.units(view)
@@ -217,15 +231,18 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       if (barracks.length && mayDo(now.me.role, 'rally')) return { meaning: told(to), orders: barracks.map((it) => ({ type: 'rally', to, at: it.id })) }
     }
     const target = under(now, pointer)
+    if (target?.enemy && nobody(now)) return null
     if (target?.enemy) return { meaning: meant(now, 'attack', to, aimedAt(target, map.tile)), orders: [{ type: 'attack', target: target.id, ...units(now) }] }
-    const forChampion = selected.length === 0 || selected.includes(champion)
-    if (target?.wreck && target.team === view.you.team && forChampion && mayDo(now.me.role, 'repair'))
-      return { meaning: meant(now, 'act', to, aimedAt(target, map.tile), [champion]), orders: [{ type: 'repair', targets: [target.id] }] }
-    const errand = forChampion && now.champion ? championErrand(now, pointer) : null
+    const byThem = hasChampion(now.me.role) ? selected.length === 0 || (champion !== null && selected.includes(champion)) : now.hands.length > 0
+    if (target?.wreck && target.team === view.you.team && byThem && mayDo(now.me.role, 'repair'))
+      return { meaning: meant(now, 'act', to, aimedAt(target, map.tile), hands(now, to)), orders: [{ type: 'repair', targets: [target.id], ...byHand(now) }] }
+    const errand = byThem && now.hands.length ? errandFor(now, pointer) : null
+    if (!errand && nobody(now)) return null
     if (!errand) return { meaning: meant(now, 'move', to, null), orders: [{ type: 'move', to, ...units(now) }] }
-    const others = selected.filter((id) => id !== champion)
+    // Builders are asked together, and those not needed stay where they are
+    const others = hasChampion(now.me.role) ? selected.filter((id) => id !== champion) : []
     return {
-      meaning: meant(now, 'act', to, errandAt(now, errand, to)),
+      meaning: meant(now, 'act', to, errandAt(now, errand, to), hands(now, to)),
       orders: others.length ? [errand, { type: 'move', to, units: others }] : [errand],
     }
   }
@@ -244,11 +261,10 @@ export function createControls({ known, camera, motion, selection, send, say }: 
   function putInto(now: Known, standing: KnownStanding | null, item: Item, count: number): boolean {
     if (!standing?.seen || standing.team !== now.view.you.team || !standing.built) return false
     if (mayHandIn(now.me.role, standing.kind, item)) {
-      send({ type: 'trade', target: standing.id, item, count, into: true })
+      send({ type: 'trade', target: standing.id, item, count, into: true, ...byHand(now) })
       return true
     }
-    if (onlyByBelt(now.me.role, standing.kind, item)) say('Only a Belt can bring a Tower its arrows or shells', true)
-    else say(`The ${buildingOf(standing.kind).name} has no use for ${ITEM_NAMES[item]}`, true)
+    say(`The ${buildingOf(standing.kind).name} has no use for ${ITEM_NAMES[item]}`, true)
     return false
   }
 
@@ -271,7 +287,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     const piece = preview(now, placing, at)[0]!
     const why = piece.why ?? (buildingOf(placing.kind).item ? null : whyShort(now.view.you.gold, now.view.base, priceOf(now.me.picks, placing.kind)))
     if (why) return say(why, true)
-    send({ type: 'build', kind: placing.kind, first: { x: piece.x, y: piece.y }, dir: placing.dir })
+    send({ type: 'build', kind: placing.kind, first: { x: piece.x, y: piece.y }, dir: placing.dir, ...byHand(now) })
     if (several) return
     mode = null
     menu = null
@@ -282,7 +298,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     if (!path) return
     const pieces = preview(now, placing, { x: 0, y: 0 })
     // what's sent is the drag: the server works out the same line from it
-    if (pieces.some((piece) => !piece.why)) send({ type: 'line', kind: placing.kind, path, turn: turnNow(placing) })
+    if (pieces.some((piece) => !piece.why)) send({ type: 'line', kind: placing.kind, path, turn: turnNow(placing), ...byHand(now) })
     else if (pieces[0]?.why) say(pieces[0].why, true)
     placing.path = null
     placing.turnedInDrag = false
@@ -428,7 +444,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       const now = playing()
       if (!now) return
       if (!mine(now, { type: 'build', kind, first: { x: 0, y: 0 }, dir: 0 })) return
-      const locked = whyLocked(now.me.picks, kind, now.me.role)
+      const locked = whyLocked(now.me.picks, kind)
       if (locked) return say(locked, true)
       if (mode?.aim === 'place' && mode.placing.kind === kind) {
         mode = null
@@ -458,7 +474,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       const kind = placedBy(item)
       if (!kind) {
         const into = standingUnder(now, pointer)
-        if (putInto(now, into, item, count)) show(meant(now, 'act', place(pointer), aimedAt(into!, now.map.tile), [now.view.you.champion]))
+        if (putInto(now, into, item, count)) show(meant(now, 'act', place(pointer), aimedAt(into!, now.map.tile), hands(now, place(pointer))))
         return
       }
       const placing = startPlacing(kind)
@@ -474,7 +490,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     },
     startRemove(): void {
       const now = playing()
-      if (now && mine(now, { type: 'remove', target: now.view.you.champion })) mode = { aim: 'remove' }
+      if (now && mine(now, { type: 'remove', target: 0 as EntityId })) mode = { aim: 'remove' }
     },
     train(kind: BodyKind, several: boolean): void {
       const now = playing()
@@ -500,7 +516,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       if (!now) return
       const upgrader = upgraderFrom(now)
       const next = nextUpgrade(upgrader.upgrades, kind)
-      const locked = whyUntrainable(upgrader.picks, kind)
+      const locked = whyUntrainable(upgrader.picks, kind, null)
       if (!next || locked) return say(locked ?? 'They have every upgrade', true)
       controls.askForAll(upgradePrice(next), { type: 'upgrade', kind, which: boughtOf(upgrader.upgrades, kind) })
     },
@@ -552,7 +568,9 @@ export function createControls({ known, camera, motion, selection, send, say }: 
         removed = null
         return
       }
-      const { meaning, orders } = rightClickAt(now, pointer)
+      const click = rightClickAt(now, pointer)
+      if (!click) return
+      const { meaning, orders } = click
       for (const order of orders) send(order)
       show(meaning)
       if (meaning.kind !== 'move' || meaning.cant) return
@@ -567,6 +585,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
         mode = null
         return
       }
+      if (nobody(now)) return
       const core = now.buildings.find((it) => it.kind === 'core' && it.team !== now.view.you.team)
       const onCore = core !== undefined && Math.max(Math.abs(to.x - core.x), Math.abs(to.y - core.y)) <= buildingOf(core.kind).size * now.map.tile
       if (onCore) send({ type: 'attack', target: core.id, ...units(now) })
@@ -616,7 +635,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
         case 'put': {
           const into = standingUnder(now, pointer)
           if (putInto(now, into, mode.item, TUNING.inventory.holds)) {
-            show(meant(now, 'act', to, aimedAt(into!, now.map.tile), [now.view.you.champion]))
+            show(meant(now, 'act', to, aimedAt(into!, now.map.tile), hands(now, to)))
             if (!several) mode = null
           }
           break
@@ -684,7 +703,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     /** What a right-click here would mean. Null while something's being aimed, and with nothing to ask. */
     meaning(pointer: Point): Meaning | null {
       const now = playing()
-      return now && !mode ? rightClickAt(now, pointer).meaning : null
+      return now && !mode ? (rightClickAt(now, pointer)?.meaning ?? null) : null
     },
     selectAt(pointer: Point, add: boolean): void {
       const now = playing()
@@ -722,6 +741,13 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       if (!now) return
       selection.champion(now.view)
       controls.showPanel('hero')
+    },
+    /** 1: your Champion, or what you have for one. */
+    selectFirst(): void {
+      const role = known()?.me.role ?? null
+      if (role === 'army') controls.selectArmy()
+      else if (role === 'engineer') controls.selectBuilders()
+      else controls.selectChampion()
     },
     selectArmy(): void {
       const now = playing()
@@ -782,12 +808,12 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     },
     stop(): void {
       const now = playing()
-      if (now) send({ type: 'stop', ...units(now) })
+      if (now && !nobody(now)) send({ type: 'stop', ...units(now) })
       mode = null
     },
     hold(): void {
       const now = playing()
-      if (now) send({ type: 'hold', ...units(now) })
+      if (now && !nobody(now)) send({ type: 'hold', ...units(now) })
       mode = null
     },
     /** H. False with none of your Army Units selected or a menu open, when it means something else. */

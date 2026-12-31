@@ -5,9 +5,9 @@ import { GOODS, isGood, ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { bodyOf, BUILDING_KINDS, buildingOf, takesItem, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
 import type { GearButton } from '../sim/content/gear.ts'
 import type { Known } from '../sim/shared/known.ts'
-import { priceOf, whyShort, type Price } from '../sim/shared/prices.ts'
+import { priceOf, trainingPrice, whyShort, type Price } from '../sim/shared/prices.ts'
 import type { Inside, Seen } from '../sim/view.ts'
-import { mayDo, needsRoom, onlyByBelt, trains, whyNotInRoles, type Role } from '../sim/shared/roles.ts'
+import { mayDo, needsRoom, trains, type Role } from '../sim/shared/roles.ts'
 import { whyLocked, whyUntrainable } from '../sim/shared/talents.ts'
 
 export type MenuName = 'build' | 'factory' | 'army' | 'items'
@@ -91,21 +91,21 @@ export function offersFor(known: Known): Offer[] {
   const offers: Offer[] = []
   const placed = [...BUILD_KEYS.map((it) => ({ ...it, menu: 'build' as const })), ...FACTORY_KEYS.map((it) => ({ ...it, menu: 'factory' as const }))]
   for (const { menu, kind, key, only } of placed) {
-    if (!mayDo(role, 'build') || whyNotInRoles(role, kind)) continue
+    if (!mayDo(role, 'build')) continue
     const price = priceOf(picks, kind)
     offers.push({
       menu, kind, key, only: only === true, name: buildingOf(kind).name, price,
-      locked: whyLocked(picks, kind, role),
+      locked: whyLocked(picks, kind),
       short: whyShort(view.you.gold, view.base, price),
     })
   }
   for (const { kind, key, only } of TRAIN_KEYS) {
     if (!trains(role, kind)) continue
     const { name, population = 0 } = bodyOf(kind)
-    const price = priceOf(picks, kind, view.you.upgrades)
+    const price = trainingPrice(role, picks, kind, view.you.upgrades, known.builders.length + known.training)
     offers.push({
       menu: 'army', kind, key, only: only === true, name, price,
-      locked: whyUntrainable(picks, kind),
+      locked: whyUntrainable(picks, kind, role),
       short: whyShort(view.you.gold, view.base, price) ??
         (needsRoom(role, kind) && view.you.population + population > view.you.populationRoom ? 'No room: build a House, or raise your Team level' : null),
     })
@@ -146,8 +146,8 @@ export function holdsThings({ kind, inside, built }: Seen): boolean {
   return kind === 'core' || kind === 'storage' || takes !== undefined || makes !== undefined
 }
 
-/** Whether a Champion could put some in there. */
-export const mayHandIn = (role: Role | null, kind: BuildingKind, item: Item): boolean => mayDo(role, 'trade') && !onlyByBelt(role, kind, item) && (((kind === 'core' || kind === 'storage') && isGood(item)) || takesItem(kind, item))
+/** Whether some may be put in there by hand. */
+export const mayHandIn = (role: Role | null, kind: BuildingKind, item: Item): boolean => mayDo(role, 'trade') && (((kind === 'core' || kind === 'storage') && isGood(item)) || takesItem(kind, item))
 
 /** Where an item goes next. */
 export function usedBy(item: Item): string[] {

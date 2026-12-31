@@ -1,7 +1,6 @@
 // Both Teams, behind the Teams button.
 
 import { TICKS_PER_SECOND } from '../sim/basics.ts'
-import { kindOf } from '../sim/content/kinds.ts'
 import { BRANCHES, BRANCH_NAMES, talentOf, type Branch } from '../sim/content/talents.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { stepsIn } from '../sim/shared/talents.ts'
@@ -10,6 +9,7 @@ import type { PublicPlayer } from '../sim/view.ts'
 import { button, createPanel, el, type Child } from './dom.ts'
 import { BRANCH_COLOR, ownerLook } from './look.ts'
 import { carriedRow } from './gear-pictures.ts'
+import { playsAs } from './panels.ts'
 import { tipped } from './tips.ts'
 
 const GIFT = 50
@@ -51,7 +51,7 @@ export function createSides(foesBox: HTMLElement, matesBox: HTMLElement, dotsBox
     const branch = top ? el('em', '', `${BRANCH_NAMES[top]} ${stepsIn(player.picks, top)}`) : null
     if (branch && top) branch.style.color = BRANCH_COLOR[top]
     const back = player.respawnAt === null ? null : Math.max(0, Math.ceil((player.respawnAt - view.tick) / TICKS_PER_SECOND))
-    const made = el('div', 'who', swatch, el('b', '', player.name), el('small', '', kindOf(player.hero).name), branch, el('small', '', back === null ? `level ${player.level}` : `back in ${back}s`), more)
+    const made = el('div', 'who', swatch, el('b', '', player.name), el('small', '', playsAs(player)), branch, el('small', '', back === null ? `level ${player.level}` : `back in ${back}s`), more)
     return tipped(made, player.name, () => [el('span', '', player.picks.map((id) => talentOf(id).talent.name).join(', ') || 'No talents yet')])
   }
 

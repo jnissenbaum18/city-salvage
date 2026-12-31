@@ -12,7 +12,7 @@ import { buildingOf, CARRIED, placedBy, type BuildingKind } from '../sim/content
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
-import { mayDo } from '../sim/shared/roles.ts'
+import { inWordsOf, mayDo } from '../sim/shared/roles.ts'
 import { addPrice, priced, priceOf, whyShort } from '../sim/shared/prices.ts'
 import type { Seen } from '../sim/view.ts'
 import { mayHandIn, usedBy, WALL_KEY } from './commands.ts'
@@ -229,7 +229,7 @@ export function createBags({ controls, send, changed }: Uses) {
           if (!item) return slot('bag', null, 0, '', () => [])
           const kind = placedBy(item)
           const made = slot('bag', item, inventory[item]!, capital(ITEM_NAMES[item]), () => [
-            el('span', '', kind ? 'Click, then drag on the map near your Champion to set them down' : `For: ${usedBy(item).join(', ') || 'Team storage'}`),
+            el('span', '', kind ? inWordsOf(me.role, 'Click, then drag on the map near your Champion to set them down') : `For: ${usedBy(item).join(', ') || 'Team storage'}`),
             doing(kind ? WALL_KEY.toUpperCase() : open ? 'Drag it over, or Shift-click. Right-drag: half' : 'Drag it onto a building that uses it'),
           ])
           if (mode?.aim === 'put' && mode.item === item) made.classList.add('held')
@@ -242,7 +242,7 @@ export function createBags({ controls, send, changed }: Uses) {
           addPrice(all, priceOf(me.picks, kind), count)
           const made = button(`make${shorts[i] ? ' lacks' : ''}`, () => controls.make(kind, count), itemIcon(buildingOf(kind).item!), `+${count}`)
           return tipped(made, `Make ${count} ${name}${count > 1 ? 's' : ''}`, () => [
-            problem(shorts[i]), costRow(all, { gold, goods: view.base }), el('span', '', about ?? ''),
+            problem(shorts[i]), costRow(all, { gold, goods: view.base }), el('span', '', inWordsOf(me.role, about ?? '')),
           ])
         }))
         const most = TUNING.inventory.holds

@@ -45,7 +45,7 @@ export function upgradeOffers(known: Known): UpgradeOffer[] {
     const next = nextUpgrade(upgrader.upgrades, kind)
     return {
       kind, next, bought: boughtOf(upgrader.upgrades, kind), price: next && upgradePrice(next), forge: upgrader.forge,
-      locked: whyUntrainable(upgrader.picks, kind), why: whyNotUpgrade(upgrader, kind),
+      locked: whyUntrainable(upgrader.picks, kind, null), why: whyNotUpgrade(upgrader, kind),
     }
   })
 }

@@ -3,6 +3,7 @@
 import { TICKS_PER_SECOND, type Point } from '../sim/basics.ts'
 import { ITEM_NAMES } from '../sim/content/items.ts'
 import { buildingOf, kindOf } from '../sim/content/kinds.ts'
+import { inWordsOf } from '../sim/shared/roles.ts'
 import { BRANCH_NAMES, type Branch } from '../sim/content/talents.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
@@ -17,7 +18,7 @@ import { createEngineerPanel } from './engineer-panel.ts'
 import { createGoal } from './goal.ts'
 import { createHeroPanel } from './hero-panel.ts'
 import { TEAM_LOOK } from './look.ts'
-import { panelsFor, roleOf } from './panels.ts'
+import { panelsFor, playsAs, roleOf } from './panels.ts'
 import { createPicked } from './picked.ts'
 import { keyOf, sign, tile } from './pieces.ts'
 import type { Selection } from './selection.ts'
@@ -32,7 +33,7 @@ import { waveNote } from './wave-marks.ts'
 const inSeconds = (ticks: number): number => Math.ceil(ticks / TICKS_PER_SECOND)
 const NOTE_MS = 4500
 
-function modeText(mode: Mode): string {
+function modeText(mode: Mode, role: Branch | null): string {
   if (!mode) return ''
   switch (mode.aim) {
     case 'attackMove': return 'Click where to attack, or drag a line'
@@ -42,7 +43,7 @@ function modeText(mode: Mode): string {
     case 'remove': return 'Click or drag to remove · Right-click stops'
     case 'place': {
       const { name, line, makes, takes, item } = buildingOf(mode.placing.kind)
-      if (item) return `Drag near your Champion to set ${name}s down · Right-click stops`
+      if (item) return inWordsOf(role, `Drag near your Champion to set ${name}s down · Right-click stops`)
       if (line) return `Drag to lay ${name}s${mode.placing.kind === 'belt' ? ' · R turns' : ''} · Right-click stops`
       return `Click to place the ${name}${makes || takes ? ' · R turns' : ''} · Shift: several · Right-click cancels`
     }
@@ -169,7 +170,7 @@ export function createHud({ controls, selection, send, again, lobby, changed, lo
     const rows = players.map((stats) => {
       const player = view.players.find((p) => p.id === stats.id)!
       const cells = [
-        `${player.name}, ${kindOf(player.hero).name} (${TEAM_LOOK[player.team].name})`,
+        `${player.name}, ${playsAs(player)} (${TEAM_LOOK[player.team].name})`,
         player.level, stats.kills, stats.deaths, stats.lost, stats.trained, stats.made, stats.mined, stats.fought,
       ]
       return el('tr', '', ...cells.map((value) => el('td', '', String(value))))
@@ -269,7 +270,7 @@ export function createHud({ controls, selection, send, again, lobby, changed, lo
     tick(now: number): void {
       const mode = controls.mode()
       document.body.classList.toggle('placing', mode?.aim === 'place' || mode?.aim === 'remove')
-      const text = modeText(mode)
+      const text = modeText(mode, before && roleOf(before))
       if (modeLine.textContent !== text) modeLine.textContent = text
       hero.aiming(mode?.aim === 'cast' ? mode.by : null)
 

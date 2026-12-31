@@ -10,7 +10,7 @@ import { buildingOf, kindOf, type BuildingKind, type Kind } from '../sim/content
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { whyNotAsk } from '../sim/shared/requests.ts'
-import { mayDo } from '../sim/shared/roles.ts'
+import { inWordsOf, mayDo } from '../sim/shared/roles.ts'
 import { whyLocked } from '../sim/shared/talents.ts'
 import { addPrice, priced, priceOf, repairPrice, type Price } from '../sim/shared/prices.ts'
 import { TUNING } from '../sim/content/tuning.ts'
@@ -52,7 +52,7 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
     const clear = removes(view) && tipped(tile('remove', () => ours.forEach((wreck) => send({ type: 'clearWreck', target: wreck.id })), sign('bin')), 'Clear away', () => [
       el('span', '', 'Wreckage gives nothing back'), doing('X clears several'),
     ])
-    return [el('div', 'row', face, tipped(repair, 'Repair', () => [costRow(total, has), el('span', '', 'Or right-click it with your Champion')]), clear)]
+    return [el('div', 'row', face, tipped(repair, 'Repair', () => [costRow(total, has), el('span', '', inWordsOf(me.role, 'Or right-click it with your Champion'))]), clear)]
   }
 
   /** What it trains and what waits. Click one of yours to cancel it, the last first. */
@@ -135,7 +135,7 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
       item && el('span', '', `For: ${usedBy(item).join(', ')}`),
     ])
     const user = tile('', removes(view) ? () => controls.startPlace(kind) : null, pictureOf(kind, look))
-    tipped(user, name, () => [costRow(priceOf(me.picks, kind), { gold: view.you.gold, goods: view.base }), el('span', '', about ?? ''), problem(whyLocked(me.picks, kind, me.role)), removes(view) && doing('Click to place one')])
+    tipped(user, name, () => [costRow(priceOf(me.picks, kind), { gold: view.you.gold, goods: view.base }), el('span', '', inWordsOf(me.role, about ?? '')), problem(whyLocked(me.picks, kind)), removes(view) && doing('Click to place one')])
     const made = item && makes ? tipped(tile('small-item', null, itemIcon(item)), capital(ITEM_NAMES[item]), () => [el('span', '', `${makes.amount} every ${makes.seconds}s`)])
       : tipped(tile('small-item', null, el('i', 'coin')), 'Gold', () => [el('span', '', `${TUNING.income.mine.gold} every ${TUNING.income.mine.seconds}s, and half for each teammate`)])
     return [el('div', 'row uses', face, sign('reach'), user, sign('reach'), made, tipped(el('span', 'endless', '∞'), 'It never runs out'))]
@@ -154,9 +154,9 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
     const helps = mayDo(known.me.role, 'work')
     const face = tipped(tile('face', null, pictureOf(entity.kind, ownerLook(view, entity.team, entity.owner))), `${mine || !owner ? (enemy ? 'Enemy ' : '') : `${owner.name}'s `}${stats.name}`, () => [
       owner && hero === entity.kind && el('span', '', `Level ${owner.level}. ${HERO[hero].about}`),
-      going && el('span', '', `${Math.round(entity.built! * 100)}% built${helps ? '. Right-click it with your Champion to help' : ''}`),
-      el('span', '', stats.about ?? ''),
-      helps && !going && !enemy && stats.shape === 'building' && share < 0.97 && doing('Right-click it with your Champion to repair it'),
+      going && el('span', '', `${Math.round(entity.built! * 100)}% built${helps ? inWordsOf(known.me.role, '. Right-click it with your Champion to help') : ''}`),
+      el('span', '', inWordsOf(known.me.role, stats.about ?? '')),
+      helps && !going && !enemy && stats.shape === 'building' && share < 0.97 && doing(inWordsOf(known.me.role, 'Right-click it with your Champion to repair it')),
     ])
     const bar = going ? meter(entity.built!, 'going') : meter(share, enemy ? 'enemy' : share < 0.35 ? 'low' : '')
     return [
