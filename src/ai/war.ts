@@ -119,6 +119,20 @@ function escort(look: Look, outing: readonly Seen[], siege: readonly Seen[]): vo
   if (loose.length) send({ type: 'attackMove', to: post, units: loose.map((it) => it.id) })
 }
 
+/** To the place a teammate asked for. Whoever is out attacking comes only if there are too few at home. False if nobody can. */
+function goHelp({ mind, army, idle, send }: Look, helping: NonNullable<Look['mind']['helping']>, resting: readonly Seen[]): boolean {
+  let going = resting
+  if (resting.reduce((sum, unit) => sum + populationOf(unit), 0) < AI.requests.leastArmy) {
+    mind.out.clear()
+    mind.monster = false
+    going = army.filter((unit) => !breaksBases(unit))
+  }
+  const late = going.filter((unit) => !helping.set || (idle(unit) && distance(unit, helping.at) > AI.requests.there))
+  helping.set = true
+  if (late.length) send({ type: 'attackMove', to: helping.at, units: late.map((unit) => unit.id) })
+  return going.length > 0
+}
+
 export function commandArmy(look: Look): void {
   const { mind, known, atlas, seconds, send, army, threatSize } = look
   const threat = threatFor(look)
@@ -135,6 +149,7 @@ export function commandArmy(look: Look): void {
   // siege engines wait at home for an attack on a base: they're no use against a raid or a monster, or alone
   const engines = atHome.filter(breaksBases)
   const resting = atHome.filter((unit) => !breaksBases(unit))
+  if (mind.helping && goHelp(look, mind.helping, resting)) return
   const inTeam = known.view.players.filter((player) => player.team === known.view.you.team).length > 1
 
   if (threat) {
@@ -252,6 +267,12 @@ export function commandChampion(look: Look): void {
     return
   }
   if (carryHome(look)) return
+  if (mind.helping) {
+    const { at } = mind.helping
+    const going = view.you.destination !== null && distance(view.you.destination, at) <= AI.requests.there
+    if (distance(champion, at) > AI.requests.there && (!going || look.idle(champion))) send({ type: 'attackMove', to: at })
+    return
+  }
   if (threat) {
     if (look.idle(champion)) send({ type: 'attackMove', to: { x: threat.x, y: threat.y } })
     return

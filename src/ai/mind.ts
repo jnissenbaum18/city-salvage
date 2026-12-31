@@ -84,6 +84,8 @@ export type Mind = {
   /** The Relic it's after, and since when. */
   relic: { id: EntityId; since: number; opens: boolean } | null
   find: { id: EntityId; since: number } | null
+  /** The place a teammate asked to have defended that it's on, and whether its army has been sent. */
+  helping: { id: number; at: Point; since: number; set: boolean } | null
 }
 
 export function createMind(id: PlayerId, random: Random, lean: Branch, pace: number, roles: boolean, team: TeamMind): Mind {
@@ -112,6 +114,7 @@ export function createMind(id: PlayerId, random: Random, lean: Branch, pace: num
     scoutAt: AI.champion.scoutEvery,
     relic: null,
     find: null,
+    helping: null,
   }
 }
 

@@ -205,6 +205,19 @@ export const AI = {
     giveUpBigAfter: 60,
     leaveFor: 90,
   },
+  requests: {
+    /** The most of its gold it gives for one request, and the least worth giving. */
+    givesUpTo: 0.5,
+    leastGold: 15,
+    /** An army this small stays at home, in population. */
+    leastArmy: 4,
+    /** An attack on its own base this near the place is the same fight. */
+    sameFight: 600,
+    /** This near the place, it's there. */
+    there: 150,
+    /** Seconds on the way and there, before it gives up. */
+    giveUpAfter: 120,
+  },
   /** For teammates, and for every Team if the Lobby says so. */
   roles: {
     engineerHomeUntil: 840,

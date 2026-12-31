@@ -54,7 +54,7 @@ Ticket 26, 30 Dec, on `strict-roles`, then 27 and 28 on `no-champion`, which sta
 - **With no Builders alive or in training, the next one is free** (`trainingPrice`).
 - **What says "your Champion" to an Engineer names their Builders:** `inWordsOf` in `shared/roles.ts`. Forward base is round any of them.
 - **AI:** an Engineer sends a Builder to see where it will build and what's near home (`src/ai/builders.ts`). It doesn't flee, or guard its Builders.
-- **Known, for tickets 32 and 40:** an AI Hero with four pieces of Gear and an AI Engineer with a finished factory pile up gold they've no use for, and don't give it away. AI doesn't answer Requests. Nobody can ask for a building, such as a House: Requests are for gold, goods and defense.
+- **Known, for tickets 32 and 40:** an AI Hero with four pieces of Gear and an AI Engineer with a finished factory pile up gold they've no use for, and don't give it away. AI answers Requests for gold and defense since 30 Dec, but not yet for goods, which is the Engineer's (ticket 32). Nobody can ask for a building, such as a House: Requests are for gold, goods and defense.
 
 ### What the Army's abilities built
 
@@ -71,7 +71,13 @@ Ticket 26, 30 Dec, on `strict-roles`, then 27 and 28 on `no-champion`, which sta
   - `mayHaveBoth` in `shared/talents.ts` says which rows are a choice of one.
   - All that can be had costs 27 for Army, 18 for Engineer and 16 for every hero, so an Engineer or a Hero ends with points to spare until their trees grow.
   - AI goes down its tree first, then buys what it left.
-- **AI** uses each in one plain situation (`src/ai/army-abilities.ts`), and steps out of a Volley it sees. It uses none against monsters.
+- **AI** uses each in one plain situation (`src/ai/army-abilities.ts`), and steps out of a Volley it sees. Since 30 Dec against monsters as well.
+
+### AI teammates that answer (ticket 40, 30 Dec, on `ai-teammates`)
+
+- `src/ai/requests.ts`. **Gold:** half of what it has at most, once for each request, and it says it can't do the rest. **Defense:** an AI Hero or Army says it's on it, goes there, and stays until the request ends. It says no with an army under 4 population, a hurt Champion, a real attack on its own Core elsewhere, or after 2 minutes of trying.
+- `answers` in `shared/requests.ts` says who would answer, for the server and the browser. Asking for goods with only computer teammates says that they help with gold and defense.
+- **Claude's choices:** all the numbers, in `AI.requests`.
 
 ### What team requests built
 
