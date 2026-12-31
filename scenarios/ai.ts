@@ -47,6 +47,8 @@ function playThreeEach(seed: number, minutes = 13) {
   const setup = [bot(0), bot(0), bot(0), bot(1), bot(1), bot(1)]
   const world = createWorld(seed, setup)
   world.bigMonster.backAt = Infinity
+  // there's one of each for both Teams, so neither can be mirrored
+  world.bigFind.landsAt = Infinity
   const { run } = play(world, setup, seed, true)
   const core = world.entities.get(world.teams[0].core)!
   const enemyCore = world.entities.get(world.teams[1].core)!

@@ -186,7 +186,7 @@ function finishAll(world: World): void {
   finishSites(world)
 }
 
-const LATE = { minutes: 20, level: 11, teamLevel: 3, gold: 1200, fallen: 3 }
+const LATE = { minutes: 20, level: 11, levelWithRoles: 16, teamLevel: 3, gold: 1200, fallen: 3 }
 /** For each Player. */
 const LATE_ARMY: Some = [['grunt', 4], ['archer', 4], ['shieldbearer', 2], ['giant', 1], ['healer', 1], ['outrider', 2], ['catapult', 1], ['trebuchet', 1]]
 /** Out of a pair, these instead of the first. */
@@ -210,7 +210,7 @@ export function* lateMatch(world: World): Steps {
     yield* bigBase(world, players[0])
     setTeamLevel(world, world.teams[team], LATE.teamLevel)
     for (const player of players) {
-      setLevel(world, player, LATE.level)
+      setLevel(world, player, player.role === null ? LATE.level : LATE.levelWithRoles)
       oneOfEach(player)
       if (mayDo(player.role, 'buyGear')) lateItems(world, player)
       Object.assign(player, { gold: LATE.gold, points: 0 })

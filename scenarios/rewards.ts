@@ -4,7 +4,8 @@ import { TEAMS, type EntityId, type PlayerId, type TeamId } from '../src/sim/bas
 import { BODIES, BUILDINGS, type BodyKind } from '../src/sim/content/kinds.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { landHits } from '../src/sim/systems/combat.ts'
-import { rewardMade, teamLevelOf, toNextLevel } from '../src/sim/systems/rewards.ts'
+import { toNextLevel } from '../src/sim/shared/levels.ts'
+import { rewardMade, teamLevelOf } from '../src/sim/systems/rewards.ts'
 import { addBody, addBuilding, type Entity, type World } from '../src/sim/world.ts'
 import { MIDDLE, near, openWorld, person, same, startServer, type Scenarios } from './harness.ts'
 
@@ -92,7 +93,7 @@ export const rewards: Scenarios = {
     near('left over', player.xp, 5, 1e-9)
     rewardMade(world, A, 100_000)
     same('highest', player.level, TUNING.xp.level.most)
-    same('nothing after it', toNextLevel(player.level), null)
+    same('nothing after it', toNextLevel(player.level, null), null)
   },
 
   'Team levels need more from a bigger Team, and neither Team is special': () => {

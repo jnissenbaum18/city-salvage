@@ -5,7 +5,7 @@
 **Everything finished by 30 Dec is in `main`.** That's the first three parts of the 3v3 demo, listed under [Done](#done): the Hero's items, Relics, army upgrades, formations, a map that starts black, solid terrain, dev mode and Invite friends. Peter approved the merge on 30 Dec. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
 1. **Start from `main`.** The third part of the 3v3 demo is the newest thing in it: **3v3 Roles** in the Lobby (tickets 26, 27 and 28), where only the Hero has a Champion and Builders are the Engineer's hands, bigger maps where most resources have to be found, the new Shop, and team requests. **Not in it yet, on `dev-in-game`:** the Army player's abilities on Q, W, E and R ([ticket 66](https://github.com/jnissenbaum18/city-salvage/issues/66)). Peter has approved how the buttons look. Also there: finds on the map ([ticket 38](https://github.com/jnissenbaum18/city-salvage/issues/38)), whose look Peter has yet to judge. **Towers are James's to decide** ([ticket 42](https://github.com/jnissenbaum18/city-salvage/issues/42)) and work as in today's game. **Still open:** a whole match over the internet through Invite friends.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (859, about five to twenty minutes). Needs Node 22.18 or later.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (871, about five to twenty minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`, then http://localhost:8080. **To play with someone else,** press Invite friends in the Lobby for a link that works over the internet, or use `npm run host` on the same network. **To set up any situation:** Esc, Menu, Dev mode. Everyone in the match can use it.
 4. **Next: the 3v3 demo, one Role each.** Peter and James played together over the internet on 29 Dec, had a great time, and agreed on this. **Read [the plan](docs/feedback/2026-12-29-3v3-demo-plan.md), then take a ticket from [the milestone](https://github.com/jnissenbaum18/city-salvage/milestone/1)** that's assigned to the person you work for and isn't blocked. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
@@ -36,6 +36,7 @@
 | Resources to find | `find-resources` | Only one gold vein and one forest are known at the start. Computer Teams look for the rest, and build a Storage toward what's out of reach. They lay a long line in parts as they walk along it, or they never saw both ends at once | **Not yet** |
 | Finds | `map-finds` | Crates of goods and boosts about the map, and a big one near the middle. [What it built](#what-finds-built) | **Not yet** |
 | Team requests | `dev-in-game` | Asking teammates for goods, gold or defense with Alt-click or a button, and answering On it or Can't. [What it built](#what-team-requests-built) | **Not yet** |
+| The Captain as a 3D model | `captain-model` | The Captain is drawn from pictures of a Blender model: standing, walking and swinging a sword in 8 directions, with the cape in the Player's color. **On hold after this one, Peter, 30 Dec.** [How it's made, and what we learned](docs/character-models.md) | **Not yet.** Peter saw it and approved the merge, 30 Dec |
 
 ### What strict Roles built
 
@@ -65,7 +66,11 @@ Ticket 26, 30 Dec, on `strict-roles`, then 27 and 28 on `no-champion`, which sta
 - **`stepsOf` takes the Role,** because the Army's tree has three more Steps with it.
 - **The row of four is in `client/army-abilities.ts`,** in the style of the Hero's. Peter wants to see its design before it's final.
 - **Claude's choices, not confirmed by Peter:** Stand fast lasts 5 seconds. Shields skyward gains 2% for each Shieldbearer, up to 10, and Patch up 3% for each Healer, up to 12. A Volley's circle is 130 pixels and gains 5 damage for each Archer past 8. Volley and Breakthrough do a tenth to buildings. A Breakthrough is 330 by 110 pixels, by those within 170 of each other. A Mark works at any distance on an enemy in sight, monsters included.
-- **The tree has 16 points and Levels give 14,** so the last Step (3 points) can't be reached together with all the others, and since Steps go in order nobody gets to it.
+- **With Roles there are 20 Levels, a talent point for each, and you may have both Talents of a row** (Peter, 30 Dec), but only one of a pair that puts an ability on W, E or R. A row still opens once you have one of the row above. Today's game is as it was: 14 points, one of each row.
+  - Level 20 takes the XP that 14 takes in today's game (`xp.levelWithRoles`). It's as strong as 14 is there, so each Level adds a little less health and damage (`shared/levels.ts`): Claude's choice.
+  - `mayHaveBoth` in `shared/talents.ts` says which rows are a choice of one.
+  - All that can be had costs 27 for Army, 18 for Engineer and 16 for every hero, so an Engineer or a Hero ends with points to spare until their trees grow.
+  - AI goes down its tree first, then buys what it left.
 - **AI** uses each in one plain situation (`src/ai/army-abilities.ts`), and steps out of a Volley it sees. It uses none against monsters.
 
 ### What team requests built
@@ -96,7 +101,7 @@ Peter's change of 30 Dec, on `relic-chests`. The numbers are in `content/relics.
 [Ticket 38](https://github.com/jnissenbaum18/city-salvage/issues/38), on `map-finds`. Every number is in `content/finds.ts`.
 
 - **Crates of 15 goods** for Team storage: planks or iron, and steel or weapons from 10 minutes on. One pair in six is a **boost** instead: a third of its health back and 25% faster for 20 seconds. No gold and no XP.
-- A Champion stands still on one for a second: `systems/grabbing.ts`. With Roles that's only the Hero. A Relic is different: its chest is opened by a right-click.
+- A Champion stands still on one for a second (`systems/grabbing.ts`). Peter, 30 Dec: it stays this quick, and only Relics are in chests that take 3 seconds to open. With Roles that's only the Hero.
 - **Where:** three on each side at the start and one more on each every 3 minutes, unannounced, until ten lie there. The two of a pair are the same way from either Core and hold the same, where neither Team sees as they come.
 - **The big one,** 45 goods, lands near the middle every 6 minutes. Both Teams are told where 30 seconds before. It's 12 tiles from the exact middle, where the big monster stands, as far from either Core, and on the other side each time. One nobody took is gone when the next lands.
 - **Full storage:** what fits goes in and the rest stays in the crate. If nothing fits, it can't be taken.
@@ -105,7 +110,7 @@ Peter's change of 30 Dec, on `relic-chests`. The numbers are in `content/relics.
 
 ### What the new look built
 
-James asked for it on 28 Dec after seeing a try: better looking, not high fidelity. Same Canvas 2D, same shapes, no art files.
+James asked for it on 28 Dec after seeing a try: better looking, not high fidelity. Same Canvas 2D, same shapes, no art files. Since 30 Dec the Captain is the exception: [pictures of a 3D model](docs/character-models.md).
 
 - **Light from the upper left, everywhere.** `client/paint.ts` shades the few shapes everything is made of. `client/land.ts` paints the ground once a match, in about a quarter of a second.
 - **Paint once, use again:** `client/stamps.ts`. A key has to say everything that changes how a picture looks. What moves on a building is a `Mover` in `building-shapes.ts`, drawn live on top, so keep those to a few small stamps.
@@ -185,6 +190,7 @@ The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pus
 
 In what's built:
 
+- **The Captain's talents, Level and Gear don't show on the map,** since it became a picture. They still work, and Simple graphics still shows them. See [what's missing](docs/character-models.md#whats-missing).
 - AI never builds Walls or moves items by hand, often lacks the Gearworks its Siege Works needs, and doesn't use contested rock or forest.
 - AI reaches steel and armor plates only if it gets five Steps into the Engineer Branch.
 - The end screen leaves out the prototype's Team totals (monsters, looting) and its share of Orders by Branch. There's no screen shake.
@@ -222,6 +228,8 @@ In what's built:
 | 13 | Confirm the rest of [Claude's calls on siege and Walls](docs/feedback/2026-12-28-siege-and-walls.md#claudes-calls-for-james-to-check), and the Trebuchet's place in the Army Branch | The playtest | Keep |
 | 15 | Confirm that the [inventory holds 20 in all](#what-the-inventories-built), now that things are hauled by hand | The playtest | Keep |
 | 14 | How far to take the graphics next. The first step is built ([what it built](#what-the-new-look-built)). Next could be movement and effects (walking, attacks, sparks), and sharper drawing on dense screens | Art | Movement and effects. A graphics-card engine only if big fights get slow |
+| 16 | Should the Captain only hit up close, now that it swings a sword? The basic attack reaches 125 and the sword about 62, so it hits from further away than it looks. Peter wants real sword fighting | The playtest | Yes, 62, the same as the Bulwark |
+| 17 | Are picture files all right? You chose shapes with no art files on 28 Dec. Heroes made in Blender need them | More heroes | Yes, for heroes |
 | 8 | Confirm [Claude's readings of 27 Dec](#claudes-readings-of-27-dec-not-confirmed-by-james) | Phase 3's placement and factory | Keep them |
 | 9 | Difficulty from income and timing, now built: income is mines and passive gold only, as in the prototype | The playtest | Keep |
 | 10 | Confirm [Claude's calls while finishing the rebuild](#claudes-calls-while-finishing-the-rebuild-not-confirmed-by-james) | The review | Keep them |
@@ -428,7 +436,7 @@ These are the numbered questions in the progress note. Build James's version, an
 
 | # | Question | Build this for now |
 |---|---|---|
-| 1 | Talent point budget | Costs as in the prototype: 11, 12 and 11, with 14 points at most |
+| 1 | Talent point budget | Costs as in the prototype: 11, 12 and 11, with 14 points at most. With Roles 20, and both of a row (Peter, 30 Dec) |
 | 3 | Multiply other XP numbers by 5 | Yes (Claude's suggestion, not explicitly confirmed by James) |
 | 4 | Fixed inputs and outputs on every factory building | Yes |
 | 5 | Single talents in the tree | Yes. Underpass and Salvage crews can't be skipped on the way down |

@@ -20,8 +20,11 @@ import type { Order } from '../src/sim/orders.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
 import { inWordsOf, whyNotYours, type Role } from '../src/sim/shared/roles.ts'
 import { centreOf } from '../src/sim/shared/tiles.ts'
+import { levelsFor, strengthLevel, toNextLevel } from '../src/sim/shared/levels.ts'
+import { mayHaveBoth, whyNotBuy, whyUntrainable } from '../src/sim/shared/talents.ts'
 import { startingRoom } from '../src/sim/shared/starting.ts'
 import { populationRoom, populationUsed } from '../src/sim/systems/stats.ts'
+import { giveXp } from '../src/sim/systems/rewards.ts'
 import { putRelic } from '../src/sim/systems/relics.ts'
 import { addBody, createWorld, type Body, type PlayerSetup, type World } from '../src/sim/world.ts'
 import { champion, check, person, put, same, startServer, steady, type Scenarios } from './harness.ts'
@@ -90,6 +93,71 @@ const EVERY: { [T in Order['type']]: { order: Extract<Order, { type: T }>; by: r
 }
 
 export const roles: Scenarios = {
+  'with Roles there are 20 Levels and a talent point for each, for the XP that 14 take without': () => {
+    const inAll = (role: Role | null) => Array.from({ length: levelsFor(role).most - 1 }, (_, i) => toNextLevel(i + 1, role)!).reduce((sum, xp) => sum + xp, 0)
+    for (const role of ROLES) {
+      check(`${role}: ${inAll(role)} XP for ${inAll(null)}`, Math.abs(inAll(role) / inAll(null) - 1) < 0.002)
+      check('each is quicker', Array.from({ length: 13 }, (_, i) => i + 1).every((level) => toNextLevel(level, role)! < toNextLevel(level, null)!))
+    }
+    for (const [roles, most] of [[true, 20], [false, 14]] as const) {
+      const world = createWorld(1, TEAMS.flatMap((team) => ROLES.map((role) => ({ ...person(team), ...(roles && { role }) }))))
+      const id = [...world.players.keys()][0]!
+      const player = world.players.get(id)!
+      giveXp(world, 0, id, 1e6)
+      same('Level and points', [player.level, player.points], [most, most])
+    }
+  },
+
+  'the highest Level is as strong with Roles as without, and so is the first': () => {
+    for (const role of ROLES) same(role, [strengthLevel(1, role), strengthLevel(20, role)], [strengthLevel(1, null), strengthLevel(14, null)])
+    const health = [true, false].map((roles) => {
+      const world = createWorld(1, TEAMS.flatMap((team) => ROLES.map((role) => ({ ...person(team), ...(roles && { role }) }))))
+      const mine = champion(world, 0)
+      giveXp(world, 0, mine.owner, 1e6)
+      return mine.maxHealth
+    })
+    same('health', health[0], health[1])
+  },
+
+  'with Roles you may have both Talents of a row, but one ability for each key, and rows still go in order': () => {
+    const why = (picks: Parameters<typeof whyNotBuy>[1], id: Parameters<typeof whyNotBuy>[3], role: Role | null) => whyNotBuy('champion', picks, 20, id, role)
+    same('the other one', why(['drill'], 'looters', 'army'), null)
+    same('and without Roles', why(['drill'], 'looters', null), 'You chose the other one in this match')
+    same('one is enough to go on', why(['drill'], 'giants', 'army'), null)
+    same('two of a row are still one row', why(['drill', 'looters'], 'skyward', 'army'), 'Buy the row above it in Army first')
+    same('twice', why(['drill', 'looters'], 'looters', 'army'), 'Already bought')
+    same('W', why(['drill', 'giants', 'skyward'], 'patchUp', 'army'), 'You chose the other one in this match')
+    same('E of a Hero', why(['brawler', 'dash'], 'warCry', 'hero'), 'You chose the other one in this match')
+    same('R of a Hero', why(['brawler', 'dash', 'earthquake', 'meteor'], 'rage', 'hero'), 'You chose the other one in this match')
+    same('what changes an ability you have is no choice of one', why(['brawler', 'dash', 'earthquake'], 'tripleBolt', 'hero'), null)
+  },
+
+  'both Talents of a row do what they say, at once': () => {
+    const it = threes()
+    const player = it.player(1)
+    player.points = 9
+    for (const talent of ['drill', 'looters', 'giants', 'skyward', 'outriders', 'shieldbearers'] as const) it.ask({ type: 'talent', talent }, 1)
+    same('bought', player.picks, ['drill', 'looters', 'giants', 'skyward', 'outriders', 'shieldbearers'])
+    same('for what they cost', player.points, 3)
+    for (const kind of ['outrider', 'shieldbearer'] as const) same(kind, whyUntrainable(player.picks, kind, 'army'), null)
+  },
+
+  'computer players buy down their tree first, and then the rest of it': () => {
+    for (const role of ROLES) {
+      const world = createWorld(1, TEAMS.flatMap((team) => ROLES.map((role) => ({ name: 'AI', team, ai: true, role }))))
+      const setup = TEAMS.flatMap((team) => ROLES.map((role) => ({ name: 'AI', team, ai: true, role })))
+      const match = withComputers(matchFrom(world), setup, 'normal', 1)
+      const player = [...world.players.values()].find((it) => it.role === role)!
+      const steps = stepsOf(player.hero, role, role)
+      player.points = steps.reduce((sum, { points }) => sum + points, 0)
+      for (let i = 0; i < ticks(5); i++) match.tick()
+      check(`${role}: one of each row`, steps.every(({ options }) => options.some(({ id }) => player.picks.includes(id))))
+      player.points = 40
+      for (let i = 0; i < ticks(5); i++) match.tick()
+      for (const step of steps) same(`${role}: ${step.options[0]!.id}`, step.options.filter(({ id }) => player.picks.includes(id)).length, mayHaveBoth(player.hero, step, role) ? step.options.length : 1)
+    }
+  },
+
   'the server refuses every Order that is not the Role’s, says whose it is, and takes the rest': () => {
     for (const { order, by } of Object.values(EVERY)) {
       ROLES.forEach((role, player) => {

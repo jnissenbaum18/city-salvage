@@ -108,6 +108,12 @@ export const client: Scenarios = {
     same('states', [state('drill', 0, 1), state('looters', 0, 1), state('giants', 1, 1), state('giants', 1, 0), state('outriders', 2, 9)], ['got', 'gone', 'can', 'next', 'far'])
   },
 
+  'with Roles the other one of a pair can still be bought, and an ability you gave up cannot': () => {
+    const picks = ['drill', 'giants', 'skyward'] as const
+    const state = (id: Parameters<typeof stateOf>[1], step: number, points: number, both: boolean) => stateOf(picks, id, step, 3, whyNotBuy('champion', picks, points, id, 'army'), both)
+    same('states', [state('drill', 0, 1, true), state('looters', 0, 1, true), state('looters', 0, 0, true), state('patchUp', 2, 9, false), state('outriders', 3, 1, true)], ['got', 'can', 'next', 'gone', 'can'])
+  },
+
   '1 and 2 are the next choice on the tree in view': () => {
     const it = yard()
     it.learn(BLUE, 'drill')

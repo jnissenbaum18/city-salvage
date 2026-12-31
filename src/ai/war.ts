@@ -7,6 +7,7 @@ import { countOf, GOODS } from '../sim/content/items.ts'
 import { buildingOf, kindOf } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre, worldSize } from '../sim/map/shape.ts'
+import { strengthLevel } from '../sim/shared/levels.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
 import { hasChampion, mayDo, takesRelics } from '../sim/shared/roles.ts'
 import type { Seen } from '../sim/view.ts'
@@ -311,7 +312,7 @@ export function commandChampion(look: Look): void {
       if (distance(champion!, { x: world.width / 2, y: world.height / 2 }) < rules.nearby) mind.scoutAt = seconds + rules.scoutEvery
       else return { x: world.width / 2, y: world.height / 2 }
     }
-    const camp = campToHunt(look, champion!, known.me.level >= rules.bruteFromLevel)
+    const camp = campToHunt(look, champion!, strengthLevel(known.me.level, known.me.role) >= rules.bruteFromLevel)
     const unseen = placeToLook(look, champion!)
     if (camp && unseen) return distance(camp, champion!) < distance(unseen, champion!) ? camp : unseen
     return camp ?? unseen ?? you.rally

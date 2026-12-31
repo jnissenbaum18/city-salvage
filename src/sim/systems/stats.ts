@@ -8,6 +8,7 @@ import { bodyOf, buildingOf, kindOf, type BodyKind } from '../content/kinds.ts'
 import type { Held } from '../content/gear.ts'
 import { TUNING } from '../content/tuning.ts'
 import type { TalentId } from '../content/talents.ts'
+import { strengthLevel } from '../shared/levels.ts'
 import { marksOn } from '../shared/looks.ts'
 import { effectOf } from '../shared/gear.ts'
 import { leadsUnits, type Role } from '../shared/roles.ts'
@@ -42,7 +43,7 @@ function strong(world: World, thing: Entity, side: TeamId): Strong {
   const team = world.teams[side]
   const owner = ownerOf(world, thing)
   return {
-    kind: thing.kind, teamLevel: teamLevelOf(team), level: owner?.level ?? 1, picks: owner?.picks ?? [], gear: gearOf(world, thing),
+    kind: thing.kind, teamLevel: teamLevelOf(team), level: owner ? strengthLevel(owner.level, owner.role) : 1, picks: owner?.picks ?? [], gear: gearOf(world, thing),
     trophies: team.trophies, buffed: team.buffUntil > world.tick, formation: thing.shape === 'body' ? effectsOn(world, thing) : {},
     upgrades: boughtOf(owner?.upgrades ?? {}, thing.kind),
   }
@@ -184,6 +185,6 @@ export function lookOf(world: World, thing: Entity, levels?: Record<TeamId, numb
   if (thing.team === null) return { tier: 1, marks: 0 }
   const owner = ownerOf(world, thing)
   const champion = thing.shape === 'body' && bodyOf(thing.kind).role === 'champion'
-  const tier = champion && owner ? owner.level : (levels?.[thing.team] ?? teamLevelOf(world.teams[thing.team]))
+  const tier = champion && owner ? Math.floor(strengthLevel(owner.level, owner.role)) : (levels?.[thing.team] ?? teamLevelOf(world.teams[thing.team]))
   return { tier, marks: owner ? marksOn(thing.kind, owner.picks) : 0 }
 }
