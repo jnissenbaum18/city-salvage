@@ -46,9 +46,10 @@ function champion(g: G, { color, dark }: Look, has: Has, tier: number): void {
     stroke(g, [[-13, -2], [-19, -30]], 4, '#5b4630')
     block(g, -19, -29, 8, 5, 9, '#8d8f96')
   }
-  if (has('sharpshooter')) {
-    stroke(g, [[8, -4], [22, -40]], 4, '#3a2b20')
-    dot(g, 18, -28, 4, ICE)
+  if (has('duelist')) {
+    // a second blade across its back
+    stroke(g, [[-4, -8], [22, -44]], 3.5, '#dfe6ee')
+    stroke(g, [[-1, -20], [8, -14]], 3.5, GOLD)
   }
   if (has('hunter')) {
     g.fillStyle = '#f2e6c8'

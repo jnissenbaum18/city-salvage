@@ -29,7 +29,7 @@ import { bigNews } from './systems/finds.ts'
 import { formedAmong, inFormation } from './systems/formations.ts'
 import { asksOf, missingOf } from './systems/requests.ts'
 import { toNextLevel } from './shared/levels.ts'
-import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, speedOfJob, teamLevelOf } from './systems/stats.ts'
+import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, speedOfJob, teamLevelOf, withRoles } from './systems/stats.ts'
 import { canSee, canSeePoint } from './systems/vision.ts'
 import type { Role } from './shared/roles.ts'
 import { waveNews, type WaveNews } from './systems/waves.ts'
@@ -70,6 +70,8 @@ export type Seen = {
   upgrades?: number
   /** Bodies only, in a match with Roles: what the Army's abilities do to it now. A mark shows to whoever made it, and on what's yours. */
   under?: UnderNow[]
+  /** A Camp's monster in a match with Roles, which is stronger than a wave's. */
+  tough?: true
   /** Champions only. */
   gear?: GearId[]
   /** Champions only: strong Relics it carries. */
@@ -363,12 +365,6 @@ export function viewFor(world: World, id: PlayerId): View {
   }
 }
 
-/** Everyone has one, or nobody does. */
-function withRoles(world: World): boolean {
-  for (const { role } of world.players.values()) return role !== null
-  return false
-}
-
 /** A Volley in sight, or as much of a Breakthrough's strip as is. */
 function strikeSeen(world: World, team: Team, { ability, x, y, to, radius, nextAt: from, endsAt: until, team: whose }: Strike): View['zones'] {
   const rounded = roundedOn(world.map)
@@ -408,6 +404,7 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
     ...lookOf(world, entity, levels),
   }
   if (entity.shape === 'body') {
+    if (entity.tough) seen.tough = true
     if (withRoles(world)) {
       const { under } = entity
       const marked = under.marked[to.id] > world.tick || (team === to.id && under.marked[(1 - to.id) as TeamId] > world.tick)

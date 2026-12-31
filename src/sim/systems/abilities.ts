@@ -13,7 +13,7 @@ import { damageOf, isFlat } from './combat.ts'
 import { abilityUsed, putBarrier } from './gear.ts'
 import { clearFlight, gapTo, SAME, snap, wins } from './geometry.ts'
 import { halt } from './movement.ts'
-import { isBuilt } from './stats.ts'
+import { countsAgainst, isBuilt, isSharedOut } from './stats.ts'
 import { isTurret, makeRoom } from './turrets.ts'
 
 /** Whether it moves its Champion, which happens before anything else is used: then everyone is hit or missed from the same places. */
@@ -207,11 +207,13 @@ function jump(world: World, champion: Body, along: (length: number) => Point, fu
 }
 
 function hitByAbility(world: World, victim: Entity, damage: number, team: TeamId, player: Player['id'], by: Body['id'], byKind: BodyKind): void {
-  let amount = damage
+  const { role } = world.players.get(player)!
+  let amount = damage * countsAgainst(world, { kind: byKind, owner: player }, victim, 'abilities')
   if (victim.shape === 'building') amount *= TUNING.abilityAgainstBuildings
-  else if (bodyOf(victim.kind).role === 'army') amount *= TUNING.abilityAgainstArmy
+  // a Hero's has a share of its own
+  else if (bodyOf(victim.kind).role === 'army' && role !== 'hero') amount *= TUNING.abilityAgainstArmy
   // `by` may have died since, and the hit is still its Champion's
-  world.hits.push({ victim: victim.id, amount, team, player, by, byKind })
+  world.hits.push({ victim: victim.id, amount, team, player, by, byKind, ...(isSharedOut(world, player, victim) && { sharedOut: true }) })
 }
 
 /** Whoever used it, and how strong it was then. */

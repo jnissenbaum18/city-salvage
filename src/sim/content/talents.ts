@@ -10,7 +10,7 @@ export type Branch = (typeof BRANCHES)[number]
 export const BRANCH_NAMES: Readonly<Record<Branch, string>> = { hero: 'Hero', army: 'Army', engineer: 'Engineer' }
 
 export type TalentId =
-  | 'brawler' | 'sharpshooter' | 'dash' | 'warCry' | 'earthquake' | 'tripleBolt' | 'meteor' | 'rage' | 'warden' | 'hunter' | 'secondWind'
+  | 'brawler' | 'duelist' | 'dash' | 'warCry' | 'earthquake' | 'tripleBolt' | 'meteor' | 'rage' | 'warden' | 'hunter' | 'secondWind'
   | 'thickPlate' | 'heavyMace' | 'challenge' | 'hurlShield' | 'longCharge' | 'sharedPlate' | 'bastion' | 'avalanche' | 'spikes' | 'siegebreaker' | 'unbroken'
   | 'longBarrel' | 'heavyRounds' | 'vault' | 'quickstep' | 'quickReload' | 'wideSnare' | 'barrage' | 'deadeye' | 'bigGame' | 'headhunter' | 'spotter'
   | 'gentleHands' | 'thornStaff' | 'quicken' | 'lifeline' | 'deepMire' | 'echo' | 'sanctuary' | 'secondDawn' | 'fieldMedic' | 'swiftRecovery' | 'selfless'
@@ -31,7 +31,7 @@ export const HERO_TREES: Readonly<Record<HeroKind, readonly Step[]>> = {
   champion: [
     { points: 1, options: [
       { id: 'brawler', name: 'Brawler', about: '+20% health, and your attacks hit everyone close to the target' },
-      { id: 'sharpshooter', name: 'Sharpshooter', about: 'Attack from much further away, and +10% damage' },
+      { id: 'duelist', name: 'Duelist', about: 'Attack 20% faster, and 25% more damage to Champions' },
     ] },
     { points: 1, options: [
       { id: 'dash', name: 'Dash', about: 'E: jump toward the mouse. You also walk 10% faster' },
