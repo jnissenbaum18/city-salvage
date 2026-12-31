@@ -38,7 +38,7 @@ export function buyTalents({ mind, known, send, enemies }: Look): void {
     // the plan done, or all it could want isn't built yet
     branch ??= BRANCHES.find((it) => canBuyNext(hero, bought, points, it, role))
     if (!branch) return
-    const step = stepsOf(hero, branch)[stepsIn(bought, branch)]!
+    const step = stepsOf(hero, branch, role)[stepsIn(bought, branch)]!
     if (step.points > points) return
     const talent = choose(step.options, known.view.players.filter((p) => p.team !== known.view.you.team).flatMap((p) => p.picks), enemies.length, mind.random.next())
     send({ type: 'talent', talent: talent.id })
@@ -48,7 +48,7 @@ export function buyTalents({ mind, known, send, enemies }: Look): void {
 }
 
 function canBuyNext(hero: HeroKind, picks: Picks, points: number, branch: Branch, role: Role | null): boolean {
-  const step = stepsOf(hero, branch)[stepsIn(picks, branch)]
+  const step = stepsOf(hero, branch, role)[stepsIn(picks, branch)]
   return step !== undefined && step.options.some((talent) => whyNotBuy(hero, picks, points, talent.id, role) === null)
 }
 

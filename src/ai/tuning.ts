@@ -137,6 +137,25 @@ export const AI = {
     /** Population it wants for the big monster, and for each one that has fallen. */
     bigMonster: { base: 8, each: 4, wary: 10, healthy: 0.6 },
   },
+  /** With Roles, the Army's. Distances are in pixels, and counts are of Units. */
+  abilities: {
+    /** Someone this near is in the fight. */
+    near: 300,
+    close: 90,
+    /** It gets out of a Volley's circle with this much to spare, and counts who's this near its edge as in it. */
+    stepsOut: 70,
+    clearOf: 15,
+    shooters: 4,
+    pressed: 6,
+    hurt: 6,
+    hurtBelow: 0.65,
+    /** It runs at shooters from further than this. */
+    rushFrom: 150,
+    /** Health that makes someone worth a Mark. */
+    worthMarking: 400,
+    crowd: 5,
+    inLine: 4,
+  },
   waves: {
     /** A monster this near a Camp belongs to it. */
     atCamp: 120,

@@ -11,6 +11,7 @@ import { createRandom } from '../sim/random.ts'
 import { knownFrom } from '../sim/shared/known.ts'
 import { hasChampion, leadsUnits, mayDo, whyNotYours, type Role } from '../sim/shared/roles.ts'
 import { stepsIn } from '../sim/shared/talents.ts'
+import { useArmyAbilities } from './army-abilities.ts'
 import { atlasOf } from './atlas.ts'
 import { buildBase, buyAtShop, buyTalents, buyUpgrades, trainBuilders, trainUnits } from './base.ts'
 import { commandBuilders } from './builders.ts'
@@ -126,6 +127,7 @@ export function withComputers(
       trainUnits(look, keeping)
       buyUpgrades(look, keeping)
       commandArmy(look)
+      if (role === 'army') useArmyAbilities(look)
     }
     if (hasChampion(role)) commandChampion(look)
     else if (role === 'engineer') commandBuilders(look)
