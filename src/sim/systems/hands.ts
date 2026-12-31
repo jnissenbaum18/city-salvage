@@ -10,6 +10,9 @@ import { halt } from './movement.ts'
 
 export const isBuilder = (body: Body): boolean => bodyOf(body.kind).role === 'builder'
 
+/** Whether it works for someone with a Role. Not every body has a Player. */
+export const hasRole = (world: World, { owner }: Body): boolean => owner !== null && (world.players.get(owner)?.role ?? null) !== null
+
 export function buildersOf(world: World, player: Player): Body[] {
   const found: Body[] = []
   for (const thing of world.entities.values()) if (thing.shape === 'body' && thing.owner === player.id && isBuilder(thing)) found.push(thing)

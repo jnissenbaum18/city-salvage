@@ -18,7 +18,7 @@ import {
 } from '../world.ts'
 import { refund, tryPay } from './economy.ts'
 import { gapTo, SAME, snap, wins } from './geometry.ts'
-import { handsFor, handsOf, isFree, takeOn } from './hands.ts'
+import { handsFor, handsOf, hasRole, isFree, takeOn } from './hands.ts'
 import { itemsIn, spaceIn, stow, useUp } from './inventory.ts'
 import { halt } from './movement.ts'
 import { tellPlayer } from './notices.ts'
@@ -315,7 +315,7 @@ export function findJob(world: World, builder: Body): Building | null {
     nearestSite(world, builder, (it) => site(it) && it.owner === builder.owner && !taken.has(it.id)) ??
     nearestSite(world, builder, (it) => site(it) && !taken.has(it.id)) ??
     // with Roles, whoever is wanted elsewhere is left free
-    (world.players.get(builder.owner!)!.role === null ? nearestSite(world, builder, site) : null) ??
+    (hasRole(world, builder) ? null : nearestSite(world, builder, site)) ??
     nearestSite(world, builder, hurt)
   )
 }

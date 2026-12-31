@@ -24,7 +24,7 @@ import { footprint, groundFor, type Body, type Building, type Entity, type World
 import { canWorkOn, findJob, nearestSite, needsWork, workOn } from './building.ts'
 import { inReach, isEnemy, keepsToItself, strike } from './combat.ts'
 import { gapTo, SAME, snap, wins } from './geometry.ts'
-import { isBuilder } from './hands.ts'
+import { hasRole, isBuilder } from './hands.ts'
 import { handIn, pickUp, reachesInto, trade } from './inventory.ts'
 import { halt, type Trip } from './movement.ts'
 import { staysForRelic } from './relics.ts'
@@ -253,7 +253,7 @@ function actBuilder(world: World, body: Body, team: TeamId, trips: Trip[]): void
     workOn(world, body, job)
     return
   }
-  if (world.players.get(body.owner!)!.role !== null) {
+  if (hasRole(world, body)) {
     // with Roles it's told where to go like any Unit, and so it goes back there
     if (body.errand === 'job') halt(body)
     goHome(world, body, trips)
