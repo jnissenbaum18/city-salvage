@@ -32,11 +32,30 @@
 | Camps and inventories | the same | Up to 18 Camps that come back in 40 seconds, and buildings you see inside and drag items in and out of | The dragging works for James. Camps not commented on |
 | 3v3 demo, first part | `train-at-core`, `monster-waves`, `bigger-map`, `talent-tree` (PRs 46, 47, 51, 57) | The Core trains one of each Unit at a time, waves attack both bases from 4:00, 3v3 and up is played on 120 by 75 tiles, and the talent page is a tree with a label on every talent | **Not yet.** Peter played it and approved the merge, 29 Dec |
 | 3v3 demo, second part | `dev-in-game`, one PR in place of 45 and 67 to 72 | Ten items for the Hero in three tiers, with 4 places. Relics from strong Camps and one weak one. Three upgrades for each kind of Unit, beside training. Formations, number keys for each kind, and a start of 6 Grunts and 4 Archers. A black map until it's explored. Solid Nodes: iron and coal as pits, the rest as mounds. Dev mode in every match. Invite friends. Five right-click options, with Arrows as the default. Click or point at anything for details, a Remove button, a forged cursor, and a limit on zooming out | **Not yet.** Peter tried parts of it and approved the merge, 30 Dec |
-| Bigger maps, and the Shop as Peter chose it | `dev-in-game` | Maps of 96 by 60 tiles, and 136 by 85 from 3v3 up, with the nearest Nodes further out. The Shop has names on three shelves, and beside them what a piece does, goes into and is made of. A piece is only sold to whoever holds its parts | **Not yet** |
+| Bigger maps, and the Shop as Peter chose it | `dev-in-game` | Maps of 96 by 60 tiles, and 136 by 85 from 3v3 up (240 by 150 since `rivers-and-mountains`), with the nearest Nodes further out. The Shop has names on three shelves, and beside them what a piece does, goes into and is made of. A piece is only sold to whoever holds its parts | **Not yet** |
 | Resources to find | `find-resources` | Only one gold vein and one forest are known at the start. Computer Teams look for the rest, and build a Storage toward what's out of reach. They lay a long line in parts as they walk along it, or they never saw both ends at once | **Not yet** |
 | Finds | `map-finds` | Crates of goods and boosts about the map, and a big one near the middle. [What it built](#what-finds-built) | **Not yet** |
 | Team requests | `dev-in-game` | Asking teammates for goods, gold or defense with Alt-click or a button, and answering On it or Can't. [What it built](#what-team-requests-built) | **Not yet** |
 | The Captain as a 3D model | `captain-model` | The Captain is drawn from pictures of a Blender model: standing, walking and swinging a sword in 8 directions, with the cape in the Player's color. **On hold after this one, Peter, 30 Dec.** [How it's made, and what we learned](docs/character-models.md) | **Not yet.** Peter saw it and approved the merge, 30 Dec |
+| Rivers and mountains | `rivers-and-mountains` | From 3v3 up a map is 240 by 150 tiles, with rivers and mountains nobody crosses and a few crossings between the bases. [What it built](#what-rivers-and-mountains-built) | **Not yet.** Peter hasn't played it |
+
+### What rivers and mountains built
+
+[Ticket 52](https://github.com/jnissenbaum18/city-salvage/issues/52), 31 Dec, on `rivers-and-mountains`. Peter's reason: crossing the map was too quick, and on open ground an army just walks round yours. Up to 2v2 the map is as it was. The numbers are `BIG_MAP` in `content/map.ts`, how they're made is `map/relief.ts`, and the scenarios are `scenarios/rivers.ts`.
+
+- **240 by 150 tiles,** 1.76 times as long each way as the 136 by 85 before it. From Core to Core a Grunt walks about 89 seconds and a Captain 64, from 42 and 30.
+- **Each Team has a line across the whole map between its home and the middle:** a river, and on two maps in three a mountain range for one end of it. It's open at two or three crossings, 6 or 7 tiles wide. So going from base to base takes one of your own and one of theirs, and closing any one crossing never closes the way.
+- **More ranges stand by themselves,** 2 or 3 between the lines and 1 or 2 at home on each side, with open ground all round.
+- **Nobody walks, jumps or is pushed across either,** and nothing is built on them. A jump or a push stops at the edge (`clearFlight` in `systems/geometry.ts`), though it still goes over rocks and Nodes. Shots, abilities and sight go over both, as they do over rocks.
+- **Resources:** a little of every kind on the home side. The larger Nodes lie beyond the river, up to twice the size, and one contested gold vein on each side is just past a crossing.
+- **38 to 44 Camps,** about 1.4 times as many as before on three times the ground, and 52 to 58 Nodes. Finds are 4 on each side at the start and 14 at most (`FINDS.onBigMaps`).
+- **A Team learns them tile by tile,** like Nodes (`Land`, ADR 0010). Where the crossings are is known only while a map is made (`surveyMap`): it isn't on the GameMap, so it can't be sent.
+- **On the server they're runs one tile high** (`GameMap.mountains` and `rivers`). Ask `surveyOf(map).barrier` what's on a tile.
+- **The browser paints the ground in pieces** (`client/ground.ts`), only those lately on screen. In one picture it would take 300 MB. Mountains and rivers are `client/relief.ts`.
+- **The rules got quicker for it,** mostly searching for paths. In a match of six computer players a tick takes about 1.5 times as long as on the old map.
+- **Computer players attack with more at once when the Cores are far apart** (`AI.army.longWay`), up to 1.45 times. Whoever follows an attack now comes a minute or more behind it, and without this three of them couldn't break the base of one.
+- **Claude's choices, for Peter to check:** every number above, that jumps stop at them, and that a Core's own side has mountains too.
+- **Left for later, as agreed:** bridges, bushes, hills with bonuses, caves, changes to the fog, and mini-Cores. Computer players walk through the crossings but don't hold them.
 
 ### What strict Roles built
 
@@ -131,7 +150,7 @@ Peter also said: Alt-click requests feel good, collecting Relics and crates is r
 
 - **Crates of 15 goods** for Team storage: planks or iron, and steel or weapons from 10 minutes on. One pair in six is a **boost** instead: a third of its health back and 25% faster for 20 seconds. No gold and no XP.
 - A Champion stands still on one for a second (`systems/grabbing.ts`). Peter, 30 Dec: it stays this quick, and only Relics are in chests that take 3 seconds to open. With Roles that's only the Hero.
-- **Where:** three on each side at the start and one more on each every 3 minutes, unannounced, until ten lie there. The two of a pair are the same way from either Core and hold the same, where neither Team sees as they come.
+- **Where:** three on each side at the start and one more on each every 3 minutes, unannounced, until ten lie there. On the bigger map it's four, and fourteen. The two of a pair are the same way from either Core and hold the same, where neither Team sees as they come.
 - **The big one,** 45 goods, lands near the middle every 6 minutes. Both Teams are told where 30 seconds before. It's 12 tiles from the exact middle, where the big monster stands, as far from either Core, and on the other side each time. One nobody took is gone when the next lands.
 - **Full storage:** what fits goes in and the rest stays in the crate. If nothing fits, it can't be taken.
 - **Built on,** it moves to the nearest open ground.
@@ -455,7 +474,7 @@ Why 5: it used to be 10 a raw item, and a stone or plank is two items, so their 
 
 An AI player gets the same team view as a person. It sees what its team sees, and has to scout or remember everything else.
 
-- **Sight** is a radius around each of the team's Units, Champions and buildings, as in the prototype. Walls and rocks don't block it.
+- **Sight** is a radius around each of the team's Units, Champions and buildings, as in the prototype. Walls, rocks, mountains and rivers don't block it.
 - **Public to both teams, as in the prototype:** each player's talents and levels, team levels, the big monster's timer and Champion death announcements. The ground, Nodes, Camps and the other Core are told only once a Team has explored them ([ADR 0010](docs/adr/0010-a-team-is-told-of-the-ground-as-it-explores.md)).
 - **Everything else needs sight.** An enemy building seen before is remembered as last seen, with no live health and no live removal.
 
@@ -507,6 +526,8 @@ Of the 13 found in phase 2's review, 1, 3, 5 to 12 were fixed while finishing th
 
 ## Next, not in the PvE rewrite
 
+- A Tinker's Turret in a gap one tile wide beside a building shuts it, and Units sent that way wait there (34 seconds in one AI match, 31 Dec).
+- An Archer sent past a Camp with attack-move can go back and forth with its Brute for minutes: it steps up and shoots, the Brute chases, gives up, goes home and heals (seen 31 Dec, on open ground).
 - **PvP polish**, permanent hosting and security. Basic multiplayer comes straight after the rebuild.
 
 ## The prototype is not the spec here

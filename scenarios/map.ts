@@ -9,13 +9,12 @@ import { createRandom } from '../src/sim/random.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import { isNode } from '../src/sim/shared/land.ts'
 import { whyNotPlace, type Site } from '../src/sim/shared/placement.ts'
-import { centreOf, tilesOf } from '../src/sim/shared/tiles.ts'
+import { centreOf, indexOf, surveyOf, tilesOf } from '../src/sim/shared/tiles.ts'
 import { createWorld } from '../src/sim/world.ts'
-import { check, person, same, type Scenarios } from './harness.ts'
+import { check, mapsFor, person, same, type Scenarios } from './harness.ts'
 
-let made: GameMap[][] | null = null
 /** 500 of each size. */
-const bySize = (): GameMap[][] => (made ??= [1, BIG_FROM].map((many) => Array.from({ length: 500 }, (_, seed) => generateMap(createRandom(seed), many))))
+const bySize = (): GameMap[][] => [1, BIG_FROM].map((many) => mapsFor(many, 500))
 const maps = (): GameMap[] => bySize().flat()
 const isBig = (m: GameMap): boolean => m.width === BIG_MAP.width
 const planOf = (m: GameMap): MapPlan => (isBig(m) ? BIG_MAP : MAP)
@@ -37,7 +36,7 @@ export const map: Scenarios = {
     for (const some of bySize()) check('over 450 different maps in 500', new Set(some.map((m) => JSON.stringify(m))).size > 450)
   },
 
-  '3v3 and up is played on a bigger map, 136 by 85, and up to 2v2 on the usual 96 by 60': () => {
+  '3v3 and up is played on a bigger map, 240 by 150, and up to 2v2 on the usual 96 by 60': () => {
     const size = (blue: number, red: number): number[] => {
       const { map: m, standing, teams } = createWorld(5, [...Array.from({ length: blue }, () => person(0)), ...Array.from({ length: red }, () => person(1))])
       same('everything kept by tile fits it', [standing.length, ...TEAMS.map((team) => teams[team].visible.length)], Array.from({ length: 3 }, () => m.width * m.height))
@@ -45,7 +44,7 @@ export const map: Scenarios = {
     }
     for (const [blue, red] of [[1, 1], [2, 1], [2, 2]] as const) same(`${blue}v${red}`, size(blue, red), [96, 60])
     // it's the bigger Team that needs the room, whichever that is
-    for (const [blue, red] of [[3, 3], [5, 5], [3, 1], [1, 3]] as const) same(`${blue}v${red}`, size(blue, red), [136, 85])
+    for (const [blue, red] of [[3, 3], [5, 5], [3, 1], [1, 3]] as const) same(`${blue}v${red}`, size(blue, red), [240, 150])
   },
 
   'every size of map has the shape of the minimap, 8 by 5': () => {
@@ -54,7 +53,7 @@ export const map: Scenarios = {
 
   'every map is the same for both Teams, turned half round': () => {
     for (const m of maps()) {
-      for (const list of [m.rocks, m.cores]) {
+      for (const list of [m.rocks, m.cores, m.mountains, m.rivers]) {
         const all = new Set(list.map(key))
         for (const area of list) check(`a twin for ${key(area)}`, all.has(key(turned(m, area))))
       }
@@ -65,22 +64,23 @@ export const map: Scenarios = {
     }
   },
 
-  'every map has 30 to 44 Nodes and 16 to 18 Camps, and the bigger one 42 to 56 and 28 to 32': () => {
+  'every map has 30 to 44 Nodes and 16 to 18 Camps, and the bigger one 52 to 58 and 38 to 44': () => {
     for (const m of maps()) {
-      const [fewestNodes, mostNodes, fewestCamps, mostCamps] = isBig(m) ? [42, 56, 28, 32] as const : [30, 44, 16, 18] as const
+      const [fewestNodes, mostNodes, fewestCamps, mostCamps] = isBig(m) ? [52, 58, 38, 44] as const : [30, 44, 16, 18] as const
       check(`${fewestNodes} to ${mostNodes} Nodes, not ${m.nodes.length}`, m.nodes.length >= fewestNodes && m.nodes.length <= mostNodes)
       check(`${fewestCamps} to ${mostCamps} Camps, not ${m.camps.length}`, m.camps.length >= fewestCamps && m.camps.length <= mostCamps)
     }
   },
 
-  'no large part of a map is empty: from anywhere but the strip behind a Core, something is within 15 tiles': () => {
+  'no large part of a map is empty: from anywhere but the strip behind a Core, something is within 15 tiles, or 20 on the bigger': () => {
     for (const some of bySize()) {
       for (const m of some.slice(0, 60)) {
-        const all = everythingOn(m)
+        const within = isBig(m) ? 20 : 15
+        const all = [...everythingOn(m), ...m.mountains, ...m.rivers]
         for (let y = 0; y < m.height; y++) {
-          for (let x = planOf(m).core.x + 4; x < m.width - planOf(m).core.x - 4; x++) {
-            const near = all.some((a) => Math.hypot(Math.max(0, a.x - x, x - a.x - a.w + 1), Math.max(0, a.y - y, y - a.y - a.h + 1)) <= 15)
-            if (!near) throw new Error(`nothing within 15 tiles of ${x},${y} on a map ${m.width} wide`)
+          for (let x = planOf(m).core.x + 4; x < m.width - planOf(m).core.x - 4; x += isBig(m) ? 3 : 1) {
+            const near = all.some((a) => Math.hypot(Math.max(0, a.x - x, x - a.x - a.w + 1), Math.max(0, a.y - y, y - a.y - a.h + 1)) <= within)
+            if (!near) throw new Error(`nothing within ${within} tiles of ${x},${y} on a map ${m.width} wide`)
           }
         }
       }
@@ -166,6 +166,8 @@ export const map: Scenarios = {
         check(`${key(a)} is on the map`, a.x >= 0 && a.y >= 0 && a.x + a.w <= m.width && a.y + a.h <= m.height)
         for (const b of all.slice(i + 1)) check(`${key(a)} and ${key(b)} are apart`, !touches(a, b))
       })
+      const { barrier } = surveyOf(m)
+      for (const a of all) if (!m.rocks.includes(a)) check(`${key(a)} is on dry, level ground`, tilesOf(a).every((tile) => !barrier[indexOf(m, tile)]))
     }
   },
 

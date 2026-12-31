@@ -16,6 +16,8 @@ export const FINDS = {
   every: 180,
   /** While this many lie on the map, no more come. The big one isn't counted. */
   most: 10,
+  /** Instead, on a map of at least this many tiles. */
+  onBigMaps: { tiles: 20_000, eachSide: 4, most: 14 },
   amount: 15,
   goods: { early: ['planks', 'iron'], late: ['steel', 'weapons'] },
   /** What comes from then on is of the late kinds, in seconds. */

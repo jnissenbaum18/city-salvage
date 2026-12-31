@@ -16,6 +16,8 @@ export const BLUE = 0 as PlayerId
 export function yard(setup: PlayerSetup[] = [person(0), person(1)]) {
   const world: World = peaceful(createWorld(7, setup))
   world.map.rocks = []
+  world.map.mountains = []
+  world.map.rivers = []
   world.map.nodes = []
   refreshTerrain(world)
   for (const player of world.players.values()) player.income = 1

@@ -20,7 +20,7 @@ import { areaCentre, createTerrain, tileCount, worldSize, type Terrain } from '.
 import type { GameMap, Land } from './map/types.ts'
 import { createRandom } from './random.ts'
 import { standInRows } from './shared/formation.ts'
-import { landOf, mapWith, startOf } from './shared/land.ts'
+import { landOf, landTiles, mapWith, startOf } from './shared/land.ts'
 import { priced, type Price } from './shared/prices.ts'
 import type { Ask, Need } from './shared/requests.ts'
 import { hasChampion, leadsUnits, type Role } from './shared/roles.ts'
@@ -835,7 +835,9 @@ export function explore(map: GameMap, team: Team, at: Point, radius: number, inS
 
 /** Adds what lies on ground explored since, however it came to be explored. Gives the new part. */
 export function findLand(world: World, team: Team): Land[] {
-  const more = landOf(world.map).filter(({ tile }) => team.explored[tile] && !team.found[tile])
+  const more: Land[] = []
+  const tiles = landTiles(world.map)
+  for (let i = 0; i < tiles.length; i++) if (!team.found[tiles[i]!] && team.explored[tiles[i]!]) more.push(landOf(world.map)[i]!)
   if (more.length === 0) return more
   for (const { tile } of more) team.found[tile] = 1
   team.land = [...team.land, ...more].sort((a, b) => a.tile - b.tile)

@@ -19,9 +19,10 @@ import type { Bags } from './bags.ts'
 import { queueOf, usedBy } from './commands.ts'
 import type { Controls } from './controls.ts'
 import { boostRow, matchupRow, numberRow, payFor, payForCamp, pictureOf } from './detail-rows.ts'
-import { campWorth, GROUND_NAMES, isCamp, mayRemove, removes, userOf, whyItStays, type Spot } from './details.ts'
+import { BARRIER_SAYS, campWorth, GROUND_NAMES, isCamp, mayRemove, removes, userOf, whyItStays, type Spot } from './details.ts'
 import { button, createPanel, el, find, type Child } from './dom.ts'
 import { bodyRole, ownerLook, sideLook } from './look.ts'
+import { isBarrier } from '../sim/shared/land.ts'
 import { capital, costRow, itemIcon, meter, picture, sign, tile } from './pieces.ts'
 import { carriedRow } from './gear-pictures.ts'
 import type { Selection } from './selection.ts'
@@ -29,6 +30,8 @@ import { isSimple } from './stamps.ts'
 import { whatsWrong } from './stopped.ts'
 import { buildingPicture } from './talent-icons.ts'
 import { doing, problem, tipped } from './tips.ts'
+
+const BARRIER_SIGN = { rocks: 'rubble', mountain: 'peaks', river: 'stream' } as const
 
 type Uses = { controls: Controls; selection: Selection; bags: Bags; send(order: Order): void }
 
@@ -125,7 +128,7 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
       return [el('div', 'row', face, el('div', 'jobs', ...kinds.map((kind) => tipped(
         tile('job', null, pictureOf(kind, sideLook(null)), el('b', 'count', String(members.filter((it) => it === kind).length))), kindOf(kind).name))), payForCamp(campWorth(is)))]
     }
-    if (is === 'rocks') return [el('div', 'row', tipped(tile('face', null, sign('rubble')), GROUND_NAMES.rocks, () => [el('span', '', 'In the way. Nobody can use or clear them')]))]
+    if (isBarrier(is)) return [el('div', 'row', tipped(tile('face', null, sign(BARRIER_SIGN[is])), GROUND_NAMES[is], () => [el('span', '', BARRIER_SAYS[is])]))]
     const { kind, item } = userOf(is)
     const { name, makes, about } = buildingOf(kind)
     const contested = view.land.find((it) => it.tile === at)?.contested === true

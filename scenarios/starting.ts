@@ -96,8 +96,9 @@ export const starting: Scenarios = {
   },
 
   'by itself the starting army cannot take a Core, even with nobody there to defend it': () => {
-    for (const size of [1, 3]) {
-      const world = createWorld(2, teams(size))
+    // maps on which it gets there: on many, the Camps on the way are the end of it
+    for (const [size, seed] of [[1, 2], [3, 3]] as const) {
+      const world = createWorld(seed, teams(size))
       world.waves.nextAt = Infinity
       for (const it of world.entities.values()) if (it.shape === 'body' && it.team === 1) world.entities.delete(it.id)
       for (const player of world.players.values()) player.respawnAt = player.team === 1 ? Infinity : null

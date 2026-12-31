@@ -3,6 +3,7 @@
 import type { Area, Point } from '../basics.ts'
 import { BIG_FROM, BIG_MAP, MAP, type MapPlan, type NodeKind } from '../content/map.ts'
 import type { Random } from '../random.ts'
+import { makeRelief, MOUNTAIN, RIVER, runsOf, type Crossing } from './relief.ts'
 import type { Grid } from './shape.ts'
 import { connected, createTerrain } from './terrain.ts'
 import type { Camp, GameMap, MapNode } from './types.ts'
@@ -11,11 +12,14 @@ const ATTEMPTS = 500
 const TRIES_PER_SPOT = 400
 
 /** How big the map is follows how many Players the bigger Team has. */
-export function generateMap(random: Random, biggestTeam: number): GameMap {
+export const generateMap = (random: Random, biggestTeam: number): GameMap => surveyMap(random, biggestTeam).map
+
+/** And what the rules never ask, so that no Team is told it: the ways through the first Team's line. None on a map without one. */
+export function surveyMap(random: Random, biggestTeam: number): { map: GameMap; crossings: Crossing[] } {
   const plan = biggestTeam >= BIG_FROM ? BIG_MAP : MAP
   for (let i = 0; i < ATTEMPTS; i++) {
-    const map = attempt(random, plan)
-    if (map && connected(map, createTerrain(map))) return map
+    const made = attempt(random, plan)
+    if (made && connected(made.map, createTerrain(made.map))) return made
   }
   throw new Error("Couldn't make a map")
 }
@@ -31,10 +35,37 @@ const between = (a: Area, b: Area): number => Math.hypot(middle(a).x - middle(b)
 /** How much room there is between two areas. */
 const roomBetween = (a: Area, b: Area): number => Math.hypot(Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w), Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h))
 
-function attempt(random: Random, plan: MapPlan): GameMap | null {
+/** How many tiles that aren't open lie above and left of each corner, so that any rectangle can be asked about at once. */
+function countsOf(ground: Uint8Array, width: number, height: number): Int32Array {
+  const counts = new Int32Array((width + 1) * (height + 1))
+  for (let y = 0; y < height; y++) {
+    let row = 0
+    for (let x = 0; x < width; x++) {
+      if (ground[y * width + x]) row++
+      counts[(y + 1) * (width + 1) + x + 1] = counts[y * (width + 1) + x + 1]! + row
+    }
+  }
+  return counts
+}
+
+function attempt(random: Random, plan: MapPlan): { map: GameMap; crossings: Crossing[] } | null {
   const other = <T extends Area>(area: T): T => turned(plan, area)
   const flip = random.next() < 0.5
   const atHome = <T extends Area>(a: T): T => (flip ? { ...a, y: plan.flipAround - a.y - a.h } : a)
+
+  const relief = plan.relief && makeRelief(random, plan, middle(plan.core), plan.relief)
+  if (plan.relief && !relief) return null
+  const crossings = relief?.crossings ?? []
+  const ways = crossings.flatMap((it) => [it, { x: plan.width - it.x, y: plan.height - it.y }])
+  /** Whether there's no mountain or river in it, or this near it. */
+  const raised = relief && countsOf(relief.ground, plan.width, plan.height)
+  const flat = ({ x, y, w, h }: Area, gap: number): boolean => {
+    if (!raised) return true
+    const [left, right] = [Math.max(0, x - gap), Math.min(plan.width, x + w + gap)]
+    const [top, bottom] = [Math.max(0, y - gap) * (plan.width + 1), Math.min(plan.height, y + h + gap) * (plan.width + 1)]
+    return raised[bottom + right]! - raised[bottom + left]! - raised[top + right]! + raised[top + left]! === 0
+  }
+  const sideOf = (area: Area): number => relief?.homeOf[Math.floor(area.y + area.h / 2) * plan.width + Math.floor(area.x + area.w / 2)] ?? 1
 
   const used: Area[] = []
   const use = (area: Area) => { used.push(area, other(area)) }
@@ -57,8 +88,11 @@ function attempt(random: Random, plan: MapPlan): GameMap | null {
     use(piece)
   }
 
-  /** A free place on this Team's side, the given distance from its Core. `fromHome` is how far it stays from a home's own ground. */
-  const findSpot = (w: number, h: number, gap: number, from = 0, to = Infinity, fromHome = gap, emptiestOf = plan.emptiestOf): Area | null => {
+  /**
+   * A free place on this Team's side, the given distance from its Core. `fromHome` is how far it stays from a home's own ground, and
+   * `fits` is what else is asked of it.
+   */
+  const findSpot = (w: number, h: number, gap: number, from = 0, to = Infinity, fromHome = gap, emptiestOf = plan.emptiestOf, fits: ((spot: Area) => boolean) | null = null): Area | null => {
     let best: Area | null = null
     let mostRoom = -1
     let found = 0
@@ -69,6 +103,8 @@ function attempt(random: Random, plan: MapPlan): GameMap | null {
       if (own >= between(spot, other(plan.core)) - plan.ownSide) continue
       if (between(spot, { x: plan.width / 2, y: plan.height / 2, w: 0, h: 0 }) <= plan.middleClear) continue
       if (spot.x + w > plan.width - plan.edge) continue
+      if (relief && (!flat(spot, gap) || ways.some((way) => Math.hypot(way.x - middle(spot).x, way.y - middle(spot).y) < plan.relief!.clearOfCrossings + Math.max(w, h) / 2))) continue
+      if (fits && !fits(spot)) continue
       // far enough from everything placed, and from its own twin on the other side
       if (touches(spot, other(spot), gap) || used.some((u) => touches(spot, u, gap)) || homes.some((home) => touches(spot, home, fromHome))) continue
       found++
@@ -95,16 +131,32 @@ function attempt(random: Random, plan: MapPlan): GameMap | null {
   const storages: Area[] = []
   for (const node of outOfSight) {
     if (storages.some((it) => between(it, node) <= plan.expansion.storageFurthest)) continue
-    const storage = storageSpot(plan, node, [...nodes, ...nodes.map(other), ...storages])
+    const storage = storageSpot(plan, node, [...nodes, ...nodes.map(other), ...storages], flat)
     if (!storage) return null
     storages.push(storage)
   }
   storages.forEach(use)
 
-  for (const { kind, w, h, from, to } of plan.outer) {
-    const spot = findSpot(w, h, plan.lane, from, to)
+  const centre = { x: plan.width / 2, y: plan.height / 2, w: 0, h: 0 }
+  for (const [i, { kind, w, h, from, to }] of plan.contestedRings.entries()) {
+    // the first is what one crossing leads to
+    const way = i === 0 ? random.pick(crossings) : null
+    const { guardedBy } = plan.relief!
+    const spot = findSpot(w, h, plan.lane, 0, Infinity, plan.lane, plan.emptiestOf, (it) => {
+      const out = between(it, centre)
+      const past = way ? Math.hypot(middle(it).x - way.x, middle(it).y - way.y) : guardedBy.from
+      return out >= from && out <= to && out < between(it, plan.core) && sideOf(it) === 0 && past >= guardedBy.from && past <= guardedBy.to
+    })
     if (!spot) return null
-    addNode(kind, spot)
+    addNode(kind, spot, true)
+  }
+
+  const ring = ({ w, h, from, to, beyond }: MapPlan['outer'][number]): Area | null =>
+    findSpot(w, h, plan.lane, from, to, plan.lane, plan.emptiestOf, relief && ((it) => sideOf(it) === (beyond ? 0 : 1)))
+  for (const it of plan.outer) {
+    const spot = ring(it)
+    if (!spot) return null
+    addNode(it.kind, spot)
   }
 
   const camps: Camp[] = []
@@ -114,9 +166,9 @@ function attempt(random: Random, plan: MapPlan): GameMap | null {
     camps.push({ kind, x: spot.x + 1, y: spot.y + 1 })
   }
 
-  for (const { kind, w, h, from, to } of plan.extra) {
-    const spot = findSpot(w, h, plan.lane, from, to)
-    if (spot) addNode(kind, spot)
+  for (const it of plan.extra) {
+    const spot = ring(it)
+    if (spot) addNode(it.kind, spot)
   }
 
   for (const kind of plan.moreCamps) {
@@ -134,19 +186,22 @@ function attempt(random: Random, plan: MapPlan): GameMap | null {
   }
   if (rocks.length < plan.rockCount.needed) return null
 
-  return {
+  const map: GameMap = {
     width: plan.width,
     height: plan.height,
     tile: plan.tile,
     cores: [{ ...plan.core, team: 0 }, { ...other(plan.core), team: 1 }],
     nodes: nodes.flatMap((n) => [n, other(n)]),
     rocks: rocks.flatMap((r) => [r, other(r)]),
+    mountains: relief ? runsOf(relief.ground, plan.width, MOUNTAIN) : [],
+    rivers: relief ? runsOf(relief.ground, plan.width, RIVER) : [],
     camps: camps.flatMap((c) => [c, { ...c, x: plan.width - 1 - c.x, y: plan.height - 1 - c.y }]),
   }
+  return { map, crossings }
 }
 
 /** Somewhere for the Storage that makes a Node reachable. */
-function storageSpot(plan: MapPlan, node: Area, taken: Area[]): Area | null {
+function storageSpot(plan: MapPlan, node: Area, taken: Area[], flat: (area: Area, gap: number) => boolean): Area | null {
   const rule = plan.expansion
   let best: Area | null = null
   let bestAway = Infinity
@@ -157,7 +212,7 @@ function storageSpot(plan: MapPlan, node: Area, taken: Area[]): Area | null {
       const away = between(spot, node)
       if (fromCore < rule.storageFrom || fromCore > rule.storageTo) continue
       if (away < rule.storageNearest || away > rule.storageFurthest || away >= bestAway) continue
-      if (taken.some((t) => touches(spot, t, 1))) continue
+      if (taken.some((t) => touches(spot, t, 1)) || !flat(spot, 1)) continue
       best = spot
       bestAway = away
     }

@@ -6,8 +6,11 @@ import { createServer, TICKS_PER_UPDATE, type Connection } from '../src/server/s
 import { distance, type EntityId, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
 import { isHero } from '../src/sim/content/heroes.ts'
 import { MAP } from '../src/sim/content/map.ts'
+import { generateMap } from '../src/sim/map/generate.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
+import type { GameMap } from '../src/sim/map/types.ts'
 import { devMatch, type DevMatch } from '../src/server/dev/match.ts'
+import { createRandom } from '../src/sim/random.ts'
 import type { Match } from '../src/sim/match.ts'
 import { kindOf } from '../src/sim/content/kinds.ts'
 import { createWorld, refreshTerrain, type Body, type PlayerSetup, type World } from '../src/sim/world.ts'
@@ -30,6 +33,15 @@ export function near(what: string, actual: number, expected: number, within: num
   if (Math.abs(actual - expected) > within) throw new Error(`${what}: expected ${expected} give or take ${within}, got ${actual}`)
 }
 
+const made = new Map<number, GameMap[]>()
+/** As many maps as asked for, by seed from 0: the usual ones for 1 a side, and the bigger for 3. Each is made once, however many groups ask. */
+export function mapsFor(aSide: number, count: number): GameMap[] {
+  const some = made.get(aSide) ?? []
+  made.set(aSide, some)
+  while (some.length < count) some.push(generateMap(createRandom(some.length), aSide))
+  return some.slice(0, count)
+}
+
 export const person = (team: TeamId, name = 'Someone'): PlayerSetup => ({ name, team, ai: false })
 
 export function noFinds(world: World): void {
@@ -41,6 +53,8 @@ export function noFinds(world: World): void {
 export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed = 7): World {
   const world = createWorld(seed, players)
   world.map.rocks = []
+  world.map.mountains = []
+  world.map.rivers = []
   world.map.nodes = []
   world.camps = []
   world.relics = []

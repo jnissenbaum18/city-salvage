@@ -165,8 +165,9 @@ export function commandArmy(look: Look): void {
   const strength = resting.reduce((sum, unit) => sum + populationOf(unit), 0)
   const war = team.war && team.war.until > seconds ? team.war : null
   const joins = inTeam && !threat && !home && war !== null && mind.joined !== war.id && resting.length > 0
-  const wave = (rules.firstWave + rules.eachWave * mind.waves) * pace
-  const most = Math.max(rules.firstWave * pace, known.view.you.populationRoom * 0.6)
+  const bigger = Math.min(rules.longWay.most, Math.max(1, distance(atlas.core, enemyCore(look)) / rules.longWay.from))
+  const wave = (rules.firstWave + rules.eachWave * mind.waves) * pace * bigger
+  const most = Math.max(rules.firstWave * pace, known.view.you.populationRoom * rules.mostOfRoom * bigger)
 
   let starts = false
   if (!outing.length && !threat && !meet && !home && strength > 0 && seconds > mind.nextAttack) {

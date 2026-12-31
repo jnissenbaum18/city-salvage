@@ -554,7 +554,7 @@ export function drawMinimap(g: G, scene: Scene): void {
   const { width, height } = g.canvas
   const scale = width / worldSize(map).width
   g.setTransform(1, 0, 0, 1, 0, 0)
-  g.drawImage(land.canvas, 0, 0, width, height)
+  g.drawImage(land.small, 0, 0, width, height)
   g.drawImage(fog.canvas, 0, 0, width, height)
   // bright over the fog, and only as big as what's been seen of it
   for (const node of map.nodes) drawNodeMark(g, node.kind, node.x * map.tile * scale, node.y * map.tile * scale, node.w * map.tile * scale, node.h * map.tile * scale)

@@ -680,7 +680,7 @@ export const leaks: Scenarios = {
   },
 
   'nothing on ground a Team has not explored crosses the wire, over whole computer matches, even to someone who comes back': () => {
-    for (const [seed, size, minutes] of [[31, 1, 8], [32, 3, 4]] as const) {
+    for (const [seed, size, minutes] of [[31, 1, 8], [32, 3, 6]] as const) {
       const setup = Array.from({ length: size }).flatMap((_, i) => TEAMS.map((team) => ({ ...person(team), ai: i > 0 })))
       const game = startServer(() => createWorld(seed, setup), null, (world) => withComputers(matchFrom(world), setup.map(({ team }) => ({ team, ai: true })), 'normal', seed))
       const { blue, red, world } = game.duel()
@@ -693,8 +693,8 @@ export const leaks: Scenarios = {
         for (const text of client.wire.slice(from)) {
           const message = JSON.parse(text) as ToClient
           // whatever else the messages grow to hold, what's on the ground may only be in these places
-          for (const key of keysIn(message)) if (/^(nodes|rocks|camps|contested|land|seed)$/.test(key)) check(`${key} in a ${message.type}`, message.type === 'match' || ((message.type === 'view' || message.type === 'changes') && (key === 'land' || key === 'contested')))
-          if (message.type === 'match') same('the map', message.map, { width, height, tile, cores: cores.filter((core) => core.team === team), nodes: [], rocks: [], camps: [] })
+          for (const key of keysIn(message)) if (/^(nodes|rocks|mountains|rivers|crossings|camps|contested|land|seed)$/.test(key)) check(`${key} in a ${message.type}`, message.type === 'match' || ((message.type === 'view' || message.type === 'changes') && (key === 'land' || key === 'contested')))
+          if (message.type === 'match') same('the map', message.map, { width, height, tile, cores: cores.filter((core) => core.team === team), nodes: [], rocks: [], mountains: [], rivers: [], camps: [] })
           const land = message.type === 'view' ? message.view.land : message.type === 'changes' ? message.changes.land ?? [] : []
           for (const it of land) {
             check(`Team ${team} has explored tile ${it.tile}`, world.teams[team].explored[it.tile] === 1)

@@ -4,7 +4,7 @@
 
 import { distance, TICK, ticks, type Point } from '../basics.ts'
 import { CAMPS } from '../content/camps.ts'
-import { bodyOf } from '../content/kinds.ts'
+import { BODY_KINDS, bodyOf } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { standingSpot } from '../map/paths.ts'
 import { worldSize } from '../map/shape.ts'
@@ -13,7 +13,7 @@ import { fight } from './behavior.ts'
 import { inReach, seconds, strike } from './combat.ts'
 import { gapTo, SAME, wins } from './geometry.ts'
 import { freeRelic } from './relics.ts'
-import { middleOf } from './stats.ts'
+import { middleOf, reachOf } from './stats.ts'
 import { halt, type Trip } from './movement.ts'
 
 const RULES = TUNING.monsters
@@ -129,12 +129,16 @@ function guard(world: World, monster: Body, forward: number, trips: Trip[]): voi
   if (world.tick - monster.hitAt > ticks(RULES.restAfter)) heal(RULES.restHeal)
 }
 
+const WIDEST = Math.max(...BODY_KINDS.map((kind) => bodyOf(kind).girth ?? bodyOf(kind).radius))
+
 /** The nearest it can hit from where it stands. */
 function inTheWay(world: World, monster: Body, forward: number): Body | null {
   let best: Body | null = null
   let bestGap = Infinity
+  // every monster on the map asks this every tick, and nearly everyone is far away
+  const far = reachOf(world, monster) + WIDEST + SAME
   for (const other of world.entities.values()) {
-    if (other.shape !== 'body' || other.team === null || !inReach(world, monster, other)) continue
+    if (other.shape !== 'body' || other.team === null || Math.abs(other.x - monster.x) > far || Math.abs(other.y - monster.y) > far || !inReach(world, monster, other)) continue
     const gap = gapTo(world.map, monster, other)
     if (gap > bestGap + SAME || (best && gap >= bestGap - SAME && !wins(other, best, forward))) continue
     best = other

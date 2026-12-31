@@ -32,7 +32,7 @@ export function takesFrom(thing: Standing, from: Tile): boolean {
  */
 export function wayRound(world: LineWorld, from: Tile, to: Tile): Tile[] | null {
   const { map } = world
-  const { node, rock } = surveyOf(map)
+  const { node, barrier } = surveyOf(map)
   const start = indexOf(map, from)
   // ties lean toward where it's going, so a turned line is the same line turned
   const first: Dir = Math.abs(to.x - from.x) >= Math.abs(to.y - from.y) ? (to.x >= from.x ? 0 : 2) : to.y >= from.y ? 1 : 3
@@ -47,7 +47,7 @@ export function wayRound(world: LineWorld, from: Tile, to: Tile): Tile[] | null 
       const beside = stepFrom(here, way)
       if (!onGrid(map, beside)) continue
       const at = indexOf(map, beside)
-      if (far.has(at) || (at !== start && (rock[at] || node[at] || world.standingOn(at)))) continue
+      if (far.has(at) || (at !== start && (barrier[at] || node[at] || world.standingOn(at)))) continue
       far.set(at, next)
       queue.push(beside)
     }

@@ -7,12 +7,13 @@ import { countOf, ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { againstKind, BODY_KINDS, BUILDING_KINDS, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from '../sim/content/kinds.ts'
 import { TALENT_IDS, type TalentId } from '../sim/content/talents.ts'
 import { TUNING } from '../sim/content/tuning.ts'
-import type { Camp, GameMap, Land, MapNode } from '../sim/map/types.ts'
+import type { Barrier, Camp, GameMap, Land, MapNode } from '../sim/map/types.ts'
 import { strengthLevel } from '../sim/shared/levels.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { itemsHeld, whyNotRemove } from '../sim/shared/removal.ts'
 import { damageBy, healBy, healthOf, isTower, monsterDamage, rateBy, reachBy, speedBy, splashBy, type Strong } from '../sim/shared/strength.ts'
-import { DIRS, indexOf, onGrid, stepFrom, surveyOf, tileUnder } from '../sim/shared/tiles.ts'
+import { isBarrier } from '../sim/shared/land.ts'
+import { barrierAt, DIRS, indexOf, onGrid, stepFrom, surveyOf, tileUnder } from '../sim/shared/tiles.ts'
 import { worthOf, type Worth } from '../sim/shared/worth.ts'
 import type { Seen, View } from '../sim/view.ts'
 import { bodyRole } from './look.ts'
@@ -145,13 +146,19 @@ export function userOf(node: NodeKind): { kind: BuildingKind; item: Item | null 
 export type Spot = { tile: number; is: Land['is'] }
 export const isCamp = (is: Land['is']): is is Camp['kind'] => Object.hasOwn(CAMPS, is)
 
-export const GROUND_NAMES: Readonly<Record<NodeKind | 'rocks', string>> = { gold: 'Gold vein', rock: 'Rock', forest: 'Forest', iron: 'Iron ore', coal: 'Coal', rocks: 'Boulders' }
+export const GROUND_NAMES: Readonly<Record<NodeKind | Barrier, string>> = { gold: 'Gold vein', rock: 'Rock', forest: 'Forest', iron: 'Iron ore', coal: 'Coal', rocks: 'Boulders', mountain: 'Mountain', river: 'River' }
+
+export const BARRIER_SAYS: Readonly<Record<Barrier, string>> = {
+  rocks: 'In the way. Nobody can use or clear them',
+  mountain: 'Nobody gets over it. Shots do',
+  river: 'Nobody gets over it, except at a crossing. Shots do',
+}
 
 /** What a patch of ground is, for pointing at it. The rest is a click away. A Camp's monsters speak for themselves. */
 export function groundSays(is: Spot['is']): { name: string; lines: string[] } | null {
   if (isCamp(is)) return null
   const name = GROUND_NAMES[is]
-  if (is === 'rocks') return { name, lines: ['In the way. Nobody can use or clear them'] }
+  if (isBarrier(is)) return { name, lines: [BARRIER_SAYS[is]] }
   const { kind, item } = userOf(is)
   return { name, lines: [`Build ${/^[AEIOU]/.test(buildingOf(kind).name) ? 'an' : 'a'} ${buildingOf(kind).name} ${buildingOf(kind).beside ? 'beside' : 'on'} it to get ${item ? ITEM_NAMES[item] : 'gold'}`] }
 }
@@ -165,17 +172,18 @@ export function spotAt({ map, standingOn }: Pick<Known, 'map' | 'standingOn'>, a
   if (!onGrid(map, under)) return null
   const tile = indexOf(map, under)
   if (standingOn(tile)) return null
-  const { node, rock } = surveyOf(map)
-  const is = node[tile] ?? (rock[tile] ? 'rocks' : null)
+  const survey = surveyOf(map)
+  const is = survey.node[tile] ?? barrierAt(survey, tile)
   if (is) return { tile, is }
   const camp = map.camps.find((it) => Math.max(Math.abs(it.x - under.x), Math.abs(it.y - under.y)) <= CAMP_ACROSS >> 1)
   return camp ? { tile: indexOf(map, camp), is: camp.kind } : null
 }
 
-/** Every tile of the same patch, for a line round it. */
+/** Every tile of the same patch, for a line round it. Of a mountain or river only the one, as they go right across the map. */
 export function patchOf(map: GameMap, { tile, is }: Spot): ReadonlySet<number> {
-  const { node, rock } = surveyOf(map)
-  const same = (at: number): boolean => (is === 'rocks' ? rock[at] === 1 && !node[at] : node[at] === is)
+  if (is === 'mountain' || is === 'river') return new Set([tile])
+  const survey = surveyOf(map)
+  const same = (at: number): boolean => (survey.node[at] ?? barrierAt(survey, at)) === is
   const found = new Set<number>()
   const next = [tile]
   for (let at = next.pop(); at !== undefined; at = next.pop()) {

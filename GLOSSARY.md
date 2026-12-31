@@ -284,8 +284,24 @@ _Avoid_: corridor, path
 A gold vein, rock patch, forest, iron patch or coal patch. It's solid ground: everyone walks round it, and a building on it is built, repaired and attacked from beside it. Iron and coal are pits, gold and rock are mounds.
 _Avoid_: Loot, resource point
 
+**Mountain**:
+Ground nobody crosses or builds on, in long ridges. Shots and sight go over it. Only the bigger map has any.
+_Avoid_: Rock (that's a small patch, or a rock Node), hill
+
+**River**:
+Water nobody crosses or builds on. Shots and sight go over it. Only the bigger map has any.
+_Avoid_: Lake, water
+
+**Line**:
+The river, with a mountain range at one end on some maps, that runs right across the bigger map between a Team's home and the middle. Each Team has one.
+_Avoid_: Border, front
+
+**Crossing**:
+One of the two or three gaps in a Line, 6 or 7 tiles wide. Every way from one base to the other goes through one of each Team's.
+_Avoid_: Bridge, ford, pass, choke point
+
 **Contested node**:
-A Node near the middle that either Team may build beside.
+A Node between the Teams that either may build beside.
 _Avoid_: Objective
 
 **Camp**:

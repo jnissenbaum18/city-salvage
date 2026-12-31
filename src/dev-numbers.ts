@@ -57,7 +57,7 @@ const FOUND: GameNumber[] = []
 /** Read only as a match begins, or by the messages' own checks. Changing one while it runs would do nothing, or break it. */
 const FIXED = [
   /^TUNING\.(maxTeamSize|spawnAside|startingArmy|coreForEachTeammate|limits|start|rally)\b/, /^TUNING\.bigMonster\.first$/,
-  /^TUNING\.inventory\.holds$/, /^RELICS\.earlyCamps$/, /^FINDS\.eachSide$/, /^WAVES\.(first$|from\.sides\b)/, /^BUILDINGS\.\w+\.size$/,
+  /^TUNING\.inventory\.holds$/, /^RELICS\.earlyCamps$/, /^FINDS\.(eachSide|onBigMaps\.(tiles|eachSide))$/, /^WAVES\.(first$|from\.sides\b)/, /^BUILDINGS\.\w+\.size$/,
 ]
 
 /** Used as counts or steps, so halves make no sense. */

@@ -41,7 +41,7 @@ export function atlasOf(known: Known): Atlas | null {
   const centre = (tile: Tile): Point => ({ x: (tile.x + 0.5) * map.tile, y: (tile.y + 0.5) * map.tile })
   const freeTiles = new Uint8Array(map.width * map.height)
   const isFree = (tile: Tile, index: number): boolean => {
-    if (survey.rock[index] || survey.node[index] || known.standingOn(index)) return false
+    if (survey.barrier[index] || survey.node[index] || known.standingOn(index)) return false
     const at = centre(tile)
     return area.some((circle) => distance(circle, at) <= circle.radius)
   }
@@ -57,7 +57,7 @@ export function atlasOf(known: Known): Atlas | null {
     open(tile) {
       if (!onGrid(map, tile)) return false
       const index = indexOf(map, tile)
-      return !survey.rock[index] && !survey.node[index] && !known.standingOn(index)
+      return !survey.barrier[index] && !survey.node[index] && !known.standingOn(index)
     },
     free(tile) {
       if (!onGrid(map, tile)) return false
@@ -134,8 +134,11 @@ export function factoryGround(atlas: Atlas): Set<number> {
     const along = { x: to.x - core.x, y: to.y - core.y }
     const length = along.x * along.x + along.y * along.y
     const wide = map.tile * 3.5
-    for (let y = 0; y < map.height; y++) {
-      for (let x = 0; x < map.width; x++) {
+    // only round that line, which is a corner of a big map
+    const from = (a: number, b: number): number => Math.max(0, Math.floor((Math.min(a, b) - wide) / map.tile))
+    const until = (a: number, b: number, all: number): number => Math.min(all, Math.ceil((Math.max(a, b) + wide) / map.tile))
+    for (let y = from(core.y, to.y); y < until(core.y, to.y, map.height); y++) {
+      for (let x = from(core.x, to.x); x < until(core.x, to.x, map.width); x++) {
         const at = centre({ x, y })
         const part = Math.max(0, Math.min(1, ((at.x - core.x) * along.x + (at.y - core.y) * along.y) / length))
         if (distance(at, { x: core.x + along.x * part, y: core.y + along.y * part }) < wide) kept.add(indexOf(map, { x, y }))

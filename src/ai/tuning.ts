@@ -110,6 +110,10 @@ export const AI = {
     smallRaid: 5,
     firstWave: 8,
     eachWave: 4,
+    /** An attack is no bigger than this share of the room for population. */
+    mostOfRoom: 0.6,
+    /** With the Cores further apart than this many pixels, whoever follows comes too late to help. So an attack is as much bigger as the way is longer, up to so many times. */
+    longWay: { from: 4500, most: 1.45 },
     firstAttack: 150,
     between: 75,
     warLasts: 25,

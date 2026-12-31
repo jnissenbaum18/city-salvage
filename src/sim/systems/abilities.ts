@@ -11,7 +11,7 @@ import { abilityOn, waitOf } from '../shared/gear.ts'
 import { addBody, championOf, footingFor, type Body, type Entity, type Player, type World, type Zone } from '../world.ts'
 import { damageOf, isFlat } from './combat.ts'
 import { abilityUsed, putBarrier } from './gear.ts'
-import { gapTo, SAME, snap, wins } from './geometry.ts'
+import { clearFlight, gapTo, SAME, snap, wins } from './geometry.ts'
 import { halt } from './movement.ts'
 import { isBuilt } from './stats.ts'
 import { isTurret, makeRoom } from './turrets.ts'
@@ -188,7 +188,8 @@ function useMade(world: World, player: Player, champion: Body, ability: MadeKind
 
 function jump(world: World, champion: Body, along: (length: number) => Point, furthest: number): void {
   const { radius } = bodyOf(champion.kind)
-  for (let length = furthest; length > 10; length -= DASH_STEP) {
+  // over rocks, but never over a mountain or a river
+  for (let length = Math.min(furthest, clearFlight(world.map, champion, along(furthest))); length > 10; length -= DASH_STEP) {
     const to = along(length)
     if (!canStand(footingFor(world, champion), to, radius)) continue
     snap(world.map, to)
@@ -319,7 +320,7 @@ function pushAll(world: World, pushes: ReadonlyMap<Body, Point>): void {
   for (const [body, { x, y }] of pushes) {
     const far = Math.hypot(x, y)
     const { radius } = bodyOf(body.kind)
-    for (let length = far; length > 1; length -= PUSH_STEP) {
+    for (let length = Math.min(far, clearFlight(world.map, body, { x: body.x + x, y: body.y + y })); length > 1; length -= PUSH_STEP) {
       const to = { x: body.x + (x / far) * length, y: body.y + (y / far) * length }
       if (!canStand(footingFor(world, body), to, radius)) continue
       snap(world.map, to)

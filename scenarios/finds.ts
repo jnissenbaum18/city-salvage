@@ -44,14 +44,14 @@ function standing(holds: FindHolds, players: PlayerSetup[] = [person(0), person(
 const skipTo = (world: World, seconds: number): void => { world.tick = ticks(seconds) - 1 }
 
 export const finds: Scenarios = {
-  'three lie on each side at the start, the same for both Teams, on open ground, away from Cores, Camps and the edge, and nobody is told': () => {
+  'three lie on each side at the start, and four on the bigger map, the same for both Teams, on open ground, away from Cores, Camps and the edge, and nobody is told': () => {
     const kinds = new Set<string>()
     const places = new Set<string>()
     for (const players of [[person(0), person(1)], THREE]) {
       for (let seed = 0; seed < 12; seed++) {
         const world = createWorld(seed, players)
         const { width, height } = worldSize(world.map)
-        same(`map ${seed}: how many`, world.finds.length, FINDS.eachSide * 2)
+        same(`map ${seed}: how many`, world.finds.length, players === THREE ? 8 : 6)
         const cores = TEAMS.map((team) => world.entities.get(world.teams[team].core)!)
         for (let i = 0; i < world.finds.length; i += 2) {
           const [one, twin] = [world.finds[i]!, world.finds[i + 1]!]
@@ -191,32 +191,34 @@ export const finds: Scenarios = {
     }
   },
 
-  'one more comes on each side every 3 minutes, unannounced, until too many lie there': () => {
-    const world = createWorld(4, [person(0), person(1)])
-    world.waves.nextAt = world.bigMonster.backAt = world.bigFind.landsAt = Infinity
-    const it = playing(world)
-    for (const id of [0, 1]) Object.assign(champion(world, id), { maxHealth: 1e9, health: 1e9, readyAt: Infinity })
-    let had = world.finds.length
-    for (let time = 1; time < 6; time++) {
-      skipTo(world, FINDS.every * time)
-      it.match.updateSent()
-      it.match.tick()
-      const now = Math.min(FINDS.most, had + 2)
-      same(`after ${time * FINDS.every} s`, world.finds.length, now)
-      if (now > had) {
-        const [one, twin] = world.finds.slice(-2) as [Find, Find]
-        const { width, height } = worldSize(world.map)
-        same('turned half round', [twin.x, twin.y], [width - one.x, height - one.y])
-        for (const id of [BLUE, RED]) check('out of sight', it.match.view(id).finds.every(({ x, y }) => x !== one.x || y !== one.y))
+  'one more comes on each side every 3 minutes, unannounced, until too many lie there: 10, or 14 on the bigger map': () => {
+    for (const [players, most] of [[[person(0), person(1)], 10], [THREE, 14]] as const) {
+      const world = createWorld(4, [...players])
+      world.waves.nextAt = world.bigMonster.backAt = world.bigFind.landsAt = Infinity
+      const it = playing(world)
+      for (const id of world.players.keys()) Object.assign(champion(world, id), { maxHealth: 1e9, health: 1e9, readyAt: Infinity })
+      let had = world.finds.length
+      for (let time = 1; time < 6; time++) {
+        skipTo(world, FINDS.every * time)
+        it.match.updateSent()
+        it.match.tick()
+        const now = Math.min(most, had + 2)
+        same(`after ${time * FINDS.every} s`, world.finds.length, now)
+        if (now > had) {
+          const [one, twin] = world.finds.slice(-2) as [Find, Find]
+          const { width, height } = worldSize(world.map)
+          same('turned half round', [twin.x, twin.y], [width - one.x, height - one.y])
+          for (const id of [BLUE, RED]) check('out of sight', it.match.view(id).finds.every(({ x, y }) => x !== one.x || y !== one.y))
+        }
+        for (const id of [0, 1]) same('nobody is told', it.player(id).told.filter(({ text }) => text.includes('find')), [])
+        had = now
       }
-      for (const id of [0, 1]) same('nobody is told', it.player(id).told.filter(({ text }) => text.includes('find')), [])
-      had = now
+      same('as many as may be', had, most)
+      world.finds = world.finds.slice(2)
+      skipTo(world, FINDS.every * 6)
+      it.match.tick()
+      same('and more once some are taken', world.finds.length, most)
     }
-    same('as many as may be', had, FINDS.most)
-    world.finds = world.finds.slice(2)
-    skipTo(world, FINDS.every * 6)
-    it.match.tick()
-    same('and more once some are taken', world.finds.length, FINDS.most)
   },
 
   'from 10 minutes on they hold steel and weapons, and what lay there before keeps what it held': () => {
