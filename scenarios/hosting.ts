@@ -1,6 +1,7 @@
 // Sharing a lobby for real: the web server, its two ways in, and links kept going, with stand-ins for the services.
 // Nothing here leaves this computer, and SERVICES is only ever read.
 
+import { RECORDED } from '../src/client/heard.ts'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { WebSocket } from 'ws'
@@ -162,6 +163,7 @@ export const hosting: Scenarios = {
       await until('turned away', () => elsewhere.closed)
       same('no room', elsewhere.state.lobby, null)
       for (const path of ['/both', '/running', '/client.js.map', '//', '/../package.json']) same(path, await statusOf(link + path), 404)
+      for (const name of RECORDED) same(`hears ${name}`, await statusOf(`${link}/sounds/${name}.mp3`), 200)
       guest.leave()
     }),
 

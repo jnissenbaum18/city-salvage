@@ -4,8 +4,8 @@
 
 **Everything finished by 30 Dec is in `main`.** That's the first four parts of the 3v3 demo, listed under [Done](#done): the Hero's items, Relics, army upgrades, formations, a map that starts black, solid terrain, dev mode and Invite friends. Peter approved the merge on 30 Dec. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
-1. **Start from `main`.** The fourth part of the 3v3 demo is the newest thing in it: the Army player's abilities on Q, W, E and R (ticket 66), finds on the map (ticket 38), and 20 Levels with both talents of a row for 3v3 Roles. Peter has played it. The Captain is drawn from a 3D model. **Not in it yet, on `dev-in-game` for Peter to play:** Relics in chests, and AI teammates that answer requests for gold and defense (ticket 40). **Towers are James's to decide** ([ticket 42](https://github.com/jnissenbaum18/city-salvage/issues/42)) and work as in today's game. **Still open:** a whole match over the internet through Invite friends.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (871, about five to twenty minutes). Needs Node 22.18 or later.
+1. **Start from `main`.** The fourth part of the 3v3 demo is the newest thing in it: the Army player's abilities on Q, W, E and R (ticket 66), finds on the map (ticket 38), and 20 Levels with both talents of a row for 3v3 Roles. Peter has played it. The Captain is drawn from a 3D model. **Not in it yet, on `dev-in-game` for Peter to play:** Relics in chests, AI teammates that answer requests for gold and defense (ticket 40), and ten sound effects Peter picked. **Music is on hold until Peter restarts it** ([ticket 83](https://github.com/jnissenbaum18/city-salvage/issues/83)). **Towers are James's to decide** ([ticket 42](https://github.com/jnissenbaum18/city-salvage/issues/42)) and work as in today's game. **Still open:** a whole match over the internet through Invite friends.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (880, about five to twenty minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`, then http://localhost:8080. **To play with someone else,** press Invite friends in the Lobby for a link that works over the internet, or use `npm run host` on the same network. **To set up any situation:** Esc, Menu, Dev mode. Everyone in the match can use it.
 4. **Next: the 3v3 demo, one Role each.** Peter and James played together over the internet on 29 Dec, had a great time, and agreed on this. **Read [the plan](docs/feedback/2026-12-29-3v3-demo-plan.md), then take a ticket from [the milestone](https://github.com/jnissenbaum18/city-salvage/milestone/1)** that's assigned to the person you work for and isn't blocked. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
@@ -65,7 +65,7 @@ Ticket 26, 30 Dec, on `strict-roles`, then 27 and 28 on `no-champion`, which sta
 - **The View** sends a strike with the zones: a Volley's circle once its middle is in sight, and only the stretch of a strip that is. `Seen.under` says what's done to a Unit in sight. Nothing else is told, not even that something was used.
 - **`stepsOf` takes the Role,** because the Army's tree has three more Steps with it.
 - **The row of four is in `client/army-abilities.ts`,** in the style of the Hero's. Peter wants to see its design before it's final.
-- **Claude's choices, not confirmed by Peter:** Stand fast lasts 5 seconds. Shields skyward gains 2% for each Shieldbearer, up to 10, and Patch up 3% for each Healer, up to 12. A Volley's circle is 130 pixels and gains 5 damage for each Archer past 8. Volley and Breakthrough do a tenth to buildings. A Breakthrough is 330 by 110 pixels, by those within 170 of each other. A Mark works at any distance on an enemy in sight, monsters included.
+- **Claude's choices, which Peter played and kept, 30 Dec:** Stand fast lasts 5 seconds. Shields skyward gains 2% for each Shieldbearer, up to 10, and Patch up 3% for each Healer, up to 12. A Volley's circle is 130 pixels and gains 5 damage for each Archer past 8. Volley and Breakthrough do a tenth to buildings. A Breakthrough is 330 by 110 pixels, by those within 170 of each other. A Mark works at any distance on an enemy in sight, monsters included.
 - **With Roles there are 20 Levels, a talent point for each, and you may have both Talents of a row** (Peter, 30 Dec), but only one of a pair that puts an ability on W, E or R. A row still opens once you have one of the row above. Today's game is as it was: 14 points, one of each row.
   - Level 20 takes the XP that 14 takes in today's game (`xp.levelWithRoles`). It's as strong as 14 is there, so each Level adds a little less health and damage (`shared/levels.ts`): Claude's choice.
   - `mayHaveBoth` in `shared/talents.ts` says which rows are a choice of one.
@@ -101,6 +101,14 @@ Peter's change of 30 Dec, on `relic-chests`. The numbers are in `content/relics.
 - **A weak one goes to every Hero on the Team,** those who are down too, and each can sell theirs. For whoever has no free place it's kept (`kept` on a Player) until there is one.
 - **The strong one** is carried and dropped as before, and lies in a chest again when it's dropped.
 - **Claude's calls, for Peter to check:** damage a barrier takes doesn't cancel. Slowing doesn't either, nor being bumped by someone walking past, as long as it isn't far. While opening, a Champion doesn't attack. The strong one still needs a free place, as it's carried in one. Buying a talent or training Units cancels nothing.
+
+### What the sound effects built
+
+Peter picked ten, 31 Dec, on `picked-sounds`: "some of these are not perfect or ideal, but they'll work for a first pass".
+
+- **Ten are files** in `src/client/sounds/`, made in code by `art/sounds/make_effects.py`, which also makes the versions Peter didn't pick. The small ones (a cast, a refusal, a request, the big monster) are still made in the browser.
+- **What's heard when** is `client/heard.ts`, over two Views. How loud each is, and how soon it may play again, is `FILES` in `client/sound.ts`.
+- **Claude's calls, for Peter to check:** building, training, gold and Levels are heard for your own only. Gold is heard from 8 at once, so mines are silent and kills aren't. Fights, explosions and chests are heard only on screen. Monsters hitting up close sound like swords, and Towers and the Core like arrows. A Champion under attack keeps the old small alarm, as "base under attack" would be wrong.
 
 ### What finds built
 
@@ -480,7 +488,7 @@ Of the 13 found in phase 2's review, 1, 3, 5 to 12 were fixed while finishing th
 |---|---|---|
 | 14 | Now and then one tick still takes over 100 ms in a team match. The server catches up | AI planning, or garbage collection |
 | 17 | A Builder that's repairing ignores new building orders until the repair ends: up to 49 seconds in a test with the Core at half health (29 Dec) | `actBuilder` keeps its `job` until `needsWork` is false |
-| 18 | On some maps, two computer players that choose alike don't build a mirrored factory: one side finds a route for its lines and the other doesn't. Map 9 with no finds, after 43 seconds. Finds bring it out on maps 4 and 5 too, by giving planks sooner (30 Dec) | Probably the route search in `src/ai/`. The Relics and finds scenarios keep clear of it |
+| 18 | On some maps, two computer players that choose alike don't build a mirrored factory: one side finds a route for its lines and the other doesn't. Map 9 with no finds, after 43 seconds. Finds bring it out on map 4 too, by giving planks sooner, and on map 5 it's the big find itself (30 Dec) | Probably the route search in `src/ai/`. The Relics and finds scenarios keep clear of it |
 
 ## Next, not in the PvE rewrite
 

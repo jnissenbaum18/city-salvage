@@ -8,6 +8,7 @@ import { isHero } from '../sim/content/heroes.ts'
 import { kindOf } from '../sim/content/kinds.ts'
 import type { View } from '../sim/view.ts'
 import { drawArrows } from './army-abilities.ts'
+import { SHOOTS_FROM } from './heard.ts'
 import { SLANT, sideLook } from './look.ts'
 import { drawChestEvent } from './relic-marks.ts'
 
@@ -67,8 +68,6 @@ export function createEffects() {
   }
 }
 
-/** What reaches further than this throws or shoots, so its hit is drawn flying. */
-const SHOOTS_FROM = 100
 const ALARM_MS = 8000
 const UPGRADE_MS = 900
 
