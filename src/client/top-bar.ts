@@ -7,7 +7,6 @@ import { TUNING } from '../sim/content/tuning.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { leadsUnits, mayDo } from '../sim/shared/roles.ts'
 import { whyNotAsk, type Need } from '../sim/shared/requests.ts'
-import { teamLevelsGive } from '../sim/shared/strength.ts'
 import type { View } from '../sim/view.ts'
 import type { Controls } from './controls.ts'
 import { createPanel, el, find, type Child } from './dom.ts'
@@ -15,6 +14,7 @@ import { ownerLook, sideLook, TEAM_LOOK, type Look } from './look.ts'
 import { capital, clockText, itemIcon, picture, recipeRow, sign } from './pieces.ts'
 import { isSimple } from './stamps.ts'
 import { bodyPicture, buildingPicture } from './talent-icons.ts'
+import { createTeamLevel } from './team-level.ts'
 import { doing, problem, tipped } from './tips.ts'
 import { waveClock } from './wave-marks.ts'
 
@@ -25,6 +25,7 @@ export function createTopBar(controls: Controls) {
   const showBoost = createPanel(find('boost'))
   const clock = find('clock')
   const time = find('time')
+  const teamLevel = createTeamLevel()
 
   function strip({ view, me }: Known): void {
     const { you, base } = view
@@ -86,13 +87,9 @@ export function createTopBar(controls: Controls) {
     const now = clockText(total)
     if (clock.textContent !== now) clock.textContent = now
     const team = view.you.team
-    const { teamLevels, base } = view
     time.style.setProperty('--team', TEAM_LOOK[team].color)
-    tipped(clock, `You are ${TEAM_LOOK[team].name}`, () => [
-      el('span', '', `Team level ${teamLevels[team]}${base.nextTeamLevel === null ? '' : `: ${base.xp} of ${base.nextTeamLevel} XP to the next`}`),
-      teamLevels[team] > 1 && el('span', 'has', `${teamLevelsGive(teamLevels[team] - 1)}. Towers hit harder too, and your base is bigger`),
-      el('span', '', `The other Team: level ${teamLevels[team === 0 ? 1 : 0]}`),
-    ])
+    tipped(clock, `You are ${TEAM_LOOK[team].name}`)
+    teamLevel(known)
 
     const { left, soon } = waveClock(view)
     const wave = find('wave')

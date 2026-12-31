@@ -97,6 +97,27 @@
   #big-monster img { width: .34rem; height: .34rem; object-fit: contain; }
   #time b { font-weight: 600; }
   .soon b { color: var(--red); }
+  #time > .now { display: flex; align-items: center; gap: .12rem; }
+  #team-level { display: flex; align-items: center; gap: .04rem; height: .3rem; padding: 0 .07rem; border: 1px solid var(--line); border-radius: 3px; background: #14181d; color: var(--gold); font: inherit; cursor: pointer; pointer-events: auto; }
+  #team-level:hover, #team-level[aria-expanded="true"] { border-color: var(--gold); background: #242a31; }
+  #team-level .sign { width: .17rem; height: .17rem; }
+  #team-levels { position: fixed; z-index: 3; left: 50%; top: calc(var(--bar) + 6px); transform: translateX(-50%); min-width: 21em; padding: 1em 1.1em; font-size: max(12px, .17rem); font-weight: 600; }
+  #team-levels > .over { display: flex; align-items: center; gap: .5em; font-size: 1.15em; }
+  #team-levels > .over .sign { width: 1.2em; height: 1.2em; color: var(--gold); }
+  #team-levels .xp { margin-left: auto; font-size: .87em; opacity: .8; }
+  #team-levels > .meter { margin: .6em 0 .8em; height: 6px; }
+  #team-levels > .levels { display: grid; grid-template-columns: auto repeat(5, 1fr); text-align: center; }
+  #team-levels > .levels > span { padding: .28em .5em; }
+  #team-levels > .levels > .of { display: grid; place-items: center; opacity: .85; }
+  #team-levels > .levels .sign { width: 1.2em; height: 1.2em; }
+  #team-levels > .levels img { width: 1.6em; height: 1.6em; object-fit: contain; }
+  #team-levels > .levels > .now { background: #3a3018; color: var(--gold); }
+  #team-levels > .levels > .past { opacity: .55; }
+  #team-levels > .how { display: block; margin: .9em 0 .3em; padding-top: .7em; border-top: 1px solid var(--line); }
+  #team-levels .earns { display: grid; grid-template-columns: 1.8em 1fr auto; align-items: center; gap: .4em; padding: .12em 0; }
+  #team-levels .earns img { width: 1.6em; height: 1.6em; object-fit: contain; }
+  #team-levels .earns > .coin { width: 1.1em; height: 1.1em; margin-left: .25em; }
+  #team-levels > .other { display: block; margin-top: .7em; opacity: .7; }
   #time > .last { display: flex; align-items: center; gap: .12rem; }
   .boost { display: flex; align-items: center; gap: 2px; color: var(--gold); }
   .boost .sign { width: .16rem; height: .16rem; }
@@ -710,7 +731,7 @@
 <canvas id="map"></canvas>
 <header id="top" class="in-match">
   <div class="end"><div id="strip" class="plate panel" data-tips="below"></div></div>
-  <div id="time" class="plate panel" data-tips="below"><span id="wave"></span><b id="clock"></b><span class="last"><span id="big-monster"></span><span id="boost"></span></span></div>
+  <div id="time" class="plate panel" data-tips="below"><span id="wave"></span><span class="now"><button id="team-level" type="button" aria-expanded="false" aria-controls="team-levels"></button><b id="clock"></b></span><span class="last"><span id="big-monster"></span><span id="boost"></span></span></div>
   <div class="end"></div>
 </header>
 <aside id="teams" class="panel sheet" data-tips="left" hidden><div id="foes"></div><div id="mates"></div></aside>
@@ -739,6 +760,7 @@
   </div>
 </footer>
 <div id="tree" class="panel" hidden></div>
+<div id="team-levels" class="plate panel" data-tips="below" hidden></div>
 <div id="shop" class="panel" data-tips="beside" hidden></div>
 <div id="help" class="panel sheet" hidden>
   <button id="help-close">Close</button>

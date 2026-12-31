@@ -7,11 +7,13 @@ import { boostsOf, campWorth, groundSays, matchupsOf, mayRemove, numbersOf, patc
 import { bodyRole } from '../src/client/look.ts'
 import { createMotion } from '../src/client/motion.ts'
 import { createSelection } from '../src/client/selection.ts'
+import { levelProgress, levelRows } from '../src/client/team-level.ts'
 import { TICKS_PER_SECOND, type PlayerId, type Point } from '../src/sim/basics.ts'
 import { CAMPS } from '../src/sim/content/camps.ts'
 import { GOODS } from '../src/sim/content/items.ts'
 import { BODY_KINDS, bodyOf, BUILDING_KINDS, buildingOf, kindOf, type Kind } from '../src/sim/content/kinds.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
+import { matchFrom } from '../src/sim/match.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
 import { priced } from '../src/sim/shared/prices.ts'
 import { healthOf } from '../src/sim/shared/strength.ts'
@@ -22,7 +24,7 @@ import { giveXp, rewardBigMonster } from '../src/sim/systems/rewards.ts'
 import { damageOf, maxHealthOf, reachOf, refreshHealth, speedOf, splashOf } from '../src/sim/systems/stats.ts'
 import { tickVision } from '../src/sim/systems/vision.ts'
 import { addBody, addBuilding, refreshTerrain, removeBuilding } from '../src/sim/world.ts'
-import { check, near, person, same, type Scenarios } from './harness.ts'
+import { check, near, openWorld, person, same, type Scenarios } from './harness.ts'
 import { BLUE, yard, type Yard } from './yard.ts'
 
 const RED = 1 as PlayerId
@@ -278,6 +280,24 @@ export const details: Scenarios = {
     check('an enemy', !mayRemove(enemy!, seenBy(enemy)) && seenBy(enemy).inside === undefined)
     const core = own!.entities.find((e) => e.kind === 'core' && e.team === 0)!
     check('never a Core', !mayRemove(own!, core))
+  },
+
+  'the Team level panel shows each level with what the rules give, and how far the next one is': () => {
+    const world = openWorld([person(0), person(0), person(1)])
+    const match = matchFrom(world)
+    const rows = levelRows(2)
+    same('levels', rows.map(({ level }) => level), [1, 2, 3, 4])
+    for (const [i, { level, xp, units, buildings, room }] of rows.entries()) {
+      world.teams[0].xp = xp
+      same(`the server says ${level} too`, match.view(BLUE).teamLevels[0], level)
+      const at = { level: 1, picks: [], gear: [], upgrades: [] }
+      near('Units', healthOf({ ...at, kind: 'grunt', teamLevel: level } as never) / healthOf({ ...at, kind: 'grunt', teamLevel: 1 } as never), 1 + units, 1e-6)
+      near('buildings', healthOf({ ...at, kind: 'storage', teamLevel: level } as never) / healthOf({ ...at, kind: 'storage', teamLevel: 1 } as never), 1 + buildings, 1e-6)
+      same('room', room, TUNING.population.eachTeamLevel * i)
+      near('nothing yet of the next', levelProgress(match.view(BLUE), rows), i === 3 ? 1 : 0, 1e-6)
+    }
+    world.teams[0].xp = (rows[1]!.xp + rows[2]!.xp) / 2
+    near('half way', levelProgress(match.view(BLUE), rows), 0.5, 1e-6)
   },
 
   'a Team level says what got stronger, to the whole Team and nobody else': () => {
