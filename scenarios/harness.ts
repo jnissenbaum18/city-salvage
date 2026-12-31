@@ -32,6 +32,11 @@ export function near(what: string, actual: number, expected: number, within: num
 
 export const person = (team: TeamId, name = 'Someone'): PlayerSetup => ({ name, team, ai: false })
 
+export function noFinds(world: World): void {
+  world.finds = []
+  world.nextFinds = world.bigFind.landsAt = Infinity
+}
+
 /** Flat ground with nothing on it but the Cores. */
 export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed = 7): World {
   const world = createWorld(seed, players)
@@ -39,6 +44,7 @@ export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed 
   world.map.nodes = []
   world.camps = []
   world.relics = []
+  noFinds(world)
   world.waves.nextAt = Infinity
   for (const [id, entity] of world.entities) if (entity.shape === 'body' && !isHero(entity.kind)) world.entities.delete(id)
   refreshTerrain(world)
@@ -49,6 +55,7 @@ export function openWorld(players: PlayerSetup[] = [person(0), person(1)], seed 
 export function peaceful(world: World): World {
   world.camps = []
   world.relics = []
+  noFinds(world)
   world.waves.nextAt = Infinity
   for (const [id, entity] of world.entities) {
     if (entity.shape === 'body' && !isHero(entity.kind)) world.entities.delete(id)

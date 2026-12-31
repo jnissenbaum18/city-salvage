@@ -5,7 +5,7 @@
 **Everything finished by 30 Dec is in `main`.** That's the first three parts of the 3v3 demo, listed under [Done](#done): the Hero's items, Relics, army upgrades, formations, a map that starts black, solid terrain, dev mode and Invite friends. Peter approved the merge on 30 Dec. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
 1. **Start from `main`.** The third part of the 3v3 demo is the newest thing in it: **3v3 Roles** in the Lobby (tickets 26, 27 and 28), where only the Hero has a Champion and Builders are the Engineer's hands, bigger maps where most resources have to be found, the new Shop, and team requests. **Not in it yet:** the Army player's abilities ([ticket 66](https://github.com/jnissenbaum18/city-salvage/issues/66), being built for Peter on `army-abilities`: Q, W, E and R, new steps in the Army's talent tree, and AI that uses them). **Towers are James's to decide** ([ticket 42](https://github.com/jnissenbaum18/city-salvage/issues/42)) and work as in today's game. **Still open:** a whole match over the internet through Invite friends.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (802, about five to twenty minutes). Needs Node 22.18 or later.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (820, about five to twenty minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`, then http://localhost:8080. **To play with someone else,** press Invite friends in the Lobby for a link that works over the internet, or use `npm run host` on the same network. **To set up any situation:** Esc, Menu, Dev mode. Everyone in the match can use it.
 4. **Next: the 3v3 demo, one Role each.** Peter and James played together over the internet on 29 Dec, had a great time, and agreed on this. **Read [the plan](docs/feedback/2026-12-29-3v3-demo-plan.md), then take a ticket from [the milestone](https://github.com/jnissenbaum18/city-salvage/milestone/1)** that's assigned to the person you work for and isn't blocked. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
@@ -34,6 +34,7 @@
 | 3v3 demo, second part | `dev-in-game`, one PR in place of 45 and 67 to 72 | Ten items for the Hero in three tiers, with 4 places. Relics from strong Camps and one weak one. Three upgrades for each kind of Unit, beside training. Formations, number keys for each kind, and a start of 6 Grunts and 4 Archers. A black map until it's explored. Solid Nodes: iron and coal as pits, the rest as mounds. Dev mode in every match. Invite friends. Five right-click options, with Arrows as the default. Click or point at anything for details, a Remove button, a forged cursor, and a limit on zooming out | **Not yet.** Peter tried parts of it and approved the merge, 30 Dec |
 | Bigger maps, and the Shop as Peter chose it | `dev-in-game` | Maps of 96 by 60 tiles, and 136 by 85 from 3v3 up, with the nearest Nodes further out. The Shop has names on three shelves, and beside them what a piece does, goes into and is made of. A piece is only sold to whoever holds its parts | **Not yet** |
 | Resources to find | `find-resources` | Only one gold vein and one forest are known at the start. Computer Teams look for the rest, and build a Storage toward what's out of reach. They lay a long line in parts as they walk along it, or they never saw both ends at once | **Not yet** |
+| Finds | `map-finds` | Crates of goods and boosts about the map, and a big one near the middle. [What it built](#what-finds-built) | **Not yet** |
 | Team requests | `dev-in-game` | Asking teammates for goods, gold or defense with Alt-click or a button, and answering On it or Can't. [What it built](#what-team-requests-built) | **Not yet** |
 
 ### What strict Roles built
@@ -65,6 +66,18 @@ Ticket 26, 30 Dec, on `strict-roles`, then 27 and 28 on `no-champion`, which sta
 - **To ask from another panel:** `controls.askFor(need, count, purpose)` for one thing, `controls.askForAll(price, purpose)` for everything a price is short of, or `askButton` in `client/requests.ts` for the button.
 - **Claude's calls, for Peter to check:** gold can be asked for too. Defense is met once whoever is on it has had a Champion or army Unit there for 10 seconds with no enemy in sight. A Player has three Requests at once at most.
 - **Not built:** computer teammates don't answer, so with only those there's no button.
+
+### What finds built
+
+[Ticket 38](https://github.com/jnissenbaum18/city-salvage/issues/38), on `map-finds`. Every number is in `content/finds.ts`.
+
+- **Crates of 15 goods** for Team storage: planks or iron, and steel or weapons from 10 minutes on. One pair in six is a **boost** instead: a third of its health back and 25% faster for 20 seconds. No gold and no XP.
+- A Champion stands still on one for a second, as with a Relic: both use `systems/grabbing.ts`. With Roles that's only the Hero.
+- **Where:** three on each side at the start and one more on each every 3 minutes, unannounced, until ten lie there. The two of a pair are the same way from either Core and hold the same, where neither Team sees as they come.
+- **The big one,** 45 goods, lands near the middle every 6 minutes. Both Teams are told where 30 seconds before. It's 12 tiles from the exact middle, where the big monster stands, as far from either Core, and on the other side each time. One nobody took is gone when the next lands.
+- **Full storage:** what fits goes in and the rest stays in the crate. If nothing fits, it can't be taken.
+- **Built on,** it moves to the nearest open ground.
+- **Not chosen by Peter yet:** how they look (`client/find-marks.ts`).
 
 ### What the new look built
 
@@ -307,6 +320,7 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | **The talent tree:** a choice in each row like other games, a tiny label such as "+30%" or "NEW" under each, and pointing at one of a pair explains both. In 3v3 you see only your own Role's | Peter, 29 Dec | Yes |
 | **The Hero's items:** only for the Hero, crafted in tiers from smaller ones, with 4 places. Sword and armor become items. A first set of 3 basic, 4 middle and 3 top items, about 10 top ones later. A top item needs a strong Relic in the Core or 20 steel, and the Shop suggests a path. Built: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/36). The three top items are agreed for now. The seven others are a first draft Peter never chose. The layout is the one they picked on 30 Dec: three shelves with the best on top, and beside them the piece you clicked with what it goes into over it and what it's made of under it. A piece is bought only once its parts are held. The last basic part comes along with it when there's no place left to hold it in: without that, 4 places never had room for making a third top one, and Peter wants 4 places and three to be possible. An upgrade keeps every ability of its parts and of theirs, and the Shop spells each out by the name of the piece it came from | Peter, 30 Dec | Yes |
 | **Relics:** only strong Camps drop them, at most 3 a match, and maybe one weak Camp has a weak one. The Hero carries it home in a free place and drops it for anyone when they die. In the Core it counts for every Hero on the Team, for good. Built: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/37) | Peter, 30 Dec | Yes |
+| **Finds:** goods only or a short boost for the Hero, in pairs alike for both Teams, and a big one that both are told of. Built: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/38) | Peter, 30 Dec | Yes |
 | **The Army player** starts with 6 Grunts, 4 Archers and room for 16, with no talent for Archers. Three formations, and a key for marching in formation or not. Abilities on Q, W, E and R come after Roles. Three upgrades for each kind of Unit, bought beside training once there's a Forge. All but the abilities are built: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/66) | Peter, 30 Dec | Yes |
 | **The map starts black** until your Team explores it, as in Age of Empires II, and the server doesn't send what's hidden. Built, [ADR 0010](docs/adr/0010-a-team-is-told-of-the-ground-as-it-explores.md): [ticket](https://github.com/jnissenbaum18/city-salvage/issues/64) | Peter, 30 Dec | Yes |
 | **Most resources have to be found.** At the start a Team knows one gold vein and one forest, 6 to 8 tiles from its Core. Its stone, iron, coal and second vein are out of the Core's sight (14 tiles, unchanged), up to 22 tiles out and somewhere else each match, the same for both Teams. A Storage from the first build area reaches each. The places are `found` in `content/map.ts` | Peter, 30 Dec | Yes |
@@ -427,6 +441,7 @@ Of the 13 found in phase 2's review, 1, 3, 5 to 12 were fixed while finishing th
 |---|---|---|
 | 14 | Now and then one tick still takes over 100 ms in a team match. The server catches up | AI planning, or garbage collection |
 | 17 | A Builder that's repairing ignores new building orders until the repair ends: up to 49 seconds in a test with the Core at half health (29 Dec) | `actBuilder` keeps its `job` until `needsWork` is false |
+| 18 | On some maps, two computer players that choose alike don't build a mirrored factory: one side finds a route for its lines and the other doesn't. Map 9 with no finds, after 43 seconds. Finds bring it out on maps 4 and 5 too, by giving planks sooner (30 Dec) | Probably the route search in `src/ai/`. The Relics and finds scenarios keep clear of it |
 
 ## Next, not in the PvE rewrite
 

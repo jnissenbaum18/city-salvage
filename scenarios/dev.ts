@@ -12,6 +12,7 @@ import { devMatch } from '../src/server/dev/match.ts'
 import { startMatch } from '../src/server/matches.ts'
 import { TEAMS, ticks, type PlayerId, type Point } from '../src/sim/basics.ts'
 import { HEROES, isHero } from '../src/sim/content/heroes.ts'
+import { FIND_HOLDS } from '../src/sim/content/finds.ts'
 import { GOODS } from '../src/sim/content/items.ts'
 import { BODY_KINDS, bodyOf, BUILDING_KINDS, buildingOf, type Kind } from '../src/sim/content/kinds.ts'
 import { GEAR, GEAR_ABILITIES, GEAR_IDS, SHOP, type GearId } from '../src/sim/content/gear.ts'
@@ -209,6 +210,15 @@ export const dev: Scenarios = {
     same("in the other Team's Core", [it.world.teams[0].relics, it.world.teams[1].relics], [0, 1])
     it.ok({ type: 'coreRelic', who: [FOE], has: false })
     same('and out', it.world.teams[1].relics, 0)
+  },
+
+  'a find goes on the ground where you point, and the big one lands when called': () => {
+    const it = playing()
+    for (const holds of FIND_HOLDS) it.ok({ type: 'find', holds, to: SPOT })
+    same('there', it.world.finds.map(({ holds, x, y, big }) => [holds, x, y, big]), FIND_HOLDS.map((holds) => [holds, SPOT.x, SPOT.y, false]))
+    it.ok({ type: 'bigFind' })
+    it.run(0.1)
+    same('and the big one', it.world.finds.filter(({ big }) => big).length, 1)
   },
 
   "every number of every item can be found by the item's name, and changed": () => {
