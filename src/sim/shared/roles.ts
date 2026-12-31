@@ -1,8 +1,7 @@
 // What each Role may do in a 3v3 with strict Roles, asked the same way by the server, the browser and computer players.
 // A Player without a Role is in a match where anyone does anything.
 
-import { buildingOf, bodyOf, kindOf, type BodyKind, type BuildingKind } from '../content/kinds.ts'
-import type { Item } from '../content/items.ts'
+import { bodyOf, type BodyKind } from '../content/kinds.ts'
 import { BRANCH_NAMES, talentOf, type Branch } from '../content/talents.ts'
 import type { PlayerId, TeamId } from '../basics.ts'
 import type { Order } from '../orders.ts'
@@ -82,15 +81,8 @@ export const leadsUnits = (role: Role | null): boolean => role === null || role 
 /** Relics are for whoever has a Shop to go with them. */
 export const takesRelics = (role: Role | null): boolean => role === null || role === 'hero'
 
-/** Whether its Tower needs nothing brought to it. With Roles, defending a base takes a factory. */
-const shootsForNothing = (kind: BuildingKind): boolean => {
-  const stats = kindOf(kind)
-  return stats.shape === 'building' && stats.attack !== undefined && stats.shoots === undefined
-}
+/** Whether they have a Champion on the map. With Roles only the Hero does. */
+export const hasChampion = (role: Role | null): boolean => role === null || role === 'hero'
 
-/** Why nobody can build one in this game, or null. */
-export const whyNotInRoles = (role: Role | null, kind: BuildingKind): string | null =>
-  role !== null && shootsForNothing(kind) ? 'With Roles, every Tower needs a Belt that brings it arrows or shells' : null
-
-/** With Roles, what a Tower shoots comes by Belt and never by hand (Peter, 30 Dec). */
-export const onlyByBelt = (role: Role | null, kind: BuildingKind, item: Item): boolean => role !== null && buildingOf(kind).shoots === item
+/** A text about someone's Champion, for whoever has Builders to do what a Champion would. */
+export const inWordsOf = (role: Role | null, text: string): string => (hasChampion(role) ? text : text.replaceAll('your Champion', 'one of your Builders'))

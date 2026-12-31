@@ -150,7 +150,8 @@ export type View = {
   you: {
     player: PlayerId
     team: TeamId
-    champion: EntityId
+    /** Null for whoever never has one: shared/roles.ts. */
+    champion: EntityId | null
     /** Whole numbers, and only ever your own. */
     xp: number
     nextLevel: number | null

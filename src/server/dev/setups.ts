@@ -17,7 +17,7 @@ import { createRandom } from '../../sim/random.ts'
 import { standInRows } from '../../sim/shared/formation.ts'
 import { knownFrom } from '../../sim/shared/known.ts'
 import { startOf } from '../../sim/shared/land.ts'
-import { leadsUnits, mayDo } from '../../sim/shared/roles.ts'
+import { hasChampion, leadsUnits, mayDo } from '../../sim/shared/roles.ts'
 import { tileUnder } from '../../sim/shared/tiles.ts'
 import { finishSites } from '../../sim/systems/building.ts'
 import { fillCamp } from '../../sim/systems/monsters.ts'
@@ -41,7 +41,10 @@ const ROWS_DEEP = 90
 const QUIET = 240
 
 const teamOf = (world: World, team: TeamId): Player[] => [...world.players.values()].filter((player) => player.team === team)
-const back = (world: World, player: Player) => championOf(world, player.id) ?? spawnChampion(world, player)
+/** Their Champion, up again and here, for whoever has one. */
+function back(world: World, player: Player, at: Point): void {
+  if (hasChampion(player.role)) moveTo(world, championOf(world, player.id) ?? spawnChampion(world, player), at)
+}
 
 /** One Team's base, gone but for its Core, which is whole again. */
 function emptyBase(world: World, team: TeamId): void {
@@ -109,7 +112,7 @@ export function twoArmies(world: World, by: Player): Point {
     const owner = whoCan(world, first, 'formation')
     const out = world.teams[team].forward * (APART / 2 + ROWS_DEEP)
     addInRows(world, owner, each(MIXED), { x: at.x - out, y: at.y })
-    moveTo(world, back(world, owner), { x: at.x - out * 1.5, y: at.y })
+    back(world, owner, { x: at.x - out * 1.5, y: at.y })
   }
   return at
 }
@@ -211,7 +214,7 @@ export function* lateMatch(world: World): Steps {
       oneOfEach(player)
       if (mayDo(player.role, 'buyGear')) lateItems(world, player)
       Object.assign(player, { gold: LATE.gold, points: 0 })
-      moveTo(world, back(world, player), fromCore(world, team, TUNING.spawnAhead + 60, TUNING.spawnAside[player.place]!))
+      back(world, player, fromCore(world, team, TUNING.spawnAhead + 60, TUNING.spawnAside[player.place]!))
       if (leadsUnits(player.role)) addInRows(world, player, each(LATE_ARMY), fromCore(world, team, 330, TUNING.rally.aside[player.place]! * 1.4))
     }
   }

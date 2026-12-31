@@ -131,7 +131,7 @@ export function setupMatch(lobby: LobbyState): Setup {
       const person = lobby.members.find((m) => m.id === member)
       if (lobby.game === 'roles') {
         const role = ROLE_SEATS[index]!
-        // until Army and Engineer have no Champion (tickets 27 and 28), theirs is the plain one, whose abilities they don't use
+        // Army and Engineer have no Champion, so whichever they had picked says nothing
         const plays = (its: HeroKind | null): HeroKind | null => (role === 'hero' ? its : 'champion')
         players.push(person
           ? { name: person.name, team, ai: false, role, hero: plays(person.hero), member: person.id }

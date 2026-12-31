@@ -136,7 +136,7 @@ export const TUNING = {
     teamLevels: [4000, 10500, 19500],
   },
 
-  /** Where a talent's new Builders appear. */
+  /** Where Builders that nobody trained appear: at the start, or with a talent. */
   spawnBuilders: { ahead: 110, aside: -30 },
   /** Where new Army Units go, until told: this far ahead of the Core, and aside by place in the Team. */
   rally: { ahead: 230, aside: [-60, -130, 10, -200, 80] },
@@ -146,6 +146,8 @@ export const TUNING = {
     gold: 260,
     /** A Team's, for one Player. The made ones are enough for a few better Units before there's a factory. */
     goods: { stone: 40, planks: 40, iron: 0, steel: 0, weapons: 8, plates: 6, parts: 6 },
+    /** An Engineer's with Roles, who has no Champion to build with. */
+    builders: 2,
   },
   income: {
     /** Gold a second, just for being there. */
@@ -165,7 +167,7 @@ export const TUNING = {
   inventory: {
     holds: 20,
     reach: 100,
-    /** What's carried is set down this near its Champion, and made this near a Core or Storage. */
+    /** What's carried is set down this near whoever does it, and made this near a Core or Storage. */
     setDown: 260,
     make: 230,
   },

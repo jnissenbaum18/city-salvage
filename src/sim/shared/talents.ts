@@ -3,7 +3,7 @@
 import type { HeroKind } from '../content/heroes.ts'
 import { kindOf, type BodyKind, type BuildingKind } from '../content/kinds.ts'
 import { BRANCH_NAMES, talentOf, type Branch, type TalentId } from '../content/talents.ts'
-import { whyNotInRoles, whyNotYours, type Role } from './roles.ts'
+import { whyNotYours, type Role } from './roles.ts'
 
 export type Picks = readonly TalentId[]
 
@@ -23,19 +23,17 @@ export function whyNotBuy(hero: HeroKind, picks: Picks, points: number, id: Tale
   return null
 }
 
-/** Why this kind of Unit can't be trained, or null. */
-export function whyUntrainable(picks: Picks, kind: BodyKind): string | null {
+/** Why this kind of Unit can't be trained, or null. With Roles, Builders are the Engineer's from the start. */
+export function whyUntrainable(picks: Picks, kind: BodyKind, role: Role | null): string | null {
   const stats = kindOf(kind)
   if (stats.shape !== 'body') return null
-  if (stats.role === 'builder' && stepsIn(picks, 'engineer') === 0) return 'Builders need the first Engineer talent (Tab)'
+  if (stats.role === 'builder' && role === null && stepsIn(picks, 'engineer') === 0) return 'Builders need the first Engineer talent (Tab)'
   if (stats.needs && !picks.includes(stats.needs)) return `${stats.name}s need the ${talentOf(stats.needs).talent.name} talent (Tab)`
   return null
 }
 
 /** Why this kind of building is locked, or null. */
-export function whyLocked(picks: Picks, kind: BuildingKind, role: Role | null): string | null {
-  const never = whyNotInRoles(role, kind)
-  if (never) return never
+export function whyLocked(picks: Picks, kind: BuildingKind): string | null {
   const stats = kindOf(kind)
   const needs = stats.shape === 'building' ? stats.needs : undefined
   if (needs === undefined) return null

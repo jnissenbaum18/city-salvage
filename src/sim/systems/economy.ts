@@ -7,12 +7,13 @@ import { bodyOf, buildingOf, TRAINABLE, type BodyKind } from '../content/kinds.t
 import { talentOf, type TalentId } from '../content/talents.ts'
 import { TUNING } from '../content/tuning.ts'
 import { standingSpot } from '../map/paths.ts'
-import { priceOf, whyShort, type Price } from '../shared/prices.ts'
+import { trainingPrice, whyShort, type Price } from '../shared/prices.ts'
 import { needsRoom, trainsAt } from '../shared/roles.ts'
 import { whyNotBuy, whyUntrainable } from '../shared/talents.ts'
-import { addBody, fromCore, type Building, type Entity, type Player, type World } from '../world.ts'
+import { addBody, addBuilders, type Building, type Entity, type Player, type World } from '../world.ts'
 import { joinArmy } from './formations.ts'
 import { snap } from './geometry.ts'
+import { buildersOf } from './hands.ts'
 import { tellPlayer } from './notices.ts'
 import { rewardMined } from './rewards.ts'
 import { inTraining, isBuilt, populationRoom, populationUsed, refreshHealth, roomFor, speedOfJob, trainerAt } from './stats.ts'
@@ -116,10 +117,16 @@ function aheadOf(world: World, building: Building, kind: BodyKind): number {
   return Math.max(0, building.jobs.length + 1 - (trainerAt(world, building)?.picks.includes('massTraining') ? 2 : 1))
 }
 
+/** Alive, or on their way out of the Core. */
+function buildersLeft(world: World, player: Player): number {
+  const jobs = [...world.entities.values()].flatMap((thing) => (thing.shape === 'building' ? thing.jobs : []))
+  return buildersOf(world, player).length + jobs.filter((job) => job.by === player.id && bodyOf(job.kind).role === 'builder').length
+}
+
 export function train(world: World, player: Player, kind: BodyKind, at: EntityId | undefined): string | null {
   if (!TRAINABLE.includes(kind)) return "That can't be trained"
   const { time = 0, population = 0, name } = bodyOf(kind)
-  const locked = whyUntrainable(player.picks, kind)
+  const locked = whyUntrainable(player.picks, kind, player.role)
   if (locked) return locked
   const places = [...world.entities.values()].filter((thing) => trainsFor(player, thing))
   // a Barracks is theirs alone, so if it's even the Core is left for the rest of the Team
@@ -134,7 +141,7 @@ export function train(world: World, player: Player, kind: BodyKind, at: EntityId
   if (building.jobs.filter((job) => job.by === player.id).length >= queue) return `You already have ${queue} waiting there`
   // with Roles the room is the army's, and an Engineer's Builders need none
   if (needsRoom(player.role, kind) && populationUsed(world, player) + population > populationRoom(world, player)) return `No room for a ${name}: build a House, or raise your Team level`
-  const price = priceOf(player.picks, kind, player.upgrades)
+  const price = trainingPrice(player.role, player.picks, kind, player.upgrades, buildersLeft(world, player))
   const short = tryPay(world, player, price)
   if (short) return short
   building.jobs.push({ id: ++building.ordered, kind, by: player.id, left: time, spent: price })
@@ -173,11 +180,7 @@ export function buyTalent(world: World, player: Player, id: TalentId): string | 
   refreshHealth(world, [...world.entities.values()].filter((thing) => thing.owner === player.id))
   const rules = TUNING.training
   const builders = id === 'bigCrew' ? rules.bigCrew : id === 'thrifty' ? rules.thrifty : id === 'masterBuilder' ? rules.masterBuilder : 0
-  const team = world.teams[player.team]
-  for (let i = 0; i < builders; i++) {
-    const wanted = fromCore(world, player.team, TUNING.spawnBuilders.ahead, TUNING.spawnBuilders.aside + i * TUNING.formation)
-    addBody(world, 'builder', player.team, player.id, standingSpot(team.footing, wanted, bodyOf('builder').radius, world.entities.get(team.core)!))
-  }
+  addBuilders(world, player, builders)
   return null
 }
 

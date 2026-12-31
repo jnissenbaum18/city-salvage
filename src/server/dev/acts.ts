@@ -12,6 +12,7 @@ import { standingSpot } from '../../sim/map/paths.ts'
 import { canStand } from '../../sim/map/terrain.ts'
 import { joinArmy } from '../../sim/systems/formations.ts'
 import { whyNotPlace } from '../../sim/shared/placement.ts'
+import { hasChampion } from '../../sim/shared/roles.ts'
 import { boughtOf } from '../../sim/shared/upgrades.ts'
 import { centreOf, indexOf, tilesOf, tileUnder, type Dir, type Tile } from '../../sim/shared/tiles.ts'
 import { seconds, landHits } from '../../sim/systems/combat.ts'
@@ -100,8 +101,8 @@ export function whyNotStand(world: World, player: Player, kind: BuildingKind, fi
   const at = centreOf(world.map, kind, first)
   return whyNotPlace({
     map: world.map, team: player.team, player: player.id, picks: TALENT_IDS, role: null, teamLevel: 1,
-    // as if it had a Storage and its Champion right there
-    core: null, storages: [at], champion: at,
+    // as if it had a Storage and someone to set things down right there
+    core: null, storages: [at], hands: [at],
     canSee: () => true, explored: () => true,
     standingOn: (tile: number) => world.standing[tile] ?? null,
   } as Parameters<typeof whyNotPlace>[0], kind, first)
@@ -131,9 +132,11 @@ export function stepOff(world: World): void {
 const onOwnWall = (world: World, body: Body): boolean =>
   body.team !== null && canStand(world.teams[body.team].footing, body, bodyOf(body.kind).radius)
 
-export function bring(world: World, player: Player, to: Point): void {
+export function bring(world: World, player: Player, to: Point): string | null {
+  if (!hasChampion(player.role)) return 'Only a Hero has a Champion'
   const champion = championOf(world, player.id) ?? spawnChampion(world, player)
   moveTo(world, champion, to)
+  return null
 }
 
 /** A point for each Level, less what they still have. Never fewer than they had. */

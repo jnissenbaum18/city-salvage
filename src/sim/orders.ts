@@ -1,11 +1,11 @@
 // Everything a Player can ask for. People and AI send the same Orders.
-// `units` are the sender's own. Without them, an Order is for their Champion.
+// `units` are the sender's own. Without them, an Order is for their Champion, and what's done by hand is for whoever does it: systems/hands.ts.
 
 import type { EntityId, PlayerId, Point, TeamId } from './basics.ts'
 import type { Slot } from './content/abilities.ts'
 import type { GearButton, GearId } from './content/gear.ts'
 import type { FormationKind } from './content/formations.ts'
-import { bodyOf, type BodyKind, type BuildingKind } from './content/kinds.ts'
+import { bodyOf, buildingOf, type BodyKind, type BuildingKind } from './content/kinds.ts'
 import type { Item } from './content/items.ts'
 import type { TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
@@ -13,13 +13,15 @@ import type { UnitKind } from './content/upgrades.ts'
 import { standingSpot } from './map/paths.ts'
 import { keepsFacing, marchTogether, rowsFor, wayTo } from './shared/sending.ts'
 import { abilityOn } from './shared/gear.ts'
-import { whyNotYours } from './shared/roles.ts'
+import { nobodyThere } from './shared/placement.ts'
+import { hasChampion, whyNotYours } from './shared/roles.ts'
 import type { Need, Purpose } from './shared/requests.ts'
 import { boughtOf } from './shared/upgrades.ts'
 import type { Dir, Tile } from './shared/tiles.ts'
 import { cast, moves, pressGear } from './systems/abilities.ts'
 import { build, buildLine, clearWreck, needsWork, remove, repair } from './systems/building.ts'
 import { buyTalent, gift, setRally, train, untrain } from './systems/economy.ts'
+import { handsFor, takeOn } from './systems/hands.ts'
 import { make, reachesInto, trade } from './systems/inventory.ts'
 import { snap, wins } from './systems/geometry.ts'
 import { halt, setOff, type Trip } from './systems/movement.ts'
@@ -28,6 +30,7 @@ import { answer, ask, askDefense, gotIt, unask } from './systems/requests.ts'
 import { asSent, changeFormation, lags } from './systems/regroup.ts'
 import { buyGear, sellGear } from './systems/shop.ts'
 import { buyUpgrade } from './systems/upgrades.ts'
+import { isBuilt } from './systems/stats.ts'
 import { canSee } from './systems/vision.ts'
 import { championOf, type Body, type Player, type World } from './world.ts'
 
@@ -43,12 +46,12 @@ export type Order =
   | { type: 'formation'; formation?: FormationKind; together?: boolean; units: EntityId[] }
   | { type: 'cast'; slot: Slot; to: Point }
   /** `first` is the first tile of its footprint. */
-  | { type: 'build'; kind: BuildingKind; first: Tile; dir: Dir }
+  | { type: 'build'; kind: BuildingKind; first: Tile; dir: Dir; units?: EntityId[] }
   /** A drag. `turn` is the last Belt's way, if it was turned by hand. */
-  | { type: 'line'; kind: BuildingKind; path: Tile[]; turn: Dir | null }
+  | { type: 'line'; kind: BuildingKind; path: Tile[]; turn: Dir | null; units?: EntityId[] }
   | { type: 'remove'; target: EntityId }
   /** Wreckage, put right. */
-  | { type: 'repair'; targets: EntityId[] }
+  | { type: 'repair'; targets: EntityId[]; units?: EntityId[] }
   | { type: 'clearWreck'; target: EntityId }
   /** At their Team's Core or a Barracks of theirs. Without `at`, where the fewest are ahead of it. */
   | { type: 'train'; kind: BodyKind; at?: EntityId }
@@ -64,15 +67,15 @@ export type Order =
   | { type: 'sellGear'; gear: GearId }
   | { type: 'pressGear'; button: GearButton; to: Point }
   | { type: 'gift'; player: PlayerId; gold: number }
-  /** For their Champion. */
-  | { type: 'work'; target: EntityId }
+  /** For their Champion, or Builders of theirs with Roles, as are the next three. */
+  | { type: 'work'; target: EntityId; units?: EntityId[] }
   /** Everything there's a use for. */
-  | { type: 'handIn'; target: EntityId }
+  | { type: 'handIn'; target: EntityId; units?: EntityId[] }
   /** So many of one thing, into a building or out of it. */
-  | { type: 'trade'; target: EntityId; item: Item; count: number; into: boolean }
+  | { type: 'trade'; target: EntityId; item: Item; count: number; into: boolean; units?: EntityId[] }
   /** What's carried and set down, made into the inventory. */
   | { type: 'make'; kind: BuildingKind; count: number }
-  | { type: 'pickUp'; to: Point }
+  | { type: 'pickUp'; to: Point; units?: EntityId[] }
   /** Of teammates: `count` is as many as it takes in all, or without `for`, how many more. */
   | { type: 'ask'; need: Need; count: number; for: Purpose | null }
   /** For defense of a place, or of a building of their Team's. A Belt stands for its whole line. */
@@ -94,11 +97,10 @@ export function orderKey(order: Order): string | null {
     case 'attack':
     case 'stop':
     case 'hold':
-      return order.units ? [...order.units].sort((a, b) => a - b).join() : 'champion'
     case 'work':
     case 'handIn':
     case 'pickUp':
-      return 'champion'
+      return order.units ? [...order.units].sort((a, b) => a - b).join() : 'champion'
     default:
       return null
   }
@@ -121,7 +123,7 @@ export function withoutOverruled(world: World, player: Player, orders: readonly 
       kept.push(order)
       continue
     }
-    const named = order.units ?? [player.champion]
+    const named = order.units ?? (player.champion === null ? [] : [player.champion])
     const left = named.filter((id) => !claimed.has(id))
     if (left.length === 0) continue
     kept.push(left.length === named.length ? order : { ...order, units: left })
@@ -205,7 +207,7 @@ function gotFor(world: World, player: Player, order: Order): void {
   else if (order.type === 'make') gotIt(world, player, { type: 'build', kind: order.kind })
 }
 
-/** What a Champion keeps in mind on its way to one building. */
+/** What anyone keeps in mind on their way to one building. */
 const MOST_MOVES = 20
 
 type OtherOrder = Exclude<Order, { type: 'move' | 'attackMove' | 'attack' | 'stop' | 'hold' | 'cast' | 'pressGear' }>
@@ -213,10 +215,10 @@ type OtherOrder = Exclude<Order, { type: 'move' | 'attackMove' | 'attack' | 'sto
 /** Returns why it didn't happen, or null. */
 function doOther(world: World, player: Player, order: OtherOrder): string | null {
   switch (order.type) {
-    case 'build': return build(world, player, order.kind, order.first, order.dir)
-    case 'line': return buildLine(world, player, order.kind, order.path, order.turn)
+    case 'build': return build(world, player, order.kind, order.first, order.dir, order.units)
+    case 'line': return buildLine(world, player, order.kind, order.path, order.turn, order.units)
     case 'remove': return remove(world, player, order.target)
-    case 'repair': return repair(world, player, order.targets)
+    case 'repair': return repair(world, player, order.targets, order.units)
     case 'clearWreck': return clearWreck(world, player, order.target)
     case 'train': return train(world, player, order.kind, order.at)
     case 'untrain': return untrain(world, player, order.from, order.job)
@@ -237,37 +239,47 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
     case 'gift': return gift(world, player, order.player, order.gold)
     case 'work':
     case 'handIn': {
-      const champion = championOf(world, player.id)
       const building = world.entities.get(order.target)
-      if (!champion || building?.shape !== 'building' || building.team !== player.team) return null
+      if (building?.shape !== 'building' || building.team !== player.team) return null
+      const hands = handsFor(world, player, order.units, building)
+      if (!hands[0]) return hasChampion(player.role) ? null : nobodyThere(player.role)
       if (order.type === 'work' && !needsWork(building)) return null
-      tell(champion, { do: order.type, target: building.id })
-      champion.searchAt = 0
+      if (order.type === 'work' && !hasChampion(player.role)) {
+        // what goes up by itself wants nobody
+        if (isBuilt(building) || !buildingOf(building.kind).item) for (const body of hands.filter((body, i) => i === 0 || order.units?.includes(body.id))) takeOn(body, building)
+        return null
+      }
+      // Builders asked twice still go on one errand
+      if (order.type === 'handIn' && !hasChampion(player.role) && hands.some(({ task }) => task.do === 'handIn' && task.target === building.id)) return null
+      tell(hands[0], { do: order.type, target: building.id })
+      hands[0].searchAt = 0
       return null
     }
     case 'trade': {
-      const champion = championOf(world, player.id)
       const building = world.entities.get(order.target)
       if (building?.shape !== 'building' || building.team !== player.team) return null
-      if (!champion) return 'Your Champion is down'
+      const hands = handsFor(world, player, order.units, building)
+      if (!hands[0]) return nobodyThere(player.role)
       const move = { item: order.item, count: order.count, into: order.into }
-      if (reachesInto(world, champion, building)) {
+      if (hands.some((body) => reachesInto(world, body, building))) {
         trade(world, player, building, move) // and whatever it was doing carries on
         return null
       }
-      const { task } = champion
-      if (task.do === 'trade' && task.target === building.id && task.moves.length < MOST_MOVES) task.moves.push(move)
-      else {
-        tell(champion, { do: 'trade', target: building.id, moves: [move] })
-        champion.searchAt = 0
+      // one on its way there already takes this along
+      for (const { task } of hands) {
+        if (task.do !== 'trade' || task.target !== building.id || task.moves.length >= MOST_MOVES) continue
+        task.moves.push(move)
+        return null
       }
+      tell(hands[0], { do: 'trade', target: building.id, moves: [move] })
+      hands[0].searchAt = 0
       return null
     }
     case 'pickUp': {
-      const champion = championOf(world, player.id)
-      if (!champion) return null
-      tell(champion, { do: 'pickUp', to: order.to })
-      champion.searchAt = 0
+      const [body] = handsFor(world, player, order.units, order.to)
+      if (!body) return hasChampion(player.role) ? null : nobodyThere(player.role)
+      tell(body, { do: 'pickUp', to: order.to })
+      body.searchAt = 0
       return null
     }
   }
