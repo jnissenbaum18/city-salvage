@@ -1,16 +1,16 @@
-// Neutral monsters: each guards its spot, chases a little, then goes home and heals. And Camps coming back.
+// Neutral monsters: each guards its spot, chases a little, then goes home and heals. And Camps coming back, and crossings opening.
 // A wave's monsters don't: waves.ts.
 // They need no sight: they notice what's near them.
 
 import { distance, TICK, ticks, type Point } from '../basics.ts'
-import { CAMPS } from '../content/camps.ts'
+import { CAMPS, GATE_GUARDS } from '../content/camps.ts'
 import { BODY_KINDS, bodyOf, type BodyKind } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { standingSpot } from '../map/paths.ts'
 import { worldSize } from '../map/shape.ts'
 import { clearBetween } from '../shared/sight.ts'
 import { grownBy, guardTimes } from '../shared/strength.ts'
-import { addBody, type Body, type CampState, type Entity, type World } from '../world.ts'
+import { addBody, growThorns, type Body, type CampState, type Entity, type Gate, type World } from '../world.ts'
 import { fight } from './behavior.ts'
 import { inReach, seconds, strike } from './combat.ts'
 import { gapTo, SAME, wins } from './geometry.ts'
@@ -28,18 +28,48 @@ export function addGuard(world: World, kind: BodyKind, at: Point): Body {
   return guard
 }
 
+/** One of those round a place, the same way round for either Team's. */
+function standGuard(world: World, { at, forward }: Pick<CampState, 'at' | 'forward'>, kind: BodyKind, place: number, ring: number): Body {
+  const angle = place * 2.1
+  const wanted: Point = { x: at.x + Math.cos(angle) * ring * forward, y: at.y + Math.sin(angle) * ring * forward }
+  const monster = addGuard(world, kind, standingSpot(world.wilds, wanted, bodyOf(kind).radius, at))
+  monster.facing = forward > 0 ? 0 : Math.PI
+  return monster
+}
+
 export function fillCamp(world: World, camp: CampState): void {
-  camp.monsters = CAMPS[camp.kind].map((kind, i) => {
-    const angle = i * 2.1
-    const wanted: Point = {
-      x: camp.at.x + Math.cos(angle) * RULES.ring * camp.forward,
-      y: camp.at.y + Math.sin(angle) * RULES.ring * camp.forward,
-    }
-    const monster = addGuard(world, kind, standingSpot(world.terrain, wanted, bodyOf(kind).radius, camp.at))
-    monster.facing = camp.forward > 0 ? 0 : Math.PI
-    return monster.id
-  })
+  camp.monsters = CAMPS[camp.kind].map((kind, i) => standGuard(world, camp, kind, i, RULES.ring).id)
   camp.backAt = null
+}
+
+/** Puts back whoever of them isn't there. */
+export function fillGate(world: World, gate: Gate): void {
+  gate.guards = GATE_GUARDS.map((kind, i) => {
+    const there = gate.guards[i]
+    if (there !== undefined && world.entities.has(there)) return there
+    const guard = standGuard(world, gate, kind, i, TUNING.gates.ring)
+    guard.gate = gate
+    guard.health = guard.maxHealth = bodyOf(kind).health * TUNING.gates.health * (guard.tough ? guardTimes(kind).health : 1)
+    return guard.id
+  })
+  gate.backAt = null
+}
+
+/** Opens the crossings whose guards have all fallen. */
+export function tickGates(world: World): void {
+  const shut = world.gates.filter((gate) => gate.guards.some((id) => world.entities.has(id)))
+  if (shut.length < world.gates.length) {
+    world.gates = shut
+    growThorns(world)
+  }
+  for (const gate of shut) {
+    const guards = gate.guards.map((id) => world.entities.get(id)).filter((it) => it?.shape === 'body')
+    if (guards.length === gate.guards.length) continue
+    const left = guards.every((it) => it.target === null && !it.retreating && world.tick - it.hitAt > ticks(RULES.restAfter)) && !occupied(world, gate)
+    if (!left) gate.backAt = null
+    else if (gate.backAt === null) gate.backAt = world.tick + ticks(TUNING.gates.back)
+    else if (world.tick >= gate.backAt) fillGate(world, gate)
+  }
 }
 
 export function tickBigMonster(world: World): void {
@@ -49,7 +79,7 @@ export function tickBigMonster(world: World): void {
   const biggest = Math.max(world.teams[0].size, world.teams[1].size)
   const health = bodyOf('bigMonster').health * rules.growHealth ** big.fallen * (1 + rules.forEachTeammate * Math.max(0, biggest - 1))
   const middle = middleOf(world)
-  const at = standingSpot(world.terrain, middle, bodyOf('bigMonster').radius, middle)
+  const at = standingSpot(world.wilds, middle, bodyOf('bigMonster').radius, middle)
   big.id = addBody(world, 'bigMonster', null, null, at, health).id
 }
 
@@ -63,7 +93,7 @@ export function tickCamps(world: World): void {
   }
 }
 
-function occupied(world: World, camp: CampState): boolean {
+function occupied(world: World, camp: Pick<CampState, 'at'>): boolean {
   for (const entity of world.entities.values())
     if (entity.team !== null && distance(entity, camp.at) < RULES.campClear) return true
   return false
@@ -93,7 +123,8 @@ function guard(world: World, monster: Body, forward: number, trips: Trip[]): voi
   const big = monster.id === world.bigMonster.id
   const close = inTheWay(world, monster, forward)
   const fighting = close !== null || world.tick - monster.hitAt < ticks(RULES.hitWithin)
-  const leash = big ? TUNING.bigMonster.leash : fighting ? RULES.leashFighting : RULES.leash
+  const { leash: usual, leashFighting } = monster.gate ? TUNING.gates : RULES
+  const leash = big ? TUNING.bigMonster.leash : fighting ? leashFighting : usual
   if (away > leash && !monster.retreating) {
     monster.retreating = true
     monster.target = null
@@ -165,7 +196,7 @@ function notice(world: World, monster: Body, forward: number): Entity | null {
   }
   let best: Body | null = null
   const big = monster.id === world.bigMonster.id
-  const near: number = big ? TUNING.bigMonster.notice : RULES.notice
+  const near: number = big ? TUNING.bigMonster.notice : (monster.gate ? TUNING.gates : RULES).notice
   let bestGap = near
   for (const other of world.entities.values()) {
     if (other.shape !== 'body' || other.team === null) continue
@@ -181,9 +212,10 @@ function notice(world: World, monster: Body, forward: number): Entity | null {
   return best
 }
 
+/** Those near it join in, and all who guard the same crossing, wherever they are. */
 function callPack(world: World, monster: Body, target: Entity): void {
   for (const other of world.entities.values()) {
     if (other.shape !== 'body' || other.team !== null || other.wave || other.target !== null || other === monster || other.id === world.bigMonster.id) continue
-    if (distance(other, monster) < RULES.packWithin) other.target = target.id
+    if (monster.gate ? other.gate === monster.gate : distance(other, monster) < RULES.packWithin) other.target = target.id
   }
 }

@@ -49,7 +49,7 @@ export type Known = {
 
 /** `start` is the map before anyone looked. Only its size and their own Core are read, whatever it holds. */
 export function knownFrom(view: View, start: GameMap): Known {
-  const map = mapWith(start, view.you.team, view.land)
+  const map = mapWith(start, view.you.team, view.land, view.thorns)
   const explored = new Uint8Array(map.width * map.height)
   for (const tile of view.explored) explored[tile] = 1
   const visible = new Uint8Array(map.width * map.height)

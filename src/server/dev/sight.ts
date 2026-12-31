@@ -33,7 +33,7 @@ export function shut(world: World, team: Team): void {
 /** Sees everything while these steps are taken, and afterwards knows no more than it did. Nobody may be shown the match meanwhile. */
 export function* seeAllFor(world: World, team: Team, run: () => Generator<void, void, void>): Generator<void, void, void> {
   const lit = seesAll(team)
-  const { land } = team
+  const { land, thorns } = team
   const explored = team.explored.slice()
   const found = team.found.slice()
   const remembered = new Map(team.remembered)
@@ -43,7 +43,7 @@ export function* seeAllFor(world: World, team: Team, run: () => Generator<void, 
     yield* run()
   } finally {
     if (!lit) {
-      Object.assign(team, { visible: new Uint8Array(team.visible.length), explored, found, land, remembered, map: mapWith(world.map, team.id, land) })
+      Object.assign(team, { visible: new Uint8Array(team.visible.length), explored, found, land, thorns, remembered, map: mapWith(world.map, team.id, land, thorns) })
       refreshGround(world, team)
       tickVision(world)
     }

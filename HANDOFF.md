@@ -38,6 +38,7 @@
 | Team requests | `dev-in-game` | Asking teammates for goods, gold or defense with Alt-click or a button, and answering On it or Can't. [What it built](#what-team-requests-built) | **Not yet** |
 | The Captain as a 3D model | `captain-model` | The Captain is drawn from pictures of a Blender model: standing, walking and swinging a sword in 8 directions, with the cape in the Player's color. **On hold after this one, Peter, 30 Dec.** [How it's made, and what we learned](docs/character-models.md) | **Not yet.** Peter saw it and approved the merge, 30 Dec |
 | Rivers and mountains | `rivers-and-mountains` | From 3v3 up a map is 240 by 150 tiles, with rivers and mountains nobody crosses and a few crossings between the bases. [What it built](#what-rivers-and-mountains-built) | **Not yet.** Peter hasn't played it |
+| Guarded crossings | `guarded-crossings` | On the bigger map Thorns shut every crossing until its guards are beaten, and computer armies fight the other Team instead of Camps. [What it built](#what-guarded-crossings-built) | **Not yet** |
 
 ### What rivers and mountains built
 
@@ -57,6 +58,20 @@
 - **Computer players attack with more at once when the Cores are far apart** (`AI.army.longWay`), up to 1.45 times. Whoever follows an attack now comes a minute or more behind it, and without this three of them couldn't break the base of one.
 - **Claude's choices, for Peter to check:** every number above, that jumps stop at them, and that a Core's own side has mountains too.
 - **Left for later, as agreed:** bridges, bushes, hills with bonuses, caves, and mini-Cores. Computer players walk through the crossings but don't hold them.
+
+### What guarded crossings built
+
+Peter, 31 Dec, on `guarded-crossings`: the Hero clears the weaker Camps near home alone, and the strong ones further out shut the way to the middle, so a match goes from monsters to both to the other Team. Only on maps with rivers and mountains. The numbers are `TUNING.gates`, the guards `GATE_GUARDS` in `content/camps.ts`, and the scenarios `scenarios/gates.ts` and `scenarios/ai-gates.ts`.
+
+- **Thorns lie across every crossing** while its guards live. No Player's body walks, jumps or is thrown over them, and nothing is built on them. Shots, sight and all monsters go through, so the guards come out on whichever side they're attacked from, and either Team can beat them from either side.
+- **A Brute and two Beasts guard each one,** with 1.25 times a Camp's health. That doesn't grow, though their damage does. They notice from 240 away (a Camp 105), chase further, wake together, and heal when left. Alone, every hero loses to them at Level 4 and wins at 6 and 7 with the items it has by then.
+- **When the last falls, the crossing is open for good, for both Teams.** Until then whoever fell comes back once the place has been quiet for 30 seconds. That's Claude's addition, or they could be whittled down one at a time.
+- **A Team learns by sight alone** that a crossing is shut, and that it's open (`View.thorns`, the tiles where it last saw some). Nobody is told. Whoever was on the way past goes on once their Team sees it open.
+- **Only Beast Camps lie on a Team's own side.** Every Brute Camp is beyond a crossing.
+- **On these maps the first big monster comes at 8:00 and the first big crate at 9:00.** Later ones follow as before.
+- **Where it is:** `gatewaysOf` in `map/generate.ts` finds the crossings, `World.gates` holds those still shut, and `tickGates` in `systems/monsters.ts` opens them. `world.wilds` is the ground for monsters: the same without Thorns.
+- **Computer players:** a Hero opens a crossing alone from Level 6 and keeps away before (`AI.gates`). An army opens one from 5:00 if it's strong enough.
+- **A computer Army player with Roles** (`AI.strictArmy`) leaves Camps to the Hero. One Grunt looks around, and the rest build up at home. It sends its army a leg at a time round Camps it knows of (`ai/route.ts`), past them without fighting, holds the middle while it can't reach the other base, and turns on their army when it sees one no stronger than its own. It waits behind its Tower for waves, and saves up for Giants and siege engines.
 
 ### What strict Roles built
 
@@ -168,7 +183,7 @@ Agreed by Peter, 31 Dec, on `demigod-heroes`: with Roles the Hero is a raid boss
 - **Camps** (`camps`): a Beast has 2 times the health and 5 times the damage, a Brute 2.8 and 4. Only a Camp's (`tough` on a Body), so waves are as they were. They grow half as fast (`campsGrowOver`), or a Hero never catches up with them: an AI Hero is around Level 7 after 12 minutes and 10 after 18. Alone at Level 1 a Hero clears two Beasts with about 60 to 70% of its health left, and a Brute Camp kills it. At Level 7 the Captain, Bulwark and Tinker clear one alone, and from about 10 every hero does. With the starting army it does from the first minute. That army without its Hero loses to a Brute Camp. They pay what they did.
 - **Duelist** is in Sharpshooter's place, in every game: 20% faster attacks and 25% more damage to Champions (`growth.duelist`).
 - **Team level 5** at 31,000 XP a Player, with a wider base to build in.
-- **AI** (`AI.demigod`): it counts a Hero as 8 to 25 Units by its Level and health, walks out of a fight it would lose, rests before the next one, and leaves each kind of Camp alone until its Hero or army can take it.
+- **AI** (`AI.demigod`): it counts a Hero as 8 to 25 Units by its Level and health, walks out of a fight it would lose, rests before the next one, and leaves each kind of Camp alone until its Hero can take it. Its army leaves them all to the Hero.
 
 ### What finds built
 
@@ -444,6 +459,7 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | A building hit in the last 10 seconds can't be removed with `X`, or replaced by a Splitter or Underpass, so kills can't be denied | James, 26 Dec. Replacing is Claude's addition: the same exploit by another key | No |
 | No Siege time. A Trebuchet, 30% more to buildings for a minute from the big monster, Walls made of stone and set down from the inventory, items clicked to be placed, and logs as fuel | James, 28 Dec | No |
 | Trebuchets are unlocked in the Army Branch. Matches that get stuck are balance, for later | James, 28 Dec | No |
+| Strong guards shut every crossing on the bigger map until they're beaten, then it's open for good for both Teams. A Hero alone does it at about Level 6 or 7. The first big monster comes at 8:00 there. Nothing breakable, and no tunnels, for now | Peter, 31 Dec | No |
 | More Camps that come back sooner, so there's always something to fight between attacks. The numbers are Claude's | James, 28 Dec | No |
 | Buildings show what's in them, and items are dragged in and out, as in Factorio. Anyone on the Team may, whoever owns the building | James, 28 Dec | No |
 | A better look on the same Canvas 2D, not high fidelity, with the old look in the Menu | James, 28 Dec | No |
@@ -555,7 +571,7 @@ Of the 13 found in phase 2's review, 1, 3, 5 to 12 were fixed while finishing th
 - A Tinker's Turret in a gap one tile wide beside a building shuts it, and Units sent that way wait there (34 seconds in one AI match, 31 Dec).
 - An Archer sent past a Camp with attack-move can go back and forth with its Brute for minutes: it steps up and shoots, the Brute chases, gives up, goes home and heals (seen 31 Dec, on open ground).
 - In even 3v3 matches between computer players, the armies on map 3 meet halfway and hardly ever get past that. On maps 1 and 2 they march into the other base (seen 31 Dec).
-- Three computer players against one never broke its base on map 4 of the 3v3 size (three on Team 1, 45 minutes, seen 31 Dec). They built nearly only Archers and Grunts, no siege engines, and attacked in parts against five Towers and a Cannon Tower. They won on the nine other maps tried, in 5 to 23 minutes.
+- Three computer players against one never broke its base on map 4 of the 3v3 size (three on Team 1, 45 minutes, seen 31 Dec). They built nearly only Archers and Grunts, no siege engines, and attacked in parts against five Towers and a Cannon Tower. They won on the nine other maps tried, in 5 to 23 minutes. With guarded crossings the first attack comes later, and on maps 5 and 8 one defender now holds out as well, for 25 and more than 31 minutes; on maps 1, 2, 3 and 7 the three won in 11 to 23.
 - **PvP polish**, permanent hosting and security. Basic multiplayer comes straight after the rebuild.
 
 ## The prototype is not the spec here

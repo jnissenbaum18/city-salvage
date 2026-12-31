@@ -1,9 +1,9 @@
 // A new map every match, always the same for both Teams.
 
 import type { Area, Point } from '../basics.ts'
-import { BIG_FROM, BIG_MAP, MAP, type MapPlan, type NodeKind } from '../content/map.ts'
+import { BIG_FROM, BIG_MAP, MAP, type MapPlan, type CampKind, type NodeKind } from '../content/map.ts'
 import type { Random } from '../random.ts'
-import { makeRelief, MOUNTAIN, RIVER, runsOf, type Crossing } from './relief.ts'
+import { makeRelief, MOUNTAIN, RIVER, runsOf, type Crossing, type Relief } from './relief.ts'
 import type { Grid } from './shape.ts'
 import { connected, createTerrain } from './terrain.ts'
 import type { Camp, GameMap, MapNode } from './types.ts'
@@ -14,8 +14,13 @@ const TRIES_PER_SPOT = 400
 /** How big the map is follows how many Players the bigger Team has. */
 export const generateMap = (random: Random, biggestTeam: number): GameMap => surveyMap(random, biggestTeam).map
 
-/** And what the rules never ask, so that no Team is told it: the ways through the first Team's line. None on a map without one. */
-export function surveyMap(random: Random, biggestTeam: number): { map: GameMap; crossings: Crossing[] } {
+/** Where a crossing is shut: the tiles, in order, and the middle of it in tiles. */
+export type Gateway = Point & { tiles: readonly number[] }
+/** `crossings` are the ways through the first Team's line, and `gateways` those through both: one of the first Team's, then its twin. None on a map without lines. */
+export type Surveyed = { map: GameMap; crossings: Crossing[]; gateways: Gateway[] }
+
+/** And what isn't on the map, so that no Team is told it. */
+export function surveyMap(random: Random, biggestTeam: number): Surveyed {
   const plan = biggestTeam >= BIG_FROM ? BIG_MAP : MAP
   for (let i = 0; i < ATTEMPTS; i++) {
     const made = attempt(random, plan)
@@ -48,7 +53,7 @@ function countsOf(ground: Uint8Array, width: number, height: number): Int32Array
   return counts
 }
 
-function attempt(random: Random, plan: MapPlan): { map: GameMap; crossings: Crossing[] } | null {
+function attempt(random: Random, plan: MapPlan): Surveyed | null {
   const other = <T extends Area>(area: T): T => turned(plan, area)
   const flip = random.next() < 0.5
   const atHome = <T extends Area>(a: T): T => (flip ? { ...a, y: plan.flipAround - a.y - a.h } : a)
@@ -160,8 +165,11 @@ function attempt(random: Random, plan: MapPlan): { map: GameMap; crossings: Cros
   }
 
   const camps: Camp[] = []
+  // the strong ones only beyond the line: a Hero alone can clear everything on its own side of it
+  const campSpot = (kind: CampKind): Area | null =>
+    findSpot(3, 3, plan.campRoom, plan.campFromCore, Infinity, plan.campRoom, plan.emptiestOf, relief && kind === 'brute' ? (it) => sideOf(it) === 0 : null)
   for (const kind of plan.camps) {
-    const spot = findSpot(3, 3, plan.campRoom, plan.campFromCore)
+    const spot = campSpot(kind)
     if (!spot) return null
     camps.push({ kind, x: spot.x + 1, y: spot.y + 1 })
   }
@@ -172,7 +180,7 @@ function attempt(random: Random, plan: MapPlan): { map: GameMap; crossings: Cros
   }
 
   for (const kind of plan.moreCamps) {
-    const spot = findSpot(3, 3, plan.campRoom, plan.campFromCore)
+    const spot = campSpot(kind)
     if (spot) camps.push({ kind, x: spot.x + 1, y: spot.y + 1 })
   }
   if (camps.length < plan.campsNeeded) return null
@@ -195,9 +203,25 @@ function attempt(random: Random, plan: MapPlan): { map: GameMap; crossings: Cros
     rocks: rocks.flatMap((r) => [r, other(r)]),
     mountains: relief ? runsOf(relief.ground, plan.width, MOUNTAIN) : [],
     rivers: relief ? runsOf(relief.ground, plan.width, RIVER) : [],
+    thorns: [],
     camps: camps.flatMap((c) => [c, { ...c, x: plan.width - 1 - c.x, y: plan.height - 1 - c.y }]),
   }
-  return { map, crossings }
+  return { map, crossings, gateways: relief ? gatewaysOf(relief, plan) : [] }
+}
+
+/** What each crossing is shut with: its open tiles. */
+function gatewaysOf({ ground, shut, crossings }: Relief, { width, height }: MapPlan): Gateway[] {
+  const last = ground.length - 1
+  const tiles = crossings.map((): number[] => [])
+  shut.forEach((it, tile) => {
+    if (!it || ground[tile]) return
+    const away = crossings.map(({ x, y }) => Math.hypot((tile % width) + 0.5 - x, Math.floor(tile / width) + 0.5 - y))
+    tiles[away.indexOf(Math.min(...away))]!.push(tile)
+  })
+  return crossings.flatMap(({ x, y }, i) => [
+    { x, y, tiles: tiles[i]! },
+    { x: width - x, y: height - y, tiles: tiles[i]!.map((tile) => last - tile).reverse() },
+  ])
 }
 
 /** Somewhere for the Storage that makes a Node reachable. */

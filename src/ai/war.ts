@@ -10,26 +10,23 @@ import { areaCentre, worldSize } from '../sim/map/shape.ts'
 import type { Camp } from '../sim/map/types.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
 import { hasChampion, mayDo, takesRelics } from '../sim/shared/roles.ts'
-import { grownBy } from '../sim/shared/strength.ts'
 import type { Seen } from '../sim/view.ts'
 import { fromHome } from './atlas.ts'
+import { siegeToCome } from './base.ts'
+import { legTo, monsterAt } from './route.ts'
+import { sendScout } from './scout.ts'
 import { breaksBases, isChampion, useAbilities, useGear } from './heroes.ts'
 import { placeToLook } from './explore.ts'
 import { form, formOuting } from './formations.ts'
+import { armyOpens, byGuards, canGetTo, enemyCore, gateToOpen, isOut, mightGetTo, seeksWay, strays, theirsIsOpen, wayTo } from './gates.ts'
+import { isTower } from '../sim/shared/strength.ts'
 import { isArmy, populationOf, staysHome, type Look } from './mind.ts'
 import { seekFind } from './finds.ts'
-import { carryHome, goTo, outnumbered, seekRelic } from './relics.ts'
+import { carryHome, championWorth, goTo, outnumbered, seekRelic } from './relics.ts'
 import { AI } from './tuning.ts'
-import { meetWave, waitForWave } from './waves.ts'
+import { amongOurs, behindTower, meetWave, waitForWave } from './waves.ts'
 
 const SAME = 1e-6
-
-function enemyCore({ known, atlas }: Look): Point {
-  const found = known.buildings.find((it) => it.kind === 'core' && it.team !== known.view.you.team)
-  if (found) return { x: found.x, y: found.y }
-  const { width, height } = worldSize(known.map)
-  return { x: width - atlas.core.x, y: height - atlas.core.y }
-}
 
 /** The nearest of their buildings worth breaking, or late on their Core. With `round`, only those that near their Core. */
 function attackTarget(look: Look, from: Point, round = Infinity): Point {
@@ -48,6 +45,24 @@ function attackTarget(look: Look, from: Point, round = Infinity): Point {
     bestAway = away
   }
   return best ?? enemyCore(look)
+}
+
+/** Where it sends Units on their way to a place. */
+const wayFor = (look: Look, from: Point, to: Point): Point => (look.known.me.role === 'army' ? legTo(look, from, to) : roundMonster(look, from, to))
+
+/**
+ * Sends Units with Roles their next leg. Attack-moving, they'd go for every Camp they see on the way, so they only do where they're to fight:
+ * at the end of it, and near the other Team.
+ */
+function march(look: Look, units: readonly Seen[], to: Point): void {
+  const { known, enemies, send } = look
+  if (!units.length) return
+  const lead = units[0]!
+  const leg = legTo(look, lead, to)
+  const wary = AI.strictArmy.wary
+  const theirs = known.buildings.some((it) => it.team !== known.view.you.team && !buildingOf(it.kind).flat && (distance(it, leg) < wary || distance(it, lead) < wary))
+  const fights = (leg.x === to.x && leg.y === to.y) || theirs || enemies.some((it) => distance(it, lead) < wary)
+  send({ type: fights ? 'attackMove' : 'move', to: leg, units: units.map(({ id }) => id) })
 }
 
 /** The straight way between the bases goes through the middle. With the big monster there, it goes round by the nearer side. */
@@ -96,18 +111,71 @@ function noticePersonsAttack(look: Look): void {
 /** What it's worth in a fight, which a siege engine isn't. */
 const fighting = (it: Seen): number => (breaksBases(it) ? 0 : populationOf(it))
 
+/** What it attacks, or the shut crossing on the way there. Null if it knows of no way, or isn't strong enough to open one. */
+function objective(look: Look, from: Point, strength: number, round = Infinity): { to: Point; opens: boolean; holds?: boolean } | null {
+  const target = attackTarget(look, from, round)
+  // with Roles, an army that can't get to their base yet holds the middle, where the other's comes as well
+  if (look.known.me.role === 'army' && isOut(look) && !theirsIsOpen(look) && !armyOpens(look, strength)) return { to: middlePost(look), opens: false, holds: true }
+  const way = wayTo(look, from, target)
+  if (way === 'free') return { to: target, opens: false }
+  if (way === null && look.known.me.role === 'army' && seeksWay(look) && armyOpens(look, strength)) return { to: target, opens: true }
+  return way && armyOpens(look, strength) ? { to: way.at, opens: true } : null
+}
+
 /** The siege engine the others go with: the one nearest what they're attacking. */
 function leadSiege(look: Look, siege: readonly Seen[]): { lead: Seen; target: Point } {
-  const target = attackTarget(look, siege[0]!, AI.army.siegeRound)
+  const wanted = attackTarget(look, siege[0]!, AI.army.siegeRound)
+  const shut = wayTo(look, siege[0]!, wanted)
+  const target = shut && shut !== 'free' ? shut.at : wanted
   return { lead: siege.reduce((best, it) => (distance(it, target) < distance(best, target) ? it : best)), target }
 }
+
+/** The middle, or in front of it while the big monster stands in it. Now and then it goes to see whether the other Team's army waits on the far side. */
+function middlePost({ known, atlas, mind }: Look): Point {
+  const { width, height } = worldSize(known.map)
+  const middle = { x: width / 2, y: height / 2 }
+  const back = known.view.bigMonster.here && distance(monsterAt(known), middle) < AI.strictArmy.beforeMonster ? AI.strictArmy.beforeMonster * (mind.crosses ? -1 : 1) : 0
+  return { x: middle.x - atlas.forward * back, y: middle.y }
+}
+
+/** The nearest of the other Team's army that it sees, if that's no stronger than this one: it's here for them. */
+function theirArmy({ enemies, atlas, known }: Look, outing: readonly Seen[]): Point | null {
+  const { within, noStronger, clear } = AI.strictArmy.chases
+  const lead = outing[0]!
+  const near = enemies.filter((it) => isArmy(it) && distance(it, lead) < within)
+  const mine = outing.reduce((sum, unit) => sum + fighting(unit), 0)
+  if (!near.length || near.reduce((sum, it) => sum + fighting(it), 0) > mine * noStronger) return null
+  const best = near.reduce((a, b) => {
+    const by = distance(b, lead) - distance(a, lead)
+    return by < -SAME || (by <= SAME && atlas.before(b, a) < 0) ? b : a
+  })
+  // not under their Towers
+  if (known.buildings.some((it) => it.team !== null && it.team !== known.view.you.team && isTower(it.kind) && distance(it, best) < clear)) return null
+  return { x: best.x, y: best.y }
+}
+
+/** A monster that has come after them, by the first of them it's near. */
+function monsterOn({ known }: Look, outing: readonly Seen[]): Point | null {
+  const near = known.view.entities.filter((it) => it.team === null && kindOf(it.kind).shape === 'body' && it.kind !== 'bigMonster')
+  for (const unit of outing) {
+    const by = near.filter((it) => distance(it, unit) < AI.strictArmy.caught)
+    if (by.length) {
+      const { x, y } = by.reduce((best, it) => (distance(it, unit) < distance(best, unit) ? it : best))
+      return { x, y }
+    }
+  }
+  return null
+}
+
+/** Whether there's one near enough to be fighting it. */
+const hasMonster = ({ known }: Look, unit: Point): boolean => known.view.entities.some((it) => it.team === null && kindOf(it.kind).shape === 'body' && distance(it, unit) < TUNING.fight.notice)
 
 /** An army with siege engines goes at their speed, between them and what they're breaking. */
 function escort(look: Look, outing: readonly Seen[], siege: readonly Seen[]): void {
   const { send } = look
   const { lead, target } = leadSiege(look, siege)
-  const halted = siege.filter(look.idle)
-  const way = roundMonster(look, lead, target)
+  const halted = siege.filter((it) => look.idle(it) && !hasMonster(look, it))
+  const way = wayFor(look, lead, target)
   if (halted.length) send({ type: 'attackMove', to: way, units: halted.map((it) => it.id) })
   const away = Math.max(1, distance(lead, way))
   const ahead = Math.min(AI.army.escort, away)
@@ -115,7 +183,7 @@ function escort(look: Look, outing: readonly Seen[], siege: readonly Seen[]): vo
   // whoever has run on, or fallen behind with nothing to fight
   const loose = outing.filter((it) => {
     if (siege.includes(it)) return false
-    return distance(it, way) < away - AI.army.escort * 2 || (look.idle(it) && distance(it, post) > AI.army.escort * 0.6)
+    return distance(it, way) < away - AI.army.escort * 2 || (look.idle(it) && !hasMonster(look, it) && distance(it, post) > AI.army.escort * 0.6)
   })
   if (loose.length) send({ type: 'attackMove', to: post, units: loose.map((it) => it.id) })
 }
@@ -134,7 +202,9 @@ function goHelp({ mind, army, idle, send }: Look, helping: NonNullable<Look['min
   return going.length > 0
 }
 
-export function commandArmy(look: Look): void {
+export function commandArmy(whole: Look): void {
+  const scout = whole.known.me.role === 'army' ? sendScout(whole) : null
+  const look = scout === null ? whole : { ...whole, army: whole.army.filter(({ id }) => id !== scout) }
   const { mind, known, atlas, seconds, send, army, threatSize } = look
   const threat = threatFor(look)
   noticePersonsAttack(look)
@@ -153,7 +223,10 @@ export function commandArmy(look: Look): void {
   if (mind.helping && goHelp(look, mind.helping, resting)) return
   const inTeam = known.view.players.filter((player) => player.team === known.view.you.team).length > 1
 
-  if (threat) {
+  // with Roles, Camps are the Hero's, and against a wave it lets the Towers do their part
+  const strict = known.me.role === 'army'
+  if (threat && strict && threat.team === null && !amongOurs(look, threat)) waitForWave(look, behindTower(look, threat), resting)
+  else if (threat) {
     const free = resting.filter(look.idle)
     if (free.length) send({ type: 'attackMove', to: { x: threat.x, y: threat.y }, units: free.map((unit) => unit.id) })
     if (threatSize > rules.smallRaid + 2 && outing.length && distance(outing[0]!, atlas.core) < 1300) mind.out.clear()
@@ -161,40 +234,50 @@ export function commandArmy(look: Look): void {
 
   // nobody sets out as a wave comes
   const meet = meetWave(look)
-  if (meet && !threat) waitForWave(look, meet, resting)
+  if (meet && !threat) waitForWave(look, strict ? behindTower(look, known.view.wave.coming!.from) : meet, resting)
+
+  if (strict && !threat && !meet) {
+    const far = resting.filter((unit) => look.idle(unit) && distance(unit, known.view.you.rally) > AI.strictArmy.farOff)
+    if (far.length) send({ type: 'move', to: legTo(look, far[0]!, known.view.you.rally), units: far.map((unit) => unit.id) })
+  }
 
   const strength = resting.reduce((sum, unit) => sum + populationOf(unit), 0)
   const war = team.war && team.war.until > seconds ? team.war : null
-  const joins = inTeam && !threat && !home && war !== null && mind.joined !== war.id && resting.length > 0
+  const goal = resting.length ? objective(look, resting[0]!, strength) : null
+  const joins = inTeam && !threat && !home && war !== null && mind.joined !== war.id && goal !== null
   const bigger = Math.min(rules.longWay.most, Math.max(1, distance(atlas.core, enemyCore(look)) / rules.longWay.from))
-  const wave = (rules.firstWave + rules.eachWave * mind.waves) * pace * bigger
-  const most = Math.max(rules.firstWave * pace, known.view.you.populationRoom * rules.mostOfRoom * bigger)
+  const wave = strict ? (AI.strictArmy.setsOut + AI.strictArmy.eachTime * mind.waves) * pace : (rules.firstWave + rules.eachWave * mind.waves) * pace * bigger
+  const most = strict ? known.view.you.populationRoom * AI.strictArmy.mostOfRoom : Math.max(rules.firstWave * pace, known.view.you.populationRoom * rules.mostOfRoom * bigger)
 
   let starts = false
   if (!outing.length && !threat && !meet && !home && strength > 0 && seconds > mind.nextAttack) {
     let seen = 0
     for (const { population } of team.lastSeen.values()) seen += population
     const overdue = seconds > mind.nextAttack + (inTeam ? 70 : 100) * pace
-    starts = strength >= Math.min(wave, most) * (mind.roles ? AI.roles.push : 1) && (strength >= seen * 0.8 || overdue)
-    starts ||= overdue && strength >= (inTeam ? 3 : 5)
+    starts = strength >= Math.min(wave, most) * (mind.roles && !strict ? AI.roles.push : 1) && (strength >= seen * 0.8 || overdue)
+    if (strict) starts &&= seconds > AI.gates.armyFrom && (engines.length > 0 || siegeToCome(known.me.picks, known.view.base) === null || seconds > mind.nextAttack + AI.strictArmy.waitsForSiege * pace)
+    else starts ||= overdue && strength >= (inTeam ? 3 : 5)
     // the big monster's gift is for breaking buildings, and doesn't last
     starts ||= known.view.base.breakingUntil > 0 && strength >= rules.firstWave
+    // a crossing takes what its guards do, however big an attack would be by now
+    starts = goal !== null && (starts || goal.opens)
   }
-  const reinforces = outing.length > 0 && !threat && !meet && strength >= Math.min(wave, most)
+  const reinforces = outing.length > 0 && !threat && !meet && goal !== null && strength >= Math.min(wave, most)
 
   const big = rules.bigMonster
   const middle = { x: (known.map.width * known.map.tile) / 2, y: (known.map.height * known.map.tile) / 2 }
   const hunts =
-    known.view.bigMonster.here && !threat && !meet && !home && !outing.length &&
+    known.view.bigMonster.here && !threat && !meet && !home && !outing.length && isOut(look) && mightGetTo(look, middle) &&
     (!hasChampion(known.me.role) || (known.champion !== null && known.champion.health > known.champion.maxHealth * big.healthy)) &&
-    strength >= big.base + big.each * known.view.bigMonster.fallen + mind.wary
+    (strict ? beatsBig(look, strength) : strength >= big.base + big.each * known.view.bigMonster.fallen + mind.wary)
   if (hunts && !joins) {
     if (!war) team.war = { id: ++team.wars, until: seconds + rules.warLasts, at: middle }
     if (team.war) mind.joined = team.war.id
     for (const unit of resting) mind.out.add(unit.id)
     mind.sent = strength
     mind.monster = true
-    send({ type: 'attackMove', to: middle, units: resting.map((unit) => unit.id) })
+    if (strict) march(look, resting, monsterAt(known))
+    else send({ type: 'attackMove', to: middle, units: resting.map((unit) => unit.id) })
     return
   }
   if (!known.view.bigMonster.here) mind.monster = false
@@ -205,28 +288,31 @@ export function commandArmy(look: Look): void {
 
   if (starts || joins || reinforces) {
     const monster = mind.monster || (joins && war !== null && war.at.x === middle.x && known.view.bigMonster.here)
-    const going = !monster && (starts || joins) ? [...resting, ...engines] : resting
+    const opens = !monster && goal?.opens === true
+    const going = !monster && !opens && (starts || joins) ? [...resting, ...engines] : resting
     if (starts) {
-      if (!war) team.war = { id: ++team.wars, until: seconds + rules.warLasts, at: enemyCore(look) }
-      mind.waves++
+      if (!war) team.war = { id: ++team.wars, until: seconds + rules.warLasts, at: opens ? goal!.to : enemyCore(look) }
+      if (!opens) mind.waves++
     }
     if (team.war) mind.joined = team.war.id
     for (const unit of going) mind.out.add(unit.id)
     mind.sent = [...outing, ...going].reduce((sum, unit) => sum + fighting(unit), 0)
     mind.nextAttack = seconds + rules.between * pace
     mind.monster = monster
-    const target = mind.monster ? middle : attackTarget(look, resting[0]!)
+    mind.opening = opens
+    const target = mind.monster ? middle : goal!.to
     const close = { x: target.x - atlas.forward * rules.shortBy, y: target.y }
     form(look, going, null, true)
-    send({ type: 'attackMove', to: monster ? close : roundMonster(look, going[0]!, close), units: going.map((unit) => unit.id) })
+    if (strict) march(look, going, close)
+    else send({ type: 'attackMove', to: monster ? close : roundMonster(look, going[0]!, close), units: going.map((unit) => unit.id) })
     return
   }
   if (!outing.length) {
-    // between attacks an army hunts
-    if (mind.roles && mind.lean === 'army' && inTeam && !threat && !meet && strength >= AI.roles.huntWith) {
+    // between attacks an army hunts, but with Roles it builds up
+    if (!strict && mind.roles && mind.lean === 'army' && inTeam && !threat && !meet && strength >= AI.roles.huntWith) {
       const free = resting.filter(look.idle)
       if (free.length < resting.length * 0.6) return
-      const camp = campToHunt(look, free[0]!, (kind) => armyTakes(look, kind, strength))
+      const camp = campToHunt(look, free[0]!, (kind) => kind !== 'brute' || strength >= AI.roles.bruteWith)
       if (camp) send({ type: 'attackMove', to: camp, units: free.map((unit) => unit.id) })
     }
     return
@@ -235,22 +321,72 @@ export function commandArmy(look: Look): void {
   const alone = outing.some(breaksBases) ? rules.retreatWithSiege : rules.retreatBelow
   if (outing.reduce((sum, unit) => sum + fighting(unit), 0) < mind.sent * alone) {
     if (mind.monster) mind.wary += big.wary
-    mind.monster = false
-    form(look, outing, null, false)
-    send({ type: 'move', to: known.view.you.rally, units: outing.map((unit) => unit.id) })
-    mind.out.clear()
+    goHome()
     return
   }
-  const siege = mind.monster ? [] : outing.filter(breaksBases)
+  const next = mind.monster ? null : objective(look, outing[0]!, Math.max(mind.sent, outing.reduce((sum, unit) => sum + fighting(unit), 0)))
+  // one crossing opened isn't an attack yet, nobody has seen what lies past it, and there may be no way on that it knows of or is strong enough for
+  if (!mind.monster && (next === null || (mind.opening && !next.opens && (strict || mind.sent < Math.min(wave, most))))) {
+    goHome()
+    return
+  }
+  if (next?.opens) {
+    mind.opening = true
+    // the Hero comes along for as long as it takes
+    if (inTeam) team.war = { id: war?.id ?? ++team.wars, until: seconds + rules.warLasts, at: next.to }
+    mind.joined = team.war?.id ?? mind.joined
+  } else mind.opening = false
+  if (next?.holds && known.view.bigMonster.here && beatsBig(look, outing.reduce((sum, unit) => sum + fighting(unit), 0))) {
+    mind.monster = true
+    march(look, outing, monsterAt(known))
+    return
+  }
+  const siege = mind.monster || next?.holds ? [] : outing.filter(breaksBases)
   if (siege.length) {
     escort(look, outing, siege)
     return
   }
-  const stopped = outing.filter(look.idle)
-  if (!stopped.length) return
-  const target = mind.monster ? middle : attackTarget(look, outing[0]!)
-  const close = { x: target.x - atlas.forward * rules.shortBy, y: target.y }
-  send({ type: 'attackMove', to: mind.monster ? close : roundMonster(look, stopped[0]!, close), units: stopped.map((unit) => unit.id) })
+  const foe = strict ? theirArmy(look, outing) : null
+  if (foe) {
+    if (seconds < mind.chasedAt + AI.strictArmy.chases.every) return
+    mind.chasedAt = seconds
+    send({ type: 'attackMove', to: foe, units: outing.filter((unit) => !breaksBases(unit)).map((unit) => unit.id) })
+    return
+  }
+  const caught = strict ? monsterOn(look, outing) : null
+  if (caught) {
+    if (seconds < mind.chasedAt + AI.strictArmy.chases.every) return
+    mind.chasedAt = seconds
+    // walking, nobody hits back
+    send({ type: 'attackMove', to: caught, units: outing.filter((unit) => !breaksBases(unit)).map((unit) => unit.id) })
+    return
+  }
+  // what it finds on the way changes the way
+  const found = known.map.camps.length + team.gates.length
+  const turns = strict && found !== mind.found
+  mind.found = found
+  const stopped = turns ? outing : outing.filter((unit) => look.idle(unit) && !(strict && hasMonster(look, unit)))
+  if (!stopped.length || (strict && stopped.length < outing.length * AI.strictArmy.together)) return
+  const target = next?.to ?? middle
+  const close = { x: target.x - atlas.forward * (next?.holds ? 0 : rules.shortBy), y: target.y }
+  if (next?.holds && !turns && distance(stopped[0]!, close) < AI.strictArmy.atPost) {
+    if (mind.heldFrom === null) mind.heldFrom = seconds
+    if (seconds < mind.heldFrom + AI.strictArmy.holdsFor) return
+    mind.heldFrom = null
+    // by chance, or two armies would go round the big monster at once and miss each other
+    if (mind.random.next() < 0.5) mind.crosses = !mind.crosses
+    return
+  }
+  mind.heldFrom = null
+  if (strict) march(look, stopped, close)
+  else send({ type: 'attackMove', to: mind.monster ? close : roundMonster(look, stopped[0]!, close), units: stopped.map((unit) => unit.id) })
+
+  function goHome(): void {
+    mind.monster = mind.opening = mind.crosses = false
+    form(look, outing, null, false)
+    send({ type: 'move', to: strict ? legTo(look, outing[0]!, known.view.you.rally) : known.view.you.rally, units: outing.map((unit) => unit.id) })
+    mind.out.clear()
+  }
 }
 
 export function commandChampion(look: Look): void {
@@ -277,6 +413,13 @@ export function commandChampion(look: Look): void {
     goTo(you.destination, champion, fromHome(atlas, 120, 0), rules.homeWithin, (to) => send({ type: 'move', to }))
     return
   }
+  // nor stays near guards it isn't there to beat
+  const opens = gateToOpen(look)
+  mind.opensAlone = opens !== null
+  if (opens === null && !threat && !mind.helping && !(mind.team.war && mind.team.war.until > seconds) && mind.out.size === 0 && strays(look)) {
+    goTo(you.destination, champion, fromHome(atlas, 120, 0), rules.homeWithin, (to) => send({ type: 'move', to }))
+    return
+  }
   if (mind.helping) {
     const { at } = mind.helping
     const going = view.you.destination !== null && distance(view.you.destination, at) <= AI.requests.there
@@ -287,8 +430,10 @@ export function commandChampion(look: Look): void {
     if (look.idle(champion)) send({ type: 'attackMove', to: { x: threat.x, y: threat.y } })
     return
   }
-  if (takesRelics(known.me.role) && seekRelic(look)) return
-  if (seekFind(look)) return
+  if (!mind.opensAlone) {
+    if (takesRelics(known.me.role) && seekRelic(look)) return
+    if (seekFind(look)) return
+  }
   const builders = view.entities.some((it) => it.team === you.team && it.kind === 'builder')
   const fighting = enemies.some((it) => distance(it, champion) < rules.nearby)
   if (!builders && !fighting) {
@@ -338,7 +483,8 @@ export function commandChampion(look: Look): void {
     const meet = meetWave(look)
     if (meet) return meet
     const world = worldSize(map)
-    if (seconds > mind.scoutAt && !staysHome(look)) {
+    if (opens) return opens
+    if (seconds > mind.scoutAt && !staysHome(look) && wayTo(look, champion!, { x: world.width / 2, y: world.height / 2 }) === 'free') {
       // someone has to go and see
       if (distance(champion!, { x: world.width / 2, y: world.height / 2 }) < rules.nearby) mind.scoutAt = seconds + rules.scoutEvery
       else return { x: world.width / 2, y: world.height / 2 }
@@ -350,10 +496,12 @@ export function commandChampion(look: Look): void {
   }
 }
 
-/** Whether an army this strong clears it by itself. */
-function armyTakes({ known, seconds }: Look, kind: Camp['kind'], strength: number): boolean {
-  if (known.me.role === null) return kind !== 'brute' || strength >= AI.roles.bruteWith
-  return strength >= AI.demigod.armyHunts[kind] * grownBy(seconds, true)
+/** Whether an army this strong beats the big monster, with a Hero of its Team who is up: without one it never does. */
+function beatsBig({ known, mind }: Look, strength: number): boolean {
+  const { view } = known
+  const heroes = view.entities.filter((it) => it.team === view.you.team && isChampion(it))
+  const { base, each } = AI.strictArmy.bigMonster
+  return heroes.length > 0 && strength + heroes.reduce((sum, it) => sum + championWorth(known, it), 0) >= base + each * view.bigMonster.fallen + mind.wary
 }
 
 /** Whether its Champion does. */
@@ -383,7 +531,7 @@ function campToHunt(look: Look, from: Point, takes: (kind: Camp['kind']) => bool
     if (!monsters && known.canSee(index)) mind.team.camps.set(index, seconds + TUNING.monsters.campBack)
     else if (monsters) mind.team.camps.delete(index)
     if ((mind.team.camps.get(index) ?? 0) > seconds) return
-    if (!takes(camp.kind)) return
+    if (!takes(camp.kind) || !canGetTo(look, at) || byGuards(look, at)) return
     const away = distance(at, from)
     if (away > bestAway + SAME || (best && away >= bestAway - SAME && atlas.before(at, best) >= 0)) return
     best = at

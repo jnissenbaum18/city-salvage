@@ -46,6 +46,7 @@ import { drawCarriedRelic, drawChestMarks, drawChests, drawRelicsOnMinimap } fro
 import type { Selection } from './selection.ts'
 import { beginFrame, isSimple } from './stamps.ts'
 import { drawHolding } from './stance.ts'
+import { briarsOf, drawThornsOnMinimap, shadeBriars } from './thorns.ts'
 import { whatsWrong } from './stopped.ts'
 import { drawWaveDue, drawWaveOnMinimap } from './wave-marks.ts'
 
@@ -128,6 +129,8 @@ export function drawMatch(g: G, scene: Scene): void {
   orders.ground(g, scene)
 
   const brightPorts = mode?.aim === 'place' && (mode.placing.kind === 'belt' || hasPorts(mode.placing.kind))
+  const briars = briarsOf(known, onScreen)
+  shadeBriars(g, briars)
   for (const { entity, at } of tall) {
     const stats = kindOf(entity.kind)
     if (stats.shape === 'body') shadow(g, at.x, at.y * SLANT, stats.girth ?? stats.radius)
@@ -158,7 +161,9 @@ export function drawMatch(g: G, scene: Scene): void {
     if (entity.hasted) ring(g, at, stats.radius + 3, '#ff9d3c')
     if (entity.barrier) ring(g, at, stats.radius + 6, '#bfe3ff')
   }
+  let behind = 0
   for (const { entity, at } of tall) {
+    while (behind < briars.length && briars[behind]!.y <= at.y) briars[behind++]!.paint(g)
     const stats = kindOf(entity.kind)
     if (stats.shape === 'building') {
       paintBuilding(g, scene, entity, at, time)
@@ -180,6 +185,8 @@ export function drawMatch(g: G, scene: Scene): void {
     }
     if (nod) g.restore()
   }
+
+  for (const briar of briars.slice(behind)) briar.paint(g)
 
   drawChestMarks(g, known, scene.viewAt, now)
   drawFlying(g, scene)
@@ -558,6 +565,7 @@ export function drawMinimap(g: G, scene: Scene): void {
   g.drawImage(fog.canvas, 0, 0, width, height)
   // bright over the fog, and only as big as what's been seen of it
   for (const node of map.nodes) drawNodeMark(g, node.kind, node.x * map.tile * scale, node.y * map.tile * scale, node.w * map.tile * scale, node.h * map.tile * scale)
+  drawThornsOnMinimap(g, known, scale)
   for (const thing of [...view.remembered, ...view.entities]) {
     const stats = kindOf(thing.kind)
     g.fillStyle = sideLook(thing.team).color

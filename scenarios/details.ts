@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { createCamera, lookAt, toScreen, useMap } from '../src/client/camera.ts'
 import { createControls } from '../src/client/controls.ts'
-import { boostsOf, campWorth, groundSays, matchupsOf, mayRemove, numbersOf, patchOf, spotAt, strongFrom, userOf, whyItStays, type Rival } from '../src/client/details.ts'
+import { boostsOf, groundSays, guardsWorth, matchupsOf, mayRemove, numbersOf, patchOf, spotAt, strongFrom, userOf, whyItStays, type Rival } from '../src/client/details.ts'
 import { bodyRole } from '../src/client/look.ts'
 import { createMotion } from '../src/client/motion.ts'
 import { createSelection } from '../src/client/selection.ts'
@@ -190,7 +190,7 @@ export const details: Scenarios = {
       near(`${kind} XP`, it.world.teams[0].xp - before.xp, worth.xp, 1e-6)
       near(`${kind} gold`, it.player().gold - before.gold, worth.gold, 1e-6)
     }
-    const camp = campWorth('beasts3')
+    const camp = guardsWorth(CAMPS.beasts3)
     near('a Camp is all of its monsters', camp.xp, CAMPS.beasts3.length * worthOf('beast').xp, 1e-9)
     const it = yard([person(0), person(0), person(1)])
     it.world.bigMonster.fallen = 2

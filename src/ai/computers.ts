@@ -15,6 +15,7 @@ import { useArmyAbilities } from './army-abilities.ts'
 import { atlasOf } from './atlas.ts'
 import { buildBase, buyAtShop, buyTalents, buyUpgrades, trainBuilders, trainUnits } from './base.ts'
 import { commandBuilders } from './builders.ts'
+import { learnGates } from './gates.ts'
 import { createMind, createTeamMind, lookAround, type Mind, type TeamMind } from './mind.ts'
 import { answerRequests } from './requests.ts'
 import { AI, DIFFICULTY } from './tuning.ts'
@@ -120,6 +121,7 @@ export function withComputers(
     const { role } = known.me
     // whatever it thinks of, only its Role's is sent
     const look = lookAround(mind, known, atlas, (order) => { if (!whyNotYours(role, order)) match.send(id, order) })
+    learnGates(look)
     if (players[id]!.ai || awayFor(id) >= ticks(AI.takeover.talentsAfter)) buyTalents(look)
     // before it spends anything itself
     answerRequests(look)

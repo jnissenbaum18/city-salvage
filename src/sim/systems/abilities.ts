@@ -188,7 +188,7 @@ function useMade(world: World, player: Player, champion: Body, ability: MadeKind
 
 function jump(world: World, champion: Body, along: (length: number) => Point, furthest: number): void {
   const { radius } = bodyOf(champion.kind)
-  // over rocks, but never over a mountain or a river
+  // over rocks, but never over a mountain, a river or thorns
   for (let length = Math.min(furthest, clearFlight(world.map, champion, along(furthest))); length > 10; length -= DASH_STEP) {
     const to = along(length)
     if (!canStand(footingFor(world, champion), to, radius)) continue
@@ -322,7 +322,7 @@ function pushAll(world: World, pushes: ReadonlyMap<Body, Point>): void {
   for (const [body, { x, y }] of pushes) {
     const far = Math.hypot(x, y)
     const { radius } = bodyOf(body.kind)
-    for (let length = Math.min(far, clearFlight(world.map, body, { x: body.x + x, y: body.y + y })); length > 1; length -= PUSH_STEP) {
+    for (let length = Math.min(far, clearFlight(world.map, body, { x: body.x + x, y: body.y + y }, body.team === null)); length > 1; length -= PUSH_STEP) {
       const to = { x: body.x + (x / far) * length, y: body.y + (y / far) * length }
       if (!canStand(footingFor(world, body), to, radius)) continue
       snap(world.map, to)

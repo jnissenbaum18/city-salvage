@@ -1,7 +1,7 @@
 // What's worth knowing of something you clicked, worked out from the View: how strong it is, what makes it so, what beats it, and what it pays.
 
 import { TICKS_PER_SECOND, type Point } from '../sim/basics.ts'
-import { CAMPS } from '../sim/content/camps.ts'
+import { CAMPS, GATE_GUARDS } from '../sim/content/camps.ts'
 import { FORMATIONS } from '../sim/content/formations.ts'
 import { countOf, ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { againstKind, BODY_KINDS, BUILDING_KINDS, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from '../sim/content/kinds.ts'
@@ -143,21 +143,29 @@ export function userOf(node: NodeKind): { kind: BuildingKind; item: Item | null 
 }
 
 /** Something of the ground that was clicked, and the tile it was clicked on. A Camp's is its middle. */
-export type Spot = { tile: number; is: Land['is'] }
-export const isCamp = (is: Land['is']): is is Camp['kind'] => Object.hasOwn(CAMPS, is)
+export type Spot = { tile: number; is: Land['is'] | 'thorns' }
+export const isCamp = (is: Spot['is']): is is Camp['kind'] => Object.hasOwn(CAMPS, is)
 
-export const GROUND_NAMES: Readonly<Record<NodeKind | Barrier, string>> = { gold: 'Gold vein', rock: 'Rock', forest: 'Forest', iron: 'Iron ore', coal: 'Coal', rocks: 'Boulders', mountain: 'Mountain', river: 'River' }
+export const GROUND_NAMES: Readonly<Record<NodeKind | Barrier, string>> = { gold: 'Gold vein', rock: 'Rock', forest: 'Forest', iron: 'Iron ore', coal: 'Coal', rocks: 'Boulders', mountain: 'Mountain', river: 'River', thorns: 'Thorns' }
 
 export const BARRIER_SAYS: Readonly<Record<Barrier, string>> = {
   rocks: 'In the way. Nobody can use or clear them',
   mountain: 'Nobody gets over it, or sees past it',
   river: 'Nobody gets over it, except at a crossing. Shots do',
+  thorns: 'Nobody gets through while its guards live. After that it stays open',
+}
+
+/** Who guards a Camp or a crossing: `1 Brute and 2 Beasts`. */
+export function guardsSay(members: readonly BodyKind[]): string {
+  const counts = [...new Set(members)].map((kind) => ({ kind, count: members.filter((it) => it === kind).length }))
+  return counts.map(({ kind, count }) => `${count} ${kindOf(kind).name}${count > 1 ? 's' : ''}`).join(' and ')
 }
 
 /** What a patch of ground is, for pointing at it. The rest is a click away. A Camp's monsters speak for themselves. */
 export function groundSays(is: Spot['is']): { name: string; lines: string[] } | null {
   if (isCamp(is)) return null
   const name = GROUND_NAMES[is]
+  if (is === 'thorns') return { name, lines: [guardsSay(GATE_GUARDS), BARRIER_SAYS.thorns] }
   if (isBarrier(is)) return { name, lines: [BARRIER_SAYS[is]] }
   const { kind, item } = userOf(is)
   return { name, lines: [`Build ${/^[AEIOU]/.test(buildingOf(kind).name) ? 'an' : 'a'} ${buildingOf(kind).name} ${buildingOf(kind).beside ? 'beside' : 'on'} it to get ${item ? ITEM_NAMES[item] : 'gold'}`] }
@@ -198,8 +206,8 @@ export function patchOf(map: GameMap, { tile, is }: Spot): ReadonlySet<number> {
   return found
 }
 
-/** What clearing a Camp pays your Team. */
-export function campWorth(camp: Camp['kind']): Worth {
-  const each = CAMPS[camp].map(worthOf)
+/** What beating these guards pays your Team. */
+export function guardsWorth(members: readonly BodyKind[]): Worth {
+  const each = members.map(worthOf)
   return { gold: each.reduce((sum, { gold }) => sum + gold, 0), xp: each.reduce((sum, { xp }) => sum + xp, 0) }
 }

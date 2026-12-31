@@ -1,4 +1,4 @@
-// Where a body can stand, and the nearest place to a point that it can. Rocks, mountains, rivers, Nodes and buildings are solid.
+// Where a body can stand, and the nearest place to a point that it can. Rocks, mountains, rivers, thorns, Nodes and buildings are solid.
 
 import { distance, type Area, type Point } from '../basics.ts'
 import { worldSize, type Grid } from '../map/shape.ts'
@@ -31,7 +31,7 @@ export const tileCentre = (grid: Grid, tile: number): Point => ({
 /** `buildings` are the ones standing on it besides the Cores, whose places are part of the map. */
 export function createTerrain(map: GameMap, buildings: readonly Area[] = []): Terrain {
   const solid = new Uint8Array(tileCount(map))
-  for (const areas of [map.rocks, map.mountains, map.rivers, map.nodes, map.cores, buildings])
+  for (const areas of [map.rocks, map.mountains, map.rivers, map.thorns, map.nodes, map.cores, buildings])
     for (const { x, y, w, h } of areas) {
       const [left, right] = [Math.max(0, x), Math.min(map.width, x + w)]
       if (left >= right) continue

@@ -8,6 +8,7 @@ import { levelsFor } from '../sim/shared/levels.ts'
 import { takesRelics } from '../sim/shared/roles.ts'
 import type { Seen, SeenRelic } from '../sim/view.ts'
 import { fromHome } from './atlas.ts'
+import { byGuards, canGetTo } from './gates.ts'
 import { isChampion } from './heroes.ts'
 import { populationOf, staysHome, type Look } from './mind.ts'
 import { AI } from './tuning.ts'
@@ -92,6 +93,7 @@ function worthGoing(look: Look, champion: Seen): SeenRelic | null {
     if ((mind.team.relicsLeft.get(relic.id) ?? 0) > seconds) continue
     // the other side's weak one is theirs to fetch
     if (relic.kind === 'weak' && (relic.x - middle) * atlas.forward > 0) continue
+    if (!canGetTo(look, relic) || byGuards(look, relic)) continue
     if (!hasPlace(relic, view.you.gear.length, view.you.relics)) continue
     // the big monster is no fight for one
     if (view.entities.some((it) => it.kind === 'bigMonster' && distance(it, relic) < RULES.around)) continue

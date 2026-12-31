@@ -23,6 +23,8 @@ export type Relief = {
   homeOf: Uint8Array
   /** The first Team's. The other's are the same turned half round. */
   crossings: Crossing[]
+  /** By tile: 1 where a crossing is shut while its guards live. The first Team's only. */
+  shut: Uint8Array
 }
 
 /** Null when it came out wrong, and has to be tried again. */
@@ -117,9 +119,10 @@ export function makeRelief(random: Random, { width, height }: Pick<Grid, 'width'
   if (beyond < ridges.beyond.fewest) return null
 
   smooth(ground, width, height)
-  const homeOf = homes(ground, width, height, core, crossings)
+  const shut = shutBy(width, height, crossings)
+  const homeOf = homes(ground, width, height, core, shut)
   if (!homeOf || !fillPockets(ground, width, height, core, plan.pocket)) return null
-  return { ground, homeOf, crossings }
+  return { ground, homeOf, crossings, shut }
 }
 
 /** A curve that never strays further than 1 from nought. */
@@ -201,16 +204,21 @@ function flood(ground: Uint8Array, width: number, height: number, from: number, 
   return reached
 }
 
-/** Whose side of its line every tile is on. Null if a line has another way through than its crossings. */
-function homes(ground: Uint8Array, width: number, height: number, core: Point, crossings: readonly Crossing[]): Uint8Array | null {
-  const last = ground.length - 1
-  const shut = new Uint8Array(ground.length)
+/** A strip straight along the line at every crossing, and a little into what's on both sides of it. */
+function shutBy(width: number, height: number, crossings: readonly Crossing[]): Uint8Array {
+  const shut = new Uint8Array(width * height)
   for (const { x, y, along, wide } of crossings)
     for (let ty = Math.max(0, Math.floor(y - wide)); ty <= Math.min(height - 1, y + wide); ty++)
       for (let tx = Math.max(0, Math.floor(x - wide)); tx <= Math.min(width - 1, x + wide); tx++) {
         const [dx, dy] = [tx + 0.5 - x, ty + 0.5 - y]
         if (Math.abs(dx * along.x + dy * along.y) <= wide / 2 + 2 && Math.abs(dy * along.x - dx * along.y) <= 1.5) shut[ty * width + tx] = 1
       }
+  return shut
+}
+
+/** Whose side of its line every tile is on. Null if a line has another way through than its crossings. */
+function homes(ground: Uint8Array, width: number, height: number, core: Point, shut: Uint8Array): Uint8Array | null {
+  const last = ground.length - 1
   const reached = flood(ground, width, height, Math.floor(core.y) * width + Math.floor(core.x), (tile) => shut[tile] === 1)
   if (reached[last - (Math.floor(core.y) * width + Math.floor(core.x))] || reached[Math.floor(height / 2) * width + Math.floor(width / 2)]) return null
   const homeOf = new Uint8Array(ground.length)

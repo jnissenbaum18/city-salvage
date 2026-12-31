@@ -21,6 +21,8 @@ import { heroes } from './heroes.ts'
 import { demigods } from './demigods.ts'
 import { hosting } from './hosting.ts'
 import { leaks } from './leaks.ts'
+import { aiGates } from './ai-gates.ts'
+import { gates } from './gates.ts'
 import { fairness } from './fairness.ts'
 import { lobby } from './lobby.ts'
 import { map } from './map.ts'
@@ -45,7 +47,7 @@ import { waves } from './waves.ts'
 const only = process.argv[2]
 let passed = 0
 let failed = 0
-for (const [group, scenarios] of Object.entries({ Lobby: lobby, Map: map, Movement: movement, 'Solid ground': terrain, 'Rivers and mountains': rivers, Vision: vision, 'Black map': explored, Combat: combat, 'Starting army': starting, Rewards: rewards, Economy: economy, Building: building, Factory: factory, Works: works, Chains: chains, Carried: carried, Content: content, Army: army, Formations: formations, Heroes: heroes, Demigods: demigods, Shop: shop, Relics: relics, Finds: finds, Requests: requests, Roles: roles, 'Battle skills': armyAbilities, Upgrades: upgrades, Waves: waves, AI: ai, Fairness: fairness, 'PvP guard': leaks, Network: network, Sharing: sharing, Hosting: hosting, Client: client, Sounds: sounds, Details: details, 'Dev mode': dev, Boundaries: boundaries })) {
+for (const [group, scenarios] of Object.entries({ Lobby: lobby, Map: map, Movement: movement, 'Solid ground': terrain, 'Rivers and mountains': rivers, 'Guarded crossings': gates, Vision: vision, 'Black map': explored, Combat: combat, 'Starting army': starting, Rewards: rewards, Economy: economy, Building: building, Factory: factory, Works: works, Chains: chains, Carried: carried, Content: content, Army: army, Formations: formations, Heroes: heroes, Demigods: demigods, Shop: shop, Relics: relics, Finds: finds, Requests: requests, Roles: roles, 'Battle skills': armyAbilities, Upgrades: upgrades, Waves: waves, AI: ai, 'Computers and crossings': aiGates, Fairness: fairness, 'PvP guard': leaks, Network: network, Sharing: sharing, Hosting: hosting, Client: client, Sounds: sounds, Details: details, 'Dev mode': dev, Boundaries: boundaries })) {
   if (only && !group.includes(only)) continue
   console.log(`\n${group}`)
   for (const [name, play] of Object.entries(scenarios)) {

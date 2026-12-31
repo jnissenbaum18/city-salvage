@@ -35,7 +35,7 @@ export type Site = {
 
 const NODE_NAMES: Readonly<Record<MapNode['kind'], string>> = { gold: 'a gold vein', rock: 'rock', forest: 'a forest', iron: 'iron', coal: 'coal' }
 
-const IN_THE_WAY: Readonly<Record<Barrier, string>> = { rocks: 'Rocks are in the way', mountain: 'Nothing can be built on a mountain', river: 'Nothing can be built on a river' }
+const IN_THE_WAY: Readonly<Record<Barrier, string>> = { rocks: 'Rocks are in the way', mountain: 'Nothing can be built on a mountain', river: 'Nothing can be built on a river', thorns: 'Thorns are in the way' }
 
 const withA = (name: string, starts = false): string => `${starts ? 'A' : 'a'}${/^[AEIOU]/.test(name) ? 'n' : ''} ${name}`
 

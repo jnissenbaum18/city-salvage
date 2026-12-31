@@ -2,14 +2,15 @@
 
 import { distance, type Point } from '../sim/basics.ts'
 import { areaCentre, worldSize } from '../sim/map/shape.ts'
+import { byGuards, mightGetTo } from './gates.ts'
 import { staysHome, type Look } from './mind.ts'
 import { AI } from './tuning.ts'
 
 const SAME = 1e-6
 const RULES = AI.explore
 
-/** The best place to go and look, or null once its side is known. Teammates look in different places. */
-export function placeToLook(look: Look, from: Point): Point | null {
+/** The best place to go and look, or null once its side is known. Teammates look in different places. Those near `first` come first, which is home unless it says otherwise. */
+export function placeToLook(look: Look, from: Point, first: Point = look.atlas.core): Point | null {
   // whoever builds the base has enough to do, but somebody else may never go and find what it needs
   const builds = staysHome(look)
   if (builds && knowsHome(look)) return null
@@ -32,8 +33,8 @@ export function placeToLook(look: Look, from: Point): Point | null {
     const at = { x: ((area.left + area.right) / 2) * map.tile, y: ((area.top + area.bottom) / 2) * map.tile }
     if (hopeless.has(square) || (at.x - middle) * atlas.forward > middle * RULES.past) continue
     if (builds && distance(at, atlas.core) > RULES.byBuilder) continue
-    if (seen(look, area) >= RULES.enough) continue
-    let score = distance(at, from) + distance(at, atlas.core) * RULES.homeFirst
+    if (seen(look, area) >= RULES.enough || !mightGetTo(look, at) || byGuards(look, at)) continue
+    let score = distance(at, from) + distance(at, first) * RULES.homeFirst
     if (mates.some((mate) => distance(mate, at) < RULES.apart)) score += RULES.crowded
     if (score > bestScore + SAME || (best && score >= bestScore - SAME && atlas.before(at, best.at) >= 0)) continue
     best = { square, at }

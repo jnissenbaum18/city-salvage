@@ -2,7 +2,7 @@
 //
 //   public        Levels, Team levels, talents, Champion deaths
 //   once seen     the ground: Nodes, rocks and Camp places, by tile
-//   by sight      whatever stands or moves, how built it is, what's on a Belt or the ground, and Relics and finds, which stay as last seen
+//   by sight      whatever stands or moves, how built it is, what's on a Belt or the ground, and thorns, Relics and finds, which stay as last seen
 //   the Team's    its store of goods, what its Players ask each other for, what's inside its buildings, and its Players' Gear (which the other Team sees on a Champion in sight)
 //   the Player's  gold, XP, inventory, population, Rally points, what removing a building gives back, where they're going,
 //                 and their army's upgrades (which everyone sees on a Unit in sight)
@@ -219,6 +219,8 @@ export type View = {
   explored: number[]
   /** What lies on the ground it has explored, in the order of the tiles. The same list until there's more. */
   land: readonly Land[]
+  /** The tiles, in order, where your Team last saw thorns. The same list until that changes: nobody is told that a crossing opened out of its sight. */
+  thorns: readonly number[]
 }
 
 /** To whole pixels, halves away from the middle: a plain round goes one way, and would favor a Team by a pixel. */
@@ -362,6 +364,7 @@ export function viewFor(world: World, id: PlayerId): View {
     visible: tilesSet(team.visible),
     explored: tilesSet(team.explored),
     land: team.land,
+    thorns: team.thorns,
   }
 }
 
