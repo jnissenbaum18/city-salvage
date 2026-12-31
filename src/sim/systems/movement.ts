@@ -187,14 +187,17 @@ function pushApart(world: World, bodies: readonly Body[], radii: readonly number
     if (away >= room) continue
     const ux = away > 0.01 ? dx / away : apart(world, a, b)
     const uy = away > 0.01 ? dy / away : 0
-    const forA = blockedBy(a, b, world.tick) ? 1 : blockedBy(b, a, world.tick) ? 0 : (rb * rb) / (ra * ra + rb * rb)
+    const share = (rb * rb) / (ra * ra + rb * rb)
+    // whoever is blocked gives way no faster than it would have, or it's pressed into the friends behind it
+    const forA = blockedBy(b, a, world.tick) ? 0 : share
+    const forB = blockedBy(a, b, world.tick) ? 0 : 1 - share
     const aside = sideways ? TUNING.pushSideways : 0
     const x = (room - away) * (ux + uy * aside)
     const y = (room - away) * (uy - ux * aside)
     px[i]! -= x * forA
     py[i]! -= y * forA
-    px[j]! += x * (1 - forA)
-    py[j]! += y * (1 - forA)
+    px[j]! += x * forB
+    py[j]! += y * forB
   }
   bodies.forEach((body, i) => {
     const x = px[i]!

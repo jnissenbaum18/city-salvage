@@ -209,6 +209,8 @@ export const army: Scenarios = {
         match.send(blue, { ...line, units: going })
         match.tick()
         units.forEach(({ task }, n) => {
+          // one that stands there already is done at once
+          if (task.do === 'idle' && away(units[n]!, again.standing[n]!.at) < 8) return
           check('sent', task.do === line.type)
           if (task.do === 'move' || task.do === 'attackMove') same(`map ${seed}, line ${i}, ${units[n]!.kind}`, [task.to, task.facing], [again.standing[n]!.at, again.facing])
         })

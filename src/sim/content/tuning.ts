@@ -11,7 +11,7 @@ export const TUNING = {
   /** ...and this far along the other axis, by its place in the Team. Mirrored for the second Team. */
   spawnAside: [-40, -100, 20, -160, 80],
   /** One army for a Team, whatever its size (shared/starting.ts). In rows: the front one is this far ahead of the Core, and this wide. */
-  startingArmy: { units: [{ kind: 'grunt', count: 6 }, { kind: 'archer', count: 4 }] satisfies readonly { kind: BodyKind; count: number }[], ahead: 230, aside: -40, wide: 220 },
+  startingArmy: { units: [{ kind: 'grunt', count: 6 }, { kind: 'archer', count: 4 }] satisfies readonly { kind: BodyKind; count: number }[], ahead: 250, aside: -40, wide: 220 },
   /** For each Player after the first, the Core has this much more health. */
   coreForEachTeammate: 0.2,
 

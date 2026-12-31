@@ -144,8 +144,8 @@ export const economy: Scenarios = {
     const it = yard()
     giveXp(it.world, 0, BLUE, 870)
     const hero = champion(it.world, 0)
-    near('health', hero.maxHealth, 620 * 1.08, 1e-6)
-    near('and it has it', hero.health, 620 * 1.08, 1e-6)
+    near('health', hero.maxHealth, BODIES.champion.health * 1.08, 1e-6)
+    near('and it has it', hero.health, BODIES.champion.health * 1.08, 1e-6)
     near('damage', damageOf(it.world, hero), 24 * 1.07, 1e-6)
   },
 
@@ -153,7 +153,7 @@ export const economy: Scenarios = {
     const it = yard()
     const hero = champion(it.world, 0)
     it.learn(0, 'brawler', 'sharpshooter')
-    near('health', maxHealthOf(it.world, hero), 620 * 1.2, 1e-6)
+    near('health', maxHealthOf(it.world, hero), BODIES.champion.health * 1.2, 1e-6)
     near('reach', reachOf(it.world, hero), 62 + 85, 1e-6)
     near('damage', damageOf(it.world, hero), 24 * 1.1, 1e-6)
   },

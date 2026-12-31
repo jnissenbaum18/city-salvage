@@ -28,7 +28,7 @@ export type FormationEffects = {
 }
 
 export const FORMATIONS = {
-  wide: { spacing: { space: 12, deep: 16, behind: 80, widest: 70, wide: 2.2 }, effects: { shootersRate: 1.15 } },
+  wide: { spacing: { space: 12, deep: 16, behind: 75, widest: 70, wide: 2.2 }, effects: { shootersRate: 1.15 } },
   tight: { spacing: { space: 5, deep: 8, behind: 45, widest: 5, wide: 1.2 }, effects: { takesClose: 0.8, takesAfar: 0.8, speed: 0.75 } },
   loose: { spacing: { space: 30, deep: 34, behind: 85, widest: 70, wide: 1.6 }, effects: { speed: 1.1, takesClose: 1.15 } },
 } as const satisfies Record<FormationKind, { spacing: Spacing; effects: FormationEffects }>

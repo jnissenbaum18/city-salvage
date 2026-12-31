@@ -97,10 +97,16 @@ export const ai: Scenarios = {
   'it builds, runs a stone and a plank line, and trains, on several maps': () => {
     for (let seed = 1; seed <= 4; seed++) {
       const world = createWorld(seed, [bot(0), bot(1)])
-      play(world, undefined, seed).run(420)
+      const { run } = play(world, undefined, seed)
+      // whatever was ever up counts: a fight may have taken it down again
+      const built = new Set<string>()
+      for (let i = 0; i < 42; i++) {
+        run(10)
+        for (const it of world.entities.values()) if (it.shape === 'building' && it.built >= 1) built.add(`${it.team} ${it.kind}`)
+      }
       for (const team of TEAMS) {
         for (const kind of ['goldMine', 'barracks', 'quarry', 'masonry', 'lumberCamp', 'sawmill', 'tower'] as const)
-          check(`map ${seed}, Team ${team}: a ${kind}`, count(world, team, kind) > 0)
+          check(`map ${seed}, Team ${team}: a ${kind}`, built.has(`${team} ${kind}`))
         const player = world.players.get(team as number as PlayerId)!
         check(`map ${seed}, Team ${team}: made items`, player.stats.made > 80)
         check(`map ${seed}, Team ${team}: trained`, player.stats.trained > 8)
@@ -158,9 +164,9 @@ export const ai: Scenarios = {
     const world = createWorld(3, [bot(0), bot(1)])
     const me = world.players.get(0 as PlayerId)!
     const [first, second] = GEAR[SUGGESTED[me.hero][0]!].from
-    // a middle one that's no part of what it's after, so neither part of the next one has a place
-    const other = SHOP_GEAR.find((id) => GEAR[id].tier === 'middle' && id !== first && id !== second)!
-    me.gear = (['weakRelic', 'weakRelic', first, other] as GearId[]).map((gear) => ({ gear, paid: 0 }))
+    // two middle ones that go into nothing it's after, so nothing makes a place for the next one
+    const others = SHOP_GEAR.filter((id) => GEAR[id].tier === 'middle' && id !== first && id !== second).slice(0, 2)
+    me.gear = (['weakRelic', 'weakRelic', ...others] as GearId[]).map((gear) => ({ gear, paid: 0 }))
     me.gold = 1000
     const { run } = play(world, undefined, 3)
     run(20)
@@ -168,7 +174,7 @@ export const ai: Scenarios = {
     check(`one sold: ${now.join()}`, now.filter((it) => it === 'weakRelic').length < 2 && now.length >= 3)
   },
 
-  'with no place left for only the last part, it buys that along with its piece and sells nothing': () => {
+  'with a part of its next piece in hand it needs no other place, and sells nothing': () => {
     const world = createWorld(3, [bot(0), bot(1)])
     const me = world.players.get(0 as PlayerId)!
     const [first, second] = GEAR[SUGGESTED[me.hero][0]!].from
@@ -254,7 +260,7 @@ export const ai: Scenarios = {
 
   'and build their bases mirrored: everything with Ports faces as its Team does': () => {
     // a map where they build an Archer Tower, and a line that crosses another
-    const { world } = playThreeEach(2)
+    const { world } = playThreeEach(4)
     const { width, height } = worldSize(world.map)
     const built = (team: TeamId): string[] =>
       [...world.entities.values()].flatMap((e) => {
