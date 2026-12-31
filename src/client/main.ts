@@ -25,6 +25,7 @@ import { tipped } from './tips.ts'
 import { createMenu } from './menu.ts'
 import { createPopover } from './popover.ts'
 import { createMapTips } from './map-tips.ts'
+import { createHeroPictures, loadHeroPictures } from './hero-pictures.ts'
 import { createMotion } from './motion.ts'
 import { sword, useCursors } from './order-options/cursors.ts'
 import { askedFor, createOrderMarks } from './order-options/index.ts'
@@ -83,9 +84,11 @@ let known: Known | null = null
 const send = (message: ToServer): void => {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
 }
+void loadHeroPictures()
 const sharing = createSharing(find('menu'), find('link-news'), room, send)
 const updateLobby = createLobbyScreen(lobbyBox, send, sharing.inLobby)
 const effects = createEffects()
+const heroes = createHeroPictures()
 const selection = createSelection()
 const controls = createControls({
   known: () => known,
@@ -159,6 +162,7 @@ function connect(): void {
         }
       }
       effects.add(state.view?.events ?? [], viewAt)
+      heroes.notice(state.view, viewAt)
       effects.noticeUpgrades(state.view, viewAt)
       effects.noticeAlarms(state.view?.events ?? [], viewAt)
       hear(state.view, (at) => {
@@ -330,7 +334,7 @@ function frame(now: number): void {
   const pointed = mode ? (mode.aim === 'attackMove' ? sword() : '') : orders.style().cursor(meaning)
   if (pointed !== cursor) canvas.style.cursor = cursor = pointed
   const scene: Scene = {
-    known, viewAt, land, fog, backdrop, camera, motion, effects, selection, now,
+    known, viewAt, land, fog, backdrop, camera, motion, effects, heroes, selection, now,
     mode: controls.mode(),
     orders,
     formed: controls.formed(),
