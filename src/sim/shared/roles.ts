@@ -24,6 +24,7 @@ const RULES: Readonly<Record<Order['type'], Rule>> = {
   buyGear: { by: ['hero'], does: 'buy items' },
   sellGear: { by: ['hero'], does: 'sell items' },
   pressGear: { by: ['hero'], does: 'use items' },
+  open: { by: ['hero'], does: 'open chests' },
 
   upgrade: { by: ['army'], does: 'upgrade Units' },
   formation: { by: ['army'], does: 'change formations' },

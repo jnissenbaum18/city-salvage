@@ -1,4 +1,4 @@
-// Relics: the weak ones in two Camps, the strong one from the middle, grabbing, carrying, and what they do.
+// Relics: the weak ones in two Camps, the strong one from the middle, opening their chests, carrying, and what they do.
 
 import { withComputers } from '../src/ai/computers.ts'
 import { distance, TEAMS, ticks, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
@@ -31,6 +31,8 @@ function playing(world: World = openWorld()) {
     player: (id: number) => world.players.get(id as PlayerId)!,
     run: (seconds: number): void => { for (let i = 0; i < ticks(seconds); i++) match.tick() },
     order: (id: number, order: Order): void => match.send(id as PlayerId, order),
+    /** Told to open the one that lies there, by a right-click. It has to have been seen. */
+    open(id: number): void { match.send(id as PlayerId, { type: 'open', target: world.relics[0]!.id }) },
     kill(id: number): void {
       world.hits.push({ victim: champion(world, id).id, amount: 1e9, team: null, player: null, by: champion(world, id).id, byKind: 'champion' })
       match.tick()
@@ -46,8 +48,14 @@ function standing(kind: 'weak' | 'strong', at: Point = MIDDLE, players = [person
     put(champion(it.world, id), { x: MIDDLE.x, y: 150 + id * 60 })
   }
   const relic = putRelic(it.world, kind, at)
+  // both Teams know of it
+  for (const team of TEAMS) it.world.teams[team].knownRelics.set(relic.id, { x: at.x, y: at.y, kind, guarded: false })
   return { ...it, relic }
 }
+
+/** Long enough to have opened one that it's beside, and a tick to begin. */
+const OPENING = RELICS.opens + 0.1
+const texts = (it: { player(id: number): { told: { text: string }[] } }, id = 0): string[] => it.player(id).told.map(({ text }) => text)
 
 const fell = (world: World): void => {
   const { id } = world.bigMonster
@@ -104,11 +112,16 @@ export const relics: Scenarios = {
     theirs.readyAt = Infinity
     for (const unit of [...world.entities.values()]) if (unit.shape === 'body' && unit.team !== null && bodyOf(unit.kind).role === 'army') world.entities.delete(unit.id)
     put(theirs, relic)
-    it.run(2)
-    same('nobody takes it from under its monsters', [world.relics.length, it.player(theirs.owner!).gear], [2, []])
+    it.run(0.1)
+    it.order(theirs.owner!, { type: 'open', target: relic.id })
+    it.run(OPENING)
+    check('told why', texts(it, theirs.owner!).includes('Clear its Camp first'))
+    same('nobody opens it among its monsters', [world.relics.length, it.player(theirs.owner!).gear], [2, []])
     for (const id of camp.monsters) world.entities.delete(id)
-    it.run(1.5)
-    same('taken by the other side', [world.relics.length, it.player(theirs.owner!).gear.map(({ gear }) => gear)], [1, ['weakRelic']])
+    it.run(0.5)
+    it.order(theirs.owner!, { type: 'open', target: relic.id })
+    it.run(OPENING)
+    same('opened by the other side', [world.relics.length, it.player(theirs.owner!).gear.map(({ gear }) => gear)], [1, ['weakRelic']])
     put(theirs, { x: MIDDLE.x, y: 60 })
     it.run(TUNING.monsters.campBack + 2)
     check('the Camp is back', camp.monsters.some((id) => world.entities.has(id)))
@@ -167,95 +180,233 @@ export const relics: Scenarios = {
     same('no second', it.world.relics.length, 1)
   },
 
-  'a Champion that stands still on one for a second has it': () => {
+  'a right-click sends the Champion to the chest, and it opens it for 3 seconds': () => {
     for (const kind of ['weak', 'strong'] as const) {
       const it = standing(kind)
-      put(champion(it.world, 0), { x: MIDDLE.x + RELICS.reach - 2, y: MIDDLE.y })
-      it.run(RELICS.grab)
+      const me = champion(it.world, 0)
+      put(me, { x: MIDDLE.x - 200, y: MIDDLE.y })
+      it.open(0)
+      for (let i = 0; i < ticks(5) && !it.relic.opening; i++) it.match.tick()
+      check('in reach', distance(me, it.relic) <= RELICS.reach && it.relic.opening?.by === me.id)
+      it.run(RELICS.opens - 0.05)
       same('not yet', it.world.relics.length, 1)
-      it.match.tick()
-      same('grabbed', [it.world.relics.length, it.player(0).gear.length, it.player(0).relics], [0, kind === 'weak' ? 1 : 0, kind === 'strong' ? 1 : 0])
-      const far = standing(kind)
-      put(champion(far.world, 0), { x: MIDDLE.x + RELICS.reach + 2, y: MIDDLE.y })
-      far.run(3)
-      same('not from beside it', far.world.relics.length, 1)
+      it.run(0.1)
+      same('opened', [it.world.relics.length, it.player(0).gear.length, it.player(0).relics], [0, kind === 'weak' ? 1 : 0, kind === 'strong' ? 1 : 0])
+      same('and it stays there', me.task, { do: 'idle' })
     }
   },
 
-  'moving, a push and a stun start it over, and damage does not': () => {
-    const after = (what: (it: ReturnType<typeof standing>) => void): number => {
+  'standing on a chest does nothing': () => {
+    for (const kind of ['weak', 'strong'] as const) {
+      const it = standing(kind)
+      put(champion(it.world, 0), MIDDLE)
+      it.run(5)
+      same('still shut', [it.world.relics.length, it.relic.opening], [1, null])
+    }
+  },
+
+  'losing health to anyone, a stun, a push, an ability and any other Order cancel it, and it has to be told again': () => {
+    const [bolt, monster] = [{ x: MIDDLE.x + 200, y: MIDDLE.y }, { x: MIDDLE.x + 90, y: MIDDLE.y }]
+    const ways: Record<string, (it: ReturnType<typeof standing>) => void> = {
+      'a hit': (it) => { it.world.hits.push({ victim: champion(it.world, 0).id, amount: 1, team: 1, player: RED, by: champion(it.world, 1).id, byKind: 'champion' }) },
+      'a monster': (it) => {
+        const beast = addBody(it.world, 'brute', null, null, monster)
+        beast.hitAt = it.world.tick
+        beast.hitBy = champion(it.world, 0).id
+        it.run(1.5)
+      },
+      'a stun': (it) => { champion(it.world, 0).stunUntil = it.world.tick + 3 },
+      'a push': (it) => {
+        // with its damage taken by a barrier, so that it's the push alone
+        Object.assign(champion(it.world, 0), { barrier: 1e6, barrierUntil: Infinity })
+        it.player(1).abilities.q = 'charge'
+        put(champion(it.world, 1), { x: MIDDLE.x + 130, y: MIDDLE.y })
+        it.order(1, { type: 'cast', slot: 'q', to: MIDDLE })
+      },
+      'an ability': (it) => {
+        it.player(0).abilities.q = 'bolt'
+        it.order(0, { type: 'cast', slot: 'q', to: bolt })
+      },
+      'a dash': (it) => {
+        it.player(0).abilities.q = 'dash'
+        it.order(0, { type: 'cast', slot: 'q', to: bolt })
+      },
+      'walking': (it) => it.order(0, { type: 'move', to: { x: MIDDLE.x + 8, y: MIDDLE.y } }),
+      'stop': (it) => it.order(0, { type: 'stop' }),
+      'hold': (it) => it.order(0, { type: 'hold' }),
+      'an attack': (it) => it.order(0, { type: 'attackMove', to: bolt }),
+      'leaving the match': (it) => it.match.setConnected(BLUE, false),
+    }
+    for (const [name, what] of Object.entries(ways)) {
+      const it = standing('strong')
+      put(champion(it.world, 0), MIDDLE)
+      it.open(0)
+      it.run(RELICS.opens * 0.7)
+      check(`${name}: it had begun`, it.relic.opening !== null)
+      what(it)
+      it.match.tick()
+      same(`${name}: cancelled`, it.relic.opening, null)
+      it.run(OPENING + 1)
+      same(`${name}: and not by itself again`, [it.world.relics.length, it.relic.opening], [1, null])
+    }
+    const it = standing('strong')
+    put(champion(it.world, 0), MIDDLE)
+    it.open(0)
+    it.run(RELICS.opens * 0.7)
+    ways['a hit']!(it)
+    it.match.tick()
+    check('it says so', texts(it).includes('Interrupted: right-click the chest to start again'))
+    it.open(0)
+    it.run(RELICS.opens * 0.7)
+    same('from the start', it.world.relics.length, 1)
+    it.run(RELICS.opens * 0.3 + 0.1)
+    same('and then it has it', it.player(0).relics, 1)
+  },
+
+  'damage that a barrier takes, or a right-click on it again, cancels nothing': () => {
+    const it = standing('strong')
+    const me = champion(it.world, 0)
+    put(me, MIDDLE)
+    it.open(0)
+    it.run(RELICS.opens * 0.7)
+    const { since } = it.relic.opening!
+    Object.assign(me, { barrier: 100, barrierUntil: it.world.tick + ticks(5) })
+    it.world.hits.push({ victim: me.id, amount: 50, team: 1, player: RED, by: champion(it.world, 1).id, byKind: 'champion' })
+    it.open(0)
+    it.match.tick()
+    same('it goes on', it.relic.opening?.since, since)
+    it.run(RELICS.opens * 0.3 + 0.1)
+    same('to the end', it.player(0).relics, 1)
+  },
+
+  'someone walking past may bump whoever opens it a little, and too far away cancels it': () => {
+    for (const [far, goesOn] of [[RELICS.slack - 4, true], [RELICS.slack + 4, false]] as const) {
       const it = standing('strong')
       const me = champion(it.world, 0)
-      put(me, MIDDLE)
-      it.run(RELICS.grab * 0.8)
-      what(it)
-      let more = 0
-      for (; it.world.relics.length && more < 200; more++) it.match.tick()
-      return more
+      put(me, { x: MIDDLE.x + RELICS.reach - 1, y: MIDDLE.y })
+      it.open(0)
+      it.run(1)
+      me.x += far
+      it.match.tick()
+      same(`${far} pixels`, it.relic.opening !== null, goesOn)
     }
-    const usual = after(() => {})
-    check('without any of it', usual <= ticks(RELICS.grab * 0.2) + 1)
-    same('damage', after((it) => it.world.hits.push({ victim: champion(it.world, 0).id, amount: 50, team: 1, player: RED, by: champion(it.world, 1).id, byKind: 'champion' })), usual)
-    check('a push', after((it) => { champion(it.world, 0).x += 5 }) >= ticks(RELICS.grab))
-    check('a stun', after((it) => { champion(it.world, 0).stunUntil = it.world.tick + 3 }) >= ticks(RELICS.grab))
-    check('a step', after((it) => it.order(0, { type: 'move', to: { x: MIDDLE.x + 8, y: MIDDLE.y } })) >= ticks(RELICS.grab))
   },
 
-  'left alone on one, a Champion fights from where it stands, and runs after nobody': () => {
+  'a Champion that falls opens nothing, and nobody goes on for it': () => {
+    const it = standing('strong')
+    put(champion(it.world, 0), MIDDLE)
+    it.open(0)
+    it.run(1)
+    it.kill(0)
+    it.run(OPENING)
+    same('shut', [it.world.relics.length, it.relic.opening], [1, null])
+  },
+
+  'while it opens one a Champion hits nobody, and runs after nobody': () => {
     const it = standing('strong')
     const me = champion(it.world, 0)
     me.readyAt = 0
     put(me, MIDDLE)
-    const lure = addBody(it.world, 'grunt', 1, RED, { x: MIDDLE.x + 150, y: MIDDLE.y })
+    const lure = addBody(it.world, 'grunt', 1, RED, { x: MIDDLE.x + 60, y: MIDDLE.y })
     lure.readyAt = Infinity
     lure.task = { do: 'hold' }
-    it.run(RELICS.grab + 0.1)
+    it.open(0)
+    it.run(RELICS.opens)
+    same('nothing yet', [it.world.relics.length, lure.health], [1, lure.maxHealth])
+    it.match.tick()
     same('it has it', it.player(0).relics, 1)
     it.run(2)
-    check('and then goes for them', me.x > MIDDLE.x + 5)
+    check('and then it fights', lure.health < lure.maxHealth)
   },
 
-  'with both Teams on it nobody gets it, until one has gone': () => {
-    const it = standing('strong')
-    put(champion(it.world, 0), { x: MIDDLE.x - 18, y: MIDDLE.y })
-    put(champion(it.world, 1), { x: MIDDLE.x + 18, y: MIDDLE.y })
-    it.run(5)
-    same('nobody', [it.world.relics.length, it.world.relics[0]!.grab], [1, null])
-    put(champion(it.world, 1), { x: MIDDLE.x + 300, y: MIDDLE.y })
-    it.run(RELICS.grab * 0.9)
-    same('not at once', it.world.relics.length, 1)
-    it.run(RELICS.grab * 0.2)
-    same('then the one who stayed', it.player(0).relics, 1)
+  'only one Champion opens it at a time, of either Team, and one that waits is told whom for and begins when they are cancelled': () => {
+    for (const other of [1, 2]) {
+      const it = standing('strong', MIDDLE, [person(0), person(1), person(0)])
+      put(champion(it.world, 0), { x: MIDDLE.x - 25, y: MIDDLE.y })
+      put(champion(it.world, other), { x: MIDDLE.x + 100, y: MIDDLE.y })
+      it.open(0)
+      it.run(0.2)
+      it.open(other)
+      it.run(1)
+      same('the first', it.relic.opening?.by, champion(it.world, 0).id)
+      check('the other is beside it', distance(champion(it.world, other), it.relic) <= RELICS.reach)
+      same('told once', texts(it, other).filter((text) => text === `${it.player(0).name} is opening it`).length, 1)
+      it.order(0, { type: 'stop' })
+      it.match.tick()
+      same('then the other, from the start', [it.relic.opening?.by, it.relic.opening?.since], [champion(it.world, other).id, it.world.tick])
+      it.run(OPENING)
+      same('has it', it.player(other).relics, 1)
+    }
   },
 
-  'of two teammates as near, which one gets it is mirrored for the other Team': () => {
+  'of two teammates who begin at once it is mirrored for the other Team, and between the Teams it is chance': () => {
     const got = ([0, 1] as const).map((team) => {
       const it = standing('strong', MIDDLE, [person(0), person(0), person(1), person(1)])
       const mine = [...it.world.players.values()].filter((player) => player.team === team)
-      mine.forEach((player, i) => put(champion(it.world, player.id), { x: MIDDLE.x + (i ? 20 : -20), y: MIDDLE.y }))
-      it.run(RELICS.grab + 0.1)
-      const one = mine.find((player) => player.relics > 0)!
-      return (champion(it.world, one.id).x - MIDDLE.x) * it.world.teams[team as TeamId].forward > 0
+      mine.forEach((player, i) => put(champion(it.world, player.id), { x: MIDDLE.x + (i ? 25 : -25), y: MIDDLE.y }))
+      for (const { id } of mine) it.open(id)
+      it.match.tick()
+      return (champion(it.world, it.relic.opening!.player).x - MIDDLE.x) * it.world.teams[team as TeamId].forward > 0
     })
     same('the same as each faces', got[1], got[0])
+    const first = [0, 0]
+    for (let i = 0; i < 60; i++) {
+      const it = standing('strong')
+      for (let turns = 0; turns < i; turns++) it.world.secret()
+      put(champion(it.world, 0), { x: MIDDLE.x - 25, y: MIDDLE.y })
+      put(champion(it.world, 1), { x: MIDDLE.x + 25, y: MIDDLE.y })
+      for (const id of [0, 1]) it.open(id)
+      it.match.tick()
+      first[it.relic.opening!.team]!++
+    }
+    check(`either Team: ${first.join(' and ')}`, first.every((times) => times >= 15))
   },
 
-  'without a free place it stays on the ground, and says why once': () => {
-    for (const kind of ['weak', 'strong'] as const) {
-      const it = standing(kind)
-      for (const gear of ['redGrip', 'twinBlade', 'guardPlate', 'stepBoots'] as const) giveGear(it.world, it.player(0), gear)
-      put(champion(it.world, 0), MIDDLE)
-      it.run(2)
-      same('still there', it.world.relics.length, 1)
-      const told = it.player(0).told.map(({ text }) => text)
-      same('why', told, [`You can only hold ${SHOP.holds}. Combine or sell some first`])
-      it.match.updateSent()
-      it.run(2)
-      same('only once', it.player(0).told, [])
-      it.player(0).gear.pop()
-      it.run(RELICS.grab + 0.1)
-      same('with room, it goes on', it.world.relics.length, 0)
+  'when a weak one is opened, everyone on that Team has it, those who are down too, and each sells their own': () => {
+    const it = standing('weak', MIDDLE, [person(0), person(0), person(0), person(1)])
+    it.kill(1)
+    put(champion(it.world, 0), MIDDLE)
+    it.open(0)
+    it.run(OPENING)
+    same('one each', [0, 1, 2, 3].map((id) => it.player(id).gear.map(({ gear }) => gear)), [['weakRelic'], ['weakRelic'], ['weakRelic'], []])
+    for (const id of [0, 1, 2]) check('told', texts(it, id).includes('You have the Weak Relic'))
+    put(champion(it.world, 2), it.world.entities.get(it.world.teams[0].core)!)
+    it.order(2, { type: 'sellGear', gear: 'weakRelic' })
+    it.match.tick()
+    same('only theirs', [0, 1, 2].map((id) => it.player(id).gear.length), [1, 1, 0])
+  },
+
+  'a weak one waits for whoever has no free place, told once, and full places stop nobody from opening it': () => {
+    const it = standing('weak', MIDDLE, [person(0), person(0), person(1)])
+    for (const id of [0, 1]) for (const gear of ['redGrip', 'twinBlade', 'guardPlate', 'stepBoots'] as const) giveGear(it.world, it.player(id), gear)
+    put(champion(it.world, 0), MIDDLE)
+    it.open(0)
+    it.run(OPENING + 2)
+    same('opened', it.world.relics.length, 0)
+    for (const id of [0, 1]) {
+      same('held back', [it.player(id).gear.length, it.player(id).kept], [SHOP.holds, ['weakRelic']])
+      same('told once', texts(it, id), ['Your weak Relic is kept until you have a free place'])
     }
+    it.player(0).gear.pop()
+    it.match.tick()
+    same('with a place, at once', [it.player(0).gear.at(-1)!.gear, it.player(0).kept], ['weakRelic', []])
+    same('and nothing for the other yet', it.player(1).kept.length, 1)
+    it.run(1)
+    same('only one', it.player(0).gear.length, SHOP.holds)
+  },
+
+  'the strong one needs a free place to be carried in, and says so': () => {
+    const it = standing('strong')
+    for (const gear of ['redGrip', 'twinBlade', 'guardPlate', 'stepBoots'] as const) giveGear(it.world, it.player(0), gear)
+    put(champion(it.world, 0), MIDDLE)
+    it.open(0)
+    it.run(OPENING)
+    same('still shut', [it.world.relics.length, it.relic.opening], [1, null])
+    same('why', texts(it), [`You can only hold ${SHOP.holds}. Combine or sell some first`])
+    it.player(0).gear.pop()
+    it.open(0)
+    it.run(OPENING)
+    same('with room, it opens', it.player(0).relics, 1)
   },
 
   'the strong one takes a place, does nothing there, and cannot be sold': () => {
@@ -282,8 +433,10 @@ export const relics: Scenarios = {
     it.run(120)
     same('still', it.world.relics.length, 1)
     put(champion(it.world, 1), { x: 700, y: 640 })
-    it.run(RELICS.grab + 0.1)
-    same('the other Team has it', it.player(1).relics, 1)
+    it.match.tick()
+    it.open(1)
+    it.run(OPENING)
+    same('the other Team has it, from a chest again', it.player(1).relics, 1)
   },
 
   'it never ends up in solid ground, whatever stands or is built there': () => {
@@ -372,8 +525,10 @@ export const relics: Scenarios = {
     const camp = camps.find(({ at }) => distance(at, relic) < 1)!
     for (const id of camp.monsters) world.entities.delete(id)
     put(champion(world, 1), relic)
-    it.run(RELICS.grab + 0.5)
-    same('taken by the other Team', it.player(1).gear.length, 1)
+    it.match.tick()
+    it.order(1, { type: 'open', target: relic.id })
+    it.run(OPENING)
+    same('opened by the other Team', it.player(1).gear.length, 1)
     same('which this one has not seen', shown(), [['weak', x, y, true, false]])
     put(champion(world, 1), { x: MIDDLE.x, y: 60 })
     put(champion(world, 0), { x: x + 100, y })
@@ -389,7 +544,7 @@ export const relics: Scenarios = {
       put(champion(it.world, 0), { x: 60, y: 700 })
       put(champion(it.world, 1), { x: worldSize(it.world.map).width - 60, y: 700 })
       act(it)
-      for (let i = 0; i < 90; i++) {
+      for (let i = 0; i < ticks(OPENING + 1); i++) {
         it.match.tick()
         sent.push(JSON.stringify(it.match.view(RED)))
       }
@@ -397,21 +552,40 @@ export const relics: Scenarios = {
     }
     const quiet = views(() => {})
     same('a weak one in a Camp', views((it) => { putRelic(it.world, 'weak', { x: 500, y: 300 }, true) }) === quiet, true)
-    same('grabbed', views((it) => { putRelic(it.world, 'weak', { x: 60, y: 700 }) }) === quiet, true)
+    same('being opened, and opened', views((it) => {
+      const { id } = putRelic(it.world, 'weak', { x: 60, y: 700 })
+      it.world.teams[0].knownRelics.set(id, { x: 60, y: 700, kind: 'weak', guarded: false })
+      it.order(0, { type: 'open', target: id })
+    }) === quiet, true)
     same('carried', views((it) => { it.player(0).relics = 1 }) === quiet, true)
     same('in the Core', views((it) => { it.world.teams[0].relics = 1 }) === quiet, true)
     check('and in sight it would', views((it) => { putRelic(it.world, 'weak', { x: worldSize(it.world.map).width - 160, y: 700 }) }) !== quiet)
   },
 
-  'whoever sees the place sees the grab fill up, and whoever sees the carrier sees what it carries': () => {
+  'an Order to open one a Team has never seen does nothing, and tells it nothing': () => {
+    const it = standing('weak')
+    it.world.teams[0].knownRelics.clear()
+    put(champion(it.world, 0), { x: 60, y: 700 })
+    it.open(0)
+    it.run(1)
+    same('nothing', [champion(it.world, 0).task, texts(it)], [{ do: 'idle' }, []])
+  },
+
+  'whoever sees the chest sees how far its opening is, and that it was cancelled, and whoever sees the carrier sees what it carries': () => {
     const it = standing('strong')
     put(champion(it.world, 0), MIDDLE)
     put(champion(it.world, 1), { x: MIDDLE.x + 200, y: MIDDLE.y })
+    it.open(0)
     it.run(0.5)
     const [mine, theirs] = [BLUE, RED].map((id) => it.match.view(id).relics[0]!)
     same('the same for both', theirs, mine)
-    same('of whose', [mine!.grab!.team, Object.keys(mine!.grab!).sort()], [0, ['since', 'team']])
-    it.run(1)
+    same('of whose', [mine!.opening!.team, Object.keys(mine!.opening!).sort()], [0, ['since', 'team']])
+    it.match.updateSent()
+    it.order(0, { type: 'stop' })
+    it.match.tick()
+    for (const id of [BLUE, RED]) check('cancelled', it.match.view(id).events.some((event) => event.type === 'relic' && event.what === 'cancelled'))
+    it.open(0)
+    it.run(OPENING)
     const seen = () => it.match.view(RED).entities.find((e) => e.id === champion(it.world, 0).id)?.relics
     same('carried', seen(), 1)
     put(champion(it.world, 1), { x: MIDDLE.x, y: 60 })
@@ -431,6 +605,33 @@ export const relics: Scenarios = {
     const strong = putRelic(world, 'strong', { x: core.x + 330, y: core.y + 60 })
     for (let i = 0; i < ticks(60) && !world.teams[0].relics; i++) match.tick()
     same('the strong one', [world.relics.includes(strong), world.teams[0].relics], [false, 1])
+  },
+
+  'a computer player opens one only when it is calm, and starts again after being cancelled': () => {
+    const world = openWorld([{ ...person(0), ai: true }, person(1)])
+    const match = withComputers(matchFrom(world), [{ team: 0, ai: true, lean: 'hero' }, { team: 1, ai: false }], 'normal', 3)
+    champion(world, 1).readyAt = Infinity
+    const core = world.entities.get(world.teams[0].core)!
+    const at = { x: core.x + 330, y: core.y }
+    const relic = putRelic(world, 'weak', at)
+    const grunt = addBody(world, 'grunt', 1, RED, { x: at.x + 60, y: at.y })
+    grunt.readyAt = Infinity
+    grunt.maxHealth = grunt.health = 1e6
+    grunt.task = { do: 'hold' }
+    for (let i = 0; i < ticks(12); i++) {
+      match.tick()
+      check('not with an enemy beside it', relic.opening === null)
+    }
+    world.entities.delete(grunt.id)
+    const begins = (): void => { for (let i = 0; i < ticks(20) && !relic.opening; i++) match.tick() }
+    begins()
+    check('then it does', relic.opening !== null)
+    world.hits.push({ victim: champion(world, 0).id, amount: 1, team: 1, player: RED, by: champion(world, 1).id, byKind: 'champion' })
+    match.tick()
+    same('cancelled', relic.opening, null)
+    // its own Tower may go up on that very spot, which cancels it once more
+    for (let i = 0; i < ticks(20) && world.relics.length; i++) match.tick()
+    same('and again', world.players.get(BLUE)!.gear.some(({ gear }) => gear === 'weakRelic'), true)
   },
 
   'computer players that choose alike are as good at Relics on either side': () => {

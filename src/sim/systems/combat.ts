@@ -197,7 +197,9 @@ export function landHits(world: World): void {
       if (victim.shape === 'body' && victim.shieldUntil > world.tick) break
       const amount = damageTaken(world, victim, hit)
       spikeBack(world, victim, hit, amount)
-      victim.health -= pastBarrier(world, victim, amount)
+      const lost = pastBarrier(world, victim, amount)
+      victim.health -= lost
+      if (lost > 0 && victim.shape === 'body') victim.disturbedAt = world.tick
       victim.hitAt = world.tick
       victim.hitBy = hit.by
       if (hit.slows && victim.shape === 'body') victim.slowUntil = world.tick + ticks(hit.slows)

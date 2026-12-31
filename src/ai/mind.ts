@@ -82,7 +82,7 @@ export type Mind = {
   stood: Map<EntityId, Point>
   scoutAt: number
   /** The Relic it's after, and since when. */
-  relic: { id: EntityId; since: number } | null
+  relic: { id: EntityId; since: number; opens: boolean } | null
   find: { id: EntityId; since: number } | null
 }
 

@@ -187,6 +187,9 @@ export const AI = {
     around: 380,
     championCounts: 6,
     dares: 4,
+    /** It opens a chest with nobody of the other Team this near it, and no monster near enough to notice, and fights them first if there is. */
+    calm: 280,
+    monstersWithin: 140,
     /** It goes after a carrier this near. */
     chase: 700,
     /** Seconds it tries for one, and leaves it alone after. */

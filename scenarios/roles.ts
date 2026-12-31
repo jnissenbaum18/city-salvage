@@ -70,6 +70,7 @@ const EVERY: { [T in Order['type']]: { order: Extract<Order, { type: T }>; by: r
   buyGear: { order: { type: 'buyGear', gear: 'guardPlate' }, by: ['hero'] },
   sellGear: { order: { type: 'sellGear', gear: 'guardPlate' }, by: ['hero'] },
   pressGear: { order: { type: 'pressGear', button: 'jump', to: HERE }, by: ['hero'] },
+  open: { order: { type: 'open', target: id }, by: ['hero'] },
   talent: { order: { type: 'talent', talent: 'drill' }, by: ['army'] },
   upgrade: { order: { type: 'upgrade', kind: 'grunt' }, by: ['army'] },
   formation: { order: { type: 'formation', together: true, units: [id] }, by: ['army'] },
@@ -412,15 +413,18 @@ export const roles: Scenarios = {
     check('its text', inWordsOf('engineer', about).includes('one of your Builders') && !inWordsOf('engineer', about).includes('Champion') && inWordsOf(null, about) === about)
   },
 
-  'only a Hero picks up a Relic': () => {
+  'only a Hero opens a chest, and only Heroes get what is in it': () => {
     for (const [role, player] of [['hero', HERO], ['army', ARMY], ['engineer', ENGINEER]] as const) {
       const it = threes()
       const at = { x: 900, y: 900 }
       if (role === 'hero') put(champion(it.world, HERO), at)
       else addBody(it.world, role === 'army' ? 'grunt' : 'builder', 0, player as PlayerId, at)
-      putRelic(it.world, 'weak', at)
-      it.run(12)
-      same(role, it.player(player).gear.length, role === 'hero' ? 1 : 0)
+      const { id } = putRelic(it.world, 'weak', at)
+      it.run(0.1)
+      const told = it.ask({ type: 'open', target: id }, player as PlayerId)
+      it.run(4)
+      same(role, [it.player(player).gear.length, told.length], role === 'hero' ? [1, 0] : [0, 1])
+      same('nobody else', [HERO, ARMY, ENGINEER].map((who) => it.player(who).gear.length + it.player(who).kept.length), role === 'hero' ? [1, 0, 0] : [0, 0, 0])
     }
   },
 

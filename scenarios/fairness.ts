@@ -1,6 +1,6 @@
 // Neither Team is favored: mirrored Orders give a mirrored match, whoever is listed first.
 
-import type { PlayerId, Point, TeamId } from '../src/sim/basics.ts'
+import { distance, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
 import { HEROES, type HeroKind } from '../src/sim/content/heroes.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
 import type { GearId } from '../src/sim/content/gear.ts'
@@ -57,6 +57,15 @@ export function mirroredMatch(seed: number, size: number, test: 'off' | 'dash' |
         }
         continue
       } else {
+        // the chest nearest to the Champion, and its twin for the other Team
+        const champion = world.entities.get(world.players.get(blue)!.champion!)
+        const near = [...world.relics].sort((a, b) => (champion ? distance(a, champion) - distance(b, champion) : 0))[0]
+        const twin = near && world.relics.find((it) => distance(it, turn(near)) < 0.01)
+        if (twin && random.next() < 0.6) {
+          match.send(blue, { type: 'open', target: near.id })
+          match.send(red, { type: 'open', target: twin.id })
+          continue
+        }
         const how = random.next() < 0.8 ? 'attackMove' : 'move'
         make = (p, at) => ({ type: how, to: at, units: unitsOf(p) })
       }
@@ -113,8 +122,9 @@ export const fairness: Scenarios = {
     check('they used them, so this tested something', used > 20)
   },
 
-  'and with Relics to grab, carry and drop': () => {
+  'and with chests to open, and Relics to carry and drop': () => {
     let used = 0
+    let opened = 0
     for (let seed = 50; seed < 56; seed++) {
       const world = mirroredMatch(seed, 2, seed % 2 ? 'warCry' : 'dash', 90, HEROES, (world) => {
         const { width, height } = worldSize(world.map)
@@ -127,9 +137,11 @@ export const fairness: Scenarios = {
       same(`map ${seed}: Relics on the ground`, places(true), places(false))
       const [one, other] = ([0, 1] as const).map((team) => [world.teams[team].relics, [...world.players.values()].filter((p) => p.team === team).map((p) => [p.relics, p.gear.length])])
       same(`map ${seed}: and with each Team`, other, one)
-      used += world.teams[0].relics + [...world.players.values()].filter((p) => p.gear.length).length
+      used += world.teams[0].relics
+      opened += [...world.players.values()].filter((p) => p.gear.length).length
     }
-    check('some were taken, so this tested something', used > 0)
+    check('some were carried, so this tested something', used > 0)
+    check('and some opened', opened > 0)
   },
 
   "and with the Army's abilities, all of them at once": () => {

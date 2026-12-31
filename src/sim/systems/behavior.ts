@@ -4,7 +4,7 @@
 //   attack-move  walks there, fighting what it meets
 //   hold         keeps its place, and fights only what's in reach
 //   attack       that one thing, for as long as its Team can see it, or remembers it if it's a building
-//   idle         fights what comes near, then goes back to where it was left. On a Relic or a find it stays on it, and fights only what's in reach
+//   idle         fights what comes near, then goes back to where it was left. On a find it stays on it, and fights only what's in reach
 //   work         a Champion building or repairing, then its owner's next site
 //   hand in      a Champion carrying its inventory into a building
 //   trade        a Champion moving chosen things between its inventory and a building
@@ -16,6 +16,7 @@
 
 import { distance, ticks, type Point, type TeamId } from '../basics.ts'
 import { bodyOf, buildingOf, type BodyStats, type BuildingKind } from '../content/kinds.ts'
+import { RELICS } from '../content/relics.ts'
 import { TUNING } from '../content/tuning.ts'
 import { standingSpot } from '../map/paths.ts'
 import { canStand } from '../map/terrain.ts'
@@ -29,7 +30,7 @@ import { hasRole, isBuilder } from './hands.ts'
 import { handIn, pickUp, reachesInto, trade } from './inventory.ts'
 import { halt, type Trip } from './movement.ts'
 import { staysForFind } from './finds.ts'
-import { staysForRelic } from './relics.ts'
+import { openingOf } from './relics.ts'
 import { healOf, isBuilt, reachOf, speedOf } from './stats.ts'
 import { patientsOf } from './upgrades.ts'
 import { canSee } from './vision.ts'
@@ -69,6 +70,10 @@ function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
     doErrand(world, body, team, task, trips)
     return
   }
+  if (task.do === 'open') {
+    goOpen(world, body, team, task, trips)
+    return
+  }
   if (bodyOf(body.kind).role === 'builder' && task.do !== 'move') {
     actBuilder(world, body, team, trips)
     return
@@ -77,7 +82,7 @@ function act(world: World, body: Body, team: TeamId, trips: Trip[]): void {
     actHealer(world, body, team, trips)
     return
   }
-  if (task.do === 'idle' && (staysForRelic(world, body) || staysForFind(world, body))) {
+  if (task.do === 'idle' && staysForFind(world, body)) {
     // going after someone would start it over
     if (body.destination || body.errand) halt(body)
     strikeFromHere(world, body, team)
@@ -235,6 +240,23 @@ function doErrand(world: World, body: Body, team: TeamId, task: Errands, trips: 
     return
   }
   goTo(world, body, besideBuilding(world, body, building), 'task', `to${task.target}`, trips)
+}
+
+/** To where its Team knows the chest to be, and there it opens it: relics.ts. While somebody else does, it waits beside it and fights what's in reach. */
+function goOpen(world: World, body: Body, team: TeamId, { relic }: Extract<Body['task'], { do: 'open' }>, trips: Trip[]): void {
+  const known = world.teams[team].knownRelics.get(relic)
+  if (!known) {
+    settle(world, body)
+    return
+  }
+  const opens = openingOf(world, relic)?.by === body.id
+  if (opens) return
+  if (distance(body, known) > RELICS.reach) {
+    goTo(world, body, known, 'task', `open${body.id}`, trips)
+    return
+  }
+  if (body.destination) halt(body)
+  if (openingOf(world, relic)) strikeFromHere(world, body, team)
 }
 
 function actBuilder(world: World, body: Body, team: TeamId, trips: Trip[]): void {

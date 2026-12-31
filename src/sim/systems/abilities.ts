@@ -57,6 +57,7 @@ function use(world: World, player: Player, ability: AbilityKind, to: Point): boo
     useMade(world, player, champion, ability, made, angle, away)
     if (made.aimed && !made.back) champion.facing = angle
     world.happened.push({ type: 'cast', ability, at: here, team })
+    champion.disturbedAt = world.tick
     return true
   }
   switch (ability) {
@@ -120,6 +121,7 @@ function use(world: World, player: Player, ability: AbilityKind, to: Point): boo
   }
   if (ABILITIES[ability].aimed) champion.facing = angle // the rest don't turn it
   world.happened.push({ type: 'cast', ability, at: here, team })
+  champion.disturbedAt = world.tick
   return true
 }
 
@@ -325,6 +327,7 @@ function pushAll(world: World, pushes: ReadonlyMap<Body, Point>): void {
       body.y = to.y
       break
     }
+    body.disturbedAt = world.tick
     // it sets off again from where it lands
     halt(body)
     body.searchAt = 0

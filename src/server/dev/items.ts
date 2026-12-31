@@ -24,7 +24,10 @@ export function toggleGear(world: World, player: Player, gear: GearId): string |
 
 /** Takes away the one in this place, or all of them, a strong Relic too. */
 export function dropGear(world: World, player: Player, at: number | null): void {
-  if (at === null) player.relics = 0
+  if (at === null) {
+    player.relics = 0
+    player.kept = []
+  }
   player.gear = at === null ? [] : player.gear.filter((_, i) => i !== at)
   refreshHealth(world)
 }

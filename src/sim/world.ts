@@ -8,7 +8,7 @@ import { abilitiesFor, HERO, type HeroKind } from './content/heroes.ts'
 import { eachGood, type Counts, type Good, type Item } from './content/items.ts'
 import { bodyOf, buildingOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
 import type { CampKind } from './content/map.ts'
-import type { GearWait, Held } from './content/gear.ts'
+import type { GearId, GearWait, Held } from './content/gear.ts'
 import { FINDS, type FindHolds } from './content/finds.ts'
 import type { RelicKind } from './content/relics.ts'
 import type { TalentId } from './content/talents.ts'
@@ -64,6 +64,8 @@ export type Task =
   | { do: 'trade'; target: EntityId; moves: Move[] }
   /** Picking up what lies on the ground round a place. */
   | { do: 'pickUp'; to: Point }
+  /** Going to a Relic's chest and opening it. `told` once its Player knows that somebody else is at it. */
+  | { do: 'open'; relic: EntityId; told: boolean }
 
 /** How it was last sent to stand in rows. `to` and `from` are that Order's, or null once it has no place of its own there. */
 export type Rows = { march: number; ahead: Point; to: Point | null; from?: Point }
@@ -105,6 +107,8 @@ export type Body = OnMap & {
   /** What a Builder took on. */
   job: EntityId | null
 
+  /** The tick it last lost health, was thrown, or used an ability: what cancels the opening of a chest. */
+  disturbedAt: number
   slowUntil: number
   stunUntil: number
   cryUntil: number
@@ -249,6 +253,8 @@ export type Player = {
   gearReady: Partial<Record<GearWait, number>>
   /** Bought for their army: shared/upgrades.ts. */
   upgrades: Upgrades
+  /** Gear of theirs that waits for a free place. */
+  kept: GearId[]
   /** Strong Relics it carries, each in one of the places for Gear. The Champion drops them as it falls. */
   relics: number
   inventory: Counts
@@ -410,8 +416,8 @@ export type Happening =
   /** An ability on the ground going off. */
   | { type: 'burst'; ability: AbilityKind; at: Point; radius: number; team: TeamId }
   | { type: 'healed'; at: Point; team: TeamId }
-  /** Grabbed, or put into the Core. */
-  | { type: 'relic'; kind: RelicKind; at: Point; team: TeamId }
+  /** A chest opened, or the opening of one cancelled, or a strong one put into the Core. */
+  | { type: 'relic'; what: 'opened' | 'cancelled' | 'home'; kind: RelicKind; at: Point; team: TeamId }
   /** Taken, or some of it. */
   | { type: 'find'; holds: FindHolds; big: boolean; at: Point; team: TeamId }
   | { type: 'alarm'; at: Point; kind: Kind; team: TeamId; owner: PlayerId | null }
@@ -426,9 +432,11 @@ export type BigMonster = { id: EntityId | null; backAt: number; fallen: number; 
 
 export type CampState = { at: Point; kind: CampKind; forward: number; monsters: EntityId[]; backAt: number | null }
 
-/** A Relic on the map. `guarded` while its Camp hasn't been cleared: nobody can take it until then. It has a new id each time it's put down. */
-export type Relic = Point & { id: EntityId; kind: RelicKind; guarded: boolean; grab: Grab | null; /** Who was told they have no place for it. */ told: PlayerId[] }
-/** Who is standing still on it, where, and since when. */
+/** A Relic on the map, in its chest. `guarded` while its Camp hasn't been cleared: nobody can open it until then. It has a new id each time it's put down. */
+export type Relic = Point & { id: EntityId; kind: RelicKind; guarded: boolean; opening: Opening | null }
+/** Which Champion is opening a chest, and since when. Only ever one. */
+export type Opening = { by: EntityId; player: PlayerId; team: TeamId; since: number }
+/** Who is standing still on a find, where, and since when. */
 export type Grab = Point & { by: EntityId; team: TeamId; since: number }
 export type KnownRelic = Point & { kind: RelicKind; guarded: boolean }
 
@@ -565,6 +573,7 @@ export function createWorld(
       picks: [],
       gear: [],
       gearReady: {},
+      kept: [],
       upgrades: {},
       relics: 0,
       inventory: {},
@@ -674,6 +683,7 @@ export function addBody(world: World, kind: BodyKind, team: Side, owner: PlayerI
     struckAt: -Infinity,
     job: null,
     slowUntil: 0,
+    disturbedAt: -Infinity,
     stunUntil: 0,
     cryUntil: 0,
     rageUntil: 0,

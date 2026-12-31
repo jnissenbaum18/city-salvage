@@ -1,4 +1,4 @@
-// Taking what lies on the map: a Champion stands still on it for a while. Relics and finds are both taken like this.
+// What lies on the map: open ground for it, and taking a find, for which a Champion stands still on it for a while.
 // While both Teams stand on it, nobody gets any further.
 
 import { distance, ticks, type PlayerId, type Point, type TeamId } from '../basics.ts'

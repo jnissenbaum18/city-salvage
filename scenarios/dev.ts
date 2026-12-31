@@ -50,7 +50,7 @@ export const dev: Scenarios = {
   'every number in the content files can be found, but for the files left out on purpose': () => {
     const files = readdirSync(new URL('../src/sim/content/', import.meta.url))
     same('files', files.filter((file) => !(file in CONTENT) && !NOT_TUNED.includes(file)), [])
-    for (const path of ['BODIES.grunt.health', 'BUILDINGS.tower.attack.damage', 'GEAR.sharpEdge.gains.damage', 'GEAR_ABILITIES.stepJump.cooldown', 'WAVES.every', 'RELICS.grab', 'GEAR.weakRelic.sells', 'SHOP.sellsFor', 'TIERS.top.goods.steel', 'MOST_GAIN.sooner', 'FORMATIONS.tight.effects.takesClose', 'FORMING.needs'])
+    for (const path of ['BODIES.grunt.health', 'BUILDINGS.tower.attack.damage', 'GEAR.sharpEdge.gains.damage', 'GEAR_ABILITIES.stepJump.cooldown', 'WAVES.every', 'RELICS.opens', 'GEAR.weakRelic.sells', 'SHOP.sellsFor', 'TIERS.top.goods.steel', 'MOST_GAIN.sooner', 'FORMATIONS.tight.effects.takesClose', 'FORMING.needs'])
       check(path, numberAt(path) !== undefined)
     for (const it of GAME_NUMBERS) same(`${it.path} may stay as it is`, allowed(it, it.usual), it.usual)
     same('paths', new Set(GAME_NUMBERS.map(({ path }) => path)).size, GAME_NUMBERS.length)

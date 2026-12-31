@@ -148,8 +148,8 @@ export type SeenRequest = {
   until: number | null
 }
 
-/** A Relic on the map, as last seen. `grab` is of one in sight: which Team's Champion stands still on it, and since when. */
-export type SeenRelic = { id: EntityId; kind: RelicKind; x: number; y: number; guarded: boolean; inSight: boolean; grab: { team: TeamId; since: number } | null }
+/** A Relic's chest on the map, as last seen. `opening` is of one in sight: which Team's Champion is opening it, and since when. */
+export type SeenRelic = { id: EntityId; kind: RelicKind; x: number; y: number; guarded: boolean; inSight: boolean; opening: { team: TeamId; since: number } | null }
 
 /** A find, as last seen, as with a Relic. `count` is of its goods, and 0 for a boost. */
 export type SeenFind = { id: EntityId; holds: FindHolds; count: number; big: boolean; x: number; y: number; inSight: boolean; grab: { team: TeamId; since: number } | null }
@@ -265,8 +265,8 @@ export function viewFor(world: World, id: PlayerId): View {
   const relics: SeenRelic[] = []
   for (const [relic, { kind, x, y, guarded }] of team.knownRelics) {
     const inSight = canSeePoint(map, team, { x, y })
-    const grab = inSight ? world.relics.find((it) => it.id === relic)?.grab : null
-    relics.push({ id: relic, kind, ...rounded({ x, y }), guarded, inSight, grab: grab ? { team: grab.team, since: grab.since } : null })
+    const opening = inSight ? world.relics.find((it) => it.id === relic)?.opening : null
+    relics.push({ id: relic, kind, ...rounded({ x, y }), guarded, inSight, opening: opening ? { team: opening.team, since: opening.since } : null })
   }
   relics.sort((a, b) => a.id - b.id)
 
@@ -281,7 +281,7 @@ export function viewFor(world: World, id: PlayerId): View {
 
   const champion = championOf(world, id)
   const task = champion?.task
-  const going = task?.do === 'move' || task?.do === 'attackMove' || task?.do === 'pickUp' ? task.to : null
+  const going = task?.do === 'move' || task?.do === 'attackMove' || task?.do === 'pickUp' ? task.to : task?.do === 'open' ? (team.knownRelics.get(task.relic) ?? null) : null
   const nextTeam = TUNING.xp.teamLevels[levels[team.id] - 1]
 
   return {
