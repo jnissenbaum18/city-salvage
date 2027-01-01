@@ -90,7 +90,7 @@ function armyUpgrades(g: G, { color }: Look, has: Has, tier: number): void {
     polygon(g, [[-3, -17], [-17, -8], [-11, 2]])
   }
   if (has('horde')) flag(g, -9, 0, 36, color, 13)
-  if (has('looters')) {
+  if (has('spoils')) {
     dot(g, -9, -4, 5.5, GOLD)
     stroke(g, [[-11, -9], [-7, -9]], 2, '#7a4c22')
   }

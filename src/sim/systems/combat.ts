@@ -19,6 +19,7 @@ import { gapTo, SAME } from './geometry.ts'
 import { spill } from './inventory.ts'
 import { dropRelics, strongAppears } from './relics.ts'
 import { littleFell } from './lord.ts'
+import { rememberArmy } from './spoils.ts'
 import { rewardBigMonster, rewardKill, rewardLittleBoss, rewardLoot, standingsOf } from './rewards.ts'
 import { countsAgainst, damageOf, isSharedOut, picked, rateOf, reachOf, slowsFor, splashOf } from './stats.ts'
 import { alsoShot, coverFriends } from './upgrades.ts'
@@ -224,6 +225,7 @@ export function landHits(world: World): void {
       if (lost > 0 && victim.shape === 'body') victim.disturbedAt = world.tick
       victim.hitAt = world.tick
       victim.hitBy = hit.by
+      rememberArmy(victim, hit)
       if (hit.slows && victim.shape === 'body') victim.slowUntil = world.tick + ticks(hit.slows)
       if (victim.health > SAME) {
         guardAfterHit(world, victim)

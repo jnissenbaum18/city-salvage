@@ -15,7 +15,7 @@ export type TalentId =
   | 'longBarrel' | 'heavyRounds' | 'vault' | 'quickstep' | 'quickReload' | 'wideSnare' | 'barrage' | 'deadeye' | 'bigGame' | 'headhunter' | 'spotter'
   | 'gentleHands' | 'thornStaff' | 'quicken' | 'lifeline' | 'deepMire' | 'echo' | 'sanctuary' | 'secondDawn' | 'fieldMedic' | 'swiftRecovery' | 'selfless'
   | 'extraParts' | 'toughCasing' | 'overclock' | 'shockMine' | 'widePulse' | 'rapidTurrets' | 'mortar' | 'magneticStorm' | 'foreman' | 'fieldEngineer' | 'failSafe'
-  | 'drill' | 'looters' | 'giants' | 'outriders' | 'shieldbearers' | 'horde' | 'elite' | 'healers' | 'catapults' | 'massTraining' | 'raiders' | 'levies' | 'trebuchets'
+  | 'drill' | 'spoils' | 'giants' | 'outriders' | 'shieldbearers' | 'horde' | 'elite' | 'healers' | 'catapults' | 'massTraining' | 'raiders' | 'levies' | 'trebuchets'
   | ArmyAbilityTalent
   | 'bigCrew' | 'thrifty' | 'underpass' | 'fastWorks' | 'deepMines' | 'strongWalls' | 'frostTowers' | 'salvageCrews' | 'masterBuilder' | 'forwardBase' | 'steelworks'
 
@@ -159,7 +159,7 @@ const SHARED: Readonly<Record<Exclude<Branch, 'hero'>, readonly Step[]>> = {
   army: [
     { points: 1, options: [
       { id: 'drill', name: 'Drill', about: 'Units cost 20% less gold and train 30% faster' },
-      { id: 'looters', name: 'Looters', about: 'Your Units earn 50% more gold from fighting' },
+      { id: 'spoils', name: 'Spoils of war', about: 'Your Units earn 50% more gold from fighting. Camps they help clear give weapons, armor plates and siege parts, and buildings they destroy give gold and some of what they made' },
     ] },
     { points: 1, options: [
       { id: 'giants', name: 'Giants', about: 'A new Unit. Slow and strong, breaks Towers. Weak to Archers' },

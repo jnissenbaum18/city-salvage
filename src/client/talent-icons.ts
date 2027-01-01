@@ -124,7 +124,7 @@ export const TALENT_ICONS: Readonly<Record<TalentId, Icon>> = {
   mortar: { body: 'mortar' }, magneticStorm: { sign: 'storm' }, foreman: { sign: 'gear' }, fieldEngineer: { sign: 'wrench' }, failSafe: { sign: 'burst' },
 
   skyward: { sign: 'shields' }, patchUp: { sign: 'hearts' }, standFast: { sign: 'bricks' }, markTarget: { sign: 'marked' }, volley: { sign: 'rain' }, breakthrough: { sign: 'reach' },
-  drill: { body: 'grunt' }, looters: { sign: 'coins' }, giants: { body: 'giant' }, outriders: { body: 'outrider' }, shieldbearers: { body: 'shieldbearer' },
+  drill: { body: 'grunt' }, spoils: { sign: 'coins' }, giants: { body: 'giant' }, outriders: { body: 'outrider' }, shieldbearers: { body: 'shieldbearer' },
   horde: { body: 'grunt', two: true }, elite: { body: 'grunt' }, healers: { body: 'healer' }, catapults: { body: 'catapult' }, levies: { body: 'grunt' }, trebuchets: { body: 'trebuchet' },
   massTraining: { building: 'barracks' }, raiders: { body: 'grunt' },
 

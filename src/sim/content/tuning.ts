@@ -1,6 +1,7 @@
 // Numbers for the rules themselves. Provisional numbers belong here, never inside a rule.
 // Distances are pixels and times are seconds.
 
+import type { Good } from './items.ts'
 import type { BodyKind } from './kinds.ts'
 
 type RoleTimes = { health: number; damage: number; toHeroes: { attacks: number; abilities: number } }
@@ -201,7 +202,6 @@ export const TUNING = {
     killTimesValue: 0.42,
     /** A Team this far behind in XP a Player earns this much more gold from fighting. */
     behind: { margin: 1.15, times: 1.33 },
-    looters: 1.5,
     giftTax: 0.2,
   },
   /** For each Player after the first, starting goods and storage room grow by this share. */
@@ -369,6 +369,15 @@ export const TUNING = {
     trophy: { within: 500, damage: 0.06, most: 4 },
   },
   loot: 8,
+  /** What the Army's talent Spoils of war adds (Peter, 1 Jan): enough to go on with if nobody makes goods, and far less than a factory. */
+  spoils: {
+    /** Times the gold of its Units' kills. */
+    gold: 1.5,
+    /** A building they destroy: this share of its gold cost, and this many of the good it made. */
+    building: { gold: 0.25, made: 3 },
+    /** A Camp they helped clear, once a match: this many of each, near a home and far out. A crossing's guards count as far out. */
+    camp: { goods: ['weapons', 'plates', 'parts'] as const satisfies readonly Good[], near: 1, far: 2 },
+  },
   healer: { below: 0.97, walksFor: 300, closeBy: 0.7 },
   kite: { unless: 0.15, meleeReach: 100, within: 120, step: 30 },
   /** What a Unit with a taste adds to the distance of what it doesn't care for. */

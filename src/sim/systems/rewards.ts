@@ -4,16 +4,17 @@
 //   with no earner, as when a Core kills, all of it is divided evenly
 
 import { distance, ticks, type PlayerId, type Point, type TeamId } from '../basics.ts'
-import { GOODS, type Good } from '../content/items.ts'
+import { GOODS, isGood, type Good } from '../content/items.ts'
 import { buildingOf, kindOf } from '../content/kinds.ts'
 import { LORD } from '../content/lord.ts'
 import { TUNING } from '../content/tuning.ts'
 import { toNextLevel } from '../shared/levels.ts'
 import { teamLevelsGive } from '../shared/strength.ts'
 import { bigMonsterBonus, littleBossBonus, worthOf } from '../shared/worth.ts'
-import { championOf, type Entity, type Hit, type Player, type World } from '../world.ts'
+import { championOf, type Building, type Entity, type Hit, type Player, type World } from '../world.ts'
 import { tellPlayer } from './notices.ts'
-import { picked, refreshHealth, roomFor, teamLevelOf } from './stats.ts'
+import { bringHome, hasSpoils } from './spoils.ts'
+import { refreshHealth, roomFor, teamLevelOf } from './stats.ts'
 
 export { teamLevelOf }
 
@@ -141,15 +142,24 @@ export function rewardLittleBoss(world: World, team: TeamId): void {
   teamLevelUp(world, team, before)
 }
 
+/** Not a Core, Belts or Walls. */
+function isLooted({ kind }: Building): boolean {
+  const { flat, ownPass, cost } = buildingOf(kind)
+  return !flat && !ownPass && cost !== undefined
+}
+
 /** Army Units that destroy a building bring goods home. */
 export function rewardLoot(world: World, victim: Entity, killer: Hit): void {
   if (victim.shape !== 'building' || killer.team === null || killer.player === null) return
-  const { flat, ownPass, cost } = buildingOf(victim.kind)
   const by = kindOf(killer.byKind)
-  if (flat || ownPass || !cost || by.shape !== 'body' || by.role !== 'army') return
+  if (!isLooted(victim) || by.shape !== 'body' || by.role !== 'army') return
   const team = world.teams[killer.team]
-  const room = roomFor(world, team)
-  for (const good of ['stone', 'planks'] as const) team.goods[good] = Math.max(team.goods[good], Math.min(room, team.goods[good] + TUNING.loot))
+  bringHome(world, team, { stone: TUNING.loot, planks: TUNING.loot })
+  if (!hasSpoils(world, killer.player)) return
+  const made = buildingOf(victim.kind).makes?.item
+  if (made === undefined || !isGood(made)) return
+  const got = bringHome(world, team, { [made]: TUNING.spoils.building.made })
+  if (got) tellPlayer(world, killer.player, `Spoils: ${got}`, false)
 }
 
 /** Each Team's XP a Player as a tick's deaths begin, so that the order they're paid in decides nothing. */
@@ -163,13 +173,15 @@ export const standingsOf = (world: World): Standings => ({
 /** All of a kill's XP and gold comes now: hits pay nothing. Nobody is paid for what a monster kills. */
 export function rewardKill(world: World, victim: Entity, killer: Hit, standings: Standings = standingsOf(world)): void {
   if (killer.team === null) return
-  const { income } = TUNING
+  const { income, spoils } = TUNING
   const { gold: full, xp } = worthOf(victim.kind, victim.shape === 'body' ? victim.times.xp : 1)
   let gold = full
   if (victim.team !== null && standings[victim.team] > standings[killer.team] * income.behind.margin) gold *= income.behind.times
   const by = kindOf(killer.byKind)
-  if (killer.player !== null && by.shape === 'body' && by.role === 'army' && picked(world, { owner: killer.player }, 'looters'))
-    gold *= income.looters
+  if (killer.player !== null && by.shape === 'body' && by.role === 'army' && hasSpoils(world, killer.player)) {
+    gold *= spoils.gold
+    if (victim.shape === 'building' && isLooted(victim)) gold += buildingOf(victim.kind).cost!.gold * spoils.building.gold
+  }
   for (const [id, share] of splitShares(world, killer.team, killer.player, gold)) {
     const player = world.players.get(id)!
     player.gold += share

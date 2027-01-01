@@ -9,7 +9,7 @@ import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind
 import { TALENT_IDS, talentOf, type TalentId } from '../content/talents.ts'
 import type { Picks } from './talents.ts'
 
-const ARMY: readonly TalentId[] = ['drill', 'looters', 'elite', 'raiders', 'horde']
+const ARMY: readonly TalentId[] = ['drill', 'spoils', 'elite', 'raiders', 'horde']
 const BUILDERS: readonly TalentId[] = ['bigCrew', 'thrifty', 'underpass', 'salvageCrews', 'masterBuilder', 'steelworks']
 const BARRACKS: readonly TalentId[] = [
   'drill', 'giants', 'outriders', 'shieldbearers', 'healers', 'catapults', 'massTraining', 'levies', 'trebuchets', 'forwardBase',

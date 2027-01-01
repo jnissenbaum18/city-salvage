@@ -87,6 +87,8 @@ export type Body = OnMap & {
   kind: BodyKind
   team: Side
   owner: PlayerId | null
+  /** A monster's: whose army Units hit it (systems/spoils.ts). */
+  hurtByArmyOf?: Set<PlayerId>
   /** Radians: the way it faces. */
   facing: number
 
@@ -484,9 +486,12 @@ export type LordState = {
 
 export type BigMonster = { id: EntityId | null; backAt: number; fallen: number; lastKilledBy: TeamId | null }
 
-export type CampState = { at: Point; kind: CampKind; forward: number; monsters: EntityId[]; backAt: number | null; last?: LastKill }
+export type CampState = { at: Point; kind: CampKind; forward: number; monsters: EntityId[]; backAt: number | null; last?: LastKill } & Spoiled
 /** The Teams whose kills there were the last, and the tick of those. */
 export type LastKill = { tick: number; teams: TeamId[] }
+
+/** Whose army Units hit any who fell there, and whether its spoils are gone (systems/spoils.ts). */
+export type Spoiled = { helped?: Set<PlayerId>; spoiled?: true }
 
 /**
  * Where a Camp was cleared for good, or a crossing opened, which is a big one (systems/flags.ts). `tile` is the one it stands on, and
@@ -499,7 +504,7 @@ export type KnownFlag = Pick<Flag, 'x' | 'y' | 'big' | 'owner'>
  * A crossing that's still shut: nobody of either Team gets over its `tiles`, in order, until all of `guards` have fallen. Then it's open for
  * good. `backAt` is when the fallen come back if nobody disturbs the rest.
  */
-export type Gate = { at: Point; tiles: readonly number[]; forward: number; guards: EntityId[]; backAt: number | null; last?: LastKill }
+export type Gate = { at: Point; tiles: readonly number[]; forward: number; guards: EntityId[]; backAt: number | null; last?: LastKill } & Spoiled
 
 /** A Relic on the map, in its chest. `guarded` while its Camp hasn't been cleared: nobody can open it until then. It has a new id each time it's put down. */
 export type Relic = Point & { id: EntityId; kind: RelicKind; guarded: boolean; opening: Opening | null }

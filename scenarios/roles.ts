@@ -116,11 +116,11 @@ export const roles: Scenarios = {
 
   'with Roles you may have both Talents of a row, but one ability for each key, and rows still go in order': () => {
     const why = (picks: Parameters<typeof whyNotBuy>[1], id: Parameters<typeof whyNotBuy>[3], role: Role | null) => whyNotBuy('champion', picks, 20, id, role)
-    same('the other one', why(['drill'], 'looters', 'army'), null)
-    same('and without Roles', why(['drill'], 'looters', null), 'You chose the other one in this match')
+    same('the other one', why(['drill'], 'spoils', 'army'), null)
+    same('and without Roles', why(['drill'], 'spoils', null), 'You chose the other one in this match')
     same('one is enough to go on', why(['drill'], 'giants', 'army'), null)
-    same('two of a row are still one row', why(['drill', 'looters'], 'skyward', 'army'), 'Buy the row above it in Army first')
-    same('twice', why(['drill', 'looters'], 'looters', 'army'), 'Already bought')
+    same('two of a row are still one row', why(['drill', 'spoils'], 'skyward', 'army'), 'Buy the row above it in Army first')
+    same('twice', why(['drill', 'spoils'], 'spoils', 'army'), 'Already bought')
     same('W', why(['drill', 'giants', 'skyward'], 'patchUp', 'army'), 'You chose the other one in this match')
     same('E of a Hero', why(['brawler', 'dash'], 'warCry', 'hero'), 'You chose the other one in this match')
     same('R of a Hero', why(['brawler', 'dash', 'earthquake', 'meteor'], 'rage', 'hero'), 'You chose the other one in this match')
@@ -131,8 +131,8 @@ export const roles: Scenarios = {
     const it = threes()
     const player = it.player(1)
     player.points = 9
-    for (const talent of ['drill', 'looters', 'giants', 'skyward', 'outriders', 'shieldbearers'] as const) it.ask({ type: 'talent', talent }, 1)
-    same('bought', player.picks, ['drill', 'looters', 'giants', 'skyward', 'outriders', 'shieldbearers'])
+    for (const talent of ['drill', 'spoils', 'giants', 'skyward', 'outriders', 'shieldbearers'] as const) it.ask({ type: 'talent', talent }, 1)
+    same('bought', player.picks, ['drill', 'spoils', 'giants', 'skyward', 'outriders', 'shieldbearers'])
     same('for what they cost', player.points, 3)
     for (const kind of ['outrider', 'shieldbearer'] as const) same(kind, whyUntrainable(player.picks, kind, 'army'), null)
   },

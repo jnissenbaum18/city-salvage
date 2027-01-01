@@ -278,6 +278,11 @@ export const AI = {
     holdsFor: 20,
     /** It walks ready to fight this near anything of the other Team's, and otherwise past what leaves it alone. */
     wary: 700,
+    /**
+     * With fewer than this many machines on its Team from this many seconds, and none for what better Units need, it takes Spoils of war next,
+     * and with this much population at home it clears Camps for them.
+     */
+    spoils: { from: 360, machines: 3, with: 12 },
     /** A monster this near has come after it. */
     caught: 90,
     /** It moves on once this much of it has caught up, */

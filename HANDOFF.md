@@ -88,6 +88,16 @@ Peter, 31 Dec, on `owned-camps`: clearing your part of the map should make it yo
 - **A Team knows whose a flag is** as it last saw it, and always its own (`View.flags`, null where Camps come back).
 - **Computer players** (`ai/camps.ts`): a Hero clears Camps with nobody's flag, needs two more Levels for the furthest, and takes enemy flags it passes when it sees nobody there. An army takes those on its way, and no longer stops to gather within reach of a Camp (`AI.route.rest`): cleared Camps open ways that go closer by the others.
 
+### What Spoils of war built
+
+Peter, 1 Jan, on `spoils-of-war`, in place of the Army's talent Looters: an Army player whose Engineer makes nothing can still get what better Units need, by fighting. Numbers are `TUNING.spoils`, rules `systems/spoils.ts` and `rewards.ts`, scenarios `scenarios/spoils.ts`. **First guesses, not played by anyone yet.**
+
+- **Gold:** half as much again from its Units' kills, as Looters gave, and a quarter of the gold cost of a building they destroy, by the one split.
+- **Camps:** one its Units helped clear gives 1 weapons, 1 armor plates and 1 siege parts near home, and 2 of each far out or at a crossing. Whoever lands the last hit, and the Hero loses nothing. Each Camp pays once a match.
+- **Buildings that made goods** give 3 of what they made, besides the stone and planks every army gets.
+- **Computer armies** take it from 6:00 if their Team has fewer than three machines and none for those goods, and then clear Camps with what's at home (`AI.strictArmy.spoils`).
+- **`node tools/bad-player.ts [matches] [minutes] [workers]`** plays 3v3s with one bad player in each Role, and says what the other two still got done.
+
 ### What the monster lord built
 
 Peter, 31 Dec, on `monster-lord`: the big monster owns this land, and two armies crash landed in it in the middle of their war. He sends minions at both, then his little boss, and finally comes himself. **Only with Roles, and only on a map with crossings.** `World.lord` is null in every other match, and those keep their waves and big monster. The numbers are `LORD` in `content/lord.ts`, and the scenarios `scenarios/lord.ts`, with two in `leaks.ts`.
@@ -548,7 +558,7 @@ Whoever earns XP keeps half, and the other half is divided evenly across the tea
 | **Exception:** a kill by a team's own Core | The team, since nobody owns the Core | All of it divided evenly |
 | **Exception:** big monster bonus | Every player on the team | Each gets it in full, as well as the kill XP |
 
-A kill pays 1.8 times the victim's value in XP and 0.42 times in gold. Hits pay neither. Kill gold uses the same split as XP: the killer keeps half and the other half is divided evenly across the team, killer included, or all of it evenly for a Core kill. Looters and the behind bonus raise the amount before it's split. If nobody on a team lands the kill (a monster does), nothing is paid. An owner can't get out of a kill by removing the building: every hit, from anyone, locks removal and replacement of that building for 10 seconds.
+A kill pays 1.8 times the victim's value in XP and 0.42 times in gold. Hits pay neither. Kill gold uses the same split as XP: the killer keeps half and the other half is divided evenly across the team, killer included, or all of it evenly for a Core kill. Spoils of war and the behind bonus raise the amount before it's split. If nobody on a team lands the kill (a monster does), nothing is paid. An owner can't get out of a kill by removing the building: every hit, from anyone, locks removal and replacement of that building for 10 seconds.
 
 ### Production rewards
 

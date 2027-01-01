@@ -15,7 +15,7 @@ import { bossHere } from '../sim/shared/lord.ts'
 import { hasChampion, mayDo, takesRelics } from '../sim/shared/roles.ts'
 import type { Seen } from '../sim/view.ts'
 import { fromHome } from './atlas.ts'
-import { siegeToCome } from './base.ts'
+import { needsSpoils, siegeToCome } from './base.ts'
 import { legTo, monsterAt } from './route.ts'
 import { sendScout } from './scout.ts'
 import { AT_FLAG, flagToTake, goesFor, isEmpty, levelsMore, strongerBy } from './camps.ts'
@@ -316,7 +316,9 @@ export function commandArmy(whole: Look): void {
   }
   if (!outing.length) {
     // between attacks an army hunts, but with Roles it builds up
-    if (!strict && mind.roles && mind.lean === 'army' && inTeam && !threat && !meet && strength >= AI.roles.huntWith) {
+    // unless it has to live off them
+    const pillages = strict && known.me.picks.includes('spoils') && needsSpoils(look) && strength >= AI.strictArmy.spoils.with
+    if ((pillages || (!strict && mind.roles && mind.lean === 'army' && strength >= AI.roles.huntWith)) && inTeam && !threat && !meet) {
       const free = resting.filter(look.idle)
       if (free.length < resting.length * 0.6) return
       const camp = campToHunt(look, free[0]!, (kind) => kind !== 'brute' || strength >= AI.roles.bruteWith)
