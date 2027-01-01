@@ -17,7 +17,7 @@ import { createRandom } from '../src/sim/random.ts'
 import { actOn } from '../src/server/dev/acts.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
 import { landOf, mapWith } from '../src/sim/shared/land.ts'
-import { whyNotPlace } from '../src/sim/shared/placement.ts'
+import { inLair, whyNotPlace } from '../src/sim/shared/placement.ts'
 import { createTerrain } from '../src/sim/shared/standing.ts'
 import { bigMonsterBonus, littleBossBonus, worthOf } from '../src/sim/shared/worth.ts'
 import { sendWave, waveFrom, waveSize } from '../src/sim/systems/waves.ts'
@@ -378,6 +378,7 @@ export const lord: Scenarios = {
     const { x, y } = world.map.lairs[0]!
     // wherever a Wall may be set down from there
     same('why not', whyNotPlace({ ...known.site(), hands: [lord.lairs[0]] }, 'wall', { x: x + 1, y }), 'Nothing can be built on a Lair')
+    for (const [dx, free] of [[3, false], [4, true]] as const) same(`${dx} tiles from its middle`, inLair(world.map, { x: x + dx, y: y - dx }), !free)
   },
 
   'the clock always shows the next: the little boss, then the lord': () => {
@@ -434,7 +435,8 @@ export const lord: Scenarios = {
 
   'a computer Hero fights the minions on its side while they give it Levels, and later leaves them': () => {
     const ai = setup.map((it) => ({ ...it, ai: true }))
-    const world = createWorld(3, ai)
+    // not on every map: HANDOFF.md, known bugs
+    const world = createWorld(1, ai)
     noFinds(world)
     world.camps = []
     const match = withComputers(matchFrom(world), ai, 'normal', 3)

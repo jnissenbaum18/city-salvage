@@ -33,10 +33,13 @@ export const LORD = {
     breaking: { seconds: 180, times: 1.43 },
   },
 
+  /** How many tiles a Lair takes up, to click on and where nothing is built. It's no wall: anyone may walk there. */
+  lairAcross: 7,
+
   /** Where the map puts them, in tiles. */
   places: {
     /** On a Team's own side of its line: out of the way, so that it has to be found. `walk` is how far its minions have to go. */
-    lair: { walk: { from: 48, to: 85 }, fromCore: 42, fromCrossings: 16, fromCamps: 6, room: 2 },
+    lair: { walk: { from: 48, to: 85 }, fromCore: 42, fromCrossings: 16, fromCamps: 6, room: 4 },
     /** As far for both Teams to walk to, within `walkApart`, and as the crow flies within `apart`. Out of sight of the crossings, and away from the middle, where finds land. */
     spot: { walkApart: 4, apart: 14, fromMiddle: 20, fromCrossings: 18, fromCamps: 8, betweenThem: 30, room: 3 },
   },

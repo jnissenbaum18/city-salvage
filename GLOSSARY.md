@@ -341,7 +341,7 @@ The Monster lord's guard, who comes once before him, to a marked spot between th
 _Avoid_: Mini-boss, guard (those are at a Crossing)
 
 **Lair**:
-The hole that a side's Minions and Waves come out of, one on each half of the map. A Team knows where one is only once it has seen it. It can't be attacked.
+The den that a side's Minions and Waves come out of, one on each half of the map. A Team knows where one is only once it has seen it. It can't be attacked.
 _Avoid_: Camp (that has monsters who stay), nest, spawn point
 
 **Minion**:

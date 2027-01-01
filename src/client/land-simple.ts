@@ -45,7 +45,7 @@ export function paintSimpleFound(g: CanvasRenderingContext2D, finds: readonly Fi
   // back to front, so what's nearer covers what's behind
   const pieces: { y: number; paint(g: CanvasRenderingContext2D): void }[] = [...standing]
   for (const { x, y, is } of finds) {
-    if (is === 'mountain' || is === 'river') continue // relief.ts
+    if (is === 'mountain' || is === 'river' || is === 'lair') continue // relief.ts and lair-marks.ts
     if (is === 'rocks') pieces.push({ y: (y + 1) * tile, paint: () => paintRock(g, x * tile, y * tile, tile, x * 13 + y * 31) })
     else if (!isNode(is)) paintCamp(g, (x + 0.5) * tile, (y + 0.5) * tile, is === 'brute')
   }

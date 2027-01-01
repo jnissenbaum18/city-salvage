@@ -5,6 +5,7 @@ import { CAMPS, GATE_GUARDS } from '../sim/content/camps.ts'
 import { FORMATIONS } from '../sim/content/formations.ts'
 import { countOf, ITEM_NAMES, type Item } from '../sim/content/items.ts'
 import { againstKind, BODY_KINDS, BUILDING_KINDS, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from '../sim/content/kinds.ts'
+import { LORD } from '../sim/content/lord.ts'
 import { TALENT_IDS, type TalentId } from '../sim/content/talents.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Barrier, Camp, GameMap, Land, MapNode } from '../sim/map/types.ts'
@@ -179,7 +180,6 @@ export function groundSays(is: Spot['is']): { name: string; lines: string[] } | 
 
 /** A Camp is this many tiles across, to click on. */
 const CAMP_ACROSS = 3
-const LAIR_ACROSS = 3
 
 /** What lies there, as far as your Team knows. A building there hides it. */
 export function spotAt({ map, standingOn }: Pick<Known, 'map' | 'standingOn'>, at: Point): Spot | null {
@@ -190,7 +190,7 @@ export function spotAt({ map, standingOn }: Pick<Known, 'map' | 'standingOn'>, a
   const survey = surveyOf(map)
   const is = survey.node[tile] ?? barrierAt(survey, tile)
   if (is) return { tile, is }
-  const lair = map.lairs.find((it) => Math.max(Math.abs(it.x - under.x), Math.abs(it.y - under.y)) <= LAIR_ACROSS >> 1)
+  const lair = map.lairs.find((it) => Math.max(Math.abs(it.x - under.x), Math.abs(it.y - under.y)) <= LORD.lairAcross >> 1)
   if (lair) return { tile: indexOf(map, lair), is: 'lair' }
   const camp = map.camps.find((it) => Math.max(Math.abs(it.x - under.x), Math.abs(it.y - under.y)) <= CAMP_ACROSS >> 1)
   return camp ? { tile: indexOf(map, camp), is: camp.kind } : null
