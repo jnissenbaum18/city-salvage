@@ -2,10 +2,23 @@
   "name": "city-salvage",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=22.18" },
   "scripts": {
     "check": "tsc -p tsconfig.sim.json && tsc -p tsconfig.json",
     "scenarios": "node scenarios/run.ts",
-    "map": "node tools/draw-map.ts > docs/map.svg"
+    "batch": "node tools/batch.ts",
+    "build": "esbuild src/client/main.ts --bundle --format=esm --target=es2022 --outfile=dist/client.js --sourcemap --log-level=warning",
+    "start": "npm run build && node src/server/main.ts",
+    "host": "npm run build && node src/server/main.ts --network",
+    "game-map": "node tools/game-map.ts"
   },
-  "devDependencies": { "typescript": "^5.9.3", "ws": "^8.23.2" }
+  "dependencies": {
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  }
 }

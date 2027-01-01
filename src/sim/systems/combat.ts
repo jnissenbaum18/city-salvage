@@ -1,163 +1,304 @@
-// Shooting, explosions and turrets. Every shot goes through shoot(), and all damage through hit().
+// Hitting, being hit and dying.
+//
+// Hits are decided during a tick and all land at its end, so the Team listed first never strikes first.
+// Two that would each kill the other both die, and two Cores falling in the same tick is a draw.
 
-import { distance, seconds, TICK, vec, type EntityId, type Vec3 } from '../basics.ts'
-import { hasLineOfSight } from '../city/index.ts'
-import { BALANCE, TURRETS } from '../content/index.ts'
-import { emit } from '../events.ts'
-import { newId, roll, truckShape, workingModules, type Attacker, type Enemy, type Module, type Player, type Projectile, type Target, type World } from '../world.ts'
-import { eyeOf, lookAlong, selfOf } from './aim.ts'
-import { damageEnemy } from './enemies.ts'
-import { heldWeapon, startReload, weaponStats } from './gear.ts'
-import { payFromTruck } from './items.ts'
-import { damagePlayer } from './players.ts'
-import { damageModule, damageTruck } from './repair.ts'
-import { turretPosition } from './truck.ts'
-import { damageUnit } from './units.ts'
+import { distance, TEAMS, ticks, TICKS_PER_SECOND, type EntityId } from '../basics.ts'
+import { ABILITIES } from '../content/abilities.ts'
+import { ARMY_ABILITIES } from '../content/army-abilities.ts'
+import { againstKind, bodyOf, kindOf } from '../content/kinds.ts'
+import { LORD } from '../content/lord.ts'
+import { TUNING } from '../content/tuning.ts'
+import { championOf, leaveWreck, removeBuilding, type Entity, type Hit, type World } from '../world.ts'
+import { championFell } from './champions.ts'
+import { guardAfterHit, healFromAttack, resetOnKill, specialAttack } from './gear.ts'
+import { failSafe } from './turrets.ts'
+import { effectsOn } from './formations.ts'
+import { campFell } from './flags.ts'
+import { gapTo, SAME } from './geometry.ts'
+import { spill } from './inventory.ts'
+import { dropRelics, strongAppears } from './relics.ts'
+import { littleFell } from './lord.ts'
+import { rememberArmy } from './spoils.ts'
+import { rewardBigMonster, rewardKill, rewardLittleBoss, rewardLoot, standingsOf } from './rewards.ts'
+import { countsAgainst, damageOf, isSharedOut, picked, rateOf, reachOf, slowsFor, splashOf } from './stats.ts'
+import { alsoShot, coverFriends } from './upgrades.ts'
+import { canSee } from './vision.ts'
 
-// ---------- Firing ----------
+export { damageOf }
 
-/** Called every tick the trigger is held. An empty gun reloads itself. */
-export function fireWeapon(world: World, player: Player): void {
-  const gun = heldWeapon(player)
-  const stats = gun && weaponStats(gun) // upgrades already counted in
-  const look = eyeOf(world, player)
-  if (!stats || !look || player.reloading || world.tick < player.nextShotAt) return
-  if (gun.loaded === 0) {
-    startReload(world, player)
-    return
+export const seconds = (world: World): number => world.tick / TICKS_PER_SECOND
+
+export const isEnemy = (a: Entity, b: Entity): boolean => a.team !== b.team
+
+/** A monster that's left alone until it's near or hurt. A wave's is after somebody's base, so it's fought as the other Team is. */
+export const keepsToItself = (it: Entity): boolean => it.team === null && !it.wave
+
+export function inReach(world: World, attacker: Entity, victim: Entity): boolean {
+  return kindOf(attacker.kind).attack !== undefined && gapTo(world.map, attacker, victim) <= reachOf(world, attacker) + SAME
+}
+
+const isFlat = (thing: Entity): boolean => {
+  const stats = kindOf(thing.kind)
+  return stats.shape === 'building' && stats.flat === true
+}
+
+/** Splash, Bolts and the like pass over flat things. */
+export { isFlat }
+
+/** One attack, if it's ready. */
+export function strike(world: World, attacker: Entity, victim: Entity): void {
+  const attack = kindOf(attacker.kind).attack
+  if (!attack || attacker.readyAt > world.tick) return
+
+  const rate = rateOf(world, attacker)
+  let raging = false
+  if (attacker.shape === 'body') {
+    raging = attacker.rageUntil > world.tick
+    attacker.facing = Math.atan2(victim.y - attacker.y, victim.x - attacker.x)
   }
-  gun.loaded--
-  player.nextShotAt = world.tick + seconds(1 / stats.shotsPerSecond)
-  const by: Attacker = { side: 'team', self: selfOf(player) }
-  const spread = player.input.aim ? stats.spread / 2 : stats.spread
-  for (let i = 0; i < stats.pellets; i++) {
-    const direction = scatter(world, look.direction, spread)
-    if (stats.splash > 0) launch(world, by, look.eye, direction, stats)
-    else shoot(world, by, look.eye, direction, stats.range, stats.damage)
+  attacker.readyAt = world.tick + ticks(attack.cooldown / rate)
+
+  const special = specialAttack(world, attacker)
+  let damage = damageOf(world, attacker) * special.times
+  if (attacker.shape === 'body') attacker.struckAt = world.tick
+  const slows = Math.max(slowsFor(world, attacker) ?? 0, special.slows) || undefined
+  if (victim.shape === 'building') damage *= attack.againstBuildings ?? 1
+  // as much of it counts against each as does against a Hero, or a building
+  const counts = (other: Entity): number => countsAgainst(world, attacker, other, 'attacks')
+  const dealt = damage * counts(victim)
+  const splash = splashOf(world, attacker)
+  const close = attack.reach < TUNING.rows.shootersReach
+  // what bursts where it lands is no ordinary shot
+  addHit(world, attacker, victim.id, dealt, slows, close ? 'close' : splash ? undefined : 'afar')
+  if (raging) attacker.health = Math.min(attacker.maxHealth, attacker.health + dealt * ABILITIES.rage.heal)
+  healFromAttack(world, attacker, dealt)
+
+  if (splash) {
+    for (const other of world.entities.values()) {
+      if (other === victim || !isEnemy(attacker, other) || isFlat(other)) continue
+      // monsters' splash spares buildings, or standing a monster by your own Belts would empty them
+      if (attacker.team === null && other.shape === 'building') continue
+      if (gapTo(world.map, victim, other) < splash) addHit(world, attacker, other.id, damage * counts(other) * TUNING.fight.splashShare, slows, undefined, attacker.owner !== null && isSharedOut(world, attacker.owner, other))
+    }
   }
-  emit(world, { type: 'noise', at: look.eye, loudness: stats.noise })
+  const { others, share } = alsoShot(world, attacker, victim, (other) =>
+    isEnemy(attacker, other) && inReach(world, attacker, other) && canSee(world.map, world.teams[attacker.team!], other) &&
+    // monsters nobody meant to wake
+    !(keepsToItself(other) && !keepsToItself(victim)))
+  for (const other of others) {
+    addHit(world, attacker, other.id, damage * share, slows, close ? 'close' : 'afar')
+    showShot(world, attacker, other)
+  }
+  showShot(world, attacker, victim)
 }
 
-/** Auto Turrets and Manned Turrets both feed themselves from any turret ammo in the Truck Inventory. */
-export function fireTurret(world: World, turret: Module, direction: Vec3): boolean {
-  if (turret.turret === 'none' || world.tick < turret.nextShotAt || !payFromTruck(world, { turretAmmo: 1 })) return false
-  const { damage, range, shotsPerSecond } = TURRETS[turret.turret]
-  const eye = turretPosition(world, turret)
-  turret.nextShotAt = world.tick + seconds(1 / shotsPerSecond)
-  shoot(world, { side: 'team', self: { kind: 'module', id: turret.id } }, eye, direction, range, damage)
-  emit(world, { type: 'noise', at: eye, loudness: 1 })
-  return true
-}
-
-/** One bullet. It hits at once. */
-export function shoot(world: World, by: Attacker, from: Vec3, direction: Vec3, range: number, damage: number): void {
-  const { target } = lookAlong(world, from, direction, range, by.self, true)
-  if (target && canHurt(world, by, target)) hit(world, target, damage)
-}
-
-function launch(world: World, by: Attacker, from: Vec3, d: Vec3, stats: { range: number; damage: number; splash: number }): void {
-  const id = newId<EntityId>(world)
-  const speed = BALANCE.rocketSpeed
-  world.entities.set(id, {
-    kind: 'projectile', id, position: from, velocity: vec(d.x * speed, d.y * speed, d.z * speed),
-    damage: stats.damage, splash: stats.splash, by, expiresAt: world.tick + seconds(stats.range / speed),
+function showShot(world: World, attacker: Entity, victim: Entity): void {
+  world.happened.push({
+    type: 'shot',
+    from: { x: attacker.x, y: attacker.y },
+    fromKind: attacker.kind,
+    to: { x: victim.x, y: victim.y },
+    toKind: victim.kind,
+    by: attacker.kind,
+    team: attacker.team,
+    victimTeam: victim.team,
   })
 }
 
-/** Turns a direction by up to this many degrees, evenly spread over the circle it could land in. */
-function scatter(world: World, d: Vec3, degrees: number): Vec3 {
-  if (degrees === 0) return d
-  const off = Math.tan((degrees * Math.PI) / 180) * Math.sqrt(roll(world))
-  const turn = roll(world) * 2 * Math.PI
-  const [right, up] = [Math.cos(turn) * off, Math.sin(turn) * off]
-  const flat = Math.hypot(d.x, d.z)
-  const [rx, rz] = flat > 1e-6 ? [d.z / flat, -d.x / flat] : [1, 0]
-  return towards(vec(0, 0, 0), vec(
-    d.x + rx * right + d.y * rz * up,
-    d.y + (d.z * rx - d.x * rz) * up,
-    d.z + rz * right - d.y * rx * up,
-  ))
+function addHit(world: World, attacker: Entity, victim: EntityId, amount: number, slows?: number, way?: Hit['way'], sharedOut = false): void {
+  const hit: Hit = { victim, amount, team: attacker.team, player: attacker.owner, by: attacker.id, byKind: attacker.kind }
+  if (slows !== undefined) hit.slows = slows
+  if (way) hit.way = way
+  if (sharedOut) hit.sharedOut = true
+  world.hits.push(hit)
 }
 
-export function towards(from: Vec3, to: Vec3): Vec3 {
-  const length = distance(from, to) || 1
-  return vec((to.x - from.x) / length, (to.y - from.y) / length, (to.z - from.z) / length)
-}
-
-// ---------- Every tick ----------
-
-export function tickCombat(world: World): void {
-  for (const e of world.entities.values()) if (e.kind === 'projectile') fly(world, e)
-  for (const turret of workingModules(world, 'turretMount')) {
-    if (turret.turret !== 'auto' || world.tick < turret.nextShotAt) continue
-    const eye = turretPosition(world, turret)
-    const enemy = nearestEnemy(world, eye, TURRETS.auto.range)
-    if (enemy) fireTurret(world, turret, towards(eye, chest(enemy.position)))
+function damageTaken(world: World, victim: Entity, hit: Hit): number {
+  const { growth } = TUNING
+  const by = kindOf(hit.byKind)
+  const byChampion = by.shape === 'body' && by.role === 'champion'
+  const byArmyAbility = hit.way === 'volley' || hit.way === 'charge'
+  let amount = by.attack && !byArmyAbility ? hit.amount * againstKind(by.attack, victim.kind) : hit.amount
+  if (victim.shape === 'building') {
+    if (hit.team !== null && world.teams[hit.team].breakingUntil > world.tick) amount *= world.teams[hit.team].breakingTimes
+    return amount * (byChampion && picked(world, { owner: hit.player }, 'siegebreaker') ? growth.siegebreaker : 1)
   }
-}
-
-function fly(world: World, it: Projectile): void {
-  const step = distance(vec(0, 0, 0), it.velocity) * TICK
-  const d = towards(vec(0, 0, 0), it.velocity)
-  const { at, hit: stopped } = lookAlong(world, it.position, d, step, it.by.self, true)
-  if (stopped || world.tick >= it.expiresAt) {
-    world.entities.delete(it.id)
-    // Just short of the wall it hit, or that wall would shield everything from it.
-    explode(world, it.by, vec(at.x - d.x * 0.1, at.y - d.y * 0.1, at.z - d.z * 0.1), it.splash, it.damage)
-  } else it.position = at
-}
-
-export const chest = (feet: Vec3): Vec3 => vec(feet.x, feet.y + 1, feet.z)
-
-/** The nearest enemy the team can see, with a clear shot from here. For Auto Turrets and Combat Drones. */
-export function nearestEnemy(world: World, from: Vec3, range: number): Enemy | null {
-  let nearest: Enemy | null = null
-  let closest = range
-  for (const e of world.entities.values()) {
-    if (e.kind !== 'enemy' || !world.knowledge.observedEntities.has(e.id)) continue
-    const d = distance(from, chest(e.position))
-    if (d < closest && hasLineOfSight(world.city, from, chest(e.position))) [nearest, closest] = [e, d]
-  }
-  return nearest
-}
-
-// ---------- Damage ----------
-
-/** Each side's shots only hurt the other, unless friendlyFire is on. */
-function canHurt(world: World, by: Attacker, target: Target): boolean {
-  const isEnemy = target.kind === 'entity' && world.entities.get(target.id)?.kind === 'enemy'
-  return isEnemy !== (by.side === 'enemy') || (by.side === 'team' && BALANCE.friendlyFire)
-}
-
-export function hit(world: World, target: Target, damage: number): void {
-  switch (target.kind) {
-    case 'truck': return damageTruck(world, damage)
-    case 'module': return damageModule(world, target.id, damage)
-    case 'player': {
-      const player = world.players.get(target.id)
-      if (player) damagePlayer(world, player, damage)
-      return
-    }
-    case 'entity': {
-      const entity = world.entities.get(target.id)
-      if (entity?.kind === 'enemy') damageEnemy(world, entity, damage)
-      if (entity?.kind === 'unit') damageUnit(world, entity, damage)
+  const { role } = bodyOf(victim.kind)
+  if (hit.team !== null && victim.under.marked[hit.team] > world.tick) amount *= ARMY_ABILITIES.markTarget.takes
+  if (hit.way === 'close' && victim.under.standFast > world.tick) amount *= ARMY_ABILITIES.standFast.takesClose
+  if ((hit.way === 'afar' || hit.way === 'volley') && victim.under.skyward > world.tick) amount *= victim.under.takesAfar
+  if (hit.way && !byArmyAbility) amount *= (hit.way === 'close' ? effectsOn(world, victim).takesClose : effectsOn(world, victim).takesAfar) ?? 1
+  if (victim.domeUntil > world.tick) amount *= growth.domeTakes
+  if (byChampion && role === 'monster' && (picked(world, { owner: hit.player }, 'hunter') || picked(world, { owner: hit.player }, 'bigGame'))) amount *= growth.hunterDamage
+  if (byChampion && role === 'champion' && picked(world, { owner: hit.player }, 'headhunter')) amount *= growth.headhunter
+  if (byChampion && role === 'champion' && picked(world, { owner: hit.player }, 'duelist')) amount *= growth.duelist.againstChampions
+  if (role === 'champion' && victim.health < victim.maxHealth * growth.unbroken.below && picked(world, victim, 'unbroken')) amount *= growth.unbroken.takes
+  if (role === 'army' && victim.team !== null) {
+    for (const player of world.players.values()) {
+      if (player.team !== victim.team || !player.picks.includes('warden')) continue
+      const champion = championOf(world, player.id)
+      if (!champion || distance(champion, victim) >= growth.wardenRadius) continue
+      amount *= growth.wardenCut
+      break
     }
   }
+  return amount
 }
 
-/** Full damage in the middle, down to none at the edge. Walls protect you. The Truck's armor covers its Modules. */
-export function explode(world: World, by: Attacker, at: Vec3, radius: number, damage: number): void {
-  const caught: { target: Target; away: number }[] = []
-  const consider = (target: Target, middle: Vec3, size: number) => {
-    const away = Math.max(0, distance(at, middle) - size)
-    if (away < radius && canHurt(world, by, target) && hasLineOfSight(world.city, at, middle)) caught.push({ target, away })
+/** What's left of a hit after a barrier has taken what it can. */
+function pastBarrier(world: World, victim: Entity, amount: number): number {
+  if (victim.shape !== 'body' || victim.barrierUntil <= world.tick || victim.barrier <= 0) return amount
+  const taken = Math.min(victim.barrier, amount)
+  victim.barrier -= taken
+  return amount - taken
+}
+
+/** A Bulwark's Spikes give part of a hit back, next tick. */
+function spikeBack(world: World, victim: Entity, hit: Hit, amount: number): void {
+  const { share, reach } = TUNING.growth.spikes
+  if (victim.shape !== 'body' || victim.team === null || hit.spiked || bodyOf(victim.kind).role !== 'champion' || !picked(world, victim, 'spikes')) return
+  const by = kindOf(hit.byKind)
+  if (by.shape !== 'body' || !by.attack || by.attack.reach >= reach || !world.entities.has(hit.by)) return
+  world.hits.push({ victim: hit.by, amount: amount * share, team: victim.team, player: victim.owner, by: victim.id, byKind: victim.kind, spiked: true })
+}
+
+/** A killing blow that Second wind takes instead. */
+function windSaves(world: World, victim: Entity): boolean {
+  if (victim.shape !== 'body' || victim.windUsed || bodyOf(victim.kind).role !== 'champion' || !picked(world, victim, 'secondWind')) return false
+  const { health, shield } = TUNING.growth.secondWind
+  victim.windUsed = true
+  victim.health = victim.maxHealth * health
+  victim.shieldUntil = world.tick + ticks(shield)
+  return true
+}
+
+/** A Hero's abilities and bursts against a crowd: what they do to all of it is no more than to so many. */
+function shareOut(world: World): void {
+  const crowds = new Map<Hit['player'], Set<EntityId>>()
+  for (const { player, victim, sharedOut } of world.hits) {
+    if (!sharedOut) continue
+    const crowd = crowds.get(player)
+    if (crowd) crowd.add(victim)
+    else crowds.set(player, new Set([victim]))
   }
-  for (const e of world.entities.values()) if (e.kind === 'enemy' || e.kind === 'unit') consider({ kind: 'entity', id: e.id }, chest(e.position), 0.5)
-  for (const p of world.players.values()) {
-    const look = eyeOf(world, p)
-    if (look) consider({ kind: 'player', id: p.id }, look.eye, 0.5)
+  if (crowds.size === 0) return
+  for (const hit of world.hits) if (hit.sharedOut) hit.amount *= Math.min(1, TUNING.withRoles.crowd / crowds.get(hit.player)!.size)
+}
+
+export function landHits(world: World): void {
+  shareOut(world)
+  for (const { to, amount } of world.heals) {
+    const hurt = world.entities.get(to)
+    if (hurt) hurt.health = Math.min(hurt.maxHealth, hurt.health + amount)
   }
-  consider({ kind: 'truck' }, chest(world.truck.position), truckShape(world).radius)
-  for (const { target, away } of caught) hit(world, target, damage * (1 - away / radius))
+  world.heals = []
+  const middle = (world.map.width * world.map.tile) / 2
+  const byVictim = new Map<EntityId, Hit[]>()
+  for (const hit of world.hits) {
+    const list = byVictim.get(hit.victim)
+    if (list) list.push(hit)
+    else byVictim.set(hit.victim, [hit])
+  }
+  world.hits = []
+
+  const fallen: { victim: Entity; killer: Hit }[] = []
+  const hurt = new Set<Entity>()
+  for (const [id, hits] of byVictim) {
+    const victim = world.entities.get(id)
+    if (!victim) continue
+    // The biggest hit lands first. Equal ones take turns, so neither Team always gets the last hit on a monster.
+    const half = victim.shape === 'body' ? victim.post.x : victim.x
+    const firstTeam = (world.tick + Number(half > middle)) % 2
+    // and between teammates their places take turns
+    const rank = ({ player }: Hit): number => (player === null ? 0 : (world.players.get(player)!.place + world.tick) % TUNING.maxTeamSize)
+    hits.sort((a, b) =>
+      Math.abs(a.amount - b.amount) > SAME
+        ? b.amount - a.amount
+        : Number(b.team === firstTeam) - Number(a.team === firstTeam) || rank(a) - rank(b))
+    for (const hit of hits) {
+      if (victim.shape === 'body' && victim.shieldUntil > world.tick) break
+      const amount = damageTaken(world, victim, hit)
+      spikeBack(world, victim, hit, amount)
+      const lost = pastBarrier(world, victim, amount)
+      victim.health -= lost
+      if (lost > 0 && victim.shape === 'body') victim.disturbedAt = world.tick
+      victim.hitAt = world.tick
+      victim.hitBy = hit.by
+      rememberArmy(victim, hit)
+      if (hit.slows && victim.shape === 'body') victim.slowUntil = world.tick + ticks(hit.slows)
+      if (victim.health > SAME) {
+        guardAfterHit(world, victim)
+        hurt.add(victim)
+        continue
+      }
+      if (windSaves(world, victim)) break
+      victim.health = 0
+      fallen.push({ victim, killer: hit })
+      break
+    }
+    soundAlarm(world, victim)
+  }
+  coverFriends(world, hurt)
+  if (fallen.length === 0) return
+
+  const standings = standingsOf(world)
+  // all of them are gone before anyone is paid, so a Level can't lift someone who fell in the same tick
+  for (const { victim } of fallen) fall(world, victim)
+  for (const { victim, killer } of fallen) settleUp(world, victim, killer, standings)
+
+  const standing = TEAMS.filter((team) => world.entities.has(world.teams[team].core))
+  if (standing.length < TEAMS.length) world.winner = standing[0] ?? 'draw'
+}
+
+function soundAlarm(world: World, victim: Entity): void {
+  if (victim.team === null || isFlat(victim)) return
+  if (victim.shape === 'body' && bodyOf(victim.kind).role !== 'champion') return
+  const team = world.teams[victim.team]
+  // the Core's alarm is its own, so nothing else can silence it
+  const core = victim.id === team.core
+  if (world.tick < (core ? team.coreAlarmAt : team.alarmAt)) return
+  if (core) team.coreAlarmAt = world.tick + ticks(TUNING.alarmEvery)
+  else team.alarmAt = world.tick + ticks(TUNING.alarmEvery)
+  world.happened.push({ type: 'alarm', at: { x: victim.x, y: victim.y }, kind: victim.kind, team: victim.team, owner: victim.owner })
+}
+
+function fall(world: World, victim: Entity): void {
+  if (victim.shape === 'building') {
+    spill(world, victim)
+    removeBuilding(world, victim)
+    leaveWreck(world, victim)
+  } else {
+    world.entities.delete(victim.id)
+    if (bodyOf(victim.kind).role === 'turret') failSafe(world, victim)
+  }
+  world.happened.push({ type: 'fell', at: { x: victim.x, y: victim.y }, kind: victim.kind, team: victim.team })
+}
+
+function settleUp(world: World, victim: Entity, killer: Hit, standings: ReturnType<typeof standingsOf>): void {
+  rewardKill(world, victim, killer, standings)
+  rewardLoot(world, victim, killer)
+  resetOnKill(world, victim, killer)
+  campFell(world, victim, killer.team)
+  const big = world.bigMonster
+  if (victim.id === big.id) {
+    if (killer.team !== null) rewardBigMonster(world, killer.team, victim)
+    big.id = null
+    big.fallen++
+    big.backAt = world.tick + ticks(world.lord ? LORD.lord.back : TUNING.bigMonster.back)
+    big.lastKilledBy = killer.team
+    if (big.fallen === 1) strongAppears(world)
+  }
+  if (victim.id === world.lord?.little.id) {
+    if (killer.team !== null) rewardLittleBoss(world, killer.team)
+    littleFell(world, killer.team)
+  }
+  if (killer.player !== null) world.players.get(killer.player)!.stats.kills++
+  if (victim.owner === null) return
+  const owner = world.players.get(victim.owner)!
+  if (victim.shape === 'body' && bodyOf(victim.kind).role === 'champion') {
+    championFell(world, owner)
+    dropRelics(world, owner, victim)
+  }
+  else if (victim.shape === 'building' || bodyOf(victim.kind).role !== 'turret') owner.stats.lost++
 }

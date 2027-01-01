@@ -1,20 +1,26 @@
-// Small shared types used by every system.
+// Small shared types used by every part of the rules.
 
-export type Vec3 = { x: number; y: number; z: number } // y is up, metres
-export const vec = (x: number, y: number, z: number): Vec3 => ({ x, y, z })
-export const distance = (a: Vec3, b: Vec3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+export type Point = { x: number; y: number }
 
-/** A person, stable across reconnects. */
-export type PlayerId = string
-/** Anything in the city that isn't a player or the Truck. */
+/** A rectangle in tiles. */
+export type Area = { x: number; y: number; w: number; h: number }
+
+/** A Team. There is no special one: never write a rule that tests for team 0. */
+export type TeamId = 0 | 1
+export const TEAMS: readonly TeamId[] = [0, 1]
+
+/** Who something fights for. Monsters fight for no Team: null. */
+export type Side = TeamId | null
+
+/** A Player in one match, person or AI. */
+export type PlayerId = number & { readonly _: 'player' }
+
+/** Anything on the map that belongs to the rules: a Champion, a Unit, a monster, a building. */
 export type EntityId = number & { readonly _: 'entity' }
-/** One particular gun or piece of armor. */
-export type GearId = number & { readonly _: 'gear' }
-export type ModuleId = number & { readonly _: 'module' }
-export type JobId = number & { readonly _: 'job' }
-/** One wall panel or terrain tile (ADR 0002). */
-export type SurfaceId = number & { readonly _: 'surface' }
 
 export const TICKS_PER_SECOND = 30
 export const TICK = 1 / TICKS_PER_SECOND
-export const seconds = (n: number): number => Math.round(n * TICKS_PER_SECOND)
+/** Whole ticks, at least one. */
+export const ticks = (seconds: number): number => Math.max(1, Math.round(seconds * TICKS_PER_SECOND))
+
+export const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y)

@@ -1,8 +1,10 @@
 # Notes from a design chat with a friend (14 Dec 2026)
 
-Status: **ideas, not decisions.** Nothing here overrides [HANDOFF.md](../../HANDOFF.md) until it is settled. Several notes clash with decisions already made; the table below says which. Each clash is a question for the wayfinder map, not something to build yet.
+> **Parked, 26 Dec 2026: this is about the Truck game.** Kept as a record; don't build from it. The files it mentions are in the `truck-game-*` git tags. See [HANDOFF.md](../../HANDOFF.md) for the current game.
 
-In the notes, "FPS player" means a Ground Player and "RTS player" means the Operator (see [GLOSSARY.md](../../GLOSSARY.md)).
+Status: **ideas, not decisions.** Nothing here overrides [HANDOFF.md](https://github.com/jnissenbaum18/city-salvage/blob/truck-game-final/HANDOFF.md) until it is settled. Several notes clash with decisions already made; the table below says which. Each clash is a question for the wayfinder map, not something to build yet.
+
+In the notes, "FPS player" means a Ground Player and "RTS player" means the Operator (see [GLOSSARY.md](https://github.com/jnissenbaum18/city-salvage/blob/truck-game-final/GLOSSARY.md)).
 
 ## The notes as written
 

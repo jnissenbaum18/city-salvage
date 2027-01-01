@@ -1,5 +1,7 @@
 # Spec: first demo of the hero, army and factory game
 
+> **Update, 26 Dec 2026:** much of this describes the original demo. The [progress note of 23 Dec](2026-12-23-james-progress-for-peter.md) changes belts, talents, Units and XP, and [HANDOFF.md](../../HANDOFF.md) wins over both. The "Agreed change" sections at the end are current.
+
 **Draft, 22 Dec 2026. A first version is built: `prototypes/hero-army-factory.html`.** What changed while building is [at the end](#changes-made-while-building). Based on the [one-page description](2026-12-22-hero-army-factory-one-page.md) and [the notes](2026-12-22-hero-army-factory.md). Lines marked **(new)** are Claude's proposals that Peter and James haven't seen. All numbers are starting points to tune.
 
 ## What the demo should tell us
@@ -28,7 +30,7 @@ It can't test teamwork, because one person plays alone.
 
 ## Leveling
 
-- One personal level. XP comes from fighting, from mining gold and from finished goods reaching storage. Each level gives one point. You start with one. **(new)**
+- One personal level. XP comes from fighting and production ([production rule](#agreed-change-production-rewards-26-dec-2026-changed-27-dec)). Each level gives one point. You start with one. **(new)**
 - Points go into any branch. Later upgrades cost more, so a match covers about one and a half branches.
 
 > The table below is the first version. Since 23 Dec every step is a choice between two: see [version 2](#version-2-23-dec-2026).
@@ -73,7 +75,7 @@ It can't test teamwork, because one person plays alone.
 
 ## Money from fighting
 
-- Damaging an enemy pays a little gold, and killing it pays more. The total is always less than the Unit cost, about half.
+- Killing an enemy pays gold, split like XP. Since 26 Dec hitting one pays nothing. The total is always less than the Unit cost, about half.
 - The team that is behind earns about a third more. **(new number)**
 
 ## Controls and screen
@@ -101,7 +103,7 @@ It uses the same buildings, Units, belts and costs as you. It builds from a fixe
 All of these are Claude's choices, made because test matches showed a problem or because the spec left a gap.
 
 - **Siege time:** from 12:00, buildings take 60% more damage for every minute that passes (40% in the first version), and hit less hard. Without it, some computer-against-computer matches never ended.
-- **Finished goods pay you:** each stone or plank that reaches storage gives its owner 1 gold and some XP. Otherwise the Engineer earned too little.
+- **Finished goods pay you:** otherwise the Engineer earned too little. This first paid on arrival at storage. Since 27 Dec it [pays XP on production, and no gold](#agreed-change-production-rewards-26-dec-2026-changed-27-dec).
 - **Population:** starts at 8. A House adds 4, a team level 3, the Army upgrade "Horde" 12.
 - **Upgrade numbers:** they are on the upgrade screen (`Tab`). The maximum level is 14. Weapons and armor have 3 levels each.
 - **The big monster's boost** is 20% more damage for 75 seconds.
@@ -218,24 +220,80 @@ Peter wants quick ways for each player to show what they're making and for teamm
 
 **Decided against:** the Hero player setting a plan for the whole team (Peter, 23 Dec). Hero players use the same requests as everyone, and teammates choose whether to follow.
 
-## Proposed change: XP split (needs James's agreement, 24 Dec 2026)
+## Agreed rule: every upgrade shows (27 Dec 2026)
 
-**Status:** Peter wants XP to be only partly shared, so good players get ahead and their team still benefits. James hasn't agreed yet. Nothing changes in the game until he does.
+**Status: Peter's rule, agreed by James on 27 Dec. Not built.** Each upgrade gets its look when it's built, from phase 3 on. Details marked **(new)** are Claude's proposals.
 
-**In James's version 2 now:** XP from mining and kills is split evenly across the team.
+**The rule (Peter)**
 
-**Proposal:** whoever earns the XP keeps half. The other half is split evenly across the whole team, including the person who earned it.
+1. Every upgrade in the game has visual feedback.
+2. The change is **big enough that it's clear what the upgrade was**. It can be an added part or a whole new design, whichever suits the upgrade, but never a small detail that's easy to miss. It should look really cool and unique.
+3. **The more something costs, the more impressive it looks:** cooler, more intricate, more expensive. This covers upgrades and anything you build or train.
+4. **An upgraded building keeps its shape and footprint, and its outside changes:** it looks different and more intricate. The model is Age of Empires 2, where going from the Dark Age to the Feudal Age changes how every building looks but not its footprint. Ours is less extreme: the style stays the same, because the game doesn't change ages, but the building clearly looks upgraded.
 
-| XP earned | Team size | Now: earner / each teammate | Proposed: earner / each teammate |
+**When you see it (new)**
+
+- **On buying it:** a short effect on whatever got better.
+- **Afterwards:** the new look stays, and is easy to tell from the old one at the normal camera distance.
+- **In use:** if the upgrade changes what something does, the action looks different too.
+
+**Examples (new)**
+
+| What | What you'd see |
+|---|---|
+| Champion weapons and armor | A new weapon or suit of armor at each level, the last one the most ornate |
+| Abilities | A clearly different effect when upgraded |
+| Army upgrades | The Units they affect gain something obvious that fits the upgrade, such as a big shield for tougher Units |
+| Buildings | Same shape and footprint, with richer walls, roof and trim |
+| Belts | Faster belts look different and visibly move faster |
+| Core | Same footprint, grander as the team levels up |
+| Cheap against expensive | A Grunt is plain and a Giant is elaborate. A Wall is plain and a Steelworks is intricate |
+
+**Limits, so fights stay readable (new)**
+
+- Team colors never change.
+- Units and Champions keep their rough size and outline too, so an upgraded Archer still reads as an Archer.
+- A small bonus with nothing of its own to change, such as a few percent more income, shows on the building or Champion it helps.
+- Fog still applies: an enemy's new look shows once your team sees it. A remembered building keeps its last seen look.
+
+## Agreed change: XP split (26 Dec 2026)
+
+**Status: agreed, built in `hero-army-factory-2.html` on 26 Dec.** Peter proposed this on 24 Dec 2026 and James agreed on 26 Dec. XP is only partly shared, so good players get ahead and their team still benefits. The original demo doesn't use it.
+
+**Before this change:** XP from mining and kills is split evenly across the team.
+
+**The rule:** whoever earns the XP keeps half. The other half is split evenly across the whole team, including the person who earned it.
+
+| XP earned | Team size | Before: earner / each teammate | Agreed: earner / each teammate |
 |---|---|---|---|
 | 10 (one mining cycle) | 5 | 2 / 2 | 6 / 1 |
 | 44 (a monster) | 3 | 16 / 14 | About 29 / 7 |
 
-- It covers the XP that is shared now: mining cycles and kills. XP for damage stays personal, as in version 2.
+- It covers the XP that is shared now: mining cycles and kills. ~~XP for damage stays personal, as in version 2.~~ Replaced on 26 Dec, below.
+- **James, 26 Dec (Peter agreed the same day):** nothing gives XP or gold for hits, as in MOBAs. All of a target's XP comes on the kill, by this split: 1.8 times its value, which is what its hits and kill used to pay together (a Beast: 79.2). The table above shows the rule on 10 and 44 XP, and a kill now pays more than 44.
+- **James, 26 Dec (Peter agreed the same day):** this is the general rule, so destroying a building is split the same way, and a new XP source uses it by default. A kill by the Core is divided evenly. The [handoff](../../HANDOFF.md#xp) has every source and exception.
 - The total XP is the same, so team levels aren't affected directly. Playing alone doesn't change.
 - Keep fractions of XP instead of rounding. With 10 XP in a team of 3, rounding down would leave each teammate 1 XP instead of 1.7. **(new)**
 
-**Questions for James**
+**Peter's questions, and the outcome**
 
-1. Do you agree with partly shared XP, and is half the right amount to keep?
-2. Mining pays all match long. Would this put the Engineer too far ahead? If so, mining could stay evenly split and only kills would change.
+1. Do you agree with partly shared XP, and is half the right amount to keep? **James agreed to the proposal: the earner keeps half.**
+2. Mining pays all match long. Would this put the Engineer too far ahead? If so, mining could stay evenly split and only kills would change. **The proposal stands as written, so mining and kills both use the new split. Whether it puts the Engineer too far ahead is something to watch in playtests.**
+
+## Agreed change: production rewards (26 Dec 2026, changed 27 Dec)
+
+**Status: decided by James, built in `hero-army-factory-2.html`. No gold for making items is [flagged for Peter](../feedback/2026-12-27-james-update-for-peter.md).** The original `hero-army-factory.html`, which online play uses, still pays on arrival.
+
+**The rule:** anything earned from making something, gold or XP, is awarded when it's finished, through the building that made it. Moving items never earns anything.
+
+| When this finishes a cycle | Gold | XP, by the split |
+|---|---|---|
+| Gold Mine | 5 to its owner, half that to each teammate | 10 |
+| Quarry, Lumber Camp, Masonry, Sawmill, Steelworks (1 item) | None | 5 |
+| Fletcher (2 arrows) | None | 10 |
+| Any belt, Splitter or Underpass, and any arrival at a Storage, Core or Archer Tower | **None** | **None** |
+
+- Items never record who made them. The building already knows its owner.
+- Every step of a chain pays, the same for each item. 5 keeps stone, planks and arrows at their old totals, and a steel gives 25 where it gave 20.
+- A backed-up building stops when its output is full, so it stops earning. Removing what holds its output can't keep it earning, because the items have to fit in the remover's inventory ([handoff](../../HANDOFF.md#question-1-removal-and-farming)).
+- No recipe may turn an item back into one of its own ingredients, so no item can be earned on twice by going in a loop.

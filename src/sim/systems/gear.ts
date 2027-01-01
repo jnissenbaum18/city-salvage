@@ -1,106 +1,83 @@
-// Guns and armor: their upgrade slots, and what they can do with the upgrades fitted.
+// What Gear does in a fight, besides making its Champion stronger (stats.ts). The numbers are in content/gear.ts.
 
-import { seconds, type GearId } from '../basics.ts'
-import type { HandlersFor, Rejection } from '../commands.ts'
-import { ARMOR, BALANCE, UPGRADES, WEAPONS, isWeaponKind, type UpgradeKind, type UpgradeSlot } from '../content/index.ts'
-import type { Gear, Player, World } from '../world.ts'
-import { countIn, findGear, putStack, spaceLeft, takeStack } from './items.ts'
+import { ticks } from '../basics.ts'
+import { SLOTS } from '../content/abilities.ts'
+import { bodyOf, kindOf } from '../content/kinds.ts'
+import { effectOf } from '../shared/gear.ts'
+import { championOf, type Body, type Entity, type Hit, type Player, type World } from '../world.ts'
+import { gapTo } from './geometry.ts'
+import { countsAgainst, damageOf, gearOf, isSharedOut } from './stats.ts'
 
-type Effect = { magazineTimes?: number; zoom?: number; noiseTimes?: number; absorbsPlus?: number }
-const effects = (gear: Gear): Effect[] => Object.values(gear.fitted).map((upgrade) => UPGRADES[upgrade].effect)
+/** It used an ability, or a button. */
+export function abilityUsed(world: World, player: Player): void {
+  const champion = championOf(world, player.id)
+  if (!champion) return
+  const stride = effectOf(player.gear, 'stride')
+  const followUp = effectOf(player.gear, 'followUp')
+  if (stride) champion.strideUntil = world.tick + ticks(stride.lasts)
+  if (followUp) champion.followUntil = world.tick + ticks(followUp.within)
+}
 
-/** A gun's numbers with its upgrades counted in. Null for armor. */
-export function weaponStats(gear: Gear) {
-  if (!isWeaponKind(gear.item)) return null
-  const base = WEAPONS[gear.item]
-  const stats = { ...base, magazine: base.magazine as number, zoom: base.zoom as number, noise: 1 }
-  for (const e of effects(gear)) {
-    stats.magazine = Math.round(stats.magazine * (e.magazineTimes ?? 1))
-    stats.zoom = Math.max(stats.zoom, e.zoom ?? 1)
-    stats.noise *= e.noiseTimes ?? 1
+/** What's special about the attack it makes now: how many times its damage, and the seconds it slows. Asked once for each. */
+export function specialAttack(world: World, attacker: Entity): { times: number; slows: number } {
+  const special = { times: 1, slows: 0 }
+  const held = gearOf(world, attacker)
+  if (attacker.shape !== 'body' || held.length === 0) return special
+  const opener = effectOf(held, 'opener')
+  if (opener && world.tick - attacker.struckAt >= ticks(opener.after)) special.times += opener.more
+  const followUp = effectOf(held, 'followUp')
+  if (followUp && attacker.followUntil > world.tick) {
+    special.times += followUp.more
+    special.slows = followUp.slow
   }
-  return stats
+  attacker.followUntil = 0
+  return special
 }
 
-/** The share of damage this player's armor stops. */
-export function armorOf(player: Player): number {
-  const gear = player.worn === null ? null : findGear(player.inventory, player.worn)
-  if (!gear || isWeaponKind(gear.item)) return 0
-  const base: number = ARMOR[gear.item].absorbs
-  return Math.min(0.9, effects(gear).reduce((sum, e) => sum + (e.absorbsPlus ?? 0), base))
+/** Healing lands with the hits, so that nobody gains from being listed first. */
+export function healFromAttack(world: World, attacker: Entity, damage: number): void {
+  const leech = effectOf(gearOf(world, attacker), 'leech')
+  if (leech) world.heals.push({ to: attacker.id, amount: damage * leech.share })
 }
 
-export const slotsOf = (gear: Gear): readonly UpgradeSlot[] => (isWeaponKind(gear.item) ? WEAPONS[gear.item] : ARMOR[gear.item]).slots
-
-export function heldWeapon(player: Player): Gear | null {
-  return player.held === null ? null : findGear(player.inventory, player.held)
+/** After a hit it lives through. The rest of the same tick's meet the barrier. */
+export function guardAfterHit(world: World, victim: Entity): void {
+  const guard = effectOf(gearOf(world, victim), 'guard')
+  if (!guard || victim.shape !== 'body' || victim.health >= victim.maxHealth * guard.below) return
+  const player = world.players.get(victim.owner!)!
+  if ((player.gearReady.guard ?? 0) > world.tick) return
+  player.gearReady.guard = world.tick + ticks(guard.every)
+  putBarrier(world, victim, victim.maxHealth * guard.barrier, guard.lasts)
 }
 
-/** Takes the upgrade out and puts it in the backpack, along with any bullets that no longer fit in the gun. */
-function unfit(player: Player, gear: Gear, slot: UpgradeSlot): void {
-  const upgrade = gear.fitted[slot]
-  if (!upgrade) return
-  delete gear.fitted[slot]
-  putStack(player.inventory, upgrade, 1)
-  const stats = weaponStats(gear)
-  if (stats && gear.loaded > stats.magazine) {
-    putStack(player.inventory, stats.ammo, gear.loaded - stats.magazine)
-    gear.loaded = stats.magazine
+/** The bigger of two barriers counts, for as long as the newer one lasts. */
+export function putBarrier(world: World, body: Body, amount: number, seconds: number): void {
+  const left = body.barrierUntil > world.tick ? body.barrier : 0
+  body.barrier = Math.max(left, amount)
+  body.barrierUntil = world.tick + ticks(seconds)
+}
+
+/** Its Champion's own killing blow, by an attack or an ability. */
+export function resetOnKill(world: World, victim: Entity, killer: Hit): void {
+  if (killer.player === null || victim.shape !== 'body') return
+  const by = kindOf(killer.byKind)
+  const { role, prefers } = bodyOf(victim.kind)
+  if (by.shape !== 'body' || by.role !== 'champion' || !(role === 'champion' || prefers === 'buildings')) return
+  const player = world.players.get(killer.player)!
+  if (!effectOf(player.gear, 'reset')) return
+  for (const slot of SLOTS) if (slot !== 'r') player.ready[slot] = Math.min(player.ready[slot], world.tick)
+  player.gearReady.jump = 0
+}
+
+/** Rings that burn round their Champions, from where everyone stands once they have moved. */
+export function tickRings(world: World): void {
+  for (const player of world.players.values()) {
+    const ring = effectOf(player.gear, 'ring')
+    const champion = championOf(world, player.id)
+    if (!ring || !champion || world.tick % ticks(ring.every) !== 0) continue
+    const amount = damageOf(world, champion) * ring.share
+    for (const other of world.entities.values())
+      if (other.shape === 'body' && other.team !== champion.team && gapTo(world.map, champion, other) < ring.radius)
+        world.hits.push({ victim: other.id, amount: amount * countsAgainst(world, champion, other, 'abilities'), team: champion.team, player: player.id, by: champion.id, byKind: champion.kind, ...(isSharedOut(world, player.id, other) && { sharedOut: true }) })
   }
-}
-
-// ---------- Reloading ----------
-
-export function startReload(world: World, player: Player): Rejection {
-  const gun = heldWeapon(player)
-  const stats = gun && weaponStats(gun)
-  if (!gun || !stats) return "You aren't holding a gun"
-  if (player.reloading) return 'Already reloading'
-  if (gun.loaded >= stats.magazine) return "It's full"
-  if (countIn(player.inventory, stats.ammo) === 0) return 'You have no ammunition for it'
-  player.reloading = { gun: gun.id, doneAt: world.tick + seconds(stats.reload) }
-  return null
-}
-
-export function tickReload(world: World, player: Player): void {
-  const { reloading } = player
-  if (!reloading) return
-  const gun = heldWeapon(player)
-  const stats = gun && weaponStats(gun)
-  if (player.place.at !== 'foot' || !stats || gun.id !== reloading.gun) player.reloading = null
-  else if (world.tick >= reloading.doneAt) {
-    gun.loaded += takeStack(player.inventory, stats.ammo, stats.magazine - gun.loaded)
-    player.reloading = null
-  }
-}
-
-const ownGear = (player: Player, id: GearId): Gear | null => findGear(player.inventory, id)
-
-export const gearCommands: HandlersFor<'equip' | 'fitUpgrade' | 'removeUpgrade' | 'reload'> = {
-  reload: (world, player) => startReload(world, player),
-  equip(_world, player, { gear: id }) {
-    const gear = ownGear(player, id)
-    if (!gear) return "You don't have that"
-    if (isWeaponKind(gear.item)) player.held = id
-    else player.worn = id
-    return null
-  },
-  fitUpgrade(_world, player, { gear: id, upgrade }) {
-    const gear = ownGear(player, id)
-    if (!gear || countIn(player.inventory, upgrade) < 1) return "You don't have that"
-    const slot: UpgradeSlot = UPGRADES[upgrade as UpgradeKind].slot
-    if (!slotsOf(gear).includes(slot)) return `It has no ${slot} slot`
-    takeStack(player.inventory, upgrade, 1)
-    unfit(player, gear, slot)
-    gear.fitted[slot] = upgrade
-    return null
-  },
-  removeUpgrade(_world, player, { gear: id, slot }) {
-    const gear = ownGear(player, id)
-    const upgrade = gear?.fitted[slot]
-    if (!gear || !upgrade) return 'Nothing is fitted there'
-    if (spaceLeft(player.inventory, BALANCE.backpackCapacity) < UPGRADES[upgrade].space) return "There isn't room in your backpack"
-    unfit(player, gear, slot)
-    return null
-  },
 }

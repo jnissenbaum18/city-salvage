@@ -1,2 +1,7 @@
 * text=auto eol=lf
 *.svg text
+# Windows reads these wrongly without its own line endings
+*.cmd text eol=crlf
+*.webp binary
+*.blend binary
+*.mp3 binary

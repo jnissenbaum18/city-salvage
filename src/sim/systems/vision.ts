@@ -1,63 +1,109 @@
-// What the team sees (ADR 0002). Everything that shows or hides something reads world.knowledge.
-//
-// Each friendly eye sees out to its Vision Radius, as far as walls allow. Aiming a gun with zoom also shows you things
-// further away in the direction you're facing.
+// What each Team can see: a radius round everything it has, which only mountains block (`shared/sight.ts`).
+// A tile is seen when its centre is inside a radius and no mountain is between. And what each Team has found on the ground, and remembers of the other's buildings.
 
-import { distance, vec, type Vec3 } from '../basics.ts'
-import { hasLineOfSight, surfacesSeenFrom } from '../city/index.ts'
-import { BALANCE, UNITS } from '../content/index.ts'
-import { truckShape, type Player, type World } from '../world.ts'
-import { eyeOf } from './aim.ts'
-import { heldWeapon, weaponStats } from './gear.ts'
-
-const EVERY = 3 // ticks, so ten times a second
-const ZOOMED_VIEW = Math.cos((12 * Math.PI) / 180) // how far to either side a scope shows
-
-type Eye = { at: Vec3; radius: number; player: Player | null; scope: { direction: Vec3; radius: number } | null }
+import { TEAMS, type Point } from '../basics.ts'
+import { buildingOf, type BuildingKind, type Kind } from '../content/kinds.ts'
+import type { Grid } from '../map/shape.ts'
+import { inMap, tileIndex } from '../map/terrain.ts'
+import { isBarrier, isNode, mapWith } from '../shared/land.ts'
+import { indexOf, tilesOf } from '../shared/tiles.ts'
+import { explore, findLand, footprint, refreshGround, remember, type Team, type World } from '../world.ts'
+import { flagsSee, noticeFlags } from './flags.ts'
+import { noticeFinds } from './finds.ts'
+import { goOn, reroute } from './movement.ts'
+import { noticeRelics } from './relics.ts'
+import { isBuilt, lookOf, sightOf } from './stats.ts'
 
 export function tickVision(world: World): void {
-  if (world.tick % EVERY !== 1) return
-  const { city, knowledge } = world
-  knowledge.observedSurfaces = new Set()
-  knowledge.observedEntities = new Set()
-  knowledge.observedPlayers = new Set()
-  for (const eye of eyesOf(world)) {
-    for (const surface of surfacesSeenFrom(city, eye.at, eye.radius)) {
-      knowledge.observedSurfaces.add(surface)
-      knowledge.mapped.add(surface)
+  for (const team of TEAMS) world.teams[team].visible.fill(0)
+  for (const entity of world.entities.values())
+    if (entity.team !== null) explore(world.map, world.teams[entity.team], entity, sightOf(world, entity), true)
+  flagsSee(world)
+  for (const team of TEAMS) updateMemory(world, world.teams[team])
+}
+
+type Place = { x: number; y: number; shape: 'body' | 'building'; kind: Kind }
+
+/**
+ * A building is seen when any tile of it is. A body is seen when a tile it's standing on is: on the line between
+ * two tiles, that's both, or the Teams would see each other's things from different distances.
+ */
+export function canSee(grid: Grid, team: Team, thing: Place): boolean {
+  if (thing.shape === 'body') return canSeePoint(grid, team, thing)
+  const size = grid.tile
+  const half = (buildingOf(thing.kind as BuildingKind).size * size) / 2
+  const left = (thing.x - half) / size
+  const top = (thing.y - half) / size
+  const right = (thing.x + half) / size - 1
+  const bottom = (thing.y + half) / size - 1
+  for (let y = top; y <= bottom; y++)
+    for (let x = left; x <= right; x++)
+      if (inMap(grid, x, y) && team.visible[tileIndex(grid, x, y)]) return true
+  return false
+}
+
+export function canSeePoint(grid: Grid, team: Team, { x, y }: Point): boolean {
+  const right = Math.floor(x / grid.tile)
+  const bottom = Math.floor(y / grid.tile)
+  for (let ty = Math.ceil(y / grid.tile) - 1; ty <= bottom; ty++)
+    for (let tx = Math.ceil(x / grid.tile) - 1; tx <= right; tx++)
+      if (inMap(grid, tx, ty) && team.visible[tileIndex(grid, tx, ty)]) return true
+  return false
+}
+
+/** A building stays remembered until the Team sees it gone. */
+function updateMemory(world: World, team: Team): void {
+  noticeRelics(world, team)
+  noticeFinds(world, team)
+  noticeFlags(world, team)
+  // all of it is in the way but a Camp, which is only a place
+  let learned = findLand(world, team).some(({ is }) => isBarrier(is) || isNode(is))
+  let changed = learned
+  let opened = false
+  const thorns = thornsSeen(world, team)
+  if (thorns !== team.thorns) {
+    changed = true
+    learned ||= thorns.some((tile) => !team.thorns.includes(tile))
+    opened = team.thorns.some((tile) => !thorns.includes(tile))
+    team.thorns = thorns
+    team.map = mapWith(world.map, team.id, team.land, thorns)
+  }
+  for (const entity of world.entities.values()) {
+    if (entity.shape !== 'building' || entity.team === team.id) continue
+    const known = team.remembered.get(entity.id)
+    if (!canSee(world.map, team, entity)) continue
+    const built = isBuilt(entity)
+    if (known) {
+      const { tier, marks } = lookOf(world, entity)
+      if (known.dir === entity.dir && known.built === built && known.tier === tier && known.marks === marks) continue
     }
-    for (const e of world.entities.values())
-      if (e.kind !== 'falling' && !knowledge.observedEntities.has(e.id) && sees(world, eye, e.position)) knowledge.observedEntities.add(e.id)
-    for (const p of world.players.values())
-      if (p !== eye.player && p.place.at === 'foot' && sees(world, eye, p.place.body.position)) knowledge.observedPlayers.add(p.id)
+    remember(world, team, entity)
+    if (!known || known.built !== built) learned = changed = true
   }
+  for (const seen of team.remembered.values()) {
+    if (world.entities.has(seen.id) || !canSee(world.map, team, seen)) continue
+    team.remembered.delete(seen.id)
+    changed = true
+  }
+  // Wreckage is there for its Team until it sees what's been built on it, or what it's sent would tell it
+  for (const wreck of world.wrecks.values()) {
+    if (wreck.team !== team.id) continue
+    const covered = tilesOf(footprint(world.map, wreck)).some((tile) => {
+      const index = indexOf(world.map, tile)
+      return team.visible[index] === 1 && world.standing[index]
+    })
+    if (covered) world.wrecks.delete(wreck.id)
+  }
+  if (!changed) return
+  refreshGround(world, team)
+  if (learned) reroute(world, team.id)
+  if (opened) goOn(world, team.id)
 }
 
-function eyesOf(world: World): Eye[] {
-  const { truck } = world
-  const eyes: Eye[] = [{ at: above(truck.position, truckShape(world).height), radius: BALANCE.visionRadius.truck, player: null, scope: null }]
-  for (const player of world.players.values()) {
-    const look = eyeOf(world, player)
-    if (!look) continue
-    const gun = player.place.at === 'foot' && player.input.aim ? heldWeapon(player) : null
-    const zoom = (gun && weaponStats(gun)?.zoom) ?? 1
-    const radius = BALANCE.visionRadius.player
-    eyes.push({ at: look.eye, radius, player, scope: zoom > 1 ? { direction: look.direction, radius: radius * zoom } : null })
-  }
-  for (const e of world.entities.values())
-    if (e.kind === 'unit') eyes.push({ at: above(e.position, 1), radius: UNITS[e.unit].visionRadius, player: null, scope: null })
-  return eyes
-}
-
-const above = ({ x, y, z }: Vec3, up: number): Vec3 => vec(x, y + up, z)
-
-/** Seeing the top or the bottom of something is enough. */
-function sees(world: World, { at, radius, scope }: Eye, feet: Vec3): boolean {
-  const d = distance(at, feet)
-  if (d > radius) {
-    if (!scope || d > scope.radius) return false
-    const inFront = ((feet.x - at.x) * scope.direction.x + (feet.y - at.y) * scope.direction.y + (feet.z - at.z) * scope.direction.z) / d
-    if (inFront < ZOOMED_VIEW) return false
-  }
-  return hasLineOfSight(world.city, at, above(feet, 1.4)) || hasLineOfSight(world.city, at, above(feet, 0.4))
+/** Where it knows of thorns by now: what it last saw of each tile. The same list if nothing changed. */
+function thornsSeen(world: World, { visible, thorns }: Team): readonly number[] {
+  const standing = world.gates.flatMap(({ tiles }) => tiles)
+  const more = standing.filter((tile) => visible[tile] && !thorns.includes(tile))
+  const left = thorns.filter((tile) => !visible[tile] || standing.includes(tile))
+  return more.length === 0 && left.length === thorns.length ? thorns : [...left, ...more].sort((a, b) => a - b)
 }
