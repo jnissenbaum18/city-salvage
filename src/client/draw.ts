@@ -6,6 +6,7 @@ import { ABILITIES, furthestOf, isMade, MADE } from '../sim/content/abilities.ts
 import type { Item } from '../sim/content/items.ts'
 import { isArmyAbility } from '../sim/content/army-abilities.ts'
 import { buildingOf, kindOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
+import { LORD } from '../sim/content/lord.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { areaCentre, worldSize } from '../sim/map/shape.ts'
 import type { GameMap } from '../sim/map/types.ts'
@@ -34,7 +35,7 @@ import { hasMonsterPictures, type MonsterPictures } from './monster-pictures.ts'
 import { GEAR_PICTURES } from './gear-pictures.ts'
 import { drawBossDue, drawBossOnMinimap } from './boss-marks.ts'
 import { drawFinds, drawFindsOnMinimap } from './find-marks.ts'
-import { drawLairs, drawLairsOnMinimap } from './lair-marks.ts'
+import { densOf, drawLairs, drawLairsOnMinimap } from './lair-marks.ts'
 import { drawItem } from './item-shapes.ts'
 import type { DrawnLine } from './line-drawing.ts'
 import { drawLinePreview } from './line-preview.ts'
@@ -133,7 +134,7 @@ export function drawMatch(g: G, scene: Scene): void {
   for (const zone of view.zones) if (onScreen(zone)) drawZone(g, zone, view, now)
 
   drawFlags(g, known, now)
-  drawLairs(g, known, onScreen, now)
+  drawLairs(g, known)
   drawChests(g, known, scene.viewAt, now)
   drawFinds(g, known, scene.viewAt, now)
   orders.ground(g, scene)
@@ -172,9 +173,10 @@ export function drawMatch(g: G, scene: Scene): void {
     if (entity.barrier) ring(g, at, stats.radius + 6, '#bfe3ff')
     if (entity.recalling != null && entity.team !== null) drawRecalling(g, at, entity.team, entity.recalling, view.tick, scene.viewAt, now)
   }
+  const standing = [...briars, ...densOf(known, tall.filter(({ entity }) => kindOf(entity.kind).shape === 'body').map(({ at }) => at), now)].sort((a, b) => a.y - b.y)
   let behind = 0
   for (const { entity, at } of tall) {
-    while (behind < briars.length && briars[behind]!.y <= at.y) briars[behind++]!.paint(g)
+    while (behind < standing.length && standing[behind]!.y <= at.y) standing[behind++]!.paint(g)
     const stats = kindOf(entity.kind)
     if (stats.shape === 'building') {
       paintBuilding(g, scene, entity, at, time)
@@ -197,7 +199,7 @@ export function drawMatch(g: G, scene: Scene): void {
     if (nod) g.restore()
   }
 
-  for (const briar of briars.slice(behind)) briar.paint(g)
+  for (const it of standing.slice(behind)) it.paint(g)
 
   drawChestMarks(g, known, scene.viewAt, now)
   drawFlying(g, scene)
@@ -304,7 +306,7 @@ function drawSpot(g: G, map: GameMap, spot: Spot): void {
   const size = map.tile
   g.strokeStyle = '#6dff9c'
   g.lineWidth = 3
-  if (isCamp(spot.is) || spot.is === 'lair') return ring(g, { x: ((spot.tile % map.width) + 0.5) * size, y: (Math.floor(spot.tile / map.width) + 0.5) * size }, size * 1.5, '#6dff9c')
+  if (isCamp(spot.is) || spot.is === 'lair') return ring(g, { x: ((spot.tile % map.width) + 0.5) * size, y: (Math.floor(spot.tile / map.width) + 0.5) * size }, size * (spot.is === 'lair' ? LORD.lairAcross / 2 : 1.5), '#6dff9c')
   const patch = patchOf(map, spot)
   g.beginPath()
   for (const tile of patch) {

@@ -53,6 +53,10 @@ const BEHIND = 50
 /** `y` is where it's drawn among bodies. */
 export type Briar = { x: number; y: number; paint(g: G): void }
 
+/** A clump of the same that's only there to be looked at. */
+export const briar = (x: number, y: number, look: number): Briar =>
+  ({ x, y, paint: (g) => stamp(g, `briars ${look % LOOKS}`, BOX, 1.4, (to) => paintBriars(to, look % LOOKS), x, y * SLANT) })
+
 /** Back to front. */
 export function briarsOf({ map, view }: Known, onScreen: (at: { x: number; y: number }) => boolean): Briar[] {
   return view.thorns.flatMap((tile) => {

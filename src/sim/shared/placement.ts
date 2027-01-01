@@ -5,6 +5,7 @@
 
 import { distance, type Area, type Point, type PlayerId, type TeamId } from '../basics.ts'
 import { BUILDING_KINDS, buildingOf, type BuildingKind } from '../content/kinds.ts'
+import { LORD } from '../content/lord.ts'
 import { TUNING } from '../content/tuning.ts'
 import { areaCentre } from '../map/shape.ts'
 import type { Barrier, GameMap, MapNode } from '../map/types.ts'
@@ -39,8 +40,8 @@ const IN_THE_WAY: Readonly<Record<Barrier, string>> = { rocks: 'Rocks are in the
 
 const withA = (name: string, starts = false): string => `${starts ? 'A' : 'a'}${/^[AEIOU]/.test(name) ? 'n' : ''} ${name}`
 
-/** A Lair is three tiles across. */
-export const inLair = (map: GameMap, { x, y }: Tile): boolean => map.lairs.some((it) => Math.abs(it.x - x) <= 1 && Math.abs(it.y - y) <= 1)
+/** Its den hides what's behind it, so that has to stay free too. */
+export const inLair = (map: GameMap, { x, y }: Tile): boolean => map.lairs.some((it) => Math.max(Math.abs(it.x - x), Math.abs(it.y - y)) <= LORD.lairAcross >> 1)
 
 /** Why nothing can be done by hand now. */
 export const nobodyThere = (role: Role | null): string => (hasChampion(role) ? 'Your Champion is down' : 'You have no Builders. Train one at your Core')
