@@ -14,7 +14,8 @@ import { grownBy, guardTimes } from '../shared/strength.ts'
 import { addBody, growThorns, type Body, type CampState, type Entity, type Gate, type World } from '../world.ts'
 import { fight } from './behavior.ts'
 import { inReach, seconds, strike } from './combat.ts'
-import { raiseFlag } from './flags.ts'
+import { raiseFlag, whose } from './flags.ts'
+import { spoilPlace } from './spoils.ts'
 import { gapTo, SAME, wins } from './geometry.ts'
 import { freeRelic } from './relics.ts'
 import { lordCame } from './lord.ts'
@@ -72,7 +73,12 @@ export function fillGate(world: World, gate: Gate): void {
 export function tickGates(world: World): void {
   const shut = world.gates.filter((gate) => gate.guards.some((id) => world.entities.has(id)))
   if (shut.length < world.gates.length) {
-    if (world.ownCamps) for (const gate of world.gates) if (!shut.includes(gate)) raiseFlag(world, gate, true)
+    for (const gate of world.gates) {
+      if (shut.includes(gate)) continue
+      const by = whose(world, gate.last)
+      if (world.ownCamps) raiseFlag(world, gate, true, by)
+      spoilPlace(world, gate, true, by)
+    }
     world.gates = shut
     growThorns(world)
   }
@@ -103,7 +109,9 @@ export function tickCamps(world: World): void {
     if (camp.monsters.some((id) => world.entities.has(id))) continue
     if (camp.backAt === null) {
       camp.backAt = world.ownCamps ? Infinity : world.tick + ticks(RULES.campBack)
-      if (world.ownCamps) raiseFlag(world, camp, false)
+      const by = whose(world, camp.last)
+      if (world.ownCamps) raiseFlag(world, camp, false, by)
+      spoilPlace(world, camp, false, by)
       freeRelic(world, camp)
     } else if (world.tick >= camp.backAt && !occupied(world, camp)) fillCamp(world, camp)
   }

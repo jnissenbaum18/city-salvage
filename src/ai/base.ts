@@ -25,10 +25,25 @@ import { ordersFor, planDigger, planFeeder, planJoin, planPair, planTapped, spli
 import type { Look } from './mind.ts'
 import { AI } from './tuning.ts'
 
-export function buyTalents({ mind, known, send, enemies }: Look): void {
+/** Whether an Army player has to get what its better Units need by itself: its Team has next to no factory, and nothing that makes those. */
+export function needsSpoils({ known, seconds }: Pick<Look, 'known' | 'seconds'>): boolean {
+  const { from, machines } = AI.strictArmy.spoils
+  if (known.me.role !== 'army' || seconds < from) return false
+  const goods: readonly Item[] = TUNING.spoils.camp.goods
+  const made = known.buildings.flatMap(({ kind, team }) => (team === known.view.you.team ? (buildingOf(kind).makes?.item ?? []) : []))
+  return made.length < machines && !made.some((item) => goods.includes(item))
+}
+
+export function buyTalents(look: Look): void {
+  const { mind, known, send, enemies } = look
   const { picks, hero, role } = known.me
   let { points } = known.view.you
   const bought = [...picks]
+  if (needsSpoils(look) && whyNotBuy(hero, bought, points, 'spoils', role) === null) {
+    send({ type: 'talent', talent: 'spoils' })
+    bought.push('spoils')
+    points -= talentOf('spoils').points
+  }
   while (points > 0) {
     const planned = mind.steps.find((branch, i) => {
       const before = mind.steps.slice(0, i).filter((it) => it === branch).length

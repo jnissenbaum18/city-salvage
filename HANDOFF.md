@@ -2,10 +2,10 @@
 
 ## Start here
 
-**Everything finished by 31 Dec is in `main`.** That's the first five parts of the 3v3 demo, listed under [Done](#done): the Hero's items, Relics, army upgrades, formations, a map that starts black, solid terrain, dev mode and Invite friends. Peter approved the merges, on 31 Dec before playing the newest part, so that James could playtest it that evening. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
+**Everything finished by 1 Jan is in `main`.** That's the first five parts of the 3v3 demo, listed under [Done](#done): the Hero's items, Relics, army upgrades, formations, a map that starts black, solid terrain, dev mode and Invite friends. Peter approved the merges, on 31 Dec before playing the newest part, so that James could playtest it that evening. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
 1. **Start from `main`.** The newest thing in it is wild land, the host's pick in the Lobby for 3v3 Roles: rivers and mountains, guarded crossings, Camps a Team owns, the monster lord and the Thornbeasts. **All of it waits for James's OK:** [what to look at](docs/feedback/2026-12-31-peter-update-for-james.md). With it came Heroes as demigods, recall, signals, Relics in chests, AI teammates that answer requests, and ten sound effects. The fourth part before it brought the Army player's abilities on Q, W, E and R (ticket 66), finds on the map (ticket 38), and 20 Levels with both talents of a row for 3v3 Roles. Peter has played it. The Captain is drawn from a 3D model. **Music is on hold until Peter restarts it** ([ticket 83](https://github.com/jnissenbaum18/city-salvage/issues/83)). **Towers are James's to decide** ([ticket 42](https://github.com/jnissenbaum18/city-salvage/issues/42)) and work as in today's game. **Still open:** a whole match over the internet through Invite friends.
-2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (1036, about five to twenty minutes). Needs Node 22.18 or later.
+2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (1044, about five to twenty minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`, then http://localhost:8080. **To play with someone else,** press Invite friends in the Lobby for a link that works over the internet, or use `npm run host` on the same network. **To set up any situation:** Esc, Menu, Dev mode. Everyone in the match can use it.
 4. **Next: the 3v3 demo, one Role each.** Peter and James played together over the internet on 29 Dec, had a great time, and agreed on this. **Read [the plan](docs/feedback/2026-12-29-3v3-demo-plan.md), then take a ticket from [the milestone](https://github.com/jnissenbaum18/city-salvage/milestone/1)** that's assigned to the person you work for and isn't blocked. Don't balance: James said again on 28 Dec that it isn't worth it at this stage.
 5. **Ask James what's open in [Ask James first](#ask-james-first).**
@@ -41,6 +41,7 @@
 | Guarded crossings | `guarded-crossings` | On the bigger map Thorns shut every crossing until its guards are beaten, and computer armies fight the other Team instead of Camps. [What it built](#what-guarded-crossings-built) | **Not yet** |
 | Owned Camps | `owned-camps` | On the bigger map with Roles, a cleared Camp stays cleared and has a flag that shows its Team the ground round it, and that the other Team can take. [What it built](#what-owned-camps-built) | **Not yet** |
 | Monster lord | `monster-lord` | In 3v3 Roles on the bigger map: minions out of a hidden Lair on each side, a little boss, then the monster lord himself. [What it built](#what-the-monster-lord-built) | **Not yet** |
+| Spoils of war | `spoils-of-war` | An army's kills and razed buildings give goods and gold, in place of the talent Looters. [What it built](#what-spoils-of-war-built) | **Not yet.** Peter asked for the merge before playing it, 1 Jan |
 
 ### What rivers and mountains built
 
@@ -87,6 +88,16 @@ Peter, 31 Dec, on `owned-camps`: clearing your part of the map should make it yo
 - **Further out is tougher and pays more** (`campTimes` in `shared/camps.ts`), from 45 to 100 tiles from the nearer Core: health up to 1.25 times, damage 1.15, and XP from 1.6 times to 3. Crossing guards pay more too, and are no tougher. Gold is as it was. The Camps nearest home are always two Beasts.
 - **A Team knows whose a flag is** as it last saw it, and always its own (`View.flags`, null where Camps come back).
 - **Computer players** (`ai/camps.ts`): a Hero clears Camps with nobody's flag, needs two more Levels for the furthest, and takes enemy flags it passes when it sees nobody there. An army takes those on its way, and no longer stops to gather within reach of a Camp (`AI.route.rest`): cleared Camps open ways that go closer by the others.
+
+### What Spoils of war built
+
+Peter, 1 Jan, on `spoils-of-war`, in place of the Army's talent Looters: an Army player whose Engineer makes nothing can still get what better Units need, by fighting. Numbers are `TUNING.spoils`, rules `systems/spoils.ts` and `rewards.ts`, scenarios `scenarios/spoils.ts`. **First guesses, not played by anyone yet.** Peter asked for it in `main` on 1 Jan before playing it: they like the idea, and would rather balance around it than do without.
+
+- **Gold:** half as much again from its Units' kills, as Looters gave, and a quarter of the gold cost of a building they destroy, by the one split.
+- **Camps:** one its Units helped clear gives 1 weapons, 1 armor plates and 1 siege parts near home, and 2 of each far out or at a crossing. Whoever lands the last hit, and the Hero loses nothing. Each Camp pays once a match.
+- **Buildings that made goods** give 3 of what they made, besides the stone and planks every army gets.
+- **Computer armies** take it from 6:00 if their Team has fewer than three machines and none for those goods, and then clear Camps with what's at home (`AI.strictArmy.spoils`).
+- **`node tools/bad-player.ts [matches] [minutes] [workers]`** plays 3v3s with one bad player in each Role, and says what the other two still got done.
 
 ### What the monster lord built
 
@@ -548,7 +559,7 @@ Whoever earns XP keeps half, and the other half is divided evenly across the tea
 | **Exception:** a kill by a team's own Core | The team, since nobody owns the Core | All of it divided evenly |
 | **Exception:** big monster bonus | Every player on the team | Each gets it in full, as well as the kill XP |
 
-A kill pays 1.8 times the victim's value in XP and 0.42 times in gold. Hits pay neither. Kill gold uses the same split as XP: the killer keeps half and the other half is divided evenly across the team, killer included, or all of it evenly for a Core kill. Looters and the behind bonus raise the amount before it's split. If nobody on a team lands the kill (a monster does), nothing is paid. An owner can't get out of a kill by removing the building: every hit, from anyone, locks removal and replacement of that building for 10 seconds.
+A kill pays 1.8 times the victim's value in XP and 0.42 times in gold. Hits pay neither. Kill gold uses the same split as XP: the killer keeps half and the other half is divided evenly across the team, killer included, or all of it evenly for a Core kill. Spoils of war and the behind bonus raise the amount before it's split. If nobody on a team lands the kill (a monster does), nothing is paid. An owner can't get out of a kill by removing the building: every hit, from anyone, locks removal and replacement of that building for 10 seconds.
 
 ### Production rewards
 

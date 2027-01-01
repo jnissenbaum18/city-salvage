@@ -65,9 +65,9 @@ export const economy: Scenarios = {
     near('half each', killed(it.world, 'core', null), (BODIES.beast.value * 0.42) / 2, 1e-6)
   },
 
-  'Looters get half as much again, from what their Units kill': () => {
+  'Spoils of war pays half as much again, for what their Units kill': () => {
     const it = yard()
-    it.learn(0, 'looters')
+    it.learn(0, 'spoils')
     const all = BODIES.beast.value * 0.42
     near('by a Unit', killed(it.world, 'grunt'), all * 1.5, 1e-6)
     near('not by the Champion', killed(it.world, 'champion'), all, 1e-6)

@@ -12,21 +12,21 @@ import { canSeePoint } from './vision.ts'
 
 /** Remembers whose kill it was, if it guarded a place. */
 export function campFell(world: World, victim: Entity, team: TeamId | null): void {
-  if (!world.ownCamps || victim.team !== null || team === null) return
+  if (victim.shape !== 'body' || victim.team !== null || team === null) return
   const place = world.camps.find(({ monsters }) => monsters.includes(victim.id)) ?? world.gates.find(({ guards }) => guards.includes(victim.id))
   if (!place) return
   if (place.last?.tick !== world.tick) place.last = { tick: world.tick, teams: [] }
   place.last.teams.push(team)
+  for (const player of victim.hurtByArmyOf ?? []) (place.helped ??= new Set()).add(player)
 }
 
-/** Of two Teams whose kills were the last in the same tick, it's chance. */
-function whose(world: World, last: LastKill | undefined): TeamId | null {
+/** Whose Team cleared it. Of two whose kills were the last in the same tick, it's chance. */
+export function whose(world: World, last: LastKill | undefined): TeamId | null {
   const teams = TEAMS.filter((team) => last?.teams.includes(team))
   return teams.length > 1 ? teams[world.secret() % teams.length]! : (teams[0] ?? null)
 }
 
-export function raiseFlag(world: World, { at, last }: { at: Point; last?: LastKill }, big: boolean): void {
-  const owner = whose(world, last)
+export function raiseFlag(world: World, { at }: { at: Point }, big: boolean, owner: TeamId | null): void {
   world.flags.push({ x: at.x, y: at.y, tile: indexOf(world.map, tileUnder(world.map, at)), big, owner, taking: null, warnedAt: -Infinity })
   if (owner !== null) world.happened.push({ type: 'flag', what: 'up', big, at: { x: at.x, y: at.y }, team: owner })
 }
