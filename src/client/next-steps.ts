@@ -23,7 +23,6 @@ export function nextSteps({ view, me, buildings, champion, builders, training }:
   const steps: Step[] = []
   const ours = buildings.filter((it) => it.team === you.team)
   const has = (kind: BuildingKind): boolean => ours.some((it) => it.kind === kind)
-  const myBarracks = ours.some((it) => it.kind === 'barracks' && it.owner === you.player)
   const army = view.entities.filter((e) => {
     const stats = kindOf(e.kind)
     return e.owner === you.player && stats.shape === 'body' && stats.role === 'army'
@@ -31,7 +30,7 @@ export function nextSteps({ view, me, buildings, champion, builders, training }:
 
   const [builds, leads] = [mayDo(me.role, 'build'), trains(me.role, 'grunt')]
   if (countOf(you.inventory) >= TUNING.inventory.holds)
-    steps.push({ what: 'Your Backpack is full', how: 'Right-click your Core, a Storage or a machine that uses what you carry', bad: true, do: { open: 'items', sign: 'bag' } })
+    steps.push({ what: 'Your Backpack is full', how: 'Right-click your Core, a Mini-Core or a machine that uses what you carry', bad: true, do: { open: 'items', sign: 'bag' } })
   if (champion && champion.health < champion.maxHealth * 0.35)
     steps.push({ what: 'Your Champion is hurt', how: 'It heals quickly beside your Core', bad: true, do: { open: 'champion', sign: 'brokenHeart' } })
 
@@ -39,7 +38,6 @@ export function nextSteps({ view, me, buildings, champion, builders, training }:
     steps.push({ what: 'Train a Builder', how: 'Click here or press V. With none left, the next one is free', bad: true, do: { train: 'builder' } })
   if (builds && !has('goldMine')) steps.push({ what: 'Build a Gold Mine', how: 'Click here or press G, then click a gold vein near your Core', do: { place: 'goldMine' } })
   else if (leads && army < 3 && seconds < 400) steps.push({ what: 'Train Grunts at your Core', how: 'Click here, or V then Z. It trains one of each kind at a time', do: { train: 'grunt' } })
-  else if (builds && !myBarracks) steps.push({ what: 'Build a Barracks', how: 'Click here or press K. It trains more Units, beside what your Core does', do: { place: 'barracks' } })
   else if (leads && army < 5 && seconds < 400) steps.push({ what: 'Train Grunts', how: 'Click here, or V then Z a few times. Shift trains five', do: { train: 'grunt' } })
 
   if (builds && stepsIn(me.picks, 'engineer') > 0) {
@@ -51,7 +49,9 @@ export function nextSteps({ view, me, buildings, champion, builders, training }:
       steps.push({ what: 'Make something of your iron', how: 'A Weaponsmith for the army, a Shellworks for Cannon Towers, or a Gearworks. Split your coal to it too', do: { open: 'factory', sign: 'gear' } })
   }
   if (!builds) return steps.slice(0, 3)
+  if (stepsIn(me.picks, 'engineer') > 0 && !has('miniCore') && has('quarry'))
+    steps.push({ what: 'Build a Mini-Core', how: 'Click here or press K. It trains, stores and lets you build further out, and a Champion can come back there', do: { place: 'miniCore' } })
   if (you.population >= you.populationRoom - 1) steps.push({ what: "You're out of room", how: 'H: a House adds 4 population', do: { place: 'house' } })
-  if (base.stone >= base.room || base.planks >= base.room) steps.push({ what: 'Team storage is full', how: 'Spend stone and planks, or build Storage', do: { place: 'storage' } })
+  if (base.stone >= base.room || base.planks >= base.room) steps.push({ what: 'Team storage is full', how: 'Spend stone and planks, or build a Mini-Core', do: { place: 'miniCore' } })
   return steps.slice(0, 3)
 }

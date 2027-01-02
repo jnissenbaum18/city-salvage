@@ -134,7 +134,7 @@ export const HERO_TREES: Readonly<Record<HeroKind, readonly Step[]>> = {
       { id: 'toughCasing', name: 'Tough casing', about: 'Turrets have 50% more health and last 10 seconds longer' },
     ] },
     { points: 1, options: [
-      { id: 'overclock', name: 'Overclock', about: 'E: machines, Barracks, your Core, Towers and turrets nearby work faster for 9 seconds' },
+      { id: 'overclock', name: 'Overclock', about: 'E: machines, your Core, Mini-Cores, Towers and turrets nearby work faster for 9 seconds' },
       { id: 'shockMine', name: 'Shock mine', about: 'E: a hidden mine that bursts and slows' },
     ] },
     { points: 2, options: [
@@ -177,18 +177,18 @@ const SHARED: Readonly<Record<Exclude<Branch, 'hero'>, readonly Step[]>> = {
       { id: 'catapults', name: 'Catapults', about: 'A new Unit. Shells buildings from beyond Tower range. Weak up close' },
     ] },
     { points: 2, options: [
-      { id: 'levies', name: 'Levies', about: 'Every Barracks trains a free Grunt every 30 seconds, if you have room' },
+      { id: 'levies', name: 'Levies', about: 'Your Core trains a free Grunt for you every 30 seconds, if you have room' },
       { id: 'trebuchets', name: 'Trebuchets', about: 'A new Unit. Breaks bases from beyond any Tower. Needs siege parts, guarding, and someone to see for it' },
     ] },
     { points: 3, options: [
-      { id: 'massTraining', name: 'Mass training', about: 'Every Barracks trains two at once' },
+      { id: 'massTraining', name: 'Mass training', about: 'Your Core trains two of each kind for you at once' },
       { id: 'raiders', name: 'Raiders', about: "Units move 30% faster, and heal when they aren't fighting" },
     ] },
   ],
   engineer: [
     { points: 1, options: [
-      { id: 'bigCrew', name: 'Big crew', about: 'Unlocks factory buildings and Storage. You get 3 Builders' },
-      { id: 'thrifty', name: 'Thrifty', about: 'Unlocks factory buildings and Storage. 1 Builder, and buildings cost 25% less' },
+      { id: 'bigCrew', name: 'Big crew', about: 'Unlocks factory buildings and the Mini-Core. You get 3 Builders' },
+      { id: 'thrifty', name: 'Thrifty', about: 'Unlocks factory buildings and the Mini-Core. 1 Builder, and buildings cost 25% less' },
     ] },
     { points: 1, options: [
       { id: 'underpass', name: 'Underpass', about: 'Unlocks the Underpass, where two lines cross' },
@@ -206,7 +206,7 @@ const SHARED: Readonly<Record<Exclude<Branch, 'hero'>, readonly Step[]>> = {
     ] },
     { points: 3, options: [
       { id: 'masterBuilder', name: 'Master builder', about: '2 more Builders, buildings 30% cheaper, and they repair themselves' },
-      { id: 'forwardBase', name: 'Forward base', about: 'Build Towers and Barracks anywhere near your Champion' },
+      { id: 'forwardBase', name: 'Forward base', about: 'Build Towers anywhere near your Champion' },
     ] },
     { points: 1, options: [
       { id: 'salvageCrews', name: 'Salvage crews', about: 'Repairs cost a quarter instead of half, and clearing Wreckage gives back a quarter' },

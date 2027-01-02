@@ -344,7 +344,7 @@ export const heroes: Scenarios = {
     const quarry = it.stand('quarry', { x: MID.x + 1, y: MID.y + 1 })
     it.run(2.1 / 1.3 + 0.1)
     same('made sooner', quarry.ready, 1)
-    const site = it.stand('barracks', { x: MID.x - 3, y: MID.y + 1 })
+    const site = it.stand('miniCore', { x: MID.x - 3, y: MID.y + 1 })
     site.built = 0
     it.ask({ type: 'work', target: site.id })
     it.run(4.5)

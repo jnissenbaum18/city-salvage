@@ -347,7 +347,7 @@ export const rivers: Scenarios = {
       const player = it.player()
       player.gold = 9999
       const why = `Nothing can be built on a ${what === 'rivers' ? 'river' : 'mountain'}`
-      for (const kind of ['house', 'belt', 'barracks'] as const) {
+      for (const kind of ['house', 'belt', 'tower'] as const) {
         same(`a ${kind}`, whyNotPlace(known.site(), kind, { x: strip.x, y: row }), why)
         same(`a ${kind} beside it`, whyNotPlace(known.site(), kind, { x: strip.x - 3, y: row }), null)
       }

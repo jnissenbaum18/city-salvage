@@ -18,7 +18,7 @@ export type Piece = { kind: BuildingKind; first: Tile; dir: Dir }
 /** Everything to order for one job, all at once. */
 export type Works = { pieces: Piece[]; ways: Way[] }
 
-const isStore = (thing: { kind: BuildingKind }): boolean => thing.kind === 'core' || thing.kind === 'storage'
+const isStore = (thing: { kind: BuildingKind }): boolean => thing.kind === 'core' || thing.kind === 'miniCore'
 const isFlat = (thing: { kind: BuildingKind }): boolean => buildingOf(thing.kind).flat === true
 
 export function ordersFor({ pieces, ways }: Works): Order[] {

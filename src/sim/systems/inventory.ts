@@ -48,7 +48,7 @@ export function make(world: World, player: Player, kind: BuildingKind, count: nu
   if (hands.length === 0) return nobodyThere(player.role)
   const near = [...world.entities.values()].some((it) =>
     it.shape === 'building' && it.team === player.team && isStore(it) && isBuilt(it) && hands.some((body) => gapTo(world.map, body, it) < TUNING.inventory.make))
-  if (!near) return `${name}s are made beside your Core or a Storage`
+  if (!near) return `${name}s are made beside your Core or a Mini-Core`
   const price = priceOf(player.picks, kind)
   for (let made = 0; made < count; made++) {
     if (spaceIn(player) < 1) return made ? null : 'Your Backpack is full'
@@ -108,7 +108,7 @@ export function pickUp(world: World, player: Player, body: Body): void {
   }
 }
 
-const isStore = (building: Building): boolean => building.kind === 'core' || building.kind === 'storage'
+const isStore = (building: Building): boolean => building.kind === 'core' || building.kind === 'miniCore'
 
 /** How many more of something a building would take. */
 function spaceFor(world: World, building: Building, item: Item): number {
@@ -159,7 +159,7 @@ export function trade(world: World, player: Player, building: Building, { item, 
   }
 }
 
-/** Empties what it can of the inventory into a building: goods into Core and Storage, the rest where it's used. */
+/** Empties what it can of the inventory into a building: goods into Core and Mini-Cores, the rest where it's used. */
 export function handIn(world: World, player: Player, building: Building): void {
   if (building.team !== player.team || !isBuilt(building)) return
   let moved = 0

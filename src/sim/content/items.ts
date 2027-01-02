@@ -8,7 +8,7 @@ export const ITEMS = [
 ] as const
 export type Item = (typeof ITEMS)[number]
 
-/** The items a Team keeps in its Core and Storage. The rest can't be stored. */
+/** The items a Team keeps in its Core and Mini-Cores. The rest can't be stored. */
 export const GOODS = ['stone', 'planks', 'iron', 'steel', 'weapons', 'plates', 'parts'] as const
 export type Good = (typeof GOODS)[number]
 

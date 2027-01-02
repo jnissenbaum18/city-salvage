@@ -17,19 +17,19 @@ const totalXp = (it: Yard, id = 0): number => {
   return total
 }
 
-/** A Quarry, two Belts, a Masonry, two Belts, a Storage, left to right. */
+/** A Quarry, two Belts, a Masonry, two Belts, a Mini-Core, left to right. */
 function stoneLine(it: Yard) {
   const quarry = it.stand('quarry', it.spot(1, 1))
   const belts = [it.stand('belt', it.spot(3, 1)), it.stand('belt', it.spot(4, 1))]
   const masonry = it.stand('masonry', it.spot(5, 1))
   belts.push(it.stand('belt', it.spot(7, 1)), it.stand('belt', it.spot(8, 1)))
-  const storage = it.stand('storage', it.spot(9, 1))
+  const miniCore = it.stand('miniCore', it.spot(9, 1))
   it.world.teams[0].goods.stone = 0
-  return { quarry, belts, masonry, storage }
+  return { quarry, belts, masonry, miniCore }
 }
 
 export const factory: Scenarios = {
-  'rock becomes stone and reaches Storage': () => {
+  'rock becomes stone and reaches Mini-Core': () => {
     const it = yard()
     stoneLine(it)
     it.run(20)
@@ -42,7 +42,7 @@ export const factory: Scenarios = {
     it.world.teams[1].goods.stone = 0
     for (const team of [0, 1] as const) {
       const dir: Dir = team === 0 ? 0 : 2
-      for (const [kind, dx] of [['quarry', 1], ['belt', 3], ['masonry', 4], ['belt', 6], ['storage', 7]] as const)
+      for (const [kind, dx] of [['quarry', 1], ['belt', 3], ['masonry', 4], ['belt', 6], ['miniCore', 7]] as const)
         it.stand(kind, it.spot(dx, 1, team, BUILDINGS[kind].size), dir, team)
     }
     it.run(30)
@@ -90,7 +90,7 @@ export const factory: Scenarios = {
   'moving an item pays nothing': () => {
     const it = yard()
     const belt = it.stand('belt', it.spot(1, 1))
-    it.stand('storage', it.spot(2, 1))
+    it.stand('miniCore', it.spot(2, 1))
     belt.carried = { item: 'stone', since: 0, dir: 0, from: null }
     it.run(2)
     same('arrived', belt.carried, null)
@@ -109,7 +109,7 @@ export const factory: Scenarios = {
     near('paid for three', totalXp(it), 15, 1e-6)
   },
 
-  'full Storage backs the line up, so it stops earning': () => {
+  'full Mini-Core backs the line up, so it stops earning': () => {
     const it = yard()
     stoneLine(it)
     it.world.teams[0].goods.stone = 1e6
@@ -191,12 +191,12 @@ export const factory: Scenarios = {
     same('the rest stay', [...it.world.lying.values()][0]?.length, 5)
   },
 
-  'a Champion hands in goods at Storage, and makes no XP by it': () => {
+  'a Champion hands in goods at Mini-Core, and makes no XP by it': () => {
     const it = yard()
-    const storage = it.stand('storage', it.spot(2, 1))
+    const miniCore = it.stand('miniCore', it.spot(2, 1))
     it.player().inventory = { stone: 4, rock: 2 }
     it.world.teams[0].goods.stone = 0
-    it.ask({ type: 'handIn', target: storage.id })
+    it.ask({ type: 'handIn', target: miniCore.id })
     it.run(6)
     same('stored', it.world.teams[0].goods.stone, 4)
     same('rock cannot be stored', it.player().inventory, { rock: 2 })

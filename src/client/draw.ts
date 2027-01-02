@@ -46,6 +46,7 @@ import { drawTraining } from './training.ts'
 import { dot, flag, label, shadow, stroke, type G } from './paint.ts'
 import { preview } from './placing.ts'
 import { drawHelp, drawHelpLines, drawHelpOnMinimap } from './request-marks.ts'
+import { drawHome } from './homes.ts'
 import { drawFlags, drawFlagsOnMinimap } from './flag-marks.ts'
 import { drawRecalling } from './recall-marks.ts'
 import { drawCarriedRelic, drawChestMarks, drawChests, drawRelicsOnMinimap } from './relic-marks.ts'
@@ -410,6 +411,7 @@ function drawAbove(g: G, entity: Seen, at: Point, { known, selection }: Scene): 
     const wrong = whatsWrong(entity)
     if (wrong) label(g, wrong.why, at.x, top - 6, '#ffcf6e', 11)
   }
+  if (building && !site && entity.kind === 'miniCore' && entity.team === view.you.team) drawHome(g, view, entity.id, at.x, at.y + 30)
   if (building) drawTraining(g, view, entity, top - 2)
   if (!champion) return
   const owner = view.players.find((p) => p.id === entity.owner)
@@ -451,7 +453,7 @@ function drawRally(g: G, { known, selection, mode }: Scene): void {
   const { view } = known
   const mine = view.entities.filter((e) => e.owner === view.you.player && selection.has(e.id))
   const core = view.entities.some((e) => e.kind === 'core' && e.team === view.you.team && selection.has(e.id))
-  if (mode?.aim !== 'rally' && !core && !mine.some((e) => bodyRole(e.kind) === 'army' || e.kind === 'barracks')) return
+  if (mode?.aim !== 'rally' && !core && !mine.some((e) => bodyRole(e.kind) === 'army' || e.kind === 'miniCore')) return
   const at = mine.find((e) => e.inside?.rally)?.inside?.rally ?? view.you.rally
   flag(g, at.x, at.y * SLANT, 36, '#6dff9c', 20)
   label(g, 'Rally', at.x, at.y * SLANT + 14, '#c9ffdc', 11)

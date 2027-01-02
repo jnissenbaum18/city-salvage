@@ -264,8 +264,8 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     const selected = selection.units(view)
     const to = place(pointer)
     if (selected.length === 0) {
-      const barracks = now.buildings.filter((it) => selection.has(it.id) && it.kind === 'barracks' && trainsAt(now.me, it))
-      if (barracks.length && mayDo(now.me.role, 'rally')) return { meaning: told(to), orders: barracks.map((it) => ({ type: 'rally', to, at: it.id })) }
+      const places = now.buildings.filter((it) => selection.has(it.id) && it.kind === 'miniCore' && trainsAt(now.me, it))
+      if (places.length && mayDo(now.me.role, 'rally')) return { meaning: told(to), orders: places.map((it) => ({ type: 'rally', to, at: it.id })) }
     }
     const target = under(now, pointer)
     if (target?.enemy && nobody(now)) return null
@@ -531,7 +531,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       if (item && !now.view.you.inventory[item]) {
         menu = 'items'
         mode = null
-        return say(`You carry no ${name}s. Make some here, beside your Core or a Storage`, true)
+        return say(`You carry no ${name}s. Make some here, beside your Core or a Mini-Core`, true)
       }
       mode = { aim: 'place', placing: startPlacing(kind) }
       menu = null // out of the way of the map it goes on

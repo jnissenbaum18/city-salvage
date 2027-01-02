@@ -16,7 +16,7 @@ import { snap } from './geometry.ts'
 import { buildersOf } from './hands.ts'
 import { tellPlayer } from './notices.ts'
 import { rewardMined } from './rewards.ts'
-import { inTraining, isBuilt, populationRoom, populationUsed, refreshHealth, roomFor, speedOfJob, trainerAt } from './stats.ts'
+import { inTraining, isBuilt, populationRoom, populationUsed, refreshHealth, roomFor, speedOfJob, rallierAt, atOnce } from './stats.ts'
 
 const ALMOST = 1e-9
 
@@ -51,21 +51,19 @@ export function tickEconomy(world: World): void {
       if (thing.work < seconds - ALMOST) continue
       thing.work -= seconds
       rewardMined(world, thing.owner)
-    } else if (buildingOf(thing.kind).trains) {
-      tickLevies(world, thing)
-      tickTraining(world, thing)
-    }
+    } else if (buildingOf(thing.kind).trains) tickTraining(world, thing)
   }
+  for (const player of world.players.values()) tickLevies(world, player)
 }
 
-/** For whoever trains in a Barracks. In a Core that's everyone, so nobody. */
-function tickLevies(world: World, barracks: Building): void {
-  const player = trainerAt(world, barracks)
-  if (!player?.picks.includes('levies')) return
-  barracks.levyIn += TICK
-  if (barracks.levyIn < TUNING.training.levySeconds - ALMOST || populationUsed(world, player) + 1 > populationRoom(world, player)) return
-  barracks.levyIn = 0
-  comeOut(world, barracks, player, 'grunt')
+/** At their Core, for each who has the talent. */
+function tickLevies(world: World, player: Player): void {
+  const core = world.entities.get(world.teams[player.team].core)
+  if (!player.picks.includes('levies') || core?.shape !== 'building') return
+  player.levyIn += TICK
+  if (player.levyIn < TUNING.training.levySeconds - ALMOST || populationUsed(world, player) + 1 > populationRoom(world, player)) return
+  player.levyIn = 0
+  comeOut(world, core, player, 'grunt')
 }
 
 function tickTraining(world: World, building: Building): void {
@@ -78,10 +76,10 @@ function tickTraining(world: World, building: Building): void {
   }
 }
 
-/** A new Unit, on the side toward where it's going: the building's own Rally point, or else its Player's. */
+/** A new Unit, on the side toward where it's going: the building's own Rally point if it's theirs, or else its Player's. */
 function comeOut(world: World, from: Building, player: Player, kind: BodyKind): void {
   const { forward, footing, core } = world.teams[player.team]
-  const rally = from.rally ?? player.rally
+  const rally = (rallierAt(world, from) === player ? from.rally : null) ?? player.rally
   const [dx, dy] = [rally.x - from.x, rally.y - from.y]
   const furthest = Math.max(Math.abs(dx), Math.abs(dy))
   // buildings are square, so this is the same way outside each of their sides and corners
@@ -112,9 +110,9 @@ function trainsFor(player: Player, thing: Entity): thing is Building {
 }
 
 /** How many have to come out of there before one of this kind begins. */
-function aheadOf(world: World, building: Building, kind: BodyKind): number {
-  if (buildingOf(building.kind).trains === 'eachKind') return building.jobs.filter((job) => job.kind === kind).length
-  return Math.max(0, building.jobs.length + 1 - (trainerAt(world, building)?.picks.includes('massTraining') ? 2 : 1))
+function aheadOf(building: Building, player: Player, kind: BodyKind): number {
+  if (buildingOf(building.kind).trains === 'inTurn') return building.jobs.length
+  return Math.max(0, building.jobs.filter((job) => job.kind === kind).length + 1 - atOnce(player.picks))
 }
 
 /** Alive, or on their way out of the Core. */
@@ -129,8 +127,8 @@ export function train(world: World, player: Player, kind: BodyKind, at: EntityId
   const locked = whyUntrainable(player.picks, kind, player.role)
   if (locked) return locked
   const places = [...world.entities.values()].filter((thing) => trainsFor(player, thing))
-  // a Barracks is theirs alone, so if it's even the Core is left for the rest of the Team
-  const order = (it: Building): number[] => [aheadOf(world, it, kind), it.owner === null ? 1 : 0, it.jobs.length]
+  // if it's even, the Core is quicker
+  const order = (it: Building): number[] => [aheadOf(it, player, kind), it.owner === null ? 0 : 1]
   const sooner = (a: Building, b: Building): number => {
     const [mine, other] = [order(a), order(b)]
     return mine.map((value, i) => value - other[i]!).find((gap) => gap !== 0) ?? 0
@@ -163,11 +161,11 @@ export function setRally(world: World, player: Player, to: Point, at: EntityId |
   if (at === undefined) {
     player.rally = { ...to }
     for (const thing of world.entities.values())
-      if (thing.shape === 'building' && trainerAt(world, thing) === player) thing.rally = null
+      if (thing.shape === 'building' && rallierAt(world, thing) === player) thing.rally = null
     return null
   }
-  const barracks = world.entities.get(at)
-  if (barracks?.shape === 'building' && barracks.kind === 'barracks' && trainerAt(world, barracks) === player) barracks.rally = { ...to }
+  const building = world.entities.get(at)
+  if (building?.shape === 'building' && buildingOf(building.kind).trains && rallierAt(world, building) === player) building.rally = { ...to }
   return null
 }
 

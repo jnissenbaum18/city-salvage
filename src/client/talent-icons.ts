@@ -126,10 +126,10 @@ export const TALENT_ICONS: Readonly<Record<TalentId, Icon>> = {
   skyward: { sign: 'shields' }, patchUp: { sign: 'hearts' }, standFast: { sign: 'bricks' }, markTarget: { sign: 'marked' }, volley: { sign: 'rain' }, breakthrough: { sign: 'reach' },
   drill: { body: 'grunt' }, spoils: { sign: 'coins' }, giants: { body: 'giant' }, outriders: { body: 'outrider' }, shieldbearers: { body: 'shieldbearer' },
   horde: { body: 'grunt', two: true }, elite: { body: 'grunt' }, healers: { body: 'healer' }, catapults: { body: 'catapult' }, levies: { body: 'grunt' }, trebuchets: { body: 'trebuchet' },
-  massTraining: { building: 'barracks' }, raiders: { body: 'grunt' },
+  massTraining: { building: 'core' }, raiders: { body: 'grunt' },
 
   bigCrew: { body: 'builder' }, thrifty: { sign: 'coins' }, underpass: { building: 'underpass' }, fastWorks: { sign: 'gear' }, deepMines: { building: 'goldMine' },
-  strongWalls: { building: 'tower' }, frostTowers: { building: 'tower' }, steelworks: { building: 'steelworks' }, masterBuilder: { body: 'builder' }, forwardBase: { building: 'barracks' }, salvageCrews: { sign: 'scrap' },
+  strongWalls: { building: 'tower' }, frostTowers: { building: 'tower' }, steelworks: { building: 'steelworks' }, masterBuilder: { body: 'builder' }, forwardBase: { building: 'tower' }, salvageCrews: { sign: 'scrap' },
 }
 
 const SVG = 'http://www.w3.org/2000/svg'

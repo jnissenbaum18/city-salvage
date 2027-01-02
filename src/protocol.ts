@@ -133,6 +133,7 @@ const order = tagged<Order>({
   pickUp: { to: point, units },
   open: { target: id },
   recall: { flag: maybe(whole(0, MOST_TILES * MOST_TILES)) },
+  comeBack: { at: maybe(id) },
   ask: { need: oneOf<Need>(...NEEDS), count: whole(1, MOST_ASKED), for: orNull(purpose) },
   askDefense: { to: point, at: maybe(id) },
   answer: { request: whole(1, Number.MAX_SAFE_INTEGER), can: oneOf<boolean>(true, false) },

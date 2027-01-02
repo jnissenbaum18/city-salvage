@@ -188,26 +188,28 @@ export const economy: Scenarios = {
     same('teammate', populationRoom(it.world, it.player(1)), 10)
   },
 
-  'Storage holds 150 more': () => {
+  'Mini-Core holds 150 more': () => {
     const it = yard()
     same('before', roomFor(it.world, it.world.teams[0]), 150)
-    it.stand('storage', it.spot(1, 1))
+    it.stand('miniCore', it.spot(1, 1))
     same('after', roomFor(it.world, it.world.teams[0]), 300)
   },
 
   'Thrifty, Master builder and Drill cut prices': () => {
-    same('Thrifty', priceOf(['thrifty'], 'barracks').gold, 83)
-    same('Master builder', priceOf(['masterBuilder'], 'barracks').gold, 77)
+    same('Thrifty', priceOf(['thrifty'], 'forge').gold, 83)
+    same('Master builder', priceOf(['masterBuilder'], 'forge').gold, 77)
     same('Drill', priceOf(['drill'], 'grunt').gold, 28)
   },
 
-  'a Barracks trains, and they walk to the Rally point': () => {
+  'a Mini-Core trains, and they walk to the Rally point': () => {
     const it = yard()
-    const barracks = it.stand('barracks', it.spot(1, 0))
-    const rally = { x: barracks.x + 300, y: barracks.y }
+    const miniCore = it.stand('miniCore', it.spot(1, 0))
+    const rally = { x: miniCore.x + 300, y: miniCore.y }
     it.ask({ type: 'rally', to: rally })
-    same('ordered', it.ask({ type: 'train', kind: 'grunt', at: barracks.id }), [])
-    it.run(7)
+    same('ordered', it.ask({ type: 'train', kind: 'grunt', at: miniCore.id }), [])
+    it.run(BODIES.grunt.time / TUNING.training.atMiniCore - 0.5)
+    same('slower than at the Core', unitsOf(it, 'grunt').length, 0)
+    it.run(0.6)
     const grunt = [...it.world.entities.values()].find((e) => e.kind === 'grunt')
     check('out', grunt !== undefined)
     it.run(6)
@@ -226,43 +228,45 @@ export const economy: Scenarios = {
 
   'five trains in one tick are five Units': () => {
     const it = yard()
-    const barracks = it.stand('barracks', it.spot(1, 0))
-    for (let i = 0; i < 5; i++) it.match.send(BLUE, { type: 'train', kind: 'grunt', at: barracks.id })
+    const miniCore = it.stand('miniCore', it.spot(1, 0))
+    for (let i = 0; i < 5; i++) it.match.send(BLUE, { type: 'train', kind: 'grunt', at: miniCore.id })
     it.match.tick()
-    same('queued', barracks.jobs.length, 5)
+    same('queued', miniCore.jobs.length, 5)
   },
 
   'cancelling training gives it all back': () => {
     const it = yard()
-    const barracks = it.stand('barracks', it.spot(1, 0))
-    it.ask({ type: 'train', kind: 'grunt', at: barracks.id })
+    const miniCore = it.stand('miniCore', it.spot(1, 0))
+    it.ask({ type: 'train', kind: 'grunt', at: miniCore.id })
     const before = it.player().gold
-    it.ask({ type: 'untrain', from: barracks.id, job: barracks.jobs[0]!.id })
+    it.ask({ type: 'untrain', from: miniCore.id, job: miniCore.jobs[0]!.id })
     near('back', it.player().gold - before, 35 + TUNING.income.passive / 30, 1e-6)
   },
 
   'Builders need the first Engineer talent': () => {
     const it = yard()
     same('at the Core', it.ask({ type: 'train', kind: 'builder' }), ['Builders need the first Engineer talent (Tab)'])
-    it.stand('barracks', it.spot(1, 0))
-    same('with a Barracks', it.ask({ type: 'train', kind: 'builder' }), ['Builders need the first Engineer talent (Tab)'])
+    it.stand('miniCore', it.spot(1, 0))
+    same('with a Mini-Core', it.ask({ type: 'train', kind: 'builder' }), ['Builders need the first Engineer talent (Tab)'])
   },
 
-  'Mass training trains two at once, and Levies one for free': () => {
-    const count = (...talents: ('massTraining' | 'levies')[]): number => {
+  'Mass training trains two of a kind at once at the Core and no more at a Mini-Core, and Levies one for free': () => {
+    const count = (place: 'core' | 'miniCore', ...talents: ('massTraining' | 'levies')[]): number => {
       const it = yard()
-      const at = it.stand('barracks', it.spot(1, 0)).id
+      const miniCore = it.stand('miniCore', it.spot(1, 0)).id
+      const at = place === 'core' ? coreOf(it).id : miniCore
       it.learn(0, ...talents)
-      if (!talents.includes('levies')) for (let i = 0; i < 2; i++) it.ask({ type: 'train', kind: 'grunt', at })
-      it.run(talents.includes('levies') ? 30 : 7.2)
+      if (!talents.includes('levies')) for (let i = 0; i < 3; i++) it.ask({ type: 'train', kind: 'grunt', at })
+      it.run(talents.includes('levies') ? TUNING.training.levySeconds : BODIES.grunt.time / TUNING.training.atMiniCore + 0.2)
       return it.player().stats.trained
     }
-    same('one at a time', count(), 1)
-    same('two at once', count('massTraining'), 2)
-    same('a free one', count('levies'), 1)
+    same('one at a time', count('core'), 1)
+    same('two at once', count('core', 'massTraining'), 2)
+    same('a Mini-Core is no quicker', count('miniCore', 'massTraining'), 1)
+    same('a free one', count('core', 'levies'), 1)
   },
 
-  'the Core trains from the start, with no Barracks, and they walk to the Rally point': () => {
+  'the Core trains from the start, with no Mini-Core, and they walk to the Rally point': () => {
     const it = yard()
     const core = coreOf(it)
     const rally = { x: core.x + 300, y: core.y + 60 }
@@ -341,38 +345,39 @@ export const economy: Scenarios = {
     same('theirs alone', [0, 1].map((id) => populationUsed(it.world, it.player(id)) - before[id]!), [2, 0])
   },
 
-  'a Unit is trained where the fewest are ahead of it, and at a Barracks if that is even': () => {
+  'a Unit is trained where the fewest are ahead of it, and at the Core if that is even': () => {
     const it = yard()
     const core = coreOf(it)
-    const barracks = it.stand('barracks', it.spot(1, 0))
+    const miniCore = it.stand('miniCore', it.spot(1, 0))
     const order = (kind: 'grunt' | 'archer'): string => {
-      const had = barracks.jobs.length
+      const had = miniCore.jobs.length
       it.ask({ type: 'train', kind })
-      return barracks.jobs.length > had ? 'barracks' : 'core'
+      return miniCore.jobs.length > had ? 'miniCore' : 'core'
     }
-    same('each', [order('grunt'), order('grunt'), order('archer'), order('grunt'), order('grunt')], ['barracks', 'core', 'core', 'barracks', 'core'])
+    same('each', [order('grunt'), order('grunt'), order('archer'), order('grunt'), order('grunt')], ['core', 'miniCore', 'core', 'core', 'miniCore'])
     it.ask({ type: 'train', kind: 'grunt', at: core.id })
     same('or where they say', core.jobs.length, 4)
   },
 
-  "at the Core Drill speeds only its owner's Units, and Mass training and Levies do nothing": () => {
+  "at the Core Drill, Mass training and Levies are for their owner's Units alone": () => {
     const it = yard([person(0), person(0), person(1)])
     const core = coreOf(it)
     it.learn(0, 'drill', 'massTraining', 'levies')
     it.ask({ type: 'train', kind: 'grunt' }, 0)
     it.ask({ type: 'train', kind: 'grunt' }, 0)
     it.ask({ type: 'train', kind: 'archer' }, 1)
+    it.ask({ type: 'train', kind: 'archer' }, 1)
     const before = core.jobs.map((job) => job.left)
     it.run(2)
     const took = core.jobs.map((job, i) => before[i]! - job.left)
     near('faster', took[0]!, 2 * TUNING.training.drill, 1e-6)
-    same('no second at once', took[1], 0)
+    near('and a second at once', took[1]!, 2 * TUNING.training.drill, 0.1)
     near('the teammate as usual', took[2]!, 2, 1e-6)
+    same('one at a time', took[3], 0)
     const told = it.match.view(BLUE).entities.find((e) => e.id === core.id)!.inside!.jobs[1]!
-    same('and the time left says so', told.left, Math.ceil(BODIES.grunt.time / TUNING.training.drill))
-    it.ask({ type: 'untrain', from: core.id, job: core.jobs[1]!.id }, 0)
+    same('and the time left says so', told.left, Math.ceil(core.jobs[1]!.left / TUNING.training.drill))
     it.run(TUNING.training.levySeconds)
-    same('none for free', unitsOf(it, 'grunt').length, 1)
+    same('one for free, and it is theirs', unitsOf(it, 'grunt').map((unit) => unit.owner), [0, 0, 0])
   },
 
   'Units come out of the side of the Core that faces their Rally point': () => {

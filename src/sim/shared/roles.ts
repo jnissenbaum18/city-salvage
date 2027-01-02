@@ -3,7 +3,7 @@
 
 import { bodyOf, type BodyKind } from '../content/kinds.ts'
 import { BRANCH_NAMES, talentOf, type Branch } from '../content/talents.ts'
-import type { PlayerId, TeamId } from '../basics.ts'
+import type { TeamId } from '../basics.ts'
 import type { Order } from '../orders.ts'
 
 /** Each Role has the Branch of the same name, and buys from that alone. */
@@ -26,6 +26,7 @@ const RULES: Readonly<Record<Order['type'], Rule>> = {
   pressGear: { by: ['hero'], does: 'use items' },
   open: { by: ['hero'], does: 'open chests' },
   recall: { by: ['hero'], does: 'recall' },
+  comeBack: { by: ['hero'], does: 'choose where to come back' },
 
   upgrade: { by: ['army'], does: 'upgrade Units' },
   formation: { by: ['army'], does: 'change formations' },
@@ -68,16 +69,13 @@ export function mayDo(role: Role | null, type: Exclude<Order['type'], 'talent' |
 const trainerOf = (kind: BodyKind): Role => (bodyOf(kind).role === 'army' ? 'army' : 'engineer')
 export const trains = (role: Role | null, kind: BodyKind): boolean => role === null || trainerOf(kind) === role
 
-/** Where someone may train: their Team's Core and their own Barracks. With Roles the Army has every Barracks of its Team, and an Engineer's Builders come from the Core. */
-export function trainsAt({ id, team, role }: { id: PlayerId; team: TeamId; role: Role | null }, building: { team: TeamId | null; owner: PlayerId | null }): boolean {
-  if (building.team !== team || role === 'hero') return false
-  return building.owner === null || role === 'army' || (role === null && building.owner === id)
-}
+/** Where someone may train: their Team's Core and every Mini-Core of it, whoever built that. */
+export const trainsAt = ({ team, role }: { team: TeamId; role: Role | null }, building: { team: TeamId | null }): boolean => building.team === team && role !== 'hero'
 
 /** Whether what they train takes up the army's room. Without Roles, everything does. */
 export const needsRoom = (role: Role | null, kind: BodyKind): boolean => role === null || trainerOf(kind) === 'army'
 
-/** Whether they have an army: its Units at the start, all its room, and every Barracks to train it in. */
+/** Whether they have an army: its Units at the start, and all its room. */
 export const leadsUnits = (role: Role | null): boolean => role === null || role === 'army'
 
 /** Relics are for whoever has a Shop to go with them. */

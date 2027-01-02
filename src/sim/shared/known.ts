@@ -107,7 +107,7 @@ export function knownFrom(view: View, start: GameMap): Known {
         role: me.role,
         teamLevel: view.teamLevels[view.you.team],
         core,
-        storages: own.filter((it) => it.kind === 'storage' && it.built),
+        miniCores: own.filter((it) => it.kind === 'miniCore' && it.built),
         hands,
         explored: (tile) => explored[tile] === 1,
         canSee: (tile) => visible[tile] === 1,

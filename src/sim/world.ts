@@ -226,7 +226,6 @@ export type Building = OnMap & {
   jobs: Job[]
   /** How many have ever been ordered here, for their ids. */
   ordered: number
-  levyIn: number
   rally: Point | null
 }
 
@@ -278,8 +277,12 @@ export type Player = {
   inventory: Counts
   /** Where their new Army Units go. */
   rally: Point
-  /** The tick their Champion comes back, while it's down. */
+  /** The tick their Champion comes back at its Core, while it's down. At a Mini-Core it takes longer: systems/champions.ts. */
   respawnAt: number | null
+  /** The Mini-Core they chose to come back at, or null for the Core. */
+  home: EntityId | null
+  /** Seconds toward the next free Grunt of Levies. */
+  levyIn: number
   abilities: Loadout
   /** The tick each ability is ready. */
   ready: Record<Slot, number>
@@ -673,6 +676,8 @@ export function createWorld(
       champion: null,
       rally: fromCore(world, team, TUNING.rally.ahead, TUNING.rally.aside[place]!),
       respawnAt: null,
+      home: null,
+      levyIn: 0,
       abilities: abilitiesFor(hero, test === 'off' ? [] : [HERO[hero].e[COMBAT_TEST.choice[test]], HERO[hero].r[COMBAT_TEST.choice[test]]], role),
       ready: { q: 0, w: 0, e: 0, r: 0 },
       told: [],
@@ -771,8 +776,8 @@ export function homeSpot(world: World, player: Player): Point {
   return standingSpot(world.teams[player.team].footing, wanted, bodyOf(player.hero).radius, world.entities.get(world.teams[player.team].core)!)
 }
 
-export function spawnChampion(world: World, player: Player): Body {
-  const champion = addBody(world, player.hero, player.team, player.id, homeSpot(world, player))
+export function spawnChampion(world: World, player: Player, at: Point = homeSpot(world, player)): Body {
+  const champion = addBody(world, player.hero, player.team, player.id, at)
   player.champion = champion.id
   player.respawnAt = null
   return champion
@@ -850,7 +855,6 @@ export function addBuilding(world: World, kind: BuildingKind, team: TeamId, owne
     overclockUntil: 0,
     jobs: [],
     ordered: 0,
-    levyIn: 0,
     rally: null,
   }
   world.entities.set(building.id, building)

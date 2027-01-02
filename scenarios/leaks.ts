@@ -726,8 +726,8 @@ export const leaks: Scenarios = {
         site.built = 0.4
         const belt = addBuilding(world, 'belt', 0, blue, { x: core.x - 220, y: core.y + 20 })
         belt.carried = { item: 'rock', since: 0, dir: 0, from: null }
-        const barracks = addBuilding(world, 'barracks', 0, blue, { x: core.x + 20, y: core.y + 180 })
-        for (const at of [barracks, core as Building]) at.jobs.push({ id: 1, kind: 'grunt', by: blue, left: 6, spent: priced({ gold: 35 }) })
+        const miniCore = addBuilding(world, 'miniCore', 0, blue, { x: core.x + 20, y: core.y + 180 })
+        for (const at of [miniCore, core as Building]) at.jobs.push({ id: 1, kind: 'grunt', by: blue, left: 6, spent: priced({ gold: 35 }) })
         world.lying.set(Math.floor(core.y / MAP.tile) * MAP.width + 1, ['stone'])
       }
       for (let i = 0; i < 30; i++) game.update()

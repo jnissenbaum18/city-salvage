@@ -86,7 +86,7 @@ export function createArmyPanel({ deck, places, list, controls, selection, chang
             `Group ${group}`, () => [el('span', '', `${count} saved`), doing(`Ctrl+${group} saves whoever is picked. With nobody picked, it clears the group`)]))),
         el('div', 'orders',
           order('Attack', 'aim', 'a', 'Go there, and fight on the way', aim === 'attackMove', () => controls.startAttackMove()),
-          order('Rally', 'flag', 'y', 'Where new Units go. With a Barracks picked, right-click sets its own', aim === 'rally', () => controls.startRally()),
+          order('Rally', 'flag', 'y', 'Where new Units go. With a Mini-Core picked, right-click sets its own', aim === 'rally', () => controls.startRally()),
           order('Stop', 'stop', 's', 'Stop where they are', false, () => controls.stop()),
           order('Hold', 'shield', 'h', 'Keep their place, and fight only what comes in reach. Any other order ends it', holding, () => controls.hold(), soldiers.length === 0),
           ...formationTiles(forms, controls, soldiers.length ? taken : Object.keys(FORMATION_KEYS), then)),

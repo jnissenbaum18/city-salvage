@@ -38,7 +38,7 @@ export const content: Scenarios = {
       if (role === 'army') same(`${kind} needs one`, needs === undefined, kind === 'grunt' || kind === 'archer')
       if (!needs) continue
       const it = yard()
-      it.stand('barracks', it.spot(1, 0))
+      it.stand('miniCore', it.spot(1, 0))
       it.player().gold = 1000
       check(`${kind} locked`, it.ask({ type: 'train', kind }).length === 1)
       it.learn(0, needs)
@@ -113,7 +113,7 @@ export const content: Scenarios = {
 
   'a Trebuchet takes its talent and siege parts': () => {
     const it = yard()
-    it.stand('barracks', it.spot(1, 0))
+    it.stand('miniCore', it.spot(1, 0))
     it.player().gold = 500
     same('no talent', it.ask({ type: 'train', kind: 'trebuchet' }), ['Trebuchets need the Trebuchets talent (Tab)'])
     it.learn(0, 'trebuchets')

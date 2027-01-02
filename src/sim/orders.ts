@@ -19,6 +19,7 @@ import { hasChampion, whyNotYours } from './shared/roles.ts'
 import type { Need, Purpose } from './shared/requests.ts'
 import { boughtOf } from './shared/upgrades.ts'
 import type { Dir, Tile } from './shared/tiles.ts'
+import { comeBackAt } from './systems/champions.ts'
 import { cast, moves, pressGear } from './systems/abilities.ts'
 import { castArmy } from './systems/army-abilities.ts'
 import { build, buildLine, clearWreck, needsWork, remove, repair } from './systems/building.ts'
@@ -59,11 +60,11 @@ export type Order =
   /** Wreckage, put right. */
   | { type: 'repair'; targets: EntityId[]; units?: EntityId[] }
   | { type: 'clearWreck'; target: EntityId }
-  /** At their Team's Core or a Barracks of theirs. Without `at`, where the fewest are ahead of it. */
+  /** At their Team's Core or a Mini-Core of it. Without `at`, where the fewest are ahead of it. */
   | { type: 'train'; kind: BodyKind; at?: EntityId }
   /** Only what they ordered themselves. */
   | { type: 'untrain'; from: EntityId; job: number }
-  /** Without `at`, for the Core and all their Barracks. */
+  /** Without `at`, for the Core and every Mini-Core that's theirs to send from. */
   | { type: 'rally'; to: Point; at?: EntityId }
   | { type: 'talent'; talent: TalentId }
   /** The next one for this kind of their Units, from anywhere. */
@@ -87,6 +88,8 @@ export type Order =
   /** Their Champion, home. */
   /** Home, or to the flag on this tile, also while it's recalling already. */
   | { type: 'recall'; flag?: number }
+  /** Where their Champion comes back from now on: this Mini-Core of their Team's, or without `at` the Core. */
+  | { type: 'comeBack'; at?: EntityId }
   /** Of teammates: `count` is as many as it takes in all, or without `for`, how many more. */
   | { type: 'ask'; need: Need; count: number; for: Purpose | null }
   /** For defense of a place, or of a building of their Team's. A Belt stands for its whole line. */
@@ -259,6 +262,7 @@ function doOther(world: World, player: Player, order: OtherOrder): string | null
     case 'unask': return unask(world, player, order.request)
     case 'signal': return signal(world, player, order.kind, order.to)
     case 'recall': return recall(world, player, order.flag)
+    case 'comeBack': return comeBackAt(world, player, order.at)
     case 'gift': return gift(world, player, order.player, order.gold)
     case 'work':
     case 'handIn': {

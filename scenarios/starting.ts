@@ -146,7 +146,7 @@ export const starting: Scenarios = {
     check('without losing much', armyOf(world, 0).length >= 8)
   },
 
-  'computer players keep it for their first two minutes, and have a Gold Mine and a Barracks by then': () => {
+  'computer players keep it for their first two minutes, and have a Gold Mine by then': () => {
     for (const size of [1, 3]) {
       for (const seed of [1, 2]) {
         const setup = teams(size).map((player) => ({ ...player, ai: true }))
@@ -156,7 +156,7 @@ export const starting: Scenarios = {
         run(world, match, 120)
         same(`map ${seed}, ${size} a side: all alive`, army.filter((id) => !world.entities.has(id)).length, 0)
         for (const team of TEAMS)
-          for (const kind of ['goldMine', 'barracks']) check(`map ${seed}, ${size} a side: a ${kind}`, [...world.entities.values()].some((it) => it.team === team && it.kind === kind && it.shape === 'building' && it.built >= 1))
+          check(`map ${seed}, ${size} a side: a Gold Mine`, [...world.entities.values()].some((it) => it.team === team && it.kind === 'goldMine' && it.shape === 'building' && it.built >= 1))
       }
     }
   },

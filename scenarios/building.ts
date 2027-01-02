@@ -48,7 +48,7 @@ export const building: Scenarios = {
   'buildings only go on free tiles': () => {
     const it = yard()
     it.stand('house', it.spot(1, 1))
-    same('taken', place(it, 'barracks', 1, 1), ['The House is in the way'])
+    same('taken', place(it, 'tower', 1, 1), ['The House is in the way'])
   },
 
   'building needs sight of every tile': () => {
@@ -78,9 +78,9 @@ export const building: Scenarios = {
     check('too far', place(it, 'house', 14, 1)[0]?.startsWith('Too far') === true)
   },
 
-  'Storage stretches the build area': () => {
+  'Mini-Core stretches the build area': () => {
     const it = yard()
-    it.stand('storage', it.spot(10, 1))
+    it.stand('miniCore', it.spot(10, 1))
     same('beside it', place(it, 'house', 14, 1), [])
   },
 

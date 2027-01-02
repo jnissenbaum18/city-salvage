@@ -142,7 +142,7 @@ export const chains: Scenarios = {
     same('inside', itemsIn(smelter), { ore: 2, coal: 1 })
   },
 
-  'from ore and coal in the ground to iron in Storage': () => {
+  'from ore and coal in the ground to iron in Mini-Core': () => {
     const it = yard()
     it.node('iron', it.spot(1, 0), 2, 2)
     it.node('coal', it.spot(1, 3), 2, 2)
@@ -156,7 +156,7 @@ export const chains: Scenarios = {
     it.stand('belt', it.spot(4, 2))
     it.stand('smelter', it.spot(5, 1))
     it.stand('belt', it.spot(7, 1))
-    it.stand('storage', it.spot(8, 1))
+    it.stand('miniCore', it.spot(8, 1))
     it.run(60)
     check(`iron: ${it.world.teams[0].goods.iron}`, it.world.teams[0].goods.iron >= 15)
   },
@@ -199,7 +199,7 @@ export const chains: Scenarios = {
     const takes = TRAINABLE.filter((kind) => made.some((good) => kindOf(kind).cost![good]))
     same('made goods', [...takes].sort(), ['catapult', 'giant', 'outrider', 'shieldbearer', 'trebuchet'])
     const it = yard()
-    it.stand('barracks', it.spot(1, 0))
+    it.stand('miniCore', it.spot(1, 0))
     it.learn(0, 'outriders')
     it.world.teams[0].goods.weapons = 3
     it.player().gold = 500

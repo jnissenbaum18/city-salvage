@@ -21,7 +21,7 @@ export function standingAt(world: LineWorld, tile: Tile): Standing | null {
 
 /** Whether a Belt on `from` hands items to this. */
 export function takesFrom(thing: Standing, from: Tile): boolean {
-  if (thing.kind === 'core' || thing.kind === 'storage') return true
+  if (thing.kind === 'core' || thing.kind === 'miniCore') return true
   if (buildingOf(thing.kind).flat) return true
   return portsOf(thing.kind, thing.first, thing.dir).in.some((port) => sameTile(port, from))
 }

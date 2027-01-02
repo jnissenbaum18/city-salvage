@@ -5,7 +5,7 @@ import { levelFor, playsRoles, withComputers } from '../src/ai/computers.ts'
 import { DIFFICULTY } from '../src/ai/tuning.ts'
 import { setUpPlayers, startMatch } from '../src/server/matches.ts'
 import { GEAR, isFound, SHOP_GEAR, SUGGESTED, type GearId } from '../src/sim/content/gear.ts'
-import { BODIES, bodyOf, BUILDINGS } from '../src/sim/content/kinds.ts'
+import { BODIES, bodyOf } from '../src/sim/content/kinds.ts'
 import { BIG_MAP } from '../src/sim/content/map.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
@@ -105,7 +105,7 @@ export const ai: Scenarios = {
         for (const it of world.entities.values()) if (it.shape === 'building' && it.built >= 1) built.add(`${it.team} ${it.kind}`)
       }
       for (const team of TEAMS) {
-        for (const kind of ['goldMine', 'barracks', 'quarry', 'masonry', 'lumberCamp', 'sawmill', 'tower'] as const)
+        for (const kind of ['goldMine', 'miniCore', 'quarry', 'masonry', 'lumberCamp', 'sawmill', 'tower'] as const)
           check(`map ${seed}, Team ${team}: a ${kind}`, built.has(`${team} ${kind}`))
         const player = world.players.get(team as number as PlayerId)!
         check(`map ${seed}, Team ${team}: made items`, player.stats.made > 80)
@@ -114,7 +114,7 @@ export const ai: Scenarios = {
     }
   },
 
-  'it finds stone it could not see at the start, builds a Storage toward it and digs there, on both sizes of map': () => {
+  'it finds stone it could not see at the start, builds a Mini-Core toward it and digs there, on both sizes of map': () => {
     for (const [seed, many] of [[2, 1], [3, 3]] as const) {
       const setup = TEAMS.flatMap((team) => Array.from({ length: many }, () => bot(team)))
       const world = createWorld(seed, setup)
@@ -124,7 +124,7 @@ export const ai: Scenarios = {
       run(240)
       for (const team of TEAMS) {
         check(`map ${seed}, Team ${team}: found`, knows(team))
-        for (const kind of ['storage', 'quarry'] as const) check(`map ${seed}, Team ${team}: a ${kind}`, count(world, team, kind) > 0)
+        for (const kind of ['miniCore', 'quarry'] as const) check(`map ${seed}, Team ${team}: a ${kind}`, count(world, team, kind) > 0)
       }
     }
   },
@@ -187,7 +187,7 @@ export const ai: Scenarios = {
     same('made', me.gear.map(({ gear }) => gear), ['weakRelic', 'weakRelic', first, second])
   },
 
-  'without a Barracks it trains at the Core, but keeps what a Barracks costs, and never waits behind anyone': () => {
+  'without a Mini-Core it trains at the Core, and never waits behind anyone there': () => {
     const trains = (gold: number, waiting: boolean): boolean => {
       const setup = [bot(0), person(0), person(1)]
       const world = createWorld(5, setup)
@@ -201,8 +201,8 @@ export const ai: Scenarios = {
       run(0.3)
       return sent.some(({ player, order }) => player === me && order.type === 'train')
     }
-    const both = BUILDINGS.barracks.cost.gold + BODIES.grunt.cost.gold
-    same('with gold for both, for one, and behind a teammate', [trains(both + 1, false), trains(both - 5, false), trains(both + 1, true)], [true, false, false])
+    const { gold } = BODIES.grunt.cost
+    same('with gold for one, without, and behind a teammate', [trains(gold + 5, false), trains(gold - 5, false), trains(gold + 5, true)], [true, false, false])
   },
 
   'it never builds on a forest, and its Lumber Camps are beside one': () => {

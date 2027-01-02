@@ -428,7 +428,7 @@ export const upgrades: Scenarios = {
       const it = rich()
       it.player().picks = []
       it.world.teams[0].goods.planks = 0
-      it.stand('barracks', it.spot(1, 3))
+      it.stand('miniCore', it.spot(1, 3))
       setUpgrades(it.world, it.player(), 'archer', bought)
       it.match.tick()
       const known = knownFrom(it.match.view(BLUE), it.world.map)

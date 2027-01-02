@@ -140,15 +140,15 @@ function attempt(random: Random, plan: MapPlan): (Surveyed & { homeOf: Uint8Arra
     addNode(kind, spot)
     outOfSight.push(spot)
   }
-  // each is in reach of a Storage there's room for, and one Storage may do for several
-  const storages: Area[] = []
+  // each is in reach of a Mini-Core there's room for, and one Mini-Core may do for several
+  const miniCores: Area[] = []
   for (const node of outOfSight) {
-    if (storages.some((it) => between(it, node) <= plan.expansion.storageFurthest)) continue
-    const storage = storageSpot(plan, node, [...nodes, ...nodes.map(other), ...storages], flat)
-    if (!storage) return null
-    storages.push(storage)
+    if (miniCores.some((it) => between(it, node) <= plan.expansion.miniCoreFurthest)) continue
+    const miniCore = miniCoreSpot(plan, node, [...nodes, ...nodes.map(other), ...miniCores], flat)
+    if (!miniCore) return null
+    miniCores.push(miniCore)
   }
-  storages.forEach(use)
+  miniCores.forEach(use)
 
   const centre = { x: plan.width / 2, y: plan.height / 2, w: 0, h: 0 }
   for (const [i, { kind, w, h, from, to }] of plan.contestedRings.entries()) {
@@ -233,18 +233,18 @@ function gatewaysOf({ ground, shut, crossings }: Relief, { width, height }: MapP
   ])
 }
 
-/** Somewhere for the Storage that makes a Node reachable. */
-function storageSpot(plan: MapPlan, node: Area, taken: Area[], flat: (area: Area, gap: number) => boolean): Area | null {
+/** Somewhere for the Mini-Core that makes a Node reachable. */
+function miniCoreSpot(plan: MapPlan, node: Area, taken: Area[], flat: (area: Area, gap: number) => boolean): Area | null {
   const rule = plan.expansion
   let best: Area | null = null
   let bestAway = Infinity
   for (let y = plan.edge; y < plan.height - plan.edge - 1; y++) {
-    for (let x = plan.edge; x < plan.storageFurthestX; x++) {
+    for (let x = plan.edge; x < plan.miniCoreFurthestX; x++) {
       const spot = { x, y, w: 2, h: 2 }
       const fromCore = between(spot, plan.core)
       const away = between(spot, node)
-      if (fromCore < rule.storageFrom || fromCore > rule.storageTo) continue
-      if (away < rule.storageNearest || away > rule.storageFurthest || away >= bestAway) continue
+      if (fromCore < rule.miniCoreFrom || fromCore > rule.miniCoreTo) continue
+      if (away < rule.miniCoreNearest || away > rule.miniCoreFurthest || away >= bestAway) continue
       if (taken.some((t) => touches(spot, t, 1)) || !flat(spot, 1)) continue
       best = spot
       bestAway = away

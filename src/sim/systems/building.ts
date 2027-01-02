@@ -29,9 +29,9 @@ const RULES = TUNING.building
 
 export function siteFor(world: World, player: Player): Site {
   const team = world.teams[player.team]
-  const storages: Point[] = []
+  const miniCores: Point[] = []
   for (const thing of world.entities.values())
-    if (thing.team === team.id && thing.kind === 'storage' && thing.shape === 'building' && isBuilt(thing)) storages.push(thing)
+    if (thing.team === team.id && thing.kind === 'miniCore' && thing.shape === 'building' && isBuilt(thing)) miniCores.push(thing)
   return {
     map: team.map,
     team: team.id,
@@ -40,7 +40,7 @@ export function siteFor(world: World, player: Player): Site {
     role: player.role,
     teamLevel: teamLevelOf(team),
     core: world.entities.get(team.core) ?? null,
-    storages,
+    miniCores,
     hands: handsOf(world, player),
     explored: (tile) => team.explored[tile] === 1,
     canSee: (tile) => team.visible[tile] === 1,

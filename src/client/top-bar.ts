@@ -57,7 +57,7 @@ export function createTopBar(controls: Controls) {
             el('span', '', `Team storage: ${have} of ${base.room}`),
             el('span', 'maker', picture(buildingPicture(maker, look)), `Made by a ${buildingOf(maker).name}`),
             recipeRow(maker),
-            have >= base.room ? problem('Full: spend some, or build Storage') : mayAsk(good) && doing(`Alt-click to ask teammates for ${some.goods}`),
+            have >= base.room ? problem('Full: spend some, or build a Mini-Core') : mayAsk(good) && doing(`Alt-click to ask teammates for ${some.goods}`),
           ]), good, some.goods)
         }),
         amount(crowded ? 'full' : '', picture(buildingPicture('house', look)), `${you.population}/${you.populationRoom}`, 'Population', () => [

@@ -30,11 +30,11 @@ export const sounds: Scenarios = {
     const it = listening()
     const hear = () => heardIn(it.before, { ...it.match.view(BLUE), events: [], told: [] }, ANYWHERE)
     addBody(it.world, 'grunt', 1, 1 as typeof BLUE, champion(it.world, 0))
-    it.stand('barracks', it.spot(2, 2, 1, 4), 0, 1)
+    it.stand('miniCore', it.spot(2, 2, 1, 4), 0, 1)
     same('theirs', hear(), [])
     addBody(it.world, 'grunt', 0, BLUE, champion(it.world, 0))
     same('a Unit', hear(), ['trained'])
-    it.stand('barracks', it.spot(1, -5))
+    it.stand('miniCore', it.spot(1, -5))
     same('both', hear(), ['building', 'trained'])
     const down = { ...it.before, entities: it.before.entities.filter(({ id }) => id !== it.before.you.champion) }
     same('back again', heardIn(down, { ...it.before, events: [], told: [] }, ANYWHERE), [])

@@ -25,8 +25,8 @@ export type Site = {
   role: Role | null
   teamLevel: number
   core: Point | null
-  /** Its Team's finished Storages. */
-  storages: readonly Point[]
+  /** Its Team's finished Mini-Cores. */
+  miniCores: readonly Point[]
   /** Its Champion, or an Engineer's Builders with Roles: none while they're down. */
   hands: readonly Point[]
   explored(tile: number): boolean
@@ -50,14 +50,14 @@ export type Circle = Point & { radius: number }
 
 /** Where this Player may build this kind of thing. */
 export function buildArea(site: Site, kind: BuildingKind): Circle[] {
-  const { map, core, storages, hands, picks } = site
+  const { map, core, miniCores, hands, picks } = site
   const rules = TUNING.building
   const circles: Circle[] = []
   // what's carried goes anywhere there's someone to set it down
   const round = (radius: number): Circle[] => hands.map(({ x, y }) => ({ x, y, radius }))
   if (buildingOf(kind).item) return round(TUNING.inventory.setDown)
   if (core) circles.push({ x: core.x, y: core.y, radius: rules.aroundCore[site.teamLevel - 1]! })
-  for (const { x, y } of storages) circles.push({ x, y, radius: rules.aroundStorage })
+  for (const { x, y } of miniCores) circles.push({ x, y, radius: rules.aroundMiniCore })
   for (const node of map.nodes) if (node.contested) circles.push({ ...areaCentre(map, node), radius: rules.aroundContested })
   if (picks.includes('forwardBase') && (rules.forwardKinds as readonly BuildingKind[]).includes(kind)) circles.push(...round(rules.forward))
   return circles
@@ -88,7 +88,7 @@ export function whyNotPlace(site: Site, kind: BuildingKind, first: Tile): string
 
   const at = centreOf(map, kind, first)
   if (!buildArea(site, kind).some((circle) => distance(circle, at) <= circle.radius))
-    return !item ? 'Too far from your base. Storage lets your Team build further out' : site.hands.length ? (hasChampion(site.role) ? 'Too far from your Champion' : 'Too far from your Builders') : nobodyThere(site.role)
+    return !item ? 'Too far from your base. A Mini-Core lets your Team build further out' : site.hands.length ? (hasChampion(site.role) ? 'Too far from your Champion' : 'Too far from your Builders') : nobodyThere(site.role)
 
   const survey = surveyOf(map)
   for (const tile of tiles) {

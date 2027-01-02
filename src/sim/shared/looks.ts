@@ -11,8 +11,8 @@ import type { Picks } from './talents.ts'
 
 const ARMY: readonly TalentId[] = ['drill', 'spoils', 'elite', 'raiders', 'horde']
 const BUILDERS: readonly TalentId[] = ['bigCrew', 'thrifty', 'underpass', 'salvageCrews', 'masterBuilder', 'steelworks']
-const BARRACKS: readonly TalentId[] = [
-  'drill', 'giants', 'outriders', 'shieldbearers', 'healers', 'catapults', 'massTraining', 'levies', 'trebuchets', 'forwardBase',
+const MINI_CORE: readonly TalentId[] = [
+  'drill', 'giants', 'outriders', 'shieldbearers', 'healers', 'catapults', 'massTraining', 'levies', 'trebuchets',
 ]
 
 function forBody(kind: BodyKind): readonly TalentId[] {
@@ -31,7 +31,7 @@ function forBuilding(kind: BuildingKind): readonly TalentId[] {
   if (flat || makes) shows.push('fastWorks')
   if (kind === 'goldMine') shows.push('deepMines')
   if (kind === 'house') shows.push('horde')
-  if (kind === 'barracks') shows.push(...BARRACKS)
+  if (kind === 'miniCore') shows.push(...MINI_CORE)
   return shows
 }
 

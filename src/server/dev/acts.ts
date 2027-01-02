@@ -111,8 +111,8 @@ export function whyNotStand(world: World, player: Player, kind: BuildingKind, fi
   const at = centreOf(world.map, kind, first)
   return whyNotPlace({
     map: world.map, team: player.team, player: player.id, picks: TALENT_IDS, role: null, teamLevel: 1,
-    // as if it had a Storage and someone to set things down right there
-    core: null, storages: [at], hands: [at],
+    // as if it had a Mini-Core and someone to set things down right there
+    core: null, miniCores: [at], hands: [at],
     canSee: () => true, explored: () => true,
     standingOn: (tile: number) => world.standing[tile] ?? null,
   } as Parameters<typeof whyNotPlace>[0], kind, first)

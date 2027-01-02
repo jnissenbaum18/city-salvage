@@ -29,6 +29,7 @@ import { bigNews } from './systems/finds.ts'
 import { formedAmong, inFormation } from './systems/formations.ts'
 import { asksOf, missingOf } from './systems/requests.ts'
 import { toNextLevel } from './shared/levels.ts'
+import { homeFor, respawnsAt } from './systems/champions.ts'
 import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, speedOfJob, teamLevelOf, withRoles } from './systems/stats.ts'
 import { canSee, canSeePoint } from './systems/vision.ts'
 import type { Role } from './shared/roles.ts'
@@ -102,7 +103,7 @@ export type Inside = {
   busy: boolean
   /** It can't be removed until this tick, or 0. */
   lockedUntil: number
-  /** What a Core or Barracks trains and what waits there, first come first. `left` is in seconds, once it has begun. */
+  /** What a Core or Mini-Core trains and what waits there, first come first. `left` is in seconds, once it has begun. */
   jobs: { id: number; kind: BodyKind; by: PlayerId; left: number; training: boolean }[]
   /** Only its owner is told. */
   rally: Point | null
@@ -121,6 +122,7 @@ export type PublicPlayer = {
   connected: boolean
   level: number
   picks: TalentId[]
+  /** The other Team is told when it could be back at its Core, and nothing after that, or it would tell who comes back at a Mini-Core. */
   respawnAt: number | null
   /** Your own Team's only, even while their Champions are down. */
   gear?: GearId[]
@@ -182,6 +184,8 @@ export type View = {
     population: number
     populationRoom: number
     rally: Point
+    /** The Mini-Core your Champion comes back at, or null for the Core. */
+    home: EntityId | null
     destination: Point | null
     /** With what was paid, which is nobody else's to know. */
     gear: Held[]
@@ -325,6 +329,7 @@ export function viewFor(world: World, id: PlayerId): View {
       population: populationUsed(world, player),
       populationRoom: populationRoom(world, player),
       rally: rounded(player.rally),
+      home: homeFor(world, player),
       destination: going ? rounded(going) : null,
       gear: player.gear.map((held) => ({ ...held })),
       gearReady: { ...player.gearReady },
@@ -356,7 +361,7 @@ export function viewFor(world: World, id: PlayerId): View {
     lord: lordNews(world),
     wave: waveNews(world, team.id),
     players: [...world.players.values()].map((p) => ({
-      id: p.id, name: p.name, team: p.team, ai: p.ai, hero: p.hero, role: p.role, connected: p.connected, level: p.level, picks: [...p.picks], respawnAt: p.respawnAt,
+      id: p.id, name: p.name, team: p.team, ai: p.ai, hero: p.hero, role: p.role, connected: p.connected, level: p.level, picks: [...p.picks], respawnAt: backAt(world, p, team.id),
       ...(p.team === team.id ? carriedBy(p) : {}),
     })),
     teamLevels: levels,
@@ -416,6 +421,9 @@ function strikeSeen(world: World, team: Team, { ability, x, y, to, radius, nextA
   })
   return strips
 }
+
+const backAt = (world: World, player: Player, to: TeamId): number | null =>
+  player.team === to ? respawnsAt(world, player) : player.respawnAt !== null && player.respawnAt > world.tick ? player.respawnAt : null
 
 const carriedBy = ({ gear }: Player): { gear: GearId[] } => ({ gear: gear.map((held) => held.gear) })
 

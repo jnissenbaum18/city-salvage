@@ -148,9 +148,9 @@ export const explored: Scenarios = {
     const match = matchFrom(world)
     const player = world.players.get(BLUE)!
     player.gold = 1e6
-    // with a Storage's reach and a Champion out there, the only thing against it is the dark
+    // with a Mini-Core's reach and a Champion out there, the only thing against it is the dark
     const known = knownFrom(match.view(BLUE), match.mapFor(BLUE))
-    const site = { ...known.site(), teamLevel: 4, storages: Array.from({ length: 12 }, (_, i) => ({ x: 200 + i * 250, y: 1000 })), hands: [{ x: 1600, y: 1000 }] }
+    const site = { ...known.site(), teamLevel: 4, miniCores: Array.from({ length: 12 }, (_, i) => ({ x: 200 + i * 250, y: 1000 })), hands: [{ x: 1600, y: 1000 }] }
     const said = new Set<string | null>()
     for (let y = 0; y < world.map.height - 4; y++) {
       for (let x = 0; x < world.map.width - 4; x++) {
@@ -173,7 +173,7 @@ export const explored: Scenarios = {
       const heard: unknown[] = []
       world.players.get(BLUE)!.gold = 5000
       for (let x = 36; x < 43; x++) {
-        for (const kind of ['house', 'tower', 'goldMine', 'storage'] as const) {
+        for (const kind of ['house', 'tower', 'goldMine', 'miniCore'] as const) {
           match.send(BLUE, { type: 'build', kind, first: { x, y: 24 }, dir: 0 })
           match.tick()
           heard.push(match.view(BLUE).told)

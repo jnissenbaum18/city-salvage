@@ -43,7 +43,7 @@ export type MapPlan = {
   homeForest: readonly Area[]
   found: readonly Ring[]
   contested: readonly (readonly Piece[])[]
-  expansion: { from: number; to: number; storageFrom: number; storageTo: number; storageNearest: number; storageFurthest: number }
+  expansion: { from: number; to: number; miniCoreFrom: number; miniCoreTo: number; miniCoreNearest: number; miniCoreFurthest: number }
   outer: readonly Ring[]
   extra: readonly Ring[]
   camps: readonly CampKind[]
@@ -53,7 +53,7 @@ export type MapPlan = {
   rockCount: { fewest: number; most: number; needed: number }
   rockShapes: readonly { w: number; h: number }[]
   furthestX: number
-  storageFurthestX: number
+  miniCoreFurthestX: number
   middleClear: number
   edge: number
   lane: number
@@ -81,7 +81,7 @@ export const MAP: MapPlan = {
   /** One vein, all of it, and one forest are in sight from the start, 6 to 8 tiles from the Core: near enough to reach, with room to build between. */
   homeGold: [{ x: 5, y: 33 }, { x: 8, y: 29 }, { x: 5, y: 31 }, { x: 10, y: 49 }, { x: 7, y: 48 }, { x: 11, y: 50 }],
   homeForest: [{ x: 24, y: 48, w: 4, h: 3 }, { x: 26, y: 33, w: 4, h: 3 }],
-  /** The rest has to be found: just out of the Core's sight, somewhere else each match, and in reach of a Storage at the most (Peter, 30 Dec). */
+  /** The rest has to be found: just out of the Core's sight, somewhere else each match, and in reach of a Mini-Core at the most (Peter, 30 Dec). */
   found: [
     { kind: 'rock', w: 4, h: 3, from: 17, to: 21.6 },
     { kind: 'gold', w: 2, h: 2, from: 16, to: 21.6 },
@@ -96,8 +96,8 @@ export const MAP: MapPlan = {
     [{ kind: 'gold', x: 44, y: 22, w: 2, h: 2 }, { kind: 'forest', x: 37, y: 28, w: 5, h: 4 }, { kind: 'rock', x: 46, y: 41, w: 4, h: 3 }],
   ],
 
-  /** A gold vein to expand to, with room for a Storage that reaches it from inside the first build area. */
-  expansion: { from: 19, to: 21.6, storageFrom: 11, storageTo: 14.9, storageNearest: 3, storageFurthest: 7.2 },
+  /** A gold vein to expand to, with room for a Mini-Core that reaches it from inside the first build area. */
+  expansion: { from: 19, to: 21.6, miniCoreFrom: 11, miniCoreTo: 14.9, miniCoreNearest: 3, miniCoreFurthest: 7.2 },
 
   /** Every map has these, this many tiles from the Core. */
   outer: [
@@ -128,9 +128,9 @@ export const MAP: MapPlan = {
   rockCount: { fewest: 5, most: 9, needed: 4 },
   rockShapes: [{ w: 3, h: 5 }, { w: 2, h: 4 }, { w: 6, h: 2 }, { w: 2, h: 3 }, { w: 3, h: 3 }, { w: 4, h: 2 }],
 
-  /** Random pieces start no further across than this, and the expansion's Storage than this. */
+  /** Random pieces start no further across than this, and the expansion's Mini-Core than this. */
   furthestX: 52,
-  storageFurthestX: 38,
+  miniCoreFurthestX: 38,
 
   /** Random pieces stay this far from the middle, where the Big monster will be, */
   middleClear: 7,
@@ -232,7 +232,7 @@ export const BIG_MAP: MapPlan = {
   rockCount: { fewest: 9, most: 15, needed: 7 },
 
   furthestX: 134,
-  storageFurthestX: MAP.storageFurthestX + HOME.x,
+  miniCoreFurthestX: MAP.miniCoreFurthestX + HOME.x,
   emptiestOf: 6,
 }
 
@@ -287,6 +287,6 @@ export const OPEN_MAP: MapPlan = {
   rockCount: { fewest: 8, most: 14, needed: 6 },
 
   furthestX: 74,
-  storageFurthestX: MAP.storageFurthestX + OPEN_HOME.x,
+  miniCoreFurthestX: MAP.miniCoreFurthestX + OPEN_HOME.x,
   emptiestOf: 6,
 }

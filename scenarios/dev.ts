@@ -469,7 +469,7 @@ export const dev: Scenarios = {
     it.act({ type: 'setup', setup: 'base' })
     const made = it.world.players.get(ME)!.stats.made
     check('it makes things', made > 0)
-    for (const kind of ['quarry', 'masonry', 'lumberCamp', 'sawmill', 'smelter', 'tower', 'barracks', 'wall', 'house'] as const) check(kind, it.of(kind).length > 0)
+    for (const kind of ['quarry', 'masonry', 'lumberCamp', 'sawmill', 'smelter', 'tower', 'miniCore', 'wall', 'house'] as const) check(kind, it.of(kind).length > 0)
     it.run(20)
     check('and goes on', it.world.players.get(ME)!.stats.made > made)
     same('talents are as they were', it.world.players.get(ME)!.picks, [])

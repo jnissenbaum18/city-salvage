@@ -222,7 +222,7 @@ export const details: Scenarios = {
   },
 
   'a building says what removing it gives back, and that is what comes back': () => {
-    for (const [kind, built] of [['house', 1], ['tower', 1], ['belt', 1], ['barracks', 0.5]] as const) {
+    for (const [kind, built] of [['house', 1], ['tower', 1], ['belt', 1], ['miniCore', 0.5]] as const) {
       const it = yard()
       const building = addBuilding(it.world, kind, 0, BLUE, centreOf(it.world.map, kind, it.spot(1, 1)), { dir: 0 })
       building.paid = priced(kindOf(kind).cost!)
@@ -292,7 +292,7 @@ export const details: Scenarios = {
       same(`the server says ${level} too`, match.view(BLUE).teamLevels[0], level)
       const at = { level: 1, picks: [], gear: [], upgrades: [] }
       near('Units', healthOf({ ...at, kind: 'grunt', teamLevel: level } as never) / healthOf({ ...at, kind: 'grunt', teamLevel: 1 } as never), 1 + units, 1e-6)
-      near('buildings', healthOf({ ...at, kind: 'storage', teamLevel: level } as never) / healthOf({ ...at, kind: 'storage', teamLevel: 1 } as never), 1 + buildings, 1e-6)
+      near('buildings', healthOf({ ...at, kind: 'miniCore', teamLevel: level } as never) / healthOf({ ...at, kind: 'miniCore', teamLevel: 1 } as never), 1 + buildings, 1e-6)
       same('room', room, TUNING.population.eachTeamLevel * i)
       near('nothing yet of the next', levelProgress(match.view(BLUE), rows), i === rows.length - 1 ? 1 : 0, 1e-6)
     }

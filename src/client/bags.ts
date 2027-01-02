@@ -39,7 +39,7 @@ export function contentsOf(entity: Seen, view: Known['view']): Contents {
   const { inside } = entity
   if (!inside || (entity.built ?? 1) < 1) return []
   const kind = entity.kind as BuildingKind
-  if (kind === 'core' || kind === 'storage')
+  if (kind === 'core' || kind === 'miniCore')
     return [{ title: 'Team storage', slots: GOODS.map((item) => ({ item, count: view.base[item], most: view.base.room })) }]
   const { takes, makes } = buildingOf(kind)
   const place = (item: Item) => ({ item, count: inside.stock[item] ?? 0, most: takes!.each })

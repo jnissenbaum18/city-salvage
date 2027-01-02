@@ -230,11 +230,6 @@ export const BUILDINGS = {
     cost: { gold: 100 }, time: 8, on: 'gold',
     about: 'Goes on a gold vein and needs no belts. Every 5 seconds: 5 gold for you, half that for each teammate, and 10 XP shared by the split.',
   },
-  barracks: {
-    shape: 'building', name: 'Barracks', health: 800, size: 3, sight: 170, priority: 260, value: 110,
-    cost: { gold: 110 }, time: 10, trains: 'inTurn',
-    about: 'Trains your Units, one after another. With your Core and more Barracks, more train at once.',
-  },
   house: {
     shape: 'building', name: 'House', health: 320, size: 2, sight: 170, priority: 260, value: 50,
     cost: { gold: 45, planks: 12 }, time: 6,
@@ -243,7 +238,7 @@ export const BUILDINGS = {
   wall: {
     shape: 'building', name: 'Wall', health: 300, size: 1, sight: 170, priority: 900, value: 5,
     cost: { gold: 0, stone: 2 }, time: 1, line: true, ownPass: true, item: 'wall',
-    about: 'Made of stone at your Core or a Storage, carried, and set down anywhere near your Champion. Your own Team walks through, and enemies have to break it.',
+    about: 'Made of stone at your Core or a Mini-Core, carried, and set down anywhere near your Champion. Your own Team walks through, and enemies have to break it.',
   },
   belt: {
     shape: 'building', name: 'Belt', health: 50, size: 1, sight: 70, priority: 900, value: 1,
@@ -373,10 +368,10 @@ export const BUILDINGS = {
     cost: { gold: 110, stone: 25, planks: 25 }, time: 10, needs: 'engineer',
     about: 'Lets every Champion on the Team buy the best Gear in the Shop, which takes steel as well, and every army buy upgrades.',
   },
-  storage: {
-    shape: 'building', name: 'Storage', health: 420, size: 2, sight: 380, priority: 260, value: 50,
-    cost: { gold: 50, planks: 8 }, time: 6, needs: 'engineer',
-    about: 'Belts can end here. It adds room in Team storage for 150 more of each good, and lets your Team build around it.',
+  miniCore: {
+    shape: 'building', name: 'Mini-Core', health: 420, size: 2, sight: 380, priority: 260, value: 50,
+    cost: { gold: 50, planks: 8 }, time: 6, needs: 'engineer', trains: 'inTurn',
+    about: 'A small Core for the whole Team. It trains one Unit at a time, slower than your Core. Belts can end here, it adds room for 150 more of each good, your Team can build around it, and a Champion can come back here.',
   },
 } as const satisfies Record<string, BuildingStats>
 
@@ -390,7 +385,7 @@ const KINDS: Record<Kind, BodyStats | BuildingStats> = { ...BODIES, ...BUILDINGS
 export const isBossKind = (kind: Kind): boolean => kind === 'bigMonster' || kind === 'littleBoss'
 export const BODY_KINDS = Object.keys(BODIES) as BodyKind[]
 export const BUILDING_KINDS = Object.keys(BUILDINGS) as BuildingKind[]
-/** What a Core and a Barracks train. */
+/** What a Core and a Mini-Core train. */
 export const TRAINABLE = BODY_KINDS.filter((kind) => kindOf(kind).cost !== undefined)
 
 export function kindOf(kind: Kind): BodyStats | BuildingStats {

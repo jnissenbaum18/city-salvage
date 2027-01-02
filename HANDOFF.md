@@ -4,6 +4,8 @@
 
 **Everything finished by 1 Jan is in `main`.** That's the first five parts of the 3v3 demo, listed under [Done](#done): the Hero's items, Relics, army upgrades, formations, a map that starts black, solid terrain, dev mode and Invite friends. Peter approved the merges, on 31 Dec before playing the newest part, so that James could playtest it that evening. None of it is code-reviewed by people, balanced, or played in a scored match. Keep this section current at the end of every session.
 
+**On the branch `simpler-factory`, not merged:** James's simpler factory of 1 Jan, in three steps. [What it built](#what-the-simpler-factory-built). Peter should see [the note for him](docs/feedback/2027-01-02-simpler-factory-for-peter.md) before it goes into `main`.
+
 1. **Start from `main`.** The newest thing in it is wild land, the host's pick in the Lobby for 3v3 Roles: rivers and mountains, guarded crossings, Camps a Team owns, the monster lord and the Thornbeasts. **All of it waits for James's OK:** [what to look at](docs/feedback/2026-12-31-peter-update-for-james.md). With it came Heroes as demigods, recall, signals, Relics in chests, AI teammates that answer requests, and ten sound effects. The fourth part before it brought the Army player's abilities on Q, W, E and R (ticket 66), finds on the map (ticket 38), and 20 Levels with both talents of a row for 3v3 Roles. Peter has played it. The Captain is drawn from a 3D model. **Music is on hold until Peter restarts it** ([ticket 83](https://github.com/jnissenbaum18/city-salvage/issues/83)). **Towers are James's to decide** ([ticket 42](https://github.com/jnissenbaum18/city-salvage/issues/42)) and work as in today's game. **Still open:** a whole match over the internet through Invite friends.
 2. **Install and check:** `npm ci`, `npm run check`, `npm run scenarios` (1044, about five to twenty minutes). Needs Node 22.18 or later.
 3. **Play:** `npm start`, then http://localhost:8080. **To play with someone else,** press Invite friends in the Lobby for a link that works over the internet, or use `npm run host` on the same network. **To set up any situation:** Esc, Menu, Dev mode. Everyone in the match can use it.
@@ -42,6 +44,14 @@
 | Owned Camps | `owned-camps` | On the bigger map with Roles, a cleared Camp stays cleared and has a flag that shows its Team the ground round it, and that the other Team can take. [What it built](#what-owned-camps-built) | **Not yet** |
 | Monster lord | `monster-lord` | In 3v3 Roles on the bigger map: minions out of a hidden Lair on each side, a little boss, then the monster lord himself. [What it built](#what-the-monster-lord-built) | **Not yet** |
 | Spoils of war | `spoils-of-war` | An army's kills and razed buildings give goods and gold, in place of the talent Looters. [What it built](#what-spoils-of-war-built) | **Not yet.** Peter asked for the merge before playing it, 1 Jan |
+
+### What the simpler factory built
+
+On `simpler-factory`, from `main` of 1 Jan. James decided the changes on 1 Jan, and the details marked so in [the note for Peter](docs/feedback/2027-01-02-simpler-factory-for-peter.md) are Claude's.
+
+- **Mini-Core** (`miniCore` in `kinds.ts`): Storage and the Barracks in one. It trains `inTurn`, at `training.atMiniCore` of the Core's speed. Everyone who trains may use every one of their Team's (`trainsAt`). Its own Rally point is its owner's to set, or the Army player's with Roles (`rallierAt`).
+- **Coming back:** the `comeBack` Order sets `player.home`. `respawnAt` stays the tick for the Core, and a Mini-Core adds `champion.respawn.atMiniCore` (`systems/champions.ts`). The other Team is told the Core's tick and nothing after it, or it would show who comes back elsewhere. The buttons are in `client/homes.ts`.
+- **Computer players** build a Mini-Core toward what's out of reach, as they did Storage, and more beside the Core once they have gold to spare. They train at the Core first. Computer Heroes always come back at the Core.
 
 ### What rivers and mountains built
 
@@ -505,7 +515,8 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | **Right-clicking** shows Arrows by default, and all five options stay in the Menu so that testers can compare them: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/65) | Peter, 30 Dec | Yes |
 | **Signals:** hold Alt and drag for Attack here (up), On my way (right) or Careful (left), on the map or the minimap. Alt-click still asks for help. Teammates see a mark, an arrow when it's out of view, and hear it. Attack here is answered as a Request is, and a click on its picture sends the Army player's whole army. AI Armies and Heroes come if they're strong enough. Built: see [What signals built](#what-signals-built) | Peter, 31 Dec | Yes. Not played yet |
 | **Should resources run low** to a slow trickle, instead of lasting forever? Peter wants it if James agrees. Don't build it before: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/74) | Peter, 30 Dec. **James: asked** | Yes |
-| The Core trains one of each Unit at a time, and the Army player queues them all. Barracks add more at once, and need goods brought by Belt | Peter and James, 29 Dec | Yes |
+| **No Barracks and no Storage: a Mini-Core is both.** Units come only from the Core and Mini-Cores, and the Hero picks which of them to come back at. On `simpler-factory` | James, 1 Jan | **No. Show Peter first** |
+| The Core trains one of each Unit at a time, and the Army player queues them all. ~~Barracks add more at once, and need goods brought by Belt~~ (replaced on `simpler-factory`) | Peter and James, 29 Dec | Yes |
 | Park the Truck game and build Hero, Army, Factory | Peter and James, 22 Dec | Yes |
 | The earner keeps half of mining and kill XP | Peter proposed 24 Dec, James agreed 26 Dec | Their proposal |
 | All XP and gold from fighting comes on the kill, never for hits, as in MOBAs | James, 26 Dec | Yes, agreed 26 Dec. It replaces their "damage XP stays personal" |

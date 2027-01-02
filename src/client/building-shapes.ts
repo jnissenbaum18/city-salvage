@@ -113,48 +113,48 @@ const bucket: Mover = (g, _look, has, time) => {
   }, 0, -34 + Math.sin(time * 2) * 9)
 }
 
-function barracks(g: G, { color, dark }: Look, has: Has): void {
-  block(g, 0, 0, 48, 42, 26, '#b7a98c')
-  roof(g, 0, -26, 53, 46, 26, color)
-  g.fillStyle = '#3c3226'
-  g.fillRect(-11, 6, 22, 21)
-  flag(g, 44, -20, 62, dark, 22)
-  if (has('massTraining')) {
-    for (const x of [-33, 33]) {
-      block(g, x, 20, 11, 8, 26, '#c7bca5')
-      roof(g, x, -6, 14, 11, 16, color)
-    }
-  }
+/** A Core in small, with what it stores beside it. */
+function miniCore(g: G, { color, dark }: Look, has: Has): void {
+  block(g, 0, 0, 31, 29, 14, '#b9b4a7')
+  g.fillStyle = color
+  g.fillRect(-31, 4, 62, 5)
+  drum(g, 0, -12, 21, 12, color, dark)
+  block(g, -22, 12, 8, 6, 12, WOOD)
+  block(g, 22, 12, 8, 6, 9, '#dfe3ea')
+  if (has('massTraining')) for (const x of [-25, 25]) roof(g, x, -14, 8, 7, 12, color)
   if (has('drill')) {
-    for (const x of [-26, 26]) {
-      stroke(g, [[x, 34], [x, 12]], 4, '#5b4630')
-      stroke(g, [[x - 7, 18], [x + 7, 18]], 4, '#5b4630')
-      dot(g, x, 11, 4, '#e9d9b0')
-    }
+    stroke(g, [[0, 30], [0, 12]], 4, '#5b4630')
+    stroke(g, [[-6, 17], [6, 17]], 4, '#5b4630')
+    dot(g, 0, 11, 4, '#e9d9b0')
   }
-  if (has('levies')) for (let i = 0; i < 5; i++) flag(g, -40 + i * 20, -50, 20, GOLD, 11)
+  if (has('levies')) for (const x of [-24, 0, 24]) flag(g, x, -18, 20, GOLD, 10)
   if (has('trebuchets')) {
     // one half built behind it, arm up over the roof
-    stroke(g, [[20, -44], [34, -78], [48, -44]], 5, '#8a6a44')
-    stroke(g, [[50, -62], [14, -96]], 5, '#5b4630')
-    block(g, 50, -56, 7, 5, 11, '#5d6675')
-  }
-  if (has('forwardBase')) {
-    // a palisade along the front
-    g.fillStyle = '#4a3320'
-    for (let i = 0; i < 7; i++) polygon(g, [[-52 + i * 16, 36], [-42 + i * 16, 36], [-47 + i * 16, 14]])
+    stroke(g, [[16, -24], [26, -52], [36, -24]], 4, '#8a6a44')
+    stroke(g, [[37, -40], [12, -66]], 4, '#5b4630')
+    block(g, 37, -35, 5, 4, 9, '#5d6675')
   }
   const trains: [TalentId, string][] = [
     ['giants', '#d9b48c'], ['outriders', '#7a5634'], ['shieldbearers', IRON], ['healers', '#8dffb6'], ['catapults', '#ff9d5c'],
   ]
-  // a great shield on the wall for each kind of Unit it has unlocked
+  // a shield on the wall for each kind of Unit it has unlocked
   trains
     .filter(([id]) => has(id))
     .forEach(([, fill], i) => {
-      const x = -34 + i * 26
+      const x = -24 + i * 16
       g.fillStyle = fill
-      polygon(g, [[x - 9, -14], [x + 9, -14], [x + 9, 0], [x, 12], [x - 9, 0]])
+      polygon(g, [[x - 6, -4], [x + 6, -4], [x + 6, 5], [x, 12], [x - 6, 5]])
     })
+}
+
+/** The Core's crystal, smaller. */
+const smallCrystal: Mover = (g, { color }, _has, time) => {
+  stamp(g, `small crystal ${color}`, { left: 14, up: 24, right: 14, down: 18 }, 1.3, (to) => {
+    to.fillStyle = isSimple() ? color : shade(color, 1.1)
+    polygon(to, [[0, -18], [10, 0], [0, 15], [-10, 0]])
+    to.fillStyle = 'rgba(255,255,255,.45)'
+    polygon(to, [[0, -18], [-10, 0], [-2, 0]])
+  }, 0, -46 + Math.sin(time * 2) * 2)
 }
 
 function house(g: G, { color }: Look, has: Has): void {
@@ -285,14 +285,6 @@ const saw: Mover = (g, _look, _has, time, { busy }) =>
     to.fill()
     dot(to, 0, 0, 3.5, '#5a616e')
   }, 8, -28, busy ? time * 9 : 0)
-
-function storage(g: G, { color }: Look): void {
-  block(g, 0, 0, 31, 29, 24, WOOD)
-  g.fillStyle = color
-  g.fillRect(-31, -3, 62, 5)
-  block(g, -12, -26, 9, 8, 9, '#dfe3ea')
-  block(g, 12, -24, 10, 7, 7, '#e9b872')
-}
 
 function splitter(g: G, { color }: Look): void {
   if (isSimple()) {
@@ -517,12 +509,12 @@ function cannonTower(g: G, { color, dark }: Look, has: Has): void {
 }
 
 const PAINTERS: Record<Exclude<BuildingKind, 'belt'>, Painter> = {
-  core, tower, goldMine, barracks, house, wall, quarry, lumberCamp, masonry, sawmill, storage, splitter, underpass, fletcher, archerTower, steelworks, forge,
+  core, tower, goldMine, miniCore, house, wall, quarry, lumberCamp, masonry, sawmill, splitter, underpass, fletcher, archerTower, steelworks, forge,
   ironMine, coalPit, smelter, gearworks, shellworks, weaponsmith, armorer, siegeWorks, cannonTower,
 }
 
 const MOVERS: Partial<Record<BuildingKind, Mover>> = {
-  core: crystal, goldMine: bucket, quarry: drill, sawmill: saw, ironMine: wheel, coalPit: grab, gearworks: cogs, siegeWorks: cartwheels,
+  core: crystal, miniCore: smallCrystal, goldMine: bucket, quarry: drill, sawmill: saw, ironMine: wheel, coalPit: grab, gearworks: cogs, siegeWorks: cartwheels,
   masonry: smoke(14, -54), steelworks: smoke(14, -62), forge: smoke(18, -56, true), smelter: smoke(0, -56), shellworks: smoke(20, -48),
   weaponsmith: smoke(34, -62), armorer: smoke(16, -64),
 }
@@ -561,7 +553,7 @@ function trimmings(g: G, picture: BuildingPicture, half: number, has: Has): void
     g.fillRect(-half + 7, front - 7, half * 2 - 14, 4)
   }
   if (tier >= 4 && size > 1) for (const x of [-half + 4, half - 4]) flag(g, x, front - 30, 22, look.color, 11)
-  if (has('forwardBase') && kind !== 'barracks') for (const x of [-half + 8, half - 8]) flag(g, x, -front + 2, 34, shade(look.color, 1.3), 12)
+  if (has('forwardBase')) for (const x of [-half + 8, half - 8]) flag(g, x, -front + 2, 34, shade(look.color, 1.3), 12)
   if (has('masterBuilder')) {
     for (const x of [-half + 6, half - 6]) {
       g.fillStyle = GOLD

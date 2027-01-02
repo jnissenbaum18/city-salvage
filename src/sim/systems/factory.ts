@@ -111,7 +111,7 @@ export function receive(world: World, to: Building, item: Item, from: Building, 
     to.lanes[dir % 2] = { item, since: world.tick, dir, from: from.id }
     return true
   }
-  if (to.kind === 'core' || to.kind === 'storage') {
+  if (to.kind === 'core' || to.kind === 'miniCore') {
     if (!isGood(item)) return false
     const team = world.teams[to.team]
     if (team.goods[item] + 1 > roomFor(world, team) + ALMOST) return false

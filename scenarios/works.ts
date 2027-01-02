@@ -103,7 +103,7 @@ export const works: Scenarios = {
       const a = it.stand('belt', it.spot(2, 1))
       const b = it.stand('belt', it.spot(2, 2))
       it.stand('belt', it.spot(5, 1))
-      it.stand('storage', it.spot(6, 1))
+      it.stand('miniCore', it.spot(6, 1))
       a.carried = { item: swapped ? 'coal' : 'iron', since: 0, dir: 0, from: null }
       b.carried = { item: swapped ? 'iron' : 'coal', since: 0, dir: 0, from: null }
       it.run(6)
@@ -138,17 +138,17 @@ export const works: Scenarios = {
   'removal gives back no more than half of what was last paid, a repair included': () => {
     const it = yard([person(0), person(0, 'Ada'), person(1)])
     it.learn(1, 'thrifty', 'masterBuilder', 'salvageCrews')
-    wreckIt(it, it.stand('barracks', it.spot(1, 1)))
+    wreckIt(it, it.stand('forge', it.spot(1, 1)))
     const before = it.player(1).gold
     const [wreck] = it.world.wrecks.keys()
     it.ask({ type: 'repair', targets: [wreck!] }, 1)
     near('Ada pays 15', before - it.player(1).gold, 15 - TUNING.income.passive / 30, 1e-6)
-    const barracks = it.at(it.spot(1, 1))!
-    barracks.built = 1
-    barracks.hitAt = -Infinity
+    const forge = it.at(it.spot(1, 1))!
+    forge.built = 1
+    forge.hitAt = -Infinity
     it.match.tick()
     const owner = it.player().gold
-    it.ask({ type: 'remove', target: barracks.id })
+    it.ask({ type: 'remove', target: forge.id })
     near('its owner gets 7.5, not 55', it.player().gold - owner, 7.5 + TUNING.income.passive / 30, 1e-6)
   },
 

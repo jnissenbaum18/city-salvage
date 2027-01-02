@@ -76,6 +76,7 @@ const EVERY: { [T in Order['type']]: { order: Extract<Order, { type: T }>; by: r
   pressGear: { order: { type: 'pressGear', button: 'jump', to: HERE }, by: ['hero'] },
   open: { order: { type: 'open', target: id }, by: ['hero'] },
   recall: { order: { type: 'recall' }, by: ['hero'] },
+  comeBack: { order: { type: 'comeBack' }, by: ['hero'] },
   talent: { order: { type: 'talent', talent: 'drill' }, by: ['army'] },
   upgrade: { order: { type: 'upgrade', kind: 'grunt' }, by: ['army'] },
   formation: { order: { type: 'formation', together: true, units: [id] }, by: ['army'] },
@@ -224,24 +225,26 @@ export const roles: Scenarios = {
     same('and takes no room', populationUsed(it.world, it.player(ARMY)), room)
   },
 
-  'the Army trains at the Barracks its Engineer built, sets where its Units gather, and its talents work there': () => {
+  'the Army trains at the Mini-Core its Engineer built, and sets where its Units gather, and the Engineer its Builders': () => {
     const it = threes()
-    const barracks = it.stand('barracks', it.spot(2, 0), 0, ENGINEER)
+    const miniCore = it.stand('miniCore', it.spot(2, 0), 0, ENGINEER)
     it.learn(ENGINEER, 'bigCrew')
     it.learn(ARMY, 'massTraining')
-    for (let i = 0; i < 2; i++) same('trains', it.ask({ type: 'train', kind: 'grunt', at: barracks.id }, ARMY), [])
-    same('two at once', it.known(ARMY).byId.get(barracks.id)!.inside!.jobs.filter((job) => job.training).length, 2)
-    same('gathers', it.ask({ type: 'rally', to: { x: 900, y: 900 }, at: barracks.id }, ARMY), [])
-    same('there', barracks.rally, { x: 900, y: 900 })
-    it.ask({ type: 'train', kind: 'builder', at: barracks.id }, ENGINEER)
-    same('Builders come from the Core', barracks.jobs.map((job) => job.kind), ['grunt', 'grunt'])
-    same('the Army is shown both', placesToTrain(it.match.view(ARMY as PlayerId)).map(({ kind }) => kind), ['core', 'barracks'])
-    same('the Engineer only the Core', placesToTrain(it.match.view(ENGINEER as PlayerId)).map(({ kind }) => kind), ['core'])
+    for (let i = 0; i < 2; i++) same('trains', it.ask({ type: 'train', kind: 'grunt', at: miniCore.id }, ARMY), [])
+    same('one at a time', it.known(ARMY).byId.get(miniCore.id)!.inside!.jobs.filter((job) => job.training).length, 1)
+    same('gathers', it.ask({ type: 'rally', to: { x: 900, y: 900 }, at: miniCore.id }, ARMY), [])
+    same('there', miniCore.rally, { x: 900, y: 900 })
+    it.ask({ type: 'train', kind: 'builder', at: miniCore.id }, ENGINEER)
+    same('Builders too', miniCore.jobs.map((job) => job.kind), ['grunt', 'grunt', 'builder'])
+    same('the Army is shown both', placesToTrain(it.match.view(ARMY as PlayerId)).map(({ kind }) => kind), ['core', 'miniCore'])
+    same('and the Engineer', placesToTrain(it.match.view(ENGINEER as PlayerId)).map(({ kind }) => kind), ['core', 'miniCore'])
+    it.ask({ type: 'rally', to: { x: 500, y: 500 }, at: miniCore.id }, ENGINEER)
+    same('the rest is the Army’s to set', miniCore.rally, { x: 900, y: 900 })
   },
 
-  'the other Team’s Barracks is no use to an Army': () => {
+  'the other Team’s Mini-Core is no use to an Army': () => {
     const it = threes()
-    const theirs = it.stand('barracks', it.spot(2, 0, 1, 3), 0, RED + 2)
+    const theirs = it.stand('miniCore', it.spot(2, 0, 1, 3), 0, RED + 2)
     it.ask({ type: 'train', kind: 'grunt', at: theirs.id }, ARMY)
     same('nothing trains there', theirs.jobs.length, 0)
   },
@@ -684,7 +687,7 @@ export const roles: Scenarios = {
     for (const team of TEAMS) {
       const views = ROLES.map((_, i) => match.view((team * 3 + i) as PlayerId))
       const own = (role: number, kinds: (kind: string) => boolean) => views[role]!.entities.filter((it) => it.owner === team * 3 + role && kinds(it.kind)).length
-      check(`${team}: a base`, own(2, (kind) => ['goldMine', 'barracks', 'quarry'].includes(kind)) >= 3)
+      check(`${team}: a base`, own(2, (kind) => ['goldMine', 'miniCore', 'quarry', 'masonry', 'lumberCamp', 'sawmill'].includes(kind)) >= 3)
       const players = views[0]!.players.filter((player) => player.team === team)
       players.forEach(({ role, picks }) => check(`${role} buys its own talents: ${picks}`, picks.length > 0 && picks.every((talent) => whyNotYours(role, { type: 'talent', talent }) === null)))
       check('Towers', own(2, (kind) => kind === 'tower') > 0)

@@ -34,12 +34,12 @@ export const carried: Scenarios = {
     same('no XP', it.player().xp, 0)
   },
 
-  'only beside your own Core or a Storage': () => {
+  'only beside your own Core or a Mini-Core': () => {
     const it = yard()
     put(champion(it.world, 0), MIDDLE)
-    same('in the field', make(it, 1), ['Walls are made beside your Core or a Storage'])
-    it.stand('storage', { x: MID.x + 2, y: MID.y })
-    same('by a Storage', make(it, 1), [])
+    same('in the field', make(it, 1), ['Walls are made beside your Core or a Mini-Core'])
+    it.stand('miniCore', { x: MID.x + 2, y: MID.y })
+    same('by a Mini-Core', make(it, 1), [])
   },
 
   'as many as there is stone and room for': () => {
@@ -243,7 +243,7 @@ export const carried: Scenarios = {
     same('Quarry', shown('quarry'), [['Out', ['rock']]])
     same('Archer Tower', shown('archerTower'), [['In', ['arrow']]])
     same('House', shown('house'), [])
-    check('Storage', shown('storage')[0]![1]!.length === 7)
+    check('Mini-Core', shown('miniCore')[0]![1]!.length === 7)
   },
 
   'in the inventory, what can stand on the map is taken in hand to place, and the rest to put in a building': () => {

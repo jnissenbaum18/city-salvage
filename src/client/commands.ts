@@ -17,10 +17,9 @@ type Key<K> = { kind: K; key: string; only?: true }
 
 export const BUILD_KEYS: readonly Key<BuildingKind>[] = [
   { kind: 'goldMine', key: 'g' },
-  { kind: 'barracks', key: 'k' },
+  { kind: 'miniCore', key: 'k' },
   { kind: 'house', key: 'h' },
   { kind: 'forge', key: 'i', only: true },
-  { kind: 'storage', key: 'o' },
   { kind: 'tower', key: 't' },
   { kind: 'archerTower', key: 's', only: true },
   { kind: 'cannonTower', key: 'n', only: true },
@@ -49,7 +48,7 @@ export const FACTORY_KEYS: readonly Key<BuildingKind>[] = [
 
 /** The bar of buildings, a part at a time: every building is in one, beside others of its menu. */
 export const GROUPS = {
-  homes: { menu: 'build', name: 'Gold, homes and army', kinds: ['goldMine', 'house', 'barracks', 'storage', 'forge'] },
+  homes: { menu: 'build', name: 'Gold, homes and army', kinds: ['goldMine', 'house', 'miniCore', 'forge'] },
   towers: { menu: 'build', name: 'Towers', kinds: ['tower', 'archerTower', 'cannonTower'] },
   belts: { menu: 'factory', name: 'Belts', kinds: ['belt', 'splitter', 'underpass'] },
   digs: { menu: 'factory', name: 'Dig and chop', kinds: ['quarry', 'lumberCamp', 'ironMine', 'coalPit'] },
@@ -143,11 +142,11 @@ export function paceText(kind: BuildingKind): string | null {
 export function holdsThings({ kind, inside, built }: Seen): boolean {
   if (!inside || (built ?? 1) < 1) return false
   const { takes, makes } = buildingOf(kind as BuildingKind)
-  return kind === 'core' || kind === 'storage' || takes !== undefined || makes !== undefined
+  return kind === 'core' || kind === 'miniCore' || takes !== undefined || makes !== undefined
 }
 
 /** Whether some may be put in there by hand. */
-export const mayHandIn = (role: Role | null, kind: BuildingKind, item: Item): boolean => mayDo(role, 'trade') && (((kind === 'core' || kind === 'storage') && isGood(item)) || takesItem(kind, item))
+export const mayHandIn = (role: Role | null, kind: BuildingKind, item: Item): boolean => mayDo(role, 'trade') && (((kind === 'core' || kind === 'miniCore') && isGood(item)) || takesItem(kind, item))
 
 /** Where an item goes next. */
 export function usedBy(item: Item): string[] {
