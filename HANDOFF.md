@@ -524,6 +524,8 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | **Should resources run low** to a slow trickle, instead of lasting forever? Peter wants it if James agrees. Don't build it before: [ticket](https://github.com/jnissenbaum18/city-salvage/issues/74) | Peter, 30 Dec. **James: asked** | Yes |
 | **No Barracks and no Storage: a Mini-Core is both.** Units come only from the Core and Mini-Cores, and the Hero picks which of them to come back at. On `simpler-factory` | James, 1 Jan | **No. Show Peter first** |
 | **The Engineer's talents open Recipes, in order, and the first row is free with Roles.** The Army's abilities come a row earlier, so that a Unit can be made when it opens. Archer Towers are Ballista Towers. On `simpler-factory` | James, 1 Jan | **No. Show Peter first** |
+| **The plain Tower stays in 3v3 Roles,** as the defense for the early game, until James has worked out more of the Tower line ([ticket 42](https://github.com/jnissenbaum18/city-salvage/issues/42)). Peter remembered 29 Dec as only Towers that need ammo | James, 2 Jan | **No** |
+| The Engineer can build a bridge over a river: worth adding, not built yet. That enemies can destroy it is Peter's idea ([ticket 31](https://github.com/jnissenbaum18/city-salvage/issues/31)) | James, 2 Jan | His idea |
 | The Core trains one of each Unit at a time, and the Army player queues them all. ~~Barracks add more at once, and need goods brought by Belt~~ (replaced on `simpler-factory`) | Peter and James, 29 Dec | Yes |
 | Park the Truck game and build Hero, Army, Factory | Peter and James, 22 Dec | Yes |
 | The earner keeps half of mining and kill XP | Peter proposed 24 Dec, James agreed 26 Dec | Their proposal |
