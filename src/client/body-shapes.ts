@@ -119,7 +119,9 @@ function grunt(g: G, look: Look, has: Has, tier: number): void {
 
 function builder(g: G, { color, dark }: Look, has: Has): void {
   drum(g, 0, 0, 6.5, 11, color, dark)
-  if (has('steelworks')) block(g, 0, -1, 5, 2, 8, '#9fb3c8')
+  if (has('steelAndShells')) block(g, 0, -1, 5, 2, 8, '#9fb3c8')
+  if (has('woodAndStone')) block(g, 6, 2, 4, 2, 4, '#e9b872')
+  if (has('siege')) dot(g, -5, 1, 2.8, '#4a4f5a')
   if (has('thrifty')) dot(g, -8, -5, 4.5, '#b98f2a')
   if (has('bigCrew')) {
     stroke(g, [[7, 0], [13, -17]], 3, '#5b4630')
@@ -134,7 +136,7 @@ function builder(g: G, { color, dark }: Look, has: Has): void {
   g.fill()
   g.fillRect(-8, -17, 16, 2.5)
   if (has('masterBuilder')) dot(g, 0, -24, 3, GOLD)
-  if (has('underpass')) dot(g, 0, -18, 2.5, ICE)
+  if (has('ironAndWeapons')) dot(g, 0, -18, 2.5, ICE)
 }
 
 function monster(kind: BodyKind): Painter {

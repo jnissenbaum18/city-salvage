@@ -163,7 +163,7 @@ export const terrain: Scenarios = {
         const it = yard()
         it.node(kind, it.spot(4, 0), w, h)
         refreshTerrain(it.world)
-        it.learn(0, 'bigCrew')
+        it.openAll(0)
         it.player().gold = 1000
         it.world.teams[0].goods.stone = it.world.teams[0].goods.planks = 200
         put(champion(it.world, 0), { x: 200, y: 200 })

@@ -11,6 +11,9 @@
 | The Hero always comes back at the Core | **The Hero picks a base to come back at,** with a button for each above its panel, before falling or while down | James, 1 Jan |
 | Fifteen factory buildings, one for each thing | **Three: Collector, Refiner, Fabricator.** You click one and pick what it makes, as in Factorio | James, 1 Jan |
 | Mines and Quarries stand on a patch | **A Collector stands beside it** and collects one thing at a time. Gold still goes straight to the players | James, 1 Jan |
+| One Engineer talent opens nearly the whole factory | **It opens in four parts,** in the order you need them: Wood and stone, Iron and weapons, Steel and shells, Siege. Between them are talents that make you better at it | James, 1 Jan |
+| Shields skyward and Patch up come after Giants, and Stand fast and Mark after Outriders and Shieldbearers ([ticket 66](https://github.com/jnissenbaum18/city-salvage/issues/66), your design) | **With Roles each comes one row earlier, before those Units.** So Giants open at Level 3 and Shieldbearers at Level 5, and by then your Engineer can make what they cost. The abilities and their prices are as you made them | James, 1 Jan |
+| Archer Tower, which shoots arrows | **Ballista Tower,** same price and strength | James, 1 Jan |
 | Changing what's made means another building | **Any machine can switch.** What's left inside goes in the Backpack, and it can't switch if that doesn't fit | James, 1 Jan |
 
 ## Claude's choices, not confirmed by either of you
@@ -23,9 +26,27 @@
 
 ### The three machines
 
-- **Prices:** a Collector and a Refiner cost 75 gold, a Fabricator 100 gold and 10 planks. A Gold Mine was 100, other diggers 55 to 60, and the makers 70 to 140 with some goods. So starting on gold is cheaper than it was. A Fabricator is 3 by 3 tiles, so the cheap ones (arrows, gears, shells) take more room than they did.
+- **Prices:** a Collector and a Refiner cost 75 gold, a Fabricator 100 gold and 10 planks. A Gold Mine was 100, other diggers 55 to 60, and the makers 70 to 140 with some goods. So starting on gold is cheaper than it was. A Fabricator is 3 by 3 tiles, so the cheap ones (bolts, gears, shells) take more room than they did.
 - **Reach:** a Collector works up to 3 tiles from its patch. So the first rock or iron often needs no Mini-Core any more.
 - **How many on one patch:** as many as would have fitted on it, for each Team. That's one on a small gold vein and two on a 4 by 3 rock.
 - **A Collector that isn't told what to collect** takes the nearest thing. A Refiner or Fabricator does nothing until someone picks.
 - **Only its owner sets a machine,** and the other Team sees what it makes when they see it.
 - Times, amounts and fuel are as they were for every Recipe.
+
+### The talents
+
+| Row | Engineer | Points |
+|---|---|---|
+| 1 | Wood and stone: rock, logs, stone, planks, bolts, Ballista Tower, Splitter, Mini-Core | 1, **free in 3v3 Roles** |
+| 2 | Big crew (3 more Builders) or Thrifty (1 more, and buildings cost 25% less) | 1 |
+| 3 | Iron and weapons: iron ore, coal, iron, weapons, Forge, Underpass | 1 |
+| 4 | Fast works or Deep mines | 1 |
+| 5 | Steel and shells: steel, armor plates, shells, Cannon Tower | 1 |
+| 6 | Strong walls, Salvage crews or Frost towers | 1 |
+| 7 | Siege: gears and siege parts | 1 |
+| 8 | Master builder or Forward base | 3 |
+
+- With Roles you can have every talent of a row, as before. One of each row is 9 points, and everything 16 of your 20.
+- **Strong walls, Frost towers** went from 2 points to 1, and so did what Steelworks gave. All of a row's talents do what they did.
+- **Bolts** for the Ballista Tower is Claude's name, since it no longer shoots arrows.
+- Without Roles the first row brings no Builder now, so your Champion builds until the second row, or until you train one.

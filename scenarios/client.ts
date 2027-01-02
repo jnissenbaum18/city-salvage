@@ -112,17 +112,20 @@ export const client: Scenarios = {
   },
 
   'with Roles the other one of a pair can still be bought, and an ability you gave up cannot': () => {
-    const picks = ['drill', 'giants', 'skyward'] as const
+    const picks = ['drill', 'skyward', 'giants'] as const
     const state = (id: Parameters<typeof stateOf>[1], step: number, points: number, both: boolean) => stateOf(picks, id, step, 3, whyNotBuy('champion', picks, points, id, 'army'), both)
-    same('states', [state('drill', 0, 1, true), state('spoils', 0, 1, true), state('spoils', 0, 0, true), state('patchUp', 2, 9, false), state('outriders', 3, 1, true)], ['got', 'can', 'next', 'gone', 'can'])
+    same('states', [state('drill', 0, 1, true), state('spoils', 0, 1, true), state('spoils', 0, 0, true), state('patchUp', 1, 9, false), state('standFast', 3, 1, false)], ['got', 'can', 'next', 'gone', 'can'])
   },
 
-  '1 and 2 are the next choice on the tree in view': () => {
+  '1, 2 and 3 are the next choice on the tree in view': () => {
     const it = yard()
     it.learn(BLUE, 'drill')
     const known = knownFrom(it.match.view(BLUE), it.world.map)
     same('Army', [1, 2, 3].map((choice) => talentByNumber(known, 'army', choice)), ['giants', null, null])
-    same('Engineer', [1, 2].map((choice) => talentByNumber(known, 'engineer', choice)), ['bigCrew', 'thrifty'])
+    same('Engineer', [1, 2].map((choice) => talentByNumber(known, 'engineer', choice)), ['woodAndStone', null])
+    it.learn(BLUE, 'woodAndStone', 'bigCrew', 'ironAndWeapons', 'fastWorks', 'steelAndShells')
+    const later = knownFrom(it.match.view(BLUE), it.world.map)
+    same('a row of three', [1, 2, 3, 4].map((choice) => talentByNumber(later, 'engineer', choice)), ['strongWalls', 'salvageCrews', 'frostTowers', null])
   },
 
   'edge scrolling pushes toward each edge and corner': () => {

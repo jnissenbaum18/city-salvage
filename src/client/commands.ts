@@ -21,7 +21,7 @@ export const BUILD_KEYS: readonly Key<BuildingKind>[] = [
   { kind: 'house', key: 'h' },
   { kind: 'forge', key: 'i', only: true },
   { kind: 'tower', key: 't' },
-  { kind: 'archerTower', key: 's', only: true },
+  { kind: 'ballistaTower', key: 's', only: true },
   { kind: 'cannonTower', key: 'n', only: true },
 ]
 
@@ -40,7 +40,7 @@ export const GROUPS = {
   machines: { menu: 'factory', name: 'Collect and make', kinds: ['collector', 'refiner', 'fabricator'] },
   belts: { menu: 'factory', name: 'Belts', kinds: ['belt', 'splitter', 'underpass'] },
   homes: { menu: 'build', name: 'Homes and army', kinds: ['house', 'miniCore', 'forge'] },
-  towers: { menu: 'build', name: 'Towers', kinds: ['tower', 'archerTower', 'cannonTower'] },
+  towers: { menu: 'build', name: 'Towers', kinds: ['tower', 'ballistaTower', 'cannonTower'] },
 } as const satisfies Record<string, { menu: MenuName; name: string; kinds: readonly BuildingKind[] }>
 export type GroupId = keyof typeof GROUPS
 export const GROUP_IDS = Object.keys(GROUPS) as GroupId[]

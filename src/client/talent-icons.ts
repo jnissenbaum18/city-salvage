@@ -105,7 +105,7 @@ export const SIGNS = {
 } as const
 export type Sign = keyof typeof SIGNS
 
-type Icon = { sign: Sign } | { body: BodyKind; two?: true } | { building: BuildingKind }
+type Icon = { sign: Sign } | { body: BodyKind; two?: true } | { building: BuildingKind; set?: Product }
 
 export const TALENT_ICONS: Readonly<Record<TalentId, Icon>> = {
   brawler: { sign: 'cleave' }, duelist: { sign: 'duel' }, dash: { sign: 'dash' }, warCry: { sign: 'shout' }, earthquake: { sign: 'quake' }, tripleBolt: { sign: 'three' },
@@ -128,8 +128,9 @@ export const TALENT_ICONS: Readonly<Record<TalentId, Icon>> = {
   horde: { body: 'grunt', two: true }, elite: { body: 'grunt' }, healers: { body: 'healer' }, catapults: { body: 'catapult' }, levies: { body: 'grunt' }, trebuchets: { body: 'trebuchet' },
   massTraining: { building: 'core' }, raiders: { body: 'grunt' },
 
-  bigCrew: { body: 'builder' }, thrifty: { sign: 'coins' }, underpass: { building: 'underpass' }, fastWorks: { sign: 'gear' }, deepMines: { building: 'collector' },
-  strongWalls: { building: 'tower' }, frostTowers: { building: 'tower' }, steelworks: { building: 'refiner' }, masterBuilder: { body: 'builder' }, forwardBase: { building: 'tower' }, salvageCrews: { sign: 'scrap' },
+  woodAndStone: { building: 'refiner', set: 'planks' }, ironAndWeapons: { building: 'fabricator', set: 'weapons' }, steelAndShells: { building: 'refiner', set: 'steel' }, siege: { building: 'fabricator', set: 'parts' },
+  bigCrew: { body: 'builder' }, thrifty: { sign: 'coins' }, fastWorks: { sign: 'gear' }, deepMines: { building: 'collector' },
+  strongWalls: { building: 'tower' }, frostTowers: { building: 'tower' }, masterBuilder: { body: 'builder' }, forwardBase: { building: 'tower' }, salvageCrews: { sign: 'scrap' },
 }
 
 const SVG = 'http://www.w3.org/2000/svg'

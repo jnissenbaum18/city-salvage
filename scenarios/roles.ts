@@ -12,8 +12,8 @@ import { placesToTrain } from '../src/client/training.ts'
 import type { DevAct } from '../src/dev-messages.ts'
 import { startMatch } from '../src/server/matches.ts'
 import { TEAMS, ticks, type EntityId, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
-import { bodyOf, kindOf, type BodyKind } from '../src/sim/content/kinds.ts'
-import { BRANCHES, stepsOf, talentOf } from '../src/sim/content/talents.ts'
+import { bodyOf, kindOf, RECIPES, TRAINABLE, type BodyKind } from '../src/sim/content/kinds.ts'
+import { BRANCHES, FREE_WITH_ROLES, stepsOf, talentOf, type TalentId } from '../src/sim/content/talents.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
@@ -120,10 +120,10 @@ export const roles: Scenarios = {
     const why = (picks: Parameters<typeof whyNotBuy>[1], id: Parameters<typeof whyNotBuy>[3], role: Role | null) => whyNotBuy('champion', picks, 20, id, role)
     same('the other one', why(['drill'], 'spoils', 'army'), null)
     same('and without Roles', why(['drill'], 'spoils', null), 'You chose the other one in this match')
-    same('one is enough to go on', why(['drill'], 'giants', 'army'), null)
-    same('two of a row are still one row', why(['drill', 'spoils'], 'skyward', 'army'), 'Buy the row above it in Army first')
+    same('one is enough to go on', why(['drill'], 'skyward', 'army'), null)
+    same('two of a row are still one row', why(['drill', 'spoils'], 'giants', 'army'), 'Buy the row above it in Army first')
     same('twice', why(['drill', 'spoils'], 'spoils', 'army'), 'Already bought')
-    same('W', why(['drill', 'giants', 'skyward'], 'patchUp', 'army'), 'You chose the other one in this match')
+    same('W', why(['drill', 'skyward', 'giants'], 'patchUp', 'army'), 'You chose the other one in this match')
     same('E of a Hero', why(['brawler', 'dash'], 'warCry', 'hero'), 'You chose the other one in this match')
     same('R of a Hero', why(['brawler', 'dash', 'earthquake', 'meteor'], 'rage', 'hero'), 'You chose the other one in this match')
     same('what changes an ability you have is no choice of one', why(['brawler', 'dash', 'earthquake'], 'tripleBolt', 'hero'), null)
@@ -133,10 +133,37 @@ export const roles: Scenarios = {
     const it = threes()
     const player = it.player(1)
     player.points = 9
-    for (const talent of ['drill', 'spoils', 'giants', 'skyward', 'outriders', 'shieldbearers'] as const) it.ask({ type: 'talent', talent }, 1)
-    same('bought', player.picks, ['drill', 'spoils', 'giants', 'skyward', 'outriders', 'shieldbearers'])
-    same('for what they cost', player.points, 3)
+    for (const talent of ['drill', 'spoils', 'skyward', 'giants', 'standFast', 'outriders', 'shieldbearers'] as const) it.ask({ type: 'talent', talent }, 1)
+    same('bought', player.picks, ['drill', 'spoils', 'skyward', 'giants', 'standFast', 'outriders', 'shieldbearers'])
+    same('for what they cost', player.points, 2)
     for (const kind of ['outrider', 'shieldbearer'] as const) same(kind, whyUntrainable(player.picks, kind, 'army'), null)
+  },
+
+  'the Engineer’s tree takes 10 points at one a row and 17 for all of it, and with Roles the first is free': () => {
+    const steps = stepsOf('champion', 'engineer', 'engineer')
+    same('one a row', steps.reduce((sum, { points }) => sum + points, 0), 10)
+    same('all', steps.reduce((sum, { points, options }) => sum + points * options.length, 0), 17)
+    same('with Roles', [threes().player(ENGINEER).picks, threes().player(ARMY).picks, threes().player(HERO).picks], [['woodAndStone'], [], []])
+    same('without', yard().player(0).picks, [])
+    const it = threes()
+    same('its first point is for the second row', it.ask({ type: 'talent', talent: 'bigCrew' }, ENGINEER), [])
+    same('spent', [it.player(ENGINEER).points, it.player(ENGINEER).picks], [0, ['woodAndStone', 'bigCrew']])
+  },
+
+  'no Unit opens before the Engineer can make what it costs, at a point a Level': () => {
+    /** The first Level with the points for this and every row above it. */
+    const levelFor = (role: Role, id: TalentId): number => {
+      const steps = stepsOf('champion', role, role)
+      const at = steps.findIndex(({ options }) => options.some((it) => it.id === id))
+      return steps.slice(0, at + 1).filter(({ options }) => !options.some((it) => FREE_WITH_ROLES[role].includes(it.id))).reduce((sum, { points }) => sum + points, 0)
+    }
+    const MADE = ['weapons', 'plates', 'parts'] as const
+    for (const kind of TRAINABLE) {
+      const { needs, cost } = bodyOf(kind)
+      const made = MADE.find((it) => cost?.[it])
+      if (!needs || !made) continue
+      check(`${kind}: ${levelFor('army', needs)} after ${levelFor('engineer', RECIPES[made].needs)}`, levelFor('army', needs) > levelFor('engineer', RECIPES[made].needs))
+    }
   },
 
   'computer players buy down their tree first, and then the rest of it': () => {
@@ -190,9 +217,10 @@ export const roles: Scenarios = {
       for (const branch of BRANCHES) {
         const it = threes()
         it.player(player).points = 5
-        const { id: talent } = stepsOf('champion', branch)[0]!.options[0]!
+        // the Engineer has its first row
+        const { id: talent } = stepsOf('champion', branch)[branch === 'engineer' ? 1 : 0]!.options[0]!
         it.ask({ type: 'talent', talent }, player)
-        same(`${role} and ${branch}`, it.player(player).picks.length, role === branch ? 1 : 0)
+        same(`${role} and ${branch}`, it.player(player).picks.includes(talent), role === branch)
       }
     })
   },
@@ -217,7 +245,7 @@ export const roles: Scenarios = {
   'a full army never stops an Engineer from training Builders, and they take none of its room': () => {
     const it = threes()
     const room = populationRoom(it.world, it.player(ARMY))
-    it.learn(ENGINEER, 'bigCrew')
+    it.openAll(ENGINEER)
     for (let i = 0; i < room; i++) addBody(it.world, 'grunt', 0, ARMY as PlayerId, { x: 700 + i * 20, y: 700 })
     check('the Army is full', it.ask({ type: 'train', kind: 'grunt' }, ARMY)[0]!.startsWith('No room'))
     same('a Builder', it.ask({ type: 'train', kind: 'builder' }, ENGINEER), [])
@@ -229,7 +257,7 @@ export const roles: Scenarios = {
   'the Army trains at the Mini-Core its Engineer built, and sets where its Units gather, and the Engineer its Builders': () => {
     const it = threes()
     const miniCore = it.stand('miniCore', it.spot(2, 0), 0, ENGINEER)
-    it.learn(ENGINEER, 'bigCrew')
+    it.openAll(ENGINEER)
     it.learn(ARMY, 'massTraining')
     for (let i = 0; i < 2; i++) same('trains', it.ask({ type: 'train', kind: 'grunt', at: miniCore.id }, ARMY), [])
     same('one at a time', it.known(ARMY).byId.get(miniCore.id)!.inside!.jobs.filter((job) => job.training).length, 1)
@@ -252,10 +280,10 @@ export const roles: Scenarios = {
 
   'an Engineer builds every Tower, the plain one too, and nobody else builds any': () => {
     const it = threes()
-    it.learn(ENGINEER, 'bigCrew')
+    it.openAll(ENGINEER)
     for (const good of ['stone', 'planks', 'iron', 'parts'] as const) it.world.teams[0].goods[good] = 60
-    const said = (kind: 'tower' | 'archerTower' | 'cannonTower', dy: number, by: number = ENGINEER) => it.ask({ type: 'build', kind, first: it.spot(1, dy), dir: 0 }, by)
-    same('Archer Tower', said('archerTower', 0), [])
+    const said = (kind: 'tower' | 'ballistaTower' | 'cannonTower', dy: number, by: number = ENGINEER) => it.ask({ type: 'build', kind, first: it.spot(1, dy), dir: 0 }, by)
+    same('Ballista Tower', said('ballistaTower', 0), [])
     same('Cannon Tower', said('cannonTower', 4), [])
     same('Tower', said('tower', -4), [])
     const offered = offersFor(it.known(ENGINEER)).map(({ kind }) => kind)
@@ -266,13 +294,13 @@ export const roles: Scenarios = {
   'a Tower can be loaded by hand, by a Builder with Roles and a Champion without': () => {
     for (const it of [threes(), yard()]) {
       const by = it.world.players.size > 2 ? ENGINEER : 0
-      const tower = it.stand('archerTower', it.spot(3, 0), 0, by)
+      const tower = it.stand('ballistaTower', it.spot(3, 0), 0, by)
       const beside = { x: tower.x, y: tower.y + 60 }
       if (by) builderAt(it.world, beside)
       else put(champion(it.world, 0), beside)
-      it.player(by).inventory = { arrow: 6 }
-      same('put in', it.ask({ type: 'trade', target: tower.id, item: 'arrow', count: 6, into: true }, by), [])
-      same('it has them', tower.stock.arrow, 6)
+      it.player(by).inventory = { bolt: 6 }
+      same('put in', it.ask({ type: 'trade', target: tower.id, item: 'bolt', count: 6, into: true }, by), [])
+      same('it has them', tower.stock.bolt, 6)
     }
   },
 
@@ -527,7 +555,7 @@ export const roles: Scenarios = {
 
   'keys and clicks of another Role send nothing, and say whose job it is': () => {
     const it = threes()
-    it.learn(ENGINEER, 'bigCrew')
+    it.openAll(ENGINEER)
     const hero = screen(it, HERO)
     hero.controls.startPlace('house')
     hero.controls.startRemove()
@@ -657,6 +685,8 @@ export const roles: Scenarios = {
       check(`${role}: their own talents`, picks.length > 0 && picks.every((talent) => whyNotYours(role, { type: 'talent', talent }) === null))
       same(`${role}: items`, gear.length > 0, role === 'hero')
     }
+    act({ type: 'talents', who: [ENGINEER as PlayerId], all: false })
+    same('with no talents, the Engineer still has its first', world.players.get(ENGINEER as PlayerId)!.picks, ['woodAndStone'])
   },
 
   'an Engineer that is AI, with no gold, trains another when it has lost all its Builders': () => {

@@ -1,4 +1,4 @@
-// The three Branches. Each Step is a choice of two Talents, or a single one, and Steps are bought in order.
+// The three Branches. Each Step is a choice of two or three Talents, or a single one, and Steps are bought in order.
 // Army and Engineer are the same for everyone, but for the Army's abilities, which are only for its player in a 3v3 with Roles. Each hero has a Hero Branch of its own, with the same costs.
 
 import type { ArmyAbilityTalent } from './army-abilities.ts'
@@ -17,7 +17,8 @@ export type TalentId =
   | 'extraParts' | 'toughCasing' | 'overclock' | 'shockMine' | 'widePulse' | 'rapidTurrets' | 'mortar' | 'magneticStorm' | 'foreman' | 'fieldEngineer' | 'failSafe'
   | 'drill' | 'spoils' | 'giants' | 'outriders' | 'shieldbearers' | 'horde' | 'elite' | 'healers' | 'catapults' | 'massTraining' | 'raiders' | 'levies' | 'trebuchets'
   | ArmyAbilityTalent
-  | 'bigCrew' | 'thrifty' | 'underpass' | 'fastWorks' | 'deepMines' | 'strongWalls' | 'frostTowers' | 'salvageCrews' | 'masterBuilder' | 'forwardBase' | 'steelworks'
+  | 'woodAndStone' | 'ironAndWeapons' | 'steelAndShells' | 'siege'
+  | 'bigCrew' | 'thrifty' | 'fastWorks' | 'deepMines' | 'strongWalls' | 'salvageCrews' | 'frostTowers' | 'masterBuilder' | 'forwardBase'
 
 export type Talent = {
   id: TalentId
@@ -185,42 +186,50 @@ const SHARED: Readonly<Record<Exclude<Branch, 'hero'>, readonly Step[]>> = {
       { id: 'raiders', name: 'Raiders', about: "Units move 30% faster, and heal when they aren't fighting" },
     ] },
   ],
+  // odd Steps open what can be made, in the order it's needed, and even ones make the Engineer better at it
   engineer: [
     { points: 1, options: [
-      { id: 'bigCrew', name: 'Big crew', about: 'Unlocks factory buildings and the Mini-Core. You get 3 Builders' },
-      { id: 'thrifty', name: 'Thrifty', about: 'Unlocks factory buildings and the Mini-Core. 1 Builder, and buildings cost 25% less' },
+      { id: 'woodAndStone', name: 'Wood and stone', about: 'Collect rock and logs, refine stone and planks, make bolts. Unlocks the Refiner, Fabricator, Splitter, Mini-Core and Ballista Tower' },
     ] },
     { points: 1, options: [
-      { id: 'underpass', name: 'Underpass', about: 'Unlocks the Underpass, where two lines cross' },
+      { id: 'bigCrew', name: 'Big crew', about: 'You get 3 more Builders' },
+      { id: 'thrifty', name: 'Thrifty', about: 'You get 1 more Builder, and buildings cost 25% less' },
+    ] },
+    { points: 1, options: [
+      { id: 'ironAndWeapons', name: 'Iron and weapons', about: 'Collect iron ore and coal, refine iron, make weapons for Giants and Outriders. Unlocks the Forge and the Underpass' },
     ] },
     { points: 1, options: [
       { id: 'fastWorks', name: 'Fast works', about: 'Belts and machines run 60% faster' },
       { id: 'deepMines', name: 'Deep mines', about: 'Collectors on gold pay 80% more' },
     ] },
-    { points: 2, options: [
+    { points: 1, options: [
+      { id: 'steelAndShells', name: 'Steel and shells', about: 'Refine steel for the best Gear, make armor plates for Shieldbearers, and shells. Unlocks the Cannon Tower' },
+    ] },
+    { points: 1, options: [
       { id: 'strongWalls', name: 'Strong walls', about: 'Towers do 60% more damage and shoot further. Towers and Walls have 50% more health' },
+      { id: 'salvageCrews', name: 'Salvage crews', about: 'Repairs cost a quarter instead of half, and clearing Wreckage gives back a quarter' },
       { id: 'frostTowers', name: 'Frost towers', about: 'Tower shots burst wider and slow everyone they hit' },
     ] },
-    { points: 2, options: [
-      { id: 'steelworks', name: 'Steelworks', about: 'A Refiner can make steel, for the best Gear, and a Fabricator armor plates' },
+    { points: 1, options: [
+      { id: 'siege', name: 'Siege', about: 'Make gears and siege parts, for Catapults and Trebuchets' },
     ] },
     { points: 3, options: [
       { id: 'masterBuilder', name: 'Master builder', about: '2 more Builders, buildings 30% cheaper, and they repair themselves' },
       { id: 'forwardBase', name: 'Forward base', about: 'Build Towers anywhere near your Champion' },
     ] },
-    { points: 1, options: [
-      { id: 'salvageCrews', name: 'Salvage crews', about: 'Repairs cost a quarter instead of half, and clearing Wreckage gives back a quarter' },
-    ] },
   ],
 }
 
-/** The Army player's abilities, each a Step after so many of the others. */
+/** With Roles the Engineer has its first Step already, so that it can begin before its first point. */
+export const FREE_WITH_ROLES: Readonly<Record<Branch, readonly TalentId[]>> = { hero: [], army: [], engineer: ['woodAndStone'] }
+
+/** The Army player's abilities, each a Step after so many of the others. That puts each new Unit a Level after the Engineer can first make what it costs. */
 const ARMY_STEPS: readonly (Step & { after: number })[] = [
-  { after: 2, points: 1, options: [
+  { after: 1, points: 1, options: [
     { id: 'skyward', name: 'Shields skyward', about: 'W: Grunts and Shieldbearers raise their shields against shots from afar' },
     { id: 'patchUp', name: 'Patch up', about: 'W: your Units get back part of their health' },
   ] },
-  { after: 3, points: 1, options: [
+  { after: 2, points: 1, options: [
     { id: 'standFast', name: 'Stand fast', about: "E: Grunts, Giants and Shieldbearers can't be moved, and are hard to beat up close" },
     { id: 'markTarget', name: 'Mark', about: 'E: one enemy takes more damage from your whole Team' },
   ] },

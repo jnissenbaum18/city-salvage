@@ -326,19 +326,21 @@ function fletcher(g: G, { color }: Look): void {
   }
 }
 
-function archerTower(g: G, { color, dark }: Look, has: Has): void {
+function ballistaTower(g: G, { color, dark }: Look, has: Has): void {
   const strong = has('strongWalls')
   drum(g, 0, 0, 25, 48, strong ? '#7f8796' : '#8a6a44')
   for (const x of [-16, 0, 16]) stroke(g, [[x, 10], [x, -40]], 2, 'rgba(0,0,0,.25)')
   drum(g, 0, -48, 30, 9, color, dark)
   if (strong) for (let i = 0; i < 6; i++) block(g, -26 + i * 10.5, -56, 3.5, 4, 10, IRON)
-  g.strokeStyle = '#5b4630'
-  g.lineWidth = 3.5
-  g.beginPath()
-  g.arc(-4, -68, 15, -1.1, 1.1)
-  g.stroke()
-  stroke(g, [[3, -81], [-8, -68], [3, -55]], 1, '#fff')
-  dot(g, -12, -66, 7, dark)
+  // the ballista: a stock on a stand, two arms, and the string drawn back to the bolt
+  block(g, 0, -58, 5, 5, 7, '#5b4630')
+  stroke(g, [[-20, -60], [18, -76]], 6, '#7a5a38')
+  stroke(g, [[6, -96], [14, -75], [20, -52]], 5, '#5b4630')
+  stroke(g, [[6, -96], [-12, -64], [20, -52]], 1.5, '#f1ead8')
+  stroke(g, [[-12, -64], [30, -82]], 2.5, '#e2e6ee')
+  g.fillStyle = IRON
+  polygon(g, [[27, -86], [38, -85], [30, -77]])
+  dot(g, 14, -75, 3.5, color)
   if (!has('frostTowers')) return
   g.fillStyle = '#aeeaff'
   for (const x of [-26, 26]) polygon(g, [[x - 6, -56], [x, -86], [x + 6, -56], [x, -50]])
@@ -534,7 +536,7 @@ const larger = (paint: Painter): Painter => (g, look, has, picture) => {
 const moreOf = (move: Mover): Mover => (g, look, has, time, picture) => larger((to) => move(to, look, has, time, picture))(g, look, has, picture)
 
 const PAINTERS: Record<Exclude<BuildingKind, 'belt'>, Painter> = {
-  core, tower, miniCore, house, wall, splitter, underpass, archerTower, forge, cannonTower, collector: quarry, refiner, fabricator,
+  core, tower, miniCore, house, wall, splitter, underpass, ballistaTower, forge, cannonTower, collector: quarry, refiner, fabricator,
 }
 
 const MOVERS: Partial<Record<BuildingKind, Mover>> = { core: crystal, miniCore: smallCrystal, forge: smoke(18, -56, true) }
@@ -543,7 +545,7 @@ const MOVERS: Partial<Record<BuildingKind, Mover>> = { core: crystal, miniCore: 
 const SET_PAINTERS: Record<Product, Painter> = {
   gold: goldMine, rock: quarry, wood: lumberCamp, ore: ironMine, coal: coalPit,
   stone: masonry, planks: sawmill, iron: smelter, steel: steelworks,
-  arrow: larger(fletcher), weapons: weaponsmith, shell: larger(shellworks), plates: armorer, gears: larger(gearworks), parts: siegeWorks,
+  bolt: larger(fletcher), weapons: weaponsmith, shell: larger(shellworks), plates: armorer, gears: larger(gearworks), parts: siegeWorks,
 }
 
 const SET_MOVERS: Partial<Record<Product, Mover>> = {

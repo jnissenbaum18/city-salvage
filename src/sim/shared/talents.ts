@@ -18,7 +18,7 @@ export function nextStep(hero: HeroKind, picks: Picks, branch: Branch, role: Rol
   return next < 0 ? steps.length : next
 }
 
-/** Whether both Talents of a Step can be had: with Roles, but for those that put an ability on a key, which has room for one. */
+/** Whether every Talent of a Step can be had: with Roles, but for those that put an ability on a key, which has room for one. */
 export function mayHaveBoth(hero: HeroKind, { options }: Step, role: Role | null): boolean {
   const onKeys: readonly string[] = [...HERO[hero].e, ...HERO[hero].r, ...Object.values(ARMY_PAIRS).flat()]
   return role !== null && !options.some(({ id }) => onKeys.includes(id))
@@ -59,9 +59,5 @@ export function whyLocked(picks: Picks, kind: BuildingKind): string | null {
 /** Why this can't be made or collected, whatever the building, or null. Gold never needs anything. */
 export const whyNotMake = (picks: Picks, made: Product): string | null => whyLacking(picks, recipeFor(made)?.needs)
 
-function whyLacking(picks: Picks, needs: TalentId | 'engineer' | undefined): string | null {
-  if (needs === undefined) return null
-  if (stepsIn(picks, 'engineer') === 0) return 'Needs the first Engineer talent (Tab)'
-  if (needs !== 'engineer' && !picks.includes(needs)) return `Needs the ${talentOf(needs).talent.name} talent (Tab)`
-  return null
-}
+const whyLacking = (picks: Picks, needs: TalentId | undefined): string | null =>
+  needs === undefined || picks.includes(needs) ? null : `Needs the ${talentOf(needs).talent.name} talent (Tab)`

@@ -163,14 +163,15 @@ export const chains: Scenarios = {
     check(`iron: ${it.world.teams[0].goods.iron}`, it.world.teams[0].goods.iron >= 15)
   },
 
-  'the Steelworks talent unlocks steel and armor plates, and nothing else does': () => {
+  'the Steel and shells talent unlocks steel, armor plates and shells, and nothing else does': () => {
     const it = yard()
-    it.learn(0, 'bigCrew')
+    it.learn(0, 'woodAndStone', 'ironAndWeapons', 'siege')
     const [refiner, fabricator] = [it.stand('refiner', it.spot(1, 1)), it.stand('fabricator', it.spot(4, 1))]
     const set = (target: EntityId, make: Product) => it.ask({ type: 'set', target, make })
-    same('locked', [set(refiner.id, 'steel'), set(fabricator.id, 'plates')], [['Needs the Steelworks talent (Tab)'], ['Needs the Steelworks talent (Tab)']])
-    it.learn(0, 'steelworks')
-    same('unlocked', [set(refiner.id, 'steel'), set(fabricator.id, 'plates')], [[], []])
+    const tries = () => [set(refiner.id, 'steel'), set(fabricator.id, 'shell'), set(fabricator.id, 'plates')]
+    same('locked', tries(), Array(3).fill(['Needs the Steel and shells talent (Tab)']))
+    it.learn(0, 'steelAndShells')
+    same('unlocked', tries(), [[], [], []])
     same('set', [refiner.set, fabricator.set], ['steel', 'plates'])
   },
 

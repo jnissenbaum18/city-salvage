@@ -9,6 +9,7 @@ import type { GameMap, MapNode } from '../sim/map/types.ts'
 import type { Known, KnownStanding } from '../sim/shared/known.ts'
 import { buildArea, whyNotPlace, type Circle, type Site } from '../sim/shared/placement.ts'
 import { centreOf, DIRS, indexOf, onGrid, stepFrom, surveyOf, tilesOf, type Dir, type Tile } from '../sim/shared/tiles.ts'
+import { whyLocked } from '../sim/shared/talents.ts'
 import { AI } from './tuning.ts'
 
 const SAME = 1e-6
@@ -198,7 +199,7 @@ export function findWay(atlas: Atlas, start: Tile, into: (tile: Tile) => Dir | n
     marks[at] = mark
     came[at] = from
   }
-  const crosses = known.me.picks.includes('underpass')
+  const crosses = !whyLocked(known.me.picks, 'underpass')
   const fresh = (tile: Tile): boolean => {
     if (!atlas.free(tile)) return false
     const at = indexOf(map, tile)

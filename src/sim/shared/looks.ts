@@ -10,7 +10,7 @@ import { TALENT_IDS, talentOf, type TalentId } from '../content/talents.ts'
 import type { Picks } from './talents.ts'
 
 const ARMY: readonly TalentId[] = ['drill', 'spoils', 'elite', 'raiders', 'horde']
-const BUILDERS: readonly TalentId[] = ['bigCrew', 'thrifty', 'underpass', 'salvageCrews', 'masterBuilder', 'steelworks']
+const BUILDERS: readonly TalentId[] = ['woodAndStone', 'bigCrew', 'thrifty', 'ironAndWeapons', 'steelAndShells', 'salvageCrews', 'siege', 'masterBuilder']
 const MINI_CORE: readonly TalentId[] = [
   'drill', 'giants', 'outriders', 'shieldbearers', 'healers', 'catapults', 'massTraining', 'levies', 'trebuchets',
 ]

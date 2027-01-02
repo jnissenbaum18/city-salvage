@@ -61,7 +61,7 @@ export const details: Scenarios = {
     const all = [
       ...units.flatMap((kind, i) => ([0, 1] as const).map((team) => addBody(it.world, kind, team, team as PlayerId, middle(it, it.spot(2 + (i % 6), team * 3 + (i > 5 ? 1 : 0)))))),
       ...(['beast', 'brute', 'bigMonster'] as const).map((kind, i) => addBody(it.world, kind, null, null, middle(it, it.spot(3 + i * 2, -3)))),
-      it.stand('tower', it.spot(1, -6)), it.stand('archerTower', it.spot(4, -6), 0, 1), it.world.entities.get(it.world.teams[0].core)!,
+      it.stand('tower', it.spot(1, -6)), it.stand('ballistaTower', it.spot(4, -6), 0, 1), it.world.entities.get(it.world.teams[0].core)!,
       ...[...it.world.entities.values()].filter((e) => e.shape === 'body' && e.owner === BLUE && bodyOf(e.kind).role === 'champion'),
     ]
     for (const player of it.world.players.values()) player.upgrades = Object.fromEntries(units.map((kind, i) => [kind, i % 4]))

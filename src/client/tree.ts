@@ -23,7 +23,7 @@ export function stateOf(picks: Picks, id: TalentId, step: number, done: number, 
   return step <= done ? 'next' : 'far'
 }
 
-/** 1 and 2 are the next choice on the tree you're looking at. */
+/** 1, 2 and 3 are the next choice on the tree you're looking at. */
 export function talentByNumber(known: Known, branch: Branch, choice: number): TalentId | null {
   return stepsOf(known.me.hero, branch, known.me.role)[nextStep(known.me.hero, known.me.picks, branch, known.me.role)]?.options[choice - 1]?.id ?? null
 }
@@ -84,7 +84,9 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, close:
         })
 
         const note = state === 'got' ? null : el('em', '', state === 'gone' ? 'You chose the other one' : state === 'far' ? 'Choose from the row above first' : state === 'next' ? `Needs ${counted(price)}` : counted(price))
-        const side = options.length === 1 ? ' middle' : at.x < TREE_WIDTH / 2 ? ' left' : ''
+        // three tips: the middle one's goes under the right one's
+        const three = options.length === 3 ? (option === 1 ? ' under' : option === 2 ? ' over' : '') : ''
+        const side = (at.x === TREE_WIDTH / 2 ? ' middle' : at.x < TREE_WIDTH / 2 ? ' left' : '') + three
         const made = button(`talent ${state}${side}`, () => buy(talent.id))
         made.append(talentPicture(talent.id, look), labelOf(talent.id), el('span', `tip${side}${step < 2 ? ' high' : ''}`, el('b', '', talent.name), el('span', '', inWordsOf(known.me.role, talent.about)), note))
         if (step === done) made.append(el('kbd', '', String(option + 1)))
@@ -92,8 +94,10 @@ export function createTree(box: HTMLElement, buy: (id: TalentId) => void, close:
         made.setAttribute('aria-label', `${talent.name}: ${inWordsOf(known.me.role, talent.about)}. ${note?.textContent ?? 'Bought'}`)
         row.append(place(made, at, height))
       })
-      const middle = places[step]![0]!
-      if (left) row.append(place(el('i', `price${step <= done && points >= price ? ' can' : ''}`, el('span', '', String(price))), { x: TREE_WIDTH / 2 + (options.length === 1 ? TILE : 0), y: middle.y }, height))
+      const [first, second] = places[step]!
+      // beside a single one, and between the first two of more
+      const priceAt = { x: second ? (first!.x + second.x) / 2 : TREE_WIDTH / 2 + TILE, y: first!.y }
+      if (left) row.append(place(el('i', `price${step <= done && points >= price ? ' can' : ''}`, el('span', '', String(price))), priceAt, height))
       rows.push(row)
     })
 

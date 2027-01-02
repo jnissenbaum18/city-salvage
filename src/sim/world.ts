@@ -12,7 +12,7 @@ import type { GearId, GearWait, Held } from './content/gear.ts'
 import { FINDS, type FindHolds } from './content/finds.ts'
 import type { RelicKind } from './content/relics.ts'
 import type { SignalKind } from './content/signals.ts'
-import type { TalentId } from './content/talents.ts'
+import { FREE_WITH_ROLES, type TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { WAVES } from './content/waves.ts'
 import { LORD } from './content/lord.ts'
@@ -667,7 +667,7 @@ export function createWorld(
       xp: 0,
       gold: TUNING.start.gold,
       points: 1,
-      picks: [],
+      picks: role ? [...FREE_WITH_ROLES[role]] : [],
       gear: [],
       gearReady: {},
       recallReady: 0,

@@ -87,7 +87,7 @@ One of the three talent trees: Hero, Army or Engineer. A Player can mix them, ex
 _Avoid_: Class, role, Suit
 
 **Step**:
-One row of a Branch, holding a choice of two talents or a single talent. Steps are bought in order. With Roles both talents of a row can be bought, unless they are abilities for the same key.
+One row of a Branch, holding a choice of two or three talents or a single talent. Steps are bought in order. With Roles every talent of a row can be bought, unless they are abilities for the same key.
 _Avoid_: Tier, node (that's on the map)
 
 **Talent**:
@@ -224,10 +224,10 @@ _Avoid_: Resource
 
 **Refiner**:
 A building that turns raw items into stone, planks, iron or steel, one of them at a time.
-_Avoid_: Masonry, Sawmill, Smelter, Steelworks (that's a talent), refinery
+_Avoid_: Masonry, Sawmill, Smelter, Steelworks, refinery
 
 **Fabricator**:
-A building that makes what armies and Towers use, one Recipe at a time: arrows, weapons, shells, armor plates, gears or siege parts.
+A building that makes what armies and Towers use, one Recipe at a time: bolts, weapons, shells, armor plates, gears or siege parts.
 _Avoid_: Forge, factory, workshop
 
 **Machine**:
@@ -262,12 +262,12 @@ A factory building's fixed input or output tile.
 _Avoid_: Socket, slot
 
 **Tower**:
-The free-firing defense. It doesn't include the Archer Tower: name both when a rule covers both. With Roles only the Engineer builds one.
+The free-firing defense. It doesn't include the Ballista Tower: name both when a rule covers both. With Roles only the Engineer builds one.
 _Avoid_: Turret
 
-**Archer Tower**:
-A stronger defense that fires only while it holds arrows.
-_Avoid_: Turret
+**Ballista Tower**:
+A stronger defense that fires only while it holds bolts.
+_Avoid_: Turret, Archer Tower
 
 **Cannon Tower**:
 The heaviest defense, which fires only while it holds shells. Its shots burst.

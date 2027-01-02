@@ -14,7 +14,7 @@ import { addPrice, priced, priceOf, repairPrice, trainingPrice, whyShort, type P
 import type { GearId } from '../sim/content/gear.ts'
 import { dealFor, goalFor, nextToward, shopperFrom, whyNoPlace, whyNotGear, type Shopper } from '../sim/shared/shop.ts'
 import { trainsAt, type Role } from '../sim/shared/roles.ts'
-import { nextStep, stepsIn, whyLocked, whyNotBuy, whyNotMake, whyUntrainable, type Picks } from '../sim/shared/talents.ts'
+import { nextStep, whyLocked, whyNotBuy, whyNotMake, whyUntrainable, type Picks } from '../sim/shared/talents.ts'
 import { upgraderFrom, whyNotUpgrade } from '../sim/shared/upgrades.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
 import { areaOf, centreOf, indexOf, tilesOf, type Tile } from '../sim/shared/tiles.ts'
@@ -83,6 +83,7 @@ function choose(options: readonly Talent[], theirs: readonly string[], enemiesSe
   const first = options[0]!
   const second = options[1]
   if (!second) return first
+  const any = options[Math.floor(chance * options.length)]!
   switch (first.id) {
     case 'bigCrew': return first
     case 'masterBuilder': return first
@@ -95,10 +96,10 @@ function choose(options: readonly Talent[], theirs: readonly string[], enemiesSe
       if (enemiesSeen > 7) return first
       break
     case 'strongWalls':
-      if (enemiesSeen > 9) return second
+      if (enemiesSeen > 9) return options.find(({ id }) => id === 'frostTowers')!
       break
   }
-  return chance < 0.5 ? first : second
+  return any
 }
 
 /** What rock and wood are made into first. */
@@ -236,7 +237,7 @@ function nextWish(look: Look): Wish | null {
   const mates = view.players.filter((player) => player.team === you.team)
   const place = mates.findIndex((player) => player.id === you.player)
   const lead = mind.team.lead === you.player
-  const engineer = stepsIn(me.picks, 'engineer') > 0
+  const engineer = !whyLocked(me.picks, 'refiner')
   const single = (kind: BuildingKind, at: Point, kept: ReadonlySet<number> = clear): Wish | null => {
     const first = openSpot(atlas, kind, at, kept)
     return first ? { is: 'single', kind, first } : null
@@ -339,17 +340,17 @@ function nextWish(look: Look): Wish | null {
     if (miniCore) return miniCore
   }
   if (engineer && making('rock') && making('wood') && seconds > AI.build.advanceAfter) {
-    // arrows from the plank line, then steel from both
-    if (count('archerTower') === 0 && !whyShort(you.gold, view.base, priceOf(me.picks, 'archerTower'))) {
-      const spot = single('archerTower', fromHome(atlas, 210, place % 2 ? -120 : 120))
+    // bolts from the plank line, then steel from both
+    if (count('ballistaTower') === 0 && !whyShort(you.gold, view.base, priceOf(me.picks, 'ballistaTower'))) {
+      const spot = single('ballistaTower', fromHome(atlas, 210, place % 2 ? -120 : 120))
       if (spot) return spot
     }
-    if (count('forge') === 0 && !whyShort(you.gold, view.base, priceOf(me.picks, 'forge'))) {
+    if (count('forge') === 0 && !whyLocked(me.picks, 'forge') && !whyShort(you.gold, view.base, priceOf(me.picks, 'forge'))) {
       const spot = single('forge', fromHome(atlas, -260, 120))
       if (spot) return spot
     }
     const stores = atlas.ours.filter((it) => it.kind === 'core' || it.kind === 'miniCore')
-    if (making('iron') === 0 && seconds > AI.build.metalAfter) {
+    if (making('iron') === 0 && !whyNotMake(me.picks, 'iron') && seconds > AI.build.metalAfter) {
       const nearest = (kind: 'iron' | 'coal') => nodesByDistance(atlas, atlas.core, (node) => node.kind === kind && !node.contested)[0]
       const [iron, coal] = [nearest('iron'), nearest('coal')]
       const works = iron && coal && search('iron', () => planPair(atlas, 'iron', ['ore', 'coal'], [iron, coal], stores))
@@ -358,16 +359,16 @@ function nextWish(look: Look): Wish | null {
       if (miniCore) return miniCore
     }
     // each taps the lines before it, so they come in the order of the chain
-    for (const made of ['arrow', 'parts', 'gears', 'weapons', 'steel', 'plates', 'shell'] as const) {
+    for (const made of ['bolt', 'parts', 'gears', 'weapons', 'steel', 'plates', 'shell'] as const) {
       // siege parts are only for those who can use them
       if (made === 'parts' && !mates.some(({ picks }) => picks.includes('catapults') || picks.includes('trebuchets'))) continue
       if (making(made) || whyNotMake(me.picks, made) || whyShort(you.gold, view.base, priceOf(me.picks, makerOf(made)!))) continue
       if (made === 'shell' && count('cannonTower') === 0) {
-        if (!making('iron') || whyShort(you.gold, view.base, priceOf(me.picks, 'cannonTower'))) continue
+        if (!making('iron') || whyLocked(me.picks, 'cannonTower') || whyShort(you.gold, view.base, priceOf(me.picks, 'cannonTower'))) continue
         const spot = single('cannonTower', fromHome(atlas, 230, place % 2 ? 60 : -60))
         if (spot) return spot
       }
-      const dests = made === 'arrow' || made === 'shell' ? atlas.ours.filter((it) => buildingOf(it.kind).shoots === made) : stores
+      const dests = made === 'bolt' || made === 'shell' ? atlas.ours.filter((it) => buildingOf(it.kind).shoots === made) : stores
       const part = mind.tapped.get(made) ?? 0
       const works = search(made, () => {
         if (made !== 'gears') return planTapped(atlas, made, dests, part, made === 'parts' ? { without: 'gears' } : {})
@@ -451,13 +452,14 @@ export function buyUpgrades({ known, send, army }: Look, saving: Price | null): 
   if (may.length) send({ type: 'upgrade', kind: may.reduce((best, kind) => (size(kind) > size(best) ? kind : best)) })
 }
 
-/** With Roles, for an Engineer: in the place of those it has lost. */
+/** With Roles, for an Engineer: in the place of those it has lost. Without, for whoever runs the factory, until a talent brings more. */
 export function trainBuilders({ known, send }: Look): void {
   const { me } = known
   const { you, base } = known.view
   const core = known.buildings.find((it) => it.kind === 'core' && it.team === you.team)
   const has = known.builders.length + known.training
-  if (!core || has >= AI.build.builders) return
+  const team = known.view.entities.filter((it) => it.team === you.team && it.kind === 'builder').length + known.training
+  if (!core || (me.role === null ? team >= AI.build.buildersWithout : has >= AI.build.builders)) return
   if (!whyUntrainable(me.picks, 'builder', me.role) && !whyShort(you.gold, base, trainingPrice(me.role, me.picks, 'builder', you.upgrades, has))) send({ type: 'train', kind: 'builder', at: core.id })
 }
 

@@ -22,7 +22,7 @@ const patch = (it: Yard, ...node: Parameters<Yard['node']>): void => {
 }
 const rich = (it: Yard): Yard => {
   it.player().gold = 5000
-  it.learn(0, 'bigCrew')
+  it.openAll(0)
   return it
 }
 
@@ -93,9 +93,9 @@ export const machines: Scenarios = {
     patch(it, 'gold', it.spot(3, 0), 2, 2)
     patch(it, 'rock', it.spot(3, 5), 4, 3)
     same('gold', collect(it, it.spot(1, 0)), [])
-    same('rock', collect(it, it.spot(1, 5)), ['Needs the first Engineer talent (Tab)'])
+    same('rock', collect(it, it.spot(1, 5)), ['Needs the Wood and stone talent (Tab)'])
     for (const made of PRODUCTS) check(made, made === 'gold' || recipeFor(made)!.needs !== undefined)
-    same('a Refiner', it.ask({ type: 'build', kind: 'refiner', first: it.spot(6, 0), dir: 0 }), ['Needs the first Engineer talent (Tab)'])
+    same('a Refiner', it.ask({ type: 'build', kind: 'refiner', first: it.spot(6, 0), dir: 0 }), ['Needs the Wood and stone talent (Tab)'])
   },
 
   'a Refiner does nothing until it is told what to make, and says so': () => {
@@ -151,7 +151,7 @@ export const machines: Scenarios = {
 
   'only its owner sets a machine': () => {
     const it = yard([person(0), person(0), person(1)])
-    for (const id of [0, 1, 2]) it.learn(id, 'bigCrew')
+    for (const id of [0, 1, 2]) it.openAll(id)
     const refiner = it.stand('stone', it.spot(1, 1))
     same('a teammate', set(it, refiner, 'planks', 1), [`That belongs to ${it.player(0).name}`])
     set(it, refiner, 'planks', 2)
@@ -188,7 +188,7 @@ export const machines: Scenarios = {
     const it = yard()
     for (const team of [0, 1] as const) {
       it.player(team).gold = 1000
-      it.learn(team, 'bigCrew')
+      it.openAll(team)
       patch(it, 'rock', it.spot(3, 0, team, 2), 2, 2)
       patch(it, 'coal', it.spot(3, 2, team, 2), 2, 2)
     }

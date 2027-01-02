@@ -195,7 +195,7 @@ const LATE = { minutes: 20, level: 11, levelWithRoles: 16, teamLevel: 3, gold: 1
 /** For each Player. */
 const LATE_ARMY: Some = [['grunt', 4], ['archer', 4], ['shieldbearer', 2], ['giant', 1], ['healer', 1], ['outrider', 2], ['catapult', 1], ['trebuchet', 1]]
 /** Out of a pair, these instead of the first. */
-const SOONER: readonly TalentId[] = ['trebuchets', 'catapults', 'steelworks']
+const SOONER: readonly TalentId[] = ['trebuchets', 'catapults']
 
 /** One talent of every Step, as if they'd had the points. */
 function oneOfEach(player: Player): void {

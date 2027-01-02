@@ -29,7 +29,7 @@ function killBigMonster(it: Yard, team: 0 | 1 = 0): void {
 export const content: Scenarios = {
   'there are eight army Units, and a Hero Branch of 11 talents for each hero': () => {
     same('eight', BODY_KINDS.filter((kind) => bodyOf(kind).role === 'army').length, 8)
-    same('talents', TALENT_IDS.length, 24 + 6 + 11 * HEROES.length)
+    same('talents', TALENT_IDS.length, 26 + 6 + 11 * HEROES.length)
   },
 
   'each Unit past the Grunt and the Archer needs its talent': () => {

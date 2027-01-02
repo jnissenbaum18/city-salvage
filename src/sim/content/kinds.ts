@@ -68,28 +68,27 @@ export type Recipe = {
   each: number
   /** The patch it has to be near. */
   near?: NodeKind
-  /** Needs a talent, or any first step of the Engineer. */
-  needs: TalentId | 'engineer'
+  needs: TalentId
 }
 
 /** What a Collector, a Refiner and a Fabricator can each be set to, all named by what comes out. Gold isn't an item: it goes straight to the Players. */
 export const RECIPES = {
-  rock: { item: 'rock', amount: 1, seconds: 2.1, from: {}, holds: 3, each: 0, near: 'rock', needs: 'engineer' },
-  wood: { item: 'wood', amount: 1, seconds: 2.1, from: {}, holds: 3, each: 0, near: 'forest', needs: 'engineer' },
-  ore: { item: 'ore', amount: 1, seconds: 2.1, from: {}, holds: 3, each: 0, near: 'iron', needs: 'engineer' },
-  coal: { item: 'coal', amount: 1, seconds: 2.1, from: {}, holds: 3, each: 0, near: 'coal', needs: 'engineer' },
+  rock: { item: 'rock', amount: 1, seconds: 2.1, from: {}, holds: 3, each: 0, near: 'rock', needs: 'woodAndStone' },
+  wood: { item: 'wood', amount: 1, seconds: 2.1, from: {}, holds: 3, each: 0, near: 'forest', needs: 'woodAndStone' },
+  ore: { item: 'ore', amount: 1, seconds: 2.1, from: {}, holds: 3, each: 0, near: 'iron', needs: 'ironAndWeapons' },
+  coal: { item: 'coal', amount: 1, seconds: 2.1, from: {}, holds: 3, each: 0, near: 'coal', needs: 'ironAndWeapons' },
 
-  stone: { item: 'stone', amount: 1, seconds: 1.6, from: { rock: 1 }, holds: 3, each: 4, needs: 'engineer' },
-  planks: { item: 'planks', amount: 1, seconds: 1.6, from: { wood: 1 }, holds: 3, each: 4, needs: 'engineer' },
-  iron: { item: 'iron', amount: 1, seconds: 2, from: { ore: 1 }, burns: 2, holds: 3, each: 6, needs: 'engineer' },
-  steel: { item: 'steel', amount: 1, seconds: 3, from: { iron: 1, coal: 1 }, burns: 4, holds: 3, each: 6, needs: 'steelworks' },
+  stone: { item: 'stone', amount: 1, seconds: 1.6, from: { rock: 1 }, holds: 3, each: 4, needs: 'woodAndStone' },
+  planks: { item: 'planks', amount: 1, seconds: 1.6, from: { wood: 1 }, holds: 3, each: 4, needs: 'woodAndStone' },
+  iron: { item: 'iron', amount: 1, seconds: 2, from: { ore: 1 }, burns: 2, holds: 3, each: 6, needs: 'ironAndWeapons' },
+  steel: { item: 'steel', amount: 1, seconds: 3, from: { iron: 1, coal: 1 }, burns: 4, holds: 3, each: 6, needs: 'steelAndShells' },
 
-  arrow: { item: 'arrow', amount: 2, seconds: 1.8, from: { planks: 1 }, holds: 6, each: 4, needs: 'engineer' },
-  weapons: { item: 'weapons', amount: 1, seconds: 2.6, from: { iron: 1, planks: 1 }, burns: 4, holds: 3, each: 6, needs: 'engineer' },
-  shell: { item: 'shell', amount: 2, seconds: 2.6, from: { iron: 1, coal: 1 }, burns: 4, holds: 6, each: 6, needs: 'engineer' },
-  plates: { item: 'plates', amount: 2, seconds: 3.6, from: { steel: 1, planks: 1 }, burns: 4, holds: 4, each: 6, needs: 'steelworks' },
-  gears: { item: 'gears', amount: 1, seconds: 2, from: { iron: 1 }, burns: 4, holds: 3, each: 6, needs: 'engineer' },
-  parts: { item: 'parts', amount: 1, seconds: 3, from: { gears: 1, planks: 1 }, burns: 4, holds: 3, each: 6, needs: 'engineer' },
+  bolt: { item: 'bolt', amount: 2, seconds: 1.8, from: { planks: 1 }, holds: 6, each: 4, needs: 'woodAndStone' },
+  weapons: { item: 'weapons', amount: 1, seconds: 2.6, from: { iron: 1, planks: 1 }, burns: 4, holds: 3, each: 6, needs: 'ironAndWeapons' },
+  shell: { item: 'shell', amount: 2, seconds: 2.6, from: { iron: 1, coal: 1 }, burns: 4, holds: 6, each: 6, needs: 'steelAndShells' },
+  plates: { item: 'plates', amount: 2, seconds: 3.6, from: { steel: 1, planks: 1 }, burns: 4, holds: 4, each: 6, needs: 'steelAndShells' },
+  gears: { item: 'gears', amount: 1, seconds: 2, from: { iron: 1 }, burns: 4, holds: 3, each: 6, needs: 'siege' },
+  parts: { item: 'parts', amount: 1, seconds: 3, from: { gears: 1, planks: 1 }, burns: 4, holds: 3, each: 6, needs: 'siege' },
 } as const satisfies Partial<Record<Item, Recipe>>
 
 /** What a building is set to make or collect. */
@@ -108,8 +107,7 @@ export type BuildingStats = Common & {
   line?: true
   /** It's carried as this and set down by its Champion, and goes up by itself. Its cost is for making one. */
   item?: Item
-  /** Needs a talent, or any first step of the Engineer. */
-  needs?: TalentId | 'engineer'
+  needs?: TalentId
   /** What it can be set to, one at a time. */
   sets?: readonly Product[]
   /** How many Ports it has to take things in, and whether it has one to give them out. */
@@ -261,12 +259,12 @@ export const BUILDINGS = {
   },
   refiner: {
     shape: 'building', name: 'Refiner', health: 400, size: 2, sight: 170, priority: 260, value: 75,
-    cost: { gold: 75 }, time: 7, needs: 'engineer', sets: ['stone', 'planks', 'iron', 'steel'], ports: { in: 2, out: true },
+    cost: { gold: 75 }, time: 7, needs: 'woodAndStone', sets: ['stone', 'planks', 'iron', 'steel'], ports: { in: 2, out: true },
     about: 'Turns something raw into stone, planks, iron or steel. Belts in at the green arrows, out at the orange one.',
   },
   fabricator: {
     shape: 'building', name: 'Fabricator', health: 540, size: 3, sight: 170, priority: 260, value: 110,
-    cost: { gold: 100, planks: 10 }, time: 9, needs: 'engineer', sets: ['arrow', 'weapons', 'shell', 'plates', 'gears', 'parts'], ports: { in: 3, out: true },
+    cost: { gold: 100, planks: 10 }, time: 9, needs: 'woodAndStone', sets: ['bolt', 'weapons', 'shell', 'plates', 'gears', 'parts'], ports: { in: 3, out: true },
     about: 'Makes what armies and Towers use. Pick one recipe. Belts in at the green arrows, out at the orange one.',
   },
   house: {
@@ -286,36 +284,36 @@ export const BUILDINGS = {
   },
   splitter: {
     shape: 'building', name: 'Splitter', health: 60, size: 1, sight: 70, priority: 900, value: 2,
-    cost: { gold: 5 }, time: 0.5, flat: true, needs: 'engineer',
+    cost: { gold: 5 }, time: 0.5, flat: true, needs: 'woodAndStone',
     about: 'Shares items evenly between the Belts that lead away from it. It can take the place of one of your Belts.',
   },
   underpass: {
     shape: 'building', name: 'Underpass', health: 70, size: 1, sight: 70, priority: 900, value: 4,
-    cost: { gold: 8 }, time: 0.5, flat: true, needs: 'underpass',
+    cost: { gold: 8 }, time: 0.5, flat: true, needs: 'ironAndWeapons',
     about: 'Put it on your Belt, or where two lines meet. Items go straight through, so two lines can cross.',
   },
-  archerTower: {
-    shape: 'building', name: 'Archer Tower', health: 560, size: 2, sight: 320, priority: 60, value: 120,
-    cost: { gold: 100, stone: 10, planks: 15 }, time: 10, needs: 'engineer', shoots: 'arrow',
-    takes: { items: ['arrow'], each: 24 },
-    about: 'Shoots far and hard, but only with arrows: one a shot. A Belt brings them to its green arrow.',
+  ballistaTower: {
+    shape: 'building', name: 'Ballista Tower', health: 560, size: 2, sight: 320, priority: 60, value: 120,
+    cost: { gold: 100, stone: 10, planks: 15 }, time: 10, needs: 'woodAndStone', shoots: 'bolt',
+    takes: { items: ['bolt'], each: 24 },
+    about: 'Shoots far and hard, but only with bolts: one a shot. A Belt brings them to its green arrow.',
     attack: { damage: 34, cooldown: 1, reach: 328, against: { shieldbearer: 0.33, outrider: 1.3 } },
   },
   cannonTower: {
     shape: 'building', name: 'Cannon Tower', health: 760, size: 2, sight: 330, priority: 60, value: 160,
-    cost: { gold: 140, stone: 25, iron: 10 }, time: 12, needs: 'engineer', shoots: 'shell',
+    cost: { gold: 140, stone: 25, iron: 10 }, time: 12, needs: 'steelAndShells', shoots: 'shell',
     takes: { items: ['shell'], each: 16 },
     about: 'Its shells burst and break Giants and crowds, but it needs them: one a shot. A Belt brings them to its green arrow.',
     attack: { damage: 62, cooldown: 2, reach: 310, splash: 62, against: { giant: 1.4, outrider: 0.6, champion: 0.7 } },
   },
   forge: {
     shape: 'building', name: 'Forge', health: 420, size: 2, sight: 170, priority: 260, value: 130,
-    cost: { gold: 110, stone: 25, planks: 25 }, time: 10, needs: 'engineer',
+    cost: { gold: 110, stone: 25, planks: 25 }, time: 10, needs: 'ironAndWeapons',
     about: 'Lets every Champion on the Team buy the best Gear in the Shop, which takes steel as well, and every army buy upgrades.',
   },
   miniCore: {
     shape: 'building', name: 'Mini-Core', health: 420, size: 2, sight: 380, priority: 260, value: 50,
-    cost: { gold: 50, planks: 8 }, time: 6, needs: 'engineer', trains: 'inTurn',
+    cost: { gold: 50, planks: 8 }, time: 6, needs: 'woodAndStone', trains: 'inTurn',
     about: 'A small Core for the whole Team. It trains one Unit at a time, slower than your Core. Belts can end here, it adds room for 150 more of each good, your Team can build around it, and a Champion can come back here.',
   },
 } as const satisfies Record<string, BuildingStats>

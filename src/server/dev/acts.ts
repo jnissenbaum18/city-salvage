@@ -6,7 +6,7 @@ import { ARMY_PAIRS } from '../../sim/content/army-abilities.ts'
 import { abilitiesFor, HERO, type HeroKind } from '../../sim/content/heroes.ts'
 import { GOODS } from '../../sim/content/items.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from '../../sim/content/kinds.ts'
-import { BRANCHES, stepsOf, talentOf, TALENT_IDS } from '../../sim/content/talents.ts'
+import { BRANCHES, FREE_WITH_ROLES, stepsOf, talentOf, TALENT_IDS } from '../../sim/content/talents.ts'
 import { LORD } from '../../sim/content/lord.ts'
 import { TUNING } from '../../sim/content/tuning.ts'
 import { MOST_UPGRADES, UNIT_KINDS } from '../../sim/content/upgrades.ts'
@@ -148,9 +148,11 @@ export function bring(world: World, player: Player, to: Point): string | null {
   return null
 }
 
+const freeFor = ({ role }: Player) => (role ? FREE_WITH_ROLES[role] : [])
+
 /** A point for each Level, less what they still have. Never fewer than they had. */
 function pointsBack(player: Player): void {
-  const spent = player.picks.reduce((sum, id) => sum + talentOf(id).points, 0)
+  const spent = player.picks.reduce((sum, id) => sum + (freeFor(player).includes(id) ? 0 : talentOf(id).points), 0)
   player.points = Math.max(player.points, player.level - spent)
 }
 
@@ -187,7 +189,7 @@ export function setTalents(world: World, player: Player, all: boolean): void {
     const theirs = BRANCHES.filter((branch) => player.role === null || branch === player.role).flatMap((branch) => stepsOf(player.hero, branch, player.role).flatMap(({ options }) => options.map(({ id }) => id)))
     player.picks = [...new Set([...player.picks, ...theirs])]
   } else {
-    player.picks = []
+    player.picks = [...freeFor(player)]
     pointsBack(player)
   }
   player.abilities = abilitiesFor(player.hero, player.picks, player.role)

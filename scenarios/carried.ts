@@ -241,7 +241,7 @@ export const carried: Scenarios = {
     same('iron', shown('iron'), [['In', ['ore']], ['Fuel', ['wood', 'coal']], ['Out', ['iron']]])
     same('steel', shown('steel'), [['In', ['coal', 'iron']], ['Fuel', ['wood']], ['Out', ['steel']]])
     same('rock', shown('rock'), [['Out', ['rock']]])
-    same('Archer Tower', shown('archerTower'), [['In', ['arrow']]])
+    same('Ballista Tower', shown('ballistaTower'), [['In', ['bolt']]])
     same('House', shown('house'), [])
     check('Mini-Core', shown('miniCore')[0]![1]!.length === 7)
   },

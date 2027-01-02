@@ -3,7 +3,7 @@
 export const ITEMS = [
   'rock', 'wood', 'ore', 'coal',
   'stone', 'planks', 'iron', 'steel', 'gears', 'weapons', 'plates', 'parts',
-  'arrow', 'shell',
+  'bolt', 'shell',
   'wall',
 ] as const
 export type Item = (typeof ITEMS)[number]
@@ -17,7 +17,7 @@ export const isGood = (item: Item): item is Good => (GOODS as readonly Item[]).i
 export const ITEM_NAMES: Readonly<Record<Item, string>> = {
   rock: 'rock', wood: 'wood', ore: 'iron ore', coal: 'coal',
   stone: 'stone', planks: 'planks', iron: 'iron', steel: 'steel', gears: 'gears', weapons: 'weapons', plates: 'armor plates', parts: 'siege parts',
-  arrow: 'arrows', shell: 'shells', wall: 'Walls',
+  bolt: 'bolts', shell: 'shells', wall: 'Walls',
 }
 
 /** What burns, and how much of a coal it is. The weaker goes first, so that a log is never wasted on what needs coal. */

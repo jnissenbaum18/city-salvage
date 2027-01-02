@@ -2,6 +2,7 @@
 
 import { ticks } from '../src/sim/basics.ts'
 import { BUILDABLE, buildingOf, type BuildingKind, collectedFrom } from '../src/sim/content/kinds.ts'
+import { talentOf } from '../src/sim/content/talents.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { canStand } from '../src/sim/map/terrain.ts'
 import { whyNotPlace } from '../src/sim/shared/placement.ts'
@@ -20,7 +21,7 @@ export const building: Scenarios = {
     const it = yard()
     const first = it.spot(2, 1)
     it.node('forest', first)
-    it.learn(0, 'bigCrew')
+    it.openAll(0)
     for (const kind of BUILDABLE) check(kind, whyNotPlace(siteFor(it.world, it.player()), kind, first) !== null)
     same('told', place(it, 'belt', 2, 1), ['Nothing can be built on a forest. A Collector goes beside it'])
   },
@@ -29,7 +30,7 @@ export const building: Scenarios = {
     for (const kind of ['gold', 'rock', 'iron', 'coal', 'forest'] as const) {
       const it = yard()
       it.node(kind, it.spot(4, 1), 2, 2)
-      it.learn(0, 'bigCrew')
+      it.openAll(0)
       for (const on of ['house', 'belt', 'collector'] as const) check(`no ${on} on ${kind}`, place(it, on, 4, 1).length > 0)
       same(`beside ${kind}`, place(it, 'collector', 2, 1), [])
       same('it collects it', it.at(it.spot(2, 1))?.set, collectedFrom(kind))
@@ -106,12 +107,13 @@ export const building: Scenarios = {
     check('not a House', whyNotPlace(siteFor(it.world, it.player()), 'house', far) !== null)
   },
 
-  'factory buildings need the first Engineer talent': () => {
+  'each building needs its own Engineer talent, and the plain ones need none': () => {
     const it = yard()
     for (const kind of BUILDABLE) {
-      if (buildingOf(kind).needs !== 'engineer') continue
-      same(kind, place(it, kind, 1, 1), ['Needs the first Engineer talent (Tab)'])
+      const { needs } = buildingOf(kind)
+      if (needs) same(kind, place(it, kind, 1, 1), [`Needs the ${talentOf(needs).talent.name} talent (Tab)`])
     }
+    same('from the start', BUILDABLE.filter((kind) => !buildingOf(kind).needs), ['tower', 'collector', 'house', 'wall', 'belt'])
   },
 
   'with no Builders the Champion builds it': () => {
@@ -126,6 +128,7 @@ export const building: Scenarios = {
 
   'Builders find the work by themselves': () => {
     const it = yard()
+    it.learn(0, 'woodAndStone')
     it.ask({ type: 'talent', talent: 'bigCrew' })
     place(it, 'house', 1, 1)
     same('the Champion is free', champion(it.world, 0).task.do, 'idle')
@@ -135,6 +138,7 @@ export const building: Scenarios = {
 
   'Builders mend what was hurt': () => {
     const it = yard()
+    it.learn(0, 'woodAndStone')
     it.ask({ type: 'talent', talent: 'thrifty' })
     const tower = it.stand('tower', it.spot(1, 1))
     tower.readyAt = Infinity
@@ -222,7 +226,7 @@ export const building: Scenarios = {
 
   'a few lines a tick from one Player, and no more': () => {
     const it = yard()
-    it.learn(0, 'bigCrew')
+    it.openAll(0)
     it.player().gold = 999
     for (let i = 0; i < 8; i++) it.match.send(it.player().id, { type: 'line', kind: 'belt', path: [it.spot(1, i - 3)], turn: null })
     it.match.tick()

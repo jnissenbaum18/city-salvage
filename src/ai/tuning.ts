@@ -24,18 +24,21 @@ export const AI = {
   retryJob: 20,
   /** In what order it buys Steps. */
   leans: {
+    /** First, for whoever has to run a Team's factory and isn't its Engineer: wood and stone, Builders, then iron. */
+    factory: ['engineer', 'engineer', 'engineer'],
+    // alone it has to make everything its army costs as well, and siege parts are the seventh Step
     alone: {
-      hero: ['engineer', 'hero', 'hero', 'hero', 'army', 'hero', 'army', 'engineer', 'army'],
-      army: ['engineer', 'army', 'army', 'army', 'hero', 'army', 'army', 'hero', 'army', 'engineer', 'hero'],
-      engineer: ['engineer', 'engineer', 'engineer', 'army', 'engineer', 'engineer', 'engineer', 'engineer', 'hero', 'army'],
+      hero: ['engineer', 'engineer', 'engineer', 'hero', 'hero', 'engineer', 'engineer', 'hero', 'army', 'hero', 'army', 'army'],
+      army: ['engineer', 'engineer', 'engineer', 'army', 'army', 'engineer', 'engineer', 'army', 'army', 'hero', 'army', 'engineer', 'engineer', 'army', 'hero'],
+      engineer: ['engineer', 'engineer', 'engineer', 'army', 'engineer', 'engineer', 'engineer', 'engineer', 'engineer', 'hero', 'army'],
     },
     // in a Team each keeps more to its own Branch
     inTeam: {
       hero: ['hero', 'hero', 'army', 'hero', 'hero', 'army', 'army', 'hero', 'hero'],
       army: ['army', 'army', 'army', 'hero', 'army', 'army', 'hero', 'army', 'army', 'hero'],
-      engineer: ['engineer', 'engineer', 'engineer', 'army', 'engineer', 'engineer', 'engineer', 'engineer', 'hero'],
+      engineer: ['engineer', 'engineer', 'engineer', 'army', 'engineer', 'engineer', 'engineer', 'engineer', 'engineer', 'hero'],
     },
-  } satisfies Record<string, Record<Branch, readonly Branch[]>>,
+  } satisfies { factory: readonly Branch[]; alone: Record<Branch, readonly Branch[]>; inTeam: Record<Branch, readonly Branch[]> },
 
   build: {
     /** Further than this from the Core isn't home, and this is as far as it goes to begin with, by a Mini-Core. In tiles. */
@@ -71,6 +74,8 @@ export const AI = {
     trainingReach: 11,
     /** With Roles, an Engineer keeps this many Builders. */
     builders: 2,
+    /** Without, whoever runs the factory wants this many on the Team, or its Champion is busy building. */
+    buildersWithout: 1,
     /** That many of those, by how big its Team is. */
     mostToTrain: [2, 3, 4, 4, 4],
     mostTowers: 5,

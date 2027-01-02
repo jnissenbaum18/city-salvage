@@ -119,9 +119,9 @@ export const economy: Scenarios = {
     same('two needed', it.ask({ type: 'talent', talent: 'earthquake' }), ['Earthquake needs 2 points'])
   },
 
-  'the Branches cost 11, 12 and 11 points, whoever your hero is': () => {
+  'the Branches cost 11, 12 and 10 points, whoever your hero is': () => {
     for (const hero of HEROES)
-      same(hero, BRANCHES.map((branch) => stepsOf(hero, branch).reduce((sum, step) => sum + step.points, 0)), [11, 12, 11])
+      same(hero, BRANCHES.map((branch) => stepsOf(hero, branch).reduce((sum, step) => sum + step.points, 0)), [11, 12, 10])
   },
 
   'E and R come from talents': () => {
@@ -132,9 +132,10 @@ export const economy: Scenarios = {
     same('none without', abilitiesFor('champion', [], null).r, null)
   },
 
-  'the first Engineer talents bring Builders': () => {
+  'Big crew and Thrifty bring Builders': () => {
     for (const [talent, expected] of [['bigCrew', 3], ['thrifty', 1]] as const) {
       const it = yard()
+      it.learn(0, 'woodAndStone')
       it.ask({ type: 'talent', talent })
       same(talent, [...it.world.entities.values()].filter((e) => e.kind === 'builder').length, expected)
     }

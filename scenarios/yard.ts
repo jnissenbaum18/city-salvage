@@ -49,6 +49,11 @@ export function yard(setup: PlayerSetup[] = [person(0), person(1)]) {
       world.map.rocks = [] // so that the map is surveyed again
       world.map.nodes.push({ kind, contested, ...first, w, h })
     },
+    /** Everything an Engineer's talents open. */
+    openAll(owner = 0): void {
+      player(owner).picks.push('woodAndStone', 'ironAndWeapons', 'steelAndShells', 'siege')
+      tickVision(world)
+    },
     learn(owner: number, ...talents: TalentId[]): void {
       player(owner).picks.push(...talents)
       tickVision(world)
