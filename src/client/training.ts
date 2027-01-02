@@ -23,7 +23,7 @@ export type TrainingEntry = {
   waiting: number
 }
 
-/** Somewhere you can train: the Core, a Barracks of yours, or with Roles any of your Team's. */
+/** Somewhere you can train: the Core or a Mini-Core of your Team's. */
 export type TrainingPlace = { at: EntityId; kind: BuildingKind; name: string; entries: TrainingEntry[] }
 
 type Job = Inside['jobs'][number]
@@ -31,11 +31,11 @@ type Job = Inside['jobs'][number]
 /** How much of a job is done. The seconds left are rounded up, so this is where it gets to within the second. */
 export function doneOf(view: View, at: Seen, { kind, by, left }: Job): number {
   const picks = view.players.find((player) => player.id === by)?.picks ?? []
-  const full = (bodyOf(kind).time ?? 1) / trainingSpeed(picks, at.hasted)
+  const full = (bodyOf(kind).time ?? 1) / trainingSpeed(at.kind as BuildingKind, picks, at.hasted)
   return Math.min(1, Math.max(0, (full - left + 1) / full))
 }
 
-/** Every place you can train at, busy or not. At the Core it says what teammates train too, because yours of that kind waits for theirs. */
+/** Every place you can train at, busy or not. It says what teammates train too, because yours waits for theirs. */
 export function placesToTrain(view: View): TrainingPlace[] {
   const me = { id: view.you.player, team: view.you.team, role: roleOf(view) }
   const places = view.entities.filter((it) => it.inside && (it.built ?? 1) >= 1 && buildingOf(it.kind as BuildingKind).trains && trainsAt(me, it))
@@ -81,7 +81,7 @@ function drawSmall(g: G, kind: BodyKind, look: Look, x: number, base: number, he
   g.restore()
 }
 
-/** Above a Core or Barracks of your Team's: each Unit being trained there, over how far along it is. */
+/** Above a Core or Mini-Core of your Team's: each Unit being trained there, over how far along it is. */
 export function drawTraining(g: G, view: View, entity: Seen, top: number): void {
   const jobs = entity.inside?.jobs.filter((job) => job.training) ?? []
   const wide = 24

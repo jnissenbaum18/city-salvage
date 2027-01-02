@@ -8,14 +8,14 @@
 // The panels are rebuilt as Views come, so a press is remembered here and not by the slot it began on.
 
 import { countOf, FUELS, GOODS, ITEMS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
-import { buildingOf, CARRIED, placedBy, type BuildingKind } from '../sim/content/kinds.ts'
+import { buildingOf, CARRIED, placedBy, type BuildingKind, inputsOf, recipeOf } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { inWordsOf, mayDo } from '../sim/shared/roles.ts'
 import { addPrice, priced, priceOf, whyShort } from '../sim/shared/prices.ts'
 import type { Seen } from '../sim/view.ts'
-import { mayHandIn, usedBy, WALL_KEY } from './commands.ts'
+import { mayHandIn, usedBy, WALL_KEY, setupOf } from './commands.ts'
 import type { Controls } from './controls.ts'
 import { button, createPanel, el, find, type Child } from './dom.ts'
 import { itemPicture } from './item-shapes.ts'
@@ -39,9 +39,10 @@ export function contentsOf(entity: Seen, view: Known['view']): Contents {
   const { inside } = entity
   if (!inside || (entity.built ?? 1) < 1) return []
   const kind = entity.kind as BuildingKind
-  if (kind === 'core' || kind === 'storage')
+  if (kind === 'core' || kind === 'miniCore')
     return [{ title: 'Team storage', slots: GOODS.map((item) => ({ item, count: view.base[item], most: view.base.room })) }]
-  const { takes, makes } = buildingOf(kind)
+  const it = setupOf(entity)
+  const [takes, makes] = [inputsOf(it), recipeOf(it)]
   const place = (item: Item) => ({ item, count: inside.stock[item] ?? 0, most: takes!.each })
   const parts: Contents = []
   // what's only burned has a place of its own. Coal that's an ingredient as well burns from there
@@ -186,8 +187,7 @@ export function createBags({ controls, send, changed }: Uses) {
       const parts = contentsOf(entity, view)
       if (parts.length === 0) return null
       const it = dragging()
-      const kind = entity.kind as BuildingKind
-      const makes = buildingOf(kind).makes
+      const makes = recipeOf(setupOf(entity))
       const made: Child[] = parts.map(({ title, slots }) => {
         const places = slots.map(({ item, count, most }) => {
           const place = slot('building', item, count, capital(ITEM_NAMES[item]), () => [
@@ -195,7 +195,7 @@ export function createBags({ controls, send, changed }: Uses) {
             title === 'Fuel' ? el('span', '', 'Coal or logs, to burn') : null,
             count > 0 && mayDo(me.role, 'trade') && doing('Click or drag to take it. Right-drag: half'),
           ], most)
-          if (it?.from === 'bag' && it.item === item && mayHandIn(me.role, kind, item) && title !== 'Out') place.classList.add('here')
+          if (it?.from === 'bag' && it.item === item && mayHandIn(me.role, setupOf(entity), item) && title !== 'Out') place.classList.add('here')
           if (title === 'In' && wrong?.missing.includes(item) || title === 'Fuel' && wrong?.fire || title === 'Out' && wrong?.out) place.classList.add('wrong')
           return place
         })

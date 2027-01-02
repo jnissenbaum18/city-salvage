@@ -67,8 +67,8 @@ export function withRoles(world: World): boolean {
   return false
 }
 
-/** Whose army trains in a Barracks: its owner's, and with Roles the Army player's, whoever built it. */
-export const trainerAt = (world: World, building: Building): Player | null =>
+/** Who sets a Mini-Core's own Rally point: its owner, and with Roles the Army player, whoever built it. */
+export const rallierAt = (world: World, building: Building): Player | null =>
   building.owner === null ? null : (playing(world, building.team, 'army') ?? ownerOf(world, building))
 
 /** Whose army a Player's Team level, Houses and Units are counted for. */
@@ -148,12 +148,12 @@ export function sightOf(world: World, thing: Entity): number {
   return thing.shape === 'body' && bodyOf(thing.kind).role === 'champion' && picked(world, thing, 'spotter') ? sight * GROWTH.spotter : sight
 }
 
-/** Room in a Team's Core and Storage, for each of its goods. */
+/** Room in a Team's Core and Mini-Cores, for each of its goods. */
 export function roomFor(world: World, team: Team): number {
-  let storages = 0
+  let miniCores = 0
   for (const thing of world.entities.values())
-    if (thing.team === team.id && thing.kind === 'storage' && thing.shape === 'building' && isBuilt(thing)) storages++
-  return TUNING.room.base * (1 + TUNING.goodsForEachTeammate * Math.max(0, team.size - 1)) + TUNING.room.eachStorage * storages
+    if (thing.team === team.id && thing.kind === 'miniCore' && thing.shape === 'building' && isBuilt(thing)) miniCores++
+  return TUNING.room.base * (1 + TUNING.goodsForEachTeammate * Math.max(0, team.size - 1)) + TUNING.room.eachMiniCore * miniCores
 }
 
 /** How much one of these heals at once. */
@@ -183,18 +183,25 @@ export function populationUsed(world: World, of: Player): number {
   return used
 }
 
+/** How many of one kind a Core trains at once, for who ordered the last of them. */
+export const atOnce = (picks: readonly TalentId[]): number => (picks.includes('massTraining') ? 2 : 1)
+
 /** What a building trains at this moment. The rest of its queue waits. */
 export function inTraining(world: World, building: Building): Job[] {
   const { trains } = buildingOf(building.kind)
   if (!trains || !isBuilt(building)) return []
-  if (trains === 'inTurn') return building.jobs.slice(0, trainerAt(world, building)?.picks.includes('massTraining') ? 2 : 1)
-  const kinds = new Set<BodyKind>()
-  return building.jobs.filter(({ kind }) => !kinds.has(kind) && kinds.add(kind))
+  if (trains === 'inTurn') return building.jobs.slice(0, 1)
+  const before = new Map<BodyKind, number>()
+  return building.jobs.filter(({ kind, by }) => {
+    const ahead = before.get(kind) ?? 0
+    before.set(kind, ahead + 1)
+    return ahead < atOnce(world.players.get(by)?.picks ?? [])
+  })
 }
 
 /** Seconds of this job done in one. */
 export const speedOfJob = (world: World, building: Building, job: Job): number =>
-  trainingSpeed(world.players.get(job.by)?.picks ?? [], building.overclockUntil > world.tick)
+  trainingSpeed(building.kind, world.players.get(job.by)?.picks ?? [], building.overclockUntil > world.tick)
 
 /** The big monster, the monster lord and his little boss hold their ground, and nothing pushes them. */
 export const isBoss = (world: World, { id }: { id: EntityId }): boolean => id === world.bigMonster.id || id === world.lord?.little.id

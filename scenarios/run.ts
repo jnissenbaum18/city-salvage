@@ -28,6 +28,7 @@ import { gates } from './gates.ts'
 import { lord } from './lord.ts'
 import { fairness } from './fairness.ts'
 import { lobby } from './lobby.ts'
+import { machines } from './machines.ts'
 import { map } from './map.ts'
 import { movement } from './movement.ts'
 import { network } from './network.ts'
@@ -35,7 +36,7 @@ import { sharing } from './sharing.ts'
 import { rivers } from './rivers.ts'
 import { roles } from './roles.ts'
 import { finds } from './finds.ts'
-import { recalling } from './recall.ts'
+import { comingBack, recalling } from './recall.ts'
 import { relics } from './relics.ts'
 import { requests } from './requests.ts'
 import { rewards } from './rewards.ts'
@@ -52,7 +53,7 @@ import { waves } from './waves.ts'
 const only = process.argv[2]
 let passed = 0
 let failed = 0
-for (const [group, scenarios] of Object.entries({ Lobby: lobby, Map: map, Movement: movement, 'Solid ground': terrain, 'Rivers and mountains': rivers, 'Guarded crossings': gates, 'Owned Camps': flags, 'Spoils of war': spoils, 'Monster lord': lord, Vision: vision, 'Black map': explored, Combat: combat, 'Starting army': starting, Rewards: rewards, Economy: economy, Building: building, Factory: factory, Works: works, Chains: chains, Carried: carried, Content: content, Army: army, Formations: formations, Heroes: heroes, Demigods: demigods, Shop: shop, Relics: relics, 'Going home': recalling, Finds: finds, Requests: requests, Signals: signals, Roles: roles, 'Battle skills': armyAbilities, Upgrades: upgrades, Waves: waves, AI: ai, 'Computers and crossings': aiGates, Fairness: fairness, 'PvP guard': leaks, Network: network, Sharing: sharing, Hosting: hosting, Client: client, Sounds: sounds, Details: details, 'Dev mode': dev, Boundaries: boundaries })) {
+for (const [group, scenarios] of Object.entries({ Lobby: lobby, Map: map, Movement: movement, 'Solid ground': terrain, 'Rivers and mountains': rivers, 'Guarded crossings': gates, 'Owned Camps': flags, 'Spoils of war': spoils, 'Monster lord': lord, Vision: vision, 'Black map': explored, Combat: combat, 'Starting army': starting, Rewards: rewards, Economy: economy, Building: building, Factory: factory, Works: works, Chains: chains, Machines: machines, Carried: carried, Content: content, Army: army, Formations: formations, Heroes: heroes, Demigods: demigods, Shop: shop, Relics: relics, 'Going home': recalling, 'Coming back': comingBack, Finds: finds, Requests: requests, Signals: signals, Roles: roles, 'Battle skills': armyAbilities, Upgrades: upgrades, Waves: waves, AI: ai, 'Computers and crossings': aiGates, Fairness: fairness, 'PvP guard': leaks, Network: network, Sharing: sharing, Hosting: hosting, Client: client, Sounds: sounds, Details: details, 'Dev mode': dev, Boundaries: boundaries })) {
   if (only && !group.includes(only)) continue
   console.log(`\n${group}`)
   for (const [name, play] of Object.entries(scenarios)) {

@@ -1,17 +1,20 @@
 // Every building. An upgraded one keeps its footprint and gets a richer outside, and costlier ones start more intricate.
 
 import type { Point } from '../sim/basics.ts'
-import { buildingOf, type BuildingKind } from '../sim/content/kinds.ts'
+import { buildingOf, type BuildingKind, type Product } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { hasMark } from '../sim/shared/looks.ts'
 import { portsOf, stepFrom, type Dir, type Tile } from '../sim/shared/tiles.ts'
 import type { TalentId } from '../sim/content/talents.ts'
+import { drawItem } from './item-shapes.ts'
 import { SLANT, type Look } from './look.ts'
 import { block, dot, drum, flag, polygon, roof, shade, stroke, type G } from './paint.ts'
 import { isSimple, stamp, turned, type Box } from './stamps.ts'
 
 export type BuildingPicture = {
   kind: BuildingKind
+  /** What it makes or collects: it looks the part, and has a picture of it. */
+  set?: Product | null
   look: Look
   tier: number
   marks: number
@@ -113,48 +116,48 @@ const bucket: Mover = (g, _look, has, time) => {
   }, 0, -34 + Math.sin(time * 2) * 9)
 }
 
-function barracks(g: G, { color, dark }: Look, has: Has): void {
-  block(g, 0, 0, 48, 42, 26, '#b7a98c')
-  roof(g, 0, -26, 53, 46, 26, color)
-  g.fillStyle = '#3c3226'
-  g.fillRect(-11, 6, 22, 21)
-  flag(g, 44, -20, 62, dark, 22)
-  if (has('massTraining')) {
-    for (const x of [-33, 33]) {
-      block(g, x, 20, 11, 8, 26, '#c7bca5')
-      roof(g, x, -6, 14, 11, 16, color)
-    }
-  }
+/** A Core in small, with what it stores beside it. */
+function miniCore(g: G, { color, dark }: Look, has: Has): void {
+  block(g, 0, 0, 31, 29, 14, '#b9b4a7')
+  g.fillStyle = color
+  g.fillRect(-31, 4, 62, 5)
+  drum(g, 0, -12, 21, 12, color, dark)
+  block(g, -22, 12, 8, 6, 12, WOOD)
+  block(g, 22, 12, 8, 6, 9, '#dfe3ea')
+  if (has('massTraining')) for (const x of [-25, 25]) roof(g, x, -14, 8, 7, 12, color)
   if (has('drill')) {
-    for (const x of [-26, 26]) {
-      stroke(g, [[x, 34], [x, 12]], 4, '#5b4630')
-      stroke(g, [[x - 7, 18], [x + 7, 18]], 4, '#5b4630')
-      dot(g, x, 11, 4, '#e9d9b0')
-    }
+    stroke(g, [[0, 30], [0, 12]], 4, '#5b4630')
+    stroke(g, [[-6, 17], [6, 17]], 4, '#5b4630')
+    dot(g, 0, 11, 4, '#e9d9b0')
   }
-  if (has('levies')) for (let i = 0; i < 5; i++) flag(g, -40 + i * 20, -50, 20, GOLD, 11)
+  if (has('levies')) for (const x of [-24, 0, 24]) flag(g, x, -18, 20, GOLD, 10)
   if (has('trebuchets')) {
     // one half built behind it, arm up over the roof
-    stroke(g, [[20, -44], [34, -78], [48, -44]], 5, '#8a6a44')
-    stroke(g, [[50, -62], [14, -96]], 5, '#5b4630')
-    block(g, 50, -56, 7, 5, 11, '#5d6675')
-  }
-  if (has('forwardBase')) {
-    // a palisade along the front
-    g.fillStyle = '#4a3320'
-    for (let i = 0; i < 7; i++) polygon(g, [[-52 + i * 16, 36], [-42 + i * 16, 36], [-47 + i * 16, 14]])
+    stroke(g, [[16, -24], [26, -52], [36, -24]], 4, '#8a6a44')
+    stroke(g, [[37, -40], [12, -66]], 4, '#5b4630')
+    block(g, 37, -35, 5, 4, 9, '#5d6675')
   }
   const trains: [TalentId, string][] = [
     ['giants', '#d9b48c'], ['outriders', '#7a5634'], ['shieldbearers', IRON], ['healers', '#8dffb6'], ['catapults', '#ff9d5c'],
   ]
-  // a great shield on the wall for each kind of Unit it has unlocked
+  // a shield on the wall for each kind of Unit it has unlocked
   trains
     .filter(([id]) => has(id))
     .forEach(([, fill], i) => {
-      const x = -34 + i * 26
+      const x = -24 + i * 16
       g.fillStyle = fill
-      polygon(g, [[x - 9, -14], [x + 9, -14], [x + 9, 0], [x, 12], [x - 9, 0]])
+      polygon(g, [[x - 6, -4], [x + 6, -4], [x + 6, 5], [x, 12], [x - 6, 5]])
     })
+}
+
+/** The Core's crystal, smaller. */
+const smallCrystal: Mover = (g, { color }, _has, time) => {
+  stamp(g, `small crystal ${color}`, { left: 14, up: 24, right: 14, down: 18 }, 1.3, (to) => {
+    to.fillStyle = isSimple() ? color : shade(color, 1.1)
+    polygon(to, [[0, -18], [10, 0], [0, 15], [-10, 0]])
+    to.fillStyle = 'rgba(255,255,255,.45)'
+    polygon(to, [[0, -18], [-10, 0], [-2, 0]])
+  }, 0, -46 + Math.sin(time * 2) * 2)
 }
 
 function house(g: G, { color }: Look, has: Has): void {
@@ -286,14 +289,6 @@ const saw: Mover = (g, _look, _has, time, { busy }) =>
     dot(to, 0, 0, 3.5, '#5a616e')
   }, 8, -28, busy ? time * 9 : 0)
 
-function storage(g: G, { color }: Look): void {
-  block(g, 0, 0, 31, 29, 24, WOOD)
-  g.fillStyle = color
-  g.fillRect(-31, -3, 62, 5)
-  block(g, -12, -26, 9, 8, 9, '#dfe3ea')
-  block(g, 12, -24, 10, 7, 7, '#e9b872')
-}
-
 function splitter(g: G, { color }: Look): void {
   if (isSimple()) {
     block(g, 0, 0, 16, 16, 8, color)
@@ -331,19 +326,21 @@ function fletcher(g: G, { color }: Look): void {
   }
 }
 
-function archerTower(g: G, { color, dark }: Look, has: Has): void {
+function ballistaTower(g: G, { color, dark }: Look, has: Has): void {
   const strong = has('strongWalls')
   drum(g, 0, 0, 25, 48, strong ? '#7f8796' : '#8a6a44')
   for (const x of [-16, 0, 16]) stroke(g, [[x, 10], [x, -40]], 2, 'rgba(0,0,0,.25)')
   drum(g, 0, -48, 30, 9, color, dark)
   if (strong) for (let i = 0; i < 6; i++) block(g, -26 + i * 10.5, -56, 3.5, 4, 10, IRON)
-  g.strokeStyle = '#5b4630'
-  g.lineWidth = 3.5
-  g.beginPath()
-  g.arc(-4, -68, 15, -1.1, 1.1)
-  g.stroke()
-  stroke(g, [[3, -81], [-8, -68], [3, -55]], 1, '#fff')
-  dot(g, -12, -66, 7, dark)
+  // the ballista: a stock on a stand, two arms, and the string drawn back to the bolt
+  block(g, 0, -58, 5, 5, 7, '#5b4630')
+  stroke(g, [[-20, -60], [18, -76]], 6, '#7a5a38')
+  stroke(g, [[6, -96], [14, -75], [20, -52]], 5, '#5b4630')
+  stroke(g, [[6, -96], [-12, -64], [20, -52]], 1.5, '#f1ead8')
+  stroke(g, [[-12, -64], [30, -82]], 2.5, '#e2e6ee')
+  g.fillStyle = IRON
+  polygon(g, [[27, -86], [38, -85], [30, -77]])
+  dot(g, 14, -75, 3.5, color)
   if (!has('frostTowers')) return
   g.fillStyle = '#aeeaff'
   for (const x of [-26, 26]) polygon(g, [[x - 6, -56], [x, -86], [x + 6, -56], [x, -50]])
@@ -516,15 +513,63 @@ function cannonTower(g: G, { color, dark }: Look, has: Has): void {
   for (const x of [-28, 28]) polygon(g, [[x - 7, -42], [x, -72], [x + 7, -42], [x, -36]])
 }
 
-const PAINTERS: Record<Exclude<BuildingKind, 'belt'>, Painter> = {
-  core, tower, goldMine, barracks, house, wall, quarry, lumberCamp, masonry, sawmill, storage, splitter, underpass, fletcher, archerTower, steelworks, forge,
-  ironMine, coalPit, smelter, gearworks, shellworks, weaponsmith, armorer, siegeWorks, cannonTower,
+/** Before anyone picks what it makes. */
+function refiner(g: G, { color }: Look): void {
+  block(g, 0, 0, 30, 28, 18, '#7f8796')
+  block(g, 0, -18, 24, 16, 8, color)
+  drum(g, 14, -26, 6, 22, '#4a4f5a')
 }
 
-const MOVERS: Partial<Record<BuildingKind, Mover>> = {
-  core: crystal, goldMine: bucket, quarry: drill, sawmill: saw, ironMine: wheel, coalPit: grab, gearworks: cogs, siegeWorks: cartwheels,
-  masonry: smoke(14, -54), steelworks: smoke(14, -62), forge: smoke(18, -56, true), smelter: smoke(0, -56), shellworks: smoke(20, -48),
-  weaponsmith: smoke(34, -62), armorer: smoke(16, -64),
+function fabricator(g: G, { color }: Look): void {
+  block(g, 0, 0, 48, 44, 26, '#7d7a70')
+  block(g, 0, -26, 40, 30, 8, color)
+  for (const x of [-26, 0, 26]) roof(g, x, -34, 12, 20, 10, '#9fb3c8')
+}
+
+/** Drawn for two tiles, on a building of three. */
+const larger = (paint: Painter): Painter => (g, look, has, picture) => {
+  g.save()
+  g.scale(1.5, 1.5)
+  paint(g, look, has, picture)
+  g.restore()
+}
+const moreOf = (move: Mover): Mover => (g, look, has, time, picture) => larger((to) => move(to, look, has, time, picture))(g, look, has, picture)
+
+const PAINTERS: Record<Exclude<BuildingKind, 'belt'>, Painter> = {
+  core, tower, miniCore, house, wall, splitter, underpass, ballistaTower, forge, cannonTower, collector: quarry, refiner, fabricator,
+}
+
+const MOVERS: Partial<Record<BuildingKind, Mover>> = { core: crystal, miniCore: smallCrystal, forge: smoke(18, -56, true) }
+
+/** One that's set to something has the shape of what it does. */
+const SET_PAINTERS: Record<Product, Painter> = {
+  gold: goldMine, rock: quarry, wood: lumberCamp, ore: ironMine, coal: coalPit,
+  stone: masonry, planks: sawmill, iron: smelter, steel: steelworks,
+  bolt: larger(fletcher), weapons: weaponsmith, shell: larger(shellworks), plates: armorer, gears: larger(gearworks), parts: siegeWorks,
+}
+
+const SET_MOVERS: Partial<Record<Product, Mover>> = {
+  gold: bucket, rock: drill, ore: wheel, coal: grab, stone: smoke(14, -54), planks: saw, iron: smoke(0, -56), steel: smoke(14, -62),
+  weapons: smoke(34, -62), shell: moreOf(smoke(20, -48)), plates: smoke(16, -64), gears: moreOf(cogs), parts: cartwheels,
+}
+
+/** On its front: a picture of what it makes, or a question mark while nobody has picked. */
+function badge(g: G, { kind, set }: BuildingPicture, half: number): void {
+  const y = half * SLANT - 4
+  const radius = buildingOf(kind).size > 2 ? 15 : 13
+  stamp(g, `badge ${set} ${radius}`, { left: 20, up: 20, right: 20, down: 20 }, 0, (to) => {
+    dot(to, 0, 0, radius + 1.5, '#e6e2d5')
+    dot(to, 0, 0, radius, '#2a303a')
+    if (set === 'gold') dot(to, 0, 0, radius * 0.55, GOLD)
+    else if (!set) {
+      to.fillStyle = '#ffcf6e'
+      to.font = `bold ${radius * 1.5}px sans-serif`
+      to.textAlign = 'center'
+      to.textBaseline = 'middle'
+      to.fillText('?', 0, 1)
+    }
+  }, 0, y)
+  if (set && set !== 'gold') drawItem(g, set, 0, y + 7)
 }
 
 /** Fast works: a great flywheel on the side of every machine. */
@@ -561,7 +606,7 @@ function trimmings(g: G, picture: BuildingPicture, half: number, has: Has): void
     g.fillRect(-half + 7, front - 7, half * 2 - 14, 4)
   }
   if (tier >= 4 && size > 1) for (const x of [-half + 4, half - 4]) flag(g, x, front - 30, 22, look.color, 11)
-  if (has('forwardBase') && kind !== 'barracks') for (const x of [-half + 8, half - 8]) flag(g, x, -front + 2, 34, shade(look.color, 1.3), 12)
+  if (has('forwardBase')) for (const x of [-half + 8, half - 8]) flag(g, x, -front + 2, 34, shade(look.color, 1.3), 12)
   if (has('masterBuilder')) {
     for (const x of [-half + 6, half - 6]) {
       g.fillStyle = GOLD
@@ -605,7 +650,8 @@ export function drawFooting(g: G, kind: BuildingKind, x: number, base: number, t
 
 export function drawBuilding(g: G, picture: BuildingPicture, x: number, base: number, tile: number, time: number): void {
   const { kind, marks, look, tier, dir, busy } = picture
-  const { size, flat, makes } = buildingOf(kind)
+  const { size, flat, sets } = buildingOf(kind)
+  const set = sets && picture.set ? picture.set : null
   const half = (size * tile) / 2
   const has: Has = (id) => hasMark(kind, marks, id)
   if (kind === 'belt') {
@@ -617,17 +663,19 @@ export function drawBuilding(g: G, picture: BuildingPicture, x: number, base: nu
     }, x, base)
     return
   }
-  stamp(g, `${kind} ${look.color} ${tier} ${marks} ${busy}`, flat ? FLAT : BOXES[size]!, flat ? 0 : 1.4, (to) => {
-    PAINTERS[kind](to, look, has, picture)
+  stamp(g, `${kind} ${set} ${look.color} ${tier} ${marks} ${busy}`, flat ? FLAT : BOXES[size]!, flat ? 0 : 1.4, (to) => {
+    const paint = set ? SET_PAINTERS[set] : PAINTERS[kind]
+    paint(to, look, has, picture)
     trimmings(to, picture, half, has)
   }, x, base)
-  const mover = MOVERS[kind]
-  const spins = makes !== undefined && has('fastWorks')
-  if (!mover && !spins) return
+  const mover = set ? SET_MOVERS[set] : MOVERS[kind]
+  const spins = sets !== undefined && has('fastWorks')
+  if (!mover && !sets) return
   g.save()
   g.translate(x, base)
   mover?.(g, look, has, time, picture)
   if (spins) flywheel(g, half, time, busy)
+  if (sets && picture.set !== undefined) badge(g, picture, half)
   g.restore()
 }
 

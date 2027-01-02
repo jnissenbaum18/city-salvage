@@ -32,7 +32,7 @@ _Avoid_: Shield (that's Second wind's, which takes everything)
 
 **Trap**:
 A Snare or Shock mine. The other Team is never shown it.
-_Avoid_: Mine (that's the Gold Mine or Iron Mine)
+_Avoid_: Mine (that's a Collector on gold or iron)
 
 **Turret**:
 What a Tinker puts up: it stands where it is, takes no Orders, and wears out. A Mortar is one.
@@ -87,7 +87,7 @@ One of the three talent trees: Hero, Army or Engineer. A Player can mix them, ex
 _Avoid_: Class, role, Suit
 
 **Step**:
-One row of a Branch, holding a choice of two talents or a single talent. Steps are bought in order. With Roles both talents of a row can be bought, unless they are abilities for the same key.
+One row of a Branch, holding a choice of two or three talents or a single talent. Steps are bought in order. With Roles every talent of a row can be bought, unless they are abilities for the same key.
 _Avoid_: Tier, node (that's on the map)
 
 **Talent**:
@@ -137,7 +137,7 @@ _Avoid_: Buff (that's the short boost from the same kill)
 ### Army
 
 **Unit**:
-Anything a Player trains at the Core or a Barracks: Builders and the eight army Units. It belongs to whoever ordered it.
+Anything a Player trains at the Core or a Mini-Core: Builders and the eight army Units. It belongs to whoever ordered it.
 _Avoid_: Robot, Drone, minion
 
 **Army Unit**:
@@ -185,11 +185,11 @@ The two Army abilities that warn first, with a circle or a strip on the ground: 
 _Avoid_: Meteor (that's a Champion's), barrage
 
 **Rally point**:
-Where a Player's new army Units go and fight what they meet. Each Player has one, which their Units from the Core go to as well, and may set another for a single Barracks.
+Where a Player's new army Units go and fight what they meet. Each Player has one, which their Units from the Core go to as well, and may set another for a single Mini-Core.
 _Avoid_: Waypoint
 
 **Queue**:
-The Units a Core or Barracks is training, and those waiting there. A Barracks trains one after another. The Core trains the first of each kind at once, for the whole Team, and a second of a kind waits its turn.
+The Units a Core or Mini-Core is training, and those waiting there, for the whole Team. A Mini-Core trains one after another, slower than the Core. The Core trains the first of each kind at once, and a second of a kind waits its turn.
 _Avoid_: Production line
 
 ### Base and factory
@@ -198,33 +198,44 @@ _Avoid_: Production line
 A Team's main building. Losing it loses the match. No Player owns it, and anyone on the Team trains Units there.
 _Avoid_: Truck, nexus, headquarters
 
-**Storage**:
-A building that takes every good, and extends where the Team may build. It adds room to **Team storage**.
-_Avoid_: Cargo Hold, drop-off, Team storage (that's what's in it)
+**Mini-Core**:
+A small Core that a Team builds further out. It trains any Unit, one at a time. It takes every good, adds room to **Team storage**, and extends where the Team may build. A Champion can come back there. Losing one doesn't lose the match.
+_Avoid_: Barracks, Storage, outpost, nexus
+
+**Base**:
+A place a Champion can come back at: its Team's Core, or a finished Mini-Core. The Player chooses which.
+_Avoid_: Spawn, home
 
 **Team storage**:
-The goods a Team has, all in one, whichever Core or Storage they came in by. Everyone on the Team pays from it.
-_Avoid_: store, stockpile, Storage (that's the building)
+The goods a Team has, all in one, whichever Core or Mini-Core they came in by. Everyone on the Team pays from it.
+_Avoid_: store, stockpile
 
 **Item**:
 One piece of anything a Belt carries, on the move or in a building: rock, wood, ore, coal, or what's made of them. It has a type and a place, and never an owner.
 _Avoid_: Salvage, package
 
-**Extractor**:
-A Quarry, Lumber Camp, Iron Mine or Coal Pit: makes raw items from a node.
-_Avoid_: Miner, Robot
+**Collector**:
+A building near a Node that collects one thing from it at a time: gold, rock, wood, iron ore or coal. Gold goes straight to the Players, with no items or Belts. Each Node has work for only so many of a Team's.
+_Avoid_: Mine, Quarry, Extractor, digger
 
 **Good**:
-An item that a Core and Storage keep: stone, planks, iron, steel, weapons, armor plates and siege parts. A **made good** is one past planks and stone.
+An item that a Core and Mini-Cores keep: stone, planks, iron, steel, weapons, armor plates and siege parts. A **made good** is one past planks and stone.
 _Avoid_: Resource
 
-**Gold Mine**:
-A building on a gold vein that pays gold each cycle, with no items or belts.
-_Avoid_: Extractor
+**Refiner**:
+A building that turns raw items into stone, planks, iron or steel, one of them at a time.
+_Avoid_: Masonry, Sawmill, Smelter, Steelworks, refinery
 
-**Refinery**:
-Any building that turns items into another item, such as a Masonry, Smelter or Weaponsmith. Those that work metal burn coal or logs as well. Each item it makes gives XP, and no gold.
-_Avoid_: Fabricator, machine
+**Fabricator**:
+A building that makes what armies and Towers use, one Recipe at a time: bolts, weapons, shells, armor plates, gears or siege parts.
+_Avoid_: Forge, factory, workshop
+
+**Machine**:
+Any Collector, Refiner or Fabricator: a building that's **set** to something by its owner. Until then it does nothing.
+
+**Recipe**:
+What a machine is set to: what goes in, what comes out and how long that takes. Those that work metal burn coal or logs as well. Each item made gives XP, and no gold.
+_Avoid_: product, job
 
 **Cycle**:
 One completed piece of a building's work. Production rewards are given at the end of one.
@@ -251,12 +262,12 @@ A factory building's fixed input or output tile.
 _Avoid_: Socket, slot
 
 **Tower**:
-The free-firing defense. It doesn't include the Archer Tower: name both when a rule covers both. With Roles only the Engineer builds one.
+The free-firing defense. It doesn't include the Ballista Tower: name both when a rule covers both. With Roles only the Engineer builds one.
 _Avoid_: Turret
 
-**Archer Tower**:
-A stronger defense that fires only while it holds arrows.
-_Avoid_: Turret
+**Ballista Tower**:
+A stronger defense that fires only while it holds bolts.
+_Avoid_: Turret, Archer Tower
 
 **Cannon Tower**:
 The heaviest defense, which fires only while it holds shells. Its shots burst.
@@ -264,7 +275,7 @@ _Avoid_: Turret, Mortar
 
 **Forge**:
 The building that lets the whole Team buy top Gear, and Upgrades for its armies.
-_Avoid_: Fabricator
+_Avoid_: workshop
 
 **Backpack**:
 What a Player carries: up to 20 Items, from what they removed, picked up, made or took out of a building. It outlives their Champion.
@@ -275,7 +286,7 @@ A Champion, or an Engineer's Builder with Roles, moving chosen Items between the
 _Avoid_: Gift (that's gold), loot
 
 **Wall**:
-A building that's carried as an Item: **made** of stone beside a Core or Storage, **set down** near its Champion, or an Engineer's Builders with Roles, and **taken up** again.
+A building that's carried as an Item: **made** of stone beside a Core or Mini-Core, **set down** near its Champion, or an Engineer's Builders with Roles, and **taken up** again.
 _Avoid_: crafted, dropped
 
 **Wreckage**:
@@ -289,7 +300,7 @@ The open ground always left between two Nodes, rocks, a Core and the map's edge,
 _Avoid_: corridor, path
 
 **Node**:
-A gold vein, rock patch, forest, iron patch or coal patch. It's solid ground: everyone walks round it, and a building on it is built, repaired and attacked from beside it. Iron and coal are pits, gold and rock are mounds.
+A gold vein, rock patch, forest, iron patch or coal patch. It's solid ground: everyone walks round it, and nothing is built on it. Iron and coal are pits, gold and rock are mounds.
 _Avoid_: Loot, resource point
 
 **Mountain**:

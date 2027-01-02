@@ -24,32 +24,35 @@ export const AI = {
   retryJob: 20,
   /** In what order it buys Steps. */
   leans: {
+    /** First, for whoever has to run a Team's factory and isn't its Engineer: wood and stone, Builders, then iron. */
+    factory: ['engineer', 'engineer', 'engineer'],
+    // alone it has to make everything its army costs as well, and siege parts are the seventh Step
     alone: {
-      hero: ['engineer', 'hero', 'hero', 'hero', 'army', 'hero', 'army', 'engineer', 'army'],
-      army: ['engineer', 'army', 'army', 'army', 'hero', 'army', 'army', 'hero', 'army', 'engineer', 'hero'],
-      engineer: ['engineer', 'engineer', 'engineer', 'army', 'engineer', 'engineer', 'engineer', 'engineer', 'hero', 'army'],
+      hero: ['engineer', 'engineer', 'engineer', 'hero', 'hero', 'engineer', 'engineer', 'hero', 'army', 'hero', 'army', 'army'],
+      army: ['engineer', 'engineer', 'engineer', 'army', 'army', 'engineer', 'engineer', 'army', 'army', 'hero', 'army', 'engineer', 'engineer', 'army', 'hero'],
+      engineer: ['engineer', 'engineer', 'engineer', 'army', 'engineer', 'engineer', 'engineer', 'engineer', 'engineer', 'hero', 'army'],
     },
     // in a Team each keeps more to its own Branch
     inTeam: {
       hero: ['hero', 'hero', 'army', 'hero', 'hero', 'army', 'army', 'hero', 'hero'],
       army: ['army', 'army', 'army', 'hero', 'army', 'army', 'hero', 'army', 'army', 'hero'],
-      engineer: ['engineer', 'engineer', 'engineer', 'army', 'engineer', 'engineer', 'engineer', 'engineer', 'hero'],
+      engineer: ['engineer', 'engineer', 'engineer', 'army', 'engineer', 'engineer', 'engineer', 'engineer', 'engineer', 'hero'],
     },
-  } satisfies Record<string, Record<Branch, readonly Branch[]>>,
+  } satisfies { factory: readonly Branch[]; alone: Record<Branch, readonly Branch[]>; inTeam: Record<Branch, readonly Branch[]> },
 
   build: {
-    /** Further than this from the Core isn't home, and this is as far as it goes to begin with, by a Storage. In tiles. */
+    /** Further than this from the Core isn't home, and this is as far as it goes to begin with, by a Mini-Core. In tiles. */
     homeNodes: 15,
     nearNodes: 24,
-    /** A Storage for something out of reach stands this many tiles from it, on the way home: near enough to dig there. */
-    storageBack: 4.8,
-    /** It counts as in reach of a Storage this many tiles away: a digger has to fit besides. */
-    storageReach: 7.4,
-    mostStorages: 6,
+    /** A Mini-Core for something out of reach stands this many tiles from it, on the way home: near enough to dig there. */
+    miniCoreBack: 4.8,
+    /** It counts as in reach of a Mini-Core this many tiles away: a Collector has to fit besides. */
+    miniCoreReach: 7.4,
+    mostMiniCores: 6,
     /** How many places it tries for a machine, and how many that work it compares. */
     tries: 90,
     compare: 5,
-    /** Iron feeds most of what comes after, so its Smelter stands this many tiles off. */
+    /** Iron feeds most of what comes after, so the Refiner that makes it stands this many tiles off. */
     roomToTap: 7.5,
     /** Tiles one plan may look at before it makes do with what it has. */
     mostEffort: 60_000,
@@ -66,10 +69,15 @@ export const AI = {
     searchTiles: 1600,
     houseWhenRoom: 4,
     houseUntil: 40,
-    barracksWith: 420,
+    /** Another to train at, beside its Core, from this much gold. */
+    miniCoreWith: 420,
+    trainingReach: 11,
     /** With Roles, an Engineer keeps this many Builders. */
     builders: 2,
-    mostBarracks: [4, 4, 3, 3, 2],
+    /** Without, whoever runs the factory wants this many on the Team, or its Champion is busy building. */
+    buildersWithout: 1,
+    /** That many of those, by how big its Team is. */
+    mostToTrain: [2, 3, 4, 4, 4],
     mostTowers: 5,
     towerEvery: 100,
     expandAfter: 240,
@@ -81,7 +89,7 @@ export const AI = {
     spare: 10,
   },
   shop: {
-    /** The gold it keeps for the rest: more than it wants for a Barracks, or as a Hero, for whom Gear comes first, for a Grunt. */
+    /** The gold it keeps for the rest: more than it wants for another Mini-Core, or as a Hero, for whom Gear comes first, for a Grunt. */
     spare: 600,
     spareAsHero: 60,
     /** It jumps away from an enemy this near, and after one below this share of its health if the Gear is for that. */
@@ -121,8 +129,6 @@ export const AI = {
     minimum: 3,
     minimumEachMinute: 1.3,
     queued: 2,
-    /** With a Barracks up, it trains at the Core as well from this much gold. */
-    atCoreWith: 420,
     /** Siege engines set the pace: the rest stay this far ahead of them, to see for them and to be hit first. */
     escort: 170,
     /** An army going elsewhere stays this far from the big monster. */

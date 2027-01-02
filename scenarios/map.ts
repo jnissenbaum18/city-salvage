@@ -1,5 +1,5 @@
 import { distance, TEAMS, ticks, type Area, type PlayerId, type Point } from '../src/sim/basics.ts'
-import { buildingOf } from '../src/sim/content/kinds.ts'
+import { buildingOf, collectedFrom } from '../src/sim/content/kinds.ts'
 import { BIG_FROM, BIG_MAP, MAP, OPEN_MAP, type MapPlan } from '../src/sim/content/map.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { generateMap, touches, turned } from '../src/sim/map/generate.ts'
@@ -23,10 +23,10 @@ const planOf = (m: GameMap): MapPlan => (isBig(m) ? BIG_MAP : MAP)
 const everythingOn = (m: GameMap): Area[] => [...m.nodes, ...m.rocks, ...m.cores, ...m.camps.map((c) => ({ x: c.x - 1, y: c.y - 1, w: 3, h: 3 }))]
 const key = (a: Area): string => `${a.x},${a.y},${a.w},${a.h}`
 
-/** Where a Storage could go from the start, near enough to a Node. */
-const storagesToward = (site: Site, node: Area): Point[] =>
-  tilesOf({ x: node.x - 9, y: node.y - 9, w: node.w + 18, h: node.h + 18 }).filter((first) => whyNotPlace(site, 'storage', first) === null)
-    .map((first) => centreOf(site.map, 'storage', first)).filter((at) => distance(at, areaCentre(site.map, node)) <= 8 * site.map.tile)
+/** Where a Mini-Core could go from the start, near enough to a Node. */
+const miniCoresToward = (site: Site, node: Area): Point[] =>
+  tilesOf({ x: node.x - 9, y: node.y - 9, w: node.w + 18, h: node.h + 18 }).filter((first) => whyNotPlace(site, 'miniCore', first) === null)
+    .map((first) => centreOf(site.map, 'miniCore', first)).filter((at) => distance(at, areaCentre(site.map, node)) <= 8 * site.map.tile)
 
 export const map: Scenarios = {
   'the same seed makes the same map': () => {
@@ -149,7 +149,7 @@ export const map: Scenarios = {
     }
   },
 
-  'stone, iron, coal and two more veins are just out of sight, somewhere else each match, and a first Storage reaches each': () => {
+  'stone, iron, coal and two more veins are just out of sight, somewhere else each match, and a first Mini-Core reaches each': () => {
     for (const some of bySize()) {
       const places = new Set<string>()
       for (const m of some.slice(0, 150)) {
@@ -161,14 +161,13 @@ export const map: Scenarios = {
         places.add(key(near.find((node) => node.kind === 'rock')!))
         // as a Team would that has seen it all, for the first of each that the plan promises
         const site: Site = {
-          map: m, team: 0, player: 0 as PlayerId, picks: ['bigCrew'], role: null, teamLevel: 1, core, storages: [], hands: [],
+          map: m, team: 0, player: 0 as PlayerId, picks: ['woodAndStone', 'ironAndWeapons'], role: null, teamLevel: 1, core, miniCores: [], collectors: [], hands: [],
           explored: () => true, canSee: () => true, standingOn: () => null,
         }
         for (const kind of ['rock', 'iron', 'coal', 'gold'] as const) {
-          const digger = ({ rock: 'quarry', iron: 'ironMine', coal: 'coalPit', gold: 'goldMine' } as const)[kind]
-          const reached = near.some((node) => node.kind === kind && storagesToward(site, node).some((at) =>
-            tilesOf({ x: node.x - 2, y: node.y - 2, w: node.w + 4, h: node.h + 4 }).some((first) => whyNotPlace({ ...site, storages: [at] }, digger, first) === null)))
-          check(`${kind} can be dug`, reached)
+          const reached = near.some((node) => node.kind === kind && miniCoresToward(site, node).some((at) =>
+            tilesOf({ x: node.x - 2, y: node.y - 2, w: node.w + 2, h: node.h + 2 }).some((first) => whyNotPlace({ ...site, miniCores: [at] }, 'collector', first, collectedFrom(kind)) === null)))
+          check(`${kind} can be collected`, reached)
         }
       }
       check(`${places.size} places for the rock in 150 maps`, places.size > 75)

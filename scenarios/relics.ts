@@ -636,10 +636,10 @@ export const relics: Scenarios = {
 
   'computer players that choose alike are as good at Relics on either side': () => {
     const setup = ([0, 1] as const).map((team) => ({ ...person(team), ai: true, lean: 'hero' as const }))
-    const world = createWorld(4, setup)
+    const world = createWorld(5, setup)
     world.bigMonster.backAt = Infinity
     noFinds(world)
-    const match = withComputers(matchFrom(world), setup, 'normal', 4, true)
+    const match = withComputers(matchFrom(world), setup, 'normal', 5, true)
     const { width, height } = worldSize(world.map)
     const where = (team: TeamId): string[] => [...world.entities.values()].filter((e) => e.team === team)
       .map((e) => `${e.kind} ${(team ? width - e.x : e.x).toFixed(2)} ${(team ? height - e.y : e.y).toFixed(2)}`).sort()

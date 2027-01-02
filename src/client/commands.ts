@@ -2,11 +2,12 @@
 
 import type { PlayerId } from '../sim/basics.ts'
 import { GOODS, isGood, ITEM_NAMES, type Item } from '../sim/content/items.ts'
-import { bodyOf, BUILDING_KINDS, buildingOf, takesItem, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
+import { bodyOf, BUILDING_KINDS, buildingOf, PRODUCTS, recipeFor, takesItem, type BodyKind, type BuildingKind, type Product, type Setup } from '../sim/content/kinds.ts'
 import type { GearButton } from '../sim/content/gear.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { priceOf, trainingPrice, whyShort, type Price } from '../sim/shared/prices.ts'
 import type { Inside, Seen } from '../sim/view.ts'
+import { TUNING } from '../sim/content/tuning.ts'
 import { mayDo, needsRoom, trains, type Role } from '../sim/shared/roles.ts'
 import { whyLocked, whyUntrainable } from '../sim/shared/talents.ts'
 
@@ -16,49 +17,35 @@ export type MenuName = 'build' | 'factory' | 'army' | 'items'
 type Key<K> = { kind: K; key: string; only?: true }
 
 export const BUILD_KEYS: readonly Key<BuildingKind>[] = [
-  { kind: 'goldMine', key: 'g' },
-  { kind: 'barracks', key: 'k' },
+  { kind: 'miniCore', key: 'k' },
   { kind: 'house', key: 'h' },
   { kind: 'forge', key: 'i', only: true },
-  { kind: 'storage', key: 'o' },
   { kind: 'tower', key: 't' },
-  { kind: 'archerTower', key: 's', only: true },
+  { kind: 'ballistaTower', key: 's', only: true },
   { kind: 'cannonTower', key: 'n', only: true },
 ]
 
-/** What moves items, then what digs, then what makes, from the start of a chain to its end. */
+/** What moves items, then what collects, then what makes. */
 export const FACTORY_KEYS: readonly Key<BuildingKind>[] = [
   { kind: 'belt', key: 'c' },
   { kind: 'splitter', key: 'v', only: true },
   { kind: 'underpass', key: 'p', only: true },
-  { kind: 'quarry', key: 'u' },
-  { kind: 'lumberCamp', key: 'm' },
-  { kind: 'ironMine', key: 'i', only: true },
-  { kind: 'coalPit', key: 'k', only: true },
-  { kind: 'masonry', key: 'n' },
-  { kind: 'sawmill', key: 'j' },
-  { kind: 'smelter', key: 's', only: true },
-  { kind: 'steelworks', key: 't', only: true },
-  { kind: 'gearworks', key: 'g', only: true },
-  { kind: 'fletcher', key: 'f', only: true },
-  { kind: 'shellworks', key: 'h', only: true },
-  { kind: 'weaponsmith', key: 'a', only: true },
-  { kind: 'armorer', key: 'l', only: true },
-  { kind: 'siegeWorks', key: 'z', only: true },
+  { kind: 'collector', key: 'g' },
+  { kind: 'refiner', key: 'n' },
+  { kind: 'fabricator', key: 'f', only: true },
 ]
 
 /** The bar of buildings, a part at a time: every building is in one, beside others of its menu. */
 export const GROUPS = {
-  homes: { menu: 'build', name: 'Gold, homes and army', kinds: ['goldMine', 'house', 'barracks', 'storage', 'forge'] },
-  towers: { menu: 'build', name: 'Towers', kinds: ['tower', 'archerTower', 'cannonTower'] },
+  machines: { menu: 'factory', name: 'Collect and make', kinds: ['collector', 'refiner', 'fabricator'] },
   belts: { menu: 'factory', name: 'Belts', kinds: ['belt', 'splitter', 'underpass'] },
-  digs: { menu: 'factory', name: 'Dig and chop', kinds: ['quarry', 'lumberCamp', 'ironMine', 'coalPit'] },
-  makes: { menu: 'factory', name: 'Make things', kinds: ['masonry', 'sawmill', 'fletcher', 'smelter', 'gearworks', 'steelworks', 'weaponsmith', 'armorer', 'siegeWorks', 'shellworks'] },
+  homes: { menu: 'build', name: 'Homes and army', kinds: ['house', 'miniCore', 'forge'] },
+  towers: { menu: 'build', name: 'Towers', kinds: ['tower', 'ballistaTower', 'cannonTower'] },
 } as const satisfies Record<string, { menu: MenuName; name: string; kinds: readonly BuildingKind[] }>
 export type GroupId = keyof typeof GROUPS
 export const GROUP_IDS = Object.keys(GROUPS) as GroupId[]
 /** Where each menu opens. */
-export const FIRST_GROUP = { build: 'homes', factory: 'digs' } as const satisfies Partial<Record<MenuName, GroupId>>
+export const FIRST_GROUP = { build: 'homes', factory: 'machines' } as const satisfies Partial<Record<MenuName, GroupId>>
 
 /** The letters that open them. */
 export const MENU_KEYS: Readonly<Record<string, MenuName>> = { b: 'build', d: 'factory', v: 'army', i: 'items' }
@@ -132,25 +119,35 @@ export function priceText(price: Price): string {
   return (price.gold ? [`${price.gold} gold`, ...parts] : parts).join(', ')
 }
 
-/** How fast it works, and what it burns: "Every 2.6s. Burns a coal every 4, or a log every 2". */
-export function paceText(kind: BuildingKind): string | null {
-  const { makes } = buildingOf(kind)
-  if (!makes) return null
-  return `Every ${makes.seconds}s.${makes.burns ? ` Burns a coal every ${makes.burns}, or a log every ${makes.burns / 2}` : ''}`
+export const productName = (made: Product): string => (made === 'gold' ? 'gold' : ITEM_NAMES[made])
+
+/** How fast it's made, and what that burns: "Every 2.6s. Burns a coal every 4, or a log every 2". */
+export function paceText(made: Product): string {
+  const recipe = recipeFor(made)
+  const { gold, seconds } = TUNING.income.mine
+  if (!recipe) return `${gold} gold every ${seconds}s, and half for each teammate`
+  return `Every ${recipe.seconds}s.${recipe.burns ? ` Burns a coal every ${recipe.burns}, or a log every ${recipe.burns / 2}` : ''}`
 }
 
 /** Whether it has an inside to open. Only your Team's buildings show theirs. */
 export function holdsThings({ kind, inside, built }: Seen): boolean {
   if (!inside || (built ?? 1) < 1) return false
-  const { takes, makes } = buildingOf(kind as BuildingKind)
-  return kind === 'core' || kind === 'storage' || takes !== undefined || makes !== undefined
+  const { takes, sets } = buildingOf(kind as BuildingKind)
+  return kind === 'core' || kind === 'miniCore' || takes !== undefined || sets !== undefined
 }
 
+/** A building that was seen, for what it's set to. */
+export const setupOf = ({ kind, set }: Pick<Seen, 'kind' | 'set'>): Setup => ({ kind: kind as BuildingKind, set })
+
 /** Whether some may be put in there by hand. */
-export const mayHandIn = (role: Role | null, kind: BuildingKind, item: Item): boolean => mayDo(role, 'trade') && (((kind === 'core' || kind === 'storage') && isGood(item)) || takesItem(kind, item))
+export const mayHandIn = (role: Role | null, it: Setup, item: Item): boolean =>
+  mayDo(role, 'trade') && (((it.kind === 'core' || it.kind === 'miniCore') && isGood(item)) || takesItem(it, item))
 
 /** Where an item goes next. */
 export function usedBy(item: Item): string[] {
-  const names = BUILDING_KINDS.filter((kind) => buildingOf(kind).takes?.items.includes(item)).map((kind) => buildingOf(kind).name)
-  return item === 'wood' ? [...names, 'the fire of any machine that works metal'] : names
+  const names = [
+    ...PRODUCTS.filter((made) => recipeFor(made)?.from[item]).map(productName),
+    ...BUILDING_KINDS.filter((kind) => buildingOf(kind).takes?.items.includes(item)).map((kind) => buildingOf(kind).name),
+  ]
+  return item === 'wood' || item === 'coal' ? [...names, 'the fire of any machine that works metal'] : names
 }

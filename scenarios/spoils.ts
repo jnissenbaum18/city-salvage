@@ -102,10 +102,11 @@ export const spoils: Scenarios = {
   },
 
   'a building they destroy gives a share of its gold by the one split, and some of what it made': () => {
-    const got = (kind: BuildingKind, learned: boolean) => {
+    const kindOf = (what: 'weapons' | BuildingKind): BuildingKind => (what === 'weapons' ? 'fabricator' : what)
+    const got = (what: 'weapons' | BuildingKind, learned: boolean) => {
       const it = yard([person(0), person(0), person(1)])
       if (learned) it.learn(0, 'spoils')
-      const victim = it.stand(kind, it.spot(1, 1, 1, buildingOf(kind).size), 0, 2)
+      const victim = it.stand(what, it.spot(1, 1, 1, buildingOf(kindOf(what)).size), 0, 2)
       const by: Hit = { victim: victim.id, amount: 1, team: 0, player: HERO, by: victim.id, byKind: 'grunt' }
       const had = { ...it.world.teams[0].goods }
       const gold = (): number => it.player(0).gold + it.player(1).gold
@@ -114,10 +115,10 @@ export const spoils: Scenarios = {
       rewardLoot(it.world, victim, by)
       return { gold: gold() - before, weapons: it.world.teams[0].goods.weapons - had.weapons, stone: it.world.teams[0].goods.stone - had.stone }
     }
-    for (const kind of ['weaponsmith', 'house'] as const) {
+    for (const kind of ['weapons', 'house'] as const) {
       const [without, withIt] = [got(kind, false), got(kind, true)]
-      near(`${kind} gold`, withIt.gold, without.gold * RULES.gold + buildingOf(kind).cost!.gold * RULES.building.gold, 1e-6)
-      same(`${kind} goods`, [without.weapons, withIt.weapons], [0, kind === 'weaponsmith' ? RULES.building.made : 0])
+      near(`${kind} gold`, withIt.gold, without.gold * RULES.gold + buildingOf(kindOf(kind)).cost!.gold * RULES.building.gold, 1e-6)
+      same(`${kind} goods`, [without.weapons, withIt.weapons], [0, kind === 'weapons' ? RULES.building.made : 0])
       same(`${kind} stone as ever`, withIt.stone, without.stone)
     }
     const [belt, belted] = [got('belt', false), got('belt', true)]

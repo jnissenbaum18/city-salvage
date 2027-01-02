@@ -13,7 +13,7 @@ import type { HeroKind } from './content/heroes.ts'
 import type { CombatTest } from './content/combat-test.ts'
 import type { FormationKind } from './content/formations.ts'
 import { eachGood, GOODS, type Counts, type Good, type Item } from './content/items.ts'
-import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Cost, type Kind } from './content/kinds.ts'
+import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Cost, type Kind, type Product } from './content/kinds.ts'
 import type { GearId, GearWait, Held } from './content/gear.ts'
 import type { FindHolds } from './content/finds.ts'
 import type { RelicKind } from './content/relics.ts'
@@ -29,6 +29,7 @@ import { bigNews } from './systems/finds.ts'
 import { formedAmong, inFormation } from './systems/formations.ts'
 import { asksOf, missingOf } from './systems/requests.ts'
 import { toNextLevel } from './shared/levels.ts'
+import { homeFor, respawnsAt } from './systems/champions.ts'
 import { inTraining, isBuilt, lookOf, populationRoom, populationUsed, roomFor, speedOfJob, teamLevelOf, withRoles } from './systems/stats.ts'
 import { canSee, canSeePoint } from './systems/vision.ts'
 import type { Role } from './shared/roles.ts'
@@ -58,6 +59,8 @@ export type Seen = {
   /** How it looks: shared/looks.ts. */
   tier: number
   marks: number
+  /** Buildings that can be set to something only: what they make or collect. */
+  set?: Product | null
   /** Your own Units only: told to Hold. */
   holding?: boolean
   /** Your own bodies only: the way the rows it was last sent in face. */
@@ -102,7 +105,7 @@ export type Inside = {
   busy: boolean
   /** It can't be removed until this tick, or 0. */
   lockedUntil: number
-  /** What a Core or Barracks trains and what waits there, first come first. `left` is in seconds, once it has begun. */
+  /** What a Core or Mini-Core trains and what waits there, first come first. `left` is in seconds, once it has begun. */
   jobs: { id: number; kind: BodyKind; by: PlayerId; left: number; training: boolean }[]
   /** Only its owner is told. */
   rally: Point | null
@@ -121,13 +124,14 @@ export type PublicPlayer = {
   connected: boolean
   level: number
   picks: TalentId[]
+  /** The other Team is told when it could be back at its Core, and nothing after that, or it would tell who comes back at a Mini-Core. */
   respawnAt: number | null
   /** Your own Team's only, even while their Champions are down. */
   gear?: GearId[]
 }
 
 /** An enemy building out of sight, as last seen: no health. */
-export type KnownBuilding = { id: EntityId; kind: BuildingKind; team: TeamId; x: number; y: number; dir: Dir; built: boolean; tier: number; marks: number }
+export type KnownBuilding = { id: EntityId; kind: BuildingKind; team: TeamId; x: number; y: number; dir: Dir; set?: Product | null; built: boolean; tier: number; marks: number }
 
 /** Only told once it's over, when nothing is left to hide. */
 export type Result = {
@@ -136,7 +140,7 @@ export type Result = {
 }
 
 /** Your Team's Wreckage, and any other in sight. */
-export type SeenWreck = { id: EntityId; kind: BuildingKind; team: TeamId; x: number; y: number; dir: Dir }
+export type SeenWreck = { id: EntityId; kind: BuildingKind; team: TeamId; x: number; y: number; dir: Dir; set?: Product | null }
 
 /** What a teammate asks for, or you do. Only your own Team's. */
 export type SeenRequest = {
@@ -182,6 +186,8 @@ export type View = {
     population: number
     populationRoom: number
     rally: Point
+    /** The Mini-Core your Champion comes back at, or null for the Core. */
+    home: EntityId | null
     destination: Point | null
     /** With what was paid, which is nobody else's to know. */
     gear: Held[]
@@ -267,8 +273,8 @@ export function viewFor(world: World, id: PlayerId): View {
   const remembered: KnownBuilding[] = []
   for (const seen of team.remembered.values()) {
     if (canSee(map, team, seen)) continue
-    const { kind, dir, built, tier, marks } = seen
-    remembered.push({ id: seen.id, kind, team: seen.team, ...rounded(seen), dir, built, tier, marks })
+    const { kind, dir, set, built, tier, marks } = seen
+    remembered.push({ id: seen.id, kind, team: seen.team, ...rounded(seen), dir, ...(buildingOf(kind).sets ? { set } : {}), built, tier, marks })
   }
   remembered.sort((a, b) => a.id - b.id)
 
@@ -279,7 +285,7 @@ export function viewFor(world: World, id: PlayerId): View {
   const wrecks: SeenWreck[] = []
   for (const wreck of world.wrecks.values()) {
     if (wreck.team !== team.id && !canSee(map, team, { ...wreck, shape: 'building' })) continue
-    wrecks.push({ id: wreck.id, kind: wreck.kind, team: wreck.team, ...rounded(wreck), dir: wreck.dir })
+    wrecks.push({ id: wreck.id, kind: wreck.kind, team: wreck.team, ...rounded(wreck), dir: wreck.dir, ...(buildingOf(wreck.kind).sets ? { set: wreck.set } : {}) })
   }
   wrecks.sort((a, b) => a.id - b.id)
 
@@ -325,6 +331,7 @@ export function viewFor(world: World, id: PlayerId): View {
       population: populationUsed(world, player),
       populationRoom: populationRoom(world, player),
       rally: rounded(player.rally),
+      home: homeFor(world, player),
       destination: going ? rounded(going) : null,
       gear: player.gear.map((held) => ({ ...held })),
       gearReady: { ...player.gearReady },
@@ -356,7 +363,7 @@ export function viewFor(world: World, id: PlayerId): View {
     lord: lordNews(world),
     wave: waveNews(world, team.id),
     players: [...world.players.values()].map((p) => ({
-      id: p.id, name: p.name, team: p.team, ai: p.ai, hero: p.hero, role: p.role, connected: p.connected, level: p.level, picks: [...p.picks], respawnAt: p.respawnAt,
+      id: p.id, name: p.name, team: p.team, ai: p.ai, hero: p.hero, role: p.role, connected: p.connected, level: p.level, picks: [...p.picks], respawnAt: backAt(world, p, team.id),
       ...(p.team === team.id ? carriedBy(p) : {}),
     })),
     teamLevels: levels,
@@ -417,6 +424,9 @@ function strikeSeen(world: World, team: Team, { ability, x, y, to, radius, nextA
   return strips
 }
 
+const backAt = (world: World, player: Player, to: TeamId): number | null =>
+  player.team === to ? respawnsAt(world, player) : player.respawnAt !== null && player.respawnAt > world.tick ? player.respawnAt : null
+
 const carriedBy = ({ gear }: Player): { gear: GearId[] } => ({ gear: gear.map((held) => held.gear) })
 
 function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels: Record<TeamId, number>, formed: ReadonlySet<EntityId>): Seen {
@@ -458,6 +468,7 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
     return seen
   }
   seen.dir = entity.dir
+  if (buildingOf(entity.kind).sets) seen.set = entity.set
   seen.built = Math.floor(entity.built * 20) / 20
   if (entity.kind === 'underpass') {
     seen.crossing = []

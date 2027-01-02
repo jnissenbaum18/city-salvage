@@ -18,8 +18,8 @@ export const works: Scenarios = {
     it.stand('splitter', it.spot(2, 3))
     it.stand('belt', it.spot(2, 2), 3)
     it.stand('belt', it.spot(2, 4), 1)
-    const above = it.stand('masonry', it.spot(2, 0), 1)
-    const below = it.stand('masonry', it.spot(1, 5), 1)
+    const above = it.stand('stone', it.spot(2, 0), 1)
+    const below = it.stand('stone', it.spot(1, 5), 1)
     above.readyAt = below.readyAt = Infinity
     const ends = [it.at(it.spot(2, 2))!, it.at(it.spot(2, 4))!]
     const got = [0, 0]
@@ -50,14 +50,17 @@ export const works: Scenarios = {
 
   'an Underpass needs its talent': () => {
     const it = yard()
-    it.learn(0, 'bigCrew')
-    same('locked', it.ask({ type: 'build', kind: 'underpass', first: it.spot(1, 1), dir: 0 }), ['Needs the Underpass talent (Tab)'])
+    it.learn(0, 'woodAndStone')
+    const ask = () => it.ask({ type: 'build', kind: 'underpass', first: it.spot(1, 1), dir: 0 })
+    same('locked', ask(), ['Needs the Iron and weapons talent (Tab)'])
+    it.learn(0, 'ironAndWeapons')
+    same('unlocked', ask(), [])
   },
 
   'a Splitter takes the place of your Belt, whose items go to your inventory': () => {
     const it = yard()
     const tile = it.spot(1, 1)
-    it.learn(0, 'bigCrew')
+    it.openAll(0)
     const belt = it.stand('belt', tile)
     belt.carried = { item: 'stone', since: 0, dir: 0, from: null }
     same('built', it.ask({ type: 'build', kind: 'splitter', first: tile, dir: 0 }), [])
@@ -74,36 +77,36 @@ export const works: Scenarios = {
 
   'an arrow line delivers: 2 arrows a plank, 5 XP an arrow': () => {
     const it = yard()
-    const fletcher = it.stand('fletcher', it.spot(1, 1))
-    it.stand('belt', it.spot(3, 1))
-    const tower = it.stand('archerTower', it.spot(4, 1))
-    fletcher.stock.planks = 3
+    const fabricator = it.stand('bolt', it.spot(1, 1))
+    it.stand('belt', it.spot(4, 1))
+    const tower = it.stand('ballistaTower', it.spot(5, 1))
+    fabricator.stock.planks = 3
     it.run(12)
-    same('arrows', tower.stock.arrow, 6)
+    same('arrows', tower.stock.bolt, 6)
     near('XP', it.player().xp, 30, 1e-6)
   },
 
-  'an Archer Tower fires only while it holds arrows, one a shot': () => {
+  'a Ballista Tower fires only while it holds arrows, one a shot': () => {
     const it = yard()
-    const tower = it.stand('archerTower', it.spot(6, 1))
+    const tower = it.stand('ballistaTower', it.spot(6, 1))
     const victim = addBody(it.world, 'brute', 1, null, { x: tower.x + 120, y: tower.y })
     victim.readyAt = Infinity
     it.run(1)
     same('none', victim.health, victim.maxHealth)
-    tower.stock.arrow = 1
+    tower.stock.bolt = 1
     it.run(3)
     near('one shot', victim.maxHealth - victim.health, 34, 1e-6)
-    same('used', tower.stock.arrow, 0)
+    same('used', tower.stock.bolt, 0)
   },
 
   'a steel line delivers, taking iron and coal at either input': () => {
     for (const swapped of [false, true]) {
       const it = yard()
-      it.stand('steelworks', it.spot(3, 1)).stock.coal = 1
+      it.stand('steel', it.spot(3, 1)).stock.coal = 1
       const a = it.stand('belt', it.spot(2, 1))
       const b = it.stand('belt', it.spot(2, 2))
       it.stand('belt', it.spot(5, 1))
-      it.stand('storage', it.spot(6, 1))
+      it.stand('miniCore', it.spot(6, 1))
       a.carried = { item: swapped ? 'coal' : 'iron', since: 0, dir: 0, from: null }
       b.carried = { item: swapped ? 'iron' : 'coal', since: 0, dir: 0, from: null }
       it.run(6)
@@ -137,18 +140,19 @@ export const works: Scenarios = {
 
   'removal gives back no more than half of what was last paid, a repair included': () => {
     const it = yard([person(0), person(0, 'Ada'), person(1)])
+    it.openAll(1)
     it.learn(1, 'thrifty', 'masterBuilder', 'salvageCrews')
-    wreckIt(it, it.stand('barracks', it.spot(1, 1)))
+    wreckIt(it, it.stand('forge', it.spot(1, 1)))
     const before = it.player(1).gold
     const [wreck] = it.world.wrecks.keys()
     it.ask({ type: 'repair', targets: [wreck!] }, 1)
     near('Ada pays 15', before - it.player(1).gold, 15 - TUNING.income.passive / 30, 1e-6)
-    const barracks = it.at(it.spot(1, 1))!
-    barracks.built = 1
-    barracks.hitAt = -Infinity
+    const forge = it.at(it.spot(1, 1))!
+    forge.built = 1
+    forge.hitAt = -Infinity
     it.match.tick()
     const owner = it.player().gold
-    it.ask({ type: 'remove', target: barracks.id })
+    it.ask({ type: 'remove', target: forge.id })
     near('its owner gets 7.5, not 55', it.player().gold - owner, 7.5 + TUNING.income.passive / 30, 1e-6)
   },
 
@@ -169,10 +173,10 @@ export const works: Scenarios = {
 
   'repair keeps the talent gates': () => {
     const it = yard()
-    wreckIt(it, it.stand('steelworks', it.spot(1, 1)))
-    it.learn(0, 'bigCrew')
+    wreckIt(it, it.stand('steel', it.spot(1, 1)))
+    it.learn(0, 'woodAndStone', 'ironAndWeapons', 'siege')
     const [wreck] = it.world.wrecks.keys()
-    same('locked', it.ask({ type: 'repair', targets: [wreck!] }), ['Needs the Steelworks talent (Tab)'])
+    same('locked', it.ask({ type: 'repair', targets: [wreck!] }), ['Needs the Steel and shells talent (Tab)'])
   },
 
   "cancelling a repair pays back whoever paid": () => {

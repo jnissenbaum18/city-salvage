@@ -6,14 +6,14 @@ import { ARMY_PAIRS } from '../../sim/content/army-abilities.ts'
 import { abilitiesFor, HERO, type HeroKind } from '../../sim/content/heroes.ts'
 import { GOODS } from '../../sim/content/items.ts'
 import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from '../../sim/content/kinds.ts'
-import { BRANCHES, stepsOf, talentOf, TALENT_IDS } from '../../sim/content/talents.ts'
+import { BRANCHES, FREE_WITH_ROLES, stepsOf, talentOf, TALENT_IDS } from '../../sim/content/talents.ts'
 import { LORD } from '../../sim/content/lord.ts'
 import { TUNING } from '../../sim/content/tuning.ts'
 import { MOST_UPGRADES, UNIT_KINDS } from '../../sim/content/upgrades.ts'
 import { standingSpot } from '../../sim/map/paths.ts'
 import { canStand } from '../../sim/map/terrain.ts'
 import { joinArmy } from '../../sim/systems/formations.ts'
-import { whyNotPlace } from '../../sim/shared/placement.ts'
+import { collectable, whyNotPlace, type Site } from '../../sim/shared/placement.ts'
 import { hasChampion } from '../../sim/shared/roles.ts'
 import { levelsFor } from '../../sim/shared/levels.ts'
 import { boughtOf } from '../../sim/shared/upgrades.ts'
@@ -107,15 +107,17 @@ export const firstTile = (world: World, kind: BuildingKind, to: Point): Tile => 
 }
 
 /** As the rules say it, but anywhere, whatever talents they have and whether or not they can see it. */
-export function whyNotStand(world: World, player: Player, kind: BuildingKind, first: Tile): string | null {
+export const whyNotStand = (world: World, player: Player, kind: BuildingKind, first: Tile): string | null => whyNotPlace(anywhere(world, player, kind, first), kind, first)
+
+function anywhere(world: World, player: Player, kind: BuildingKind, first: Tile): Site {
   const at = centreOf(world.map, kind, first)
-  return whyNotPlace({
+  return {
     map: world.map, team: player.team, player: player.id, picks: TALENT_IDS, role: null, teamLevel: 1,
-    // as if it had a Storage and someone to set things down right there
-    core: null, storages: [at], hands: [at],
+    // as if it had a Mini-Core and someone to set things down right there
+    core: null, miniCores: [at], collectors: [], hands: [at],
     canSee: () => true, explored: () => true,
     standingOn: (tile: number) => world.standing[tile] ?? null,
-  } as Parameters<typeof whyNotPlace>[0], kind, first)
+  }
 }
 
 export function putBuilding(world: World, player: Player, kind: BuildingKind, first: Tile, dir: Dir): string | null {
@@ -128,7 +130,7 @@ export function putBuilding(world: World, player: Player, kind: BuildingKind, fi
     const old = world.standing[indexOf(world.map, tile)]
     if (old) removeBuilding(world, old)
   }
-  const building = addBuilding(world, kind, player.team, player.id, centreOf(world.map, kind, first), { dir })
+  const building = addBuilding(world, kind, player.team, player.id, centreOf(world.map, kind, first), { dir, set: kind === 'collector' ? collectable(anywhere(world, player, kind, first), first)[0]! : null })
   if (isSolid(building)) stepOff(world)
   return null
 }
@@ -146,9 +148,11 @@ export function bring(world: World, player: Player, to: Point): string | null {
   return null
 }
 
+const freeFor = ({ role }: Player) => (role ? FREE_WITH_ROLES[role] : [])
+
 /** A point for each Level, less what they still have. Never fewer than they had. */
 function pointsBack(player: Player): void {
-  const spent = player.picks.reduce((sum, id) => sum + talentOf(id).points, 0)
+  const spent = player.picks.reduce((sum, id) => sum + (freeFor(player).includes(id) ? 0 : talentOf(id).points), 0)
   player.points = Math.max(player.points, player.level - spent)
 }
 
@@ -185,7 +189,7 @@ export function setTalents(world: World, player: Player, all: boolean): void {
     const theirs = BRANCHES.filter((branch) => player.role === null || branch === player.role).flatMap((branch) => stepsOf(player.hero, branch, player.role).flatMap(({ options }) => options.map(({ id }) => id)))
     player.picks = [...new Set([...player.picks, ...theirs])]
   } else {
-    player.picks = []
+    player.picks = [...freeFor(player)]
     pointsBack(player)
   }
   player.abilities = abilitiesFor(player.hero, player.picks, player.role)

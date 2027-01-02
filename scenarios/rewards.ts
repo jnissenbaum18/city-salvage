@@ -38,7 +38,7 @@ export const rewards: Scenarios = {
     shares(world, [5, 0])
   },
 
-  'two items at once, as from a Fletcher, pay twice, by the same split': () => {
+  'two items at once, as arrows come, pay twice, by the same split': () => {
     const world = teamOfThree()
     rewardMade(world, A, 2)
     shares(world, [5 + 5 / 3, 5 / 3, 5 / 3, 0])

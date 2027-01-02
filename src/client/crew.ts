@@ -61,12 +61,12 @@ export function createCrew({ controls, selection, changed, look, teams, hints }:
   function step(known: Known, { what, how, bad, do: it }: Step): HTMLElement {
     const mine = ownerLook(known.view, known.view.you.team, known.me.id)
     const act = then(() => {
-      if ('place' in it) controls.startPlace(it.place)
+      if ('place' in it) controls.startPlace(it.place, it.set)
       else if ('train' in it) controls.train(it.train, false)
       else if (it.open === 'champion') controls.selectChampion()
       else if (controls.menu() !== it.open) controls.toggleMenu(it.open)
     })
-    const face = 'place' in it ? picture(buildingPicture(it.place, mine)) : 'train' in it ? picture(bodyPicture(it.train, mine)) : sign(it.sign)
+    const face = 'place' in it ? picture(buildingPicture(it.place, mine, it.set)) : 'train' in it ? picture(bodyPicture(it.train, mine)) : sign(it.sign)
     return tipped(tile(bad ? 'alert' : 'next', act, face, !bad && el('b', 'more', '+')), what, () => [el('span', '', how)])
   }
 

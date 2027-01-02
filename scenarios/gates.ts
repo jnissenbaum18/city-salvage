@@ -192,7 +192,7 @@ export const gates: Scenarios = {
     const first = { x: strip.x, y: strip.y + 3 }
     const site = () => knownFrom(match.view(BLUE), match.mapFor(BLUE)).site()
     const before = world.entities.size
-    for (const kind of ['house', 'belt', 'barracks'] as const) same(`a ${kind}`, whyNotPlace(site(), kind, first), 'Thorns are in the way')
+    for (const kind of ['house', 'belt', 'tower'] as const) same(`a ${kind}`, whyNotPlace(site(), kind, first), 'Thorns are in the way')
     check('the server says so as well', it.ask({ type: 'build', kind: 'house', first, dir: 0 }).includes('Thorns are in the way'))
     same('and builds nothing', world.entities.size, before)
     world.gates = []

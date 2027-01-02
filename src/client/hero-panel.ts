@@ -16,6 +16,7 @@ import { abilityPicture } from './ability-pictures.ts'
 import type { Controls } from './controls.ts'
 import { boostRow, matchupLines, numberRow } from './detail-rows.ts'
 import { createPanel, el, type Child } from './dom.ts'
+import { homesState, homeTiles } from './homes.ts'
 import { ownerLook } from './look.ts'
 import { gearKey, gearLines, gearPicture, secondsLeft, waitIn } from './gear-pictures.ts'
 import type { Goal } from './goal.ts'
@@ -56,7 +57,9 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
   const health = el('div', 'health', healthBar, healthText)
   const holds = el('div', 'holds')
   const toGoal = el('div', 'holds aim')
-  box.replaceChildren(portrait, el('div', 'fight', abilities, health), holds, toGoal)
+  const homes = el('div', 'homes')
+  box.replaceChildren(homes, portrait, el('div', 'fight', abilities, health), holds, toGoal)
+  const showHomes = createPanel(homes)
   const showPortrait = createPanel(portrait)
   const showAbilities = createPanel(abilities)
   const showHolds = createPanel(holds)
@@ -100,6 +103,8 @@ export function createHeroPanel({ box, purse, controls, goal, send, changed }: U
           doing('Talents (Tab)'),
         ])]
       })
+
+      showHomes([homesState(known), look, isSimple()], () => homeTiles(known, send))
 
       showAbilities([you.abilities, me.picks, look, isSimple(), me.role], () => [...SLOTS.map((slot) => {
         const ability = you.abilities[slot]

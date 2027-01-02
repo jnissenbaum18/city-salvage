@@ -1,14 +1,16 @@
 // What's being placed: turning it, dragging lines of it, and what would go down where.
 
 import type { Point } from '../sim/basics.ts'
-import { buildingOf, type BuildingKind } from '../sim/content/kinds.ts'
+import { buildingOf, type BuildingKind, type Product } from '../sim/content/kinds.ts'
 import type { Known } from '../sim/shared/known.ts'
-import { whyNotPlace } from '../sim/shared/placement.ts'
+import { collectable, whyNotPlace } from '../sim/shared/placement.ts'
 import { layBelts, type Laid } from '../sim/shared/routes.ts'
 import { clockwise, hasPorts, indexOf, onGrid, sameTile, tileUnder, type Dir, type Tile } from '../sim/shared/tiles.ts'
 
 export type Placing = {
   kind: BuildingKind
+  /** What it's to make or collect, if that's known already. */
+  set: Product | null
   /** How a building with Ports is turned. */
   dir: Dir
   /** The last Belt's way, if R turned it. */
@@ -21,7 +23,7 @@ export type Placing = {
 /** The server takes no longer one. */
 const LONGEST = 250
 
-export const startPlacing = (kind: BuildingKind): Placing => ({ kind, dir: 0, turn: null, turnedInDrag: false, path: null })
+export const startPlacing = (kind: BuildingKind, set: Product | null = null): Placing => ({ kind, set, dir: 0, turn: null, turnedInDrag: false, path: null })
 
 export function firstTile(known: Known, kind: BuildingKind, at: Point): Tile {
   const { size } = buildingOf(kind)
@@ -33,8 +35,8 @@ export function turnNow({ turn, path, turnedInDrag }: Placing): Dir | null {
   return path && path.length > 1 && !turnedInDrag ? null : turn
 }
 
-/** The pieces that would go down, and why each can't. */
-export function preview(known: Known, placing: Placing, at: Point): (Laid & { why: string | null })[] {
+/** The pieces that would go down, and why each can't. `set` is what it would make or collect. */
+export function preview(known: Known, placing: Placing, at: Point): (Laid & { why: string | null; set: Product | null })[] {
   const { kind } = placing
   const site = known.site()
   const pieces: Laid[] = []
@@ -48,8 +50,9 @@ export function preview(known: Known, placing: Placing, at: Point): (Laid & { wh
   const { item, name } = buildingOf(kind)
   let left = item ? (known.view.you.inventory[item] ?? 0) : Infinity
   return pieces.map((piece) => {
-    const why = whyNotPlace(site, kind, piece)
-    return { ...piece, why: why ?? (left-- > 0 ? null : `You carry no more ${name}s`) }
+    const why = whyNotPlace(site, kind, piece, placing.set)
+    const set = placing.set ?? (kind === 'collector' ? (collectable(site, piece)[0] ?? null) : null)
+    return { ...piece, set, why: why ?? (left-- > 0 ? null : `You carry no more ${name}s`) }
   })
 }
 

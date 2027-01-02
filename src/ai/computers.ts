@@ -114,7 +114,7 @@ export function withComputers(
     // somebody has to run the factory
     if (mind.team.lead === id && stepsIn(known.me.picks, 'engineer') === 0 && mind.steps[0] !== 'engineer') {
       const engineered = view.players.some((player) => player.team === view.you.team && stepsIn(player.picks, 'engineer') > 0)
-      if (!engineered) mind.steps.unshift('engineer')
+      if (!engineered) mind.steps.unshift(...AI.leans.factory)
     }
     const atlas = atlasOf(known)
     if (!atlas) return
@@ -126,7 +126,7 @@ export function withComputers(
     // before it spends anything itself
     answerRequests(look)
     const saving = mayDo(role, 'build') ? buildBase(look) : null
-    if (role === 'engineer') trainBuilders(look)
+    if (role === 'engineer' || (role === null && mind.team.lead === id)) trainBuilders(look)
     const keeping = mayDo(role, 'buyGear') ? buyAtShop(look, saving) : saving
     if (leadsUnits(role)) {
       trainUnits(look, keeping)

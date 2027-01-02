@@ -33,6 +33,7 @@ export const TALENT_LABELS: Readonly<Record<TalentId, Label>> = {
   horde: { text: '+12' }, elite: { text: '+30%', signs: ['heart', 'sword'] }, healers: { text: NEW }, catapults: { text: NEW }, levies: { text: 'FREE' }, trebuchets: { text: NEW },
   massTraining: { text: '×2' }, raiders: { text: '+30%', signs: ['boot'] },
 
-  bigCrew: { text: '×3' }, thrifty: { text: '−25%', signs: ['hammer'] }, underpass: { text: NEW }, fastWorks: { text: '+60%', signs: ['faster'] }, deepMines: { text: '+80%', signs: ['coins'] },
-  strongWalls: { text: '+60%', signs: ['sword'] }, frostTowers: { text: 'SLOW' }, steelworks: { text: NEW }, masterBuilder: { text: '+2' }, forwardBase: { text: 'FORWARD' }, salvageCrews: { text: '−50%', signs: ['wrench'] },
+  woodAndStone: { text: NEW }, ironAndWeapons: { text: NEW }, steelAndShells: { text: NEW }, siege: { text: NEW },
+  bigCrew: { text: '+3' }, thrifty: { text: '−25%', signs: ['hammer'] }, fastWorks: { text: '+60%', signs: ['faster'] }, deepMines: { text: '+80%', signs: ['coins'] },
+  strongWalls: { text: '+60%', signs: ['sword'] }, frostTowers: { text: 'SLOW' }, masterBuilder: { text: '+2' }, forwardBase: { text: 'FORWARD' }, salvageCrews: { text: '−50%', signs: ['wrench'] },
 }

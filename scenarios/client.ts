@@ -26,7 +26,7 @@ import { parseToServer } from '../src/protocol.ts'
 import { distance, TICKS_PER_SECOND, type PlayerId } from '../src/sim/basics.ts'
 import { HERO, HEROES } from '../src/sim/content/heroes.ts'
 import { GOODS } from '../src/sim/content/items.ts'
-import { BODY_KINDS, bodyOf, buildingOf, makerOf, type BodyKind } from '../src/sim/content/kinds.ts'
+import { BODY_KINDS, bodyOf, type BodyKind, PRODUCTS, recipeFor } from '../src/sim/content/kinds.ts'
 import { BRANCHES, stepsOf } from '../src/sim/content/talents.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
@@ -50,7 +50,7 @@ function pointing() {
   const more = [4, 5].map((dx) => addBody(it.world, 'grunt', 0, BLUE, middle(it.spot(dx, 4))))
   const builder = addBody(it.world, 'builder', 0, BLUE, middle(it.spot(2, 5)))
   const foe = addBody(it.world, 'brute', null, null, middle(it.spot(6, 1)))
-  const hurt = it.stand('barracks', it.spot(1, -5))
+  const hurt = it.stand('miniCore', it.spot(1, -5))
   hurt.health = hurt.maxHealth / 2
   it.world.map.rocks = [{ ...it.spot(8, 5), w: 3, h: 3 }]
   refreshTerrain(it.world)
@@ -112,17 +112,20 @@ export const client: Scenarios = {
   },
 
   'with Roles the other one of a pair can still be bought, and an ability you gave up cannot': () => {
-    const picks = ['drill', 'giants', 'skyward'] as const
+    const picks = ['drill', 'skyward', 'giants'] as const
     const state = (id: Parameters<typeof stateOf>[1], step: number, points: number, both: boolean) => stateOf(picks, id, step, 3, whyNotBuy('champion', picks, points, id, 'army'), both)
-    same('states', [state('drill', 0, 1, true), state('spoils', 0, 1, true), state('spoils', 0, 0, true), state('patchUp', 2, 9, false), state('outriders', 3, 1, true)], ['got', 'can', 'next', 'gone', 'can'])
+    same('states', [state('drill', 0, 1, true), state('spoils', 0, 1, true), state('spoils', 0, 0, true), state('patchUp', 1, 9, false), state('standFast', 3, 1, false)], ['got', 'can', 'next', 'gone', 'can'])
   },
 
-  '1 and 2 are the next choice on the tree in view': () => {
+  '1, 2 and 3 are the next choice on the tree in view': () => {
     const it = yard()
     it.learn(BLUE, 'drill')
     const known = knownFrom(it.match.view(BLUE), it.world.map)
     same('Army', [1, 2, 3].map((choice) => talentByNumber(known, 'army', choice)), ['giants', null, null])
-    same('Engineer', [1, 2].map((choice) => talentByNumber(known, 'engineer', choice)), ['bigCrew', 'thrifty'])
+    same('Engineer', [1, 2].map((choice) => talentByNumber(known, 'engineer', choice)), ['woodAndStone', null])
+    it.learn(BLUE, 'woodAndStone', 'bigCrew', 'ironAndWeapons', 'fastWorks', 'steelAndShells')
+    const later = knownFrom(it.match.view(BLUE), it.world.map)
+    same('a row of three', [1, 2, 3, 4].map((choice) => talentByNumber(later, 'engineer', choice)), ['strongWalls', 'salvageCrews', 'frostTowers', null])
   },
 
   'edge scrolling pushes toward each edge and corner': () => {
@@ -255,22 +258,22 @@ export const client: Scenarios = {
     same('middle', edgePush({ x: 400, y: 300 }, 800, 600), { x: 0, y: 0 })
   },
 
-  'the Army menu trains without a Barracks, and at the Core if that is selected': () => {
+  'the Army menu trains without a Mini-Core, and at the Core if that is selected': () => {
     const it = yard()
     const known = () => knownFrom(it.match.view(BLUE), it.world.map)
     same('nothing in the way', offersFor(known()).find((offer) => offer.kind === 'grunt')?.short, null)
-    const barracks = it.stand('barracks', it.spot(1, 0))
+    const miniCore = it.stand('miniCore', it.spot(1, 0))
     const sent: Order[] = []
     const selection = createSelection()
     const controls = createControls({
       known, camera: createCamera(), motion: createMotion(), selection, send: (order) => void sent.push(order), say: () => {},
     })
     const core = it.world.teams[0].core
-    for (const chosen of [[], [core], [barracks.id], [it.world.teams[1].core]]) {
+    for (const chosen of [[], [core], [miniCore.id], [it.world.teams[1].core]]) {
       selection.set(chosen)
       controls.train('grunt', false)
     }
-    same('where', sent.map((order) => order.type === 'train' && (order.at ?? null)), [null, core, barracks.id, null])
+    same('where', sent.map((order) => order.type === 'train' && (order.at ?? null)), [null, core, miniCore.id, null])
   },
 
   "Shift and a letter uses the Gear with that key, and means what it always did without one": () => {
@@ -400,12 +403,12 @@ export const client: Scenarios = {
     const now = () => [controls.panel(), controls.menu()]
     same('at first', now(), ['hero', null])
     controls.toggleMenu('factory')
-    same('D', [...now(), controls.group()], ['engineer', 'factory', 'digs'])
-    controls.showGroup('makes')
+    same('D', [...now(), controls.group()], ['engineer', 'factory', 'machines'])
+    controls.showGroup('belts')
     controls.toggleMenu('factory')
     same('closing it leaves the panel', now(), ['engineer', null])
     controls.toggleMenu('factory')
-    same('and the part of it you were at', controls.group(), 'makes')
+    same('and the part of it you were at', controls.group(), 'belts')
     controls.toggleMenu('build')
     same('B', [...now(), controls.group()], ['engineer', 'build', 'homes'])
     controls.toggleMenu('army')
@@ -416,7 +419,7 @@ export const client: Scenarios = {
     controls.selectChampion()
     same('1 closes a menu that was the other panel\'s', now(), ['hero', null])
 
-    const barracks = it.stand('barracks', it.spot(1, 0))
+    const miniCore = it.stand('miniCore', it.spot(1, 0))
     const mine = it.stand('house', it.spot(5, 0))
     const enemy = it.stand('house', it.spot(1, 5), 1, 1)
     const click = (at: { id: number; x: number; y: number }) => {
@@ -425,8 +428,8 @@ export const client: Scenarios = {
       const spot = known().view.entities.find((e) => e.id === at.id)
       if (spot) controls.selectAt(toScreen(camera, spot), false)
     }
-    click(barracks)
-    same('a Barracks', controls.panel(), 'army')
+    click(miniCore)
+    same('a Mini-Core', controls.panel(), 'army')
     click(mine)
     same('a House', controls.panel(), 'engineer')
     controls.showPanel('army')
@@ -437,16 +440,16 @@ export const client: Scenarios = {
   'a place that trains opens the list for itself, and the same again closes it': () => {
     const it = yard()
     const known = () => knownFrom(it.match.view(BLUE), it.world.map)
-    const barracks = it.stand('barracks', it.spot(1, 0)).id
+    const miniCore = it.stand('miniCore', it.spot(1, 0)).id
     const { core } = it.world.teams[0]
     const selection = createSelection()
     const controls = createControls({ known, camera: createCamera(), motion: createMotion(), selection, send: () => {}, say: () => {} })
-    const now = () => [controls.menu(), selection.has(core), selection.has(barracks)]
+    const now = () => [controls.menu(), selection.has(core), selection.has(miniCore)]
     controls.openPlace(core)
     same('the Core', now(), ['army', true, false])
-    controls.openPlace(barracks)
-    same('straight to the Barracks', now(), ['army', false, true])
-    controls.openPlace(barracks)
+    controls.openPlace(miniCore)
+    same('straight to the Mini-Core', now(), ['army', false, true])
+    controls.openPlace(miniCore)
     same('closed', now(), [null, false, true])
   },
 
@@ -466,7 +469,7 @@ export const client: Scenarios = {
       const own = [q, w, ...e, ...r].map((ability) => JSON.stringify(ABILITY_ICONS[ability as keyof typeof ABILITY_ICONS]))
       check(`${hero}: ${own}`, own.every(Boolean) && new Set(own).size === 6)
     }
-    for (const good of GOODS) same(`who makes ${good}`, buildingOf(makerOf(good)!).makes?.item, good)
+    for (const good of GOODS) same(`who makes ${good}`, recipeFor(PRODUCTS.find((made) => made === good))?.item, good)
   },
 
   'the clock says when the next wave sets out, and which one is on its way': () => {
@@ -479,9 +482,9 @@ export const client: Scenarios = {
 
   'a building that stopped says why, and which of its places want something': () => {
     const it = yard()
-    const smith = it.stand('weaponsmith', it.spot(1, 0))
+    const smith = it.stand('weapons', it.spot(1, 0))
     const wrong = () => whatsWrong(it.match.view(BLUE).entities.find((e) => e.id === smith.id)!)
-    same('everything', wrong(), { why: 'Waiting for iron and planks and something to burn', missing: ['iron', 'planks'], fire: true })
+    same('everything', wrong(), { why: 'Waiting for planks and iron and something to burn', missing: ['planks', 'iron'], fire: true })
     smith.stock.planks = 4
     smith.stock.coal = 1
     same('one thing', wrong(), { why: 'Waiting for iron', missing: ['iron'] })
@@ -492,11 +495,11 @@ export const client: Scenarios = {
   'what to do next begins with gold, and says so when you can carry no more': () => {
     const it = yard()
     const steps = () => nextSteps(knownFrom(it.match.view(BLUE), it.world.map))
-    same('a Gold Mine', steps()[0]?.do, { place: 'goldMine' })
+    same('a Collector', steps()[0]?.do, { place: 'collector', set: 'gold' })
     it.player().inventory.wall = TUNING.inventory.holds
-    same('trouble first', [steps()[0]?.bad, steps()[1]?.do], [true, { place: 'goldMine' }])
+    same('trouble first', [steps()[0]?.bad, steps()[1]?.do], [true, { place: 'collector', set: 'gold' }])
     it.player().inventory = {}
-    it.stand('goldMine', it.spot(1, 0))
+    it.stand('gold', it.spot(1, 0))
     same('then Units', steps()[0]?.do, { train: 'grunt' })
   },
 
@@ -507,16 +510,16 @@ export const client: Scenarios = {
     const next = () => places().map((place) => { const now = nextOut(place, it.player().id); return now && [now.entry.kind, now.more] })
     same('nothing yet', places().map(({ at, name, entries }) => [at, name, entries]), [[core, 'Core', []]])
     same('idle', next(), [null])
-    const barracks = it.stand('barracks', it.spot(1, 0)).id
-    it.stand('barracks', it.spot(1, 5), 0, 1)
+    const miniCore = it.stand('miniCore', it.spot(1, 0)).id
+    it.stand('miniCore', it.spot(1, 5), 0, 1)
     for (const kind of ['grunt', 'grunt', 'archer', 'grunt'] as const) it.ask({ type: 'train', kind, at: core })
-    for (const kind of ['grunt', 'archer'] as const) it.ask({ type: 'train', kind, at: barracks })
+    for (const kind of ['grunt', 'archer'] as const) it.ask({ type: 'train', kind, at: miniCore })
     same('rows', places().map(({ at, name, entries }) => [at, name, entries.map(({ kind, training, waiting }) => [kind, training.length, waiting])]), [
-      [core, 'Core', [['grunt', 1, 2], ['archer', 1, 0]]], [barracks, 'Barracks', [['grunt', 1, 0], ['archer', 0, 1]]],
+      [core, 'Core', [['grunt', 1, 2], ['archer', 1, 0]]], [miniCore, 'Mini-Core', [['grunt', 1, 0], ['archer', 0, 1]]],
     ])
     same('the next out, and how many after', next(), [['grunt', 3], ['grunt', 1]])
-    it.stand('barracks', it.spot(5, 0))
-    same('told apart once there are two', places().map(({ name }) => name), ['Core', 'Barracks 1', 'Barracks 2'])
+    it.stand('miniCore', it.spot(5, 0))
+    same('told apart once there are two', places().map(({ name }) => name), ['Core', 'Mini-Core 1', 'Mini-Core 2'])
   },
 
   "the Core says what a teammate trains beside yours, and it's idle while nothing is yours": () => {
@@ -528,9 +531,9 @@ export const client: Scenarios = {
     same('only a teammate', [rows(1), nextOut(places(1)[0]!, 1 as PlayerId)], [[[0, 1, 0]], null])
     it.ask({ type: 'train', kind: 'grunt' }, 1)
     same('why it waits', rows(1), [[0, 1, 0], [1, 0, 1]])
-    const place = it.stand('barracks', it.spot(1, 0), 0, 0).id
+    const place = it.stand('miniCore', it.spot(1, 0), 0, 0).id
     it.ask({ type: 'train', kind: 'grunt', at: place }, 0)
-    same("not a teammate's Barracks", places(1).length, 1)
+    same("a teammate's Mini-Core too, and what trains there", places(1).map(({ name, entries }) => [name, entries.length]), [['Core', 2], ['Mini-Core', 1]])
     same('the other Team sees its own', rows(2), [[2, 1, 0]])
   },
 
@@ -619,7 +622,7 @@ export const client: Scenarios = {
     controls.rightClick(on(hurt))
     controls.release()
     same('whole, so no work', sent.map(({ type }) => type), ['move'])
-    same('and why', said, ["The Barracks isn't damaged"])
+    same('and why', said, ["The Mini-Core isn't damaged"])
   },
 
   'pointing promises just what the click then does': () => {

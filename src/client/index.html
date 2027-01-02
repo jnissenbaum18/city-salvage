@@ -179,6 +179,12 @@
   .health .meter i { background: linear-gradient(#6bd67d, #349a48); }
   .health .meter.low i { background: linear-gradient(#ff8d7a, #b5301f); }
   .health b { position: absolute; inset: 0; font-size: max(11px, .15rem); line-height: .18rem; text-align: center; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+  /* over the panel, on the side away from the points */
+  .homes { position: absolute; right: .16rem; bottom: calc(100% + .06rem); display: flex; align-items: center; gap: .06rem; }
+  .homes:empty { display: none; }
+  .homes .tile { width: .44rem; height: .44rem; }
+  .homes .tile.on { border-color: var(--gold); box-shadow: 0 0 .12rem var(--gold); }
+  .homes .said { font-size: max(11px, .15rem); color: #dfe4ea; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
   .holds { display: grid; grid-template-columns: repeat(2, .46rem); gap: .04rem; margin-left: .06rem; }
   .holds .tile { width: .46rem; height: .46rem; }
   .holds .wait { font-size: .22rem; }
@@ -290,6 +296,9 @@
   .small-item > .coin { width: .26rem; height: .26rem; }
   .endless { font-size: .3rem; line-height: 1; color: #7be39a; }
   .jobs { display: flex; flex-wrap: wrap; gap: .05rem; }
+  .picker { display: flex; flex-wrap: wrap; gap: .04rem; }
+  .picker > .tile { width: .36rem; height: .36rem; }
+  .picker .coin { width: .2rem; height: .2rem; }
   .tile.job { width: .44rem; height: .44rem; }
   button.job:hover::after { content: '✕'; position: absolute; inset: 0; display: grid; place-items: center; background: rgba(142,31,18,.75); font-size: .24rem; }
   .job.theirs > img, .job.waiting > img { opacity: .5; }
@@ -506,6 +515,8 @@
   #tree .talent .tip { left: calc(100% + 9cqw + 62px); }
   #tree .talent .tip.middle { left: calc(100% + 39cqw + 62px); }
   #tree .talent .tip.left { left: auto; right: calc(100% + 9cqw + 62px); }
+  #tree .talent .tip.over { top: 45%; translate: 0 -100%; }
+  #tree .talent .tip.under { top: 55%; translate: 0; }
   #tree nav .tip { left: auto; right: calc(100% + 15px); width: auto; white-space: nowrap; }
   #tree .tip > * { display: block; }
   #tree .tip b { color: #f1f3f5; font-size: 14px; }
@@ -732,6 +743,8 @@
     #tree .talent .tip { left: calc(50% - 30cqw); top: auto; bottom: calc(100% + 8px); translate: 0; }
     #tree .talent .tip.left { left: auto; right: calc(50% - 30cqw); }
     #tree .talent .tip.middle { left: 50%; translate: -50% 0; }
+    #tree .talent .tip.over { top: auto; translate: 0; }
+    #tree .talent .tip.under { top: calc(100% + 20px); bottom: auto; translate: -50% 0; }
     #tree .talent .tip.high { top: calc(100% + 20px); bottom: auto; }
       #tree nav .tip { right: auto; left: calc(100% + 9px); }
   }
@@ -781,18 +794,18 @@
   <p>Destroy the other Team's Core. Everyone picks a hero for their Champion in the lobby, each with its own abilities and Hero talents, and spends points in three Branches: Hero, Army and Engineer. Each Level gives a point.</p>
   <p><b>3v3 Roles.</b> Only the Hero has a Champion. The Army leads every Unit: 1 picks them all, and 2 to 9 each kind. The Engineer's Builders do by hand what a Champion does: pick one and right-click, or the nearest free one goes. With none left, the next one at your Core is free.</p>
   <p><b>The screen.</b> Point at any picture to read what it is. Gold is something you can do, and red is trouble or something missing. The tabs beside the minimap bring up your Champion (1), army (V) or buildings (B).</p>
-  <p><b>Finding out.</b> Click anything to see how strong it is, what it's good and bad against, and what it pays: Units, buildings, monsters, Camps, and the ground, which says which building uses it. Green numbers are higher than they began, and point at one to see why.</p>
+  <p><b>Finding out.</b> Click anything to see how strong it is, what it's good and bad against, and what it pays: Units, buildings, monsters, Camps, and the ground, which says what a Collector gets from it. Green numbers are higher than they began, and point at one to see why.</p>
   <p><b>Exploring.</b> The map is black where your Team hasn't been, and different every match. Dark ground has been seen before, and shows what was there then. You can send Units into the black: they find their way as they go.</p>
-  <p><b>Earning.</b> Every item a building makes gives 5 XP, at every step of a chain, and no gold. A Gold Mine gives gold and 10 XP. Kills give gold and XP, and hits give nothing. The earner keeps half, and the other half is shared over the Team.</p>
-  <p><b>Army.</b> Your Core trains Units from the start: one of each kind at a time, for the whole Team, so a second Grunt waits its turn. Every place that trains is at the bottom right of the Army panel (V), with a gold plus when it's idle. Click one to train there, or to cancel yours. A Barracks (K) trains more at once. New Units go to your Rally point (Y).</p>
+  <p><b>Earning.</b> Every item a building makes gives 5 XP, at every step of a chain, and no gold. A Collector on gold gives gold and 10 XP. Kills give gold and XP, and hits give nothing. The earner keeps half, and the other half is shared over the Team.</p>
+  <p><b>Army.</b> Your Core trains Units from the start: one of each kind at a time, for the whole Team, so a second Grunt waits its turn. Every place that trains is at the bottom right of the Army panel (V), with a gold plus when it's idle. Click one to train there, or to cancel yours. A Mini-Core (K) is another place to train, one Unit at a time and slower. New Units go to your Rally point (Y).</p>
   <p><b>In a fight.</b> Sent to attack (A), a group stands in rows: tough Units in front, shooters behind, then Healers and siege engines. Or draw the front row with the right button held: down to face right, up to face left.</p>
   <p><b>Formations.</b> Wide (Z) shoots faster, Tight (X) is tougher and slower, Loose (C) is hard to hit with bursts. They need 6 Units near each other. Together, a group marches as fast as its slowest. Free (F), each goes at its own speed without its formation: use it to retreat.</p>
   <p><b>The army's abilities.</b> In a 3v3 with Roles, the Army has four on Q, W, E and R. The Units you've picked do them, or the whole army with none picked, and it takes enough of the right kinds. Q is a Rush, and talents give the rest. Step out of a circle or a strip on the ground: something is about to land there.</p>
-  <p><b>Factories.</b> Put a Quarry on rock, then drag Belts from it to a Masonry, and from there to your Core. A Lumber Camp beside a forest and a Sawmill do the same for planks. Green arrows are inputs and orange are outputs. Build only on free tiles your Team can see, and never on a forest. Rock, forests, gold, iron and coal are solid ground: everyone walks around them.</p>
-  <p><b>Items.</b> What's in a building you remove goes into your Backpack, which holds 20. If it doesn't fit, it can't be removed. <b>I</b> opens it. What your Core holds is <b>Team storage</b>, for all of you. Click any of your Team's buildings to see inside it, and drag between the two: coal into a Smelter, say, or iron out of it. Your Champion carries it there. Or right-click a building to hand in everything it takes. What's in a destroyed building lands on the ground: right-click it to pick it up.</p>
-  <p><b>Walls</b> are made of stone in your Backpack (I), beside your Core or a Storage. Carry them, and drag to set them down anywhere near your Champion (L). Remove one that isn't damaged to take it up again.</p>
-  <p><b>More factory.</b> A Splitter shares a line out. An Underpass lets two lines cross. A Fletcher makes arrows for Archer Towers. Destroyed buildings leave Wreckage: click it and press Repair, or right-click it with your Champion.</p>
-  <p><b>Metal.</b> An Iron Mine and a Coal Pit feed a Smelter, which makes iron. From there: a Weaponsmith (weapons), a Gearworks then a Siege Works (siege parts), a Shellworks (shells for Cannon Towers), or a Steelworks then an Armorer (armor plates). Machines that work metal burn coal or logs, and stop without either. A log burns half as long. Point at one in the bar of buildings (D) to see what it takes and where it goes.</p>
+  <p><b>Factories.</b> A <b>Collector</b> (G) goes beside a patch and collects one thing from it: gold, rock, logs, iron ore or coal. A <b>Refiner</b> (N) turns that into stone, planks, iron or steel, and a <b>Fabricator</b> into what armies and Towers use. Click one to pick what it makes: what was inside goes in your Backpack, and it can't switch if that doesn't fit. Each patch has work for only so many Collectors. Gold goes straight to you. For the rest, drag Belts from a Collector beside rock to a Refiner set to stone, and from there to your Core. Green arrows are inputs and orange are outputs. Build only on free tiles your Team can see, and never on a patch. Rock, forests, gold, iron and coal are solid ground: everyone walks around them.</p>
+  <p><b>Items.</b> What's in a building you remove goes into your Backpack, which holds 20. If it doesn't fit, it can't be removed. <b>I</b> opens it. What your Core holds is <b>Team storage</b>, for all of you. Click any of your Team's buildings to see inside it, and drag between the two: coal into a Refiner, say, or iron out of it. Your Champion carries it there. Or right-click a building to hand in everything it takes. What's in a destroyed building lands on the ground: right-click it to pick it up.</p>
+  <p><b>Walls</b> are made of stone in your Backpack (I), beside your Core or a Mini-Core. Carry them, and drag to set them down anywhere near your Champion (L). Remove one that isn't damaged to take it up again.</p>
+  <p><b>More factory.</b> A Splitter shares a line out. An Underpass lets two lines cross. A Fabricator makes bolts for Ballista Towers. Destroyed buildings leave Wreckage: click it and press Repair, or right-click it with your Champion.</p>
+  <p><b>Metal.</b> Iron ore and coal feed a Refiner set to iron. From iron, Fabricators make weapons, shells for Cannon Towers, or gears and then siege parts, and a Refiner makes steel for armor plates. Whatever works metal burns coal or logs, and stops without either. A log burns half as long. Point at a recipe to see what it takes and where it goes.</p>
   <p><b>The shop</b> (0) is at your Core. Your Champion buys there while it's beside the Core, or down. It sells <b>Gear</b>. Click a piece to see what it does, what it goes into and what it's made of. Two pieces make a better one: you need both parts first, and they're used up. <b>Buy</b> buys the piece you see, and <b>Next</b> the next part for it. Your Champion holds four, and sells one for half its gold. A star is your goal among the best pieces, whose next part is always beside your Gear. The better pieces cost goods too, and the best need a Forge and steel.</p>
   <p><b>Relics.</b> One easy Camp on each side guards a weak Relic: you see it once you see the Camp. Clear the Camp, then right-click the chest. Opening it takes your Champion 3 seconds, and being hurt, stunned or pushed, or doing anything else, cancels it: right-click again. Only one Champion can open a chest at a time. Then every Champion on your Team has the Relic, in one of its four places, and is stronger at once. Without a free place, yours is kept until you have one. When the big monster first falls, a <b>strong Relic</b> comes to the middle in a chest, for whoever opens it. Carry it to your Core, and your whole Team's best Gear needs no steel. Whoever falls on the way drops it.</p>
   <p><b>Finds.</b> Crates lie about the map, and more come all the time. Stand still on one for a second with your Champion, and its goods go straight to Team storage. A glowing flask heals you and makes you faster for a while. A big crate lands near the middle at 6:00 and every 6 minutes after, and you are told 30 seconds before.</p>
@@ -809,7 +822,7 @@
     <dt>Shift+Q</dt><dd>jump, with Gear that has one</dd>
     <dt>R while placing</dt><dd>turns what you're placing</dd>
     <dt>B / D / V / I</dt><dd>buildings, factory, training and your Backpack. Their letters work while open</dd>
-    <dt>Tab</dt><dd>talents. 1 or 2 buys while it's open</dd>
+    <dt>Tab</dt><dd>talents. 1, 2 or 3 buys while it's open</dd>
     <dt>0</dt><dd>the shop</dd>
     <dt>1 / 2 / 3</dt><dd>Champion, army, Builders</dd>
     <dt>3 to 9, 0</dt><dd>with the army's panel up: one kind of Unit, by the number on its square</dd>

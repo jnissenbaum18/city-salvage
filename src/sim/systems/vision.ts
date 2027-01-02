@@ -75,7 +75,7 @@ function updateMemory(world: World, team: Team): void {
     const built = isBuilt(entity)
     if (known) {
       const { tier, marks } = lookOf(world, entity)
-      if (known.dir === entity.dir && known.built === built && known.tier === tier && known.marks === marks) continue
+      if (known.dir === entity.dir && known.set === entity.set && known.built === built && known.tier === tier && known.marks === marks) continue
     }
     remember(world, team, entity)
     if (!known || known.built !== built) learned = changed = true

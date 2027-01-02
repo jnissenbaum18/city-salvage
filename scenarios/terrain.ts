@@ -2,16 +2,15 @@
 
 import { distance, TEAMS, ticks, type Area, type PlayerId } from '../src/sim/basics.ts'
 import { BIG_FROM, BIG_MAP, MAP, type NodeKind } from '../src/sim/content/map.ts'
-import { BODIES, bodyOf, buildingOf, type BodyKind, type BuildingKind } from '../src/sim/content/kinds.ts'
-import { TUNING } from '../src/sim/content/tuning.ts'
+import { BODIES, bodyOf, type BodyKind } from '../src/sim/content/kinds.ts'
 import { touches, turned } from '../src/sim/map/generate.ts'
-import { connected, tileCentre } from '../src/sim/map/terrain.ts'
+import { connected } from '../src/sim/map/terrain.ts'
 import { areaCentre } from '../src/sim/map/shape.ts'
 import type { GameMap } from '../src/sim/map/types.ts'
 import { devMatch } from '../src/server/dev/match.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import { canStand, createTerrain } from '../src/sim/shared/standing.ts'
-import { areaOf, centreOf, indexOf, onGrid, portsOf, surveyOf, tilesOf } from '../src/sim/shared/tiles.ts'
+import { areaOf, indexOf, onGrid, surveyOf, tilesOf } from '../src/sim/shared/tiles.ts'
 import { tickVision } from '../src/sim/systems/vision.ts'
 import { sendWave } from '../src/sim/systems/waves.ts'
 import { addBody, createWorld, footingFor, refreshTerrain, type Body, type World } from '../src/sim/world.ts'
@@ -50,8 +49,6 @@ const gapBetween = (a: Area, b: Area): number => Math.max(a.x - b.x - b.w, b.x -
 /** A thousand of each size. */
 const maps = (): GameMap[][] => [1, BIG_FROM].map((many) => mapsFor(many, 1000))
 const planOf = (m: GameMap) => (m.width === BIG_MAP.width ? BIG_MAP : MAP)
-
-const DIGGERS: readonly (readonly [BuildingKind, NodeKind])[] = [['goldMine', 'gold'], ['quarry', 'rock'], ['ironMine', 'iron'], ['coalPit', 'coal']]
 
 export const terrain: Scenarios = {
   'every kind of Node is walked around, by every kind that walks': () => {
@@ -159,39 +156,36 @@ export const terrain: Scenarios = {
     }
   },
 
-  'a digger is built, mended and hit from beside its Node, wherever in it it stands': () => {
-    for (const [digger, kind] of DIGGERS) {
+  'a Collector is built, mended and hit, on whichever side of its Node it stands': () => {
+    for (const kind of ['gold', 'rock'] as const) {
       const [w, h] = kind === 'gold' ? [2, 2] : [4, 3]
-      const size = buildingOf(digger).size
-      for (let dx = 0; dx <= w - size; dx++) {
-        for (let dy = 0; dy <= h - size; dy++) {
-          const it = yard()
-          it.node(kind, it.spot(4, 0), w, h)
-          refreshTerrain(it.world)
-          it.learn(0, 'bigCrew')
-          it.player().gold = 1000
-          it.world.teams[0].goods.stone = it.world.teams[0].goods.planks = 200
-          put(champion(it.world, 0), { x: 200, y: 200 })
-          const core = it.world.entities.get(it.world.teams[0].core)!
-          addBody(it.world, 'builder', 0, null, { x: core.x + 120, y: core.y + 20 })
-          tickVision(it.world)
-          same(`${digger} at ${dx},${dy}`, it.ask({ type: 'build', kind: digger, first: it.spot(4 + dx, dy), dir: 0 }), [])
-          it.run(45)
-          const building = it.at(it.spot(4 + dx, dy))!
-          check(`${digger} at ${dx},${dy} was finished`, building.built >= 1)
-          allOnFreeGround(it.world)
-          // and an enemy gets at it
-          const before = (building.health = building.maxHealth)
-          for (const [id, e] of it.world.entities) if (e.shape === 'body' && e.kind === 'builder') it.world.entities.delete(id)
-          const foe = addBody(it.world, 'grunt', 1, RED, { x: building.x + 300, y: building.y - 200 })
-          core.readyAt = Infinity
-          it.world.teams[1].explored.fill(1)
-          tickVision(it.world)
-          same('sent', it.ask({ type: 'attackMove', to: { x: building.x, y: building.y }, units: [foe.id] }, 1), [])
-          it.run(20)
-          check(`${digger} at ${dx},${dy} was hit`, building.health < before)
-          allOnFreeGround(it.world)
-        }
+      for (const [dx, dy] of [[-2, 0], [w, h - 2], [0, -2], [w - 2, h]] as const) {
+        const it = yard()
+        it.node(kind, it.spot(4, 0), w, h)
+        refreshTerrain(it.world)
+        it.openAll(0)
+        it.player().gold = 1000
+        it.world.teams[0].goods.stone = it.world.teams[0].goods.planks = 200
+        put(champion(it.world, 0), { x: 200, y: 200 })
+        const core = it.world.entities.get(it.world.teams[0].core)!
+        addBody(it.world, 'builder', 0, null, { x: core.x + 120, y: core.y + 20 })
+        tickVision(it.world)
+        same(`${kind} at ${dx},${dy}`, it.ask({ type: 'build', kind: 'collector', first: it.spot(4 + dx, dy), dir: 0 }), [])
+        it.run(45)
+        const building = it.at(it.spot(4 + dx, dy))!
+        check(`${kind} at ${dx},${dy} was finished`, building.built >= 1)
+        allOnFreeGround(it.world)
+        // and an enemy gets at it
+        const before = (building.health = building.maxHealth)
+        for (const [id, e] of it.world.entities) if (e.shape === 'body' && e.kind === 'builder') it.world.entities.delete(id)
+        const foe = addBody(it.world, 'grunt', 1, RED, { x: building.x + 300, y: building.y - 200 })
+        core.readyAt = Infinity
+        it.world.teams[1].explored.fill(1)
+        tickVision(it.world)
+        same('sent', it.ask({ type: 'attackMove', to: { x: building.x, y: building.y }, units: [foe.id] }, 1), [])
+        it.run(20)
+        check(`${kind} at ${dx},${dy} was hit`, building.health < before)
+        allOnFreeGround(it.world)
       }
     }
   },
@@ -254,48 +248,11 @@ export const terrain: Scenarios = {
           if (it.shape !== 'building' || it.kind === 'core') continue
           const area = areaOf(world.map, it.kind, it)
           const on = world.map.nodes.filter((node) => touches(node, area))
-          check(`${it.kind} in ${setup} on map ${seed} stands on ${on.map(({ kind }) => kind)}`, on.length === 0 || DIGGERS.some(([digger, kind]) => digger === it.kind && on.every((node) => node.kind === kind)))
+          check(`${it.kind} in ${setup} on map ${seed} stands on ${on.map(({ kind }) => kind)}`, on.length === 0)
         }
         for (const target of ['champion', 'crowd', 'siege'] as const) match.dev.act(BLUE, { type: 'practice', target })
         allOnFreeGround(world, ` with targets on map ${seed}`)
       }
-    }
-  },
-
-  'what a digger puts out leaves its Node on a Belt that starts at its edge': () => {
-    const it = yard()
-    it.node('rock', it.spot(1, 0), 4, 3)
-    refreshTerrain(it.world)
-    it.learn(0, 'bigCrew')
-    it.stand('quarry', it.spot(3, 0))
-    same('its way out is off the rock', portsOf('quarry', it.spot(3, 0), 0).out, it.spot(5, 0))
-    for (let x = 5; x < 9; x++) it.stand('belt', it.spot(x, 0))
-    it.run(20)
-    const last = it.at(it.spot(8, 0))!
-    check('stone came all the way along', JSON.stringify(last).includes('"rock"'))
-  },
-
-  'when a digger is gone, its Node is as solid as before, and what it held can be picked up from outside': () => {
-    const it = yard()
-    const first = it.spot(4, 0)
-    it.node('rock', first, 4, 3)
-    refreshTerrain(it.world)
-    it.learn(0, 'bigCrew')
-    const solid = it.world.terrain.solid.join('')
-    const quarry = it.stand('quarry', first)
-    same('no more solid with it', it.world.terrain.solid.join(''), solid)
-    it.run(30)
-    quarry.health = 0
-    it.world.hits.push({ victim: quarry.id, amount: 1e6, team: 1, player: RED, by: quarry.id, byKind: 'grunt' })
-    it.run(0.1)
-    same('nor without', it.world.terrain.solid.join(''), solid)
-    const patch = areaOf(it.world.map, 'quarry', centreOf(it.world.map, 'quarry', first))
-    // whatever's lying anywhere in a Node of the biggest size is within reach of its edge
-    for (const tile of tilesOf(patch)) {
-      const at = tileCentre(it.world.map, indexOf(it.world.map, tile))
-      let nearest = Infinity
-      for (let i = 0; i < it.world.terrain.solid.length; i++) if (!it.world.terrain.solid[i]) nearest = Math.min(nearest, distance(tileCentre(it.world.map, i), at))
-      check('in reach from outside', nearest <= TUNING.inventory.reach)
     }
   },
 

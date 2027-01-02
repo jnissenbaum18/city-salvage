@@ -9,6 +9,7 @@ import type { GameMap, MapNode } from '../sim/map/types.ts'
 import type { Known, KnownStanding } from '../sim/shared/known.ts'
 import { buildArea, whyNotPlace, type Circle, type Site } from '../sim/shared/placement.ts'
 import { centreOf, DIRS, indexOf, onGrid, stepFrom, surveyOf, tilesOf, type Dir, type Tile } from '../sim/shared/tiles.ts'
+import { whyLocked } from '../sim/shared/talents.ts'
 import { AI } from './tuning.ts'
 
 const SAME = 1e-6
@@ -31,10 +32,12 @@ export type Atlas = {
 
 export function atlasOf(known: Known): Atlas | null {
   const { view, map } = known
-  const ours = known.buildings.filter((it) => it.team === view.you.team)
-  const core = ours.find((it) => it.kind === 'core')
+  const core = known.buildings.find((it) => it.team === view.you.team && it.kind === 'core')
   if (!core) return null
   const forward = core.x < (map.width * map.tile) / 2 ? 1 : -1
+  const before = (a: Point, b: Point): number => (Math.abs(a.x - b.x) > SAME ? (b.x - a.x) * forward : (b.y - a.y) * forward)
+  // as the Team faces, since they come by their ids, which are random
+  const ours = known.buildings.filter((it) => it.team === view.you.team).sort(before)
   const planning: Site = { ...known.site(), explored: () => true, canSee: () => true }
   const area: Circle[] = buildArea(planning, 'belt')
   const survey = surveyOf(map)
@@ -52,7 +55,7 @@ export function atlasOf(known: Known): Atlas | null {
     planning,
     ours,
     dirs: forward > 0 ? DIRS : [2, 3, 0, 1],
-    before: (a, b) => (Math.abs(a.x - b.x) > SAME ? (b.x - a.x) * forward : (b.y - a.y) * forward),
+    before,
     centre,
     open(tile) {
       if (!onGrid(map, tile)) return false
@@ -196,7 +199,7 @@ export function findWay(atlas: Atlas, start: Tile, into: (tile: Tile) => Dir | n
     marks[at] = mark
     came[at] = from
   }
-  const crosses = known.me.picks.includes('underpass')
+  const crosses = !whyLocked(known.me.picks, 'underpass')
   const fresh = (tile: Tile): boolean => {
     if (!atlas.free(tile)) return false
     const at = indexOf(map, tile)

@@ -138,7 +138,7 @@ export const TUNING = {
     awayAfter: 6,
     awayHeal: 0.01,
     /** Down for this, plus this for each minute played, and no more than this. */
-    respawn: { base: 8, eachMinute: 1.6, most: 45 },
+    respawn: { base: 8, eachMinute: 1.6, most: 45, /** Coming back at a Mini-Core takes this much longer. */ atMiniCore: 5 },
     /** With Roles: standing still for this long takes it home, and then it waits this long for the next (Peter, 31 Dec). */
     recall: { lasts: 5, wait: 30 },
   },
@@ -206,12 +206,12 @@ export const TUNING = {
   },
   /** For each Player after the first, starting goods and storage room grow by this share. */
   goodsForEachTeammate: 0.5,
-  room: { base: 150, eachStorage: 150 },
+  room: { base: 150, eachMiniCore: 150 },
   /** An inventory holds this many items in all. A removed building's have to fit. */
   inventory: {
     holds: 20,
     reach: 100,
-    /** What's carried is set down this near whoever does it, and made this near a Core or Storage. */
+    /** What's carried is set down this near whoever does it, and made this near a Core or Mini-Core. */
     setDown: 260,
     make: 230,
   },
@@ -252,10 +252,10 @@ export const TUNING = {
   building: {
     /** By Team level. */
     aroundCore: [600, 680, 760, 840, 920],
-    aroundStorage: 320,
+    aroundMiniCore: 320,
     aroundContested: 230,
     forward: 260,
-    forwardKinds: ['tower', 'barracks'],
+    forwardKinds: ['tower'],
     /** A site starts at this share of its health, and gains this much as it goes up. */
     siteHealth: 0.15,
     siteGains: 0.85,
@@ -274,9 +274,10 @@ export const TUNING = {
     builderHome: 190,
     selfRepair: { share: 0.02, after: 4 },
   },
-  factory: { beltTilesPerSecond: 3.2, quickPieces: 2, fastWorks: 1.6 },
+  /** A Collector reaches this many tiles beside it. */
+  factory: { reach: 3, beltTilesPerSecond: 3.2, quickPieces: 2, fastWorks: 1.6 },
   /** `exit` is how far outside its building a new Unit stands. */
-  training: { drill: 1.3, exit: 18, levySeconds: 30, bigCrew: 3, thrifty: 1, masterBuilder: 2, queue: 30 },
+  training: { drill: 1.3, exit: 18, /** As fast as a Core does it, times this. */ atMiniCore: 0.7, levySeconds: 30, bigCrew: 3, thrifty: 1, masterBuilder: 2, queue: 30 },
 
   growth: {
     championHealth: 0.08,

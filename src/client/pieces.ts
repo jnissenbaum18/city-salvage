@@ -1,7 +1,7 @@
 // The few pieces every panel is made of: a square with a picture in it, a bar, and what something costs.
 
 import { GOODS, ITEMS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
-import { buildingOf, type BuildingKind } from '../sim/content/kinds.ts'
+import { recipeFor, type Product } from '../sim/content/kinds.ts'
 import type { Price } from '../sim/shared/prices.ts'
 import { button, el, type Child } from './dom.ts'
 import { itemPicture } from './item-shapes.ts'
@@ -21,6 +21,9 @@ export function picture(src: string, className = ''): HTMLImageElement {
 
 /** Coal and shells are too dark for a dark panel. */
 export const itemIcon = (item: Item): HTMLImageElement => picture(itemPicture(item), item === 'coal' || item === 'shell' ? 'item dark' : 'item')
+
+/** The picture of anything that can be made or collected. */
+export const productIcon = (made: Product): HTMLElement => (made === 'gold' ? el('i', 'coin') : itemIcon(made))
 
 export function sign(name: Sign): HTMLElement {
   const made = el('span', 'sign')
@@ -56,8 +59,8 @@ export function costRow(price: Price, has: Purse | null): HTMLElement {
 }
 
 /** Pictures of what goes in, an arrow, and what comes out. */
-export function recipeRow(kind: BuildingKind): HTMLElement | null {
-  const { makes } = buildingOf(kind)
+export function recipeRow(made: Product): HTMLElement | null {
+  const makes = recipeFor(made)
   if (!makes) return null
   const some = (item: Item, count: number): HTMLElement => el('span', '', itemIcon(item), count > 1 ? String(count) : null)
   return el('span', 'recipe',

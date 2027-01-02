@@ -41,8 +41,10 @@ function paintItem(g: G, item: Item, x: number, base: number): void {
       stroke(g, [[x - 8, base - 2], [x + 8, base - 13]], 5, color)
       stroke(g, [[x - 8, base - 13], [x + 8, base - 2]], 5, color)
       return
-    case 'arrow':
-      stroke(g, [[x - 8, base - 3], [x + 7, base - 11]], 2.5, color)
+    case 'bolt':
+      stroke(g, [[x - 8, base - 3], [x + 5, base - 10]], 3.5, color)
+      g.fillStyle = '#8b94a5'
+      polygon(g, [[x + 2, base - 13], [x + 10, base - 13], [x + 6, base - 6]])
       return
     case 'shell':
       dot(g, x, base - 7, 6.5, color)

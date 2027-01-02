@@ -2,7 +2,7 @@
 
 import { ticks, type PlayerId } from '../src/sim/basics.ts'
 import { countOf } from '../src/sim/content/items.ts'
-import { CARRIED, buildingOf, placedBy } from '../src/sim/content/kinds.ts'
+import { CARRIED, buildingOf, placedBy, type Product } from '../src/sim/content/kinds.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import type { Tile } from '../src/sim/shared/tiles.ts'
 import { canStand } from '../src/sim/map/terrain.ts'
@@ -34,12 +34,12 @@ export const carried: Scenarios = {
     same('no XP', it.player().xp, 0)
   },
 
-  'only beside your own Core or a Storage': () => {
+  'only beside your own Core or a Mini-Core': () => {
     const it = yard()
     put(champion(it.world, 0), MIDDLE)
-    same('in the field', make(it, 1), ['Walls are made beside your Core or a Storage'])
-    it.stand('storage', { x: MID.x + 2, y: MID.y })
-    same('by a Storage', make(it, 1), [])
+    same('in the field', make(it, 1), ['Walls are made beside your Core or a Mini-Core'])
+    it.stand('miniCore', { x: MID.x + 2, y: MID.y })
+    same('by a Mini-Core', make(it, 1), [])
   },
 
   'as many as there is stone and room for': () => {
@@ -132,62 +132,62 @@ export const carried: Scenarios = {
 
   'one kind of thing is handed in alone': () => {
     const it = yard()
-    const smelter = it.stand('smelter', it.spot(2, 1))
+    const refiner = it.stand('iron', it.spot(2, 1))
     it.player().inventory = { ore: 2, coal: 2, stone: 1 }
-    it.ask({ type: 'trade', target: smelter.id, item: 'coal', count: 20, into: true })
+    it.ask({ type: 'trade', target: refiner.id, item: 'coal', count: 20, into: true })
     it.run(5)
-    same('only coal', [it.player().inventory, smelter.stock], [{ ore: 2, stone: 1 }, { coal: 2 }])
+    same('only coal', [it.player().inventory, refiner.stock], [{ ore: 2, stone: 1 }, { coal: 2 }])
   },
 
   'so many of one thing go in, at once if the Champion is beside it, and it carries on with what it was doing': () => {
     const it = yard()
-    const smelter = it.stand('smelter', it.spot(1, 1))
-    put(champion(it.world, 0), { x: smelter.x + 80, y: smelter.y })
+    const refiner = it.stand('iron', it.spot(1, 1))
+    put(champion(it.world, 0), { x: refiner.x + 80, y: refiner.y })
     it.player().inventory = { coal: 5 }
-    it.ask({ type: 'move', to: { x: smelter.x + 90, y: smelter.y + 300 } })
-    same('no complaint', it.ask({ type: 'trade', target: smelter.id, item: 'coal', count: 3, into: true }), [])
-    same('three', [smelter.stock.coal, it.player().inventory], [3, { coal: 2 }])
+    it.ask({ type: 'move', to: { x: refiner.x + 90, y: refiner.y + 300 } })
+    same('no complaint', it.ask({ type: 'trade', target: refiner.id, item: 'coal', count: 3, into: true }), [])
+    same('three', [refiner.stock.coal, it.player().inventory], [3, { coal: 2 }])
     same('still walking', champion(it.world, 0).task.do, 'move')
   },
 
   'from further off it walks there first, and does all that was asked': () => {
     const it = yard()
-    const smelter = it.stand('smelter', it.spot(5, 1))
-    smelter.ready = 2
-    put(champion(it.world, 0), { x: smelter.x + 300, y: smelter.y })
+    const refiner = it.stand('iron', it.spot(5, 1))
+    refiner.ready = 2
+    put(champion(it.world, 0), { x: refiner.x + 300, y: refiner.y })
     it.player().inventory = { ore: 2, coal: 2 }
-    it.ask({ type: 'trade', target: smelter.id, item: 'ore', count: 20, into: true })
-    it.ask({ type: 'trade', target: smelter.id, item: 'iron', count: 20, into: false })
+    it.ask({ type: 'trade', target: refiner.id, item: 'ore', count: 20, into: true })
+    it.ask({ type: 'trade', target: refiner.id, item: 'iron', count: 20, into: false })
     same('not yet', it.player().inventory, { ore: 2, coal: 2 })
     it.run(4)
     same('both', it.player().inventory, { coal: 2, iron: 2 })
-    same('in', smelter.stock.ore, 2)
+    same('in', refiner.stock.ore, 2)
   },
 
   'what is made can be taken out, for no XP, and the machine goes on': () => {
     const it = yard()
-    const quarry = it.stand('quarry', it.spot(1, 1))
-    put(champion(it.world, 0), { x: quarry.x + 80, y: quarry.y })
+    const collector = it.stand('rock', it.spot(1, 1))
+    put(champion(it.world, 0), { x: collector.x + 80, y: collector.y })
     it.run(8)
-    same('full', quarry.ready, 3)
+    same('full', collector.ready, 3)
     const { xp } = it.player()
-    it.ask({ type: 'trade', target: quarry.id, item: 'rock', count: 2, into: false })
-    same('taken', [quarry.ready, it.player().inventory, it.player().xp], [1, { rock: 2 }, xp])
+    it.ask({ type: 'trade', target: collector.id, item: 'rock', count: 2, into: false })
+    same('taken', [collector.ready, it.player().inventory, it.player().xp], [1, { rock: 2 }, xp])
     it.run(2.2)
-    same('another', quarry.ready, 2)
+    same('another', collector.ready, 2)
   },
 
   'taking out over and over cannot farm XP past a full inventory': () => {
     const it = yard()
-    const quarry = it.stand('quarry', it.spot(1, 1))
-    put(champion(it.world, 0), { x: quarry.x + 80, y: quarry.y })
+    const collector = it.stand('rock', it.spot(1, 1))
+    put(champion(it.world, 0), { x: collector.x + 80, y: collector.y })
     for (let i = 0; i < 120; i++) {
       it.run(1)
-      it.ask({ type: 'trade', target: quarry.id, item: 'rock', count: 20, into: false })
+      it.ask({ type: 'trade', target: collector.id, item: 'rock', count: 20, into: false })
     }
     same('full', it.player().inventory, { rock: TUNING.inventory.holds })
     check(`XP: ${it.player().xp}`, it.player().xp <= (TUNING.inventory.holds + 4) * 5 + 1e-6)
-    same('told', it.ask({ type: 'trade', target: quarry.id, item: 'rock', count: 1, into: false }), ['Your Backpack is full'])
+    same('told', it.ask({ type: 'trade', target: collector.id, item: 'rock', count: 1, into: false }), ['Your Backpack is full'])
   },
 
   "goods go in and out of the Team's store, and never more than there is room for": () => {
@@ -205,45 +205,45 @@ export const carried: Scenarios = {
 
   "a machine takes only what it uses, and anyone on the Team puts in and takes out": () => {
     const it = yard([person(0), person(0, 'Ada'), person(1)])
-    const smelter = it.stand('smelter', it.spot(1, 1))
-    for (const id of [0, 1]) put(champion(it.world, id), { x: smelter.x + 80, y: smelter.y + id * 30 })
+    const refiner = it.stand('iron', it.spot(1, 1))
+    for (const id of [0, 1]) put(champion(it.world, id), { x: refiner.x + 80, y: refiner.y + id * 30 })
     it.player(1).inventory = { stone: 1, coal: 1 }
-    const ask = (item: 'stone' | 'coal', into: boolean) => it.ask({ type: 'trade', target: smelter.id, item, count: 5, into }, 1)
-    same('no use', ask('stone', true), ['The Smelter has no use for stone'])
-    same('a teammate may help', [ask('coal', true), smelter.stock.coal], [[], 1])
-    same('and take', [ask('coal', false), smelter.stock.coal, it.player(1).inventory], [[], 0, { stone: 1, coal: 1 }])
-    smelter.ready = 2
-    it.ask({ type: 'trade', target: smelter.id, item: 'iron', count: 5, into: false }, 1)
-    same('what it made too', [smelter.ready, it.player(1).inventory], [0, { stone: 1, coal: 1, iron: 2 }])
+    const ask = (item: 'stone' | 'coal', into: boolean) => it.ask({ type: 'trade', target: refiner.id, item, count: 5, into }, 1)
+    same('no use', ask('stone', true), ['The Refiner has no use for stone'])
+    same('a teammate may help', [ask('coal', true), refiner.stock.coal], [[], 1])
+    same('and take', [ask('coal', false), refiner.stock.coal, it.player(1).inventory], [[], 0, { stone: 1, coal: 1 }])
+    refiner.ready = 2
+    it.ask({ type: 'trade', target: refiner.id, item: 'iron', count: 5, into: false }, 1)
+    same('what it made too', [refiner.ready, it.player(1).inventory], [0, { stone: 1, coal: 1, iron: 2 }])
   },
 
   "nothing goes into or out of the other Team's buildings": () => {
     const it = yard()
-    const smelter = it.stand('smelter', { x: MID.x, y: MID.y }, 0, 1)
-    smelter.stock.ore = 3
-    put(champion(it.world, 0), { x: smelter.x + 80, y: smelter.y })
+    const refiner = it.stand('iron', { x: MID.x, y: MID.y }, 0, 1)
+    refiner.stock.ore = 3
+    put(champion(it.world, 0), { x: refiner.x + 80, y: refiner.y })
     champion(it.world, 0).readyAt = Infinity
     it.player().inventory = { coal: 1 }
-    it.ask({ type: 'trade', target: smelter.id, item: 'ore', count: 3, into: false })
-    it.ask({ type: 'trade', target: smelter.id, item: 'coal', count: 1, into: true })
-    same('as it was', [smelter.stock, it.player().inventory], [{ ore: 3 }, { coal: 1 }])
+    it.ask({ type: 'trade', target: refiner.id, item: 'ore', count: 3, into: false })
+    it.ask({ type: 'trade', target: refiner.id, item: 'coal', count: 1, into: true })
+    same('as it was', [refiner.stock, it.player().inventory], [{ ore: 3 }, { coal: 1 }])
   },
 
   'an open building shows a place for what it uses, what it burns and what it makes': () => {
     const it = yard()
-    const shown = (kind: BuildingKind) => {
+    const shown = (kind: BuildingKind | Product) => {
       const { id } = it.stand(kind, it.spot(1, 1))
       const view = it.match.view(BLUE)
       const parts = contentsOf(view.entities.find((e) => e.id === id)!, view).map(({ title, slots }) => [title, slots.map(({ item }) => item)])
       it.ask({ type: 'remove', target: id })
       return parts
     }
-    same('Smelter', shown('smelter'), [['In', ['ore']], ['Fuel', ['wood', 'coal']], ['Out', ['iron']]])
-    same('Steelworks', shown('steelworks'), [['In', ['iron', 'coal']], ['Fuel', ['wood']], ['Out', ['steel']]])
-    same('Quarry', shown('quarry'), [['Out', ['rock']]])
-    same('Archer Tower', shown('archerTower'), [['In', ['arrow']]])
+    same('iron', shown('iron'), [['In', ['ore']], ['Fuel', ['wood', 'coal']], ['Out', ['iron']]])
+    same('steel', shown('steel'), [['In', ['coal', 'iron']], ['Fuel', ['wood']], ['Out', ['steel']]])
+    same('rock', shown('rock'), [['Out', ['rock']]])
+    same('Ballista Tower', shown('ballistaTower'), [['In', ['bolt']]])
     same('House', shown('house'), [])
-    check('Storage', shown('storage')[0]![1]!.length === 7)
+    check('Mini-Core', shown('miniCore')[0]![1]!.length === 7)
   },
 
   'in the inventory, what can stand on the map is taken in hand to place, and the rest to put in a building': () => {
@@ -279,10 +279,10 @@ export const carried: Scenarios = {
 
   'everything carried has an item of its own, and a price in goods': () => {
     for (const kind of CARRIED) {
-      const { item, cost, makes } = buildingOf(kind)
+      const { item, cost, sets } = buildingOf(kind)
       same(kind, placedBy(item!), kind)
       check(`${kind} costs goods`, Object.entries(cost!).some(([good, amount]) => good !== 'gold' && amount > 0))
-      check(`${kind} isn't a machine`, !makes)
+      check(`${kind} isn't a machine`, !sets)
     }
   },
 

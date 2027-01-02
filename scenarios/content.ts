@@ -29,7 +29,7 @@ function killBigMonster(it: Yard, team: 0 | 1 = 0): void {
 export const content: Scenarios = {
   'there are eight army Units, and a Hero Branch of 11 talents for each hero': () => {
     same('eight', BODY_KINDS.filter((kind) => bodyOf(kind).role === 'army').length, 8)
-    same('talents', TALENT_IDS.length, 24 + 6 + 11 * HEROES.length)
+    same('talents', TALENT_IDS.length, 26 + 6 + 11 * HEROES.length)
   },
 
   'each Unit past the Grunt and the Archer needs its talent': () => {
@@ -38,7 +38,7 @@ export const content: Scenarios = {
       if (role === 'army') same(`${kind} needs one`, needs === undefined, kind === 'grunt' || kind === 'archer')
       if (!needs) continue
       const it = yard()
-      it.stand('barracks', it.spot(1, 0))
+      it.stand('miniCore', it.spot(1, 0))
       it.player().gold = 1000
       check(`${kind} locked`, it.ask({ type: 'train', kind }).length === 1)
       it.learn(0, needs)
@@ -79,9 +79,9 @@ export const content: Scenarios = {
     const rider = unit(it, 'outrider', 0, MIDDLE.x, MIDDLE.y)
     const grunt = unit(it, 'grunt', 1, MIDDLE.x + 60, MIDDLE.y)
     grunt.readyAt = Infinity
-    const quarry = it.stand('quarry', { x: MID.x + 2, y: MID.y + 2 }, 0, 1)
+    const collector = it.stand('rock', { x: MID.x + 2, y: MID.y + 2 }, 0, 1)
     it.match.tick()
-    same('the Quarry', rider.target, quarry.id)
+    same('the Collector', rider.target, collector.id)
   },
 
   'Catapults go for buildings first': () => {
@@ -113,7 +113,7 @@ export const content: Scenarios = {
 
   'a Trebuchet takes its talent and siege parts': () => {
     const it = yard()
-    it.stand('barracks', it.spot(1, 0))
+    it.stand('miniCore', it.spot(1, 0))
     it.player().gold = 500
     same('no talent', it.ask({ type: 'train', kind: 'trebuchet' }), ['Trebuchets need the Trebuchets talent (Tab)'])
     it.learn(0, 'trebuchets')

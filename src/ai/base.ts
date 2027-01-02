@@ -2,26 +2,26 @@
 
 import { distance, ticks, type Point } from '../sim/basics.ts'
 import { GOODS, type Good, type Item } from '../sim/content/items.ts'
-import { BUILDING_KINDS, bodyOf, buildingOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
+import { bodyOf, buildingOf, makerOf, PRODUCTS, patchOf, recipeFor, type BodyKind, type BuildingKind, type Product } from '../sim/content/kinds.ts'
 import type { HeroKind } from '../sim/content/heroes.ts'
 import { BRANCHES, stepsOf, talentOf, type Branch, type Talent } from '../sim/content/talents.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { UNIT_KINDS, type UnitKind } from '../sim/content/upgrades.ts'
 import { areaCentre } from '../sim/map/shape.ts'
 import type { MapNode } from '../sim/map/types.ts'
-import { whyNotPlace } from '../sim/shared/placement.ts'
+import { inReach, whyNotCollect, whyNotPlace } from '../sim/shared/placement.ts'
 import { addPrice, priced, priceOf, repairPrice, trainingPrice, whyShort, type Price } from '../sim/shared/prices.ts'
 import type { GearId } from '../sim/content/gear.ts'
 import { dealFor, goalFor, nextToward, shopperFrom, whyNoPlace, whyNotGear, type Shopper } from '../sim/shared/shop.ts'
-import { mayDo, trainsAt, type Role } from '../sim/shared/roles.ts'
-import { nextStep, stepsIn, whyLocked, whyNotBuy, whyUntrainable, type Picks } from '../sim/shared/talents.ts'
+import { trainsAt, type Role } from '../sim/shared/roles.ts'
+import { nextStep, whyLocked, whyNotBuy, whyNotMake, whyUntrainable, type Picks } from '../sim/shared/talents.ts'
 import { upgraderFrom, whyNotUpgrade } from '../sim/shared/upgrades.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
 import { areaOf, centreOf, indexOf, tilesOf, type Tile } from '../sim/shared/tiles.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Inside } from '../sim/view.ts'
 import { factoryGround, fromHome, nodesByDistance, openSpot } from './atlas.ts'
-import { ordersFor, planDigger, planFeeder, planJoin, planPair, planTapped, splitLine, type Works } from './lines.ts'
+import { collectorSpots, ordersFor, planCollector, planFeeder, planJoin, planPair, planTapped, splitLine, type Works } from './lines.ts'
 import type { Look } from './mind.ts'
 import { AI } from './tuning.ts'
 
@@ -30,7 +30,7 @@ export function needsSpoils({ known, seconds }: Pick<Look, 'known' | 'seconds'>)
   const { from, machines } = AI.strictArmy.spoils
   if (known.me.role !== 'army' || seconds < from) return false
   const goods: readonly Item[] = TUNING.spoils.camp.goods
-  const made = known.buildings.flatMap(({ kind, team }) => (team === known.view.you.team ? (buildingOf(kind).makes?.item ?? []) : []))
+  const made = known.buildings.flatMap(({ set, team }) => (team === known.view.you.team && set && set !== 'gold' ? [set] : []))
   return made.length < machines && !made.some((item) => goods.includes(item))
 }
 
@@ -83,6 +83,7 @@ function choose(options: readonly Talent[], theirs: readonly string[], enemiesSe
   const first = options[0]!
   const second = options[1]
   if (!second) return first
+  const any = options[Math.floor(chance * options.length)]!
   switch (first.id) {
     case 'bigCrew': return first
     case 'masterBuilder': return first
@@ -95,27 +96,22 @@ function choose(options: readonly Talent[], theirs: readonly string[], enemiesSe
       if (enemiesSeen > 7) return first
       break
     case 'strongWalls':
-      if (enemiesSeen > 9) return second
+      if (enemiesSeen > 9) return options.find(({ id }) => id === 'frostTowers')!
       break
   }
-  return chance < 0.5 ? first : second
+  return any
 }
 
-const REFINES = new Map<Item, BuildingKind>()
-for (const kind of BUILDING_KINDS) {
-  const { makes, needs } = buildingOf(kind)
-  if (!makes || needs !== 'engineer') continue
-  for (const item of Object.keys(makes.from) as Item[]) if (item === 'rock' || item === 'wood') REFINES.set(item, kind)
-}
-const refineryFor = (item: Item): BuildingKind | null => REFINES.get(item) ?? null
+/** What rock and wood are made into first. */
+const refinedFrom = (item: Item): Product | null => (item === 'rock' || item === 'wood' ? (PRODUCTS.find((made) => recipeFor(made)?.from[item]) ?? null) : null)
 
-/** Ahead of the Core and aside, by a Player's place. */
-const BARRACKS_AT = [[-190, -120], [-200, 100], [-40, -260], [-60, 250], [190, 20]] as const
+/** Ahead of the Core and aside. */
+const TRAINING_AT = [[190, 20], [-40, -260], [-60, 250], [-190, -120]] as const
 const TOWERS_AT = [[370, -60], [370, 130], [250, -300], [250, 310], [450, 30]] as const
 const HOUSES_AT = [-330, 0] as const
 
 type Wish =
-  | { is: 'single'; kind: BuildingKind; first: Tile }
+  | { is: 'single'; kind: BuildingKind; first: Tile; set?: Product }
   | { is: 'works'; works: Works }
 
 /** Builds the next thing, and gives what it's saving for, if it is. */
@@ -135,7 +131,7 @@ export function buildBase(look: Look): Price | null {
   }
   if (view.tick < mind.planAt) return mind.saving
   if (mind.team.lead === you.player) {
-    const wreck = view.wrecks.find((it) => it.team === you.team && tilesOf(areaOf(known.map, it.kind, it)).every((tile) => known.canSee(indexOf(known.map, tile))) && !whyLocked(me.picks, it.kind) && !whyShort(you.gold, base, repairPrice(me.picks, it.kind)))
+    const wreck = view.wrecks.find((it) => it.team === you.team && tilesOf(areaOf(known.map, it.kind, it)).every((tile) => known.canSee(indexOf(known.map, tile))) && !whyLocked(me.picks, it.kind) && !(it.set && whyNotMake(me.picks, it.set)) && (it.kind !== 'collector' || !whyNotCollect(known.site(), areaOf(known.map, it.kind, it), it.set ?? null)) && !whyShort(you.gold, base, repairPrice(me.picks, it.kind)))
     if (wreck) {
       send({ type: 'repair', targets: [wreck.id] })
       mind.planAt = view.tick + ticks(AI.planEvery)
@@ -153,7 +149,7 @@ export function buildBase(look: Look): Price | null {
   }
   const wish = nextWish(look)
   if (!wish) return null
-  const works: Works = wish.is === 'works' ? wish.works : { pieces: [{ kind: wish.kind, first: wish.first, dir: atlas.dirs[0]! }], ways: [] }
+  const works: Works = wish.is === 'works' ? wish.works : { pieces: [{ kind: wish.kind, set: wish.set ?? null, first: wish.first, dir: atlas.dirs[0]! }], ways: [] }
   const price = worksPrice(works, me.picks)
   if (whyShort(you.gold, base, price)) {
     mind.saving = price
@@ -180,7 +176,7 @@ export function buildBase(look: Look): Price | null {
     mind.planAt = view.tick
     return price // or it's spent on Units on the way
   }
-  if (works.pieces.some((piece) => whyNotPlace(site, piece.kind, piece.first))) return null
+  if (works.pieces.some((piece) => whyNotPlace(site, piece.kind, piece.first, piece.set))) return null
   mind.pending = ordersFor(works)
   mind.pendingUntil = view.tick + ticks(AI.build.walkFor)
   sendPending(look)
@@ -237,11 +233,11 @@ function nextWish(look: Look): Wish | null {
   const { you } = view
   const clear = mind.team.keptClear!
   const count = (kind: BuildingKind): number => atlas.ours.filter((it) => it.kind === kind).length
-  const myBarracks = atlas.ours.filter((it) => it.kind === 'barracks' && it.owner === you.player)
+  const making = (made: Product): number => atlas.ours.filter((it) => it.set === made).length
   const mates = view.players.filter((player) => player.team === you.team)
   const place = mates.findIndex((player) => player.id === you.player)
   const lead = mind.team.lead === you.player
-  const engineer = stepsIn(me.picks, 'engineer') > 0
+  const engineer = !whyLocked(me.picks, 'refiner')
   const single = (kind: BuildingKind, at: Point, kept: ReadonlySet<number> = clear): Wish | null => {
     const first = openSpot(atlas, kind, at, kept)
     return first ? { is: 'single', kind, first } : null
@@ -253,33 +249,41 @@ function nextWish(look: Look): Wish | null {
     return works
   }
   const home = AI.build.homeNodes * map.tile
-  const mineOn = (node: { x: number; y: number }): Wish | null =>
-    whyNotPlace(atlas.planning, 'goldMine', node) ? null : { is: 'single', kind: 'goldMine', first: { x: node.x, y: node.y } }
+  /** A Collector for gold, off the ground that's kept for the factory if it can be. */
+  const mineOn = (node: MapNode): Wish | null => {
+    const spots = collectorSpots(atlas, 'gold', node, atlas.core).map(({ piece }) => piece.first)
+    const { size } = buildingOf('collector')
+    const first = spots.find((at) => !tilesOf({ ...at, w: size, h: size }).some((tile) => clear.has(indexOf(map, tile)))) ?? spots[0]
+    return first ? { is: 'single', kind: 'collector', set: 'gold', first } : null
+  }
   const homeVeins = nodesByDistance(atlas, atlas.core, (node) => node.kind === 'gold' && !node.contested && distance(areaCentre(map, node), atlas.core) <= home)
-  const mines = count('goldMine')
+  const mines = making('gold')
   const near = AI.build.nearNodes * map.tile
-  /** A Storage toward something that can't be reached yet, unless one is there already. Without the planks it goes on with the rest. */
-  const storageFor = (node: MapNode): Wish | null => {
+  /** A Mini-Core toward something that can't be reached yet, unless one is there already. Without the planks it goes on with the rest. */
+  const miniCoreFor = (node: MapNode): Wish | null => {
     const at = areaCentre(map, node)
     const { aroundCore } = TUNING.building
-    const most = AI.build.storageReach * map.tile
+    const most = AI.build.miniCoreReach * map.tile
     const away = distance(at, atlas.core)
-    if (away <= aroundCore[view.teamLevels[you.team] - 1]! || count('storage') >= AI.build.mostStorages) return null
-    if (atlas.ours.some((it) => it.kind === 'storage' && distance(it, at) <= most)) return null
-    if (whyShort(Infinity, view.base, priceOf(me.picks, 'storage'))) return null
-    const back = (AI.build.storageBack * map.tile) / away
-    const first = openSpot(atlas, 'storage', { x: at.x + (atlas.core.x - at.x) * back, y: at.y + (atlas.core.y - at.y) * back }, clear, { of: at, most })
-    return first && { is: 'single', kind: 'storage', first }
+    if (away <= aroundCore[view.teamLevels[you.team] - 1]! || count('miniCore') >= AI.build.mostMiniCores) return null
+    if (atlas.ours.some((it) => it.kind === 'miniCore' && distance(it, at) <= most)) return null
+    if (whyShort(Infinity, view.base, priceOf(me.picks, 'miniCore'))) return null
+    const back = (AI.build.miniCoreBack * map.tile) / away
+    const first = openSpot(atlas, 'miniCore', { x: at.x + (atlas.core.x - at.x) * back, y: at.y + (atlas.core.y - at.y) * back }, clear, { of: at, most })
+    return first && { is: 'single', kind: 'miniCore', first }
+  }
+
+  /** With gold to spare, one beside the Core, for more Units at once. */
+  const toTrainAt = (): Wish | null => {
+    const beside = atlas.ours.filter((it) => it.kind === 'miniCore' && distance(it, atlas.core) <= AI.build.trainingReach * map.tile).length
+    const at = TRAINING_AT[beside]
+    if (!engineer || !at || beside >= AI.build.mostToTrain[mates.length - 1]! || you.gold <= AI.build.miniCoreWith) return null
+    return whyShort(Infinity, view.base, priceOf(me.picks, 'miniCore')) ? null : single('miniCore', fromHome(atlas, at[0], at[1]))
   }
 
   if (lead && mines === 0 && homeVeins[0]) {
     const wish = mineOn(homeVeins[0])
     if (wish) return wish
-  }
-  if (myBarracks.length === 0) {
-    const [ahead, aside] = BARRACKS_AT[place] ?? BARRACKS_AT[0]
-    const wish = single('barracks', fromHome(atlas, ahead, aside))
-    if (wish || !lead) return wish
   }
   if (
     you.population > you.populationRoom - AI.build.houseWhenRoom &&
@@ -290,15 +294,12 @@ function nextWish(look: Look): Wish | null {
     const wish = single('house', fromHome(atlas, HOUSES_AT[0], HOUSES_AT[1] + (place % 2 ? 160 : -40)))
     if (wish) return wish
   }
-  if (!lead) {
-    const most = AI.build.mostBarracks[mates.length - 1]!
-    return you.gold > AI.build.barracksWith && myBarracks.length < most ? single('barracks', fromHome(atlas, -150, place % 2 ? 190 : -190)) : null
-  }
+  if (!lead) return toTrainAt()
 
   const veins = nodesByDistance(atlas, atlas.core, (node) => {
     const at = areaCentre(map, node)
     return node.kind === 'gold' && (at.x - (map.width * map.tile) / 2) * atlas.forward <= map.tile * 2
-      && !atlas.ours.some((it) => it.kind === 'goldMine' && distance(it, at) < map.tile)
+      && !atlas.ours.some((it) => it.set === 'gold' && inReach(it.first, node))
   })
   const nearVeins = veins.filter((node) => !node.contested && distance(areaCentre(map, node), atlas.core) <= near)
   // a second mine as soon as one can be reached
@@ -309,18 +310,18 @@ function nextWish(look: Look): Wish | null {
     }
   }
   if (engineer) {
-    const joined = search('join', () => planJoin(atlas, refineryFor))
+    const joined = search('join', () => planJoin(atlas, refinedFrom))
     if (joined) return { is: 'works', works: joined }
-    for (const [digger, refinery, nodeKind] of [['quarry', 'masonry', 'rock'], ['lumberCamp', 'sawmill', 'forest']] as const) {
-      if (count(digger) > 0) continue
+    for (const [raw, refined] of [['rock', 'stone'], ['wood', 'planks']] as const) {
+      if (making(raw) > 0) continue
       // a Tower comes between the two lines
-      if (digger === 'lumberCamp' && count('tower') === 0 && view.base.stone >= 20) break
-      const nodes = nodesByDistance(atlas, atlas.core, (node) => node.kind === nodeKind && distance(areaCentre(map, node), atlas.core) <= near)
+      if (raw === 'wood' && count('tower') === 0 && view.base.stone >= 20) break
+      const nodes = nodesByDistance(atlas, atlas.core, (node) => node.kind === patchOf(raw) && distance(areaCentre(map, node), atlas.core) <= near)
       for (const node of nodes) {
-        const works = search(`${digger} ${node.x} ${node.y}`, () => planDigger(atlas, digger, node, refinery))
+        const works = search(`${raw} ${node.x} ${node.y}`, () => planCollector(atlas, raw, node, refined))
         if (works) return { is: 'works', works }
-        const storage = storageFor(node)
-        if (storage) return storage
+        const miniCore = miniCoreFor(node)
+        if (miniCore) return miniCore
       }
     }
   }
@@ -330,69 +331,65 @@ function nextWish(look: Look): Wish | null {
     const wish = single('tower', fromHome(atlas, ahead, aside))
     if (wish) return wish
   }
-  // The next vein out comes before the rest of the factory, which would always spend the gold first. Out of reach, it wants a Storage
+  // The next vein out comes before the rest of the factory, which would always spend the gold first. Out of reach, it wants a Mini-Core
   const next = (mines < 2 || seconds > AI.build.expandAfter) && nearVeins[0]
   if (next) {
     const wish = mineOn(next)
     if (wish) return wish
-    const storage = storageFor(next)
-    if (storage) return storage
+    const miniCore = miniCoreFor(next)
+    if (miniCore) return miniCore
   }
-  if (engineer && count('quarry') && count('lumberCamp') && seconds > AI.build.advanceAfter) {
-    // arrows from the plank line, then steel from both
-    if (count('archerTower') === 0 && !whyShort(you.gold, view.base, priceOf(me.picks, 'archerTower'))) {
-      const spot = single('archerTower', fromHome(atlas, 210, place % 2 ? -120 : 120))
+  if (engineer && making('rock') && making('wood') && seconds > AI.build.advanceAfter) {
+    // bolts from the plank line, then steel from both
+    if (count('ballistaTower') === 0 && !whyShort(you.gold, view.base, priceOf(me.picks, 'ballistaTower'))) {
+      const spot = single('ballistaTower', fromHome(atlas, 210, place % 2 ? -120 : 120))
       if (spot) return spot
     }
-    if (count('forge') === 0 && !whyShort(you.gold, view.base, priceOf(me.picks, 'forge'))) {
+    if (count('forge') === 0 && !whyLocked(me.picks, 'forge') && !whyShort(you.gold, view.base, priceOf(me.picks, 'forge'))) {
       const spot = single('forge', fromHome(atlas, -260, 120))
       if (spot) return spot
     }
-    const stores = atlas.ours.filter((it) => it.kind === 'core' || it.kind === 'storage')
-    if (count('smelter') === 0 && seconds > AI.build.metalAfter) {
+    const stores = atlas.ours.filter((it) => it.kind === 'core' || it.kind === 'miniCore')
+    if (making('iron') === 0 && !whyNotMake(me.picks, 'iron') && seconds > AI.build.metalAfter) {
       const nearest = (kind: 'iron' | 'coal') => nodesByDistance(atlas, atlas.core, (node) => node.kind === kind && !node.contested)[0]
       const [iron, coal] = [nearest('iron'), nearest('coal')]
-      const works = iron && coal && search('smelter', () => planPair(atlas, 'smelter', ['ironMine', 'coalPit'], [iron, coal], stores))
+      const works = iron && coal && search('iron', () => planPair(atlas, 'iron', ['ore', 'coal'], [iron, coal], stores))
       if (works) return { is: 'works', works }
-      const storage = (iron && storageFor(iron)) ?? (coal && storageFor(coal))
-      if (storage) return storage
+      const miniCore = (iron && miniCoreFor(iron)) ?? (coal && miniCoreFor(coal))
+      if (miniCore) return miniCore
     }
     // each taps the lines before it, so they come in the order of the chain
-    for (const kind of ['fletcher', 'siegeWorks', 'gearworks', 'weaponsmith', 'steelworks', 'armorer', 'shellworks'] as const) {
+    for (const made of ['bolt', 'parts', 'gears', 'weapons', 'steel', 'plates', 'shell'] as const) {
       // siege parts are only for those who can use them
-      if (kind === 'siegeWorks' && !mates.some(({ picks }) => picks.includes('catapults') || picks.includes('trebuchets'))) continue
-      if (count(kind) || whyLocked(me.picks, kind) || whyShort(you.gold, view.base, priceOf(me.picks, kind))) continue
-      if (kind === 'shellworks' && count('cannonTower') === 0) {
-        if (!count('smelter') || whyShort(you.gold, view.base, priceOf(me.picks, 'cannonTower'))) continue
+      if (made === 'parts' && !mates.some(({ picks }) => picks.includes('catapults') || picks.includes('trebuchets'))) continue
+      if (making(made) || whyNotMake(me.picks, made) || whyShort(you.gold, view.base, priceOf(me.picks, makerOf(made)!))) continue
+      if (made === 'shell' && count('cannonTower') === 0) {
+        if (!making('iron') || whyLocked(me.picks, 'cannonTower') || whyShort(you.gold, view.base, priceOf(me.picks, 'cannonTower'))) continue
         const spot = single('cannonTower', fromHome(atlas, 230, place % 2 ? 60 : -60))
         if (spot) return spot
       }
-      const feeds = { fletcher: 'archerTower', shellworks: 'cannonTower' } as const
-      const fed = kind in feeds ? feeds[kind as keyof typeof feeds] : null
-      const dests = fed ? atlas.ours.filter((it) => it.kind === fed) : stores
-      const part = mind.tapped.get(kind) ?? 0
-      const works = search(kind, () => {
-        if (kind !== 'gearworks') return planTapped(atlas, kind, dests, part, kind === 'siegeWorks' ? { without: 'gears' } : {})
-        const machine = atlas.ours.find((it) => it.kind === 'siegeWorks')
-        return machine ? planFeeder(atlas, kind, machine, part) : null
+      const dests = made === 'bolt' || made === 'shell' ? atlas.ours.filter((it) => buildingOf(it.kind).shoots === made) : stores
+      const part = mind.tapped.get(made) ?? 0
+      const works = search(made, () => {
+        if (made !== 'gears') return planTapped(atlas, made, dests, part, made === 'parts' ? { without: 'gears' } : {})
+        const machine = atlas.ours.find((it) => it.set === 'parts')
+        return machine ? planFeeder(atlas, made, machine, part) : null
       })
       if (works) return { is: 'works', works }
-      if (mind.retryAt.get(kind) !== view.tick + ticks(AI.retryJob)) continue // it wasn't its turn
-      mind.tapped.set(kind, (part + 1) % AI.build.taps)
-      if (part + 1 < AI.build.taps) mind.retryAt.set(kind, view.tick)
+      if (mind.retryAt.get(made) !== view.tick + ticks(AI.retryJob)) continue // it wasn't its turn
+      mind.tapped.set(made, (part + 1) % AI.build.taps)
+      if (part + 1 < AI.build.taps) mind.retryAt.set(made, view.tick)
       break // one search like this a look, and what comes after it still has its turn
     }
   }
   if (seconds > AI.build.expandAfter && you.gold > AI.build.expandWith) {
-    // home's first, then those round a Storage, and the middle's are worth fighting for
+    // home's first, then those round a Mini-Core, and the middle's are worth fighting for
     for (const node of veins) {
       const wish = mineOn(node)
       if (wish) return wish
     }
   }
-  const most = AI.build.mostBarracks[mates.length - 1]!
-  if (you.gold > AI.build.barracksWith && myBarracks.length < most) return single('barracks', fromHome(atlas, -150, place % 2 ? 190 : -190))
-  return null
+  return toTrainAt()
 }
 
 /** What it would train, best first, with no more of each than this share of its army. */
@@ -455,13 +452,14 @@ export function buyUpgrades({ known, send, army }: Look, saving: Price | null): 
   if (may.length) send({ type: 'upgrade', kind: may.reduce((best, kind) => (size(kind) > size(best) ? kind : best)) })
 }
 
-/** With Roles, for an Engineer: in the place of those it has lost. */
+/** With Roles, for an Engineer: in the place of those it has lost. Without, for whoever runs the factory, until a talent brings more. */
 export function trainBuilders({ known, send }: Look): void {
   const { me } = known
   const { you, base } = known.view
   const core = known.buildings.find((it) => it.kind === 'core' && it.team === you.team)
   const has = known.builders.length + known.training
-  if (!core || has >= AI.build.builders) return
+  const team = known.view.entities.filter((it) => it.team === you.team && it.kind === 'builder').length + known.training
+  if (!core || (me.role === null ? team >= AI.build.buildersWithout : has >= AI.build.builders)) return
   if (!whyUntrainable(me.picks, 'builder', me.role) && !whyShort(you.gold, base, trainingPrice(me.role, me.picks, 'builder', you.upgrades, has))) send({ type: 'train', kind: 'builder', at: core.id })
 }
 
@@ -473,18 +471,14 @@ export function siegeToCome(picks: Picks, goods: Record<Good, number>): BodyKind
 
 export function trainUnits({ known, seconds, send, army }: Look, saving: Price | null): void {
   const { you, base } = known.view
-  const barracks = known.buildings.filter((it) => it.kind === 'barracks' && trainsAt(known.me, it))
   const queue = (it: KnownStanding): Inside['jobs'] => it.seen?.inside?.jobs ?? []
-  const built = barracks.filter((it) => it.built).sort((a, b) => queue(a).length - queue(b).length)
-  const open = built.reduce((sum, it) => sum + queue(it).length, 0) < AI.army.queued * built.length ? built[0] : undefined
-  // the Core is for before its first Barracks is up, and for gold to spare
-  const core = built.length === 0 || you.gold > AI.army.atCoreWith ? known.buildings.find((it) => it.kind === 'core' && it.team === you.team) : undefined
-  // but that Barracks, and what it's saving for, come before any Unit
-  const first = barracks.length === 0 && mayDo(known.me.role, 'build')
-  const keep = first ? priceOf(known.me.picks, 'barracks') : (saving ?? priced({ gold: 0 }))
-  if (first && saving) addPrice(keep, saving)
+  const places = known.buildings.filter((it) => it.built && buildingOf(it.kind).trains && trainsAt(known.me, it))
+  const core = places.find((it) => it.kind === 'core')
+  const [idlest] = places.filter((it) => it.kind === 'miniCore').sort((a, b) => queue(a).length - queue(b).length)
+  const miniCore = idlest && queue(idlest).length < AI.army.queued ? idlest : null
+  const keep = saving ?? priced({ gold: 0 })
   const room = you.populationRoom - you.population
-  const minimum = first ? 0 : Math.min(you.populationRoom * 0.8, AI.army.minimum + (seconds / 60) * AI.army.minimumEachMinute)
+  const minimum = Math.min(you.populationRoom * 0.8, AI.army.minimum + (seconds / 60) * AI.army.minimumEachMinute)
   for (const { kind, share, least } of WANTED) {
     // not before there's a base worth breaking, and an army to go with it
     if (kind === 'trebuchet' && (seconds < AI.army.siegeFrom || army.length < AI.army.siegeWith)) continue
@@ -492,7 +486,7 @@ export function trainUnits({ known, seconds, send, army }: Look, saving: Price |
     if (whyUntrainable(known.me.picks, kind, known.me.role) || army.filter((unit) => unit.kind === kind).length >= army.length * most + least) continue
     if ((bodyOf(kind).population ?? 0) > room) continue
     // at the Core it never waits behind anyone, so that a person isn't far down the queue
-    const at = open ?? (core && !queue(core).some((job) => job.kind === kind) ? core : null)
+    const at = core && !queue(core).some((job) => job.kind === kind) ? core : miniCore
     if (!at) continue
     const price = priceOf(known.me.picks, kind, you.upgrades)
     if (whyShort(you.gold, base, price)) {

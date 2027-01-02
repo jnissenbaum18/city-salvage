@@ -326,7 +326,7 @@ export const army: Scenarios = {
       const armies = [crowd(world, 0, at(-350), 40), crowd(world, 1, at(350), 40)]
       armies.forEach((units, team) => match.send(team as PlayerId, { type: 'attackMove', to: MIDDLE, units: ids(units) }))
     })
-    for (const kind of ['giant', 'barracks'] as const) {
+    for (const kind of ['giant', 'miniCore'] as const) {
       most(`all at one ${kind}`, 15, (world, match) => {
         const target = kind === 'giant' ? addBody(world, kind, 1, RED, MIDDLE) : addBuilding(world, kind, 1, RED, at(20, 20))
         target.health = target.maxHealth = 1e6

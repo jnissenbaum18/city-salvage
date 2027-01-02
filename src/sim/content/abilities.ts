@@ -197,7 +197,7 @@ export const MADE: Readonly<Record<MadeKind, Made>> = {
   },
   overclock: {
     name: 'Overclock', cooldown: 20, aimed: false, use: 'works', radius: 280, overclock: 9,
-    about: 'Machines, Barracks and your Core nearby work 60% faster for 9 seconds, and Towers and turrets shoot faster',
+    about: 'Machines, your Core and Mini-Cores nearby work 60% faster for 9 seconds, and Towers and turrets shoot faster',
   },
   shockMine: {
     name: 'Shock mine', cooldown: 13, aimed: true, use: 'place', place: 260, radius: 95, delay: 0.8, lasts: 60, trigger: 42, most: 3, harm: 2.8, slow: 2.5,

@@ -6,13 +6,13 @@ import { COMBAT_TEST, type CombatTest } from './content/combat-test.ts'
 import { STARTING_FORMATION, type FormationKind } from './content/formations.ts'
 import { abilitiesFor, HERO, type HeroKind } from './content/heroes.ts'
 import { eachGood, type Counts, type Good, type Item } from './content/items.ts'
-import { bodyOf, buildingOf, type BodyKind, type BuildingKind, type Kind } from './content/kinds.ts'
+import { bodyOf, buildingOf, type BodyKind, type BuildingKind, type Kind, type Product } from './content/kinds.ts'
 import type { CampKind } from './content/map.ts'
 import type { GearId, GearWait, Held } from './content/gear.ts'
 import { FINDS, type FindHolds } from './content/finds.ts'
 import type { RelicKind } from './content/relics.ts'
 import type { SignalKind } from './content/signals.ts'
-import type { TalentId } from './content/talents.ts'
+import { FREE_WITH_ROLES, type TalentId } from './content/talents.ts'
 import { TUNING } from './content/tuning.ts'
 import { WAVES } from './content/waves.ts'
 import { LORD } from './content/lord.ts'
@@ -198,6 +198,8 @@ export type Building = OnMap & {
   kind: BuildingKind
   team: TeamId
   owner: PlayerId | null
+  /** What it makes or collects, of what its kind can be set to. Null until someone says. */
+  set: Product | null
   /** Which way it's turned, or a Belt points. */
   dir: Dir
   /** 0 to 1. Until then it's a site: it does nothing, and is walked through. */
@@ -226,17 +228,16 @@ export type Building = OnMap & {
   jobs: Job[]
   /** How many have ever been ordered here, for their ids. */
   ordered: number
-  levyIn: number
   rally: Point | null
 }
 
 export type Entity = Body | Building
 
 /** What a destroyed building leaves. It's in nobody's way and can't be hit. */
-export type Wreck = { id: EntityId; kind: BuildingKind; team: TeamId; owner: PlayerId | null; x: number; y: number; dir: Dir }
+export type Wreck = { id: EntityId; kind: BuildingKind; team: TeamId; owner: PlayerId | null; set: Product | null; x: number; y: number; dir: Dir }
 
 /** A building as last seen. */
-export type Remembered = { id: EntityId; shape: 'building'; kind: BuildingKind; team: TeamId; x: number; y: number; dir: Dir; built: boolean; tier: number; marks: number }
+export type Remembered = { id: EntityId; shape: 'building'; kind: BuildingKind; team: TeamId; set: Product | null; x: number; y: number; dir: Dir; built: boolean; tier: number; marks: number }
 
 export type Stats = { kills: number; deaths: number; lost: number; trained: number; mined: number; fought: number; made: number }
 
@@ -258,7 +259,7 @@ export type Player = {
   /** Toward the next Level. Fractions are kept. */
   xp: number
   gold: number
-  /** Times what Gold Mines and passive gold pay: difficulty. */
+  /** Times what Collectors on gold and passive gold pay: difficulty. */
   income: number
   /** To spend on talents. */
   points: number
@@ -278,8 +279,12 @@ export type Player = {
   inventory: Counts
   /** Where their new Army Units go. */
   rally: Point
-  /** The tick their Champion comes back, while it's down. */
+  /** The tick their Champion comes back at its Core, while it's down. At a Mini-Core it takes longer: systems/champions.ts. */
   respawnAt: number | null
+  /** The Mini-Core they chose to come back at, or null for the Core. */
+  home: EntityId | null
+  /** Seconds toward the next free Grunt of Levies. */
+  levyIn: number
   abilities: Loadout
   /** The tick each ability is ready. */
   ready: Record<Slot, number>
@@ -662,7 +667,7 @@ export function createWorld(
       xp: 0,
       gold: TUNING.start.gold,
       points: 1,
-      picks: [],
+      picks: role ? [...FREE_WITH_ROLES[role]] : [],
       gear: [],
       gearReady: {},
       recallReady: 0,
@@ -673,6 +678,8 @@ export function createWorld(
       champion: null,
       rally: fromCore(world, team, TUNING.rally.ahead, TUNING.rally.aside[place]!),
       respawnAt: null,
+      home: null,
+      levyIn: 0,
       abilities: abilitiesFor(hero, test === 'off' ? [] : [HERO[hero].e[COMBAT_TEST.choice[test]], HERO[hero].r[COMBAT_TEST.choice[test]]], role),
       ready: { q: 0, w: 0, e: 0, r: 0 },
       told: [],
@@ -771,8 +778,8 @@ export function homeSpot(world: World, player: Player): Point {
   return standingSpot(world.teams[player.team].footing, wanted, bodyOf(player.hero).radius, world.entities.get(world.teams[player.team].core)!)
 }
 
-export function spawnChampion(world: World, player: Player): Body {
-  const champion = addBody(world, player.hero, player.team, player.id, homeSpot(world, player))
+export function spawnChampion(world: World, player: Player, at: Point = homeSpot(world, player)): Body {
+  const champion = addBody(world, player.hero, player.team, player.id, at)
   player.champion = champion.id
   player.respawnAt = null
   return champion
@@ -829,12 +836,12 @@ export function addBody(world: World, kind: BodyKind, team: Side, owner: PlayerI
   return body
 }
 
-export type Placing = { dir?: Dir; site?: { by: PlayerId; price: Price }; repairing?: boolean }
+export type Placing = { dir?: Dir; set?: Product | null; site?: { by: PlayerId; price: Price }; repairing?: boolean }
 
 /** `at` is its centre. Finished, unless it's placed as a site. */
-export function addBuilding(world: World, kind: BuildingKind, team: TeamId, owner: PlayerId | null, at: Point, { dir = 0, site, repairing = false }: Placing = {}): Building {
+export function addBuilding(world: World, kind: BuildingKind, team: TeamId, owner: PlayerId | null, at: Point, { dir = 0, set = null, site, repairing = false }: Placing = {}): Building {
   const building: Building = {
-    shape: 'building', kind, team, owner, dir,
+    shape: 'building', kind, team, owner, set, dir,
     ...fresh(world, at, buildingOf(kind).health),
     built: site ? 0 : 1,
     spent: site ?? null,
@@ -850,7 +857,6 @@ export function addBuilding(world: World, kind: BuildingKind, team: TeamId, owne
     overclockUntil: 0,
     jobs: [],
     ordered: 0,
-    levyIn: 0,
     rally: null,
   }
   world.entities.set(building.id, building)
@@ -883,9 +889,9 @@ export function removeBuilding(world: World, building: Building): void {
 export function leaveWreck(world: World, building: Building): void {
   // what's carried isn't rebuilt: there's another where it came from
   if (building.id === world.teams[building.team].core || buildingOf(building.kind).item || !(isBuilt(building) || building.repairing)) return
-  const { kind, team, owner, x, y, dir } = building
+  const { kind, team, owner, set, x, y, dir } = building
   const { id } = fresh(world, building, 0)
-  world.wrecks.set(id, { id, kind, team, owner, x, y, dir })
+  world.wrecks.set(id, { id, kind, team, owner, set, x, y, dir })
 }
 
 /** Whether it's in the way. Sites and flat things aren't. */
@@ -902,8 +908,8 @@ function fresh(world: World, at: Point, health: number): OnMap {
 export const footprint = (map: GameMap, building: { kind: BuildingKind; x: number; y: number }): Area => areaOf(map, building.kind, building)
 
 export function remember(world: World, team: Team, building: Building): void {
-  const { id, kind, team: theirs, x, y, dir } = building
-  team.remembered.set(id, { id, shape: 'building', kind, team: theirs, x, y, dir, built: isBuilt(building), ...lookOf(world, building) })
+  const { id, kind, team: theirs, set, x, y, dir } = building
+  team.remembered.set(id, { id, shape: 'building', kind, team: theirs, set, x, y, dir, built: isBuilt(building), ...lookOf(world, building) })
 }
 
 /** After what's solid changes. */

@@ -116,7 +116,7 @@ export const armyAbilities: Scenarios = {
     same('pairs', steps.flatMap(({ points, options }) => (options.some(({ id }) => id in ARMY_ABILITIES) ? [[points, ...options.map(({ id }) => id)]] : [])),
       [[1, 'skyward', 'patchUp'], [1, 'standFast', 'markTarget'], [2, 'volley', 'breakthrough']])
     same('today’s', stepsOf('champion', 'army').flatMap(({ options }) => options).filter(({ id }) => id in ARMY_ABILITIES), [])
-    same('without Roles', whyNotBuy('champion', ['drill', 'giants'], 9, 'skyward', null), 'Shields skyward is only in a 3v3 with Roles')
+    same('without Roles', whyNotBuy('champion', ['drill'], 9, 'skyward', null), 'Shields skyward is only in a 3v3 with Roles')
     same('today’s next Step is as it was', whyNotBuy('champion', ['drill', 'giants'], 9, 'outriders', null), null)
   },
 

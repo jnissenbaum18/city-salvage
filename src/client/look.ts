@@ -52,7 +52,7 @@ export function ownerLook(view: View, side: Side, owner: number | null): Look {
 export const ITEM_COLOR: Record<Item, string> = {
   rock: '#8d8f96', wood: '#8a5a2e', ore: '#b5603c', coal: '#23262e',
   stone: '#dfe3ea', planks: '#e9b872', iron: '#8f9aa8', steel: '#7fb0d8', gears: '#c9a24a', weapons: '#e4e9f2', plates: '#6f8fd0', parts: '#a8764a',
-  arrow: '#f4f1e4', shell: '#4a4f5a', wall: '#b8b3a4',
+  bolt: '#f4f1e4', shell: '#4a4f5a', wall: '#b8b3a4',
 }
 /** Nodes on the minimap. */
 export const NODE_COLOR: Record<MapNode['kind'], string> = { gold: '#ffd23f', rock: '#c9c6bb', forest: '#2f6b2f', iron: '#d07a50', coal: '#20232b' }
@@ -61,9 +61,8 @@ export const BRANCH_COLOR: Record<Branch, string> = { hero: '#ff9d5c', army: '#f
 /** How tall each is drawn, for health bars and clicking. */
 const TALL: Partial<Record<string, number>> = {
   champion: 60, bulwark: 50, longshot: 50, mender: 50, tinker: 46, turret: 26, mortar: 46, grunt: 28, builder: 24, beast: 30, brute: 50, giant: 52, archer: 30, outrider: 40, shieldbearer: 36, healer: 34, catapult: 44, trebuchet: 74, bigMonster: 100, minion: 24, littleBoss: 70,
-  core: 112, tower: 66, archerTower: 86, goldMine: 48, barracks: 68, house: 46, wall: 26, quarry: 56, lumberCamp: 46, masonry: 56, sawmill: 52,
-  fletcher: 52, steelworks: 62, storage: 40, forge: 58, belt: 6, splitter: 10, underpass: 8,
-  ironMine: 58, coalPit: 50, smelter: 68, gearworks: 54, shellworks: 54, weaponsmith: 72, armorer: 76, siegeWorks: 74, cannonTower: 74,
+  core: 112, tower: 66, ballistaTower: 86, collector: 58, refiner: 66, fabricator: 76, house: 46, wall: 26, cannonTower: 74,
+  miniCore: 62, forge: 58, belt: 6, splitter: 10, underpass: 8,
 }
 export const heightOf = (kind: Kind): number => TALL[kind] ?? 30
 

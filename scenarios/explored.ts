@@ -1,5 +1,6 @@
 // The black map (ADR 0010): what lies on ground nobody on a Team has seen is told to none of them, whatever they try.
 
+import { TUNING } from '../src/sim/content/tuning.ts'
 import { distance, TEAMS, ticks, type PlayerId, type Point, type TeamId } from '../src/sim/basics.ts'
 import { withComputers } from '../src/ai/computers.ts'
 import { placesAlong } from '../src/client/line-drawing.ts'
@@ -61,7 +62,8 @@ export const explored: Scenarios = {
     }
   },
 
-  'and it is enough: the vein at home is whole, with somewhere for a first Gold Mine and wood': () => {
+  'and it is enough: the vein at home is whole, with somewhere for a first Collector and wood': () => {
+    const { reach } = TUNING.factory
     for (let seed = 0; seed < 120; seed++) {
       const setup = teamsOf(SIZES[seed % SIZES.length]!)
       const world = createWorld(seed, setup)
@@ -70,7 +72,7 @@ export const explored: Scenarios = {
         const id = setup.findIndex((player) => player.team === team) as PlayerId
         const known = knownFrom(match.view(id), match.mapFor(id))
         for (const kind of ['gold', 'forest'] as const) check(`map ${seed}, Team ${team}: ${kind}`, known.map.nodes.some((node) => node.kind === kind))
-        check(`map ${seed}, Team ${team}: a Gold Mine can go down`, known.map.nodes.some((node) => whyNotPlace(known.site(), 'goldMine', node) === null))
+        check(`map ${seed}, Team ${team}: a Collector for gold can go down`, known.map.nodes.some((node) => node.kind === 'gold' && tilesOf({ x: node.x - 2 - reach, y: node.y - 2 - reach, w: node.w + 2 + reach * 2, h: node.h + 2 + reach * 2 }).some((first) => whyNotPlace(known.site(), 'collector', first, 'gold') === null)))
       }
     }
   },
@@ -148,9 +150,9 @@ export const explored: Scenarios = {
     const match = matchFrom(world)
     const player = world.players.get(BLUE)!
     player.gold = 1e6
-    // with a Storage's reach and a Champion out there, the only thing against it is the dark
+    // with a Mini-Core's reach and a Champion out there, the only thing against it is the dark
     const known = knownFrom(match.view(BLUE), match.mapFor(BLUE))
-    const site = { ...known.site(), teamLevel: 4, storages: Array.from({ length: 12 }, (_, i) => ({ x: 200 + i * 250, y: 1000 })), hands: [{ x: 1600, y: 1000 }] }
+    const site = { ...known.site(), teamLevel: 4, miniCores: Array.from({ length: 12 }, (_, i) => ({ x: 200 + i * 250, y: 1000 })), hands: [{ x: 1600, y: 1000 }] }
     const said = new Set<string | null>()
     for (let y = 0; y < world.map.height - 4; y++) {
       for (let x = 0; x < world.map.width - 4; x++) {
@@ -173,7 +175,7 @@ export const explored: Scenarios = {
       const heard: unknown[] = []
       world.players.get(BLUE)!.gold = 5000
       for (let x = 36; x < 43; x++) {
-        for (const kind of ['house', 'tower', 'goldMine', 'storage'] as const) {
+        for (const kind of ['house', 'tower', 'collector', 'miniCore'] as const) {
           match.send(BLUE, { type: 'build', kind, first: { x, y: 24 }, dir: 0 })
           match.tick()
           heard.push(match.view(BLUE).told)

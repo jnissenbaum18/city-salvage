@@ -1,7 +1,7 @@
 // A bare map to build on, for the economy's scenarios.
 
 import { ticks, type PlayerId, type TeamId } from '../src/sim/basics.ts'
-import type { BuildingKind } from '../src/sim/content/kinds.ts'
+import { makerOf, PRODUCTS, type BuildingKind, type Product } from '../src/sim/content/kinds.ts'
 import type { NodeKind } from '../src/sim/content/map.ts'
 import type { TalentId } from '../src/sim/content/talents.ts'
 import { matchFrom, type Match } from '../src/sim/match.ts'
@@ -37,15 +37,22 @@ export function yard(setup: PlayerSetup[] = [person(0), person(1)]) {
     match,
     player,
     spot,
-    /** Standing, finished, for free. */
-    stand(kind: BuildingKind, first: Tile, dir: Dir = 0, owner = 0): Building {
-      const building = addBuilding(world, kind, player(owner).team, owner as PlayerId, centreOf(world.map, kind, first), { dir })
+    /** Standing, finished, for free. By what it makes, it's the building for that, set to it. */
+    stand(what: BuildingKind | Product, first: Tile, dir: Dir = 0, owner = 0): Building {
+      const set = PRODUCTS.find((made) => made === what) ?? null
+      const kind = set ? makerOf(set)! : (what as BuildingKind)
+      const building = addBuilding(world, kind, player(owner).team, owner as PlayerId, centreOf(world.map, kind, first), { dir, set })
       tickVision(world)
       return building
     },
     node(kind: NodeKind, first: Tile, w = 4, h = 3, contested = false): void {
       world.map.rocks = [] // so that the map is surveyed again
       world.map.nodes.push({ kind, contested, ...first, w, h })
+    },
+    /** Everything an Engineer's talents open. */
+    openAll(owner = 0): void {
+      player(owner).picks.push('woodAndStone', 'ironAndWeapons', 'steelAndShells', 'siege')
+      tickVision(world)
     },
     learn(owner: number, ...talents: TalentId[]): void {
       player(owner).picks.push(...talents)

@@ -87,7 +87,7 @@ export const heroes: Scenarios = {
           const foe = it.add('brute', 1, 60)
           const friend = it.add('grunt', 0, 50, 30)
           friend.health = 20
-          const house = it.stand('quarry', { x: MID.x + 1, y: MID.y + 1 })
+          const house = it.stand('rock', { x: MID.x + 1, y: MID.y + 1 })
           house.health = 50
           const before = JSON.stringify([it.me.x, foe.x, foe.health, foe.slowUntil, foe.stunUntil, foe.tauntUntil, friend.health, it.me.cryUntil, it.me.rageUntil, it.me.barrier, it.me.domeUntil, friend.cryUntil, house.health, house.overclockUntil, it.world.entities.size])
           const kind = it.player().abilities[slot]!
@@ -330,21 +330,21 @@ export const heroes: Scenarios = {
 
   'Repair pulse mends buildings, and Overclock hurries machines': () => {
     const it = arena('tinker', 'overclock')
-    const quarry = it.stand('quarry', { x: MID.x + 1, y: MID.y + 1 })
-    quarry.health = 100
+    const collector = it.stand('rock', { x: MID.x + 1, y: MID.y + 1 })
+    collector.health = 100
     it.cast('w', 0)
-    near('mended', quarry.health, 100 + quarry.maxHealth * 0.2, 1e-6)
+    near('mended', collector.health, 100 + collector.maxHealth * 0.2, 1e-6)
     it.cast('e', 0)
     it.run(2.1 / 1.6 + 0.1)
-    same('made sooner', quarry.ready, 1)
+    same('made sooner', collector.ready, 1)
   },
 
   'Foreman hurries machines nearby, and Field engineer builds three times as fast': () => {
     const it = arena('tinker', 'foreman', 'fieldEngineer')
-    const quarry = it.stand('quarry', { x: MID.x + 1, y: MID.y + 1 })
+    const collector = it.stand('rock', { x: MID.x + 1, y: MID.y + 1 })
     it.run(2.1 / 1.3 + 0.1)
-    same('made sooner', quarry.ready, 1)
-    const site = it.stand('barracks', { x: MID.x - 3, y: MID.y + 1 })
+    same('made sooner', collector.ready, 1)
+    const site = it.stand('miniCore', { x: MID.x - 3, y: MID.y + 1 })
     site.built = 0
     it.ask({ type: 'work', target: site.id })
     it.run(4.5)

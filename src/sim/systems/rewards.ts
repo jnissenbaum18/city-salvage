@@ -5,7 +5,7 @@
 
 import { distance, ticks, type PlayerId, type Point, type TeamId } from '../basics.ts'
 import { GOODS, isGood, type Good } from '../content/items.ts'
-import { buildingOf, kindOf } from '../content/kinds.ts'
+import { buildingOf, kindOf, recipeOf } from '../content/kinds.ts'
 import { LORD } from '../content/lord.ts'
 import { TUNING } from '../content/tuning.ts'
 import { toNextLevel } from '../shared/levels.ts'
@@ -70,7 +70,7 @@ export function rewardMade(world: World, owner: PlayerId, items: number): void {
   giveXp(world, player.team, owner, TUNING.xp.eachItem * items)
 }
 
-/** A Gold Mine's cycle. Its gold isn't the split: the owner has it in full, and each teammate half. */
+/** A Collector's cycle on gold. Its gold isn't the split: the owner has it in full, and each teammate half. */
 export function rewardMined(world: World, owner: PlayerId): void {
   const miner = world.players.get(owner)!
   const rules = TUNING.income.mine
@@ -156,7 +156,7 @@ export function rewardLoot(world: World, victim: Entity, killer: Hit): void {
   const team = world.teams[killer.team]
   bringHome(world, team, { stone: TUNING.loot, planks: TUNING.loot })
   if (!hasSpoils(world, killer.player)) return
-  const made = buildingOf(victim.kind).makes?.item
+  const made = recipeOf(victim)?.item
   if (made === undefined || !isGood(made)) return
   const got = bringHome(world, team, { [made]: TUNING.spoils.building.made })
   if (got) tellPlayer(world, killer.player, `Spoils: ${got}`, false)

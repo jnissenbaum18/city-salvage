@@ -1,7 +1,8 @@
 // What may be built where, who builds it, and taking it down.
 
 import { ticks } from '../src/sim/basics.ts'
-import { BUILDABLE, buildingOf, type BuildingKind } from '../src/sim/content/kinds.ts'
+import { BUILDABLE, buildingOf, type BuildingKind, collectedFrom } from '../src/sim/content/kinds.ts'
+import { talentOf } from '../src/sim/content/talents.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { canStand } from '../src/sim/map/terrain.ts'
 import { whyNotPlace } from '../src/sim/shared/placement.ts'
@@ -20,35 +21,34 @@ export const building: Scenarios = {
     const it = yard()
     const first = it.spot(2, 1)
     it.node('forest', first)
-    it.learn(0, 'bigCrew')
+    it.openAll(0)
     for (const kind of BUILDABLE) check(kind, whyNotPlace(siteFor(it.world, it.player()), kind, first) !== null)
-    same('told', place(it, 'belt', 2, 1), ['Nothing can be built on a forest'])
+    same('told', place(it, 'belt', 2, 1), ['Nothing can be built on a forest. A Collector goes beside it'])
   },
 
-  'a Lumber Camp goes beside a forest': () => {
-    const it = yard()
-    it.node('forest', it.spot(2, 1))
-    it.learn(0, 'bigCrew')
-    same('beside', place(it, 'lumberCamp', 0, 1), [])
-    check('away', place(it, 'lumberCamp', 1, 6).length > 0)
+  'nothing goes on gold, rock, iron or coal, and a Collector goes near it': () => {
+    for (const kind of ['gold', 'rock', 'iron', 'coal', 'forest'] as const) {
+      const it = yard()
+      it.node(kind, it.spot(4, 1), 2, 2)
+      it.openAll(0)
+      for (const on of ['house', 'belt', 'collector'] as const) check(`no ${on} on ${kind}`, place(it, on, 4, 1).length > 0)
+      same(`beside ${kind}`, place(it, 'collector', 2, 1), [])
+      same('it collects it', it.at(it.spot(2, 1))?.set, collectedFrom(kind))
+    }
   },
 
-  'only a Gold Mine goes on a vein, and only a Quarry on rock': () => {
+  'a Collector reaches so far, and no further': () => {
     const it = yard()
-    it.node('gold', it.spot(1, 0), 2, 2)
-    it.node('rock', it.spot(4, 0))
-    it.learn(0, 'bigCrew')
-    check('no House on gold', place(it, 'house', 1, 0).length > 0)
-    check('no Belt on rock', place(it, 'belt', 4, 0).length > 0)
-    check('no Quarry on gold', place(it, 'quarry', 1, 0).length > 0)
-    same('a Gold Mine', place(it, 'goldMine', 1, 0), [])
-    same('a Quarry', place(it, 'quarry', 4, 0), [])
+    const { reach } = TUNING.factory
+    it.node('gold', it.spot(3 + reach, 0), 2, 2)
+    same('too far', place(it, 'collector', 0, 0), [`Not within ${reach} tiles of anything to collect`])
+    same('in reach', place(it, 'collector', 1, 0), [])
   },
 
   'buildings only go on free tiles': () => {
     const it = yard()
     it.stand('house', it.spot(1, 1))
-    same('taken', place(it, 'barracks', 1, 1), ['The House is in the way'])
+    same('taken', place(it, 'tower', 1, 1), ['The House is in the way'])
   },
 
   'building needs sight of every tile': () => {
@@ -78,9 +78,9 @@ export const building: Scenarios = {
     check('too far', place(it, 'house', 14, 1)[0]?.startsWith('Too far') === true)
   },
 
-  'Storage stretches the build area': () => {
+  'Mini-Core stretches the build area': () => {
     const it = yard()
-    it.stand('storage', it.spot(10, 1))
+    it.stand('miniCore', it.spot(10, 1))
     same('beside it', place(it, 'house', 14, 1), [])
   },
 
@@ -88,10 +88,11 @@ export const building: Scenarios = {
     const it = yard()
     const node = { x: MID.x - 2, y: MID.y }
     it.node('gold', node, 2, 2, true)
+    const beside = { x: node.x, y: node.y + 2 }
     for (const id of [0, 1]) {
-      put(champion(it.world, id), centreOf(it.world.map, 'goldMine', node))
+      put(champion(it.world, id), centreOf(it.world.map, 'collector', beside))
       tickVision(it.world)
-      same(`Team ${id}`, whyNotPlace(siteFor(it.world, it.player(id)), 'goldMine', node), null)
+      same(`Team ${id}`, whyNotPlace(siteFor(it.world, it.player(id)), 'collector', beside), null)
     }
   },
 
@@ -106,12 +107,13 @@ export const building: Scenarios = {
     check('not a House', whyNotPlace(siteFor(it.world, it.player()), 'house', far) !== null)
   },
 
-  'factory buildings need the first Engineer talent': () => {
+  'each building needs its own Engineer talent, and the plain ones need none': () => {
     const it = yard()
     for (const kind of BUILDABLE) {
-      if (buildingOf(kind).needs !== 'engineer') continue
-      same(kind, place(it, kind, 1, 1), ['Needs the first Engineer talent (Tab)'])
+      const { needs } = buildingOf(kind)
+      if (needs) same(kind, place(it, kind, 1, 1), [`Needs the ${talentOf(needs).talent.name} talent (Tab)`])
     }
+    same('from the start', BUILDABLE.filter((kind) => !buildingOf(kind).needs), ['tower', 'collector', 'house', 'wall', 'belt'])
   },
 
   'with no Builders the Champion builds it': () => {
@@ -126,6 +128,7 @@ export const building: Scenarios = {
 
   'Builders find the work by themselves': () => {
     const it = yard()
+    it.learn(0, 'woodAndStone')
     it.ask({ type: 'talent', talent: 'bigCrew' })
     place(it, 'house', 1, 1)
     same('the Champion is free', champion(it.world, 0).task.do, 'idle')
@@ -135,6 +138,7 @@ export const building: Scenarios = {
 
   'Builders mend what was hurt': () => {
     const it = yard()
+    it.learn(0, 'woodAndStone')
     it.ask({ type: 'talent', talent: 'thrifty' })
     const tower = it.stand('tower', it.spot(1, 1))
     tower.readyAt = Infinity
@@ -222,7 +226,7 @@ export const building: Scenarios = {
 
   'a few lines a tick from one Player, and no more': () => {
     const it = yard()
-    it.learn(0, 'bigCrew')
+    it.openAll(0)
     it.player().gold = 999
     for (let i = 0; i < 8; i++) it.match.send(it.player().id, { type: 'line', kind: 'belt', path: [it.spot(1, i - 3)], turn: null })
     it.match.tick()
