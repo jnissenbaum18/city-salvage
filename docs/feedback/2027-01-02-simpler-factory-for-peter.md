@@ -1,6 +1,29 @@
-# The simpler factory, for Peter to look at (James, 1 Jan)
+# The simpler factory, for Peter to review (2 Jan)
 
-*Written by Claude for James. It's on the branch `simpler-factory`, not in `main`. James wants you to see it before it goes in, because it replaces some things you two had agreed.*
+**The Engineer's side is now much simpler: no Barracks, three machines in place of fifteen buildings, and your mini-Cores are in.** It's all on the branch `simpler-factory`. James wants your review before it goes into `main`, because it replaces some things you two had agreed and moves the Army abilities you designed.
+
+*Written by Claude for James.*
+
+## How to play it
+
+1. `git fetch`, `git switch simpler-factory`, `npm ci`, `npm start`, then open http://localhost:8080.
+2. In the Lobby press **3v3 Roles** and pick the Engineer. Computer players fill the other seats.
+3. Press G and click beside a gold vein for a Collector. Press N for a Refiner, then click it and pick what it makes.
+4. To jump ahead: Esc, Menu, Dev mode. Talents, All gives you every talent, and Late match sets up both bases twenty minutes in.
+
+## What James would like from you
+
+- **Is no Barracks all right?** You both agreed on 29 Dec that they would add training and need goods by Belt. Mini-Cores do that job now, and pay from Team storage.
+- **Are the Army's abilities all right one row earlier?** They're your design. Nothing else about them changed.
+- **Are three machines enough?** They should be easier to learn. Is there still enough to do as the Engineer?
+- **Anything under Claude's choices** that you'd do differently.
+
+## What to know before you play
+
+- **Neither of you has played this yet.** It has only been played by computer players and checked by scenarios.
+- **Without Roles it starts slower.** The first Engineer talent brings no Builders any more, so your Champion builds alone at first. Computer players often got their stone going up to a minute later.
+- **Computer players are about as good as before.** Three against one won 14 of 16 test matches, and 15 of 16 on `main`.
+- **Not changed:** how strong Towers are, prices of Units, income, the maps, and everything about the Hero but where they come back.
 
 ## What changes what you agreed
 
@@ -49,4 +72,4 @@
 - With Roles you can have every talent of a row, as before. One of each row is 9 points, and everything 16 of your 20.
 - **Strong walls, Frost towers** went from 2 points to 1, and so did what Steelworks gave. All of a row's talents do what they did.
 - **Bolts** for the Ballista Tower is Claude's name, since it no longer shoots arrows.
-- Without Roles the first row brings no Builder now, so your Champion builds until the second row, or until you train one.
+- Without Roles the first row brings no Builder now, so your Champion builds until the second row, or until you train one. With Roles the Engineer starts with two, as before.
