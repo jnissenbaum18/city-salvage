@@ -13,7 +13,7 @@ import type { HeroKind } from './content/heroes.ts'
 import type { CombatTest } from './content/combat-test.ts'
 import type { FormationKind } from './content/formations.ts'
 import { eachGood, GOODS, type Counts, type Good, type Item } from './content/items.ts'
-import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Cost, type Kind } from './content/kinds.ts'
+import { bodyOf, buildingOf, kindOf, type BodyKind, type BuildingKind, type Cost, type Kind, type Product } from './content/kinds.ts'
 import type { GearId, GearWait, Held } from './content/gear.ts'
 import type { FindHolds } from './content/finds.ts'
 import type { RelicKind } from './content/relics.ts'
@@ -59,6 +59,8 @@ export type Seen = {
   /** How it looks: shared/looks.ts. */
   tier: number
   marks: number
+  /** Buildings that can be set to something only: what they make or collect. */
+  set?: Product | null
   /** Your own Units only: told to Hold. */
   holding?: boolean
   /** Your own bodies only: the way the rows it was last sent in face. */
@@ -129,7 +131,7 @@ export type PublicPlayer = {
 }
 
 /** An enemy building out of sight, as last seen: no health. */
-export type KnownBuilding = { id: EntityId; kind: BuildingKind; team: TeamId; x: number; y: number; dir: Dir; built: boolean; tier: number; marks: number }
+export type KnownBuilding = { id: EntityId; kind: BuildingKind; team: TeamId; x: number; y: number; dir: Dir; set?: Product | null; built: boolean; tier: number; marks: number }
 
 /** Only told once it's over, when nothing is left to hide. */
 export type Result = {
@@ -138,7 +140,7 @@ export type Result = {
 }
 
 /** Your Team's Wreckage, and any other in sight. */
-export type SeenWreck = { id: EntityId; kind: BuildingKind; team: TeamId; x: number; y: number; dir: Dir }
+export type SeenWreck = { id: EntityId; kind: BuildingKind; team: TeamId; x: number; y: number; dir: Dir; set?: Product | null }
 
 /** What a teammate asks for, or you do. Only your own Team's. */
 export type SeenRequest = {
@@ -271,8 +273,8 @@ export function viewFor(world: World, id: PlayerId): View {
   const remembered: KnownBuilding[] = []
   for (const seen of team.remembered.values()) {
     if (canSee(map, team, seen)) continue
-    const { kind, dir, built, tier, marks } = seen
-    remembered.push({ id: seen.id, kind, team: seen.team, ...rounded(seen), dir, built, tier, marks })
+    const { kind, dir, set, built, tier, marks } = seen
+    remembered.push({ id: seen.id, kind, team: seen.team, ...rounded(seen), dir, ...(buildingOf(kind).sets ? { set } : {}), built, tier, marks })
   }
   remembered.sort((a, b) => a.id - b.id)
 
@@ -283,7 +285,7 @@ export function viewFor(world: World, id: PlayerId): View {
   const wrecks: SeenWreck[] = []
   for (const wreck of world.wrecks.values()) {
     if (wreck.team !== team.id && !canSee(map, team, { ...wreck, shape: 'building' })) continue
-    wrecks.push({ id: wreck.id, kind: wreck.kind, team: wreck.team, ...rounded(wreck), dir: wreck.dir })
+    wrecks.push({ id: wreck.id, kind: wreck.kind, team: wreck.team, ...rounded(wreck), dir: wreck.dir, ...(buildingOf(wreck.kind).sets ? { set: wreck.set } : {}) })
   }
   wrecks.sort((a, b) => a.id - b.id)
 
@@ -466,6 +468,7 @@ function asSeen(world: World, entity: Entity, to: Team, viewer: PlayerId, levels
     return seen
   }
   seen.dir = entity.dir
+  if (buildingOf(entity.kind).sets) seen.set = entity.set
   seen.built = Math.floor(entity.built * 20) / 20
   if (entity.kind === 'underpass') {
     seen.crossing = []

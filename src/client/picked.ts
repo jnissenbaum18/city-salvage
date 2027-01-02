@@ -6,26 +6,26 @@ import { TICKS_PER_SECOND, type PlayerId } from '../sim/basics.ts'
 import { CAMPS, GATE_GUARDS } from '../sim/content/camps.ts'
 import { HERO } from '../sim/content/heroes.ts'
 import { isGood, ITEM_NAMES } from '../sim/content/items.ts'
-import { buildingOf, kindOf, type BuildingKind, type Kind } from '../sim/content/kinds.ts'
+import { buildingOf, kindOf, type BuildingKind, type Kind, collectedFrom, recipeOf, type Product } from '../sim/content/kinds.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
 import { whyNotAsk } from '../sim/shared/requests.ts'
 import { inWordsOf, mayDo } from '../sim/shared/roles.ts'
-import { whyLocked } from '../sim/shared/talents.ts'
+import { whyNotMake } from '../sim/shared/talents.ts'
 import { addPrice, priced, priceOf, repairPrice, type Price } from '../sim/shared/prices.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Seen, View } from '../sim/view.ts'
 import type { Bags } from './bags.ts'
-import { queueOf, usedBy } from './commands.ts'
+import { queueOf, usedBy, paceText, productName, setupOf } from './commands.ts'
 import type { Controls } from './controls.ts'
 import { bossName } from './boss-marks.ts'
 import { boostRow, matchupRow, numberRow, payFor, payForCamp, pictureOf } from './detail-rows.ts'
 import { MINION } from '../sim/content/lord.ts'
-import { BARRIER_SAYS, GROUND_NAMES, LAIR_SAYS, guardsSay, guardsWorth, isCamp, mayRemove, removes, userOf, whyItStays, type Spot } from './details.ts'
+import { BARRIER_SAYS, GROUND_NAMES, LAIR_SAYS, guardsSay, guardsWorth, isCamp, mayRemove, removes, whyItStays, type Spot, whyNotSetHere } from './details.ts'
 import { button, createPanel, el, find, type Child } from './dom.ts'
 import { bodyRole, ownerLook, sideLook } from './look.ts'
 import { isBarrier } from '../sim/shared/land.ts'
-import { capital, costRow, itemIcon, meter, picture, sign, tile } from './pieces.ts'
+import { capital, costRow, itemIcon, meter, picture, sign, tile, productIcon, recipeRow } from './pieces.ts'
 import { carriedRow } from './gear-pictures.ts'
 import { flagPicture, flagSays } from './flag-marks.ts'
 import { areaCentre } from '../sim/map/shape.ts'
@@ -48,7 +48,7 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
   function wreckage({ view, me }: Known, wrecks: Known['view']['wrecks']): Child[] {
     const ours = wrecks.filter((wreck) => wreck.team === view.you.team)
     const first = wrecks[0]!
-    const face = tile('face wreck', null, picture(buildingPicture(first.kind, sideLook(first.team))), wrecks.length > 1 && el('b', 'count', String(wrecks.length)))
+    const face = tile('face wreck', null, picture(buildingPicture(first.kind, sideLook(first.team), first.set ?? undefined)), wrecks.length > 1 && el('b', 'count', String(wrecks.length)))
     const name = wrecks.length === 1 ? `Wreckage: ${buildingOf(first.kind).name}` : `${wrecks.length} pieces of Wreckage`
     tipped(face, name, () => [ours.length > 0 && el('span', '', mayDo(me.role, 'repair') ? 'Repair it, or clear it away' : 'Your Engineer can repair it, or clear it away')])
     if (!ours.length) return [face]
@@ -104,8 +104,9 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
   }
 
   /** With Roles: some more of what a teammate's machine makes, from whoever runs it. */
-  function askMore({ view, me }: Known, { kind, team, built = 1 }: Seen): HTMLElement | null {
-    const item = kindOf(kind).shape === 'building' && team === view.you.team && built >= 1 ? buildingOf(kind as BuildingKind).makes?.item : undefined
+  function askMore({ view, me }: Known, it: Seen): HTMLElement | null {
+    const { kind, team, built = 1 } = it
+    const item = kindOf(kind).shape === 'building' && team === view.you.team && built >= 1 ? recipeOf(setupOf(it))?.item : undefined
     if (me.role === null || !item || !isGood(item) || whyNotAsk(view.players, me, item)) return null
     const { goods } = TUNING.requests.some
     return tipped(button('request', () => controls.askFor(item, goods, null), sign('shout')), `Ask your Team for ${goods} ${ITEM_NAMES[item]}`)
@@ -138,19 +139,43 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
     }
     if (is === 'lair') return [el('div', 'row', tipped(tile('face', null, pictureOf(MINION, sideLook(null))), GROUND_NAMES.lair, () => LAIR_SAYS.map((line) => el('span', '', line))))]
     if (isBarrier(is)) return [el('div', 'row', tipped(tile('face', null, sign(BARRIER_SIGN[is])), GROUND_NAMES[is], () => [el('span', '', BARRIER_SAYS[is])]))]
-    const { kind, item } = userOf(is)
-    const { name, makes, about } = buildingOf(kind)
+    const kind = 'collector'
+    const gets = collectedFrom(is)
+    const item = gets === 'gold' ? null : gets
+    const { name, about } = buildingOf(kind)
     const contested = view.land.find((it) => it.tile === at)?.contested === true
-    const face = tipped(tile('face', null, item ? itemIcon(item) : el('i', 'coin')), GROUND_NAMES[is], () => [
+    const face = tipped(tile('face', null, productIcon(gets)), GROUND_NAMES[is], () => [
       el('span', '', 'It never runs out'),
       contested && el('span', '', 'Either Team can build beside it, with no base there'),
       item && el('span', '', `For: ${usedBy(item).join(', ')}`),
     ])
-    const user = tile('', removes(view) ? () => controls.startPlace(kind) : null, pictureOf(kind, look))
-    tipped(user, name, () => [costRow(priceOf(me.picks, kind), { gold: view.you.gold, goods: view.base }), el('span', '', inWordsOf(me.role, about ?? '')), problem(whyLocked(me.picks, kind)), removes(view) && doing('Click to place one')])
-    const made = item && makes ? tipped(tile('small-item', null, itemIcon(item)), capital(ITEM_NAMES[item]), () => [el('span', '', `${makes.amount} every ${makes.seconds}s`)])
-      : tipped(tile('small-item', null, el('i', 'coin')), 'Gold', () => [el('span', '', `${TUNING.income.mine.gold} every ${TUNING.income.mine.seconds}s, and half for each teammate`)])
+    const user = tile('', removes(view) ? () => controls.startPlace(kind, gets) : null, picture(buildingPicture(kind, look, gets)))
+    tipped(user, name, () => [costRow(priceOf(me.picks, kind), { gold: view.you.gold, goods: view.base }), el('span', '', inWordsOf(me.role, about ?? '')), problem(whyNotMake(me.picks, gets)), removes(view) && doing('Click to place one')])
+    const made = tipped(tile('small-item', null, productIcon(gets)), capital(productName(gets)), () => [el('span', '', paceText(gets))])
     return [el('div', 'row uses', face, sign('reach'), user, sign('reach'), made, tipped(el('span', 'endless', '∞'), 'It never runs out'))]
+  }
+
+  /** What it can make or collect, one at a time, for its owner to pick. Anyone else sees the one it's on. */
+  function picker(known: Known, entity: Seen): Child {
+    const { view, me } = known
+    const { sets } = buildingOf(entity.kind as BuildingKind)
+    if (!sets || entity.team !== view.you.team) return null
+    const now = entity.set ?? null
+    const about = (made: Product): Child[] => {
+      const next = made === 'gold' ? [] : usedBy(made)
+      return [recipeRow(made), el('span', 'plain', paceText(made)), next.length > 0 && el('span', '', `For: ${next.join(', ')}`)]
+    }
+    if (entity.owner !== view.you.player || !mayDo(me.role, 'set'))
+      return now && el('div', 'picker', tipped(tile('on', null, productIcon(now)), capital(productName(now)), () => about(now)))
+    return el('div', 'picker', ...sets.map((made) => {
+      const on = made === now
+      const locked = whyNotMake(me.picks, made)
+      const why = on ? null : locked ?? whyNotSetHere(known, entity, made)
+      // the server says why not, if it's clicked all the same
+      const button = tile(on ? 'on' : locked ? 'locked' : why ? 'lacks' : '', on ? null : () => send({ type: 'set', target: entity.id, make: made }), productIcon(made))
+      button.dataset['set'] = made
+      return tipped(button, capital(productName(made)), () => [problem(why), ...about(made), !on && !why && doing(entity.kind === 'collector' ? 'Click to collect this' : 'Click to make this')])
+    }))
   }
 
   function one(known: Known, entity: Seen): Child[] {
@@ -174,6 +199,7 @@ export function createPicked({ controls, selection, bags, send }: Uses) {
     return [
       el('div', 'row', el('div', 'who-is', face, bar), numberRow(known, entity), entity.team !== view.you.team && payFor(view, entity.kind, entity.times?.xp),
         wrong && tipped(tile('alert small', null, sign('bang')), wrong.why, () => [el('span', '', 'It has stopped until then')]), removeButton(known, entity), askMore(known, entity)),
+      stats.shape === 'building' ? picker(known, entity) : null,
       going ? null : bags.contents(entity, known, wrong),
       // what only stands there has it in its health's tooltip
       stats.shape === 'body' || stats.attack ? boostRow(known, entity) : null,

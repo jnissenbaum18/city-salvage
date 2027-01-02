@@ -8,7 +8,7 @@ import { createSelection } from '../src/client/selection.ts'
 import { parseToServer } from '../src/protocol.ts'
 import { distance, ticks, type PlayerId, type Point } from '../src/sim/basics.ts'
 import { GOODS } from '../src/sim/content/items.ts'
-import { buildingOf, makerOf } from '../src/sim/content/kinds.ts'
+import { buildingOf, makerOf, recipeFor } from '../src/sim/content/kinds.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import type { Order } from '../src/sim/orders.ts'
@@ -477,12 +477,12 @@ export const requests: Scenarios = {
     const known = it.known(ANNA)
     const request = shownRequests(known)[0]!
     same('who', askText(known, request, request.asks[0]!), 'Peter needs 15 iron for Guard Plate')
-    same('what makes it', makesText('iron'), 'A Smelter makes it from iron ore and coal')
-    same('nothing yet', haveText(known, 'iron'), 'Your Team has none. Still to build: an Iron Mine, a Coal Pit and a Smelter')
-    it.stand('coalPit', it.spot(1, 4))
-    it.stand('ironMine', it.spot(5, 4))
-    same('a Smelter', haveText(it.known(ANNA), 'iron'), 'Your Team has none. Still to build: a Smelter')
-    it.stand('smelter', it.spot(1, 8))
+    same('what makes it', makesText('iron'), 'A Refiner makes it from iron ore and coal')
+    same('nothing yet', haveText(known, 'iron'), 'Nobody in your Team makes it. Still to build: a Collector for iron ore, a Collector for coal and a Refiner for iron')
+    it.stand('coal', it.spot(1, 4))
+    it.stand('ore', it.spot(5, 4))
+    same('a Refiner', haveText(it.known(ANNA), 'iron'), 'Nobody in your Team makes it. Still to build: a Refiner for iron')
+    it.stand('iron', it.spot(1, 8))
     same('all of it', haveText(it.known(ANNA), 'iron'), 'Your Team has 1')
     same('gold', makesText('gold'), null)
   },
@@ -491,8 +491,8 @@ export const requests: Scenarios = {
     for (const good of GOODS) {
       check(good, makesText(good)?.includes(buildingOf(makerOf(good)!).name) === true)
       const chain = stillToBuild(good, () => false)
-      same(`${good}: its maker is last`, chain.at(-1), makerOf(good))
-      check(`${good}: ${chain[0]} needs nothing first`, Object.keys(buildingOf(chain[0]!).makes!.from).length === 0)
+      same(`${good}: its maker is last`, chain.at(-1), good)
+      check(`${good}: ${chain[0]} needs nothing first`, Object.keys(recipeFor(chain[0]!)!.from).length === 0)
       same('and with everything there, nothing', stillToBuild(good, () => true), [])
     }
   },

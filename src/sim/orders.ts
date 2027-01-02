@@ -5,7 +5,7 @@ import type { EntityId, PlayerId, Point, TeamId } from './basics.ts'
 import type { Slot } from './content/abilities.ts'
 import type { GearButton, GearId } from './content/gear.ts'
 import type { FormationKind } from './content/formations.ts'
-import { bodyOf, buildingOf, type BodyKind, type BuildingKind } from './content/kinds.ts'
+import { bodyOf, buildingOf, type BodyKind, type BuildingKind, type Product } from './content/kinds.ts'
 import type { Item } from './content/items.ts'
 import type { SignalKind } from './content/signals.ts'
 import type { TalentId } from './content/talents.ts'
@@ -22,7 +22,7 @@ import type { Dir, Tile } from './shared/tiles.ts'
 import { comeBackAt } from './systems/champions.ts'
 import { cast, moves, pressGear } from './systems/abilities.ts'
 import { castArmy } from './systems/army-abilities.ts'
-import { build, buildLine, clearWreck, needsWork, remove, repair } from './systems/building.ts'
+import { build, buildLine, clearWreck, needsWork, remove, repair, setTo } from './systems/building.ts'
 import { buyTalent, gift, setRally, train, untrain } from './systems/economy.ts'
 import { buildersOf, handsFor, takeOn } from './systems/hands.ts'
 import { make, reachesInto, trade } from './systems/inventory.ts'
@@ -52,11 +52,13 @@ export type Order =
   | { type: 'formation'; formation?: FormationKind; together?: boolean; units: EntityId[] }
   /** An Army player's is done by these Units, or the whole army. */
   | { type: 'cast'; slot: Slot; to: Point; units?: EntityId[] }
-  /** `first` is the first tile of its footprint. */
-  | { type: 'build'; kind: BuildingKind; first: Tile; dir: Dir; units?: EntityId[] }
+  /** `first` is the first tile of its footprint, and `set` what it's to make or collect. A Collector without it takes what's nearest. */
+  | { type: 'build'; kind: BuildingKind; first: Tile; dir: Dir; set?: Product; units?: EntityId[] }
   /** A drag. `turn` is the last Belt's way, if it was turned by hand. */
   | { type: 'line'; kind: BuildingKind; path: Tile[]; turn: Dir | null; units?: EntityId[] }
   | { type: 'remove'; target: EntityId }
+  /** What one of their buildings makes or collects from now on. */
+  | { type: 'set'; target: EntityId; make: Product }
   /** Wreckage, put right. */
   | { type: 'repair'; targets: EntityId[]; units?: EntityId[] }
   | { type: 'clearWreck'; target: EntityId }
@@ -239,7 +241,8 @@ type OtherOrder = Exclude<Order, { type: 'move' | 'attackMove' | 'attack' | 'sto
 /** Returns why it didn't happen, or null. */
 function doOther(world: World, player: Player, order: OtherOrder): string | null {
   switch (order.type) {
-    case 'build': return build(world, player, order.kind, order.first, order.dir, order.units)
+    case 'build': return build(world, player, order.kind, order.first, order.dir, order.units, order.set)
+    case 'set': return setTo(world, player, order.target, order.make)
     case 'line': return buildLine(world, player, order.kind, order.path, order.turn, order.units)
     case 'remove': return remove(world, player, order.target)
     case 'repair': return repair(world, player, order.targets, order.units)

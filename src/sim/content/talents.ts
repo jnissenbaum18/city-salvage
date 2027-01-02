@@ -195,14 +195,14 @@ const SHARED: Readonly<Record<Exclude<Branch, 'hero'>, readonly Step[]>> = {
     ] },
     { points: 1, options: [
       { id: 'fastWorks', name: 'Fast works', about: 'Belts and machines run 60% faster' },
-      { id: 'deepMines', name: 'Deep mines', about: 'Gold Mines pay 80% more gold' },
+      { id: 'deepMines', name: 'Deep mines', about: 'Collectors on gold pay 80% more' },
     ] },
     { points: 2, options: [
       { id: 'strongWalls', name: 'Strong walls', about: 'Towers do 60% more damage and shoot further. Towers and Walls have 50% more health' },
       { id: 'frostTowers', name: 'Frost towers', about: 'Tower shots burst wider and slow everyone they hit' },
     ] },
     { points: 2, options: [
-      { id: 'steelworks', name: 'Steelworks', about: 'Unlocks the Steelworks and the Armorer: steel for the best Gear, and armor plates' },
+      { id: 'steelworks', name: 'Steelworks', about: 'A Refiner can make steel, for the best Gear, and a Fabricator armor plates' },
     ] },
     { points: 3, options: [
       { id: 'masterBuilder', name: 'Master builder', about: '2 more Builders, buildings 30% cheaper, and they repair themselves' },

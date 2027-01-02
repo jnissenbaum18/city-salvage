@@ -1,5 +1,5 @@
 import { distance, TEAMS, ticks, type Area, type PlayerId, type Point } from '../src/sim/basics.ts'
-import { buildingOf } from '../src/sim/content/kinds.ts'
+import { buildingOf, collectedFrom } from '../src/sim/content/kinds.ts'
 import { BIG_FROM, BIG_MAP, MAP, OPEN_MAP, type MapPlan } from '../src/sim/content/map.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { generateMap, touches, turned } from '../src/sim/map/generate.ts'
@@ -161,14 +161,13 @@ export const map: Scenarios = {
         places.add(key(near.find((node) => node.kind === 'rock')!))
         // as a Team would that has seen it all, for the first of each that the plan promises
         const site: Site = {
-          map: m, team: 0, player: 0 as PlayerId, picks: ['bigCrew'], role: null, teamLevel: 1, core, miniCores: [], hands: [],
+          map: m, team: 0, player: 0 as PlayerId, picks: ['bigCrew'], role: null, teamLevel: 1, core, miniCores: [], collectors: [], hands: [],
           explored: () => true, canSee: () => true, standingOn: () => null,
         }
         for (const kind of ['rock', 'iron', 'coal', 'gold'] as const) {
-          const digger = ({ rock: 'quarry', iron: 'ironMine', coal: 'coalPit', gold: 'goldMine' } as const)[kind]
           const reached = near.some((node) => node.kind === kind && miniCoresToward(site, node).some((at) =>
-            tilesOf({ x: node.x - 2, y: node.y - 2, w: node.w + 4, h: node.h + 4 }).some((first) => whyNotPlace({ ...site, miniCores: [at] }, digger, first) === null)))
-          check(`${kind} can be dug`, reached)
+            tilesOf({ x: node.x - 2, y: node.y - 2, w: node.w + 2, h: node.h + 2 }).some((first) => whyNotPlace({ ...site, miniCores: [at] }, 'collector', first, collectedFrom(kind)) === null)))
+          check(`${kind} can be collected`, reached)
         }
       }
       check(`${places.size} places for the rock in 150 maps`, places.size > 75)

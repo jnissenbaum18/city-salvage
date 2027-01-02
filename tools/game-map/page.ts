@@ -6,7 +6,7 @@ import { drawBody } from '../../src/client/body-shapes.ts'
 import { inDetail } from '../../src/client/stamps.ts'
 import { drawBuilding } from '../../src/client/building-shapes.ts'
 import { TEAM_LOOK, ITEM_COLOR } from '../../src/client/look.ts'
-import { bodyOf, buildingOf, kindOf, TRAINABLE, againstKind } from '../../src/sim/content/kinds.ts'
+import { bodyOf, kindOf, makerOf, recipeFor, TRAINABLE, againstKind } from '../../src/sim/content/kinds.ts'
 import { HERO, HEROES } from '../../src/sim/content/heroes.ts'
 import { ABILITIES } from '../../src/sim/content/abilities.ts'
 import { stepsOf, talentOf } from '../../src/sim/content/talents.ts'
@@ -17,18 +17,18 @@ import { priceText } from '../../src/client/commands.ts'
 import { priced } from '../../src/sim/shared/prices.ts'
 import { GAINS, GEAR, SHOP_GEAR } from '../../src/sim/content/gear.ts'
 import { dealFor, ownPrice } from '../../src/sim/shared/shop.ts'
-const pic=(k:any,w=64,h=64)=>{let made='';inDetail(2,()=>{made=paintPic(k,w,h)});return made}
-const paintPic=(k:any,w:number,h:number)=>{const c=document.createElement('canvas');c.width=w*2;c.height=h*2;const g=c.getContext('2d')!;g.scale(2,2)
+const pic=(k:any,w=64,h=64,set:any=null)=>{let made='';inDetail(2,()=>{made=paintPic(k,w,h,set)});return made}
+const paintPic=(k:any,w:number,h:number,set:any)=>{const c=document.createElement('canvas');c.width=w*2;c.height=h*2;const g=c.getContext('2d')!;g.scale(2,2)
  const s=kindOf(k);if(s.shape==='body'){const z=Math.min(1.1,h/72)*(k==='bigMonster'?.6:k==='trebuchet'?.72:1);g.translate(w/2,h-8);g.scale(z,z);drawBody(g,k,TEAM_LOOK[0],1,0,0,0)}
- else{const px=s.size*40,z=Math.min((w-4)/px,(h-4)/(px*.68+ (s.size>1?56:26)));g.translate(w/2,h-3-px*.34*z);g.scale(z,z);drawBuilding(g,{kind:k,look:TEAM_LOOK[0],tier:1,marks:0,dir:0,busy:false},0,0,40,1)}
+ else{const px=s.size*40,z=Math.min((w-4)/px,(h-4)/(px*.68+ (s.size>1?56:26)));g.translate(w/2,h-3-px*.34*z);g.scale(z,z);drawBuilding(g,{kind:k,...(set?{set}:{}),look:TEAM_LOOK[0],tier:1,marks:0,dir:0,busy:false},0,0,40,1)}
  return `<img src="${c.toDataURL()}" width="${w}" height="${h}" alt="">`}
 const cost=(k:any)=>priceText(priced(kindOf(k).cost!))
 const needs=(k:any)=>{const s:any=kindOf(k);return !s.needs?(s.role==='builder'?'First Engineer talent':'Anyone'):s.needs==='engineer'?'First Engineer talent':`${talentOf(s.needs).talent.name} talent`}
 const chip=(i:any)=>`<i class="chip" style="--c:${ITEM_COLOR[i as 'ore']}">${i==='plates'?'plates':ITEM_NAMES[i as 'ore']}</i>`
 // ---- factory map
 const W=190,H=100,X=[0,240,480,735,976],Y=(r:number)=>r*124
-const place:any={lumberCamp:[0,0],quarry:[0,1],ironMine:[0,3],coalPit:[0,4.2],sawmill:[1,0],masonry:[1,1],smelter:[1,3],fletcher:[2,0],weaponsmith:[2,1],steelworks:[2,2],gearworks:[2,3],shellworks:[2,4.2],armorer:[3,2],siegeWorks:[3,3]}
-const from:any={lumberCamp:'Forest',quarry:'Rock',ironMine:'Iron patch',coalPit:'Coal patch'}
+const place:any={wood:[0,0],rock:[0,1],ore:[0,3],coal:[0,4.2],planks:[1,0],stone:[1,1],iron:[1,3],arrow:[2,0],weapons:[2,1],steel:[2,2],gears:[2,3],shell:[2,4.2],plates:[3,2],parts:[3,3]}
+const from:any={wood:'a forest',rock:'rock',ore:'iron',coal:'coal'}
 const uses:[number,string,string][]=[[0,'arrow','<b>Archer Tower</b> ammunition'],[1,'weapons','<b>Giants, Outriders</b>, top Gear'],[2,'plates','<b>Shieldbearers</b>, top Gear'],[3,'parts','<b>Catapults, Trebuchets</b>'],[4.2,'shell','<b>Cannon Tower</b> ammunition']]
 let svg='',cards=''
 const edge=(a:number[],b:number[],item:string,dash=false)=>{const m=(a[0]!+b[0]!)/2;line(`M${a[0]} ${a[1]} C${m} ${a[1]} ${m} ${b[1]} ${b[0]} ${b[1]}`,item,dash)}
@@ -36,12 +36,12 @@ const line=(d:string,item:string,dash=false)=>{if(dash)svg+=`<path d="${d}" stro
 /** round the cards: along a gap between rows, then along a gap between columns */
 const around=(a:number[],gapY:number,gapX:number,b:number[],item:string)=>line(`M${a[0]} ${a[1]} H${a[0]!+18} V${gapY} H${gapX} V${b[1]} H${b[0]}`,item)
 const R0=(k:string)=>{const [c,r]=place[k];return [X[c]!+W,Y(r)+H/2]},L0=(k:string,o=0)=>{const [c,r]=place[k];return [X[c]!,Y(r)+H/2+o]}
-for(const k of Object.keys(place)){const mk=buildingOf(k as any).makes!;const [c,r]=place[k]
- for(const it of ITEMS)if(mk.from[it]){const src=Object.keys(place).find(q=>buildingOf(q as any).makes!.item===it)!;const two=ITEMS.filter(i=>mk.from[i]).length>1;const o=!two?0:it==='planks'||it==='iron'&&k!=='weaponsmith'?-14:14;if(it==='planks'&&place[k][0]===3)around(R0(src),Y(1)-12,X[3]!-24,L0(k,o),it);else if(it==='coal'&&k==='steelworks')around(R0(src),Y(4.2)-12,X[2]!-22,L0(k,o),it);else edge(R0(src),L0(k,o),it)}
- if(k==='smelter')edge(R0('coalPit'),L0('smelter',28),'coal',true)
+for(const k of Object.keys(place)){const mk=recipeFor(k as any)!;const [c,r]=place[k]
+ for(const it of ITEMS)if(mk.from[it]){const src=(it as string);const two=ITEMS.filter(i=>mk.from[i]).length>1;const o=!two?0:it==='planks'||it==='iron'&&k!=='weapons'?-14:14;if(it==='planks'&&place[k][0]===3)around(R0(src),Y(1)-12,X[3]!-24,L0(k,o),it);else if(it==='coal'&&k==='steel')around(R0(src),Y(4.2)-12,X[2]!-22,L0(k,o),it);else edge(R0(src),L0(k,o),it)}
+ if(k==='iron')edge(R0('coal'),L0('iron',28),'coal',true)
  const ins=ITEMS.filter(i=>mk.from[i]).map(chip).join('')
- cards+=`<div class="m" style="left:${X[c]}px;top:${Y(r)}px">${pic(k,50,60)}<div><b>${kindOf(k as any).name}</b><small>${from[k]?`on ${k==='lumberCamp'?'the edge of a forest':from[k].toLowerCase()}`:ins}</small><small class="out">→ ${mk.amount>1?mk.amount+' ':''}${chip(mk.item)}${mk.burns?`<em title="Burns coal">coal ×1 per ${mk.burns}</em>`:''}</small></div></div>`}
-for(const [r,it,t] of uses){const src=Object.keys(place).find(q=>buildingOf(q as any).makes!.item===it)!;edge(R0(src),[X[4]!,Y(r)+H/2],it);cards+=`<div class="u" style="left:${X[4]}px;top:${Y(r)+16}px"><span>${t}</span></div>`}
+ cards+=`<div class="m" style="left:${X[c]}px;top:${Y(r)}px">${pic(makerOf(k as any),50,60,k)}<div><b>${kindOf(makerOf(k as any)!).name}</b><small>${from[k]?`beside ${from[k]}`:ins}</small><small class="out">→ ${mk.amount>1?mk.amount+' ':''}${chip(mk.item)}${mk.burns?`<em title="Burns coal">coal ×1 per ${mk.burns}</em>`:''}</small></div></div>`}
+for(const [r,it,t] of uses){const src=(it as string);edge(R0(src),[X[4]!,Y(r)+H/2],it);cards+=`<div class="u" style="left:${X[4]}px;top:${Y(r)+16}px"><span>${t}</span></div>`}
 const fmap=`<div class="scroll"><div class="fmap" style="height:${Y(4.2)+H+4}px"><svg width="1166" height="${Y(4.2)+H}">${svg}</svg>${cards}</div></div>`
 // ---- fights
 const fighters=['grunt','archer','giant','outrider','shieldbearer','catapult','champion','trebuchet','tower','archerTower','cannonTower'] as any[]
@@ -52,7 +52,7 @@ const unitRow=(k:any)=>{const b:any=bodyOf(k);const beats=b.attack?fighters.filt
 const heroCard=(h:any)=>{const {role,q,w,e,r}=HERO[h as 'champion'];const b=bodyOf(h);const a=(k:any)=>`<b>${ABILITIES[k as 'bolt'].name}:</b> ${ABILITIES[k as 'bolt'].about[0]!.toLowerCase()}${ABILITIES[k as 'bolt'].about.slice(1)}.`
  return `<article class="hero">${pic(h,72,84)}<div><h4>${b.name} <span>${role}</span></h4><p>${HERO[h as 'champion'].about}</p><dl><dt>Q</dt><dd>${a(q)}</dd><dt>W</dt><dd>${a(w)}</dd><dt>E</dt><dd>${e.map(a).join('<br><i>or</i> ')}</dd><dt>R</dt><dd>${r.map(a).join('<br><i>or</i> ')}</dd></dl><p class="st">${b.health} health · ${b.attack!.damage} damage · reach ${b.attack!.reach}</p></div></article>`}
 const bRow=(k:any)=>`<tr><td>${pic(k,46,50)}</td><th>${kindOf(k).name}</th><td>${cost(k)}</td><td class=n>${kindOf(k).health}</td><td>${needs(k)}</td><td>${say[k]??''}</td></tr>`
-const say:any={goldMine:'5 gold every 5 seconds for its owner, half that for each teammate. No belts needed.',house:`+${T.population.house} population, +${T.population.house*T.population.houseForTeammates} for each teammate.`,miniCore:'Trains one Unit at a time, holds 150 more of every good, takes belts, and lets the team build around it. A hero can come back there.',forge:'Lets the whole team buy Gear past level 1.',tower:'Always shoots. Its shots burst, so it beats crowds.',archerTower:'Longer range and harder hits, but needs arrows by belt.',cannonTower:'The heaviest. Big bursts, good against Giants. Needs shells by belt.',belt:'Moves one item along. Available to everyone from the start.',splitter:'Shares a line evenly between the belts leaving it.',underpass:'Lets two lines cross.'}
+const say:any={collector:'Collects one thing at a time from a patch beside it. Gold needs no belts: 5 every 5 seconds for its owner, half that for each teammate.',refiner:'Set to stone, planks, iron or steel.',fabricator:'Set to one recipe: arrows, weapons, shells, armor plates, gears or siege parts.',house:`+${T.population.house} population, +${T.population.house*T.population.houseForTeammates} for each teammate.`,miniCore:'Trains one Unit at a time, holds 150 more of every good, takes belts, and lets the team build around it. A hero can come back there.',forge:'Lets the whole team buy Gear past level 1.',tower:'Always shoots. Its shots burst, so it beats crowds.',archerTower:'Longer range and harder hits, but needs arrows by belt.',cannonTower:'The heaviest. Big bursts, good against Giants. Needs shells by belt.',belt:'Moves one item along. Available to everyone from the start.',splitter:'Shares a line evenly between the belts leaving it.',underpass:'Lets two lines cross.'}
 const th=(...h:string[])=>`<tr>${h.map(x=>`<th scope=col>${x}</th>`).join('')}</tr>`
 const branch=(b:any,h:any='champion')=>stepsOf(h,b).map((s)=>`<li><span class="pt">${s.points}</span>${s.options.map(o=>`<b title="${o.about.replace(/"/g,'')}">${o.name}</b>`).join(' <i>or</i> ')}</li>`).join('')
 const qa=(_n:number,t:string,now:string,why:string,rec:string)=>`<li><h4>${t}</h4><p><b>Now:</b> ${now}</p><p><b>Why it matters:</b> ${why}</p><p class="rec"><b>I’d suggest:</b> ${rec}</p></li>`
@@ -88,20 +88,17 @@ document.body.innerHTML=`<main>
 <div class="time"><div><b>0:00</b>${T.start.gold} gold each, two Grunts, one talent point. The team has ${T.start.goods.stone} stone, ${T.start.goods.planks} planks, ${T.start.goods.weapons} weapons, ${T.start.goods.plates} plates and ${T.start.goods.parts} siege parts (more in bigger teams).</div><div><b>3:00</b>The big monster appears in the middle, and again 3 minutes after each death. It pays gold, XP, goods and 20% more damage for 75 seconds. For the first 60, its killers do 30% more again to buildings.</div><div><b>${WAVES.first / 60}:00</b>A wave of monsters sets out for each base, the same for both, and again every ${WAVES.every / 60} minutes with more of them. Both teams are told ${WAVES.warning} seconds before, and where theirs comes from.</div><div><b>Throughout</b>Monster camps (up to nine on each side) come back ${T.monsters.campBack} seconds after they’re cleared. Fallen heroes return after 8 seconds at first, and longer later.</div><div><b>Late</b>Nothing weakens by itself. To win, you break the base: with Trebuchets, Giants and Catapults, best right after killing the big monster.</div></div>
 
 <h2 id="factory">The factory map</h2>
-<p>Follow the lines left to right. Each machine lists what goes in and what comes out. <b>“coal ×1 per 4”</b> means it also burns one coal every four cycles, and stops without it. Logs burn too, half as long. So a coal or log line has to be split to every one of those machines. To keep the map readable, only the Smelter’s fuel line is drawn (dashed).</p>
+<p>Follow the lines left to right. Each machine lists what goes in and what comes out. <b>“coal ×1 per 4”</b> means it also burns one coal every four cycles, and stops without it. Logs burn too, half as long. So a coal or log line has to be split to every one of those machines. To keep the map readable, only the fuel line for iron is drawn (dashed).</p>
 ${fmap}
 <p>Stone, planks, iron and steel can also go to the Core or a Mini-Core, where they pay for buildings and Gear. So can weapons, plates and siege parts. Rock, wood, ore, coal, gears, arrows and shells can’t be stored. Patches never run out.</p>
 <p>Hero Gear uses the chains too, and is bought in the shop at the Core. Two pieces make a better one, and a Champion holds four. The best need a Forge.</p>
 <div class="wide"><table>${th('','Made of','Its own price','With all its parts','Adds')}${gearRows}</table></div>
 
 <h2 id="build">What can be built</h2>
-<p>The machines in the map above all need the first Engineer talent, except the Steelworks and Armorer, which need the Steelworks talent.</p>
-<div class="wide"><table>${th('','Building','Cost','Health','Who can build it','What it does')}${['goldMine','house','miniCore','forge','tower','archerTower','cannonTower','belt','splitter','underpass'].map(bRow).join('')}</table></div>
+<p>Three buildings make everything in the map above: each is set to one thing, and can be switched. Collecting gold needs no talent. The rest need the first Engineer talent, and steel and armor plates the Steelworks talent.</p>
+<div class="wide"><table>${th('','Building','Cost','Health','Who can build it','What it does')}${['collector','refiner','fabricator','house','miniCore','forge','tower','archerTower','cannonTower','belt','splitter','underpass'].map(bRow).join('')}</table></div>
 <h3>Walls: made, carried, set down</h3>
 <div class="box"><p>${pic('wall',46,50)}</p><p><b>1. Make them</b> in your inventory (I), beside your Core or a Mini-Core: ${cost('wall')} each. &nbsp;<b>2. Carry them.</b> You hold ${T.inventory.holds} items in all. &nbsp;<b>3. Set them down</b> (L, then drag) anywhere near your hero, even far from your base. They go up by themselves in a second.</p><p>${kindOf('wall').health} health. Your own team walks through them, and enemies have to break them. Remove an undamaged one and it goes back in your inventory.</p></div>
-<h3>Machine costs</h3>
-<div class="wide"><table>${th('','Machine','Cost','Health','Who can build it')}${Object.keys(place).map(k=>`<tr><td>${pic(k,40,44)}</td><th>${kindOf(k as any).name}</th><td>${cost(k)}</td><td class=n>${kindOf(k as any).health}</td><td>${needs(k)}</td></tr>`).join('')}</table></div>
-
 <h2 id="heroes">Heroes</h2>
 <p>Picked in the lobby for the whole match. Q and W are yours from the start. E and R each come from a Hero talent, and you choose one of two.</p>
 <div class="heroes">${HEROES.map(heroCard).join('')}</div>
@@ -125,7 +122,7 @@ ${fmap}
 <h2 id="rules">The rules that matter most</h2>
 <div class="wide"><table>${th('What','Gold','XP')}
 <tr><th>Just playing</th><td>${T.income.passive} a second</td><td>None</td></tr>
-<tr><th>Gold Mine, every 5 seconds</th><td>5 to the owner, half to each teammate</td><td>10, split</td></tr>
+<tr><th>A Collector on gold, every 5 seconds</th><td>5 to the owner, half to each teammate</td><td>10, split</td></tr>
 <tr><th>Each item a machine makes</th><td>None</td><td>5, split</td></tr>
 <tr><th>A kill</th><td>Split</td><td>Split</td></tr>
 <tr><th>Hitting without killing, or moving items</th><td>None</td><td>None</td></tr></table></div>

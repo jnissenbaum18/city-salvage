@@ -4,7 +4,7 @@ import { distance, TICKS_PER_SECOND, type EntityId, type Point } from '../sim/ba
 import { ABILITIES, type AbilityKind, type Slot } from '../sim/content/abilities.ts'
 import { isArmyAbility } from '../sim/content/army-abilities.ts'
 import { ITEMS, ITEM_NAMES, type Item } from '../sim/content/items.ts'
-import { bodyOf, buildingOf, kindOf, placedBy, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
+import { bodyOf, buildingOf, kindOf, placedBy, type BodyKind, type BuildingKind, type Product, type Setup } from '../sim/content/kinds.ts'
 import type { GearButton } from '../sim/content/gear.ts'
 import type { FormationKind } from '../sim/content/formations.ts'
 import type { SignalKind } from '../sim/content/signals.ts'
@@ -98,7 +98,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
   let mode: Mode = null
   let menu: MenuName | null = null
   let panel: Branch = 'hero'
-  let group: GroupId = 'homes'
+  let group: GroupId = 'machines'
   let treeOpen = false
   let shopOpen = false
   let mark: Mark | null = null
@@ -217,8 +217,8 @@ export function createControls({ known, camera, motion, selection, send, say }: 
   }
 
   /** Whether any of what you carry can go in there. */
-  function takesCarried(now: Known, kind: BuildingKind): boolean {
-    return ITEMS.some((item) => (now.view.you.inventory[item] ?? 0) > 0 && mayHandIn(now.me.role, kind, item))
+  function takesCarried(now: Known, it: Setup): boolean {
+    return ITEMS.some((item) => (now.view.you.inventory[item] ?? 0) > 0 && mayHandIn(now.me.role, it, item))
   }
 
   /** What a right-click means for the Champion or Builders beyond walking, or null. */
@@ -229,7 +229,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     if (standing?.seen && standing.team === now.view.you.team) {
       const { health, maxHealth } = standing.seen
       if (!standing.built) return { type: 'work', target: standing.id, ...byHand(now) }
-      if (takesCarried(now, standing.kind)) return { type: 'handIn', target: standing.id, ...byHand(now) }
+      if (takesCarried(now, standing)) return { type: 'handIn', target: standing.id, ...byHand(now) }
       if (health < maxHealth * HURT) return { type: 'work', target: standing.id, ...byHand(now) }
     }
     const to = place(pointer)
@@ -321,7 +321,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
   /** Into a building of your Team's, if it has a use for it. */
   function putInto(now: Known, standing: KnownStanding | null, item: Item, count: number): boolean {
     if (!standing?.seen || standing.team !== now.view.you.team || !standing.built) return false
-    if (mayHandIn(now.me.role, standing.kind, item)) {
+    if (mayHandIn(now.me.role, standing, item)) {
       send({ type: 'trade', target: standing.id, item, count, into: true, ...byHand(now) })
       return true
     }
@@ -355,7 +355,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
     const piece = preview(now, placing, at)[0]!
     const why = piece.why ?? (buildingOf(placing.kind).item ? null : whyShort(now.view.you.gold, now.view.base, priceOf(now.me.picks, placing.kind)))
     if (why) return say(why, true)
-    send({ type: 'build', kind: placing.kind, first: { x: piece.x, y: piece.y }, dir: placing.dir, ...byHand(now) })
+    send({ type: 'build', kind: placing.kind, first: { x: piece.x, y: piece.y }, dir: placing.dir, ...(piece.set ? { set: piece.set } : {}), ...byHand(now) })
     if (several) return
     mode = null
     menu = null
@@ -481,7 +481,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       mode = null
       menu = null
       panel = 'hero'
-      group = 'homes'
+      group = 'machines'
       treeOpen = false
       shopOpen = false
       removed = null
@@ -517,13 +517,13 @@ export function createControls({ known, camera, motion, selection, send, say }: 
       if ((menu === 'build' || menu === 'factory') && GROUPS[group].menu !== menu) group = FIRST_GROUP[menu]
       if (mode?.aim === 'place') mode = null
     },
-    startPlace(kind: BuildingKind): void {
+    startPlace(kind: BuildingKind, set: Product | null = null): void {
       const now = playing()
       if (!now) return
       if (!mine(now, { type: 'build', kind, first: { x: 0, y: 0 }, dir: 0 })) return
       const locked = whyLocked(now.me.picks, kind)
       if (locked) return say(locked, true)
-      if (mode?.aim === 'place' && mode.placing.kind === kind) {
+      if (mode?.aim === 'place' && mode.placing.kind === kind && mode.placing.set === set) {
         mode = null
         return
       }
@@ -533,7 +533,7 @@ export function createControls({ known, camera, motion, selection, send, say }: 
         mode = null
         return say(`You carry no ${name}s. Make some here, beside your Core or a Mini-Core`, true)
       }
-      mode = { aim: 'place', placing: startPlacing(kind) }
+      mode = { aim: 'place', placing: startPlacing(kind, set) }
       menu = null // out of the way of the map it goes on
     },
     /** Clicked in the inventory: what can stand on the map is set down, and the rest goes in a building. */

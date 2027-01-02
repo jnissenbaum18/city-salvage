@@ -1,5 +1,6 @@
 // Everything over the map in a match: the panels at the edges, what's said, and the end. Each panel is a file of its own.
 
+import { hasPorts } from '../sim/shared/tiles.ts'
 import { TICKS_PER_SECOND, type Point } from '../sim/basics.ts'
 import { ITEM_NAMES } from '../sim/content/items.ts'
 import { buildingOf, kindOf } from '../sim/content/kinds.ts'
@@ -42,10 +43,10 @@ function modeText(mode: Mode, role: Branch | null): string {
     case 'put': return `Click a green building for ${ITEM_NAMES[mode.item]}`
     case 'remove': return 'Click or drag to remove · Right-click stops'
     case 'place': {
-      const { name, line, makes, takes, item } = buildingOf(mode.placing.kind)
+      const { name, line, item } = buildingOf(mode.placing.kind)
       if (item) return inWordsOf(role, `Drag near your Champion to set ${name}s down · Right-click stops`)
       if (line) return `Drag to lay ${name}s${mode.placing.kind === 'belt' ? ' · R turns' : ''} · Right-click stops`
-      return `Click to place the ${name}${makes || takes ? ' · R turns' : ''} · Shift: several · Right-click cancels`
+      return `Click to place the ${name}${hasPorts(mode.placing.kind) ? ' · R turns' : ''} · Shift: several · Right-click cancels`
     }
   }
 }

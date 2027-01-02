@@ -2,8 +2,9 @@
 
 import { distance, type Point } from '../sim/basics.ts'
 import { isGood, type Item } from '../sim/content/items.ts'
-import { buildingOf, type BuildingKind } from '../sim/content/kinds.ts'
+import { buildingOf, inputsOf, makerOf, recipeOf, type BuildingKind, type Product } from '../sim/content/kinds.ts'
 import { areaCentre } from '../sim/map/shape.ts'
+import { TUNING } from '../sim/content/tuning.ts'
 import type { MapNode } from '../sim/map/types.ts'
 import type { Order } from '../sim/orders.ts'
 import type { KnownStanding } from '../sim/shared/known.ts'
@@ -14,7 +15,8 @@ import { AI } from './tuning.ts'
 
 const SAME = 1e-6
 
-export type Piece = { kind: BuildingKind; first: Tile; dir: Dir }
+/** `set` is what it makes or collects. */
+export type Piece = { kind: BuildingKind; set: Product | null; first: Tile; dir: Dir }
 /** Everything to order for one job, all at once. */
 export type Works = { pieces: Piece[]; ways: Way[] }
 
@@ -22,7 +24,7 @@ const isStore = (thing: { kind: BuildingKind }): boolean => thing.kind === 'core
 const isFlat = (thing: { kind: BuildingKind }): boolean => buildingOf(thing.kind).flat === true
 
 export function ordersFor({ pieces, ways }: Works): Order[] {
-  const orders = pieces.map(({ kind, first, dir }): Order => ({ type: 'build', kind, first, dir }))
+  const orders = pieces.map(({ kind, set, first, dir }): Order => ({ type: 'build', kind, first, dir, ...(set ? { set } : {}) }))
   for (const { tiles, last, crosses } of ways) {
     // a line between each Underpass and the next, the last Belt before one pointing into it
     let from = 0
@@ -99,7 +101,7 @@ export function outOf(thing: KnownStanding): Tile | null {
 }
 
 export function takers(atlas: Atlas, item: Item): KnownStanding[] {
-  return atlas.ours.filter((it) => (isStore(it) && isGood(item)) || buildingOf(it.kind).takes?.items.includes(item) === true)
+  return atlas.ours.filter((it) => (isStore(it) && isGood(item)) || inputsOf(it)?.items.includes(item) === true)
 }
 
 /** Which way a Belt on a tile would point to feed one of these, directly or through a line that already does. */
@@ -140,12 +142,12 @@ function takenBy(atlas: Atlas, piece: Piece): number[] {
 }
 
 /**
- * A machine and the Belts to and from it: in from each of `starts`, out to any of `dests`.
+ * A machine to make this and the Belts to and from it: in from each of `starts`, out to any of `dests`.
  * The shortest of the first few that work.
  */
 export function planMachine(
   atlas: Atlas,
-  kind: BuildingKind,
+  set: Product,
   starts: readonly Tile[],
   dests: readonly KnownStanding[],
   already: ReadonlySet<number> = new Set(),
@@ -153,6 +155,7 @@ export function planMachine(
 ): Works | null {
   const { known, planning, before, centre } = atlas
   const { map } = known
+  const kind = makerOf(set)!
   const { size } = buildingOf(kind)
   if (starts.length === 0 || (dests.length === 0 && !into)) return null
   const froms = starts.map(centre)
@@ -184,7 +187,7 @@ export function planMachine(
   const enough = effort.tiles + AI.build.mostEffort
   for (const { first, at } of spots) {
     if (tried >= AI.build.tries || worked >= AI.build.compare || effort.tiles > enough) break
-    if (whyNotPlace(planning, kind, first)) continue
+    if (whyNotPlace(planning, kind, first, set)) continue
     if (roomToTap && distance(at, to) < roomToTap * map.tile) continue
     const footprint = tilesOf({ x: first.x, y: first.y, w: size, h: size }).map((tile) => indexOf(map, tile))
     // off other Ports, and off what's planned
@@ -192,7 +195,7 @@ export function planMachine(
     if (coversPort(atlas, first, size)) continue
     tried++
     for (const dir of atlas.dirs) {
-      const piece = { kind, first, dir }
+      const piece = { kind, set, first, dir }
       const ports = portsOf(kind, first, dir)
       if (ports.in.length < starts.length || !ports.out) continue
       if (![...ports.in.slice(0, starts.length), ports.out].every((tile) => atlas.free(tile) && !already.has(indexOf(map, tile)))) continue
@@ -232,84 +235,68 @@ function coversPort(atlas: Atlas, first: Tile, size: number): boolean {
   })
 }
 
-/** A digger on or beside a node, with what it feeds: a line to it, or a new one of it with its line out. */
-export function planDigger(atlas: Atlas, kind: BuildingKind, node: MapNode, refinery: BuildingKind): Works | null {
-  const { known, planning, before, dirs } = atlas
-  const { map } = known
-  const { size, makes, on } = buildingOf(kind)
-  if (!makes) return null
-  const nodeAt = areaCentre(map, node)
+/** A Collector at a node, with what it feeds: a line to it, or a new one of it with its line out. */
+export function planCollector(atlas: Atlas, made: Product, node: MapNode, refined: Product): Works | null {
+  const { map } = atlas.known
   const fed = new Set<KnownStanding>()
   for (const it of atlas.ours) {
-    if (it.kind !== kind) continue
+    if (it.set !== made) continue
     const trace = traceFrom(atlas, outOf(it)!)
     if ('reaches' in trace) fed.add(trace.reaches)
   }
-  const hungry = atlas.ours.filter((it) => it.kind === refinery && !fed.has(it))
+  const hungry = atlas.ours.filter((it) => it.set === refined && !fed.has(it))
   const stores = atlas.ours.filter(isStore)
-  const toward: Point = hungry[0] ?? atlas.core
-
-  const spots: { piece: Piece; out: Tile; away: number; at: Point }[] = []
-  const over = on ? 0 : size // beside means round its outside
-  for (let y = node.y - over; y <= node.y + node.h - size + over; y++) {
-    for (let x = node.x - over; x <= node.x + node.w - size + over; x++) {
-      const first = { x, y }
-      if (whyNotPlace(planning, kind, first) || coversPort(atlas, first, size)) continue
-      for (const dir of dirs) {
-        const out = portsOf(kind, first, dir).out!
-        if (!atlas.free(out)) continue
-        spots.push({ piece: { kind, first, dir }, out, away: distance(atlas.centre(out), toward) + distance(atlas.centre(out), nodeAt) / 4, at: atlas.centre(out) })
-      }
-    }
-  }
-  spots.sort((a, b) => (Math.abs(a.away - b.away) > SAME ? a.away - b.away : before(a.at, b.at)))
-  for (const { piece, out } of spots.slice(0, 8)) {
+  for (const { piece, out } of collectorSpots(atlas, made, node, hungry[0] ?? atlas.core).slice(0, 8)) {
     const taken = new Set(takenBy(atlas, piece).filter((tile) => tile !== indexOf(map, out)))
     if (hungry.length) {
       const way = findWay(atlas, out, intoOneOf(atlas, hungry), taken)
       if (way) return { pieces: [piece], ways: [way] }
       continue
     }
-    const works = planMachine(atlas, refinery, [out], stores, taken)
+    const works = planMachine(atlas, refined, [out], stores, taken)
     if (works) return { pieces: [piece, ...works.pieces], ways: works.ways }
   }
   return null
 }
 
-/** Where a digger could go on a node, best first for getting what it digs to a place. */
-function diggerSpots(atlas: Atlas, kind: BuildingKind, node: MapNode, toward: Point): { piece: Piece; out: Tile }[] {
+/** Where a Collector could go at a node, best first for getting what it collects to a place. */
+export function collectorSpots(atlas: Atlas, set: Product, node: MapNode, toward: Point): { piece: Piece; out: Tile }[] {
+  const { planning, known: { map } } = atlas
+  const kind = 'collector'
   const { size } = buildingOf(kind)
-  const spots: { piece: Piece; out: Tile; away: number; at: Point }[] = []
-  for (let y = node.y; y <= node.y + node.h - size; y++) {
-    for (let x = node.x; x <= node.x + node.w - size; x++) {
+  const nodeAt = areaCentre(map, node)
+  const over = size + TUNING.factory.reach
+  const spots: { piece: Piece; out: Tile; away: number; at: Point; middle: Point }[] = []
+  for (let y = node.y - over; y <= node.y + node.h - size + over; y++) {
+    for (let x = node.x - over; x <= node.x + node.w - size + over; x++) {
       const first = { x, y }
-      if (whyNotPlace(atlas.planning, kind, first) || coversPort(atlas, first, size)) continue
+      if (whyNotPlace(planning, kind, first, set) || coversPort(atlas, first, size)) continue
       for (const dir of atlas.dirs) {
         const out = portsOf(kind, first, dir).out!
         if (!atlas.free(out)) continue
         const at = atlas.centre(out)
-        spots.push({ piece: { kind, first, dir }, out, away: distance(at, toward), at })
+        spots.push({ piece: { kind, set, first, dir }, out, away: distance(at, toward) + distance(at, nodeAt) / 4, at, middle: centreOf(map, kind, first) })
       }
     }
   }
-  spots.sort((a, b) => (Math.abs(a.away - b.away) > SAME ? a.away - b.away : atlas.before(a.at, b.at)))
+  spots.sort((a, b) => (Math.abs(a.away - b.away) > SAME ? a.away - b.away : atlas.before(a.at, b.at) || atlas.before(a.middle, b.middle))) // two can share a way out
   return spots
 }
 
-/** A machine that needs two things dug up, with a digger for each and its line out: all of it at once. */
-export function planPair(atlas: Atlas, machine: BuildingKind, diggers: readonly [BuildingKind, BuildingKind], nodes: readonly [MapNode, MapNode], dests: readonly KnownStanding[]): Works | null {
+/** A machine that needs two things collected, with a Collector for each and its line out: all of it at once. */
+export function planPair(atlas: Atlas, made: Product, of: readonly [Product, Product], nodes: readonly [MapNode, MapNode], dests: readonly KnownStanding[]): Works | null {
   const { map } = atlas.known
   const [a, b] = [areaCentre(map, nodes[0]), areaCentre(map, nodes[1])]
   // each on the side of its node that's nearer the Core, which is between them
-  const spots = [diggerSpots(atlas, diggers[0], nodes[0], atlas.core), diggerSpots(atlas, diggers[1], nodes[1], atlas.core)] as const
+  const spots = [collectorSpots(atlas, of[0], nodes[0], atlas.core), collectorSpots(atlas, of[1], nodes[1], atlas.core)] as const
   if (distance(a, b) < SAME) return null
   for (const one of spots[0].slice(0, 2)) {
     for (const other of spots[1].slice(0, 2)) {
       const taken = new Set([...takenBy(atlas, one.piece), ...takenBy(atlas, other.piece)])
       for (const { out } of [one, other]) taken.delete(indexOf(map, out))
       // far enough off that others can be fed from its line, if there's room
-      const works = planMachine(atlas, machine, [one.out, other.out], dests, taken, { roomToTap: AI.build.roomToTap })
-        ?? planMachine(atlas, machine, [one.out, other.out], dests, taken)
+      const works = planMachine(atlas, made, [one.out, other.out], dests, taken, { roomToTap: AI.build.roomToTap })
+        ?? planMachine(atlas, made, [one.out, other.out], dests, taken)
       if (works) return { pieces: [one.piece, other.piece, ...works.pieces], ways: works.ways }
     }
   }
@@ -317,9 +304,9 @@ export function planPair(atlas: Atlas, machine: BuildingKind, diggers: readonly 
 }
 
 /** The first thing of the Team's whose output leads nowhere, joined up. */
-export function planJoin(atlas: Atlas, refineryFor: (item: Item) => BuildingKind | null): Works | null {
+export function planJoin(atlas: Atlas, refinedFrom: (item: Item) => Product | null): Works | null {
   for (const thing of atlas.ours) {
-    const { makes } = buildingOf(thing.kind)
+    const makes = recipeOf(thing)
     if (!makes) continue
     const out = outOf(thing)!
     const trace = traceFrom(atlas, out)
@@ -333,9 +320,9 @@ export function planJoin(atlas: Atlas, refineryFor: (item: Item) => BuildingKind
         if (way) return { pieces: [], ways: [way] }
         continue
       }
-      const refinery = refineryFor(makes.item)
-      if (!refinery) break
-      const works = planMachine(atlas, refinery, [start], atlas.ours.filter(isStore))
+      const refined = refinedFrom(makes.item)
+      if (!refined) break
+      const works = planMachine(atlas, refined, [start], atlas.ours.filter(isStore))
       if (works) return works
     }
   }
@@ -347,8 +334,8 @@ export function planJoin(atlas: Atlas, refineryFor: (item: Item) => BuildingKind
  * along the lines to try: near their start first, then further, since which works depends on what's in the way.
  * `without` is something it will be fed some other way.
  */
-export function planTapped(atlas: Atlas, kind: BuildingKind, dests: readonly KnownStanding[], part: number, { without, into }: { without?: Item; into?: Into } = {}): Works | null {
-  const { takes } = buildingOf(kind)
+export function planTapped(atlas: Atlas, made: Product, dests: readonly KnownStanding[], part: number, { without, into }: { without?: Item; into?: Into } = {}): Works | null {
+  const takes = inputsOf({ kind: makerOf(made)!, set: made })
   if (!takes || (dests.length === 0 && !into)) return null
   const { map, view } = atlas.known
   // for each thing it takes: everywhere a line of it could be tapped
@@ -357,7 +344,7 @@ export function planTapped(atlas: Atlas, kind: BuildingKind, dests: readonly Kno
     if (item === without) continue
     const found: { tap: Tile | null; start: Tile }[] = []
     for (const maker of atlas.ours) {
-      if (buildingOf(maker.kind).makes?.item !== item) continue
+      if (maker.set !== item) continue
       for (const piece of lineAfter(atlas, maker)) {
         // a Splitter that's there already needs no new one
         const splits = piece.kind === 'splitter'
@@ -381,22 +368,22 @@ export function planTapped(atlas: Atlas, kind: BuildingKind, dests: readonly Kno
     picked.push(choice)
   }
   const taps = picked.flatMap(({ tap }) => (tap ? [tap] : []))
-  const works = planMachine(atlas, kind, picked.map(({ start }) => start), dests, new Set(taps.map((tap) => indexOf(map, tap))), into ? { into } : {})
+  const works = planMachine(atlas, made, picked.map(({ start }) => start), dests, new Set(taps.map((tap) => indexOf(map, tap))), into ? { into } : {})
   if (!works) return null
-  return { pieces: [...taps.map((first): Piece => ({ kind: 'splitter', first, dir: atlas.dirs[0]! })), ...works.pieces], ways: works.ways }
+  return { pieces: [...taps.map((first): Piece => ({ kind: 'splitter', set: null, first, dir: atlas.dirs[0]! })), ...works.pieces], ways: works.ways }
 }
 
 /**
  * What feeds a machine that stands already, straight into an input nobody uses: two things on one line can block
  * each other for good. It comes after, so that its lines can go under the others.
  */
-export function planFeeder(atlas: Atlas, kind: BuildingKind, machine: KnownStanding, part: number): Works | null {
+export function planFeeder(atlas: Atlas, made: Product, machine: KnownStanding, part: number): Works | null {
   const { size } = buildingOf(machine.kind)
   const area = tilesOf({ x: machine.first.x, y: machine.first.y, w: size, h: size })
   const port = portsOf(machine.kind, machine.first, machine.dir).in.find(atlas.free)
   const inward = port && atlas.dirs.find((dir) => area.some((tile) => sameTile(tile, stepFrom(port, dir))))
   if (!port || inward === undefined) return null
-  return planTapped(atlas, kind, [], part, { into: { at: atlas.centre(port), way: (tile) => (sameTile(tile, port) ? inward : null) } })
+  return planTapped(atlas, made, [], part, { into: { at: atlas.centre(port), way: (tile) => (sameTile(tile, port) ? inward : null) } })
 }
 
 /** The flat pieces an item passes from a maker's output, following every branch. */

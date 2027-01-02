@@ -2,7 +2,7 @@
 
 import { ARMY_PAIRS } from '../content/army-abilities.ts'
 import { HERO, type HeroKind } from '../content/heroes.ts'
-import { kindOf, type BodyKind, type BuildingKind } from '../content/kinds.ts'
+import { kindOf, recipeFor, type BodyKind, type BuildingKind, type Product } from '../content/kinds.ts'
 import { BRANCH_NAMES, stepsOf, talentOf, type Branch, type Step, type TalentId } from '../content/talents.ts'
 import { whyNotYours, type Role } from './roles.ts'
 
@@ -53,7 +53,13 @@ export function whyUntrainable(picks: Picks, kind: BodyKind, role: Role | null):
 /** Why this kind of building is locked, or null. */
 export function whyLocked(picks: Picks, kind: BuildingKind): string | null {
   const stats = kindOf(kind)
-  const needs = stats.shape === 'building' ? stats.needs : undefined
+  return whyLacking(picks, stats.shape === 'building' ? stats.needs : undefined)
+}
+
+/** Why this can't be made or collected, whatever the building, or null. Gold never needs anything. */
+export const whyNotMake = (picks: Picks, made: Product): string | null => whyLacking(picks, recipeFor(made)?.needs)
+
+function whyLacking(picks: Picks, needs: TalentId | 'engineer' | undefined): string | null {
   if (needs === undefined) return null
   if (stepsIn(picks, 'engineer') === 0) return 'Needs the first Engineer talent (Tab)'
   if (needs !== 'engineer' && !picks.includes(needs)) return `Needs the ${talentOf(needs).talent.name} talent (Tab)`

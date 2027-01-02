@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { createCamera, lookAt, toScreen, useMap } from '../src/client/camera.ts'
 import { createControls } from '../src/client/controls.ts'
-import { boostsOf, groundSays, guardsWorth, matchupsOf, mayRemove, numbersOf, patchOf, spotAt, strongFrom, userOf, whyItStays, type Rival } from '../src/client/details.ts'
+import { boostsOf, groundSays, guardsWorth, matchupsOf, mayRemove, numbersOf, patchOf, spotAt, strongFrom, whyItStays, type Rival } from '../src/client/details.ts'
 import { bodyRole } from '../src/client/look.ts'
 import { createMotion } from '../src/client/motion.ts'
 import { createSelection } from '../src/client/selection.ts'
@@ -11,7 +11,7 @@ import { levelProgress, levelRows } from '../src/client/team-level.ts'
 import { TICKS_PER_SECOND, type PlayerId, type Point } from '../src/sim/basics.ts'
 import { CAMPS } from '../src/sim/content/camps.ts'
 import { GOODS } from '../src/sim/content/items.ts'
-import { BODY_KINDS, bodyOf, BUILDING_KINDS, buildingOf, kindOf, type Kind } from '../src/sim/content/kinds.ts'
+import { BODY_KINDS, bodyOf, BUILDING_KINDS, kindOf, type Kind } from '../src/sim/content/kinds.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { matchFrom } from '../src/sim/match.ts'
 import { knownFrom } from '../src/sim/shared/known.ts'
@@ -127,11 +127,10 @@ export const details: Scenarios = {
     }
   },
 
-  'every kind of Node can be clicked, and says which building uses it': () => {
+  'every kind of Node can be clicked, and lights up whole': () => {
     const it = yard()
     const { click, selection } = clicking(it)
-    const uses = { gold: ['goldMine', null], rock: ['quarry', 'rock'], forest: ['lumberCamp', 'wood'], iron: ['ironMine', 'ore'], coal: ['coalPit', 'coal'] } as const
-    const nodes = Object.keys(uses) as (keyof typeof uses)[]
+    const nodes = ['gold', 'rock', 'forest', 'iron', 'coal'] as const
     nodes.forEach((kind, i) => it.node(kind, it.spot(1 + (i % 3) * 3, -5 + Math.floor(i / 3) * 3), 2, 2))
     refreshTerrain(it.world)
     it.match.tick()
@@ -140,21 +139,19 @@ export const details: Scenarios = {
       const spot = selection.spot()
       same(kind, spot?.is, kind)
       same(`${kind}: the whole patch is lit`, patchOf(knownTo(it).map, spot!).size, 4)
-      const { kind: building, item } = userOf(kind)
-      same(`${kind}: its building`, [building, item], uses[kind])
     })
     // a Unit in front of it, or a building on it, is what's meant
     click(middle(it, it.spot(8, 2)))
     same('open ground is nothing', selection.spot(), null)
-    it.stand('quarry', it.spot(4, -5))
+    it.stand('rock', it.spot(4, -5))
     click(middle(it, it.spot(4, -5)))
     same('covered', [selection.spot(), selection.ids().length], [null, 1])
   },
 
-  'pointing at gold, iron, coal, rock or a forest says what it is, and which building gets what from it': () => {
+  'pointing at gold, iron, coal, rock or a forest says what it is, and what a Collector gets from it': () => {
     const said = (['gold', 'iron', 'coal', 'rock', 'forest', 'rocks'] as const).map((is) => [is, groundSays(is)!.name])
     same('names', said, [['gold', 'Gold vein'], ['iron', 'Iron ore'], ['coal', 'Coal'], ['rock', 'Rock'], ['forest', 'Forest'], ['rocks', 'Boulders']])
-    for (const is of ['gold', 'iron', 'coal', 'rock', 'forest'] as const) check(`${is} names its building`, groundSays(is)!.lines[0]!.includes(` ${buildingOf(userOf(is).kind).name} `))
+    for (const is of ['gold', 'iron', 'coal', 'rock', 'forest'] as const) check(`${is} names its building`, groundSays(is)!.lines[0]! === `Build a Collector beside it to get ${{ gold: 'gold', iron: 'iron ore', coal: 'coal', rock: 'rock', forest: 'wood' }[is]}`)
     same('a Camp', groundSays('brute'), null)
   },
 
@@ -241,11 +238,11 @@ export const details: Scenarios = {
 
   'why it cannot be removed is said before asking, in the words of the server': () => {
     const it = yard()
-    const mine = it.stand('ironMine', it.spot(1, 1))
+    const mine = it.stand('ore', it.spot(1, 1))
     mine.ready = 3
-    const smelter = it.stand('smelter', it.spot(4, 1))
-    smelter.stock = { ore: 6 }
-    const mixed = it.stand('smelter', it.spot(7, 1))
+    const refiner = it.stand('iron', it.spot(4, 1))
+    refiner.stock = { ore: 6 }
+    const mixed = it.stand('iron', it.spot(7, 1))
     mixed.stock = { ore: 5, coal: 4 }
     const wall = it.stand('wall', it.spot(1, 5))
     const hit = it.stand('house', it.spot(4, 5))
@@ -257,12 +254,12 @@ export const details: Scenarios = {
       const known = knownTo(it)
       return whyItStays(known, known.view.entities.find((e) => e.id === id)!)
     }
-    check('one kind of item', /^Its \d iron ore won't fit in your Backpack$/.test(why(smelter.id) ?? ''))
+    check('one kind of item', /^Its \d iron ore won't fit in your Backpack$/.test(why(refiner.id) ?? ''))
     check('several', /^Its \d+ items won't fit in your Backpack$/.test(why(mixed.id) ?? ''))
     same('a Wall', why(wall.id), 'Your Backpack has no room for the Wall')
     check('hit', why(hit.id)?.startsWith('Under attack') === true)
     same('empty', why(empty.id), null)
-    for (const { id } of [smelter, mixed, wall, hit, empty]) {
+    for (const { id } of [refiner, mixed, wall, hit, empty]) {
       const shown = why(id)
       same('the same words', it.ask({ type: 'remove', target: id }), shown ? [shown] : [])
     }

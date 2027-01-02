@@ -1,7 +1,7 @@
 // A View, arranged for asking about the map. The browser and the computer players both use it, and it knows nothing a View doesn't.
 
 import type { EntityId, PlayerId, Point, TeamId } from '../basics.ts'
-import { buildingOf, kindOf, type BuildingKind } from '../content/kinds.ts'
+import { buildingOf, kindOf, type BuildingKind, type Product } from '../content/kinds.ts'
 import type { GameMap } from '../map/types.ts'
 import type { PublicPlayer, Seen, View } from '../view.ts'
 import { mapWith } from './land.ts'
@@ -20,6 +20,8 @@ export type KnownStanding = {
   y: number
   first: Tile
   dir: Dir
+  /** What it makes or collects. */
+  set: Product | null
   built: boolean
   /** Null out of sight, where it's only remembered. */
   seen: Seen | null
@@ -64,12 +66,12 @@ export function knownFrom(view: View, start: GameMap): Known {
     buildings.push(known)
     for (const tile of tilesOf(area)) if (onGrid(map, tile)) standing.set(indexOf(map, tile), known)
   }
-  for (const { id, kind, team, x, y, dir, built } of view.remembered) addBuilding({ id, kind, team, owner: null, x, y, dir, built, seen: null })
+  for (const { id, kind, team, x, y, dir, set = null, built } of view.remembered) addBuilding({ id, kind, team, owner: null, x, y, dir, set, built, seen: null })
   for (const seen of view.entities) {
     byId.set(seen.id, seen)
     if (kindOf(seen.kind).shape !== 'building') continue
     const { id, kind, team, owner, x, y } = seen
-    addBuilding({ id, kind: kind as BuildingKind, team: team!, owner, x, y, dir: seen.dir ?? 0, built: (seen.built ?? 1) >= 1, seen })
+    addBuilding({ id, kind: kind as BuildingKind, team: team!, owner, x, y, dir: seen.dir ?? 0, set: seen.set ?? null, built: (seen.built ?? 1) >= 1, seen })
   }
 
   const me = view.players.find((player) => player.id === view.you.player)!
@@ -107,6 +109,7 @@ export function knownFrom(view: View, start: GameMap): Known {
         role: me.role,
         teamLevel: view.teamLevels[view.you.team],
         core,
+        collectors: own.filter((it) => it.kind === 'collector'),
         miniCores: own.filter((it) => it.kind === 'miniCore' && it.built),
         hands,
         explored: (tile) => explored[tile] === 1,

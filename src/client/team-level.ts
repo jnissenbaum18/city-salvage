@@ -59,7 +59,7 @@ export function createTeamLevel() {
       el('b', 'how', 'Everyone on your Team earns it'),
       el('div', 'ways',
         earns(itemIcon('planks'), 'Each item a building makes', `${TUNING.xp.eachItem}`),
-        earns(el('i', 'coin'), 'A Gold Mine, every 5 seconds'.replace('5', String(TUNING.income.mine.seconds)), `${TUNING.income.mine.xp}`),
+        earns(el('i', 'coin'), 'A Collector on gold, every 5 seconds'.replace('5', String(TUNING.income.mine.seconds)), `${TUNING.income.mine.xp}`),
         earns(picture(bodyPicture('beast', sideLook(null))), 'A kill, more for bigger ones', `${number(worthOf('grunt').xp)}+`),
         earns(picture(bodyPicture('bigMonster', sideLook(null))), 'The big monster, for each of you', `${number(bigMonsterBonus(view.bigMonster.fallen).xp)}`)),
       el('span', 'other', `The other Team: level ${teamLevels[you.team === 0 ? 1 : 0]}`),

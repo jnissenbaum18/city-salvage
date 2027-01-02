@@ -1,17 +1,20 @@
 // Every building. An upgraded one keeps its footprint and gets a richer outside, and costlier ones start more intricate.
 
 import type { Point } from '../sim/basics.ts'
-import { buildingOf, type BuildingKind } from '../sim/content/kinds.ts'
+import { buildingOf, type BuildingKind, type Product } from '../sim/content/kinds.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import { hasMark } from '../sim/shared/looks.ts'
 import { portsOf, stepFrom, type Dir, type Tile } from '../sim/shared/tiles.ts'
 import type { TalentId } from '../sim/content/talents.ts'
+import { drawItem } from './item-shapes.ts'
 import { SLANT, type Look } from './look.ts'
 import { block, dot, drum, flag, polygon, roof, shade, stroke, type G } from './paint.ts'
 import { isSimple, stamp, turned, type Box } from './stamps.ts'
 
 export type BuildingPicture = {
   kind: BuildingKind
+  /** What it makes or collects: it looks the part, and has a picture of it. */
+  set?: Product | null
   look: Look
   tier: number
   marks: number
@@ -508,15 +511,63 @@ function cannonTower(g: G, { color, dark }: Look, has: Has): void {
   for (const x of [-28, 28]) polygon(g, [[x - 7, -42], [x, -72], [x + 7, -42], [x, -36]])
 }
 
-const PAINTERS: Record<Exclude<BuildingKind, 'belt'>, Painter> = {
-  core, tower, goldMine, miniCore, house, wall, quarry, lumberCamp, masonry, sawmill, splitter, underpass, fletcher, archerTower, steelworks, forge,
-  ironMine, coalPit, smelter, gearworks, shellworks, weaponsmith, armorer, siegeWorks, cannonTower,
+/** Before anyone picks what it makes. */
+function refiner(g: G, { color }: Look): void {
+  block(g, 0, 0, 30, 28, 18, '#7f8796')
+  block(g, 0, -18, 24, 16, 8, color)
+  drum(g, 14, -26, 6, 22, '#4a4f5a')
 }
 
-const MOVERS: Partial<Record<BuildingKind, Mover>> = {
-  core: crystal, miniCore: smallCrystal, goldMine: bucket, quarry: drill, sawmill: saw, ironMine: wheel, coalPit: grab, gearworks: cogs, siegeWorks: cartwheels,
-  masonry: smoke(14, -54), steelworks: smoke(14, -62), forge: smoke(18, -56, true), smelter: smoke(0, -56), shellworks: smoke(20, -48),
-  weaponsmith: smoke(34, -62), armorer: smoke(16, -64),
+function fabricator(g: G, { color }: Look): void {
+  block(g, 0, 0, 48, 44, 26, '#7d7a70')
+  block(g, 0, -26, 40, 30, 8, color)
+  for (const x of [-26, 0, 26]) roof(g, x, -34, 12, 20, 10, '#9fb3c8')
+}
+
+/** Drawn for two tiles, on a building of three. */
+const larger = (paint: Painter): Painter => (g, look, has, picture) => {
+  g.save()
+  g.scale(1.5, 1.5)
+  paint(g, look, has, picture)
+  g.restore()
+}
+const moreOf = (move: Mover): Mover => (g, look, has, time, picture) => larger((to) => move(to, look, has, time, picture))(g, look, has, picture)
+
+const PAINTERS: Record<Exclude<BuildingKind, 'belt'>, Painter> = {
+  core, tower, miniCore, house, wall, splitter, underpass, archerTower, forge, cannonTower, collector: quarry, refiner, fabricator,
+}
+
+const MOVERS: Partial<Record<BuildingKind, Mover>> = { core: crystal, miniCore: smallCrystal, forge: smoke(18, -56, true) }
+
+/** One that's set to something has the shape of what it does. */
+const SET_PAINTERS: Record<Product, Painter> = {
+  gold: goldMine, rock: quarry, wood: lumberCamp, ore: ironMine, coal: coalPit,
+  stone: masonry, planks: sawmill, iron: smelter, steel: steelworks,
+  arrow: larger(fletcher), weapons: weaponsmith, shell: larger(shellworks), plates: armorer, gears: larger(gearworks), parts: siegeWorks,
+}
+
+const SET_MOVERS: Partial<Record<Product, Mover>> = {
+  gold: bucket, rock: drill, ore: wheel, coal: grab, stone: smoke(14, -54), planks: saw, iron: smoke(0, -56), steel: smoke(14, -62),
+  weapons: smoke(34, -62), shell: moreOf(smoke(20, -48)), plates: smoke(16, -64), gears: moreOf(cogs), parts: cartwheels,
+}
+
+/** On its front: a picture of what it makes, or a question mark while nobody has picked. */
+function badge(g: G, { kind, set }: BuildingPicture, half: number): void {
+  const y = half * SLANT - 4
+  const radius = buildingOf(kind).size > 2 ? 15 : 13
+  stamp(g, `badge ${set} ${radius}`, { left: 20, up: 20, right: 20, down: 20 }, 0, (to) => {
+    dot(to, 0, 0, radius + 1.5, '#e6e2d5')
+    dot(to, 0, 0, radius, '#2a303a')
+    if (set === 'gold') dot(to, 0, 0, radius * 0.55, GOLD)
+    else if (!set) {
+      to.fillStyle = '#ffcf6e'
+      to.font = `bold ${radius * 1.5}px sans-serif`
+      to.textAlign = 'center'
+      to.textBaseline = 'middle'
+      to.fillText('?', 0, 1)
+    }
+  }, 0, y)
+  if (set && set !== 'gold') drawItem(g, set, 0, y + 7)
 }
 
 /** Fast works: a great flywheel on the side of every machine. */
@@ -597,7 +648,8 @@ export function drawFooting(g: G, kind: BuildingKind, x: number, base: number, t
 
 export function drawBuilding(g: G, picture: BuildingPicture, x: number, base: number, tile: number, time: number): void {
   const { kind, marks, look, tier, dir, busy } = picture
-  const { size, flat, makes } = buildingOf(kind)
+  const { size, flat, sets } = buildingOf(kind)
+  const set = sets && picture.set ? picture.set : null
   const half = (size * tile) / 2
   const has: Has = (id) => hasMark(kind, marks, id)
   if (kind === 'belt') {
@@ -609,17 +661,19 @@ export function drawBuilding(g: G, picture: BuildingPicture, x: number, base: nu
     }, x, base)
     return
   }
-  stamp(g, `${kind} ${look.color} ${tier} ${marks} ${busy}`, flat ? FLAT : BOXES[size]!, flat ? 0 : 1.4, (to) => {
-    PAINTERS[kind](to, look, has, picture)
+  stamp(g, `${kind} ${set} ${look.color} ${tier} ${marks} ${busy}`, flat ? FLAT : BOXES[size]!, flat ? 0 : 1.4, (to) => {
+    const paint = set ? SET_PAINTERS[set] : PAINTERS[kind]
+    paint(to, look, has, picture)
     trimmings(to, picture, half, has)
   }, x, base)
-  const mover = MOVERS[kind]
-  const spins = makes !== undefined && has('fastWorks')
-  if (!mover && !spins) return
+  const mover = set ? SET_MOVERS[set] : MOVERS[kind]
+  const spins = sets !== undefined && has('fastWorks')
+  if (!mover && !sets) return
   g.save()
   g.translate(x, base)
   mover?.(g, look, has, time, picture)
   if (spins) flywheel(g, half, time, busy)
+  if (sets && picture.set !== undefined) badge(g, picture, half)
   g.restore()
 }
 

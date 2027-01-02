@@ -114,9 +114,8 @@ export const dev: Scenarios = {
     for (const kind of BUILDING_KINDS) {
       if (kind === 'core') continue
       const it = playing()
-      const { on, beside, size } = buildingOf(kind)
       const first = { x: 30, y: 20 }
-      it.world.map.nodes = on ? [{ kind: on, contested: false, ...first, w: 4, h: 3 }] : beside ? [{ kind: beside, contested: false, x: first.x + size, y: first.y, w: 4, h: 3 }] : []
+      it.world.map.nodes = kind === 'collector' ? [{ kind: 'coal', contested: false, x: first.x + 2, y: first.y, w: 4, h: 3 }] : []
       it.world.map.rocks = [] // so that the map is surveyed again
       const to = centreOf(it.world.map, kind, first)
       it.ok({ type: 'add', kind, who: [FOE], to, count: 1, dir: 0 })
@@ -469,7 +468,7 @@ export const dev: Scenarios = {
     it.act({ type: 'setup', setup: 'base' })
     const made = it.world.players.get(ME)!.stats.made
     check('it makes things', made > 0)
-    for (const kind of ['quarry', 'masonry', 'lumberCamp', 'sawmill', 'smelter', 'tower', 'miniCore', 'wall', 'house'] as const) check(kind, it.of(kind).length > 0)
+    for (const kind of ['collector', 'refiner', 'tower', 'miniCore', 'wall', 'house'] as const) check(kind, it.of(kind).length > 0)
     it.run(20)
     check('and goes on', it.world.players.get(ME)!.stats.made > made)
     same('talents are as they were', it.world.players.get(ME)!.picks, [])
@@ -482,7 +481,7 @@ export const dev: Scenarios = {
     it.act({ type: 'setup', setup: 'late' })
     check('twenty minutes in', it.world.tick >= ticks(20 * 60))
     for (const player of it.world.players.values()) check('Level, talents and items', player.level > 9 && player.picks.length > 8 && player.gear.length > 0)
-    for (const team of TEAMS) check('base and army', it.of('smelter', team).length > 0 && it.of('trebuchet', team).length > 0)
+    for (const team of TEAMS) check('base and army', it.of('refiner', team).length > 0 && it.of('trebuchet', team).length > 0)
     it.run(20)
   },
 

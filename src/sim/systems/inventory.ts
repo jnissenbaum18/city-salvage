@@ -7,7 +7,7 @@
 
 import { distance } from '../basics.ts'
 import { countOf, isGood, ITEMS, ITEM_NAMES, type Counts, type Item } from '../content/items.ts'
-import { buildingOf, takesItem, type BuildingKind } from '../content/kinds.ts'
+import { buildingOf, inputsOf, recipeOf, takesItem, type BuildingKind } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { tileCentre } from '../map/terrain.ts'
 import { indexOf, onGrid, tilesOf } from '../shared/tiles.ts'
@@ -24,8 +24,8 @@ import { isBuilt, roomFor } from './stats.ts'
 export const spaceIn = (player: Player): number => TUNING.inventory.holds - countOf(player.inventory)
 
 /** Everything in a building, what's being worked on included. */
-export const itemsIn = ({ kind, stock, ready, work, carried, lanes }: Building): Counts =>
-  itemsHeld({ kind, stock, ready, working: work !== null, carried: [carried, ...lanes].flatMap((it) => (it ? [it.item] : [])) })
+export const itemsIn = ({ kind, set, stock, ready, work, carried, lanes }: Building): Counts =>
+  itemsHeld({ kind, set, stock, ready, working: work !== null, carried: [carried, ...lanes].flatMap((it) => (it ? [it.item] : [])) })
 
 export function stow(player: Player, items: Counts): void {
   for (const item of ITEMS) {
@@ -113,8 +113,8 @@ const isStore = (building: Building): boolean => building.kind === 'core' || bui
 /** How many more of something a building would take. */
 function spaceFor(world: World, building: Building, item: Item): number {
   if (isStore(building)) return isGood(item) ? Math.floor(roomFor(world, world.teams[building.team]) - world.teams[building.team].goods[item]) : 0
-  const { takes } = buildingOf(building.kind)
-  return takes && takesItem(building.kind, item) ? takes.each - (building.stock[item] ?? 0) : 0
+  const takes = inputsOf(building)
+  return takes && takesItem(building, item) ? takes.each - (building.stock[item] ?? 0) : 0
 }
 
 function putIn(world: World, player: Player, building: Building, item: Item, most: number): number {
@@ -129,7 +129,7 @@ function putIn(world: World, player: Player, building: Building, item: Item, mos
 /** What waits to be used first, then what has been made. It can't farm XP: it all has to fit in an inventory, and leaves that only by being used. */
 function takeOut(world: World, player: Player, building: Building, item: Item, most: number): number {
   const { goods } = world.teams[building.team]
-  const made = buildingOf(building.kind).makes?.item === item
+  const made = recipeOf(building)?.item === item
   const there = isStore(building) ? (isGood(item) ? Math.floor(goods[item]) : 0) : (building.stock[item] ?? 0) + (made ? building.ready : 0)
   const count = Math.min(there, most, spaceIn(player))
   if (count <= 0) return 0
@@ -152,7 +152,7 @@ export function trade(world: World, player: Player, building: Building, { item, 
   const { name } = buildingOf(building.kind)
   if (into) {
     if (putIn(world, player, building, item, count) || !player.inventory[item]) return
-    const uses = isStore(building) ? isGood(item) : takesItem(building.kind, item)
+    const uses = isStore(building) ? isGood(item) : takesItem(building, item)
     tellPlayer(world, player.id, uses ? `The ${name} has no room for more ${ITEM_NAMES[item]}` : `The ${name} has no use for ${ITEM_NAMES[item]}`)
   } else if (!takeOut(world, player, building, item, count) && spaceIn(player) === 0) {
     tellPlayer(world, player.id, 'Your Backpack is full')

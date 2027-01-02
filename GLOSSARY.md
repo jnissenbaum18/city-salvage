@@ -32,7 +32,7 @@ _Avoid_: Shield (that's Second wind's, which takes everything)
 
 **Trap**:
 A Snare or Shock mine. The other Team is never shown it.
-_Avoid_: Mine (that's the Gold Mine or Iron Mine)
+_Avoid_: Mine (that's a Collector on gold or iron)
 
 **Turret**:
 What a Tinker puts up: it stands where it is, takes no Orders, and wears out. A Mortar is one.
@@ -214,21 +214,28 @@ _Avoid_: store, stockpile
 One piece of anything a Belt carries, on the move or in a building: rock, wood, ore, coal, or what's made of them. It has a type and a place, and never an owner.
 _Avoid_: Salvage, package
 
-**Extractor**:
-A Quarry, Lumber Camp, Iron Mine or Coal Pit: makes raw items from a node.
-_Avoid_: Miner, Robot
+**Collector**:
+A building near a Node that collects one thing from it at a time: gold, rock, wood, iron ore or coal. Gold goes straight to the Players, with no items or Belts. Each Node has work for only so many of a Team's.
+_Avoid_: Mine, Quarry, Extractor, digger
 
 **Good**:
 An item that a Core and Mini-Cores keep: stone, planks, iron, steel, weapons, armor plates and siege parts. A **made good** is one past planks and stone.
 _Avoid_: Resource
 
-**Gold Mine**:
-A building on a gold vein that pays gold each cycle, with no items or belts.
-_Avoid_: Extractor
+**Refiner**:
+A building that turns raw items into stone, planks, iron or steel, one of them at a time.
+_Avoid_: Masonry, Sawmill, Smelter, Steelworks (that's a talent), refinery
 
-**Refinery**:
-Any building that turns items into another item, such as a Masonry, Smelter or Weaponsmith. Those that work metal burn coal or logs as well. Each item it makes gives XP, and no gold.
-_Avoid_: Fabricator, machine
+**Fabricator**:
+A building that makes what armies and Towers use, one Recipe at a time: arrows, weapons, shells, armor plates, gears or siege parts.
+_Avoid_: Forge, factory, workshop
+
+**Machine**:
+Any Collector, Refiner or Fabricator: a building that's **set** to something by its owner. Until then it does nothing.
+
+**Recipe**:
+What a machine is set to: what goes in, what comes out and how long that takes. Those that work metal burn coal or logs as well. Each item made gives XP, and no gold.
+_Avoid_: product, job
 
 **Cycle**:
 One completed piece of a building's work. Production rewards are given at the end of one.
@@ -268,7 +275,7 @@ _Avoid_: Turret, Mortar
 
 **Forge**:
 The building that lets the whole Team buy top Gear, and Upgrades for its armies.
-_Avoid_: Fabricator
+_Avoid_: workshop
 
 **Backpack**:
 What a Player carries: up to 20 Items, from what they removed, picked up, made or took out of a building. It outlives their Champion.
@@ -293,7 +300,7 @@ The open ground always left between two Nodes, rocks, a Core and the map's edge,
 _Avoid_: corridor, path
 
 **Node**:
-A gold vein, rock patch, forest, iron patch or coal patch. It's solid ground: everyone walks round it, and a building on it is built, repaired and attacked from beside it. Iron and coal are pits, gold and rock are mounds.
+A gold vein, rock patch, forest, iron patch or coal patch. It's solid ground: everyone walks round it, and nothing is built on it. Iron and coal are pits, gold and rock are mounds.
 _Avoid_: Loot, resource point
 
 **Mountain**:

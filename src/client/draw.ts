@@ -113,9 +113,9 @@ export function drawMatch(g: G, scene: Scene): void {
   // out of sight, as last seen
   for (const seen of view.remembered) {
     if (!onScreen(seen)) continue
-    const { kind, dir, tier, marks, built } = seen
+    const { kind, dir, set = null, tier, marks, built } = seen
     g.globalAlpha = built ? 0.4 : 0.22
-    drawBuilding(g, { kind, dir, tier, marks, busy: false, look: sideLook(seen.team) }, seen.x, seen.y * SLANT, map.tile, 0)
+    drawBuilding(g, { kind, set, dir, tier, marks, busy: false, look: sideLook(seen.team) }, seen.x, seen.y * SLANT, map.tile, 0)
     g.globalAlpha = 1
   }
 
@@ -346,6 +346,7 @@ function paintBuilding(g: G, { known }: Scene, entity: Seen, at: Point, time: nu
   const built = entity.built ?? 1
   const picture: BuildingPicture = {
     kind: entity.kind as BuildingKind,
+    set: entity.set ?? null,
     look: ownerLook(known.view, entity.team, entity.owner),
     tier: entity.tier,
     marks: entity.marks,
@@ -497,7 +498,7 @@ function drawAim(g: G, scene: Scene): void {
 
 /** What's in hand, and everywhere it could go. */
 function drawPutting(g: G, { known }: Scene, item: Item, at: Point): void {
-  for (const it of known.buildings) if (it.team === known.view.you.team && it.built && mayHandIn(known.me.role, it.kind, item)) square(g, it, (buildingOf(it.kind).size * known.map.tile) / 2 + 3, '#6dff9c')
+  for (const it of known.buildings) if (it.team === known.view.you.team && it.built && mayHandIn(known.me.role, it, item)) square(g, it, (buildingOf(it.kind).size * known.map.tile) / 2 + 3, '#6dff9c')
   drawItem(g, item, at.x, at.y * SLANT + 8)
 }
 
@@ -522,7 +523,7 @@ function drawGhost(g: G, { known, mode }: Scene, at: Point): void {
   for (const piece of pieces) {
     const centre = centreOf(map, kind, piece)
     g.globalAlpha = 0.65
-    drawBuilding(g, { kind, dir: piece.dir, tier: 1, marks: 0, busy: false, look: ownerLook(view, view.you.team, me.id) }, centre.x, centre.y * SLANT, map.tile, 0)
+    drawBuilding(g, { kind, set: piece.set, dir: piece.dir, tier: 1, marks: 0, busy: false, look: ownerLook(view, view.you.team, me.id) }, centre.x, centre.y * SLANT, map.tile, 0)
     g.globalAlpha = 1
     g.fillStyle = piece.why ? 'rgba(255,70,50,.45)' : 'rgba(110,255,160,.28)'
     g.fillRect(piece.x * map.tile, piece.y * map.tile * SLANT, size * map.tile, size * map.tile * SLANT)

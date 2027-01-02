@@ -86,6 +86,7 @@ const EVERY: { [T in Order['type']]: { order: Extract<Order, { type: T }>; by: r
   build: { order: { type: 'build', kind: 'house', first: { x: 5, y: 5 }, dir: 0 }, by: ['engineer'] },
   line: { order: { type: 'line', kind: 'belt', path: [{ x: 5, y: 5 }], turn: null }, by: ['engineer'] },
   remove: { order: { type: 'remove', target: id }, by: ['engineer'] },
+  set: { order: { type: 'set', target: id, make: 'stone' }, by: ['engineer'] },
   repair: { order: { type: 'repair', targets: [id] }, by: ['engineer'] },
   clearWreck: { order: { type: 'clearWreck', target: id }, by: ['engineer'] },
   work: { order: { type: 'work', target: id }, by: ['engineer'] },
@@ -646,12 +647,12 @@ export const roles: Scenarios = {
     const act = (it: DevAct) => { match.dev.act(HERO as PlayerId, it); if (match.dev.busy()) match.tick() }
     const owners = (kind: string) => new Set([...world.entities.values()].filter((it) => it.kind === kind).map((it) => it.owner))
     act({ type: 'setup', setup: 'base' })
-    same('the Engineer has the base', [...owners('smelter')], [ENGINEER])
+    same('the Engineer has the base', [...owners('refiner')], [ENGINEER])
     act({ type: 'setup', setup: 'armies' })
     same('the Army players have the armies', [...owners('grunt')].sort(), [ARMY, RED + 1])
     act({ type: 'setup', setup: 'late' })
     same('late too', [...owners('trebuchet')].sort(), [ARMY, RED + 1])
-    same('and both bases', [...owners('smelter')].sort(), [ENGINEER, RED + 2])
+    same('and both bases', [...owners('refiner')].sort(), [ENGINEER, RED + 2])
     for (const { role, picks, gear } of world.players.values()) {
       check(`${role}: their own talents`, picks.length > 0 && picks.every((talent) => whyNotYours(role, { type: 'talent', talent }) === null))
       same(`${role}: items`, gear.length > 0, role === 'hero')
@@ -687,7 +688,7 @@ export const roles: Scenarios = {
     for (const team of TEAMS) {
       const views = ROLES.map((_, i) => match.view((team * 3 + i) as PlayerId))
       const own = (role: number, kinds: (kind: string) => boolean) => views[role]!.entities.filter((it) => it.owner === team * 3 + role && kinds(it.kind)).length
-      check(`${team}: a base`, own(2, (kind) => ['goldMine', 'miniCore', 'quarry', 'masonry', 'lumberCamp', 'sawmill'].includes(kind)) >= 3)
+      check(`${team}: a base`, own(2, (kind) => ['miniCore', 'collector', 'refiner'].includes(kind)) >= 3)
       const players = views[0]!.players.filter((player) => player.team === team)
       players.forEach(({ role, picks }) => check(`${role} buys its own talents: ${picks}`, picks.length > 0 && picks.every((talent) => whyNotYours(role, { type: 'talent', talent }) === null)))
       check('Towers', own(2, (kind) => kind === 'tower') > 0)

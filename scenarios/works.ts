@@ -18,8 +18,8 @@ export const works: Scenarios = {
     it.stand('splitter', it.spot(2, 3))
     it.stand('belt', it.spot(2, 2), 3)
     it.stand('belt', it.spot(2, 4), 1)
-    const above = it.stand('masonry', it.spot(2, 0), 1)
-    const below = it.stand('masonry', it.spot(1, 5), 1)
+    const above = it.stand('stone', it.spot(2, 0), 1)
+    const below = it.stand('stone', it.spot(1, 5), 1)
     above.readyAt = below.readyAt = Infinity
     const ends = [it.at(it.spot(2, 2))!, it.at(it.spot(2, 4))!]
     const got = [0, 0]
@@ -74,10 +74,10 @@ export const works: Scenarios = {
 
   'an arrow line delivers: 2 arrows a plank, 5 XP an arrow': () => {
     const it = yard()
-    const fletcher = it.stand('fletcher', it.spot(1, 1))
-    it.stand('belt', it.spot(3, 1))
-    const tower = it.stand('archerTower', it.spot(4, 1))
-    fletcher.stock.planks = 3
+    const fabricator = it.stand('arrow', it.spot(1, 1))
+    it.stand('belt', it.spot(4, 1))
+    const tower = it.stand('archerTower', it.spot(5, 1))
+    fabricator.stock.planks = 3
     it.run(12)
     same('arrows', tower.stock.arrow, 6)
     near('XP', it.player().xp, 30, 1e-6)
@@ -99,7 +99,7 @@ export const works: Scenarios = {
   'a steel line delivers, taking iron and coal at either input': () => {
     for (const swapped of [false, true]) {
       const it = yard()
-      it.stand('steelworks', it.spot(3, 1)).stock.coal = 1
+      it.stand('steel', it.spot(3, 1)).stock.coal = 1
       const a = it.stand('belt', it.spot(2, 1))
       const b = it.stand('belt', it.spot(2, 2))
       it.stand('belt', it.spot(5, 1))
@@ -169,7 +169,7 @@ export const works: Scenarios = {
 
   'repair keeps the talent gates': () => {
     const it = yard()
-    wreckIt(it, it.stand('steelworks', it.spot(1, 1)))
+    wreckIt(it, it.stand('steel', it.spot(1, 1)))
     it.learn(0, 'bigCrew')
     const [wreck] = it.world.wrecks.keys()
     same('locked', it.ask({ type: 'repair', targets: [wreck!] }), ['Needs the Steelworks talent (Tab)'])

@@ -1,20 +1,22 @@
 // What's worth knowing of something you clicked, worked out from the View: how strong it is, what makes it so, what beats it, and what it pays.
 
+import { whyNotCollect } from '../sim/shared/placement.ts'
+import { productName } from './commands.ts'
 import { TICKS_PER_SECOND, type Point } from '../sim/basics.ts'
 import { CAMPS, GATE_GUARDS } from '../sim/content/camps.ts'
 import { FORMATIONS } from '../sim/content/formations.ts'
-import { countOf, ITEM_NAMES, type Item } from '../sim/content/items.ts'
-import { againstKind, BODY_KINDS, BUILDING_KINDS, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind } from '../sim/content/kinds.ts'
+import { countOf, type Counts } from '../sim/content/items.ts'
+import { againstKind, BODY_KINDS, BUILDING_KINDS, buildingOf, kindOf, type BodyKind, type BuildingKind, type Kind, collectedFrom, type Product } from '../sim/content/kinds.ts'
 import { LORD } from '../sim/content/lord.ts'
 import { TALENT_IDS, type TalentId } from '../sim/content/talents.ts'
 import { TUNING } from '../sim/content/tuning.ts'
 import type { Barrier, Camp, GameMap, Land, MapNode } from '../sim/map/types.ts'
 import { strengthLevel } from '../sim/shared/levels.ts'
 import type { Known } from '../sim/shared/known.ts'
-import { itemsHeld, whyNotRemove } from '../sim/shared/removal.ts'
+import { itemsHeld, whyNotRemove, toLeave, whyNotSwitch } from '../sim/shared/removal.ts'
 import { damageBy, healBy, healthOf, isTower, monsterDamage, rateBy, reachBy, speedBy, splashBy, type Strong } from '../sim/shared/strength.ts'
 import { isBarrier } from '../sim/shared/land.ts'
-import { barrierAt, DIRS, indexOf, onGrid, stepFrom, surveyOf, tileUnder } from '../sim/shared/tiles.ts'
+import { barrierAt, DIRS, indexOf, onGrid, stepFrom, surveyOf, tileUnder, sameTile } from '../sim/shared/tiles.ts'
 import { worthOf, type Worth } from '../sim/shared/worth.ts'
 import type { Seen, View } from '../sim/view.ts'
 import { bodyRole } from './look.ts'
@@ -118,16 +120,34 @@ export function matchupsOf(kind: Kind): Matchups {
 
 /** What stands in the way of removing one of your own buildings, or null. */
 export function whyItStays({ view }: Known, it: Seen): string | null {
-  const { inside, health, maxHealth, built = 1, carrying, crossing = [] } = it
+  const { inside, health, maxHealth, built = 1 } = it
   if (!inside) return null
   const kind = it.kind as BuildingKind
-  const carried = [...(carrying ? [carrying] : []), ...crossing].map(({ item }) => item)
   return whyNotRemove({
-    kind, items: itemsHeld({ kind, stock: inside.stock, ready: inside.ready, working: inside.busy, carried }),
+    kind, items: heldIn(it),
     space: TUNING.inventory.holds - countOf(view.you.inventory),
     locked: Math.max(0, Math.ceil((inside.lockedUntil - view.tick) / TICKS_PER_SECOND)),
     whole: built < 1 || health >= maxHealth * TUNING.building.repairBelow,
   })
+}
+
+/** What one of your own holds, what's on its way through it included. */
+function heldIn({ kind, set = null, inside, carrying, crossing = [] }: Seen): Counts {
+  if (!inside) return {}
+  const carried = [...(carrying ? [carrying] : []), ...crossing].map(({ item }) => item)
+  return itemsHeld({ kind: kind as BuildingKind, set, stock: inside.stock, ready: inside.ready, working: inside.busy, carried })
+}
+
+/** Why one of your own can't be set to this where it stands, or null. Whether you have the talent for it is another matter. */
+export function whyNotSetHere(known: Known, it: Seen, made: Product): string | null {
+  const kind = it.kind as BuildingKind
+  if (kind === 'collector') {
+    const site = known.site()
+    const { first } = known.buildings.find(({ id }) => id === it.id)!
+    const not = whyNotCollect({ ...site, collectors: site.collectors.filter((other) => !sameTile(other.first, first)) }, first, made)
+    if (not) return not
+  }
+  return whyNotSwitch(toLeave(heldIn(it), { kind, set: made }), TUNING.inventory.holds - countOf(known.view.you.inventory))
 }
 
 /** Yours to remove: anything you built. A Core has no owner. */
@@ -137,12 +157,6 @@ export const mayRemove = (view: View, it: Seen): boolean => kindOf(it.kind).shap
 export const removes = (view: View): boolean => mayDo(roleOf(view), 'remove')
 
 type NodeKind = MapNode['kind']
-/** The one building that uses a Node, and what it gets from it: null for gold, which isn't an item. */
-export function userOf(node: NodeKind): { kind: BuildingKind; item: Item | null } {
-  const kind = BUILDING_KINDS.find((it) => buildingOf(it).on === node || buildingOf(it).beside === node)!
-  return { kind, item: buildingOf(kind).makes?.item ?? null }
-}
-
 /** Something of the ground that was clicked, and the tile it was clicked on. A Camp's is its middle. */
 export type Spot = { tile: number; is: Land['is'] | 'thorns' }
 export const isCamp = (is: Spot['is']): is is Camp['kind'] => Object.hasOwn(CAMPS, is)
@@ -174,8 +188,7 @@ export function groundSays(is: Spot['is']): { name: string; lines: string[] } | 
   if (is === 'lair') return { name, lines: [...LAIR_SAYS] }
   if (is === 'thorns') return { name, lines: [guardsSay(GATE_GUARDS), BARRIER_SAYS.thorns] }
   if (isBarrier(is)) return { name, lines: [BARRIER_SAYS[is]] }
-  const { kind, item } = userOf(is)
-  return { name, lines: [`Build ${/^[AEIOU]/.test(buildingOf(kind).name) ? 'an' : 'a'} ${buildingOf(kind).name} ${buildingOf(kind).beside ? 'beside' : 'on'} it to get ${item ? ITEM_NAMES[item] : 'gold'}`] }
+  return { name, lines: [`Build a ${buildingOf('collector').name} beside it to get ${productName(collectedFrom(is))}`] }
 }
 
 /** A Camp is this many tiles across, to click on. */

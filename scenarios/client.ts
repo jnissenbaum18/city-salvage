@@ -26,7 +26,7 @@ import { parseToServer } from '../src/protocol.ts'
 import { distance, TICKS_PER_SECOND, type PlayerId } from '../src/sim/basics.ts'
 import { HERO, HEROES } from '../src/sim/content/heroes.ts'
 import { GOODS } from '../src/sim/content/items.ts'
-import { BODY_KINDS, bodyOf, buildingOf, makerOf, type BodyKind } from '../src/sim/content/kinds.ts'
+import { BODY_KINDS, bodyOf, type BodyKind, PRODUCTS, recipeFor } from '../src/sim/content/kinds.ts'
 import { BRANCHES, stepsOf } from '../src/sim/content/talents.ts'
 import { TUNING } from '../src/sim/content/tuning.ts'
 import { worldSize } from '../src/sim/map/shape.ts'
@@ -400,12 +400,12 @@ export const client: Scenarios = {
     const now = () => [controls.panel(), controls.menu()]
     same('at first', now(), ['hero', null])
     controls.toggleMenu('factory')
-    same('D', [...now(), controls.group()], ['engineer', 'factory', 'digs'])
-    controls.showGroup('makes')
+    same('D', [...now(), controls.group()], ['engineer', 'factory', 'machines'])
+    controls.showGroup('belts')
     controls.toggleMenu('factory')
     same('closing it leaves the panel', now(), ['engineer', null])
     controls.toggleMenu('factory')
-    same('and the part of it you were at', controls.group(), 'makes')
+    same('and the part of it you were at', controls.group(), 'belts')
     controls.toggleMenu('build')
     same('B', [...now(), controls.group()], ['engineer', 'build', 'homes'])
     controls.toggleMenu('army')
@@ -466,7 +466,7 @@ export const client: Scenarios = {
       const own = [q, w, ...e, ...r].map((ability) => JSON.stringify(ABILITY_ICONS[ability as keyof typeof ABILITY_ICONS]))
       check(`${hero}: ${own}`, own.every(Boolean) && new Set(own).size === 6)
     }
-    for (const good of GOODS) same(`who makes ${good}`, buildingOf(makerOf(good)!).makes?.item, good)
+    for (const good of GOODS) same(`who makes ${good}`, recipeFor(PRODUCTS.find((made) => made === good))?.item, good)
   },
 
   'the clock says when the next wave sets out, and which one is on its way': () => {
@@ -479,9 +479,9 @@ export const client: Scenarios = {
 
   'a building that stopped says why, and which of its places want something': () => {
     const it = yard()
-    const smith = it.stand('weaponsmith', it.spot(1, 0))
+    const smith = it.stand('weapons', it.spot(1, 0))
     const wrong = () => whatsWrong(it.match.view(BLUE).entities.find((e) => e.id === smith.id)!)
-    same('everything', wrong(), { why: 'Waiting for iron and planks and something to burn', missing: ['iron', 'planks'], fire: true })
+    same('everything', wrong(), { why: 'Waiting for planks and iron and something to burn', missing: ['planks', 'iron'], fire: true })
     smith.stock.planks = 4
     smith.stock.coal = 1
     same('one thing', wrong(), { why: 'Waiting for iron', missing: ['iron'] })
@@ -492,11 +492,11 @@ export const client: Scenarios = {
   'what to do next begins with gold, and says so when you can carry no more': () => {
     const it = yard()
     const steps = () => nextSteps(knownFrom(it.match.view(BLUE), it.world.map))
-    same('a Gold Mine', steps()[0]?.do, { place: 'goldMine' })
+    same('a Collector', steps()[0]?.do, { place: 'collector', set: 'gold' })
     it.player().inventory.wall = TUNING.inventory.holds
-    same('trouble first', [steps()[0]?.bad, steps()[1]?.do], [true, { place: 'goldMine' }])
+    same('trouble first', [steps()[0]?.bad, steps()[1]?.do], [true, { place: 'collector', set: 'gold' }])
     it.player().inventory = {}
-    it.stand('goldMine', it.spot(1, 0))
+    it.stand('gold', it.spot(1, 0))
     same('then Units', steps()[0]?.do, { train: 'grunt' })
   },
 

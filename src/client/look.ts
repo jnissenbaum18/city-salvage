@@ -61,9 +61,8 @@ export const BRANCH_COLOR: Record<Branch, string> = { hero: '#ff9d5c', army: '#f
 /** How tall each is drawn, for health bars and clicking. */
 const TALL: Partial<Record<string, number>> = {
   champion: 60, bulwark: 50, longshot: 50, mender: 50, tinker: 46, turret: 26, mortar: 46, grunt: 28, builder: 24, beast: 30, brute: 50, giant: 52, archer: 30, outrider: 40, shieldbearer: 36, healer: 34, catapult: 44, trebuchet: 74, bigMonster: 100, minion: 24, littleBoss: 70,
-  core: 112, tower: 66, archerTower: 86, goldMine: 48, house: 46, wall: 26, quarry: 56, lumberCamp: 46, masonry: 56, sawmill: 52,
-  fletcher: 52, steelworks: 62, miniCore: 62, forge: 58, belt: 6, splitter: 10, underpass: 8,
-  ironMine: 58, coalPit: 50, smelter: 68, gearworks: 54, shellworks: 54, weaponsmith: 72, armorer: 76, siegeWorks: 74, cannonTower: 74,
+  core: 112, tower: 66, archerTower: 86, collector: 58, refiner: 66, fabricator: 76, house: 46, wall: 26, cannonTower: 74,
+  miniCore: 62, forge: 58, belt: 6, splitter: 10, underpass: 8,
 }
 export const heightOf = (kind: Kind): number => TALL[kind] ?? 30
 

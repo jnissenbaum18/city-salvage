@@ -469,7 +469,7 @@ export function fight(world: World, body: Body, target: Entity, trips: Trip[]): 
   trips.push({ body, to, errand: 'chase', shared: `after${target.id}` })
 }
 
-/** The nearest place beside a building that it can stand, as far as its Team knows: a digger is walled in by its Node on most sides. */
+/** The nearest place beside a building that it can stand, as far as its Team knows: a Collector's patch is in the way on one side. */
 export function besideBuilding(world: World, body: Body, building: { kind: BuildingKind; x: number; y: number }): Point {
   const { radius } = bodyOf(body.kind)
   const ground = groundFor(world, body)

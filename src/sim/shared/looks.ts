@@ -23,13 +23,13 @@ function forBody(kind: BodyKind): readonly TalentId[] {
 }
 
 function forBuilding(kind: BuildingKind): readonly TalentId[] {
-  const { cost, attack, ownPass, flat, makes } = buildingOf(kind)
+  const { cost, attack, ownPass, flat, sets } = buildingOf(kind)
   if (!cost) return []
   const shows: TalentId[] = ['thrifty', 'masterBuilder']
   if (attack || ownPass) shows.push('strongWalls', 'forwardBase')
   if (attack) shows.push('frostTowers')
-  if (flat || makes) shows.push('fastWorks')
-  if (kind === 'goldMine') shows.push('deepMines')
+  if (flat || sets) shows.push('fastWorks')
+  if (kind === 'collector') shows.push('deepMines')
   if (kind === 'house') shows.push('horde')
   if (kind === 'miniCore') shows.push(...MINI_CORE)
   return shows

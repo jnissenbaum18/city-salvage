@@ -46,7 +46,7 @@ export function tickEconomy(world: World): void {
   const { seconds } = TUNING.income.mine
   for (const thing of world.entities.values()) {
     if (thing.shape !== 'building' || !isBuilt(thing)) continue
-    if (thing.kind === 'goldMine' && thing.owner !== null) {
+    if (thing.set === 'gold' && thing.owner !== null) {
       thing.work = (thing.work ?? 0) + TICK
       if (thing.work < seconds - ALMOST) continue
       thing.work -= seconds

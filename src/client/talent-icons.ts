@@ -1,6 +1,6 @@
 // A picture for every Talent. One that gives you a new Unit, building or item shows it; the rest have a sign.
 
-import { bodyOf, kindOf, type BodyKind, type BuildingKind } from '../sim/content/kinds.ts'
+import { bodyOf, kindOf, type BodyKind, type BuildingKind, type Product } from '../sim/content/kinds.ts'
 import type { TalentId } from '../sim/content/talents.ts'
 import { drawBody } from './body-shapes.ts'
 import { drawBuilding } from './building-shapes.ts'
@@ -128,8 +128,8 @@ export const TALENT_ICONS: Readonly<Record<TalentId, Icon>> = {
   horde: { body: 'grunt', two: true }, elite: { body: 'grunt' }, healers: { body: 'healer' }, catapults: { body: 'catapult' }, levies: { body: 'grunt' }, trebuchets: { body: 'trebuchet' },
   massTraining: { building: 'core' }, raiders: { body: 'grunt' },
 
-  bigCrew: { body: 'builder' }, thrifty: { sign: 'coins' }, underpass: { building: 'underpass' }, fastWorks: { sign: 'gear' }, deepMines: { building: 'goldMine' },
-  strongWalls: { building: 'tower' }, frostTowers: { building: 'tower' }, steelworks: { building: 'steelworks' }, masterBuilder: { body: 'builder' }, forwardBase: { building: 'tower' }, salvageCrews: { sign: 'scrap' },
+  bigCrew: { body: 'builder' }, thrifty: { sign: 'coins' }, underpass: { building: 'underpass' }, fastWorks: { sign: 'gear' }, deepMines: { building: 'collector' },
+  strongWalls: { building: 'tower' }, frostTowers: { building: 'tower' }, steelworks: { building: 'refiner' }, masterBuilder: { body: 'builder' }, forwardBase: { building: 'tower' }, salvageCrews: { sign: 'scrap' },
 }
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -148,9 +148,10 @@ const TILE = 40
 const pictures = new Map<string, string>()
 onRestyle(() => pictures.clear())
 
-function pictureOf(icon: { body: BodyKind } | { building: BuildingKind }, look: Look): string {
+function pictureOf(icon: { body: BodyKind } | { building: BuildingKind; set?: Product | undefined }, look: Look): string {
   const kind = 'body' in icon ? icon.body : icon.building
-  const key = `${kind} ${look.color} ${isSimple()}`
+  const set = 'building' in icon ? icon.set : undefined
+  const key = `${kind} ${set} ${look.color} ${isSimple()}`
   let picture = pictures.get(key)
   if (picture) return picture
   const canvas = document.createElement('canvas')
@@ -164,7 +165,7 @@ function pictureOf(icon: { body: BodyKind } | { building: BuildingKind }, look: 
   g.scale(fit, fit)
   inDetail(2.2, () => {
     if ('body' in icon) drawBody(g, icon.body, look, 1, 0, 0, 0)
-    else drawBuilding(g, { kind: icon.building, look, tier: 1, marks: 0, dir: 0, busy: false }, 0, 0, TILE, 0)
+    else drawBuilding(g, { kind: icon.building, ...(set ? { set } : {}), look, tier: 1, marks: 0, dir: 0, busy: false }, 0, 0, TILE, 0)
   })
   pictures.set(key, (picture = canvas.toDataURL()))
   return picture
@@ -176,7 +177,7 @@ function sizeOf(kind: BuildingKind): number {
 }
 
 export const bodyPicture = (body: BodyKind, look: Look): string => pictureOf({ body }, look)
-export const buildingPicture = (building: BuildingKind, look: Look): string => pictureOf({ building }, look)
+export const buildingPicture = (building: BuildingKind, look: Look, set?: Product): string => pictureOf({ building, set }, look)
 
 export function talentPicture(id: TalentId, look: Look): Element {
   const icon = TALENT_ICONS[id]

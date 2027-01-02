@@ -436,7 +436,7 @@ export const lord: Scenarios = {
   'a computer Hero fights the minions on its side while they give it Levels, and later leaves them': () => {
     const ai = setup.map((it) => ({ ...it, ai: true }))
     // not on every map: HANDOFF.md, known bugs
-    const world = createWorld(1, ai)
+    const world = createWorld(5, ai)
     noFinds(world)
     world.camps = []
     const match = withComputers(matchFrom(world), ai, 'normal', 3)

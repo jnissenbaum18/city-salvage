@@ -13,7 +13,7 @@ import { MOST_UPGRADES, UNIT_KINDS } from '../../sim/content/upgrades.ts'
 import { standingSpot } from '../../sim/map/paths.ts'
 import { canStand } from '../../sim/map/terrain.ts'
 import { joinArmy } from '../../sim/systems/formations.ts'
-import { whyNotPlace } from '../../sim/shared/placement.ts'
+import { collectable, whyNotPlace, type Site } from '../../sim/shared/placement.ts'
 import { hasChampion } from '../../sim/shared/roles.ts'
 import { levelsFor } from '../../sim/shared/levels.ts'
 import { boughtOf } from '../../sim/shared/upgrades.ts'
@@ -107,15 +107,17 @@ export const firstTile = (world: World, kind: BuildingKind, to: Point): Tile => 
 }
 
 /** As the rules say it, but anywhere, whatever talents they have and whether or not they can see it. */
-export function whyNotStand(world: World, player: Player, kind: BuildingKind, first: Tile): string | null {
+export const whyNotStand = (world: World, player: Player, kind: BuildingKind, first: Tile): string | null => whyNotPlace(anywhere(world, player, kind, first), kind, first)
+
+function anywhere(world: World, player: Player, kind: BuildingKind, first: Tile): Site {
   const at = centreOf(world.map, kind, first)
-  return whyNotPlace({
+  return {
     map: world.map, team: player.team, player: player.id, picks: TALENT_IDS, role: null, teamLevel: 1,
     // as if it had a Mini-Core and someone to set things down right there
-    core: null, miniCores: [at], hands: [at],
+    core: null, miniCores: [at], collectors: [], hands: [at],
     canSee: () => true, explored: () => true,
     standingOn: (tile: number) => world.standing[tile] ?? null,
-  } as Parameters<typeof whyNotPlace>[0], kind, first)
+  }
 }
 
 export function putBuilding(world: World, player: Player, kind: BuildingKind, first: Tile, dir: Dir): string | null {
@@ -128,7 +130,7 @@ export function putBuilding(world: World, player: Player, kind: BuildingKind, fi
     const old = world.standing[indexOf(world.map, tile)]
     if (old) removeBuilding(world, old)
   }
-  const building = addBuilding(world, kind, player.team, player.id, centreOf(world.map, kind, first), { dir })
+  const building = addBuilding(world, kind, player.team, player.id, centreOf(world.map, kind, first), { dir, set: kind === 'collector' ? collectable(anywhere(world, player, kind, first), first)[0]! : null })
   if (isSolid(building)) stepOff(world)
   return null
 }

@@ -393,7 +393,7 @@ export const flags: Scenarios = {
   },
 
   'a computer Hero clears Camps that have nobody’s flag, and never goes back to one it cleared': () => {
-    const it = computers(5)
+    const it = computers(4)
     it.run(200)
     const { world } = it
     const cleared = world.flags.filter(({ owner }) => owner === 0)

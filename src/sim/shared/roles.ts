@@ -36,6 +36,7 @@ const RULES: Readonly<Record<Order['type'], Rule>> = {
 
   build: { by: ['engineer'], does: 'build' },
   line: { by: ['engineer'], does: 'build' },
+  set: { by: ['engineer'], does: 'choose what a building makes' },
   remove: { by: ['engineer'], does: 'remove buildings' },
   repair: { by: ['engineer'], does: 'repair' },
   clearWreck: { by: ['engineer'], does: 'clear Wreckage' },

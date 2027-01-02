@@ -1,5 +1,6 @@
 // The PvP guard: people on both Teams, failing if either is sent something it can't see.
 
+import { TUNING } from '../src/sim/content/tuning.ts'
 import { DEV_ACTS, type DevAct } from '../src/dev-messages.ts'
 import type { ToClient } from '../src/protocol.ts'
 import { withComputers } from '../src/ai/computers.ts'
@@ -33,6 +34,9 @@ const withMore = (players: PlayerSetup[]): PlayerSetup[] => [...players, ...TEAM
 const withRoles = (players: PlayerSetup[]): PlayerSetup[] => withMore(players).map((player, i) => ({ ...player, role: i < 2 ? 'hero' : i % 2 ? 'engineer' : 'army' }))
 
 /** Worked out here from the rule itself, without the game's own vision code. */
+/** A site sees its own way: a Belt going up further than one that's done. */
+const eyeOf = (e: Entity): number => (e.shape === 'building' && e.built < 1 ? TUNING.building.siteSight : kindOf(e.kind).sight)
+
 function maySee(world: World, team: TeamId, it: Entity): boolean {
   const centres: Point[] = []
   // a body's tiles are the ones touching its centre, a building's are all of its own
@@ -45,7 +49,7 @@ function maySee(world: World, team: TeamId, it: Entity): boolean {
     }
   const eyes = [...world.entities.values()].filter((e) => e.team === team)
   const flags = world.flags.filter(({ owner }) => owner === team)
-  return centres.some((centre) => eyes.some((e) => away(e, centre) < kindOf(e.kind).sight && clearBetween(world.map, e, centre)) || flags.some((flag) => away(flag, centre) < FLAGS.sight && clearBetween(world.map, flag, centre)))
+  return centres.some((centre) => eyes.some((e) => away(e, centre) < eyeOf(e) && clearBetween(world.map, e, centre)) || flags.some((flag) => away(flag, centre) < FLAGS.sight && clearBetween(world.map, flag, centre)))
 }
 
 /** What each Team receives when the other does `act` out of its sight. */
@@ -754,11 +758,11 @@ export const leaks: Scenarios = {
   "what's inside an enemy building in sight is not sent": () => {
     const world = openWorld()
     const match = matchFrom(world)
-    const masonry = addBuilding(world, 'masonry', 1, 1 as PlayerId, { x: 1600, y: 1000 })
-    masonry.stock.rock = 2
+    const refiner = addBuilding(world, 'refiner', 1, 1 as PlayerId, { x: 1600, y: 1000 }, { set: 'stone' })
+    refiner.stock.rock = 2
     put(champion(world, 0), { x: 1400, y: 1000 })
     match.tick()
-    const seen = match.view(0 as PlayerId).entities.find((e) => e.id === masonry.id)
+    const seen = match.view(0 as PlayerId).entities.find((e) => e.id === refiner.id)
     check('seen', seen !== undefined)
     same('no inside', seen?.inside, undefined)
   },
@@ -768,7 +772,7 @@ export const leaks: Scenarios = {
       const world = openWorld()
       const match = matchFrom(world)
       const id = 12345 as EntityId
-      world.wrecks.set(id, { id, kind: 'house', team: 0, owner: 0 as PlayerId, x: 1600, y: 1000, dir: 0 })
+      world.wrecks.set(id, { id, kind: 'house', team: 0, owner: 0 as PlayerId, x: 1600, y: 1000, dir: 0, set: null })
       if (builtOver) addBuilding(world, 'house', 1, 1 as PlayerId, { x: 1600, y: 1000 })
       match.tick()
       return [match.view(0 as PlayerId).wrecks.length, JSON.stringify(match.view(0 as PlayerId))]

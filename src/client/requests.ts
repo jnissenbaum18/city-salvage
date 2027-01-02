@@ -4,7 +4,7 @@
 import type { EntityId, PlayerId, Point } from '../sim/basics.ts'
 import { GEAR } from '../sim/content/gear.ts'
 import { ITEM_NAMES, ITEMS } from '../sim/content/items.ts'
-import { bodyOf, buildingOf, makerOf, type BuildingKind } from '../sim/content/kinds.ts'
+import { bodyOf, buildingOf, makerOf, recipeFor, type Product } from '../sim/content/kinds.ts'
 import { UPGRADES } from '../sim/content/upgrades.ts'
 import type { Order } from '../sim/orders.ts'
 import type { Known } from '../sim/shared/known.ts'
@@ -13,6 +13,7 @@ import { askKey, canHelp, isNeed, shortOf, stillToBuild, whyNotAsk, type Ask, ty
 import { leadsUnits } from '../sim/shared/roles.ts'
 import type { SeenRequest } from '../sim/view.ts'
 import { button, createPanel, el, type Child } from './dom.ts'
+import { productName } from './commands.ts'
 import { bodyRole, ownerLook } from './look.ts'
 import { capital, itemIcon, picture, recipeRow, sign } from './pieces.ts'
 import { isSimple } from './stamps.ts'
@@ -59,29 +60,29 @@ export function askText(known: Known, { need, building }: SeenRequest, { by, cou
   return `${who} ${you ? 'need' : 'needs'} ${count}${purpose || need === 'gold' ? '' : ' more'} ${needName(need)}${purpose ? ` for ${purposeName(purpose)}` : ''}`
 }
 
-/** "A Smelter makes it from iron ore and coal". Null for what no building makes. */
+/** "A Refiner makes it from iron ore and coal". Null for what no building makes. */
 export function makesText(need: Need): string | null {
   const maker = need === 'gold' ? undefined : makerOf(need)
   if (!maker) return null
-  const { name, makes } = buildingOf(maker)
-  const parts = [...ITEMS.filter((item) => makes!.from[item]).map((item) => ITEM_NAMES[item]), ...(makes!.burns ? [ITEM_NAMES.coal] : [])]
-  return `${capital(oneOf(name))} makes it${parts.length ? ` from ${listed(parts)}` : ''}`
+  const { from, near, burns } = recipeFor(need as Product)!
+  const parts = [...ITEMS.filter((item) => from[item]).map((item) => ITEM_NAMES[item]), ...(burns && !from.coal ? [ITEM_NAMES.coal] : [])]
+  return `${capital(oneOf(buildingOf(maker).name))} ${near ? 'collects' : 'makes'} it${parts.length ? ` from ${listed(parts)}` : ''}`
 }
 
-/** What a Team's own finished buildings leave to be built before any can be made. */
-export function toBuildFor(known: Known, need: Need): BuildingKind[] {
+/** What a Team's own finished buildings don't collect or make yet, and have to before this can be made. */
+export function toMakeFor(known: Known, need: Need): Product[] {
   if (need === 'gold') return []
   const team = known.view.you.team
-  return stillToBuild(need, (kind) => known.buildings.some((it) => it.kind === kind && it.team === team && it.built))
+  return stillToBuild(need, (made) => known.buildings.some((it) => it.set === made && it.team === team && it.built))
 }
 
-/** Whether the Team has one, and what else is missing: "Your Team has none. Still to build: an Iron Mine and a Smelter". */
+/** Whether the Team has one, and what else is missing: "Nobody in your Team makes it. Still to build: a Collector for iron ore and a Refiner for iron". */
 export function haveText(known: Known, need: Need): string | null {
   const maker = need === 'gold' ? undefined : makerOf(need)
   if (!maker) return null
-  const have = known.buildings.filter((it) => it.kind === maker && it.team === known.view.you.team && it.built).length
-  const missing = toBuildFor(known, need).map((kind) => oneOf(buildingOf(kind).name))
-  return `Your Team has ${have || 'none'}${missing.length ? `. Still to build: ${listed(missing)}` : ''}`
+  const have = known.buildings.filter((it) => it.set === need && it.team === known.view.you.team && it.built).length
+  const missing = toMakeFor(known, need).map((made) => `a ${buildingOf(makerOf(made)!).name} for ${productName(made)}`)
+  return `${have ? `Your Team has ${have}` : 'Nobody in your Team makes it'}${missing.length ? `. Still to build: ${listed(missing)}` : ''}`
 }
 
 /** Those who need an answer first, then what you're on, then your own, answered ones before the rest. What you can't do is out of your way. */
@@ -145,8 +146,8 @@ export function createRequests(box: HTMLElement, { send, look, teams }: Uses) {
     return [
       ...asks.filter((ask) => ask !== firstOf(known, request)).map((ask) => el('span', 'plain', askText(known, request, ask))),
       need && need !== 'gold' && el('span', '', `Team storage has ${known.view.base[need]}, so ${missing} to go`),
-      makes && el('span', '', makes), maker && recipeRow(maker),
-      need && (toBuildFor(known, need).length ? problem(haveText(known, need)) : haveText(known, need) && el('span', '', haveText(known, need)!)),
+      makes && el('span', '', makes), maker && recipeRow(need as Product),
+      need && (toMakeFor(known, need).length ? problem(haveText(known, need)) : haveText(known, need) && el('span', '', haveText(known, need)!)),
       ...onIt.map((id) => el('span', 'yes', id === known.me.id ? "You're on it" : `${nameOf(known, id)} is on it`)),
       ...cant.map((id) => el('span', 'had', `${nameOf(known, id)} can't`)),
       at && doing(sends(known, request).length ? 'Click to send your whole army' : 'Click to look'), need === 'gold' && others && doing('Click to give gold'),

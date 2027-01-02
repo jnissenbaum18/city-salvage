@@ -274,7 +274,8 @@ export const TUNING = {
     builderHome: 190,
     selfRepair: { share: 0.02, after: 4 },
   },
-  factory: { beltTilesPerSecond: 3.2, quickPieces: 2, fastWorks: 1.6 },
+  /** A Collector reaches this many tiles beside it. */
+  factory: { reach: 3, beltTilesPerSecond: 3.2, quickPieces: 2, fastWorks: 1.6 },
   /** `exit` is how far outside its building a new Unit stands. */
   training: { drill: 1.3, exit: 18, /** As fast as a Core does it, times this. */ atMiniCore: 0.7, levySeconds: 30, bigCrew: 3, thrifty: 1, masterBuilder: 2, queue: 30 },
 

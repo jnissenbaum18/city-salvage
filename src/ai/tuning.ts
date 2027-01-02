@@ -43,13 +43,13 @@ export const AI = {
     nearNodes: 24,
     /** A Mini-Core for something out of reach stands this many tiles from it, on the way home: near enough to dig there. */
     miniCoreBack: 4.8,
-    /** It counts as in reach of a Mini-Core this many tiles away: a digger has to fit besides. */
+    /** It counts as in reach of a Mini-Core this many tiles away: a Collector has to fit besides. */
     miniCoreReach: 7.4,
     mostMiniCores: 6,
     /** How many places it tries for a machine, and how many that work it compares. */
     tries: 90,
     compare: 5,
-    /** Iron feeds most of what comes after, so its Smelter stands this many tiles off. */
+    /** Iron feeds most of what comes after, so the Refiner that makes it stands this many tiles off. */
     roomToTap: 7.5,
     /** Tiles one plan may look at before it makes do with what it has. */
     mostEffort: 60_000,

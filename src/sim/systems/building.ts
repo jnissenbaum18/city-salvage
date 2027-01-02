@@ -1,15 +1,16 @@
 // Building, removing, and who does the work.
 
 import { distance, TICK, TICKS_PER_SECOND, ticks, type EntityId, type PlayerId, type Point } from '../basics.ts'
-import { BUILDABLE, bodyOf, buildingOf, type BuildingKind } from '../content/kinds.ts'
+import { ITEMS, type Counts } from '../content/items.ts'
+import { BUILDABLE, bodyOf, buildingOf, recipeFor, type BuildingKind, type Product } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { standingSpot } from '../map/paths.ts'
 import { canStand } from '../map/terrain.ts'
-import { whyNotPlace, type Site } from '../shared/placement.ts'
+import { collectable, whyNotCollect, whyNotPlace, type Site } from '../shared/placement.ts'
 import { hasChampion } from '../shared/roles.ts'
-import { whyLocked } from '../shared/talents.ts'
+import { whyLocked, whyNotMake } from '../shared/talents.ts'
 import { lesserPrice, priced, priceOf, repairPrice, repairShare, type Price } from '../shared/prices.ts'
-import { whyNotRemove } from '../shared/removal.ts'
+import { toLeave, whyNotRemove, whyNotSwitch } from '../shared/removal.ts'
 import { layBelts, type LineWorld } from '../shared/routes.ts'
 import { centreOf, indexOf, onGrid, tilesOf, type Dir, type Tile } from '../shared/tiles.ts'
 import {
@@ -27,11 +28,18 @@ import { isBuilt, picked, teamLevelOf } from './stats.ts'
 
 const RULES = TUNING.building
 
+const firstOf = (world: World, building: Pick<Building, 'kind' | 'x' | 'y'>): Tile => {
+  const { x, y } = footprint(world.map, building)
+  return { x, y }
+}
+
 export function siteFor(world: World, player: Player): Site {
   const team = world.teams[player.team]
   const miniCores: Point[] = []
+  const collectors: { first: Tile; set: Product | null }[] = []
   for (const thing of world.entities.values())
     if (thing.team === team.id && thing.kind === 'miniCore' && thing.shape === 'building' && isBuilt(thing)) miniCores.push(thing)
+    else if (thing.team === team.id && thing.kind === 'collector' && thing.shape === 'building') collectors.push({ first: firstOf(world, thing), set: thing.set })
   return {
     map: team.map,
     team: team.id,
@@ -41,6 +49,7 @@ export function siteFor(world: World, player: Player): Site {
     teamLevel: teamLevelOf(team),
     core: world.entities.get(team.core) ?? null,
     miniCores,
+    collectors,
     hands: handsOf(world, player),
     explored: (tile) => team.explored[tile] === 1,
     canSee: (tile) => team.visible[tile] === 1,
@@ -84,9 +93,11 @@ export function givenBack(player: Player, building: Building): { to: PlayerId; p
 }
 
 /** Puts one down, or turns or replaces what's there. */
-function putDown(world: World, player: Player, site: Site, kind: BuildingKind, first: Tile, dir: Dir): { why: string } | { placed: Building | null } {
-  const why = whyNotPlace(site, kind, first)
+function putDown(world: World, player: Player, site: Site, kind: BuildingKind, first: Tile, dir: Dir, wanted: Product | null = null): { why: string } | { placed: Building | null } {
+  const why = whyNotPlace(site, kind, first, wanted) ?? (wanted && whyNotSet(player, kind, wanted))
   if (why) return { why }
+  // a Collector takes what's nearest, if nobody says
+  const set = wanted ?? (kind === 'collector' ? collectable(site, first)[0]! : null)
   const old = world.standing[indexOf(world.map, first)] ?? null
   if (old && old.kind === kind) {
     old.dir = dir
@@ -109,13 +120,13 @@ function putDown(world: World, player: Player, site: Site, kind: BuildingKind, f
     removeBuilding(world, old)
   }
   const at = centreOf(world.map, kind, first)
-  return { placed: addBuilding(world, kind, player.team, player.id, at, { dir, site: { by: player.id, price } }) }
+  return { placed: addBuilding(world, kind, player.team, player.id, at, { dir, set, site: { by: player.id, price } }) }
 }
 
 /** `units` are the Builders asked, where there's a choice: hands.ts. */
-export function build(world: World, player: Player, kind: BuildingKind, first: Tile, dir: Dir, units?: readonly EntityId[]): string | null {
+export function build(world: World, player: Player, kind: BuildingKind, first: Tile, dir: Dir, units?: readonly EntityId[], set: Product | null = null): string | null {
   if (!BUILDABLE.includes(kind)) return "That can't be built"
-  const done = putDown(world, player, siteFor(world, player), kind, first, dir)
+  const done = putDown(world, player, siteFor(world, player), kind, first, dir, set)
   if ('why' in done) return done.why
   if (done.placed && !buildingOf(kind).item) sendToWork(world, player, done.placed, units)
   return null
@@ -161,6 +172,39 @@ function sendToWork(world: World, player: Player, building: Building, units: rea
   champion.task = { do: 'work', target: building.id }
 }
 
+/** Why this kind of building can't make this for them, or null. */
+const whyNotSet = (player: Player, kind: BuildingKind, made: Product): string | null =>
+  buildingOf(kind).sets?.includes(made) ? whyNotMake(player.picks, made) : `A ${buildingOf(kind).name} can't make that`
+
+/** Sets one to make or collect something else. What it held and has no use for now goes in the Backpack, or it can't. */
+export function setTo(world: World, player: Player, id: EntityId, made: Product): string | null {
+  const building = world.entities.get(id)
+  if (building?.shape !== 'building' || building.team !== player.team || !buildingOf(building.kind).sets || building.set === made) return null
+  if (building.owner !== player.id) return `That belongs to ${world.players.get(building.owner!)?.name}`
+  const why = whyNotSet(player, building.kind, made)
+  if (why) return why
+  if (building.kind === 'collector') {
+    const first = firstOf(world, building)
+    const site = siteFor(world, player)
+    const not = whyNotCollect({ ...site, collectors: site.collectors.filter((it) => it.first.x !== first.x || it.first.y !== first.y) }, first, made)
+    if (not) return not
+  }
+  const next = { kind: building.kind, set: made }
+  const all = itemsIn(building)
+  const left = toLeave(all, next)
+  const stays = whyNotSwitch(left, spaceIn(player))
+  if (stays) return stays
+  stow(player, left)
+  const stock: Counts = {}
+  for (const item of ITEMS) {
+    const kept = (all[item] ?? 0) - (left[item] ?? 0)
+    if (kept) stock[item] = kept
+  }
+  Object.assign(building, { set: made, stock, ready: 0, work: null })
+  if (recipeFor(made)?.burns === undefined) building.fuel = 0
+  return null
+}
+
 export function remove(world: World, player: Player, id: EntityId): string | null {
   const building = world.entities.get(id)
   if (building?.shape !== 'building' || building.team !== player.team || building.id === world.teams[player.team].core) return null
@@ -193,7 +237,7 @@ export function repair(world: World, player: Player, targets: readonly EntityId[
   for (const id of new Set(targets)) {
     const wreck = world.wrecks.get(id)
     if (!wreck || wreck.team !== player.team) continue
-    const locked = whyLocked(player.picks, wreck.kind)
+    const locked = whyLocked(player.picks, wreck.kind) ?? (wreck.set && whyNotMake(player.picks, wreck.set))
     if (locked) {
       why = locked
       continue
@@ -208,6 +252,11 @@ export function repair(world: World, player: Player, targets: readonly EntityId[
       why = 'Something stands on that Wreckage'
       continue
     }
+    const full = wreck.kind === 'collector' ? whyNotCollect(siteFor(world, player), firstOf(world, wreck), wreck.set) : null
+    if (full) {
+      why = full
+      continue
+    }
     const price = repairPrice(player.picks, wreck.kind)
     const short = tryPay(world, player, price)
     if (short) {
@@ -215,7 +264,7 @@ export function repair(world: World, player: Player, targets: readonly EntityId[
       break
     }
     world.wrecks.delete(id)
-    const site = addBuilding(world, wreck.kind, wreck.team, wreck.owner, wreck, { dir: wreck.dir, site: { by: player.id, price }, repairing: true })
+    const site = addBuilding(world, wreck.kind, wreck.team, wreck.owner, wreck, { dir: wreck.dir, set: wreck.set, site: { by: player.id, price }, repairing: true })
     first ??= site
   }
   if (first) sendToWork(world, player, first, units)

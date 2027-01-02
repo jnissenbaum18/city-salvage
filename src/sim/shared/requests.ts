@@ -4,7 +4,7 @@
 import type { PlayerId, TeamId } from '../basics.ts'
 import type { GearId } from '../content/gear.ts'
 import { FUELS, GOODS, ITEMS, type Good, type Item } from '../content/items.ts'
-import { buildingOf, makerOf, type BodyKind, type BuildingKind } from '../content/kinds.ts'
+import { makerOf, recipeFor, type BodyKind, type BuildingKind, type Product } from '../content/kinds.ts'
 import type { UnitKind } from '../content/upgrades.ts'
 import type { Price } from './prices.ts'
 import type { Role } from './roles.ts'
@@ -67,19 +67,19 @@ export function shortOf(price: Price, gold: number, goods: Readonly<Record<Good,
   return short.length || gold >= price.gold ? short : ['gold']
 }
 
-/** The buildings still missing before this can be made, from the first of the chain to the last. */
-export function stillToBuild(item: Item, stands: (kind: BuildingKind) => boolean): BuildingKind[] {
-  const missing: BuildingKind[] = []
+/** What's still to be collected or made before this can be, from the first of the chain to the last. */
+export function stillToBuild(item: Item, made: (what: Product) => boolean): Product[] {
+  const missing: Product[] = []
   const looked = new Set<Item>()
   const look = (it: Item): void => {
-    const maker = makerOf(it)
-    if (!maker || looked.has(it)) return
+    if (!makerOf(it) || looked.has(it)) return
     looked.add(it)
-    const { from, burns } = buildingOf(maker).makes!
+    const what = it as Product
+    const { from, burns } = recipeFor(what)!
     for (const part of ITEMS) if (from[part]) look(part)
-    const fires = FUELS.map((fuel) => makerOf(fuel.item)).some((kind) => kind && stands(kind))
+    const fires = FUELS.some((fuel) => made(fuel.item))
     if (burns !== undefined && !fires) look('coal')
-    if (!stands(maker)) missing.push(maker)
+    if (!made(what)) missing.push(what)
   }
   look(item)
   return missing

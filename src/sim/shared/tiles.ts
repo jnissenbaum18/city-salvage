@@ -50,23 +50,20 @@ export type Ports = { in: Tile[]; out: Tile | null }
  * Turned half round, the Ports are too: that's what keeps the two Teams' factories the same.
  */
 export function portsOf(kind: BuildingKind, first: Tile, dir: Dir): Ports {
-  const { size, makes, takes } = buildingOf(kind)
+  const { size, ports, takes } = buildingOf(kind)
   const turnedBy = (x: number, y: number): Tile => {
     let at = { x, y }
     for (let i = 0; i < dir; i++) at = { x: size - 1 - at.y, y: at.x }
     return { x: first.x + at.x, y: first.y + at.y }
   }
   const into: Tile[] = []
-  if (takes) {
-    into.push(turnedBy(-1, 0))
-    for (let i = 1; i < takes.items.length; i++) into.push(turnedBy(-1, i))
-  }
-  return { in: into, out: makes ? turnedBy(size, 0) : null }
+  for (let i = 0; i < (ports?.in ?? takes?.items.length ?? 0); i++) into.push(turnedBy(-1, i))
+  return { in: into, out: ports?.out ? turnedBy(size, 0) : null }
 }
 
 export const hasPorts = (kind: BuildingKind): boolean => {
-  const { makes, takes } = buildingOf(kind)
-  return makes !== undefined || takes !== undefined
+  const { ports, takes } = buildingOf(kind)
+  return ports !== undefined || takes !== undefined
 }
 
 /** By the number a survey has for each, from 1. */

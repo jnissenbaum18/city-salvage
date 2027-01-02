@@ -36,9 +36,9 @@ export const economy: Scenarios = {
     near('passive', it.player().gold, 269, 1e-6)
   },
 
-  'a Gold Mine pays its owner in full and each teammate half, every 5 seconds': () => {
+  'a Collector on gold pays its owner in full and each teammate half, every 5 seconds': () => {
     const it = yard([person(0), person(0), person(0), person(1)])
-    it.stand('goldMine', it.spot(1, 1))
+    it.stand('gold', it.spot(1, 1))
     it.run(5)
     near('owner', it.player(0).stats.mined, 5, 1e-6)
     near('teammate', it.player(1).stats.mined, 2.5, 1e-6)
@@ -48,7 +48,7 @@ export const economy: Scenarios = {
 
   'Deep mines pays 80% more': () => {
     const it = yard()
-    it.stand('goldMine', it.spot(1, 1))
+    it.stand('gold', it.spot(1, 1))
     it.learn(0, 'deepMines')
     it.run(5)
     near('gold', it.player().stats.mined, 9, 1e-6)

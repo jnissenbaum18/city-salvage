@@ -10,7 +10,7 @@ import { FORMATION_KINDS, type FormationKind } from './sim/content/formations.ts
 import { HEROES, type HeroKind } from './sim/content/heroes.ts'
 import { ITEMS, type Item } from './sim/content/items.ts'
 import { GEAR_IDS, type GearButton, type GearId } from './sim/content/gear.ts'
-import { BUILDABLE, CARRIED, TRAINABLE, type BodyKind, type BuildingKind } from './sim/content/kinds.ts'
+import { BUILDABLE, CARRIED, TRAINABLE, type BodyKind, type BuildingKind , type Product, PRODUCTS } from './sim/content/kinds.ts'
 import { SIGNALS, type SignalKind } from './sim/content/signals.ts'
 import { BRANCHES, TALENT_IDS, type Branch, type TalentId } from './sim/content/talents.ts'
 import { DIRS, type Dir, type Tile } from './sim/shared/tiles.ts'
@@ -97,6 +97,7 @@ const units = maybe(listOf(id, MOST_UNITS))
 const tile = object<Tile>({ x: whole(0, MOST_TILES), y: whole(0, MOST_TILES) })
 const dir = oneOf<Dir>(...DIRS)
 const building = oneOf<BuildingKind>(...BUILDABLE)
+const product = oneOf<Product>(...PRODUCTS)
 const gear = oneOf<GearId>(...GEAR_IDS)
 const purpose = tagged<Purpose>({
   train: { kind: oneOf<BodyKind>(...TRAINABLE) },
@@ -112,7 +113,8 @@ const order = tagged<Order>({
   hold: { units },
   formation: { formation: maybe(oneOf<FormationKind>(...FORMATION_KINDS)), together: maybe(oneOf<boolean>(true, false)), units: listOf(id, MOST_UNITS) },
   cast: { slot: oneOf<Slot>(...SLOTS), to: point, units },
-  build: { kind: building, first: tile, dir, units },
+  build: { kind: building, first: tile, dir, set: maybe(product), units },
+  set: { target: id, make: product },
   line: { kind: building, path: listOf(tile, LONGEST_LINE), turn: orNull(dir), units },
   remove: { target: id },
   repair: { targets: listOf(id, MOST_UNITS), units },

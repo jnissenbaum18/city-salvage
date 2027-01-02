@@ -79,9 +79,9 @@ export const content: Scenarios = {
     const rider = unit(it, 'outrider', 0, MIDDLE.x, MIDDLE.y)
     const grunt = unit(it, 'grunt', 1, MIDDLE.x + 60, MIDDLE.y)
     grunt.readyAt = Infinity
-    const quarry = it.stand('quarry', { x: MID.x + 2, y: MID.y + 2 }, 0, 1)
+    const collector = it.stand('rock', { x: MID.x + 2, y: MID.y + 2 }, 0, 1)
     it.match.tick()
-    same('the Quarry', rider.target, quarry.id)
+    same('the Collector', rider.target, collector.id)
   },
 
   'Catapults go for buildings first': () => {

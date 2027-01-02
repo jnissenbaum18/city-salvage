@@ -51,6 +51,9 @@ On `simpler-factory`, from `main` of 1 Jan. James decided the changes on 1 Jan, 
 
 - **Mini-Core** (`miniCore` in `kinds.ts`): Storage and the Barracks in one. It trains `inTurn`, at `training.atMiniCore` of the Core's speed. Everyone who trains may use every one of their Team's (`trainsAt`). Its own Rally point is its owner's to set, or the Army player's with Roles (`rallierAt`).
 - **Coming back:** the `comeBack` Order sets `player.home`. `respawnAt` stays the tick for the Core, and a Mini-Core adds `champion.respawn.atMiniCore` (`systems/champions.ts`). The other Team is told the Core's tick and nothing after it, or it would show who comes back elsewhere. The buttons are in `client/homes.ts`.
+- **Collector, Refiner and Fabricator** in place of 15 buildings (`RECIPES` in `kinds.ts`, by what comes out). A building has `set`, which its owner changes with the `set` Order (`setTo` in `systems/building.ts`). What the new Recipe has no use for goes in the Backpack, and it can't switch if that doesn't fit. Talents lock Recipes (`whyNotMake`) and not buildings.
+- **Nothing is built on a Node any more.** A Collector stands within `factory.reach` tiles of one, and `collectorsFor` says how many of a Team's it has work for (`shared/placement.ts`). Placed without saying what, it takes the nearest.
+- **What a machine is set to is seen with it,** by both Teams, and remembered as last seen. It looks the part, with a picture on its front.
 - **Computer players** build a Mini-Core toward what's out of reach, as they did Storage, and more beside the Core once they have gold to spare. They train at the Core first. Computer Heroes always come back at the Core.
 
 ### What rivers and mountains built
@@ -343,7 +346,7 @@ The first three were merged into `main` on 26 Dec (PRs 20, 21 and 22). James pus
 In what's built:
 
 - **The Captain's talents, Level and Gear don't show on the map,** since it became a picture. They still work, and Simple graphics still shows them. See [what's missing](docs/character-models.md#whats-missing).
-- AI never builds Walls or moves items by hand, often lacks the Gearworks its Siege Works needs, and doesn't use contested rock or forest.
+- AI never builds Walls or moves items by hand, often lacks the gears its siege parts need, and doesn't use contested rock or forest.
 - AI reaches steel and armor plates only if it gets five Steps into the Engineer Branch.
 - The end screen leaves out the prototype's Team totals (monsters, looting) and its share of Orders by Branch. There's no screen shake.
 - There's no security: anyone with a link can join either Team. The three known ways one connection could stall the server are closed. Tested 28 Dec in an otherwise quiet match: with 200 Units the worst took 30 ms a tick at p99, of the 33. At 300 Units constant group moves reach 38 ms, several hostile Players together would add up, and nothing limits how many connections or rooms someone opens.
@@ -538,7 +541,7 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | Production pays when it finishes, never on delivery. Items have no owner | James, 26 Dec | No |
 | Every item made pays XP at every step of a chain, by the split, Fletchers included, and less per item to compensate (5) | James, 27 Dec. The number is Claude's | No |
 | Making items pays no gold | James, 27 Dec | **No: flagged for him** |
-| Gold Mine gold stays owner in full, half to each teammate | James, 27 Dec | No |
+| Gold from a Collector stays owner in full, half to each teammate | James, 27 Dec | No |
 | Buildings only go on free tiles, and none on a forest | James, 27 Dec | No |
 | `R` turns while placing, and is otherwise the ultimate. James foresees problems and chose it to keep moving | James, 27 Dec | No |
 | Every upgrade shows | Peter proposed, James agreed 27 Dec | Their proposal |
@@ -550,7 +553,8 @@ The game as designed is described by the [progress note of 23 Dec](docs/ideas/20
 | The earlier readings: kill values, even Core kills, the big monster bonus in full, the lock on replacing, Canvas 2D, phase 2's combat calls, input | James, 27 Dec: "the rest is fine" | No |
 | AI obeys fog of war | James, 26 Dec | No |
 | Difficulty comes from income and timing | Claude's default, not confirmed | No |
-| A Lumber Camp goes next to a forest, never on it | James, 26 Dec | The rule is in the 23 Dec note |
+| Nothing is built on a forest or any other Node: a Collector goes near it | James, 26 Dec for forests, and 1 Jan for the rest | The reach of 3 tiles is Claude's |
+| One Collector, Refiner and Fabricator each, set to one thing at a time, and gold straight to the Players as before | James, 1 Jan | The prices, sizes and limits are Claude's |
 | Basic refining is built in phase 3, so the phase 4 playtest can test the Engineer | James, 26 Dec | No |
 | PvE first, on a design that allows PvP without a rewrite | James, 26 Dec | Yes, agreed 26 Dec |
 | Remove the Truck game from the tree and keep it in tags | James, 26 Dec | Yes, agreed 26 Dec |
@@ -563,7 +567,7 @@ Whoever earns XP keeps half, and the other half is divided evenly across the tea
 | Source | Who is the earner | Split |
 |---|---|---|
 | Each item made, at any step of a chain: 5 | The owner of the building that made it | The rule |
-| Gold Mine cycle: 10 | The building's owner | The rule |
+| A Collector's cycle on gold: 10 | The building's owner | The rule |
 | Killing a monster | The Champion's player, or the owner of the Unit, Tower or Archer Tower | The rule |
 | Killing a Unit or Champion | The Champion's player, or the owner of the Unit, Tower or Archer Tower | The rule |
 | Destroying a building | The same | The rule |
@@ -575,7 +579,7 @@ A kill pays 1.8 times the victim's value in XP and 0.42 times in gold. Hits pay 
 ### Production rewards
 
 - **Every item pays 5 XP as it lands in the output buffer of the building that made it,** wherever it is in a chain. The owner is the earner.
-- **Making items pays no gold.** Gold Mines make gold, not items, and pay as before.
+- **Making items pays no gold.** Collectors on gold make gold, not items, and pay as before.
 - **Belts and deliveries earn nothing.** An item is only a type and a place.
 - **Farming by removal is stopped by the inventory:** [question 1](#question-1-removal-and-farming).
 
@@ -608,7 +612,7 @@ Question 2, the XP system, is settled above.
 ## Open
 
 - **How Wreckage is repaired, Claude's choice for James to check:** click it and press Repair, or right-click it with your Champion. `R` no longer does it.
-- **What difficulty's income setting covers.** Built as Gold Mines and passive gold only, and the lobby says so. James hasn't confirmed it ([question 9](#ask-james-first)).
+- **What difficulty's income setting covers.** Built as Collectors on gold and passive gold only, and the lobby says so. James hasn't confirmed it ([question 9](#ask-james-first)).
 - **Not yet reviewed:** repair details, talent numbers, passive gold and Healer strength, all flagged in the progress note.
 - **AI balance under fog.** The prototype's AI saw the whole map, so its match results won't carry over.
 

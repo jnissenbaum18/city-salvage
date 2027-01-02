@@ -2,7 +2,7 @@
 
 import { distance, TICK, TICKS_PER_SECOND } from '../basics.ts'
 import { FUELS, isGood, ITEMS, type Item } from '../content/items.ts'
-import { buildingOf, takesItem, type Recipe } from '../content/kinds.ts'
+import { buildingOf, inputsOf, recipeOf, takesItem, type Recipe } from '../content/kinds.ts'
 import { TUNING } from '../content/tuning.ts'
 import { DIRS, hasTile, indexOf, onGrid, opposite, portsOf, sameTile, stepFrom, type Dir, type Tile } from '../shared/tiles.ts'
 import { championOf, footprint, type Body, type Building, type World } from '../world.ts'
@@ -37,7 +37,7 @@ export function tickFactory(world: World): void {
     if (building.kind === 'belt') tickBelt(world, building)
     else if (building.kind === 'splitter') tickSplitter(world, building)
     else if (building.kind === 'underpass') tickUnderpass(world, building)
-    const { makes } = buildingOf(building.kind)
+    const makes = recipeOf(building)
     if (makes) tickMaker(world, building, makes, haste(world, building) * pressed(world, building, foremen))
   }
 }
@@ -118,8 +118,8 @@ export function receive(world: World, to: Building, item: Item, from: Building, 
     team.goods[item]++
     return true
   }
-  const { takes } = buildingOf(to.kind)
-  if (!takes || !takesItem(to.kind, item) || (to.stock[item] ?? 0) >= takes.each) return false
+  const takes = inputsOf(to)
+  if (!takes || !takesItem(to, item) || (to.stock[item] ?? 0) >= takes.each) return false
   if (!portsOf(to.kind, footprint(world.map, to), to.dir).in.some((port) => sameTile(port, at))) return false
   to.stock[item] = (to.stock[item] ?? 0) + 1
   return true
